@@ -1,143 +1,147 @@
 schema: intent-driven
 
-# Version baseline checked on 2026-11-12:
-# https://devblogs.microsoft.com/dotnet/announcing-dotnet-11/
-# https://www.npgsql.org/efcore/release-notes/11.0.html
-# https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL/10.0.3
-# https://www.postgresql.org/support/versioning/
-# https://react.dev/versions
-# https://vite.dev/releases
+# Stack locked on 2026-11-28 via DEC-TECH-001..003; business scope DEC-PRODUCT-022..040:
+# Standard ReactJS 19 (Vite 8) + Node.js 24 LTS (Express + strict TypeScript + Zod) + PostgreSQL 18.
 context: |
-  Project: Acupuncture Scheduling System, an acupuncture appointment scheduling
-  system. Current discovery inputs are the ClinicFlow v2 DOCX, PDF and EPICS
-  workbook in Docs/. See Docs/process/handbook.md for exact source links.
-  Do not infer requirements from the former AI Agent context or missing old files.
+  Project: ClinicFlow (Acupuncture Resource Scheduling System).
+  Authoritative locked MVP scope: Docs/requirements/mvp-scope-baseline-v1.md and
+  decision records DEC-PRODUCT-022..040 + DEC-TECH-001..003 in Docs/process/records.md.
+  System HLD & LLDs: Docs/architecture/01-system-hld.md .. 04-frontend-lld.md.
 
-  Current stage: planning and workflow configuration. The source layout below
-  is a target convention; application projects have not been scaffolded yet.
+  Core locked business invariants (all timing/limits configurable in DB, 0 hardcoding):
+  - Resources: N beds, M machines, K staff, E exam desks configured dynamically
+    (initial seed: 9 treatment beds + 1 initial exam desk). Hybrid machine mode:
+    default bed attachment (FIXED_TO_STATION) + portable pool (PORTABLE_POOL) with
+    full assignment/replacement history.
+  - Procedures & Packages: 3 initial procedures — Electro-acupuncture (5m setup
+    direct + 20m machine run + 2m closeout/needle-removal direct; closeout prefers
+    inserting staff with qualified fallback), Moxibustion (15m direct), Massage
+    (20m direct) — and 7 standard service packages (expandable via UI).
+  - Concurrency & Buffers: Default Scenario A (sequential); Scenario B (Moxibustion
+    during machine run) opt-in only when approved by Medical Lead. Concurrent
+    machine monitoring cap defaults to 3 beds/staff (configurable). Physical buffers:
+    1m inter-procedure on bed, >=2m CLEANING turnover on bed (with manual confirm),
+    1m transition between direct staff tasks, 1m portable machine move.
+  - Course, Exam & Intake: Walk-in queue only in MVP. Session 1 of a TreatmentCourse
+    requires 5m InitialExamination on dedicated exam desk (unless verified external
+    order ref). Event-driven intake (OPEN / PAUSED) and real-time staff duty status
+    (ON_DUTY / ON_BREAK / OFF_DUTY); reference shifts (07:30-11:30, 13:30-17:00) do
+    not block intake or auto-close running work. Coordinator controls FIXED vs
+    FLEXIBLE procedure sequence mode and Recommend vs Auto-Assign dispatch mode.
+  - UX & Actors (Dual-Mode per DEC-PRODUCT-033 & DEC-PRODUCT-035): 100% of operational
+    and administrative controls reside on the Admin / Team Lead centralized PC/Tablet
+    screens (3-group Station Dashboard: IN_TREATMENT, READY, CLEANING with 1-click card
+    actions and SSE sync) so the clinic runs completely without requiring staff phones.
+    In addition, the SPA includes a toggleable mobile-first Practitioner View (/my-tasks
+    for role PRACTITIONER, scoped strictly to own assigned steps & monitored beds) built
+    to propose/demo to the customer.
 
-  Tech stack:
-  - Backend: C#, .NET 11, ASP.NET Core 11 Web API (net11.0), the latest stable
-    ASP.NET Core major release at the baseline date.
-  - Database: PostgreSQL 18.x, using the latest stable patch within that major.
-  - ORM: EF Core 10.x with Npgsql.EntityFrameworkCore.PostgreSQL 10.x and
-    EF Core migrations. Npgsql's EF Core 11 provider is still prerelease at
-    the baseline date, so use the stable EF Core 10/Npgsql 10 pair on .NET 11.
-    Recheck provider availability before scaffolding; upgrade the ORM pair
-    together only when a compatible stable provider is available.
-  - Dependency injection: the built-in Microsoft.Extensions.DependencyInjection
-    container, configured through module registration extensions and API Program.cs.
-  - Frontend: React 19.3, Vite 8.3, TypeScript with strict mode; a separate SPA
-    consuming the backend through HTTP/JSON APIs described by OpenAPI.
-  - Tooling: .NET SDK 11, dotnet CLI and NuGet for backend; Node.js 24 LTS and
-    npm for frontend. Pin exact compatible package versions during scaffolding,
-    commit the frontend lockfile, and align dotnet-ef with the EF Core version.
-  - Backend checks: xUnit for unit tests, ASP.NET Core WebApplicationFactory
-    for API integration tests, SDK analyzers and dotnet format.
-  - Frontend checks: TypeScript, ESLint, Vitest and React Testing Library.
-  - Redis, message brokers, external DI containers and additional UI/state
-    libraries are not part of the baseline; add them only for a concrete need.
+  Tech stack & deployment target (DEC-TECH-003):
+  - Backend: Node.js 24 LTS, Express, Zod, and strict TypeScript (no NestJS/decorators).
+  - Database: PostgreSQL 18.x (`btree_gist` and `pg_trgm` enabled).
+  - Persistence: `node-postgres` (`pg`) with typed SQL mapping in Infrastructure,
+    explicit SQL migrations, `PgUnitOfWork` ACID transactions, optimistic `version`
+    checks, and `EXCLUDE USING gist` on `resource_reservations`.
+  - Auth & Security: Argon2id password hashing, PostgreSQL-backed `HttpOnly; Secure;
+    SameSite=Lax` session cookies with instant revocation, backend Action RBAC, and
+    append-only `audit_logs`.
+  - Real-time UI sync: Express Server-Sent Events (SSE) stream for queue/station updates.
+  - Frontend: Standard ReactJS 19.x, Vite 8.x, React Router, and strict TypeScript SPA.
+  - Deployment: Single `docker-compose.yml` (`Caddy HTTPS + ClinicFlow + Postgres 18`)
+    targeting a Vietnam Cloud VPS (also portable to clinic LAN Mini-PC), with automated
+    encrypted logical dumps plus physical base backup and continuous off-host WAL for PITR. No Redis, brokers, microservices, or AI stack in MVP.
 
-  Architecture: a modular monolith using Clean Architecture + DDD, organized
-  by bounded context. The backend is one deployable ASP.NET Core application.
-  Do not introduce microservices, independent service deployments, an API gateway
-  or network calls between internal modules.
+  Clean Architecture + DDD Modular Monolith (aligned with E:\travel-agent reference):
+  - Validated internal bounded-context modules (3 cohesive modules, 26 physical tables: 12 + 9 + 5):
+    1. `resources-catalog`: Beds, Exam Desks, Machines, StationDeviceAssignments,
+       Employees, Qualifications, Duty/Shifts, Procedures, ServicePackages, Policies, DiagnosisCodes.
+    2. `clinical-operations`: Patients, PatientDiagnoses, TreatmentCourses, Visits, InitialExaminations,
+       TreatmentOrders, TreatmentSessions, SessionSteps, ResourceReservations, Dispatch.
+    3. `identity-audit-reporting`: Users, Sessions, RBAC Roles/Permissions, AuditLogs,
+       IdempotencyKeys, 11 Business KPIs, daily XLSX export via clinical read ports.
+  - 5-Layer strict inward dependency inside `src/backend/`:
+    - `domain/`: 100% pure TypeScript entities, value objects, domain services
+      (`RollingHorizonDispatcher`, `ScheduleValidator`), repository & `UnitOfWork`
+      interfaces, domain exceptions. Zero Express, HTTP, Zod, or DB imports.
+    - `application/`: 1 class per Use Case, plain TS DTOs, mappers, cross-module read
+      ports. Depends on own `domain/`, `shared/domain/` and public pure-TS cross-module `contracts/` only.
+    - `infrastructure/`: PostgreSQL `PgUnitOfWork`, repositories, row models, SQL
+      migrations, Argon2id hasher. Implements Domain/Application interfaces.
+    - `presentation/http/`: Thin Express routers & handlers, Zod HTTP request/response
+      schemas (`Entity !== DTO !== HTTP Schema`), `requireAuth`, `requirePermissions`,
+      `idempotencyMiddleware`, `domainErrorHandler`, and SSE stream handlers.
+    - `bootstrap/` + `config/` + `common/`: Plain TypeScript Composition Root
+      (`container.ts`, `app.ts`), typed env `settings.ts`, redacting `pino` logger
+      (`logging.ts`), and `main.ts`.
+  - Testing: `tests/unit/` (Vitest + Fake `UnitOfWork`) and `tests/integration/`
+    (Vitest + Supertest + real PostgreSQL 18 including 50x parallel contention tests).
 
-  Bounded contexts and DDD:
-  - Discover bounded contexts from business capabilities, ubiquitous language,
-    invariants, workflows and data ownership in the business inputs. Validate
-    the context map before choosing module names. An epic, database table,
-    entity or screen does not automatically define a bounded context.
-  - Each bounded context owns its domain model and application use cases.
-    Use entities, value objects, aggregates, aggregate roots and domain services
-    where they express actual business rules; keep simple CRUD simple.
-  - Aggregate boundaries follow transactional invariants. Define repository
-    interfaces around aggregate persistence needs rather than every table.
-  - Services here mean in-process application/domain services, not separately
-    deployed applications. Contexts collaborate through explicit contracts
-    or in-process integration interfaces; do not share domain models.
-  - Use one PostgreSQL database initially with schema ownership and a DbContext
-    per bounded context. A context must not access another context's tables,
-    DbContext, repositories or EF entities directly. Plan cross-context workflows
-    explicitly instead of assuming a transaction across context-owned schemas.
-  - Domain events may be handled in-process when useful. CQRS, MediatR and event
-    sourcing are not required by Clean Architecture or DDD.
+  Planning checkpoint (2026-12-02; user authorized steps 1-2 only):
+  - Product requirements are confirmed for a single local documentation checkpoint
+    on main. New architectural ADRs remain Proposed; G3 is In Review and G4 On Hold.
+    Application implementation/runtime checks (steps 3-4) require the user's later
+    architecture review; this checkpoint does not grant push or future commits.
+  - Implementation must start from the architecture documents and corroborating
+    code in E:/travel-agent, especially docs/project-structure.md and
+    docs/clean-architecture-fastapi-ai-prompt-v2.md, mapped to this project's stack.
+    Follow the reference mapping in Docs/architecture/03-backend-lld.md.
+    Legacy/demo MySQL, mock auth, Redis/AI tooling are not ClinicFlow requirements.
 
-  Clean Architecture inside each bounded context:
-  - Domain: framework-independent C# business types and rules. No references to
-    ASP.NET Core, EF Core, Npgsql, Infrastructure or frontend code.
-  - Application: use cases, DTOs and interfaces for persistence/integrations.
-    Depends on its Domain, not EF Core, Infrastructure or the API. Keep EF types
-    and IQueryable out of application contracts.
-  - Infrastructure: EF Core DbContext, Fluent API mappings, migrations,
-    repository implementations and external adapters. Depends on Application
-    and Domain; database-specific configuration stays here.
-  - API: ASP.NET Core endpoints/controllers, HTTP contracts, middleware and the
-    composition root. Delegates business behavior to Application. Infrastructure
-    references are for dependency registration, not direct persistence access.
-  - Project references point inward: Application -> Domain;
-    Infrastructure -> Application and Domain; API -> Application and Infrastructure
-    for wiring. Domain and Application must not reference other contexts' internals.
-
-  Target source layout after bounded contexts are agreed:
-  - src/backend/Api/: the single ASP.NET Core host and composition root.
-  - src/backend/Modules/<BoundedContext>/Domain/
-  - src/backend/Modules/<BoundedContext>/Application/
-  - src/backend/Modules/<BoundedContext>/Infrastructure/
-  - src/frontend/: React + Vite + TypeScript application, organized by feature.
-  - tests/backend/: unit, integration and architecture dependency checks.
-  - Frontend tests live alongside the frontend features they cover.
-  - Create separate .csproj boundaries for module layers during scaffolding;
-    folders alone do not enforce Clean Architecture.
-
-  Conventions:
-  - Conventional commits when a commit is explicitly requested.
-  - Every new use case needs unit tests. Test PostgreSQL-specific persistence
-    behavior against PostgreSQL, not an EF Core InMemory substitute.
-  - Use asynchronous database I/O with CancellationToken propagation.
-  - Keep EF mappings in Infrastructure; business invariants remain in Domain
-    or Application and are enforced by appropriate database constraints too.
+  Review refinements and new requirements (2026-12-01; detailed design awaits review):
+  - See Docs/requirements/verification-contracts.md for 11 KPI formulas, Excel grain,
+    NFR profiles and RV-01..13 acceptance; runtime evidence remains Not Run.
+  - Duty UI: per-employee Di lam ON_DUTY / Nghi OFF_DUTY, ON_BREAK and pending
+    handoff. Only ACTIVE + ON_DUTY + no pending leave receives new work; independent
+    of login, Mobile, reference shifts and restart. Keep running responsibilities.
+  - Availability BEFORE continuity: filter qualifications/direct windows including
+    closeout and buffers/monitor capacity before preferring prior completed service, then the previous primary
+    of the patient's last completed session across courses. Never delay an available
+    qualified assignment just to wait for a busy previous employee.
+  - Opaque TransactionContext, module-scoped repositories and public transaction
+    ports share one PoolClient. No global repository collection. Patient/employee
+    row locks serialize usage/monitor guards; config freshness checked at commit.
+  - Reservations distinguish finite PLANNED from actual ACTUAL holds until explicit
+    completion/cleanup. GiST excludes overlaps within each phase; start must acquire
+    actual holds. Forecasting a CLEANING bed does not authorize online commit.
+  - Daily real .xlsx export: one procedure execution + actual employee per row,
+    actual times/method and diagnosis snapshot; names under explicit export permission,
+    no phone/clinical notes, no actor-as-performer, no duplicate usage per participant.
+  - CRUD diagnosis codes and patient diagnosis history require clinical confirmation.
+    After 42 same-primary-code completed visits request clinical review; never rotate
+    diagnosis codes automatically or change them merely to evade insurance checks.
+  - MethodGuard: at most 21 completed uses per patient/method; before use 22 require
+    a completed alternative method and at least 7*24 hours since that alternative.
+    Reset only on a valid return, never by employee/course/catalog renaming.
+    These are project policies, not verified insurance regulations.
+  - SSE uses durable boardRevision strings, snapshot resync and DB-revision heartbeat;
+    close/re-scope open streams on auth/mobile/handoff changes, not only new requests.
+  - Online objective uses explicit horizon/cohort/unserved waiting cost/stable tie-break;
+    deterministic candidate budget plus worker-thread wall watchdog, no optimality claim.
 
   Constraints:
-  - Do not commit or push anything to GitHub. All work stays local.
-  - Keep credentials out of source control; use environment variables or
-    dotnet user-secrets for local configuration.
-  - Follow Docs/process/handbook.md and record actual evidence in
-    Docs/process/records.md. Continue authorized local work and subsequent
-    independent steps without re-asking decisions already settled by the user.
-    Ask when essential information or authorization for a distinct action is missing.
+  - Keep work local. Do not create Git commits or push unless explicitly requested.
+  - Keep credentials out of source control; use `.env.example` placeholders.
+  - Follow `Docs/process/handbook.md` and record decisions/evidence in `Docs/process/records.md`.
 
 rules:
   proposal:
-    - Must use grill-me skill
-    - Identify affected business capabilities and candidate bounded contexts;
-      mark uncertain boundaries for discovery instead of inventing services.
+    - Reference settled decisions in `Docs/process/records.md` and `Docs/requirements/mvp-scope-baseline-v1.md`.
+    - Map capabilities to the three validated bounded contexts (`resources-catalog`,
+      `clinical-operations`, `identity-audit-reporting`).
   specs:
     - Must use gherkin-authoring skill
-    - Use the owning bounded context's business terms and describe observable
-      behavior, including relevant scheduling invariants and context interactions.
+    - Keep each requirement concise and testable with observable Gherkin scenarios.
   design:
     - Must use c4-diagrams skill
-    - Keep the backend a modular monolith; show bounded contexts as internal
-      modules, not independently deployed services.
-    - State the owning bounded context and Clean Architecture layer for each
-      new artifact (Domain / Application / Infrastructure / API / Frontend).
-    - Identify relevant aggregates, invariants, repository interfaces and
-      Infrastructure implementations; justify cross-context contracts and data ownership.
-    - Name the module DI registrations and API Program.cs wiring being changed.
-    - Describe affected DbContexts, PostgreSQL schemas, EF Core mappings and
-      migrations, and any changed HTTP/OpenAPI contracts and frontend features.
-    - Verify the .NET, EF Core and Npgsql versions are compatible stable releases.
+    - Keep the backend a modular monolith aligned with the 5-layer Clean Architecture
+      layout (`domain`, `application`, `infrastructure`, `presentation`, `bootstrap`).
+    - State the owning module, Clean Architecture layer, PostgreSQL tables/constraints,
+      `bootstrap/container.ts` constructor wiring, Express HTTP/SSE contracts, and React features.
   adr:
     - Must use architectural-decision-records skill
-    - Always create adr-index.md. Use Not Applicable with a concrete reason
-      for routine changes with no significant decision; zero ADR files is then
-      correct. Otherwise link real ADRs with their actual statuses. The index
-      and file presence do not constitute approval.
+    - Always create `adr-index.md`. Link real ADRs with `## Status` (`Proposed`, `Accepted`, or `Superseded`).
   tasks:
-    - "Group tasks by bounded context and dependency: Domain -> Application ->
-      Infrastructure and migrations -> API and DI wiring -> Frontend. Place
-      shared contracts before their consumers; keep one deployable backend."
-    - Every use case must have a paired unit test task; add PostgreSQL integration
-      and frontend behavior tests when the change affects those boundaries.
+    - "Group tasks by layer build order: config/common -> domain -> ports/UnitOfWork ->
+      application use cases (+ unit tests) -> infrastructure/migrations (+ PG integration
+      tests) -> bootstrap/presentation -> frontend."
     - Keep each task under ~2 hours of work

@@ -1,36 +1,32 @@
-# Dựng nền local cho ClinicFlow
+# Foundation Express/React/PostgreSQL18 (OC-01)
 
-Trạng thái: Draft để review, ngày ghi 12/11/2026, Asia/Saigon. Đây là change đầu của kế hoạch một tháng; **chưa triển khai** và chưa là phê duyệt gate. Đọc trang này trước; [design](design.md), [spec](specs/local-runtime-foundation/spec.md) và [tasks](tasks.md) dành cho lúc xem chi tiết.
+Bản sửa planning 01/12/2026 theo review RV-01..13 và yêu cầu bổ sung; chờ chủ dự án review. Chưa triển khai; xem [specs](specs/), [design](design.md), [ADR index](adr-index.md) và [tasks](tasks.md).
+
+Checkpoint 02/12/2026: phạm vi yêu cầu được chốt cho mốc tài liệu; kiến trúc/ADR kỹ thuật và apply bước 3–4 chờ chủ dự án review theo nền E:/travel-agent và stack ClinicFlow. Xem [DOC-CHECKPOINT-20261202](../../../Docs/process/records.md#doc-checkpoint-20261202).
 
 ## Why
 
-Dự án hiện có quy trình và discovery nhưng chưa có ứng dụng để build/chạy. Mục tiêu một tháng đã chọn là MVP chạy được, nghiệm thu nội bộ; cần một nền local có kiểm tra thật trước khi triển khai intake, cấu hình và điều phối.
-
-Nguồn: [discovery mục 19 và các quyết định DEC-PRODUCT-001–010](../../../Docs/discovery/overview.md), [baseline stack](../../config.yaml), [sổ tay](../../../Docs/process/handbook.md).
+Foundation Express/React/PostgreSQL18 (OC-01) cần nhất quán với [baseline hiện hành](../../../Docs/requirements/mvp-scope-baseline-v1.md), [verification contracts](../../../Docs/requirements/verification-contracts.md) và [records](../../../Docs/process/records.md). Tài liệu đầy đủ không tự chứng minh Ready/Done/runtime.
 
 ## What Changes
 
-- Dựng một host ASP.NET Core 11 và một frontend React/Vite strict TypeScript; bổ sung lệnh build/start/check local có version xác định.
-- Cung cấp health endpoint và OpenAPI tối thiểu cho kiểm tra host; frontend có khung khởi tạo và xử lý kết nối thất bại phù hợp môi trường nội bộ.
-- Kiểm chứng EF Core/Npgsql stable kết nối PostgreSQL local bằng integration test dùng context thử riêng; chưa tạo bảng hoặc migration nghiệp vụ.
-- Chuẩn bị kiểm tra API, frontend và cấu hình; lưu actual results và hướng dẫn chạy, secrets ngoài Git. Mỗi task triển khai vẫn chưa được đánh dấu hoàn thành.
-
-Phạm vi change tập trung nền kỹ thuật. Danh mục, Workforce & Assets, Scheduling & Dispatch, Execution & Safety và Analytics & Audit vẫn là các **Bounded Context** ứng viên; việc tạo module/layer nghiệp vụ, phân quyền người dùng, Excel importer và lịch điều trị đi vào các change kế tiếp sau review ownership. Không dùng context thử PostgreSQL làm module chung cho dữ liệu nghiệp vụ.
+- Pin toolchain/lockfile, config Zod, Pino redaction, Express5 host và React19/Vite8 shell.
+- Có cả liveness và readiness SELECT1 timeout, OpenAPI development-only.
+- Compose PG18/extensions và integration probe thật, không test-only probe trong production host.
+- Scaffold ba module/public contracts, opaque TransactionContext và kiểm imports shared/modules/aliases/reexports; chưa tạo tables nghiệp vụ.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `local-runtime-foundation`: build/chạy host và SPA local, kiểm tra kết nối provider PostgreSQL, hợp đồng health/OpenAPI và bộ checks có bằng chứng thực tế.
+- local-runtime-foundation: runtime, health/readiness, Compose local, boundary và transaction contracts.
 
 ### Modified Capabilities
 
-Không có capability hiện hành cần đổi requirements; change quy trình P0 giữ nguyên scope và trạng thái riêng.
+Không sửa các capability quy trình đã synced. Bản sửa này chỉnh planning của change chưa apply, không đồng nghĩa sửa code đang chạy.
 
 ## Impact
 
-- Dự kiến thêm `src/backend/Api`, `src/frontend`, `tests/backend`, cấu hình pin SDK/package và tài liệu chạy local; chưa có các file source này tại lúc soạn proposal.
-- Backend vẫn một đơn vị triển khai. Domain/Application/Infrastructure của từng context chỉ được tạo khi ownership đã được review; API bootstrap không chứa model hoặc persistence nghiệp vụ.
-- Dữ liệu và tài khoản thật của phòng khám, HIS API, optimizer, pilot/deploy và production migrations thuộc phạm vi sau. File local `Docs/ClinicFlow_Demo_v2.html` hiện chưa được Git theo dõi, được giữ nguyên và không nằm trong checkpoint đề xuất; chưa là baseline UI/role của change này.
-- **Definition of Done**: build/start/check phù hợp chạy thật, PostgreSQL provider check đạt với database local được chỉ định, kết quả và hạn chế được ghi; host khởi động không được gọi là MVP hoàn thành.
-- Trước apply cần planning hiện hành được commit trên `main` theo Git policy và quyết định review đúng scope. Hiện chỉ có quyền cho baseline commit cũ; không tự tạo commit/push mới.
+Owner: shared/bootstrap; giữ 3 module/5 tầng, 26 bảng vật lý cuối cùng. Không phụ thuộc change nghiệp vụ; trước apply cần planning checkpoint đúng revision trên main và môi trường local. Không tự commit/cài toàn máy.
+
+[HLD](../../../Docs/architecture/01-system-hld.md), [DB manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), [Backend](../../../Docs/architecture/03-backend-lld.md), [Frontend](../../../Docs/architecture/04-frontend-lld.md) là nguồn chi tiết; không mở microservices hoặc deployment. User cho sửa tài liệu và review lại; không commit/push/apply/archive.

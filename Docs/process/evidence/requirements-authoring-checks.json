@@ -1,0 +1,182 @@
+{
+  "recordedAt": "2026-11-12T11:51:09.177Z",
+  "timezone": "Asia/Bangkok",
+  "scope": "Requirements v0.1 authoring checks; no product tests or gate approval",
+  "baseRevision": "142388abe1abb97d69060fb0da39604dd92e3a46",
+  "checks": [
+    {
+      "name": "Markdown structure, local links and companions",
+      "result": "Passed",
+      "details": {
+        "markdownFiles": 16,
+        "localLinks": 54,
+        "primaryDocuments": 5
+      }
+    },
+    {
+      "name": "Story to acceptance-criteria traceability",
+      "result": "Passed",
+      "details": {
+        "stories": 25,
+        "scenarios": 67,
+        "implementationLinks": "Pending"
+      }
+    },
+    {
+      "name": "Embedded Gherkin structure",
+      "result": "Passed",
+      "details": {
+        "featureBlocks": 25,
+        "scenarios": 67,
+        "scope": "Structure and author review; no Cucumber parser or test execution"
+      }
+    },
+    {
+      "name": "Rule, NFR and review-register identifiers",
+      "result": "Passed",
+      "details": {
+        "businessRules": 28,
+        "nfrs": 12,
+        "reviewQuestions": 9
+      }
+    },
+    {
+      "name": "Foundation progress remains truthful",
+      "result": "Passed",
+      "details": {
+        "pending": 21,
+        "complete": 0,
+        "applicationImplementation": "Not Started"
+      }
+    },
+    {
+      "name": "Original source files preserved",
+      "result": "Passed",
+      "details": {
+        "businessSources": 3,
+        "htmlDemoUnchanged": true
+      }
+    }
+  ],
+  "notRun": [
+    "Cucumber parser (not installed)",
+    "Mermaid renderer/parser (not installed)",
+    "Application tests, NFR load/security/recovery execution"
+  ],
+  "issues": [],
+  "passed": true,
+  "reviewInputs": [
+    {
+      "file": "Docs/requirements/README.md",
+      "sha256": "966f5ce8b9e705b5dd5f0481667e9ef422049cc22e9a1e46810e46735a2cdb23",
+      "bytes": 11081
+    },
+    {
+      "file": "Docs/requirements/product-backlog.md",
+      "sha256": "1a4d26e7c9498f52dfbca06b405cf8ca87d2621dd6dfd6756d389d8c1f8cc874",
+      "bytes": 13915
+    },
+    {
+      "file": "Docs/requirements/business-rules-and-model.md",
+      "sha256": "b94bd20287dc542b2f239e41c205544d36484d30395c1021dd17d092d63a30de",
+      "bytes": 24210
+    },
+    {
+      "file": "Docs/requirements/acceptance-criteria.md",
+      "sha256": "00fc36d317e207a3b0b83527ca5afcf616440b9461186ecbdd62350b3f12cd6a",
+      "bytes": 30476
+    },
+    {
+      "file": "Docs/requirements/nonfunctional-requirements.md",
+      "sha256": "d88a95e7c99d2df9e0c2d12ddcd37158168c3b8308bad18df10a348828599100",
+      "bytes": 13277
+    }
+  ],
+  "cliChecks": [
+    {
+      "command": "openspec schema validate intent-driven --json",
+      "exitCode": 0,
+      "data": {
+        "name": "intent-driven",
+        "path": "E:\\Acupuncture-Resource-Scheduling-System\\openspec\\schemas\\intent-driven",
+        "valid": true,
+        "issues": []
+      }
+    },
+    {
+      "command": "openspec doctor --json",
+      "exitCode": 0,
+      "data": {
+        "root": {
+          "path": "E:\\Acupuncture-Resource-Scheduling-System",
+          "source": "nearest",
+          "healthy": true,
+          "status": []
+        },
+        "store": null,
+        "references": [],
+        "status": []
+      }
+    },
+    {
+      "command": "openspec validate --all --strict --json --no-interactive",
+      "exitCode": 0,
+      "data": {
+        "items": [
+          {
+            "id": "establish-clinicflow-local-foundation",
+            "type": "change",
+            "valid": true,
+            "issues": [],
+            "durationMs": 36
+          },
+          {
+            "id": "establish-solo-development-process",
+            "type": "change",
+            "valid": true,
+            "issues": [],
+            "durationMs": 74
+          }
+        ],
+        "summary": {
+          "totals": {
+            "items": 2,
+            "passed": 2,
+            "failed": 0
+          },
+          "byType": {
+            "change": {
+              "items": 2,
+              "passed": 2,
+              "failed": 0
+            },
+            "spec": {
+              "items": 0,
+              "passed": 0,
+              "failed": 0
+            }
+          }
+        },
+        "version": "1.0",
+        "root": {
+          "path": "E:\\Acupuncture-Resource-Scheduling-System",
+          "source": "nearest"
+        }
+      }
+    },
+    {
+      "command": "node scripts/check-process.mjs",
+      "exitCode": 0,
+      "output": "{\n  \"passed\": true,\n  \"checks\": 7,\n  \"pilotCases\": 0,\n  \"issues\": []\n}"
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "output": ""
+    }
+  ],
+  "finalLinkRecheck": {
+    "markdownFiles": 16,
+    "localLinks": 55
+  }
+}

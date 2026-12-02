@@ -1,0 +1,112 @@
+{
+  "recordedOn": "2026-11-16",
+  "timezone": "Asia/Bangkok",
+  "passed": true,
+  "scope": "Node.js/NestJS baseline authoring and planning only",
+  "markdownFiles": 32,
+  "localLinks": 101,
+  "foundation": {
+    "requirements": 8,
+    "scenarios": 15,
+    "tasks": 21,
+    "complete": 0
+  },
+  "dispatch": {
+    "tasks": 31,
+    "complete": 0
+  },
+  "sourceFilesUnchanged": 3,
+  "demoUnchanged": true,
+  "appSourcePresent": false,
+  "inputHashes": [
+    {
+      "file": "AGENTS.md",
+      "sha256": "5b12253a8c7bbc5d2c72457ebfbae718c58abca93cadeaf6bbdf09984fb0943c"
+    },
+    {
+      "file": "openspec/changes/establish-clinicflow-local-foundation/proposal.md",
+      "sha256": "e026041a7eefa80ccdcfc85318683b3a06843b4eaea2d1f3ecf74506c793f2ab"
+    },
+    {
+      "file": "openspec/changes/establish-clinicflow-local-foundation/specs/local-runtime-foundation/spec.md",
+      "sha256": "44de0c657b5f29f992a14a2a737128b32dc213d60e0ab40e211be1de534da07e"
+    },
+    {
+      "file": "openspec/changes/establish-clinicflow-local-foundation/tasks.md",
+      "sha256": "a9835db46d05fd86e2857df56df9501f3d2ddf996a413848f0259c5a26161c6a"
+    },
+    {
+      "file": "openspec/changes/establish-clinicflow-local-foundation/design.md",
+      "sha256": "2b632a23c67fb2154b0cdd508112dad1e587732151fd166c2041a18d3d290973"
+    },
+    {
+      "file": "openspec/changes/establish-clinicflow-local-foundation/adr-index.md",
+      "sha256": "e6d5f73bf8c669fb1c4991f518b4ea2e94360e8fd710c1151deac041ce9130a0"
+    },
+    {
+      "file": "openspec/changes/establish-clinicflow-local-foundation/adr/0001-adopt-nodejs-nestjs.md",
+      "sha256": "ca1a7fd031ede6df08be4f5b173a4d4b48a63c8cb147523077b3fd815cfdc5ac"
+    },
+    {
+      "file": "openspec/changes/introduce-configurable-automatic-dispatch/design.md",
+      "sha256": "b71e8d283c47942b0584c69e65a1580b9360ed3d219df74e0bf836d6b22af0ef"
+    },
+    {
+      "file": "openspec/changes/introduce-configurable-automatic-dispatch/tasks.md",
+      "sha256": "227ad914428a8d7b53cd61365e318e9fb3f8b519ccc8d3774ea567e07b833bb6"
+    },
+    {
+      "file": "Docs/requirements/business-rules-and-model.md",
+      "sha256": "1a0b3de89a32d94e689b07e4d261ccb32078ac6b6aaa4e8d1b183c028b1578e7"
+    },
+    {
+      "file": "Docs/requirements/data-and-state-contracts.md",
+      "sha256": "539234668ef91fb957303d30646fa537d83be80128eac4322636e01e302ee588"
+    },
+    {
+      "file": "openspec/changes/establish-solo-development-process/execution-plan.md",
+      "sha256": "ea0e2ca8eb8f0ac636600dca1f3733247f79027485e1a3e87cfcb7c2edffd50f"
+    },
+    {
+      "file": "openspec/changes/establish-solo-development-process/specs/architecture-and-development-discipline/spec.md",
+      "sha256": "15b58e6ffc815780460dccf1eb97ace15f5c1c715df0779458693946ebd2703f"
+    },
+    {
+      "file": "Docs/process/handbook.md",
+      "sha256": "8b2f7be9709fc0442d2d5ba128ebb1f3c9560e6372c6ee7ba49fc31926d22b62"
+    },
+    {
+      "file": "Docs/requirements/README.md",
+      "sha256": "244236a2d12d463f60022fec942ffaaac96c616017ddf476e34cc30968f26c97"
+    },
+    {
+      "file": "openspec/config.yaml",
+      "sha256": "5d1bd28ae38e9692f58e0bc817f1f2ba84a1f61907ae6ea3dd3e99c7ddf06665"
+    }
+  ],
+  "notRun": [
+    "Application builds/unit/API tests",
+    "PostgreSQL runtime connectivity",
+    "Compiler/adapter benchmarks",
+    "Deployment",
+    "Mermaid renderer/Cucumber parser"
+  ],
+  "cliChecks": {
+    "exitCode": 0,
+    "output": "Note: Schema commands are experimental and may change.\n{\n  \"name\": \"intent-driven\",\n  \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\\\\openspec\\\\schemas\\\\intent-driven\",\n  \"valid\": true,\n  \"issues\": []\n}\n{\n  \"root\": {\n    \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\",\n    \"source\": \"nearest\",\n    \"healthy\": true,\n    \"status\": []\n  },\n  \"store\": null,\n  \"references\": [],\n  \"status\": []\n}\n{\n  \"items\": [\n    {\n      \"id\": \"establish-clinicflow-local-foundation\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 33\n    },\n    {\n      \"id\": \"establish-solo-development-process\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 62\n    },\n    {\n      \"id\": \"introduce-configurable-automatic-dispatch\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 48\n    }\n  ],\n  \"summary\": {\n    \"totals\": {\n      \"items\": 3,\n      \"passed\": 3,\n      \"failed\": 0\n    },\n    \"byType\": {\n      \"change\": {\n        \"items\": 3,\n        \"passed\": 3,\n        \"failed\": 0\n      },\n      \"spec\": {\n        \"items\": 0,\n        \"passed\": 0,\n        \"failed\": 0\n      }\n    }\n  },\n  \"version\": \"1.0\",\n  \"root\": {\n    \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\",\n    \"source\": \"nearest\"\n  }\n}\n{\n  \"passed\": true,\n  \"checks\": 7,\n  \"pilotCases\": 0,\n  \"issues\": []\n}\n",
+    "commands": [
+      "openspec schema validate intent-driven --json",
+      "openspec doctor --json",
+      "openspec validate --all --strict --json --no-interactive",
+      "OPENSPEC_CLI=<known local CLI> node scripts/check-process.mjs"
+    ],
+    "processCheckerCases": 7
+  },
+  "primarySources": [
+    "https://nodejs.org/en/about/previous-releases",
+    "https://docs.nestjs.com/deployment",
+    "https://docs.nestjs.com/fundamentals/custom-providers",
+    "https://docs.nestjs.com/fundamentals/testing",
+    "https://node-postgres.com/"
+  ]
+}

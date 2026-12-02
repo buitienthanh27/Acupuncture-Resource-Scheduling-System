@@ -1,0 +1,360 @@
+{
+  "recordId": "CHECK-CHECKPOINT-20261202",
+  "parentRevision": "142388abe1abb97d69060fb0da39604dd92e3a46",
+  "clientDate": "2026-12-02",
+  "timezone": "Asia/Bangkok",
+  "archiveWorkingTreeBeforeRestaging": [
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/tasks.md",
+      "sha256": "1f1616bad882d85ab14cbc295726eda11aa18b32572795628a905a73410d41a6"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/verification-and-release-control/spec.md",
+      "sha256": "d2c50f4284e6b9f5358afa3c8c946f2dd37b96dc6544306ececa350763707a07"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/solo-delivery-governance/spec.md",
+      "sha256": "ba0f61df80a26d96f4d83a42489ee7f9db671ebb9b13c4d5b7e13045dacf685e"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/requirements-and-change-control/spec.md",
+      "sha256": "d07242a1cf28143fb2e37eeb6a4edd6b7eba4ed396f6894ca9af16972709c27c"
+    },
+    {
+      "path": "Docs/_archive/simulations/cutoff-comparison.mjs",
+      "sha256": "03b0c56d20eecb3af7a92ccf2f5d1fc2343f4f2d6fe069e7d909d9e48b34a3dc"
+    },
+    {
+      "path": "Docs/_archive/simulations/cutoff-comparison.md",
+      "sha256": "b1608545cf1f18ca935918727da4502699b40803f61d3f52907af3906b7f516b"
+    },
+    {
+      "path": "Docs/_archive/simulations/cutoff-comparison-results.json",
+      "sha256": "c961eafcbfd154a1a2b587e1f3a6c6dcc167f8a4a8f1ef966b964f15e7f63f0e"
+    },
+    {
+      "path": "Docs/_archive/simulations/cutoff-comparison-checks.json",
+      "sha256": "520587dbb36c1bc20ce3d7f1b13203e49c213bb6d2783fd76a5b8119bf68e01d"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/operations-and-process-improvement/spec.md",
+      "sha256": "5811287188650612224caf2e148049a8f689ec404bafdfd8f8320c6e0e55728e"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/architecture-and-development-discipline/spec.md",
+      "sha256": "15b58e6ffc815780460dccf1eb97ace15f5c1c715df0779458693946ebd2703f"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/reviews/2026-11-12-ba-pm-review-source.txt",
+      "sha256": "f1602d0271c84d04c6af9634489727990de3b43148181af43aae634ccd73a75b"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/review-resolution.md",
+      "sha256": "8093c4c3d62fed1049ab51152a6a560f7f119e179adf5901ac57f606033ad827"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/report-catalog.md",
+      "sha256": "bc94d507fdfe1c2439f588cc99b66c67a5c34de662f5e86dc0ce5b0cc137d8eb"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/README.md",
+      "sha256": "02d940fe9f744a5d604c6460ef88f44d8c51edd8af63483e5bd41cfeaa5567bb"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/product-backlog.md",
+      "sha256": "f854642622ee235b29d9d43ef1c1959207b71d07a9d8a6befb96e91c24dffd4c"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/operational-workflows.md",
+      "sha256": "20c71b58e298b9ad9b78822c7387f6146eb99379655d1b9108bb8aaf2f706213"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/nonfunctional-requirements.md",
+      "sha256": "94bb0e8cc8c88ac36536e7690cf1a0d9413ffa20bea7faddfc44a4cb0a680d08"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/dispatch-scope-reconciliation.md",
+      "sha256": "aa2d99c8b12620dd254c6b6c6155311d8729fdf7e69e4c7e519ec5d800873a96"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/data-and-state-contracts.md",
+      "sha256": "539234668ef91fb957303d30646fa537d83be80128eac4322636e01e302ee588"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/business-rules-and-model.md",
+      "sha256": "1a0b3de89a32d94e689b07e4d261ccb32078ac6b6aaa4e8d1b183c028b1578e7"
+    },
+    {
+      "path": "Docs/_archive/requirements-legacy/acceptance-criteria.md",
+      "sha256": "b5e10a9a281f1b8335c90c7095a70b8793e4a2c64bc73b7b3b638a343ed28407"
+    },
+    {
+      "path": "Docs/_archive/README.md",
+      "sha256": "d037f2819c49d17f7e80711438bb2914dc7580319a06426da8c0042232a72ac7"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/references/sdp-v1.0-source.txt",
+      "sha256": "1f6eef8d3559ef630b20c5644fa4298964ddb8e6bae32bb5859cbdb2769f4b63"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/proposal.md",
+      "sha256": "1bb64dfb9752aa17f7158c8ecc64b4e1ee8a42c4de31a1494e169d68509ecf3d"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/execution-plan.md",
+      "sha256": "ea0e2ca8eb8f0ac636600dca1f3733247f79027485e1a3e87cfcb7c2edffd50f"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/design.md",
+      "sha256": "95ceeb81debfb7e6d80b74416869be0f2d9b4fb3d0feef2a7edb9013dbcd0c53"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/adr-index.md",
+      "sha256": "10e8cb00f3a20974277666bfc7fcd9525e67e510833914de99e2986f18da6a4b"
+    },
+    {
+      "path": "Docs/_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_va_Thiet_ke_he_thong_v2.docx",
+      "sha256": "5558550c794e5b9362dcd2855584426e42cea4798b92209f1aa19d4e97b42f6f"
+    },
+    {
+      "path": "Docs/_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_v2.pdf",
+      "sha256": "30084ad132c48abfe0872081f7424d994bfa3c6d96186eca20e99d8aadce9a49"
+    },
+    {
+      "path": "Docs/_archive/original-inputs/ClinicFlow_EPICS_Phase123_MoRong_v2.xlsx",
+      "sha256": "186a72ac7c5579edef896d16c7263fa001fb52bad1de11e63d821f3efa8fae89"
+    },
+    {
+      "path": "Docs/_archive/original-inputs/ClinicFlow_Demo_v2.html",
+      "sha256": "2a45728594f6e55daa2091672ae6c556561533702b0ab397bb518ef6507cf38b"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/adr/0001-explicit-adr-completion-index.md",
+      "sha256": "773a706cda19e8c5a3c02bad7f0ec95519983f545a5395b25370cb5703a7ef91"
+    },
+    {
+      "path": "openspec/changes/archive/2026-11-28-establish-solo-development-process/.openspec.yaml",
+      "sha256": "7d6cd18cf1d437251b142f1076b2e3da5083e72b4cff15365792843004798b0c"
+    },
+    {
+      "path": "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt",
+      "sha256": "ce9f800684525bf59dae204f1f29c33bd6fe1085235c0a291ba0d699e96a5b4b"
+    },
+    {
+      "path": "Docs/_archive/discovery/source-inventory.json",
+      "sha256": "56b81fdfbc8cb574265dea69551299017987bc6e8aa081fa4d1dcc70b825aee7"
+    },
+    {
+      "path": "Docs/_archive/discovery/overview.md",
+      "sha256": "3e8c0c9d4c3df358fbdda7902ad8f5bb85ab7c3d6fe9bc098a71ff73a3f9008e"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/12-production-readiness-roadmap.md",
+      "sha256": "aefddb709f52a057df17886fab56bd5cde17ba28eebb0bd1a5055639f7bfeb27"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/11-mvp-vs-phase2-scope.md",
+      "sha256": "b8c567a500f10b336d4cf72b84f426ee366590ca0176a1c65146cfaae65ab7e9"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/10-gap-analysis-and-priorities.md",
+      "sha256": "8493b58567ebe5ed93def9c0ab76c59504ea5bcca0db18b01d06c8bb9f8034a9"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/09-requirement-traceability-matrix.md",
+      "sha256": "4f5316a707b58f2ff145f23ef2298e013a0f0f2e76a8c2082f9b213f31919c45"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md",
+      "sha256": "1eaed6b1373bdde1943a85c72f0ce028239ac855bd92aeafe1ff0b6de24e83f2"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/07-security-reliability-review.md",
+      "sha256": "b19dfc2562ef6e23835eca85926e00d656d34d7a136fe213abeaea618f59564a"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/06-database-architecture-review.md",
+      "sha256": "f82276e0c5c63cc73aa6f409f0b90e241c06cbbf180cbc50253beca4696060d1"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/05-scheduling-logic-review.md",
+      "sha256": "00a7613d2db44980d15f47e28c9c817be1776a49643a6a168a900e445a28dd76"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/04-non-functional-requirements-review.md",
+      "sha256": "4d214dcf96c4fb03e51759b94a098218ac6f1d4cd678d25884278cbdb51189ba"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/03-functional-requirements-review.md",
+      "sha256": "9f64818f3dc6fecc092733b5a19acf84a407a2c5410e3645d1d2ca147eaac367"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/02-business-requirements-review.md",
+      "sha256": "a85b1c6ad84a46b1c7d09953004cb079f1af9fbfb9f7231609648dad68cce981"
+    },
+    {
+      "path": "Docs/_archive/audits/production-readiness/01-executive-summary.md",
+      "sha256": "caf00f330eabe18cbcb8eb2bb67c49134e5b87ba5b9174df8784ce79828dfc81"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Initial staging with autocrlf=false",
+      "recordedAtRuntimeUtc": "2026-12-02T07:48:00.6016552Z",
+      "command": "git -c core.autocrlf=false diff --cached --check",
+      "result": "Failed",
+      "exitCode": 2,
+      "issueLocations": 3419,
+      "affectedPaths": [
+        "Docs/_archive/audits/production-readiness/06-database-architecture-review.md",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md",
+        "Docs/_archive/audits/production-readiness/10-gap-analysis-and-priorities.md",
+        "Docs/_archive/audits/production-readiness/11-mvp-vs-phase2-scope.md",
+        "Docs/_archive/audits/production-readiness/12-production-readiness-roadmap.md",
+        "Docs/_archive/discovery/overview.md",
+        "Docs/_archive/discovery/source-inventory.json",
+        "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt",
+        "Docs/_archive/original-inputs/ClinicFlow_Demo_v2.html",
+        "Docs/_archive/requirements-legacy/reviews/2026-11-12-ba-pm-review-source.txt",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/.openspec.yaml",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/adr-index.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/adr/0001-explicit-adr-completion-index.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/design.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/proposal.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/references/sdp-v1.0-source.txt",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/architecture-and-development-discipline/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/operations-and-process-improvement/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/requirements-and-change-control/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/solo-delivery-governance/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/verification-and-release-control/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/tasks.md",
+        "openspec/specs/architecture-and-development-discipline/spec.md",
+        "openspec/specs/operations-and-process-improvement/spec.md",
+        "openspec/specs/requirements-and-change-control/spec.md",
+        "openspec/specs/solo-delivery-governance/spec.md",
+        "openspec/specs/verification-and-release-control/spec.md"
+      ],
+      "originalInputIndexComparison": [
+        {
+          "path": "Docs/_archive/original-inputs/ClinicFlow_Demo_v2.html",
+          "expectedGitBlob": "8091e754b35a4c31c86dfd90c0f1cc457631a4b5",
+          "stagedGitBlob": "baf05a6dc7df0a15d5d0d85068902d32f84af82d",
+          "matched": false
+        },
+        {
+          "path": "Docs/_archive/original-inputs/ClinicFlow_EPICS_Phase123_MoRong_v2.xlsx",
+          "expectedGitBlob": "cac7b088492b58d016e28b9f1cdf4e550ec33c60",
+          "stagedGitBlob": "cac7b088492b58d016e28b9f1cdf4e550ec33c60",
+          "matched": true
+        },
+        {
+          "path": "Docs/_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_v2.pdf",
+          "expectedGitBlob": "68bc4b67024373c732596257cbc5de38c4d697e2",
+          "stagedGitBlob": "68bc4b67024373c732596257cbc5de38c4d697e2",
+          "matched": true
+        },
+        {
+          "path": "Docs/_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_va_Thiet_ke_he_thong_v2.docx",
+          "expectedGitBlob": "c6951efb8861954465ea894ccdf59a0c47b90614",
+          "stagedGitBlob": "c6951efb8861954465ea894ccdf59a0c47b90614",
+          "matched": true
+        }
+      ],
+      "diagnosis": "Overriding the repository core.autocrlf=true staged raw CRLF, so HTML canonical Git blob differs and CRLF was flagged as trailing whitespace. Preserve archive working-tree bytes; restage with repository normalization and inspect remaining historical whitespace separately."
+    },
+    {
+      "name": "Restaged with repository autocrlf=true; diff diagnostic still overrode autocrlf=false",
+      "recordedAtRuntimeUtc": "2026-12-02T07:48:23.5488775Z",
+      "fullStagedWhitespaceExitCode": 2,
+      "fullStagedIssueLocations": 3419,
+      "activeCommand": "git -c core.autocrlf=false diff --cached --check -- . ':(exclude)Docs/_archive/**' ':(exclude)openspec/changes/archive/**'",
+      "activeStagedWhitespaceExitCode": 2,
+      "activeResult": "Failed",
+      "originalInputGitBlobs": [
+        {
+          "path": "Docs/_archive/original-inputs/ClinicFlow_Demo_v2.html",
+          "matched": true
+        },
+        {
+          "path": "Docs/_archive/original-inputs/ClinicFlow_EPICS_Phase123_MoRong_v2.xlsx",
+          "matched": true
+        },
+        {
+          "path": "Docs/_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_v2.pdf",
+          "matched": true
+        },
+        {
+          "path": "Docs/_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_va_Thiet_ke_he_thong_v2.docx",
+          "matched": true
+        }
+      ],
+      "archivedWorkingTreeFilesChanged": 0,
+      "archivePolicy": "Preserve historical bytes; report existing archive whitespace separately from active authoring checks.",
+      "reportedIssuePaths": [
+        "Docs/_archive/audits/production-readiness/06-database-architecture-review.md",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md",
+        "Docs/_archive/audits/production-readiness/10-gap-analysis-and-priorities.md",
+        "Docs/_archive/audits/production-readiness/11-mvp-vs-phase2-scope.md",
+        "Docs/_archive/audits/production-readiness/12-production-readiness-roadmap.md",
+        "Docs/_archive/discovery/overview.md",
+        "Docs/_archive/discovery/source-inventory.json",
+        "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt",
+        "Docs/_archive/original-inputs/ClinicFlow_Demo_v2.html",
+        "Docs/_archive/requirements-legacy/reviews/2026-11-12-ba-pm-review-source.txt",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/.openspec.yaml",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/adr-index.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/adr/0001-explicit-adr-completion-index.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/design.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/proposal.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/references/sdp-v1.0-source.txt",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/architecture-and-development-discipline/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/operations-and-process-improvement/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/requirements-and-change-control/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/solo-delivery-governance/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/specs/verification-and-release-control/spec.md",
+        "openspec/changes/archive/2026-11-28-establish-solo-development-process/tasks.md",
+        "openspec/specs/architecture-and-development-discipline/spec.md",
+        "openspec/specs/operations-and-process-improvement/spec.md",
+        "openspec/specs/requirements-and-change-control/spec.md",
+        "openspec/specs/solo-delivery-governance/spec.md",
+        "openspec/specs/verification-and-release-control/spec.md"
+      ],
+      "diagnosis": "Diff used a different autocrlf setting from staging. Inspect canonical index blobs and rerun diff with unchanged repository settings; this diagnostic is not the final active authoring result."
+    },
+    {
+      "name": "Final staged checks with repository normalization",
+      "recordedAtRuntimeUtc": "2026-12-02T07:49:52.9660274Z",
+      "fullCommand": "git diff --cached --check",
+      "fullExitCode": 2,
+      "fullResult": "Historical whitespace retained in archived source files",
+      "historicalIssueLocations": [
+        "Docs/_archive/audits/production-readiness/06-database-architecture-review.md:125: trailing whitespace.",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md:16: trailing whitespace.",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md:20: trailing whitespace.",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md:22: trailing whitespace.",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md:25: trailing whitespace.",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md:27: trailing whitespace.",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md:30: trailing whitespace.",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md:33: trailing whitespace.",
+        "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt:483: trailing whitespace.",
+        "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt:485: trailing whitespace.",
+        "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt:487: trailing whitespace.",
+        "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt:499: trailing whitespace.",
+        "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt:511: trailing whitespace.",
+        "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt:588: trailing whitespace.",
+        "Docs/_archive/requirements-legacy/reviews/2026-11-12-ba-pm-review-source.txt:136: trailing whitespace."
+      ],
+      "historicalIssuePaths": [
+        "Docs/_archive/audits/production-readiness/06-database-architecture-review.md",
+        "Docs/_archive/audits/production-readiness/08-edge-cases-and-test-scenarios.md",
+        "Docs/_archive/discovery/sources/2026-11-13-dispatch-interview-source.txt",
+        "Docs/_archive/requirements-legacy/reviews/2026-11-12-ba-pm-review-source.txt"
+      ],
+      "activeCommand": "git diff --cached --check -- . ':(exclude)Docs/_archive/**' ':(exclude)openspec/changes/archive/**'",
+      "activeExitCode": 0,
+      "activeResult": "Passed",
+      "archivedWorkingTreeFilesChanged": 0,
+      "reason": "Historical archives are preserved, not active authoring inputs. Only 15 existing whitespace locations across four archived files remain; all active staged files pass."
+    }
+  ]
+}

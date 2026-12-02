@@ -1,0 +1,141 @@
+{
+  "recordId": "DOC-CHECKPOINT-20261202",
+  "clientDate": "2026-12-02",
+  "timezone": "Asia/Bangkok",
+  "recordedAtRuntimeUtc": "2026-12-02T07:42:20.3811489Z",
+  "scope": "Read-only architecture reference inventory and preservation checks before one local ClinicFlow documentation commit; no application implementation",
+  "clinicFlowParentRevision": "142388abe1abb97d69060fb0da39604dd92e3a46",
+  "authorizedGitPaths": [
+    "AGENTS.md",
+    "Docs/",
+    "glossary/",
+    "openspec/",
+    "scripts/check-process.mjs"
+  ],
+  "referenceRoot": "E:\\travel-agent",
+  "referenceHead": "650bb0ea8972a25d2246a105017d67f091ea6eb5",
+  "selectedReferenceWorkingTreeStatus": [],
+  "referenceFiles": [
+    {
+      "path": "README.md",
+      "sha256": "794751aef19863fd8235739fb9f6fb7f92840c319a0c6171c7636422947b589b",
+      "bytes": 5527
+    },
+    {
+      "path": "docs/project-structure.md",
+      "sha256": "d1b532edb7f48375b87fe55d32c664d128fc826d8b34473c8e94d080883cacfd",
+      "bytes": 6439
+    },
+    {
+      "path": "docs/clean-architecture-fastapi-ai-prompt-v2.md",
+      "sha256": "4f36ade04fe766eb5e90ea42978c5d5b2f0380f10d600eae60e799f8e5a29c8c",
+      "bytes": 16076
+    },
+    {
+      "path": "docs/development.md",
+      "sha256": "b05e37f64752dfdb6aa760b9506b7779174314e8805fbc15ef0801907b9c3cfa",
+      "bytes": 8407
+    },
+    {
+      "path": "docs/diagrams.md",
+      "sha256": "6ed19a3a8630288b252a084cb68f8ac77e5b851b2f60a1ffab8fe97d4eaff852",
+      "bytes": 6362
+    },
+    {
+      "path": "openspec/config.yaml",
+      "sha256": "f4596433937906365d1b930c36fb0eca65253a5b3181fece5ac89cb1f057a2cc",
+      "bytes": 2117
+    },
+    {
+      "path": "app/domain/repositories/unit_of_work.py",
+      "sha256": "ffa033325a535fc3dbbf3370ed6996773193a732d8597a33378da8e9d2f76998",
+      "bytes": 873
+    },
+    {
+      "path": "app/infrastructure/database/unit_of_work.py",
+      "sha256": "767d3e6e8a3a7e7afd878315534202bbcbe54d32308117c95ccdf1f1dd136f1a",
+      "bytes": 2016
+    },
+    {
+      "path": "app/bootstrap/providers.py",
+      "sha256": "a1d7559cdfa2a89cc93c8573cb539ec236c37723a1b2c5ebdb28efb2d50a81a4",
+      "bytes": 3693
+    },
+    {
+      "path": "app/bootstrap/container.py",
+      "sha256": "8d2037a6336236ab7438172417470dd45c570d8b4f6aebc9e4bf33b3ad52dcac",
+      "bytes": 328
+    },
+    {
+      "path": "app/application/use_cases/contacts/create_contact.py",
+      "sha256": "03bff146c02e138907323a4d4f8b12256436b2e6aa85f32abd129e04a4e15239",
+      "bytes": 690
+    },
+    {
+      "path": "app/application/dto/contact_dto.py",
+      "sha256": "798d906d0774d00c94a301207e6a11d664861a3ce825dde289d92e294da62f0d",
+      "bytes": 836
+    },
+    {
+      "path": "app/application/mappers/contact_mapper.py",
+      "sha256": "e9c29f76b166071d441daa95f58266e1493628d3daefb325ecdbb09ba89e0c01",
+      "bytes": 1018
+    },
+    {
+      "path": "app/presentation/api/routers/contacts.py",
+      "sha256": "1a4df39e5a154c7386fd5e89dbe9e85e5eafb87db65bc7d17ee531da9ec62cd7",
+      "bytes": 4672
+    },
+    {
+      "path": "tests/unit/infrastructure/test_uow_and_repos.py",
+      "sha256": "ad98f7894713188decd8fb0ea611b1df597cfb86f50f66b9ca8b2ac23c4c3895",
+      "bytes": 2606
+    }
+  ],
+  "primaryArchitectureDocuments": [
+    "docs/project-structure.md",
+    "docs/clean-architecture-fastapi-ai-prompt-v2.md",
+    "openspec/config.yaml"
+  ],
+  "contextOnly": [
+    {
+      "reason": "Legacy MySQL/mock auth/old paths; not ClinicFlow runtime baseline",
+      "path": "docs/development.md"
+    },
+    {
+      "reason": "Lorem/demo diagrams, not ClinicFlow architecture",
+      "path": "docs/diagrams.md"
+    }
+  ],
+  "adaptation": "Keep inward dependency, pure domain, Use Case/DTO/mapper/ports and transaction lifetimes; adapt to Express/strict TypeScript/Zod HTTP, pg/PgUnitOfWork/PostgreSQL18, React19/Vite8 and three ClinicFlow modules",
+  "architectureGate": "G3 In Review; new ADRs Proposed",
+  "implementationGate": "G4 On Hold at user request for steps 3-4 architecture review",
+  "originalInputPreservation": [
+    {
+      "original": "Docs/ClinicFlow_Demo_v2.html",
+      "archive": "Docs/_archive/original-inputs/ClinicFlow_Demo_v2.html",
+      "gitBlob": "8091e754b35a4c31c86dfd90c0f1cc457631a4b5",
+      "contentPreserved": true
+    },
+    {
+      "original": "Docs/ClinicFlow_EPICS_Phase123_MoRong_v2.xlsx",
+      "archive": "Docs/_archive/original-inputs/ClinicFlow_EPICS_Phase123_MoRong_v2.xlsx",
+      "gitBlob": "cac7b088492b58d016e28b9f1cdf4e550ec33c60",
+      "contentPreserved": true
+    },
+    {
+      "original": "Docs/ClinicFlow_Phan_tich_nghiep_vu_v2.pdf",
+      "archive": "Docs/_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_v2.pdf",
+      "gitBlob": "68bc4b67024373c732596257cbc5de38c4d697e2",
+      "contentPreserved": true
+    },
+    {
+      "original": "Docs/ClinicFlow_Phan_tich_nghiep_vu_va_Thiet_ke_he_thong_v2.docx",
+      "archive": "Docs/_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_va_Thiet_ke_he_thong_v2.docx",
+      "gitBlob": "c6951efb8861954465ea894ccdf59a0c47b90614",
+      "contentPreserved": true
+    }
+  ],
+  "referenceRepoModifiedByThisTask": false,
+  "applicationSourcePresent": false
+}

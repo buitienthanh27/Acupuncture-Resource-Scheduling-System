@@ -1,0 +1,45 @@
+{
+  "recordedOn": "2026-11-16",
+  "timezone": "Asia/Bangkok",
+  "passed": true,
+  "scope": "Exploratory calculator and inline interaction logic; not production scheduler, clinical approval or browser visual inspection",
+  "runs": 8,
+  "constraintValidation": "8/8 ResourceFeasibleOnly",
+  "deterministicReplay": true,
+  "pairedInputHashesEqual": true,
+  "uiDataRowsMatched": 8,
+  "uiInteractions": 4,
+  "widgetStateRestore": true,
+  "markdownFiles": 6,
+  "localLinks": 31,
+  "applicationTaskProgress": {
+    "foundation": "0/21",
+    "dispatch": "0/31"
+  },
+  "inputs": [
+    {
+      "file": "Docs/simulations/cutoff-comparison.mjs",
+      "sha256": "03b0c56d20eecb3af7a92ccf2f5d1fc2343f4f2d6fe069e7d909d9e48b34a3dc"
+    },
+    {
+      "file": "Docs/simulations/cutoff-comparison-results.json",
+      "sha256": "c961eafcbfd154a1a2b587e1f3a6c6dcc167f8a4a8f1ef966b964f15e7f63f0e"
+    },
+    {
+      "file": "C:/Users/Tu/.codex/visualizations/2026/11/12/01a1cf85-854f-7481-b268-cf82f5be385d/cutoff-comparison.html",
+      "sha256": "1c19167c0e37cc63c3f13280df1fc2e1106477763a3d225fca0676a2aaab7a4e"
+    }
+  ],
+  "processChecker": {
+    "result": "Preflight failed; process checks not run in this session",
+    "reason": "Node runtime could not resolve/read the OpenSpec CLI, including a retry with the known OPENSPEC_CLI path",
+    "applicationImpact": "No impact on the independent exploratory calculator and its validation results"
+  },
+  "notRun": [
+    "Process checker after OpenSpec CLI preflight failure",
+    "Browser rendering/visual inspection",
+    "Production dispatch optimizer",
+    "Application backend/frontend/PostgreSQL tests",
+    "Clinical monitoring/SOP/actual staff rest verification"
+  ]
+}

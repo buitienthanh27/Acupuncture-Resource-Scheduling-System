@@ -1,0 +1,209 @@
+{
+  "recordedAt": "2026-11-12T12:34:35.695Z",
+  "timezone": "Asia/Bangkok",
+  "scope": "Requirements revision 0.2 authoring; not G2/G3 approval or product tests",
+  "baseRevision": "142388abe1abb97d69060fb0da39604dd92e3a46",
+  "checks": [
+    {
+      "name": "Markdown links, anchors, tables and companions",
+      "result": "Passed",
+      "details": {
+        "markdownFiles": 24,
+        "requirementsMarkdown": 18,
+        "localLinks": 85
+      }
+    },
+    {
+      "name": "Story and AC mapping with preserved original IDs",
+      "result": "Passed",
+      "details": {
+        "stories": 30,
+        "proposedMust": 28,
+        "candidateStories": 2,
+        "scenarios": 83,
+        "originalScenarios": 67,
+        "candidateScenarios": 5
+      }
+    },
+    {
+      "name": "Gherkin structure only",
+      "result": "Passed",
+      "details": {
+        "features": 30,
+        "scenarios": 83,
+        "parser": "Not Run (not installed)",
+        "productExecution": "Not Run"
+      }
+    },
+    {
+      "name": "Rules, NFR and review handling register",
+      "result": "Passed",
+      "details": {
+        "businessRules": 32,
+        "nfrs": 15,
+        "reviewGroups": 12,
+        "openQuestions": 9,
+        "original18IssueFile": "Not supplied; not reconstructed"
+      }
+    },
+    {
+      "name": "Source integrity and implementation scope",
+      "result": "Passed",
+      "details": {
+        "originalBusinessSources": 3,
+        "demoUnchanged": true,
+        "pastedReviewSha256": "f1602d0271c84d04c6af9634489727990de3b43148181af43aae634ccd73a75b",
+        "foundationTasks": {
+          "complete": 0,
+          "total": 21
+        }
+      }
+    }
+  ],
+  "cliChecks": [
+    {
+      "command": "openspec schema validate intent-driven --json",
+      "exitCode": 0,
+      "data": {
+        "name": "intent-driven",
+        "path": "E:\\Acupuncture-Resource-Scheduling-System\\openspec\\schemas\\intent-driven",
+        "valid": true,
+        "issues": []
+      }
+    },
+    {
+      "command": "openspec doctor --json",
+      "exitCode": 0,
+      "data": {
+        "root": {
+          "path": "E:\\Acupuncture-Resource-Scheduling-System",
+          "source": "nearest",
+          "healthy": true,
+          "status": []
+        },
+        "store": null,
+        "references": [],
+        "status": []
+      }
+    },
+    {
+      "command": "openspec validate --all --strict --json --no-interactive",
+      "exitCode": 0,
+      "data": {
+        "items": [
+          {
+            "id": "establish-clinicflow-local-foundation",
+            "type": "change",
+            "valid": true,
+            "issues": [],
+            "durationMs": 51
+          },
+          {
+            "id": "establish-solo-development-process",
+            "type": "change",
+            "valid": true,
+            "issues": [],
+            "durationMs": 100
+          }
+        ],
+        "summary": {
+          "totals": {
+            "items": 2,
+            "passed": 2,
+            "failed": 0
+          },
+          "byType": {
+            "change": {
+              "items": 2,
+              "passed": 2,
+              "failed": 0
+            },
+            "spec": {
+              "items": 0,
+              "passed": 0,
+              "failed": 0
+            }
+          }
+        },
+        "version": "1.0",
+        "root": {
+          "path": "E:\\Acupuncture-Resource-Scheduling-System",
+          "source": "nearest"
+        }
+      }
+    },
+    {
+      "command": "node scripts/check-process.mjs",
+      "exitCode": 0,
+      "output": "{\n  \"passed\": true,\n  \"checks\": 7,\n  \"pilotCases\": 0,\n  \"issues\": []\n}"
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "output": ""
+    }
+  ],
+  "reviewInputs": [
+    {
+      "file": "Docs/requirements/acceptance-criteria.md",
+      "sha256": "96630e5aebdce640f5005798dbbd06addfb63538df4a72c0a0c11c3b73549283",
+      "bytes": 37947
+    },
+    {
+      "file": "Docs/requirements/business-rules-and-model.md",
+      "sha256": "befca3c0b05a63bf3e32fc3feb9630e5ea332cdcaa5bd45e39385605692cc4fb",
+      "bytes": 26081
+    },
+    {
+      "file": "Docs/requirements/data-and-state-contracts.md",
+      "sha256": "36fa8d14f4529669f7b14b79cb4ff18c1792fffda9394b83133b5b799c16a890",
+      "bytes": 15020
+    },
+    {
+      "file": "Docs/requirements/nonfunctional-requirements.md",
+      "sha256": "6fc1cbe5a590ad404400e8b90e995157205c51c856fe6b70d9874ed18199db7c",
+      "bytes": 15462
+    },
+    {
+      "file": "Docs/requirements/operational-workflows.md",
+      "sha256": "cec4f82bfb7751a37860c5460dfd8cffaebc07cc34fa9ed9d9fb6b63e2b8598f",
+      "bytes": 11387
+    },
+    {
+      "file": "Docs/requirements/product-backlog.md",
+      "sha256": "bd7a836700a80218ac3559f274e2df2558a4bd927b053b8fe89aab1e1c9e130d",
+      "bytes": 18971
+    },
+    {
+      "file": "Docs/requirements/README.md",
+      "sha256": "41f12b02e03f83dadad862657f2b80f726ba98d3ba6c37e63120ded1d6d29e7d",
+      "bytes": 13147
+    },
+    {
+      "file": "Docs/requirements/report-catalog.md",
+      "sha256": "b9e037f6a575e32a504727043cf32318a9b545d22328ebcf6f71a7ac8ce04882",
+      "bytes": 7809
+    },
+    {
+      "file": "Docs/requirements/review-resolution.md",
+      "sha256": "3502168c37a520c0500bc0a7528fbef5b7bc8054c339edd8cea2432443b0f033",
+      "bytes": 8615
+    }
+  ],
+  "notRun": [
+    "Application build/tests",
+    "NFR load/security/recovery/freshness/delivery/export execution",
+    "Cucumber parser and Mermaid renderer (not installed)"
+  ],
+  "issues": [],
+  "passed": true,
+  "originalScenarioIdRecheck": {
+    "expected": 67,
+    "retained": 67
+  },
+  "finalRecordLinkRecheck": {
+    "files": 2,
+    "localLinks": 28,
+    "gitDiffCheckExitCode": 0
+  }
+}

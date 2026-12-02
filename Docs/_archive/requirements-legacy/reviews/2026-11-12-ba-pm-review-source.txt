@@ -1,0 +1,162 @@
+REVIEW TOÀN DIỆN BỘ TÀI LIỆU CLINICFLOW
+BA / PM Review
+Ngày đánh giá: 12/11/2026
+
+Phạm vi: 10 file Markdown
+
+1. Kết luận tổng quan
+Bộ tài liệu ClinicFlow đang có nền tảng phân tích khá tốt. Đặc biệt, tài liệu đã chuyển từ việc mô tả giao diện sang xác định quy tắc nghiệp vụ, trạng thái, quyền hạn, điều kiện nghiệm thu và tính nhất quán dữ liệu.
+
+Tuy nhiên, vẫn còn một khoảng cách đáng kể giữa một bộ yêu cầu được viết tốt với một bộ đặc tả đủ điều kiện triển khai phần mềm phòng khám thực tế.
+Chất lượng tài liệu yêu cầu
+8.0
+/10
+
+Có nền tảng tốt
+
+Mức sẵn sàng để triển khai sản phẩm
+4.0
+/10
+
+Còn điểm chặn quan trọng
+
+
+
+Quyết định review đề xuất:
+Needs Revision — chưa phê duyệt G2 toàn bộ MVP
+
+Có thể tiếp tục chuẩn bị foundation kỹ thuật và thiết kế từng phần độc lập. Chưa nên phê duyệt toàn bộ quy trình điều phối, dữ liệu y tế và triển khai thực tế khi các quy tắc cốt lõi vẫn chưa được xác nhận.
+
+Các điểm số là đánh giá chuyên môn của tôi dựa trên tài liệu được cung cấp, không phải chứng nhận chất lượng, kết quả kiểm thử hay đánh giá tuân thủ pháp lý.
+2. Kết quả kiểm tra cấu trúc tài liệu
+Tôi đã đọc và đối chiếu cả 10 file, bao gồm 5 tài liệu chính và 5 file tham chiếu thuật ngữ.
+25
+User Stories
+
+
+67
+AC Scenarios
+
+
+28
+Business Rules
+
+
+12
+NFR
+
+
+
+Những điểm đã đạt về mặt cấu trúc:
+- 25/25 User Stories đều có phần Acceptance Criteria tương ứng.
+- 67 kịch bản AC có mã định danh riêng, không phát hiện ID kịch bản trùng.
+- 28 Business Rules có ID rõ ràng; các nhóm quan trọng như monitoring, buffer, phân quyền, lịch cạnh tranh và continuity đã được mô tả.
+- 12 NFR có phương pháp kiểm chứng và điều kiện thu thập bằng chứng.
+- Tài liệu phân biệt rõ Draft, Proposed, Unknown, Not Run và quyết định đã chốt trong phạm vi dự án.
+Đây là ưu điểm đáng giữ. Tài liệu không đánh đồng việc viết ra Acceptance Criteria với việc đã kiểm thử thành công. README(1).md
+ acceptance-criteria.md
+
+
+Giới hạn đánh giá: Các tài liệu nguồn Discovery, DEC-PRODUCT, glossary gốc, DOCX/Excel và mã nguồn được dẫn chiếu chưa nằm trong 10 file của lần tải lên này. Vì vậy tôi có thể kiểm tra tính nhất quán nội bộ của bộ yêu cầu, nhưng chưa thể xác thực độc lập mọi quyết định với biên bản khách hàng hoặc kiểm chứng phần mềm đã cài đặt.
+3. Đánh giá từng tài liệu
+Tài liệu	Điểm	Nhận xét
+README	8.5/10	Quản lý phạm vi, trạng thái, Quality Gate và các quyết định còn mở tốt
+Product Backlog	8.0/10	Story tương đối đầy đủ nhưng thiếu ước lượng, ưu tiên triển khai chi tiết và một số luồng vận hành
+Business Rules & Model	8.5/10	Tư duy nghiệp vụ tốt, đặc biệt về tài nguyên, giám sát và lập lịch cạnh tranh
+Acceptance Criteria	8.5/10	Kịch bản kiểm thử rõ ràng, có nhiều trường hợp ngoại lệ quan trọng
+Non-functional Requirements	7.5/10	Có tiêu chí đo nhưng chưa có baseline vận hành thực tế và bằng chứng kiểm chứng
+5 Glossary References	—	Hữu ích để truy vết thuật ngữ, nhưng chưa thay thế được glossary gốc
+
+Những điểm tôi đánh giá cao
+Thứ nhất: Tài liệu đã hiểu đúng bản chất của bài toán điều phối.
+
+BR-06 đến BR-11 phân biệt việc nhân viên trực tiếp điều trị, nghĩa vụ giám sát, thời gian máy hoạt động, thời gian vệ sinh và những tài nguyên bị chiếm dụng. Đây là nền tảng đúng để không tính sai trạng thái rảnh của nhân viên. business-rules-and-model.md
+
+
+Thứ hai: Thiết kế đã tính đến tranh chấp lịch khi nhiều người thao tác đồng thời.
+
+AC-SCH-03B yêu cầu hai Lead cùng đặt một máy trong cùng khoảng thời gian thì chỉ một phương án được duyệt, không được giữ chỗ một phần. Đây là một Acceptance Criteria có giá trị thực tế cao. acceptance-criteria.md
+
+
+Thứ ba: Logic ưu tiên nhân viên cũ được mô tả tương đối chặt chẽ.
+
+Hệ thống tham chiếu người phụ trách chính của phiên hoàn thành gần nhất, không nhầm với nhân viên thực hiện công đoạn cuối, và không tự đặt lịch chỉ để giữ người cũ. acceptance-criteria.md
+
+
+Tôi khuyến nghị giữ nguyên các nguyên tắc này khi thiết kế backend.
+4. Các vấn đề cần giải quyết theo mức độ ưu tiên
+Đây là phần quan trọng nhất của buổi review.
+Mức độ	Vấn đề	Hướng xử lý
+Blocker	Chưa có xác nhận SOP thật về công đoạn, giám sát, thời gian kết thúc và phối hợp thủ thuật	Medical Lead xác nhận bộ quy tắc chuyên môn
+Blocker	Ranh giới dữ liệu giữa ClinicFlow và HIS chưa hoàn chỉnh	Chốt định danh bệnh nhân, lượt đến, y lệnh và nguồn dữ liệu
+Blocker	Chưa chốt chủ sở hữu giao dịch đặt lịch/giữ chỗ/actual giữa các module	Thiết kế transaction boundary, DB constraints và xử lý concurrency
+Blocker	Quyền truy cập và xử lý dữ liệu bệnh nhân thật chưa được duyệt	Hoàn thiện ma trận quyền, chính sách dữ liệu và review pháp lý
+High	Bàn điều phối chưa có đặc tả trạng thái thời gian thực đầy đủ	Thêm story và AC cho bảng nhân viên–giường–máy
+High	Chưa có nghiệp vụ thông báo hết giờ, quá giờ và nhắc dọn giường đầy đủ	Thiết kế notification workflow
+High	Báo cáo chưa có đặc tả xuất dữ liệu phục vụ đối soát/kiểm tra	Tạo Report Catalog và quy tắc xuất
+High	Toàn bộ 25 story đều thuộc Must-MVP nhưng chưa có estimate	Phân chia thành các lát cắt khả thi có thứ tự
+High	Chưa có data dictionary, cardinality và trạng thái chuyển đổi đủ chi tiết	Hoàn thiện thiết kế G3 theo từng module
+
+Các mục này không phải tất cả đều là lỗi viết tài liệu. Nhiều nội dung đã được tác giả đánh dấu Unknown hoặc Proposed một cách chính xác. Vấn đề là chúng chưa được giải quyết để trở thành yêu cầu triển khai đã phê duyệt. README(1).md
+
+5. Ba phần nghiệp vụ tôi đề nghị bổ sung ngay
+A. Bàn điều phối thực tế cho Team Lead
+Story US-SCH-01 đã nói về xem lịch theo nguồn lực, nhưng AC hiện chưa xác định đầy đủ màn hình trực ban cần hiển thị những gì.
+
+Tôi đề xuất bổ sung yêu cầu:
+Bảng trực ban — minh họa tại 09:10
+
+Dữ liệu giả
+
+Nhân viên	Trạng thái	Công việc
+Nguyễn Minh Anh	Rảnh	Không có thao tác trực tiếp
+Lê Quốc Huy	Đang điều trị	Xoa bóp — Giường 02
+Trần Ngọc Lan	Giám sát máy	Điện châm — Giường 03
+Phạm Hoàng Nam	Đang nghỉ	Không nhận phân công
+
+Trạng thái giám sát máy không đồng nghĩa nhân viên hoàn toàn rảnh; khả năng nhận việc phải xét chính sách giám sát đã xác nhận.
+Lead phải nhìn được người bệnh đang được phục vụ, thời gian dự kiến kết thúc, nghĩa vụ giám sát và giường/máy liên quan. Đồng thời phải biết dữ liệu cập nhật lần cuối lúc nào, tránh quyết định dựa trên bảng đã cũ.
+B. Quy trình hồ sơ bệnh nhân trước khi phân công
+Theo yêu cầu bạn đã đưa ra, bệnh nhân phải có hồ sơ trước khi được đặt giường. Tài liệu hiện có PatientRef, Visit và ClinicalOrderRef, nhưng chưa chốt đầy đủ trải nghiệm nhập liệu.
+
+Tôi đề xuất luồng:
+1. Lead tìm bệnh nhân bằng mã HIS, số hồ sơ hoặc thông tin nhận diện được phép sử dụng.
+2. Nếu có hồ sơ nguồn, hệ thống liên kết và tự điền các trường được phép truy cập. Nếu chưa có, chuyển sang quy trình tạo hồ sơ/tham chiếu theo quyền đã xác nhận.
+3. Xác minh lượt đến, chỉ định và thủ thuật đủ điều kiện.
+4. Hiển thị người phụ trách lần trước, điều kiện khả dụng và các phương án thay thế.
+5. Lead chọn nhân viên, giường, máy và phê duyệt lịch sau khi hệ thống kiểm tra ràng buộc.
+
+Đặc biệt, cần xác nhận ClinicFlow có được phép tạo dữ liệu bệnh nhân gốc hay chỉ tạo tham chiếu đến hồ sơ của HIS. Nếu không làm rõ, dự án dễ phát sinh hai nguồn thông tin bệnh nhân khác nhau.
+C. Báo cáo phục vụ Chủ phòng khám và đối soát
+Hiện nhóm US-RPT-01–03 đã định nghĩa số lượt hoàn tất, thời gian chờ, sử dụng tài nguyên và tỷ lệ continuity. Đây là nền tảng tốt; công thức cũng phân biệt dữ liệu thiếu với giá trị bằng 0. acceptance-criteria.md
+
+
+Tuy nhiên, nếu mục tiêu là hỗ trợ chủ phòng khám chuẩn bị dữ liệu khi cơ quan quản lý kiểm tra, cần bổ sung Report Catalog với tên báo cáo, dữ liệu nguồn, quyền xem/xuất, thời điểm chốt dữ liệu, lịch sử xuất và phương pháp đối soát.
+
+Về pháp lý, tôi đã đối chiếu nguồn công khai: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 có hiệu lực từ 01/01/2026; Bộ Y tế cũng đã ban hành Quyết định 486/QĐ-BYT ngày 13/02/2026 về hướng dẫn quy trình kỹ thuật chuyên ngành y học cổ truyền. 
+Chính Phủ+1
+
+
+Cần xác định chính xác quy định nào áp dụng cho phạm vi ClinicFlow. Một hệ thống điều phối chỉ tham chiếu HIS không mặc nhiên chịu toàn bộ yêu cầu kỹ thuật của một hệ thống bệnh án điện tử độc lập. Ngược lại, xuất CSV/PDF cũng không tự chứng minh đã tuân thủ yêu cầu kiểm tra.
+6. Lộ trình chỉnh sửa tài liệu
+Tôi đề xuất thực hiện theo thứ tự:
+1. Chốt nghiệp vụ chuyên môn: REQ-Q01, Q04, Q05 cùng Medical Lead và Team Lead; lấy các lịch thực tế đã ẩn danh để xác nhận.
+2. Chốt luồng dữ liệu và người dùng: Q02, Q03, bổ sung màn hình trực ban, quy trình tìm hồ sơ, thông báo và quyền Owner.
+3. Chốt yêu cầu nghiệm thu: cập nhật Backlog, AC, Report Catalog, KPI và NFR; đóng các câu hỏi ảnh hưởng trực tiếp từng lát cắt.
+4. Thiết kế kỹ thuật G3: ERD, aggregate boundary, API contracts, state machine, PostgreSQL concurrency và test strategy.
+Đừng vội tạo thêm entity hoặc API khi chưa biết module nào thực sự sở hữu các thay đổi trạng thái của lịch và tài nguyên.
+7. Báo cáo review chi tiết để sử dụng cho dự án
+Tôi đã tổng hợp một file review riêng, gồm đánh giá từng tài liệu, 18 vấn đề có mã REV-01 đến REV-18, mức ưu tiên, owner đề xuất, điều kiện đóng vấn đề, bốn AC bổ sung mẫu và lộ trình chỉnh sửa.
+
+Tải báo cáo ClinicFlow Document Review (.md)
+
+Có thể mở bằng VS Code hoặc đưa trực tiếp cho Codex để sửa tài liệu theo danh sách issue.
+
+
+
+Kết luận cuối cùng
+Tôi không đề xuất viết lại bộ tài liệu từ đầu. Tài liệu đã có một bộ khung nghiệp vụ, truy vết và kiểm thử tốt. Viết lại toàn bộ sẽ dễ làm mất các quyết định và quy tắc đã được ghi nhận.
+
+Điều nên làm là hoàn thiện những khoảng trống còn ảnh hưởng trực tiếp đến việc xây dựng sản phẩm: quy trình chuyên môn thực tế, nguồn dữ liệu bệnh nhân, quyền của các vai trò, bàn điều phối, thông báo vận hành, báo cáo và tính nhất quán của lịch.
+
+Sau vòng chỉnh sửa này, ClinicFlow sẽ có cơ sở để chuyển từ bộ yêu cầu đang review sang đặc tả triển khai theo từng lát cắt, thay vì tiếp tục phát triển tính năng dựa trên suy đoán.

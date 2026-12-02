@@ -4,11 +4,11 @@
 | --- | --- |
 | ID / phiên bản | SDP-SOLO / 1.0 pilot local |
 | Owner | Chủ dự án |
-| Cơ sở | [Proposal và DEC-SDP-SOLO-001](../../openspec/changes/establish-solo-development-process/proposal.md), chỉ dẫn tiếp tục triển khai trong cuộc trao đổi |
+| Cơ sở | [Proposal và DEC-SDP-SOLO-001](../../openspec/changes/archive/2026-11-28-establish-solo-development-process/proposal.md), chỉ dẫn tiếp tục triển khai trong cuộc trao đổi |
 | Phạm vi | Công cụ và cách làm việc; không tự phê duyệt G1–G7 của sản phẩm |
 | Thay đổi | 12/11/2026: áp dụng P0; xem [records](records.md) để biết công việc và quyết định thực tế |
 
-Đọc trang này để làm việc; mở [mẫu hồ sơ](templates.md) khi cần ghi thông tin và [records](records.md) khi cần xem bằng chứng. Các file glossary reference phục vụ tra cứu. Quy trình tham chiếu SDP do người dùng cung cấp, không tuyên bố chứng nhận ISO/CMMI hoặc bảo đảm không còn lỗi.
+Đọc trang này để làm việc; mở [mẫu hồ sơ](templates.md) khi cần ghi thông tin và [records](records.md) khi cần xem bằng chứng. Thuật ngữ chuẩn xem trực tiếp tại `glossary/business.md` và `glossary/technical.md` (đã bãi bỏ các file phụ `*-glossary-reference.md`). Quy trình tham chiếu SDP do người dùng cung cấp, không tuyên bố chứng nhận ISO/CMMI hoặc bảo đảm không còn lỗi.
 
 ## Quyền quyết định
 
@@ -22,7 +22,7 @@ Không gán quyết định cho người dùng hoặc khách hàng nếu chưa c
 | --- | --- |
 | R01–R02 | Mỗi việc có ID, mục đích/nguồn, scope, AC; phân biệt sự thật, giả định, Unknown và quyết định |
 | R03–R04 | **Baseline** có phiên bản/phạm vi; thay đổi có impact; **Traceability** nối source -> REQ/BR/NFR -> AC -> change/task -> revision -> tests -> release nếu áp dụng |
-| R05–R06 | Một backend modular monolith; module theo **Bounded Context** có căn cứ nghiệp vụ; Domain/Application độc lập framework và Infrastructure; context không truy cập internals/bảng/DbContext của nhau |
+| R05–R06 | Một backend modular monolith; module theo **Bounded Context** có căn cứ nghiệp vụ; Domain/Application độc lập framework và Infrastructure; context không truy cập internals/bảng/persistence adapters của nhau |
 | R07–R09 | Kiểm thử theo AC/rủi ro; use case có unit tests, persistence đặc thù thử với PostgreSQL; giữ Failed/Not Run đúng trạng thái; self-review có findings và retest |
 | R11–R13 | Quyết định gắn đúng phiên bản; lỗi có severity và priority riêng; **Exception** có thẩm quyền, scope, rủi ro, biện pháp bù, owner và hạn |
 | R14–R16 | Phát hành đúng **Release Candidate**; **Rollback** xét cả dữ liệu; archive không chứng minh đã deploy hoặc bàn giao |
@@ -107,11 +107,11 @@ Chưa có dữ liệu nền thì chưa đặt target; không dùng chỉ số ri
 
 Baseline trước sửa: 71 file, commit `af7c1f6927486fbeaa68e809357906740247d8bc`; [hash và kích thước](evidence/p0-baseline.json). Công cụ đã quan sát: OpenSpec 2.0.0, Node 24.13.0, SDK .NET 10.0.102/10.0.301; SDK 11 chưa có. Git main/origin đã có, baseline commit local đã được người dùng cho phép; chưa push. Không có source app/CI/môi trường Production để tuyên bố đã build hoặc nghiệm thu.
 
-Nguồn nghiệp vụ hiện hành, cần discovery ở bước sau:
+Nguồn nghiệp vụ gốc ban đầu (đã lưu trữ trong `_archive` sau khi khóa [MVP Scope Baseline v1.0](../requirements/mvp-scope-baseline-v1.md)):
 
-- [Phân tích và thiết kế ClinicFlow v2](../ClinicFlow_Phan_tich_nghiep_vu_va_Thiet_ke_he_thong_v2.docx).
-- [Bản PDF phân tích ClinicFlow v2](../ClinicFlow_Phan_tich_nghiep_vu_v2.pdf).
-- [EPICS ClinicFlow mở rộng v2](../ClinicFlow_EPICS_Phase123_MoRong_v2.xlsx).
+- [Phân tích và thiết kế ClinicFlow v2](../_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_va_Thiet_ke_he_thong_v2.docx).
+- [Bản PDF phân tích ClinicFlow v2](../_archive/original-inputs/ClinicFlow_Phan_tich_nghiep_vu_v2.pdf).
+- [EPICS ClinicFlow mở rộng v2](../_archive/original-inputs/ClinicFlow_EPICS_Phase123_MoRong_v2.xlsx).
 
 Các tên khảo sát/EPICS cũ không còn trong thư mục. Không mặc định PDF/DOCX đồng nhất; đối chiếu nội dung khi discovery. Các yêu cầu nghiệp vụ, MVP, context và NFR chưa được proposal quy trình tự chốt.
 

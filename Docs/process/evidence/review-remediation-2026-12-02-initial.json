@@ -1,0 +1,285 @@
+{
+  "recordedAt": "2026-12-02T01:57:00.402Z",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "scope": "Active OpenSpec specs/changes and active Docs integrity (excluding _archive and changes/archive)",
+  "checks": [
+    {
+      "name": "Schema contract",
+      "result": "Passed",
+      "details": {
+        "adr": "adr-index.md",
+        "specs": "specs/**/spec.md"
+      }
+    },
+    {
+      "name": "Active Markdown links, fences, and zero glossary-companion clutter",
+      "result": "Passed",
+      "details": {
+        "activeMarkdownFiles": 59
+      }
+    },
+    {
+      "name": "Active changes ADR review content",
+      "result": "Passed",
+      "details": {
+        "activeChangesChecked": 6
+      }
+    },
+    {
+      "name": "Physical table inventory agrees with ownership and manifest",
+      "result": "Passed",
+      "details": {
+        "physicalTables": 26,
+        "modules": [
+          {
+            "module": "resources-catalog",
+            "tables": 12
+          },
+          {
+            "module": "clinical-operations",
+            "tables": 9
+          },
+          {
+            "module": "identity-audit-reporting",
+            "tables": 5
+          }
+        ],
+        "tables": [
+          "beds",
+          "machines",
+          "station_device_assignments",
+          "employees",
+          "procedures",
+          "procedure_versions",
+          "employee_qualifications",
+          "service_packages",
+          "service_package_items",
+          "scheduling_policies",
+          "clinic_operational_state",
+          "diagnosis_codes",
+          "patients",
+          "patient_diagnoses",
+          "treatment_courses",
+          "visits",
+          "initial_examinations",
+          "treatment_orders",
+          "treatment_sessions",
+          "treatment_session_steps",
+          "resource_reservations",
+          "users",
+          "user_roles",
+          "user_sessions",
+          "audit_logs",
+          "idempotency_keys"
+        ],
+        "runtimeMigration": "Not Run"
+      }
+    },
+    {
+      "name": "Requirement scenario identifiers and task traceability",
+      "result": "Passed",
+      "details": {
+        "changes": [
+          {
+            "change": "build-station-dashboard-and-execution-workflow",
+            "requirements": 6,
+            "scenarios": 16,
+            "tasks": 31,
+            "completed": 0
+          },
+          {
+            "change": "define-core-clinical-resources-and-catalog",
+            "requirements": 7,
+            "scenarios": 16,
+            "tasks": 29,
+            "completed": 0
+          },
+          {
+            "change": "establish-clinicflow-local-foundation",
+            "requirements": 11,
+            "scenarios": 19,
+            "tasks": 20,
+            "completed": 0
+          },
+          {
+            "change": "harden-security-rbac-reporting-and-ops",
+            "requirements": 8,
+            "scenarios": 15,
+            "tasks": 35,
+            "completed": 0
+          },
+          {
+            "change": "implement-course-intake-and-initial-exam",
+            "requirements": 6,
+            "scenarios": 14,
+            "tasks": 29,
+            "completed": 0
+          },
+          {
+            "change": "introduce-configurable-automatic-dispatch",
+            "requirements": 15,
+            "scenarios": 30,
+            "tasks": 36,
+            "completed": 0
+          }
+        ],
+        "runtimeAcceptance": "Not Run; structural traceability is not application testing"
+      }
+    },
+    {
+      "name": "Skill metadata and retained authorization boundaries",
+      "result": "Passed",
+      "details": {
+        "skillCount": 16
+      }
+    },
+    {
+      "name": "OpenSpec schema validation",
+      "result": "Passed",
+      "details": {
+        "command": "openspec schema validate intent-driven --json",
+        "exitCode": 0,
+        "data": {
+          "name": "intent-driven",
+          "path": "E:\\Acupuncture-Resource-Scheduling-System\\openspec\\schemas\\intent-driven",
+          "valid": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "name": "OpenSpec strict validation (all specs & active changes)",
+      "result": "Passed",
+      "details": {
+        "command": "openspec validate --all --strict --json --no-interactive",
+        "exitCode": 0,
+        "data": {
+          "items": [
+            {
+              "id": "architecture-and-development-discipline",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 4
+            },
+            {
+              "id": "build-station-dashboard-and-execution-workflow",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 130
+            },
+            {
+              "id": "define-core-clinical-resources-and-catalog",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 125
+            },
+            {
+              "id": "establish-clinicflow-local-foundation",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 100
+            },
+            {
+              "id": "harden-security-rbac-reporting-and-ops",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 133
+            },
+            {
+              "id": "implement-course-intake-and-initial-exam",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 121
+            },
+            {
+              "id": "introduce-configurable-automatic-dispatch",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 151
+            },
+            {
+              "id": "operations-and-process-improvement",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 2
+            },
+            {
+              "id": "requirements-and-change-control",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 1
+            },
+            {
+              "id": "solo-delivery-governance",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 2
+            },
+            {
+              "id": "verification-and-release-control",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 1
+            }
+          ],
+          "summary": {
+            "totals": {
+              "items": 11,
+              "passed": 11,
+              "failed": 0
+            },
+            "byType": {
+              "change": {
+                "items": 6,
+                "passed": 6,
+                "failed": 0
+              },
+              "spec": {
+                "items": 5,
+                "passed": 5,
+                "failed": 0
+              }
+            }
+          },
+          "version": "1.0",
+          "root": {
+            "path": "E:\\Acupuncture-Resource-Scheduling-System",
+            "source": "nearest"
+          }
+        }
+      }
+    },
+    {
+      "name": "OpenSpec doctor",
+      "result": "Passed",
+      "details": {
+        "command": "openspec doctor --json",
+        "exitCode": 0,
+        "data": {
+          "root": {
+            "path": "E:\\Acupuncture-Resource-Scheduling-System",
+            "source": "nearest",
+            "healthy": true,
+            "status": []
+          },
+          "store": null,
+          "references": [],
+          "status": []
+        }
+      }
+    }
+  ],
+  "issues": [],
+  "passed": true
+}

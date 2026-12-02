@@ -4,23 +4,23 @@
 
 ### Requirement: FND-01 Toolchain và dependency tái lập được
 
-Workspace SHALL pin SDK .NET 11, target `net11.0`, Node 24 và các package stable tương thích của backend/frontend bằng file cấu hình và lockfile phù hợp. Hướng dẫn MUST có lệnh restore/build/start/check từ project root; thiếu prerequisite SHALL báo rõ, không tự retarget về SDK cũ hoặc dùng prerelease để báo thành công.
+Workspace SHALL pin Node.js 24 LTS, Express, Zod, strict TypeScript và các package stable tương thích bằng cấu hình/lockfiles. Hướng dẫn MUST có lệnh npm ci/build/start/check từ root; thiếu prerequisite phải báo rõ, không tự đổi runtime hoặc dùng prerelease để báo thành công. Không yêu cầu SDK .NET hay NestJS CLI.
 
 #### Scenario: FND-01-S1 Chạy từ workspace mới
-- **GIVEN** SDK/runtime và PostgreSQL local đã được chuẩn bị theo hướng dẫn
-- **WHEN** developer làm theo lệnh restore/build/start đã ghi
+- **GIVEN** Node runtime và PostgreSQL local đã được chuẩn bị theo hướng dẫn
+- **WHEN** developer làm theo lệnh install/build/start đã ghi
 - **THEN** API và SPA khởi động với phiên bản dependency xác định trong workspace
 - **AND** không cần chỉnh secrets hoặc cấu hình hệ thống toàn máy để hoàn tất bootstrap
 
-#### Scenario: FND-01-S2 Thiếu SDK yêu cầu
-- **GIVEN** máy chỉ có SDK .NET 10
-- **WHEN** preflight hoặc build kiểm tra foundation target net11.0
-- **THEN** kết quả chỉ rõ thiếu SDK .NET 11 và cách chuẩn bị local
-- **AND** project không bị đổi target hoặc ghi build Passed thay cho lần chưa chạy
+#### Scenario: FND-01-S2 Runtime không khớp phiên bản đã pin
+- **GIVEN** Node runtime hiện có không thỏa phiên bản đã pin
+- **WHEN** preflight hoặc build kiểm tra toolchain foundation Node.js
+- **THEN** kết quả chỉ rõ runtime không tương thích và cách chuẩn bị local
+- **AND** project không bị đổi baseline hoặc ghi build Passed thay cho lần chưa chạy
 
 ### Requirement: FND-02 Một host có health và hợp đồng phát triển rõ
 
-Backend SHALL có một host ASP.NET Core, endpoint `GET /health/live` trả HTTP 200 và JSON `{"status":"healthy"}` khi tiến trình phục vụ được request. OpenAPI Development SHALL mô tả endpoint này tại `/openapi/v1.json`; health là liveness tiến trình, không chứng nhận database, đăng nhập, lịch hoặc MVP hoàn thành. Response MUST không chứa cấu hình nhạy cảm hoặc dữ liệu nghiệp vụ.
+Backend SHALL có một host Express/Node.js, endpoint `GET /health/live` trả HTTP 200 và JSON `{"status":"healthy"}` khi tiến trình phục vụ được request. OpenAPI Development SHALL mô tả endpoint này tại `/openapi/v1.json`; health là liveness tiến trình, không chứng nhận database, đăng nhập, lịch hoặc MVP hoàn thành. Response MUST không chứa cấu hình nhạy cảm hoặc dữ liệu nghiệp vụ.
 
 #### Scenario: FND-02-S1 Host phục vụ liveness
 - **GIVEN** host local đã khởi động
@@ -52,11 +52,11 @@ Frontend SHALL là React/Vite strict TypeScript có vùng nội dung chính và 
 
 ### Requirement: FND-04 Kiểm chứng provider bằng PostgreSQL thật
 
-Foundation SHALL có integration check dùng EF Core/Npgsql stable tương thích net11.0 để kết nối một PostgreSQL 18.x local được chỉ định cho phát triển. DbContext thử SHALL chỉ nằm trong test project, không có model/bảng/migration nghiệp vụ và không tự tạo/xóa database. Kết quả MUST phân biệt thành công, thất bại và chưa chạy; thiếu cấu hình/database không được thay bằng EF InMemory hoặc test bị bỏ qua nhưng ghi Passed.
+Foundation SHALL có integration check dùng node-postgres (pg) stable tương thích Node.js 24 để kết nối PostgreSQL 18.x local được chỉ định và chạy SELECT 1. Probe SHALL chỉ nằm trong tests, không có model/migration nghiệp vụ hoặc tạo/xóa database. Kết quả MUST phân biệt thành công, thất bại và chưa chạy; không dùng database giả hoặc test bị bỏ qua nhưng ghi Passed. Đây là check driver, chưa chứng minh ORM nghiệp vụ.
 
 #### Scenario: FND-04-S1 Provider kết nối database local
 - **GIVEN** một database PostgreSQL local được chỉ định cùng credentials ngoài source
-- **WHEN** integration check dùng provider EF/Npgsql để kiểm tra kết nối
+- **WHEN** integration check dùng driver pg để kiểm tra kết nối
 - **THEN** có kết quả kết nối thật với database đó
 - **AND** check không tạo/xóa bảng, schema hoặc dữ liệu nghiệp vụ
 
@@ -83,17 +83,17 @@ Cấu hình public của SPA MUST không chứa credentials; secrets chỉ đư�
 
 ### Requirement: FND-06 Giữ ranh giới kiến trúc khi bootstrap
 
-Foundation SHALL giữ một backend và không tạo **Bounded Context** giả, module theo bảng/màn hình hoặc generic DbContext production dùng chung dữ liệu. API chỉ chứa bootstrap/HTTP contracts của change. Domain/Application/Infrastructure nghiệp vụ, aggregates/repositories và migrations SHALL được tạo trong change sau khi ownership được review; context thử provider không được đăng ký vào host production.
+Foundation SHALL giữ một backend và ba module đã chốt trong config, chỉ scaffold boundaries/public contracts và shared transaction interface. Chưa tạo nghiệp vụ/migration tables hoặc global repository collection. Domain/Application MUST độc lập framework/DB; driver probe riêng chỉ ở tests, readiness production dùng adapter riêng với cùng pg pool configuration.
 
 #### Scenario: FND-06-S1 Review solution foundation
 - **GIVEN** source foundation đã được tạo
-- **WHEN** review project references, DI và các persistence type
-- **THEN** có đúng một host API và context provider thử chỉ nằm trong test project
-- **AND** không có service độc lập, module ứng viên được chốt ngầm hoặc domain model/framework reference được tạo để lấp chỗ trống
+- **WHEN** review imports, composition root `bootstrap/container.ts` và các persistence type
+- **THEN** có đúng một host API và probe driver chỉ nằm trong tests
+- **AND** không có service độc lập, global repository collection hoặc framework/DB reference trong Domain/Application
 
 ### Requirement: FND-07 Checks và bằng chứng đóng change
 
-Developer SHALL chạy restore/build, backend API tests, frontend typecheck/lint/behavior tests/build và provider integration check thích hợp. Record SHALL có revision, lệnh, môi trường, actual result và hạn chế; scenario chưa chạy vẫn là Not Run. **Definition of Done** MUST không được đánh dấu đạt chỉ vì artifact OpenSpec đủ hoặc health trả 200.
+Developer SHALL chạy npm ci/build, backend API tests, frontend typecheck/lint/behavior tests/build và provider integration check thích hợp. Record SHALL có revision, lệnh, môi trường, actual result và hạn chế; scenario chưa chạy vẫn là Not Run. **Definition of Done** MUST không được đánh dấu đạt chỉ vì artifact OpenSpec đủ hoặc health trả 200.
 
 #### Scenario: FND-07-S1 Tổng kết đủ kết quả thật
 - **GIVEN** source đã có và các check bắt buộc đã chạy
@@ -121,3 +121,35 @@ API SHALL cho phép request browser từ origin SPA local được cấu hình c
 - **WHEN** request có Origin đó tới API
 - **THEN** response không cấp Access-Control-Allow-Origin cho origin đó
 - **AND** API không thay cấu hình thành wildcard để làm check thành công
+
+### Requirement: FND-09 Readiness phản ánh kết nối PostgreSQL
+
+Host SHALL có GET /health/ready dùng adapter SELECT 1 với timeout tối đa 3 giây; trả 200 ready hoặc 503 not_ready, không lộ credentials. Readiness adapter MUST tách khỏi test-only provider probe; liveness không phụ thuộc DB.
+
+#### Scenario: FND-09-S1 Database mất kết nối
+- **GIVEN** host đang sống nhưng PostgreSQL không truy cập được
+- **WHEN** client đọc liveness và readiness
+- **THEN** liveness trả 200, readiness trả 503 trong giới hạn chờ và không lộ connection string
+
+### Requirement: FND-10 Compose và cấu hình phát triển tái lập
+
+Foundation SHALL có docker-compose.yml profile phát triển với PostgreSQL18 healthcheck và extension bootstrap; .env.example chỉ placeholder, database port loopback. Profile production/restore-drill được hoàn thiện ở OC-06, không tự deploy từ scaffold.
+
+#### Scenario: FND-10-S1 Chuẩn bị database local
+- **GIVEN** Docker Linux engine đã sẵn sàng và cấu hình mẫu được điền ngoài Git
+- **WHEN** developer chạy hướng dẫn Compose từ root
+- **THEN** PostgreSQL18 healthy với btree_gist/pg_trgm và provider/readiness tests truy cập database được chỉ định
+
+### Requirement: FND-11 Boundary và transaction contract được kiểm chứng
+
+Foundation SHALL scaffold ba module cùng public pure-TS contracts, opaque TransactionContext và module-scoped repository ports. ESLint/architecture checks MUST từ chối import framework/DB/sai tầng qua relative path, alias, type hoặc re-export ở shared và modules; chưa có bảng nghiệp vụ.
+
+#### Scenario: FND-11-S1 Import sai tầng bị phát hiện
+- **GIVEN** fixture đưa pg vào Domain qua alias hoặc re-export
+- **WHEN** chạy architecture checks
+- **THEN** check thất bại tại import vi phạm và phiên bản không được ghi đạt boundary validation
+
+#### Scenario: FND-11-S2 Transaction không cấp global repositories
+- **GIVEN** shared transaction contract đã có
+- **WHEN** review public types của Foundation
+- **THEN** context không chứa PoolClient hoặc danh sách repositories của mọi module và Application chỉ tham chiếu public contracts hợp lệ

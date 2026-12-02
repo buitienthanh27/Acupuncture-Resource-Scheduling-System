@@ -1,0 +1,158 @@
+{
+  "recordedOn": "2026-11-13",
+  "timezone": "Asia/Bangkok",
+  "scope": "Draft requirements v0.3 and OpenSpec planning; not approval, implementation, simulation or product tests",
+  "passed": true,
+  "issues": [],
+  "checks": {
+    "markdownFiles": 40,
+    "localLinks": 129,
+    "tableBlocks": 77,
+    "companions": "checked",
+    "stories": 35,
+    "existingFeatures": 30,
+    "existingAcScenarios": 83,
+    "newRequirements": 13,
+    "newScenarios": 26,
+    "newTasks": {
+      "total": 31,
+      "completed": 0
+    },
+    "businessRules": 32,
+    "nfrs": 15,
+    "reviewGroups": 12,
+    "existingQuestions": 9,
+    "foundation": {
+      "total": 21,
+      "completed": 0
+    },
+    "sourceIntegrity": "3 original business files, BA/PM source, handoff attachment and HTML demo checked"
+  },
+  "inputHashes": [
+    {
+      "file": "Docs/requirements/acceptance-criteria.md",
+      "sha256": "774a65ffbc9f5b8dc77995a4ed420df90b9259b0aeeeacd51f84cd02ec1036c1"
+    },
+    {
+      "file": "Docs/requirements/business-rules-and-model.md",
+      "sha256": "9559c43dda36dd37bbf2b0c2705564fd13f02373762a73ffa37e980a4fe310ad"
+    },
+    {
+      "file": "Docs/requirements/data-and-state-contracts.md",
+      "sha256": "0dace72697f85a6038246982c3ab3fa3d513c48140149feb1c55ad76b26a0099"
+    },
+    {
+      "file": "Docs/requirements/dispatch-scope-reconciliation.md",
+      "sha256": "0b1f6471d6c86f23fa41822ccbfcd9974fd6cb5b6c906a46a3d35b3d5491369c"
+    },
+    {
+      "file": "Docs/requirements/nonfunctional-requirements.md",
+      "sha256": "94bb0e8cc8c88ac36536e7690cf1a0d9413ffa20bea7faddfc44a4cb0a680d08"
+    },
+    {
+      "file": "Docs/requirements/operational-workflows.md",
+      "sha256": "72ed440a3fede17910ede3e9f6aacf8744918c4cc343374742b7e71955b18ea7"
+    },
+    {
+      "file": "Docs/requirements/product-backlog.md",
+      "sha256": "ef5cd6c746386c6b9ac624e6401a278179ec69e6a5f5006a06970c9cd98ce7cd"
+    },
+    {
+      "file": "Docs/requirements/README.md",
+      "sha256": "d192a09eec35dba7f80d7bac9c4b51bf9cd0ddf7f5ea628f50bdb025cf2f1ba3"
+    },
+    {
+      "file": "Docs/requirements/report-catalog.md",
+      "sha256": "bc94d507fdfe1c2439f588cc99b66c67a5c34de662f5e86dc0ce5b0cc137d8eb"
+    },
+    {
+      "file": "Docs/requirements/review-resolution.md",
+      "sha256": "8093c4c3d62fed1049ab51152a6a560f7f119e179adf5901ac57f606033ad827"
+    },
+    {
+      "file": "openspec/changes/introduce-configurable-automatic-dispatch/adr/0001-separate-dispatch-evaluation-from-commit.md",
+      "sha256": "96ec915a691418a14b19876026d04474c00ae03f18677a3dae74841cfa93de29"
+    },
+    {
+      "file": "openspec/changes/introduce-configurable-automatic-dispatch/adr-index.md",
+      "sha256": "2d85e360b6fc47b12ffa8ed3b535e6e64de25c2680659ed4b4e07f6d1b8e2982"
+    },
+    {
+      "file": "openspec/changes/introduce-configurable-automatic-dispatch/design.md",
+      "sha256": "e22091338a9ff1c1b3fba1d75055ae38f55294819889b31dbc6836dce0142493"
+    },
+    {
+      "file": "openspec/changes/introduce-configurable-automatic-dispatch/proposal.md",
+      "sha256": "14a46ef8a5080f5a06074c091ddc8c248e4cc06a74cee3d382629b03f8c7d989"
+    },
+    {
+      "file": "openspec/changes/introduce-configurable-automatic-dispatch/specs/configurable-automatic-dispatch/spec.md",
+      "sha256": "5d31ab19a56cf4fdadb572885c68fc86a7c9b21713dcda83edfac040af569b52"
+    },
+    {
+      "file": "openspec/changes/introduce-configurable-automatic-dispatch/specs/dispatch-simulation-evaluation/spec.md",
+      "sha256": "8c8ceeb60be2d090c05a9e8296d0c2f253b36f14005ca04c4d1ce536aa5916d0"
+    },
+    {
+      "file": "openspec/changes/introduce-configurable-automatic-dispatch/tasks.md",
+      "sha256": "af4662bdce784200c16c9d29106081194423bfe90cc0963d2978bee32e246f02"
+    },
+    {
+      "file": "Docs/discovery/overview.md",
+      "sha256": "3e8c0c9d4c3df358fbdda7902ad8f5bb85ab7c3d6fe9bc098a71ff73a3f9008e"
+    },
+    {
+      "file": "Docs/process/records.md",
+      "sha256": "29b005a72c98955c1ce7938f9ea66ec904cebe48471c2d36a186091e7873fbeb"
+    },
+    {
+      "file": "openspec/changes/establish-clinicflow-local-foundation/tasks.md",
+      "sha256": "8c05d22d26970f6a00d7fdfcc68e406f732f7433532bd66b47dfcae0eb319c5f"
+    }
+  ],
+  "notRun": [
+    "Application build/unit/integration/frontend tests",
+    "Actual scheduler or simulation runs",
+    "NFR performance/security/recovery tests",
+    "Cucumber parser and Mermaid renderer (structural review only)",
+    "SDK/provider runtime compatibility verification; pending before scaffolding"
+  ],
+  "baseRevision": "142388abe1abb97d69060fb0da39604dd92e3a46",
+  "cliChecks": [
+    {
+      "name": "schema",
+      "command": "& 'C:/Users/Tu/AppData/Roaming/npm/openspec.cmd' schema validate intent-driven --json",
+      "exitCode": 0,
+      "output": "Note: Schema commands are experimental and may change.\n{\n  \"name\": \"intent-driven\",\n  \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\\\\openspec\\\\schemas\\\\intent-driven\",\n  \"valid\": true,\n  \"issues\": []\n}\n"
+    },
+    {
+      "name": "doctor",
+      "command": "& 'C:/Users/Tu/AppData/Roaming/npm/openspec.cmd' doctor --json",
+      "exitCode": 0,
+      "output": "{\n  \"root\": {\n    \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\",\n    \"source\": \"nearest\",\n    \"healthy\": true,\n    \"status\": []\n  },\n  \"store\": null,\n  \"references\": [],\n  \"status\": []\n}\n"
+    },
+    {
+      "name": "strict",
+      "command": "& 'C:/Users/Tu/AppData/Roaming/npm/openspec.cmd' validate --all --strict --json --no-interactive",
+      "exitCode": 0,
+      "output": "{\n  \"items\": [\n    {\n      \"id\": \"establish-clinicflow-local-foundation\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 50\n    },\n    {\n      \"id\": \"establish-solo-development-process\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 95\n    },\n    {\n      \"id\": \"introduce-configurable-automatic-dispatch\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 72\n    }\n  ],\n  \"summary\": {\n    \"totals\": {\n      \"items\": 3,\n      \"passed\": 3,\n      \"failed\": 0\n    },\n    \"byType\": {\n      \"change\": {\n        \"items\": 3,\n        \"passed\": 3,\n        \"failed\": 0\n      },\n      \"spec\": {\n        \"items\": 0,\n        \"passed\": 0,\n        \"failed\": 0\n      }\n    }\n  },\n  \"version\": \"1.0\",\n  \"root\": {\n    \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\",\n    \"source\": \"nearest\"\n  }\n}\n"
+    },
+    {
+      "name": "process",
+      "command": "node scripts/check-process.mjs",
+      "exitCode": 0,
+      "output": "{\n  \"passed\": true,\n  \"checks\": 7,\n  \"pilotCases\": 0,\n  \"issues\": []\n}\n"
+    },
+    {
+      "name": "diff",
+      "command": "git diff --check",
+      "exitCode": 0,
+      "output": "warning: in the working copy of 'Docs/discovery/overview-glossary-reference.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Docs/discovery/overview.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Docs/process/records-glossary-reference.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'glossary/business.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'openspec/config.yaml', LF will be replaced by CRLF the next time Git touches it\n"
+    }
+  ],
+  "handoffSource": {
+    "file": "Docs/discovery/sources/2026-11-13-dispatch-interview-source.txt",
+    "sha256": "ce9f800684525bf59dae204f1f29c33bd6fe1085235c0a291ba0d699e96a5b4b",
+    "attachmentMatched": true
+  }
+}

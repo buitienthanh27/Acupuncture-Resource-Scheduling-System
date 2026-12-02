@@ -1,0 +1,97 @@
+{
+  "scope": "Documentation authoring validation only; application, SQL migrations, workbook generation and clinical/NFR execution remain Not Run",
+  "clientDate": "2026-12-02",
+  "attempts": [
+    {
+      "stage": "Before LF/EOF normalization",
+      "checks": [
+        {
+          "name": "OpenSpec strict",
+          "chunk_id": "24b9fb",
+          "wall_time_seconds": 1.7661364000000002,
+          "exit_code": 0,
+          "original_token_count": 529,
+          "output": "{\n  \"items\": [\n    {\n      \"id\": \"architecture-and-development-discipline\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 6\n    },\n    {\n      \"id\": \"build-station-dashboard-and-execution-workflow\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 114\n    },\n    {\n      \"id\": \"define-core-clinical-resources-and-catalog\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 131\n    },\n    {\n      \"id\": \"establish-clinicflow-local-foundation\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 127\n    },\n    {\n      \"id\": \"harden-security-rbac-reporting-and-ops\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 95\n    },\n    {\n      \"id\": \"implement-course-intake-and-initial-exam\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 110\n    },\n    {\n      \"id\": \"introduce-configurable-automatic-dispatch\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 149\n    },\n    {\n      \"id\": \"operations-and-process-improvement\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 2\n    },\n    {\n      \"id\": \"requirements-and-change-control\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 1\n    },\n    {\n      \"id\": \"solo-delivery-governance\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 1\n    },\n    {\n      \"id\": \"verification-and-release-control\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 2\n    }\n  ],\n  \"summary\": {\n    \"totals\": {\n      \"items\": 11,\n      \"passed\": 11,\n      \"failed\": 0\n    },\n    \"byType\": {\n      \"change\": {\n        \"items\": 6,\n        \"passed\": 6,\n        \"failed\": 0\n      },\n      \"spec\": {\n        \"items\": 5,\n        \"passed\": 5,\n        \"failed\": 0\n      }\n    }\n  },\n  \"version\": \"1.0\",\n  \"root\": {\n    \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\",\n    \"source\": \"nearest\"\n  }\n}\n"
+        },
+        {
+          "name": "Schema intent-driven",
+          "chunk_id": "99cbad",
+          "wall_time_seconds": 1.3472445,
+          "exit_code": 0,
+          "original_token_count": 52,
+          "output": "Note: Schema commands are experimental and may change.\n{\n  \"name\": \"intent-driven\",\n  \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\\\\openspec\\\\schemas\\\\intent-driven\",\n  \"valid\": true,\n  \"issues\": []\n}\n"
+        },
+        {
+          "name": "OpenSpec doctor",
+          "chunk_id": "ca5bbf",
+          "wall_time_seconds": 1.4194952,
+          "exit_code": 0,
+          "original_token_count": 49,
+          "output": "{\n  \"root\": {\n    \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\",\n    \"source\": \"nearest\",\n    \"healthy\": true,\n    \"status\": []\n  },\n  \"store\": null,\n  \"references\": [],\n  \"status\": []\n}\n"
+        },
+        {
+          "name": "Process checker và input hashes",
+          "chunk_id": "23df49",
+          "wall_time_seconds": 3.3509936,
+          "exit_code": 0,
+          "original_token_count": 13,
+          "output": "{\n  \"passed\": true,\n  \"checks\": 9,\n  \"issues\": []\n}\n"
+        },
+        {
+          "name": "Git whitespace check",
+          "chunk_id": "25bf6c",
+          "wall_time_seconds": 0.634199,
+          "exit_code": 1,
+          "original_token_count": 795,
+          "output": "AGENTS.md:26: trailing whitespace.\n+\r\nAGENTS.md:26: new blank line at EOF.\nDocs/process/records.md:462: trailing whitespace.\n+\r\nDocs/process/records.md:520: trailing whitespace.\n+Trạng thái: Pending final authoring checks. Strict/schema/doctor lượt kiểm trước đã đạt; kết quả cuối và hạn chế sẽ được ghi bằng output thật, không thay runtime Not Run.\r\nglossary/business.md:31: trailing whitespace.\n+| Mã bệnh theo bệnh nhân (Patient Diagnosis) | Xác nhận clinical gắn patient và diagnosis code với source/reason/effective time, giữ snapshot và lịch sử thay đổi. | Clinical review sau42 completed visits cùng primary code và cập nhật đúng thực tế. | Ghi đè mã của các visit cũ hoặc suy quyền lợi bảo hiểm từ đổi mã. |\r\nglossary/technical.md:22: trailing whitespace.\n+| Point-in-Time Recovery (PITR) | Khôi phục PostgreSQL từ physical base backup và chuỗi WAL đầy đủ tới mốc xác định. | RPO/RTO được đo qua isolated recovery drill. | Replay WAL trên logical pg_dump hoặc công bố RPO15m từ hai dumps mỗi ngày. |\r\nopenspec/changes/establish-clinicflow-local-foundation/adr-index.md:17: trailing whitespace.\n+Số bảng hiện hành26 ở DB manifest; số17 trong ADR cũ là lịch sử trước hai yêu cầu/bản sửa mới, không dùng làm restore manifest. Chưa có source/task implementation Done.\r\nopenspec/changes/establish-clinicflow-local-foundation/design.md:51: trailing whitespace.\n+Các chi tiết sửa ngày 01/12/2026 đang chờ chủ dự án review; không hỏi lại stack, duty switch, availability-first hoặc quy tắc21/7 đã được người dùng chỉ dẫn. Clinical-review42 là phương án có kiểm soát, không tự diễn giải thành quy định bảo hiểm hoặc tự đảo code. Exact dependencies/tool patches và measurements ghi Not Run tới apply. [Tasks](tasks.md) thể hiện công việc còn lại, không tự đánh dấu hoàn thành từ việc sửa docs.\r\nopenspec/changes/establish-clinicflow-local-foundation/proposal.md:30: trailing whitespace.\n+[HLD](../../../Docs/architecture/01-system-hld.md), [DB manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), [Backend](../../../Docs/architecture/03-backend-lld.md), [Frontend](../../../Docs/architecture/04-frontend-lld.md) là nguồn chi tiết; không mở microservices hoặc deployment. User cho sửa tài liệu và review lại; không commit/push/apply/archive.\r\nopenspec/changes/establish-clinicflow-local-foundation/specs/local-runtime-foundation/spec.md:155: trailing whitespace.\n+- **THEN** context không chứa PoolClient hoặc danh sách repositories của mọi module và Application chỉ tham chiếu public contracts hợp lệ\r\nopenspec/changes/establish-clinicflow-local-foundation/tasks.md:44: trailing whitespace.\n+\r\nopenspec/changes/establish-clinicflow-local-foundation/tasks.md:44: new blank line at EOF.\nopenspec/config.yaml:137: trailing whitespace.\n+\r\nopenspec/config.yaml:138: trailing whitespace.\n+\r\nopenspec/config.yaml:137: new blank line at EOF.\n"
+        }
+      ]
+    },
+    {
+      "stage": "After normalization and review-index links",
+      "checks": [
+        {
+          "name": "OpenSpec strict",
+          "chunk_id": "31f35f",
+          "wall_time_seconds": 2.1304464,
+          "exit_code": 0,
+          "original_token_count": 529,
+          "output": "{\n  \"items\": [\n    {\n      \"id\": \"architecture-and-development-discipline\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 4\n    },\n    {\n      \"id\": \"build-station-dashboard-and-execution-workflow\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 88\n    },\n    {\n      \"id\": \"define-core-clinical-resources-and-catalog\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 134\n    },\n    {\n      \"id\": \"establish-clinicflow-local-foundation\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 130\n    },\n    {\n      \"id\": \"harden-security-rbac-reporting-and-ops\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 114\n    },\n    {\n      \"id\": \"implement-course-intake-and-initial-exam\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 110\n    },\n    {\n      \"id\": \"introduce-configurable-automatic-dispatch\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 151\n    },\n    {\n      \"id\": \"operations-and-process-improvement\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 2\n    },\n    {\n      \"id\": \"requirements-and-change-control\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 2\n    },\n    {\n      \"id\": \"solo-delivery-governance\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 2\n    },\n    {\n      \"id\": \"verification-and-release-control\",\n      \"type\": \"spec\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 2\n    }\n  ],\n  \"summary\": {\n    \"totals\": {\n      \"items\": 11,\n      \"passed\": 11,\n      \"failed\": 0\n    },\n    \"byType\": {\n      \"change\": {\n        \"items\": 6,\n        \"passed\": 6,\n        \"failed\": 0\n      },\n      \"spec\": {\n        \"items\": 5,\n        \"passed\": 5,\n        \"failed\": 0\n      }\n    }\n  },\n  \"version\": \"1.0\",\n  \"root\": {\n    \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\",\n    \"source\": \"nearest\"\n  }\n}\n"
+        },
+        {
+          "name": "Schema intent-driven",
+          "chunk_id": "e26eec",
+          "wall_time_seconds": 1.6400705,
+          "exit_code": 0,
+          "original_token_count": 52,
+          "output": "Note: Schema commands are experimental and may change.\n{\n  \"name\": \"intent-driven\",\n  \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\\\\openspec\\\\schemas\\\\intent-driven\",\n  \"valid\": true,\n  \"issues\": []\n}\n"
+        },
+        {
+          "name": "OpenSpec doctor",
+          "chunk_id": "8d2b7a",
+          "wall_time_seconds": 1.6982485999999999,
+          "exit_code": 0,
+          "original_token_count": 49,
+          "output": "{\n  \"root\": {\n    \"path\": \"E:\\\\Acupuncture-Resource-Scheduling-System\",\n    \"source\": \"nearest\",\n    \"healthy\": true,\n    \"status\": []\n  },\n  \"store\": null,\n  \"references\": [],\n  \"status\": []\n}\n"
+        },
+        {
+          "name": "Process checker và input hashes",
+          "chunk_id": "ab001b",
+          "wall_time_seconds": 3.5770608,
+          "exit_code": 0,
+          "original_token_count": 13,
+          "output": "{\n  \"passed\": true,\n  \"checks\": 9,\n  \"issues\": []\n}\n"
+        },
+        {
+          "name": "Git whitespace check",
+          "chunk_id": "93f353",
+          "wall_time_seconds": 0.6986478,
+          "exit_code": 0,
+          "original_token_count": 0,
+          "output": ""
+        }
+      ]
+    }
+  ],
+  "correction": "Normalized edited active text to UTF-8 LF with one final newline. Historical Accepted/Superseded ADRs and archives were excluded. The initial Git whitespace failure is retained rather than relabeled Passed."
+}
