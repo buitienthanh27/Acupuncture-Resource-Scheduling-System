@@ -1,14 +1,14 @@
 schema: intent-driven
 
-# Stack locked on 2026-11-28 via DEC-TECH-001..003; business scope DEC-PRODUCT-022..040:
+# Stack locked on 2026-11-28 via DEC-TECH-001..003; business scope DEC-PRODUCT-022..050:
 # Standard ReactJS 19 (Vite 8) + Node.js 24 LTS (Express + strict TypeScript + Zod) + PostgreSQL 18.
 context: |
   Project: ClinicFlow (Acupuncture Resource Scheduling System).
   Authoritative locked MVP scope: Docs/requirements/mvp-scope-baseline-v1.md and
-  decision records DEC-PRODUCT-022..040 + DEC-TECH-001..003 in Docs/process/records.md.
+  decision records DEC-PRODUCT-022..050 + DEC-TECH-001..003 in Docs/process/records.md.
   System HLD & LLDs: Docs/architecture/01-system-hld.md .. 04-frontend-lld.md.
 
-  Core locked business invariants (all timing/limits configurable in DB, 0 hardcoding):
+  Active business rules (versioned settings in Docs/requirements/configurable-dispatch.md):
   - Resources: N beds, M machines, K staff, E exam desks configured dynamically
     (initial seed: 9 treatment beds + 1 initial exam desk). Hybrid machine mode:
     default bed attachment (FIXED_TO_STATION) + portable pool (PORTABLE_POOL) with
@@ -19,22 +19,33 @@ context: |
     (20m direct) — and 7 standard service packages (expandable via UI).
   - Concurrency & Buffers: Default Scenario A (sequential); Scenario B (Moxibustion
     during machine run) opt-in only when approved by Medical Lead. Concurrent
-    machine monitoring cap defaults to 3 beds/staff (configurable). Physical buffers:
-    1m inter-procedure on bed, >=2m CLEANING turnover on bed (with manual confirm),
-    1m transition between direct staff tasks, 1m portable machine move.
+    monitoring limits are approved by MEDICAL_LEAD per employee. Unset blocks new monitoring.
+    The outgoing performer normally cleans within configured buffers (seed 1m between
+    procedures, 2m turnover). Confirm actual cleanup. Merge overlapping staff transitions,
+    keep portable moves separate. Durations are versioned estimates.
   - Course, Exam & Intake: Walk-in queue only in MVP. Session 1 of a TreatmentCourse
-    requires 5m InitialExamination on dedicated exam desk (unless verified external
-    order ref). Event-driven intake (OPEN / PAUSED) and real-time staff duty status
-    (ON_DUTY / ON_BREAK / OFF_DUTY); reference shifts (07:30-11:30, 13:30-17:00) do
-    not block intake or auto-close running work. Coordinator controls FIXED vs
-    FLEXIBLE procedure sequence mode and Recommend vs Auto-Assign dispatch mode.
-  - UX & Actors (Dual-Mode per DEC-PRODUCT-033 & DEC-PRODUCT-035): 100% of operational
-    and administrative controls reside on the Admin / Team Lead centralized PC/Tablet
+    requires configurable (seed 5m) InitialExamination on dedicated exam desk (unless verified external
+    order ref). Manually open each dated operating window (OPEN / PAUSED), default
+    intake cutoff 20m before shift end (11:10 AM / 16:40 PM for current hours).
+    Owner/Admin/Team Lead may extend intake with reason and expiry within shift end,
+    not extend the shift. New plans include cleanup by shift end; running work is
+    never clock-stopped. Staff duty (ON_DUTY / ON_BREAK / OFF_DUTY) stays manual.
+    Profile-based read-only forecast separates waiting/feasible/unserved/additional
+    new patients, exposes package mix/exam assumptions; zero alone never pauses intake.
+    Default FIXED. FLEXIBLE needs explicit order permission within package and policy limits.
+    Coordinator chooses Recommend or Auto-Assign. Prefer earliest feasible present waiter
+    before throughput. Record a blocker or reasoned exception for every bypass. Alert Leader
+    by default at 2 bypasses OR 30 minutes. Temporary absence before bed use releases unused holds
+    after Leader confirmation and preserves the visit and original queue position.
+    Incidents with no replacement, an unusable bed or lost supervision alert Leader and
+    Medical Lead. A bed transfer requires clinical confirmation, actual handoff and history.
+  - UX & Actors (DEC-PRODUCT-033/035 scoped to Windows by OC-06 ADR-0012): operational
+    and administrative controls reside on the Admin / Team Lead centralized Windows
     screens (3-group Station Dashboard: IN_TREATMENT, READY, CLEANING with 1-click card
     actions and SSE sync) so the clinic runs completely without requiring staff phones.
-    In addition, the SPA includes a toggleable mobile-first Practitioner View (/my-tasks
-    for role PRACTITIONER, scoped strictly to own assigned steps & monitored beds) built
-    to propose/demo to the customer.
+    The Windows release has six central roles. No practitioner login, personal routes,
+    practitioner-preview API or mobile toggle. Keep employee identity, attendance, skills, assignment
+    and actual performer separate from the operator who confirms work.
 
   Tech stack & deployment target (DEC-TECH-003):
   - Backend: Node.js 24 LTS, Express, Zod, and strict TypeScript (no NestJS/decorators).
@@ -47,9 +58,14 @@ context: |
     append-only `audit_logs`.
   - Real-time UI sync: Express Server-Sent Events (SSE) stream for queue/station updates.
   - Frontend: Standard ReactJS 19.x, Vite 8.x, React Router, and strict TypeScript SPA.
-  - Deployment: Single `docker-compose.yml` (`Caddy HTTPS + ClinicFlow + Postgres 18`)
-    targeting a Vietnam Cloud VPS (also portable to clinic LAN Mini-PC), with automated
-    encrypted logical dumps plus physical base backup and continuous off-host WAL for PITR. No Redis, brokers, microservices, or AI stack in MVP.
+  - Deployment: One Windows 11 x64 PC (OC-06 ADR-0012, review 43A–49A).
+    One shared Windows login, separate named ClinicFlow logins, no remote clients, LAN server or cloud
+    failover. Keep the desktop packaging and update flow in
+    Docs/architecture/05-windows-standalone.md aligned with Smart Weighbridge.
+    Package Electron with local Express and React assets. Run PostgreSQL 18 as a
+    dedicated Windows Service independent of Electron. Only connect over loopback.
+    Compose is development/drill only. Use encrypted logical dumps, physical base backups
+    and continuous off-host WAL for PITR. No Redis, broker, microservices or AI stack.
 
   Clean Architecture + DDD Modular Monolith (aligned with E:\travel-agent reference):
   - Validated internal bounded-context modules (3 cohesive modules, 26 physical tables: 12 + 9 + 5):
@@ -78,7 +94,8 @@ context: |
 
   Planning checkpoint (2026-12-02; user authorized steps 1-2 only):
   - Product requirements are confirmed for a single local documentation checkpoint
-    on main. New architectural ADRs remain Proposed; G3 is In Review and G4 On Hold.
+    on main. Later interview answers accept individual ADRs; G3 remains In Review
+    and G4 On Hold.
     Application implementation/runtime checks (steps 3-4) require the user's later
     architecture review; this checkpoint does not grant push or future commits.
   - Implementation must start from the architecture documents and corroborating
@@ -92,10 +109,12 @@ context: |
     NFR profiles and RV-01..13 acceptance; runtime evidence remains Not Run.
   - Duty UI: per-employee Di lam ON_DUTY / Nghi OFF_DUTY, ON_BREAK and pending
     handoff. Only ACTIVE + ON_DUTY + no pending leave receives new work; independent
-    of login, Mobile, reference shifts and restart. Keep running responsibilities.
+    of login, the personal view, reference shifts and restart. Keep running responsibilities.
   - Availability BEFORE continuity: filter qualifications/direct windows including
-    closeout and buffers/monitor capacity before preferring prior completed service, then the previous primary
-    of the patient's last completed session across courses. Never delay an available
+    closeout and buffers/monitor capacity. Protect earlier patients' earliest start,
+    compare simultaneous feasible plans by throughput and waiting. Default CONTINUITY
+    ranks past service before load. BALANCE_LOAD reverses these secondary criteria. Within
+    continuity use completed service then previous primary across courses. Never delay an available
     qualified assignment just to wait for a busy previous employee.
   - Opaque TransactionContext, module-scoped repositories and public transaction
     ports share one PoolClient. No global repository collection. Patient/employee
@@ -107,16 +126,181 @@ context: |
     actual times/method and diagnosis snapshot; names under explicit export permission,
     no phone/clinical notes, no actor-as-performer, no duplicate usage per participant.
   - CRUD diagnosis codes and patient diagnosis history require clinical confirmation.
-    After 42 same-primary-code completed visits request clinical review; never rotate
+    Once the same-primary-code streak reaches the approved threshold (seed 42), require a new
+    clinical decision per subsequent visit while the threshold holds. Never rotate
     diagnosis codes automatically or change them merely to evade insurance checks.
-  - MethodGuard: at most 21 completed uses per patient/method; before use 22 require
-    a completed alternative method and at least 7*24 hours since that alternative.
+  - MethodGuard: apply the approved patient/method limit L (seed 21). At or above L require
+    a completed alternative and D full days since that alternative (seed 7).
     Reset only on a valid return, never by employee/course/catalog renaming.
     These are project policies, not verified insurance regulations.
   - SSE uses durable boardRevision strings, snapshot resync and DB-revision heartbeat;
-    close/re-scope open streams on auth/mobile/handoff changes, not only new requests.
+    close/re-scope open streams on auth/personal-view/handoff changes, not only new requests.
   - Online objective uses explicit horizon/cohort/unserved waiting cost/stable tie-break;
     deterministic candidate budget plus worker-thread wall watchdog, no optimality claim.
+
+  Confirmed architecture interview decisions:
+  - OC-06 ADR-0012 supersedes ARCH-REVIEW-Q01-20261202 for Windows. Loss of Internet
+    alone must not interrupt clinic work. Only a local outage calls for prepared
+    paper records and controlled backfill after recovery. Do not use offline writes,
+    a second live database or automatic failover. Reconnect uses fresh snapshots
+    and command-identity reconciliation; missing responses do not prove rollback.
+    This confirms connectivity handling only, not maintenance windows or RPO/RTO.
+  - ARCH-REVIEW-Q02-Q08-20261202: Planned maintenance may interrupt service for
+    about 5-10 minutes outside clinic operating hours with a plan and notice.
+    The old 20-device target is a stress fixture only for the new single-PC delivery.
+    Confirmed recovery targets: RPO <=15 minutes and RTO <=30 minutes measured from
+    recovery start through reconciliation and safe readiness (clarified27A); the
+    target alone does not prove runtime achievement. PITR strategy was later chosen19A.
+    Independently revocable sessions remain scoped to this PC.
+    Login timeout values were subsequently confirmed in ARCH-REVIEW-Q07-Q11-20261202.
+    Keep all customer business data collected within MVP without age-based expiry;
+    this is distinct from backup retention, later confirmed as keep-all-created backups.
+    Monitor capacity growth and use paginated/filtered history, not infinite-disk claims.
+  - ARCH-REVIEW-Q07-Q11-20261202: Login sessions have server-enforced absolute10h
+    and idle30m; background SSE/poll/heartbeat must not silently extend user activity.
+    All created backups are retained without age-based deletion, including the
+    components/metadata/key references needed to restore; storage/tool compatibility
+    must be managed, not assumed infinite. PITR strategy was later confirmed19A.
+    Human incident response is during actual clinic operating hours; independent
+    monitoring must report local component failure independently of the main UI.
+    Alert routing and timing were subsequently confirmed in the 28-33 interview.
+    Owner/Admin issue/reset temporary credentials for non-Owner accounts only; require password change before
+    business access, revoke old sessions and never log/cache credential secrets.
+    Temporary-password TTL was later confirmed12A as24h from issue/reset. Extend users columns within the
+    existing 26-table model; no email self-service reset is implied.
+
+  - ARCH-REVIEW-Q12-Q27-20261203: Temp credentials expire24h, limited sessions do
+    not exceed that expiry. Module-scoped ACID ports/read-only snapshots, employee
+    row-lock/re-read, planned/actual separation, bounded CPU workers, SSE invalidation
+    and physical-base/off-host-WAL/PITR are individually accepted. After restore,
+    reconcile physical resources and uncertain patient history before new intake/
+    allocation/start. RTO30m includes reconciliation through safe operation. Blueprint
+    uses external restore marker and recoveryEpoch+revision/idempotency namespace
+    against stale replay after PITR; regular restart preserves epoch.
+
+  - ARCH-REVIEW-Q28-Q33-20261216: The operations Admin receives initial incident,
+    backup and storage alerts. Probe service availability every 30 seconds and
+    alert after 3 continuous minutes of failure. For an ongoing unacknowledged
+    alert, remind the Admin after 15 minutes and notify the designated backup
+    contact after 30 minutes. Acknowledgement stops reminders, not monitoring.
+    During announced, time-bounded maintenance, keep observing and suppress only
+    expected downtime alerts. Alert on overrun and keep backup/data-loss alerts.
+    Only the Owner holds the decryption key separately from the PC. Run isolated recovery
+    drills quarterly and after major schema or backup changes. Include time spent
+    waiting for the key after recovery starts in RTO through safe readiness.
+    Windows revision (OC-06 ADR-0013) takes precedence over earlier delivery channels.
+    Local alerts first, email opt-in with network. Windows Task Scheduler runs the
+    backup tool at 00:00 Asia/Ho_Chi_Minh without Electron or an interactive login.
+    Verify and encrypt the local physical backup. Keep at least two successful local
+    versions. Archive to one private S3 target by API, retry after offline periods.
+    Keep continuous WAL/PITR for the 15-minute RPO target and flag remote recovery gaps.
+    The clinic owns and pays for its private S3 account and bucket. No live database sync.
+    The owner sets the initial password directly at handover, once on a fresh install.
+    Only the Owner can recover that account using a separate one-time recovery code.
+    No admin resets or role changes to bypass this. Invalidate prior codes on restore.
+    A technician delivers manual upgrades outside operating hours and uses a separate
+    recovery tool on replacement PCs. Only the Owner unlocks the backup.
+    During active treatment, X minimizes to the tray and reminders continue. Actual
+    exit needs explicit confirmation. Background events never refresh session expiry.
+    Auto-launch to sign-in at Windows login. Do not implicitly sign in or open a shift.
+    Minimize preserves a valid session subject to idle 30m and absolute 10h.
+    Q52 confirmed: keep the chosen mode. When running, AUTO_ASSIGN can
+    use SYSTEM for eligible queued patients within the opened shift after logout.
+    RECOMMEND_ONLY waits for approval. Never auto-start actual treatment.
+    Q60A-61A: separate GET /api/v1/system/startup for authorized app launches.
+    Keep health public and minimal. Retry transient PG startup for 30 seconds total
+    with at most 3 seconds per check, then allow a manual retry.
+    Q62A-63A: installer-authorized one-time Owner handover on verified fresh data.
+    Match the Windows binding against clinic_operational_state.dataset_id in 010,
+    along with cluster and schema checks. Never reinitialize on mismatch or restore.
+    Q64A-65A: OC-01 implements PgUnitOfWork with pg and real PG18 checks plus a
+    minimal Electron lifecycle check. OC-04 implements ReadSnapshotRunner and
+    OC-06 owns the installer, production services and recovery integration.
+    Q66B: after an abnormal stop keep mode, shift and work, but require explicit
+    operator confirmation before new Auto assignments. Re-evaluate eligibility.
+    Login, mode changes and reopening do not release this hold. OPS-05 takes priority.
+    Q67A: require dispatch:mode (OWNER, ADMIN, TEAM_LEAD) to resume Auto after a crash.
+    Q68A-69A: keep non-overlapping qualification periods by employee and procedure.
+    Validate direct, setup, monitor and closeout separately throughout each step.
+    Q70A: version packages and diagnosis codes with stable logical codes and
+    distinct version IDs. Preserve snapshots and one active version per code.
+    Q71A-72A: hold affected unstarted work on retirement. Recheck approvals by
+    changed item and dependencies at assignment and start. Review the full order
+    when scope is unclear. Preserve actual work, history and resource holds.
+    Q73A-74A: use pg, parameterized SQL, SQL migrations and PgUnitOfWork without
+    an ORM. Check procedure/version pairs through the catalog port in Application
+    and enforce a composite FK on treatment_session_steps in 040.
+    Q75A: verify and close an unserved visit with SHIFT_CAPACITY_DEFERRED. On
+    actual return in another eligible window create a linked visit with new queue
+    time and bypass count. Preserve same-window temporary absence priority.
+    Q76A: record bed contact before or together with start. Unknown use holds the
+    bed until verified. Contact requires confirmed cleanup even before treatment.
+    Q77A: one open course and one active visit per patient, including pending states.
+    Q78A-79A: verify external orders before bed readiness. No desk or bed during
+    verification. Release desk and examiner after actual exam completion and buffers
+    even when package or total is pending. Amend the existing result with authority.
+    Q80A-81A: validate all distinct occurrences in an order before scheduling.
+    Do not trim excess or carry a previous visit's diagnosis review forward.
+    Q82A: verify historical evidence in the import flow. Preserve the original
+    source, clinical reviewer and import approver separately. No reactivation.
+    Q83A: consider all eligible beds together. Never delay the first feasible
+    patient to improve throughput. Score previous service only among equivalent plans.
+    Q84A: Auto may replace staff on a prior automatic assignment after sudden leave
+    only on verified non-use, preserving patient, bed, order and start time.
+    Q85A: TEAM_LEAD sets reason and in-shift review time. Re-evaluate on time in
+    current mode. Preserve queue age and alerts. No resource hold or implicit bypass.
+    Q86A: one shared interval (seed 1m) for the portable machine and actual mover. This task
+    alone is not clinical participation, prior service or an execution export row.
+    Q87B: verify the primary of each multi-employee historical session before
+    committing the patient group. Keep the Excel v1 template and all participants.
+    Q88A+B: interpret the timeout decision by active mode on fully validated plans.
+    Auto rechecks before one commit. Recommend awaits approval. No implicit fallback.
+    Q89A: estimate additional slots on the known subset. Label the result conditional
+    with the excluded count. Keep unknown patients in total waiting.
+    Q90A-96A: preserve effective and recorded times, pause and resume machine steps only
+    after clinical clearance for resume. Keep actual handoff segments and execution ID.
+    Time cleaning from actual start. TEAM_LEAD may assign an eligible substitute with reason.
+    OWNER, ADMIN or TEAM_LEAD may correct performer/time with evidence and audit after close.
+    Group overdue reminders until seen or resolved (default 2 minutes). Never release on time alone.
+    Q97A-102A: keep real progress even above the agreed total. Warn before each excess visit
+    and require scoped acknowledgement with reason. Auto cannot acknowledge. Package default
+    is a suggestion. Preserve each approved course total and order. Recheck current constraints.
+    No hardcoded procedure codes, capacities, thresholds or durations. Authorized users can
+    edit validated steps, resources, durations, policies and ranking preferences at the desk.
+    L, D and the diagnosis review threshold can change in either direction with clinical approval.
+    Invalidate stale proposals, preserve actual work, stop new assignments to draining resources.
+    Q103A-107A and Q108B: OWNER, ADMIN or TEAM_LEAD acknowledges each projected excess
+    visit with reason and may change the audited tie-breaker in shift. EXAMINER or
+    MEDICAL_LEAD explicitly closes an active course after work is resolved. Report actual
+    overruns once per course separately from daily Excel. Corrected export days stay pending
+    until a current complete save per day. Warn locally below a configurable free GB threshold
+    or when the next backup cannot fit. Preserve good generations and WAL.
+    Q54B and Q55-59: optional Excel .xlsx history import, all patients and courses.
+    Allow a fresh start without a file and later import. Validate supplied records only.
+    Front desk can preview. Only OWNER, ADMIN or TEAM_LEAD can confirm valid patient
+    groups. Preserve error lists for retry, clinical authority and existing records.
+    No duplicate counts or live holds. Do not bypass the post-restore review.
+    Q34C: measure patient lookup, suggestions and forecast p95 separately on the target
+    PC before choosing latency thresholds.
+
+  Architecture and delivery discipline (ARC-06..08):
+  - Use karpathy-guidelines. Distinguish confirmed choices from proposals, expose
+    material conflicts, keep changes focused and verify each result before closure.
+  - Place domain, application, contracts, infrastructure and presentation within
+    src/backend/modules/<context> as mapped in the backend LLD. Bootstrap is shared.
+    Only the table owner writes. Keep business commands on Express, narrow OS-only
+    operations in Electron, and React free of Node, SQL and filesystem access.
+  - Reuse the local UI review criteria in Docs/architecture/07-desktop-ui-review.md.
+    CSS Modules and tokens take precedence over generic styling defaults in skills.
+
+  UI design handoff, confirmed 2026-12-16:
+  - Before each screen or visible feature, send the user a Google Stitch prompt,
+    style direction and a professional example with synthetic data. The user designs
+    in Stitch. Wait for their design for that UI scope, then review and optimize
+    against ClinicFlow permissions and UX before authorized implementation.
+    Track the handoff at Docs/design/stitch/README.md. Do not upload data.
+    The board uses warm white, deep teal, breathing room and a visual bed map.
+    Status groups and keyboard access remain required. No blue dashboard card grid.
 
   Constraints:
   - Keep work local. Do not create Git commits or push unless explicitly requested.
@@ -130,9 +314,13 @@ rules:
       `clinical-operations`, `identity-audit-reporting`).
   specs:
     - Must use gherkin-authoring skill
+    - Include observable failure, role and retry cases where the behavior has these paths.
     - Keep each requirement concise and testable with observable Gherkin scenarios.
   design:
     - Must use c4-diagrams skill
+    - Record the per-feature Stitch handoff and missing UI states before coding a screen.
+    - For desktop UI, consult ui-ux-pro-max, the SAP reference and design-taste-frontend-v1.
+    - Name public ports, the transaction owner, alternatives and failure behavior.
     - Keep the backend a modular monolith aligned with the 5-layer Clean Architecture
       layout (`domain`, `application`, `infrastructure`, `presentation`, `bootstrap`).
     - State the owning module, Clean Architecture layer, PostgreSQL tables/constraints,
@@ -145,3 +333,11 @@ rules:
       application use cases (+ unit tests) -> infrastructure/migrations (+ PG integration
       tests) -> bootstrap/presentation -> frontend."
     - Keep each task under ~2 hours of work
+    - For visible work, identify the matching user-provided Stitch design and UI review.
+    - Link requirement IDs and define a concrete verification outcome for each task.
+
+# Architecture interview 2026-12-03: questions12-27 are individually recorded,
+# including employee-row serialization, bounded workers, SSE snapshot/refetch,
+# physical base/off-host WAL and post-restore physical/history reconciliation.
+# RTO30m includes safe operational readiness; review epoch prevents stale replay.
+# G3 remains In Review; G4 On Hold. No application implementation is authorized.

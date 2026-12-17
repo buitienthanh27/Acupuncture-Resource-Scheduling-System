@@ -1,0 +1,95 @@
+{
+  "recordId": "BUSINESS-CONFIRM-20261202",
+  "clientDate": "2026-12-02",
+  "timezone": "Asia/Bangkok",
+  "recordedAtRuntimeUtc": "2026-12-02T14:40:17.0207300Z",
+  "decisionMaker": "Project owner in this conversation",
+  "sourceMessage": "oke chốt như vậy nhé",
+  "exactSourceMessageTimestamp": "Not provided; recorded date is distinct from message timestamp",
+  "scope": "Confirm BUSINESS-REVIEW-001 v1.0 as presented, including BIZ-REV-01..13 and business flows/data/rules/functions. No business rule content changes.",
+  "result": "Confirmed business baseline; each review item agreed according to the specification",
+  "guideBeforeStatusUpdate": {
+    "path": "Docs/requirements/business-review-guide.md",
+    "version": "BUSINESS-REVIEW-001 v1.0",
+    "sha256": "bbb1b8d681eb5ed4cf400c23f2f274406e922452b714b4927af01d2f8b76401a",
+    "reviewIds": [
+      "BIZ-REV-01",
+      "BIZ-REV-02",
+      "BIZ-REV-03",
+      "BIZ-REV-04",
+      "BIZ-REV-05",
+      "BIZ-REV-06",
+      "BIZ-REV-07",
+      "BIZ-REV-08",
+      "BIZ-REV-09",
+      "BIZ-REV-10",
+      "BIZ-REV-11",
+      "BIZ-REV-12",
+      "BIZ-REV-13"
+    ]
+  },
+  "previousAuthoringEvidence": {
+    "path": "Docs/process/evidence/business-review-authoring-2026-12-02.json",
+    "sha256": "811003e29712f62ced39c103b34a3a18af24b3c6011afff9aacde707fda048d2",
+    "matchingInputs": 75
+  },
+  "referenceFiles": [
+    {
+      "path": "Docs/requirements/mvp-scope-baseline-v1.md",
+      "sha256": "5aab7dc1305bac188cd4e5a3c573629a991f29d077bcdeae9dc0eab154d9e72d",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    },
+    {
+      "path": "Docs/requirements/verification-contracts.md",
+      "sha256": "ea0d906c2651417dca46fc34d0b520cce0716ea80e77b7cc5756ddd638bca68b",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    },
+    {
+      "path": "glossary/business.md",
+      "sha256": "0b3862c85db2b4b403da8768ba048cc426c272cebe2fac7db1a33d6917b08719",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    },
+    {
+      "path": "openspec/changes/define-core-clinical-resources-and-catalog/specs/clinical-resources-and-catalog/spec.md",
+      "sha256": "9fa3c7559ba2cffa122ccb2c79f95b1d444b16c339063c2bea124652fa5cb576",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    },
+    {
+      "path": "openspec/changes/implement-course-intake-and-initial-exam/specs/course-intake-and-initial-exam/spec.md",
+      "sha256": "9459aa272dd26cf98475557a98258cb0023bf7c5b0ad526c1bec90620f464394",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/specs/configurable-automatic-dispatch/spec.md",
+      "sha256": "be727919044a729627de7dbf60e77e792d8a0d0cbb46f64b6eb72a28f66a1863",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/specs/dispatch-simulation-evaluation/spec.md",
+      "sha256": "702b4e8f263a64f9f84ed3ac23c5f694a999d4f8c277ed2cfbc5617497ca514c",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    },
+    {
+      "path": "openspec/changes/build-station-dashboard-and-execution-workflow/specs/station-dashboard-and-execution/spec.md",
+      "sha256": "9bd050bab34146a61342c6462ba245afe52a075dcaa2b887dd4e6a66fb75c178",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md",
+      "sha256": "04b182f02d4d4293295d782630a05162215290bb58f90837a272d64d314e9e2e",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    },
+    {
+      "path": "Docs/architecture/03-backend-lld.md",
+      "sha256": "c878dbee3ce4ab82e71723d1742c0d2cc5283a041a21e09011bdd33c8804d059",
+      "identityOnly": "Reference identity, not approval of the entire upstream document; business scope is the guide as presented"
+    }
+  ],
+  "preservedBoundaries": [
+    "G3 architecture remains In Review; five new ADRs Proposed",
+    "G4 implementation remains On Hold pending architecture review",
+    "No blanket NFR/full-G2 approval, UAT or runtime acceptance inferred",
+    "No application implementation, staging, commit, push or deployment authorized by this business confirmation"
+  ],
+  "gitParent": "ed206f1e0e8588e7ae4aea4c6accf75df4707a6f"
+}

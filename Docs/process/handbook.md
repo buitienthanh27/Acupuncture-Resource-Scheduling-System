@@ -38,6 +38,8 @@ Scope rủi ro cao gồm thay đổi quyền, dữ liệu nhạy cảm, invarian
 
 **Definition of Ready**: task có ID/loại/owner, mục đích, scope, nguồn yêu cầu/change, AC, dependency, cách kiểm tra, rủi ro liên quan và đầu vào đủ rõ. Task mơ hồ ở Backlog hoặc thành discovery/spike có đầu ra rõ. Task độc lập đủ điều kiện vẫn tiếp tục.
 
+**Thiết kế từng màn hình**. Áp dụng [quy trình Stitch](../design/stitch/README.md) cho từng chức năng UI. Gửi prompt, phong cách và mẫu trước. Chỉ làm UI khi đã có thiết kế chủ dự án gửi lại, đã rà UX và có phạm vi triển khai hợp lệ. Ghi nguồn, trạng thái, khác biệt và bằng chứng ở đầu việc liên quan. Không coi ảnh minh họa là phê duyệt.
+
 **Definition of Done** theo loại:
 
 - Tài liệu: nguồn/version rõ, nội dung được review, unknown có owner, links và tác động cập nhật.
@@ -115,14 +117,18 @@ Nguồn nghiệp vụ gốc ban đầu (đã lưu trữ trong `_archive` sau khi
 
 Các tên khảo sát/EPICS cũ không còn trong thư mục. Không mặc định PDF/DOCX đồng nhất; đối chiếu nội dung khi discovery. Các yêu cầu nghiệp vụ, MVP, context và NFR chưa được proposal quy trình tự chốt.
 
+## Skills trong quy trình hiện hành
+
 | Skill | Khả năng trong luồng solo sau chuẩn hóa |
 | --- | --- |
-| openspec-propose, openspec-new-change, openspec-continue-change | Soạn planning theo phạm vi người dùng; suy ra change rõ ngữ cảnh, không bịa tool hoặc hỏi lại từng file |
+| openspec-propose, openspec-new-change, openspec-continue-change, openspec-update-change | Soạn planning theo phạm vi người dùng; suy ra change rõ ngữ cảnh, không bịa tool hoặc hỏi lại từng file |
 | openspec-apply-change, openspec-verify-change | Thực hiện/kiểm tra với context CLI và bằng chứng, giữ Git preflight |
 | openspec-sync-specs, openspec-archive-change | Sync/archive local đúng scope, không tự commit/push hoặc giả deployment |
 | openspec-explore, openspec-git-discipline | Discovery không code; planning/Git guard rõ |
 | grill-me, glossary, gherkin-authoring | Phỏng vấn điểm chưa rõ, thuật ngữ, scenarios; giữ lựa chọn đã có |
 | c4-diagrams, architectural-decision-records | Mermaid mức nhẹ đã chọn; MADR minimal đã chọn; không hỏi lại cùng lựa chọn |
+| karpathy-guidelines | Phân biệt điều đã chốt, sửa tối thiểu theo task, xác định kiểm tra và ghi kết quả |
+| ui-ux-pro-max, design-taste-frontend-v1 | Dùng cùng tham chiếu SAP khi làm UI theo [hướng dẫn desktop](../architecture/07-desktop-ui-review.md). Ưu tiên ngăn nhầm bệnh nhân, nhầm giường và mất dữ liệu |
 | openspec-bulk-apply-change | Conditional, ngoài mặc định solo; cần yêu cầu delegation/worktree và runtime phù hợp |
 | adversarial-authoring | Conditional, ngoài mặc định solo; named-agent file không tự cấu hình runtime; không giả review độc lập |
 

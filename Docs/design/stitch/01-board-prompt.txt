@@ -1,0 +1,30 @@
+Thiết kế một màn hình ứng dụng Windows cho ClinicFlow, bằng tiếng Việt có dấu. Đây là quầy điều phối tại một phòng khám châm cứu cao cấp. Khung 1440 × 900, nhìn trực diện, tràn khung. Dùng ảnh đính kèm làm tham chiếu về chất liệu, bố cục và ánh sáng. Ưu tiên nội dung và trạng thái dưới đây khi có khác biệt với ảnh. Chỉ thiết kế màn hình chính này.
+
+Trong 3 giây, điều phối viên cần thấy giường nào cần xử lý ngay, ai đang chờ lâu nhất và vì sao hệ thống đề xuất G05 cho Thanh Bình.
+
+PHONG CÁCH
+Nền trắng ấm #F8F7F2, bề mặt trắng, chữ #183936, chữ phụ #49625F, nút chính xanh ngọc đậm #074D48 chữ trắng. Xanh lá nhạt cho giường sẵn sàng, cát nhạt cho vệ sinh. Chỉ dùng đỏ cho quá hạn hoặc sự cố. Tiêu đề “Sơ đồ giường” thanh lịch, serif có dấu tiếng Việt, cỡ 34–38. Dùng Segoe UI cho các thao tác, nội dung 16 px, số thẳng hàng và có độ rộng cố định. Khoảng cách 8, 16, 24 px. Tách vùng bằng khoảng trắng và đường mảnh. Tránh lưới thẻ KPI, khung viền lồng nhau, nền chuyển sắc, hiệu ứng kính và trang trí chiếm diện tích thao tác.
+
+BỐ CỤC
+Một thanh điều hướng dọc 72 px màu xanh ngọc đậm với biểu tượng hoa sen nét trắng. Mục Điều phối đang chọn. Kế đến là Tiếp nhận, Nguồn lực và Báo cáo, có nhãn hoặc chú thích khi dùng bàn phím. Cuối thanh là tài khoản Leader. Thanh trên mảnh gồm ClinicFlow, 10:32, Ca sáng 07:30–11:30, Đang nhận, Ngừng nhận 11:10, Nhân viên 8/9 và nút chính “+ Tiếp nhận”. Chừa lối xem trạng thái dữ liệu tại máy.
+
+Dành khoảng 68% vùng làm việc cho sơ đồ bên trái, 32% cho hàng chờ bên phải. Sơ đồ và hàng chờ cùng hiện tại 1440 × 900. Cạnh tiêu đề đặt bộ chọn “Gợi ý” đang bật và “Tự động gán”. Giữ nhãn thứ tự “Cố định” gọn. Chú giải có thể lọc ba nhóm “Đang điều trị 4”, “Sẵn sàng 3”, “Đang vệ sinh 2”. Lọc bằng nhấn sáng hoặc làm dịu tại chỗ. Giữ nguyên vị trí và mã giường khi đổi trạng thái.
+
+SƠ ĐỒ
+Vẽ chín giường điều trị nhìn thẳng từ trên xuống, ba hàng ba cột, gối ở đầu bên trái, cùng tỷ lệ, vải có chi tiết tinh tế, bóng tiếp xúc nhẹ. Không vẽ người nằm. Đặt mã giường đậm, trạng thái có chữ và thời gian ngay dưới mỗi giường. Đừng dùng màu làm tín hiệu duy nhất. Thu gọn hình giường nếu cần để đủ chỗ cho thông tin nghiệp vụ.
+• Hàng 1 gồm G01 “Quá 2 phút” kèm biểu tượng cảnh báo, G02 “Còn 08:24”, G03 “Còn 15:10”. Hiển thị gọn mã lượt, phương pháp và nhân viên. Ví dụ G01 “BN003 · Điện châm · GS Lan”, G02 “BN008 · Xoa bóp · KTV Minh”, G03 “BN010 · Điện châm · GS Phúc”. G01 cần xác nhận kết thúc, vẫn đang giữ tài nguyên.
+• Hàng 2 gồm G04 “Đã giữ · Chưa bắt đầu” kèm biểu tượng khóa và nét đứt, G05 “Trống · Có gợi ý” có viền xanh ngọc rõ, G06 “Trống”. G04 thuộc nhóm đầu nhưng phải khác hẳn giường đang làm. G05 chưa bị giữ.
+• Hàng 3 gồm G07 “Trống”, G08 “Vệ sinh · Còn 00:45”, G09 “Vệ sinh · Chờ xác nhận”. G09 vẫn chưa sẵn sàng. Dùng một biểu tượng nhỏ cho vệ sinh, tránh lặp nút trên cả chín giường.
+
+HÀNG CHỜ
+Tiêu đề “Hàng chờ”, biểu tượng tìm kiếm, ba mục “Chờ giường 4”, “Chờ khám 0”, “Tạm vắng 1”. Bốn dòng dưới đây theo thứ tự. Căn phải số phút. Thời gian chờ bình thường dùng màu chữ chính.
+1. Minh An · BN014 · Điện châm · 09:56 · 36 phút. Nhắc Leader màu hổ phách “Chờ máy · Đã bị vượt 2 lượt”.
+2. Thanh Bình · BN027 · Cứu · 10:10 · 22 phút. Nền xanh nhạt thể hiện đang chọn, cùng dấu nhận diện với G05.
+3. Thu Hà · BN035 · Xoa bóp · 10:17 · 15 phút.
+4. Quang Huy · BN038 · Điện châm · 10:24 · 8 phút.
+Cuối cột là vùng “Gợi ý phân giường”, hiển thị “Thanh Bình → G05”, “KTV Mai · Trống lịch · Đã từng phục vụ” và nút “Xem gợi ý”. Dòng giải thích ngắn “Minh An đang chờ máy điện châm”. Chỉ ưu tiên người từng phục vụ sau khi đủ điều kiện và trống lịch. Chọn người hoặc xem gợi ý chưa gán giường, chưa bắt đầu điều trị.
+
+DỰ BÁO CUỐI CA
+Một dải ngang gọn dưới sơ đồ, hiển thị “Đang chờ 4”, “Kịp ca 3”, “Chưa kịp ca 1”, “Nhận thêm 0”. Dòng phụ “Ước tính lúc 10:32 · Gói Cứu · Khám đầu 20%” kèm lối chỉnh giả định. Số 0 chỉ cảnh báo, vẫn để nút Tiếp nhận hoạt động khi đang nhận.
+
+Giữ vùng bấm tối thiểu 48 × 48 px, focus rõ. Có thể đọc số, tên ngắn và nhãn mà không cần rê chuột. Không đặt thông tin quan trọng lên bề mặt giường. Không có khung trình duyệt, điện thoại, ảnh bệnh nhân, biểu đồ trang trí hay logo đối tác. Tất cả dữ liệu trong mẫu là giả lập.

@@ -1,6 +1,6 @@
 # Nguồn lực, Đi làm/Nghỉ, CRUD thủ thuật và mã bệnh (OC-02)
 
-Bản sửa planning 01/12/2026 theo review RV-01..13 và yêu cầu bổ sung; chờ chủ dự án review. Chưa triển khai; xem [specs](specs/), [design](design.md), [ADR index](adr-index.md) và [tasks](tasks.md).
+Bản sửa planning 17/12/2026 theo review RV-01..13 và yêu cầu bổ sung; chờ chủ dự án review. Chưa triển khai; xem [specs](specs/), [design](design.md), [ADR index](adr-index.md) và [tasks](tasks.md).
 
 Checkpoint 02/12/2026: phạm vi yêu cầu được chốt cho mốc tài liệu; kiến trúc/ADR kỹ thuật và apply bước 3–4 chờ chủ dự án review theo nền E:/travel-agent và stack ClinicFlow. Xem [DOC-CHECKPOINT-20261202](../../../Docs/process/records.md#doc-checkpoint-20261202).
 
@@ -10,9 +10,23 @@ Nguồn lực, Đi làm/Nghỉ, CRUD thủ thuật và mã bệnh (OC-02) cần 
 
 ## What Changes
 
+- [Review 17/12/2026](../../../Docs/process/records.md#arch-review-q103-q108-20261217). 105A. Owner, Admin và Leader được đổi tiêu chí phụ trong ca. Lưu người, thời điểm, giá trị trước và sau. Tách khỏi duyệt chính sách chuyên môn.
+
+- [97A–102A](../../../Docs/process/records.md#arch-review-q97-q102-20261217). Quản lý cấu hình có phiên bản, khai báo thủ thuật bằng các bước và yêu cầu nguồn lực. Người dùng có quyền điều chỉnh định mức, các ngưỡng cả hai chiều, số buổi mặc định và quy mô phòng khám tại quầy. Không giới hạn theo dữ liệu mẫu.
+
+- 84A và 86A. Khi trạng thái trực thay đổi, phân biệt công việc thật với phần đã gán chưa dùng giường. Công bố lịch khả dụng của máy và người chuyển.
+
+- 82A. Tra cứu phiên bản lịch sử đã ngừng theo nguồn và ngày thực hiện, tách khỏi quyền dùng cho chỉ định mới.
+
+- 68A–71A. Giữ từng khoảng chứng chỉ và bốn kỹ năng độc lập. Phiên bản gói và mã bệnh mới tồn tại song song với bản đang dùng. Ngừng thủ thuật phải cảnh báo phần chỉ định chưa bắt đầu.
+
+- 63A. Migration 010 lưu định danh bộ dữ liệu trong dòng trạng thái duy nhất. Cung cấp cổng đọc đối chiếu cấu hình Windows trước khi cho ghi.
+
+- Phụ trách chuyên môn duyệt trần giám sát riêng, giữ định mức ban đầu có phiên bản và mặc định FIXED.
+
 - CRUD/retire giường, máy, nhân viên, chứng chỉ, thủ thuật/version, gói và mã bệnh; không xóa history đã dùng.
 - Đi làm/Nghỉ/Tạm nghỉ + pending handoff; employment/duty/availability là điều kiện trước continuity.
-- Exclusion cả machine và bed assignments, policy active duy nhất, cleanup>=2, cấu hình guard21/7/42.
+- Exclusion cả machine và bed assignments, policy active duy nhất, đệm vệ sinh theo phiên bản (khởi tạo 2 phút), cấu hình guard21/7/42.
 - Public resource/duty/diagnosis/metrics ports, clinical approval riêng; user roles không thay clinical qualification.
 
 ## Capabilities
@@ -30,3 +44,7 @@ Không sửa các capability quy trình đã synced. Bản sửa này chỉnh pl
 Owner: resources-catalog; giữ 3 module/5 tầng, 26 bảng vật lý cuối cùng. Foundation OC-01; 010_resources_catalog tạo12 bảng trước IAM020. Duty UI/API có auth cần lát cắt SEC của OC-06; handoff phối hợp clinical public ports khi OC-05 có mặt.
 
 [HLD](../../../Docs/architecture/01-system-hld.md), [DB manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), [Backend](../../../Docs/architecture/03-backend-lld.md), [Frontend](../../../Docs/architecture/04-frontend-lld.md) là nguồn chi tiết; không mở microservices hoặc deployment. User cho sửa tài liệu và review lại; không commit/push/apply/archive.
+
+## Bổ sung phạm vi ngày03/12/2026
+
+CAT-08/DEC-PRODUCT-041: operating calendar có phiên bản, dated active snapshot, cutoff end−20m và gia hạn có hạn trong singleton hiện có. Calendar management không suy clinical approval; seed PAUSED, ca mới cần mở thủ công. Không tăng12 bảng catalog/26 bảng toàn hệ thống. Nguồn: [quyết định12–27](../../../Docs/process/records.md#arch-review-q12-q27-20261203) và [SHIFT-CAPACITY-001](../../../Docs/requirements/shift-intake-and-capacity-forecast.md). Đồng bộ vào spec/design/tasks hiện hành; mọi task implementation vẫn unchecked, không tự mở quyền code/commit/push/deploy.

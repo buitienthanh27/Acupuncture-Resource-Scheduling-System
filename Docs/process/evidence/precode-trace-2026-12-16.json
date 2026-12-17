@@ -1,0 +1,1465 @@
+{
+  "scope": "ClinicFlow, 2026-12-16. Static review and traceability only. Application and UI runtime tests Not Run.",
+  "fingerprints": "SHA-256 over sorted relative paths plus a space and binary SHA-256 per file, separated by LF. __pycache__ and .pyc excluded from skills. Archive counted for inventory only.",
+  "skills": [
+    {
+      "name": "karpathy-guidelines",
+      "count": 1,
+      "identical": true,
+      "fingerprint": "385ce38178c5417d0ea49a1f07bb2f805f1c50245c9fa7076708a52d83b42dab"
+    },
+    {
+      "name": "openspec-update-change",
+      "count": 1,
+      "identical": true,
+      "fingerprint": "1a739207f1f8f31004d24b753f07e244c733b8705ac5c643cc55f0b0112e7ee9"
+    },
+    {
+      "name": "design-taste-frontend-v1",
+      "count": 1,
+      "identical": true,
+      "fingerprint": "2ba1a8b76242860414f781e49176df9bd0be91b99b52f7e2d89c9fe4572ffbea"
+    },
+    {
+      "name": "ui-ux-pro-max",
+      "count": 52,
+      "identical": true,
+      "fingerprint": "9d077340b67637422151a1441065df9c135132eb2b92846cefb9281b75bbf241"
+    }
+  ],
+  "ref": {
+    "folder": "E:\\Smart Weighbridge & Business Management System",
+    "specs": 17,
+    "nonArchivedChanges": 34,
+    "openSpecFilesIncludingArchives": 782,
+    "archivedFilesExcludedFromRules": 163,
+    "openSpecFingerprint": "4e7656407640c5c4725f2b28e2f2f15378bd080a3be8ae5ddf037e353f0ca6d7",
+    "sources": [
+      {
+        "file": "AGENTS.md",
+        "sha256": "b8147d90c49c89965cb72ca83111943778ac8bf8c1f552b72604c78759f23475"
+      },
+      {
+        "file": "Docs/architecture.md",
+        "sha256": "475435a6673f4d83adc57da5d3522e3a8e41d84ab0323a7edd715d86e79eb1d4"
+      },
+      {
+        "file": "Docs/discovery/20-decision-log.md",
+        "sha256": "cacf3b374a4df6ecb36b77c2141b820e15a39862cfe49f986c31f00beebedccd"
+      },
+      {
+        "file": "openspec/config.yaml",
+        "sha256": "c60f8fda4de01e131a005f9bb9cda600d1be36a423d7422aa095e1060dea85c5"
+      },
+      {
+        "file": "openspec/schemas/intent-driven/schema.yaml",
+        "sha256": "d87a6d0a000a79c0605c06143a6baa83843d12a6ce358c29ea2fcba53d0487bb"
+      },
+      {
+        "file": "openspec/changes/adopt-standalone-desktop-architecture/design.md",
+        "sha256": "736e1ad1a8460d31c66f2aaa0d8e286d6acf83c6322117ac282818d4d8fd04fd"
+      },
+      {
+        "file": "apps/scale-agent/desktop/standalone-main.mjs",
+        "sha256": "7023ab2e36a57d5013fc582b171a527af8a458aa31cd23842466cd74d552bf8d"
+      },
+      {
+        "file": "apps/scale-agent/desktop/standalone-preload.cjs",
+        "sha256": "f1b3bdb1fd574c00305d1d3d41719c1dce1a66d3f71e145320d2e116688ac3f8"
+      },
+      {
+        "file": "apps/scale-agent/desktop/standalone-storage.mjs",
+        "sha256": "dad1cff2f94793b4cc7ebadce391dcf7e4c49e931af2f59b5e03c648a2c156c3"
+      },
+      {
+        "file": "apps/scale-agent/foundation-ui/src/style.css",
+        "sha256": "255e055e4fb221b209cf7e8212390ca544c4dbeb781fac089761dba8c30e6310"
+      },
+      {
+        "file": "apps/scale-agent/foundation-ui/src/inventory/inventory.css",
+        "sha256": "e1a8d5ffba99e382f748f221cab139f8b7cbba58b0622a781c78910f7eb3ff96"
+      },
+      {
+        "file": "apps/scale-agent/foundation-ui/src/management/ManagementPage.tsx",
+        "sha256": "176f466128e9ceae1c22793307c531000825e88ba7af4a40375d70304e8721af"
+      }
+    ]
+  },
+  "contrastOnWhite": [
+    {
+      "hex": "074D48",
+      "ratio": 9.7
+    },
+    {
+      "hex": "183936",
+      "ratio": 12.52
+    },
+    {
+      "hex": "49625F",
+      "ratio": 6.57
+    },
+    {
+      "hex": "146C43",
+      "ratio": 6.45
+    },
+    {
+      "hex": "854A0E",
+      "ratio": 7.04
+    },
+    {
+      "hex": "B42318",
+      "ratio": 6.57
+    }
+  ],
+  "changes": [
+    {
+      "change": "OC-01",
+      "folder": "openspec/changes/establish-clinicflow-local-foundation/",
+      "requirements": 11,
+      "scenarios": 21,
+      "taskCount": 20,
+      "checked": 0,
+      "trace": [
+        {
+          "id": "FND-01",
+          "title": "Toolchain và dependency tái lập được",
+          "scenarios": [
+            "FND-01-S1",
+            "FND-01-S2"
+          ],
+          "tasks": [
+            "1.1",
+            "1.2",
+            "5.1",
+            "6.1",
+            "6.3"
+          ]
+        },
+        {
+          "id": "FND-02",
+          "title": "Một host có health và hợp đồng phát triển rõ",
+          "scenarios": [
+            "FND-02-S1",
+            "FND-02-S2"
+          ],
+          "tasks": [
+            "4.1",
+            "4.2",
+            "4.3"
+          ]
+        },
+        {
+          "id": "FND-03",
+          "title": "Khung SPA xử lý kết nối và thử lại",
+          "scenarios": [
+            "FND-03-S1",
+            "FND-03-S2"
+          ],
+          "tasks": [
+            "5.1",
+            "5.2",
+            "5.3"
+          ]
+        },
+        {
+          "id": "FND-04",
+          "title": "Kiểm chứng provider bằng PostgreSQL thật",
+          "scenarios": [
+            "FND-04-S1",
+            "FND-04-S2"
+          ],
+          "tasks": [
+            "3.3",
+            "3.4"
+          ]
+        },
+        {
+          "id": "FND-05",
+          "title": "Cấu hình local bảo vệ secrets",
+          "scenarios": [
+            "FND-05-S1",
+            "FND-05-S2"
+          ],
+          "tasks": [
+            "1.3",
+            "5.1",
+            "6.1"
+          ]
+        },
+        {
+          "id": "FND-06",
+          "title": "Giữ ranh giới kiến trúc khi bootstrap",
+          "scenarios": [
+            "FND-06-S1"
+          ],
+          "tasks": [
+            "2.2",
+            "2.3",
+            "4.1"
+          ]
+        },
+        {
+          "id": "FND-07",
+          "title": "Checks và bằng chứng đóng change",
+          "scenarios": [
+            "FND-07-S1",
+            "FND-07-S2"
+          ],
+          "tasks": [
+            "1.1",
+            "6.2",
+            "6.3"
+          ]
+        },
+        {
+          "id": "FND-08",
+          "title": "Origin phát triển được giới hạn",
+          "scenarios": [
+            "FND-08-S1",
+            "FND-08-S2"
+          ],
+          "tasks": [
+            "4.3"
+          ]
+        },
+        {
+          "id": "FND-09",
+          "title": "Readiness phản ánh kết nối PostgreSQL",
+          "scenarios": [
+            "FND-09-S1",
+            "FND-09-S2"
+          ],
+          "tasks": [
+            "3.1",
+            "3.4",
+            "4.2",
+            "4.3"
+          ]
+        },
+        {
+          "id": "FND-10",
+          "title": "Compose và cấu hình phát triển tái lập",
+          "scenarios": [
+            "FND-10-S1",
+            "FND-10-S2"
+          ],
+          "tasks": [
+            "3.2",
+            "6.1"
+          ]
+        },
+        {
+          "id": "FND-11",
+          "title": "Boundary và transaction contract được kiểm chứng",
+          "scenarios": [
+            "FND-11-S1",
+            "FND-11-S2"
+          ],
+          "tasks": [
+            "2.1",
+            "2.2",
+            "3.5"
+          ]
+        }
+      ]
+    },
+    {
+      "change": "OC-02",
+      "folder": "openspec/changes/define-core-clinical-resources-and-catalog/",
+      "requirements": 8,
+      "scenarios": 22,
+      "taskCount": 35,
+      "checked": 0,
+      "trace": [
+        {
+          "id": "CAT-08",
+          "title": "Cấu hình ca và snapshot vận hành theo ngày",
+          "scenarios": [
+            "CAT-08-S1",
+            "CAT-08-S2",
+            "CAT-08-S3"
+          ],
+          "tasks": [
+            "1.8",
+            "2.8",
+            "3.7",
+            "4.5",
+            "5.6",
+            "5.7"
+          ]
+        },
+        {
+          "id": "CAT-01",
+          "title": "Giường và bàn khám động bảo toàn lịch sử",
+          "scenarios": [
+            "CAT-01-S1",
+            "CAT-01-S2"
+          ],
+          "tasks": [
+            "1.1",
+            "1.7",
+            "2.1",
+            "3.1",
+            "3.2",
+            "3.5",
+            "3.6",
+            "4.1",
+            "4.2",
+            "5.1",
+            "5.5"
+          ]
+        },
+        {
+          "id": "CAT-02",
+          "title": "Máy gắn trạm và portable không gán trùng",
+          "scenarios": [
+            "CAT-02-S1",
+            "CAT-02-S2"
+          ],
+          "tasks": [
+            "1.2",
+            "1.7",
+            "2.2",
+            "3.1",
+            "3.2",
+            "3.6",
+            "4.1",
+            "4.2",
+            "5.1",
+            "5.5"
+          ]
+        },
+        {
+          "id": "CAT-03",
+          "title": "Nhân sự và chứng chỉ theo thủ thuật",
+          "scenarios": [
+            "CAT-03-S1",
+            "CAT-03-S2",
+            "CAT-03-S3"
+          ],
+          "tasks": [
+            "1.3",
+            "1.7",
+            "2.3",
+            "3.3",
+            "3.4",
+            "4.2",
+            "5.2",
+            "5.5"
+          ]
+        },
+        {
+          "id": "CAT-04",
+          "title": "CRUD thủ thuật và gói với phiên bản",
+          "scenarios": [
+            "CAT-04-S1",
+            "CAT-04-S2",
+            "CAT-04-S3"
+          ],
+          "tasks": [
+            "1.4",
+            "2.5",
+            "2.6",
+            "3.2",
+            "3.5",
+            "4.4",
+            "5.3",
+            "5.5"
+          ]
+        },
+        {
+          "id": "CAT-05",
+          "title": "Policy có phiên bản và approval",
+          "scenarios": [
+            "CAT-05-S1",
+            "CAT-05-S2"
+          ],
+          "tasks": [
+            "1.5",
+            "1.7",
+            "2.6",
+            "3.1",
+            "3.4",
+            "3.5",
+            "3.6",
+            "4.4",
+            "5.3",
+            "5.5"
+          ]
+        },
+        {
+          "id": "CAT-06",
+          "title": "Công tắc Đi làm Nghỉ phục vụ xếp lịch",
+          "scenarios": [
+            "CAT-06-S1",
+            "CAT-06-S2",
+            "CAT-06-S3",
+            "CAT-06-S4",
+            "CAT-06-S5"
+          ],
+          "tasks": [
+            "1.3",
+            "1.7",
+            "2.4",
+            "3.3",
+            "3.5",
+            "4.1",
+            "4.3",
+            "5.2",
+            "5.5"
+          ]
+        },
+        {
+          "id": "CAT-07",
+          "title": "CRUD danh mục mã bệnh có kiểm soát",
+          "scenarios": [
+            "CAT-07-S1",
+            "CAT-07-S2"
+          ],
+          "tasks": [
+            "1.6",
+            "1.7",
+            "2.7",
+            "3.1",
+            "3.4",
+            "3.5",
+            "4.4",
+            "5.4",
+            "5.5"
+          ]
+        }
+      ]
+    },
+    {
+      "change": "OC-03",
+      "folder": "openspec/changes/implement-course-intake-and-initial-exam/",
+      "requirements": 10,
+      "scenarios": 36,
+      "taskCount": 40,
+      "checked": 0,
+      "trace": [
+        {
+          "id": "INT-01",
+          "title": "Tiếp nhận tối thiểu và CSV khởi tạo",
+          "scenarios": [
+            "INT-01-S1"
+          ],
+          "tasks": [
+            "1.1",
+            "1.7",
+            "2.1",
+            "2.2",
+            "3.1",
+            "3.3",
+            "4.1",
+            "5.1",
+            "5.4"
+          ]
+        },
+        {
+          "id": "INT-02",
+          "title": "Đếm buổi exactly-once và bảo lưu",
+          "scenarios": [
+            "INT-02-S1",
+            "INT-02-S2"
+          ],
+          "tasks": [
+            "1.2",
+            "2.3",
+            "2.4",
+            "3.1",
+            "3.3",
+            "4.3",
+            "5.4"
+          ]
+        },
+        {
+          "id": "INT-03",
+          "title": "Khám đầu với course chưa xác định số buổi",
+          "scenarios": [
+            "INT-03-S1",
+            "INT-03-S2",
+            "INT-03-S3",
+            "INT-03-S4"
+          ],
+          "tasks": [
+            "1.2",
+            "1.3",
+            "1.7",
+            "2.3",
+            "2.5",
+            "2.6",
+            "3.1",
+            "3.2",
+            "3.4",
+            "3.6",
+            "4.1",
+            "4.3",
+            "5.1",
+            "5.4"
+          ]
+        },
+        {
+          "id": "INT-04",
+          "title": "Intake gate thủ công từng ca và độc lập duty",
+          "scenarios": [
+            "INT-04-S1",
+            "INT-04-S2"
+          ],
+          "tasks": [
+            "1.3",
+            "1.8",
+            "2.4",
+            "4.1",
+            "4.3",
+            "4.4",
+            "5.4",
+            "5.5"
+          ]
+        },
+        {
+          "id": "INT-05",
+          "title": "Giới hạn 21 lần và quay lại sau đổi thủ thuật bảy ngày",
+          "scenarios": [
+            "INT-05-S1",
+            "INT-05-S2",
+            "INT-05-S3",
+            "INT-05-S4"
+          ],
+          "tasks": [
+            "1.5",
+            "1.6",
+            "1.7",
+            "2.6",
+            "2.8",
+            "2.9",
+            "2.11",
+            "3.5",
+            "4.2",
+            "5.3",
+            "5.4"
+          ]
+        },
+        {
+          "id": "INT-06",
+          "title": "Mã bệnh theo bệnh nhân và rà soát chuyên môn",
+          "scenarios": [
+            "INT-06-S1",
+            "INT-06-S2",
+            "INT-06-S3"
+          ],
+          "tasks": [
+            "1.4",
+            "1.7",
+            "2.6",
+            "2.7",
+            "2.11",
+            "3.1",
+            "3.5",
+            "4.2",
+            "5.2",
+            "5.4"
+          ]
+        },
+        {
+          "id": "INT-07",
+          "title": "Ngừng nhận trước cuối ca hai mươi phút",
+          "scenarios": [
+            "INT-07-S1",
+            "INT-07-S2",
+            "INT-07-S3"
+          ],
+          "tasks": [
+            "1.8",
+            "2.10",
+            "3.7",
+            "4.4",
+            "5.5"
+          ]
+        },
+        {
+          "id": "INT-08",
+          "title": "Gia hạn nhận có quyền lý do và thời hạn",
+          "scenarios": [
+            "INT-08-S1",
+            "INT-08-S2",
+            "INT-08-S3",
+            "INT-08-S4"
+          ],
+          "tasks": [
+            "1.8",
+            "2.10",
+            "3.7",
+            "4.4",
+            "5.5"
+          ]
+        },
+        {
+          "id": "INT-09",
+          "title": "Tạm vắng trước khi dùng giường",
+          "scenarios": [
+            "INT-09-S1",
+            "INT-09-S2",
+            "INT-09-S3"
+          ],
+          "tasks": [
+            "1.3",
+            "2.3",
+            "3.1",
+            "4.3",
+            "5.1"
+          ]
+        },
+        {
+          "id": "INT-10",
+          "title": "Nhập hàng loạt lịch sử điều trị khi chuyển hệ thống",
+          "scenarios": [
+            "INT-10-S1",
+            "INT-10-S2",
+            "INT-10-S3",
+            "INT-10-S4",
+            "INT-10-S5",
+            "INT-10-S6",
+            "INT-10-S7",
+            "INT-10-S8",
+            "INT-10-S9",
+            "INT-10-S10"
+          ],
+          "tasks": [
+            "2.11",
+            "3.8",
+            "3.9",
+            "4.5",
+            "5.6",
+            "5.7"
+          ]
+        }
+      ]
+    },
+    {
+      "change": "OC-04",
+      "folder": "openspec/changes/introduce-configurable-automatic-dispatch/",
+      "requirements": 19,
+      "scenarios": 55,
+      "taskCount": 44,
+      "checked": 0,
+      "trace": [
+        {
+          "id": "DSP-11",
+          "title": "Dự báo khả năng phục vụ cuối ca theo profile",
+          "scenarios": [
+            "DSP-11-S1",
+            "DSP-11-S2",
+            "DSP-11-S3",
+            "DSP-11-S4",
+            "DSP-11-S5",
+            "DSP-11-S6"
+          ],
+          "tasks": [
+            "1.4",
+            "3.7",
+            "4.9",
+            "5.4",
+            "6.4",
+            "7.5"
+          ]
+        },
+        {
+          "id": "DSP-12",
+          "title": "Kế hoạch mới kịp cả vệ sinh trong ca",
+          "scenarios": [
+            "DSP-12-S1",
+            "DSP-12-S2",
+            "DSP-12-S3"
+          ],
+          "tasks": [
+            "2.10",
+            "3.7",
+            "3.8",
+            "7.5"
+          ]
+        },
+        {
+          "id": "DSP-01",
+          "title": "Nguồn lực động và hybrid machine",
+          "scenarios": [
+            "DSP-01-S1",
+            "DSP-01-S2"
+          ],
+          "tasks": [
+            "1.1",
+            "2.1",
+            "3.1",
+            "7.1"
+          ]
+        },
+        {
+          "id": "DSP-02",
+          "title": "Walk-in readiness và clinical eligibility",
+          "scenarios": [
+            "DSP-02-S1",
+            "DSP-02-S2"
+          ],
+          "tasks": [
+            "1.2",
+            "2.7",
+            "3.1",
+            "4.5",
+            "7.1"
+          ]
+        },
+        {
+          "id": "DSP-03",
+          "title": "FIXED FLEXIBLE và Scenario A B",
+          "scenarios": [
+            "DSP-03-S1",
+            "DSP-03-S2",
+            "DSP-03-S3"
+          ],
+          "tasks": [
+            "2.3",
+            "3.1"
+          ]
+        },
+        {
+          "id": "DSP-04",
+          "title": "Closeout và buffers vật lý",
+          "scenarios": [
+            "DSP-04-S1",
+            "DSP-04-S2",
+            "DSP-04-S3"
+          ],
+          "tasks": [
+            "2.4",
+            "4.5",
+            "7.2"
+          ]
+        },
+        {
+          "id": "DSP-05",
+          "title": "Auto Recommend và manual override",
+          "scenarios": [
+            "DSP-05-S1",
+            "DSP-05-S2",
+            "DSP-05-S3",
+            "DSP-05-S4",
+            "DSP-05-S5",
+            "DSP-05-S6",
+            "DSP-05-S7"
+          ],
+          "tasks": [
+            "3.4",
+            "3.8",
+            "5.2",
+            "6.2"
+          ]
+        },
+        {
+          "id": "DSP-06",
+          "title": "Atomic commit và khóa tài nguyên",
+          "scenarios": [
+            "DSP-06-S1",
+            "DSP-06-S2",
+            "DSP-06-S3"
+          ],
+          "tasks": [
+            "1.2",
+            "3.2",
+            "3.3",
+            "3.8",
+            "4.1",
+            "4.2",
+            "4.3",
+            "4.4",
+            "4.5",
+            "4.6",
+            "5.1",
+            "5.2",
+            "6.2",
+            "7.4"
+          ]
+        },
+        {
+          "id": "DSP-07",
+          "title": "Actual overrun không nhả tài nguyên theo clock",
+          "scenarios": [
+            "DSP-07-S1",
+            "DSP-07-S2"
+          ],
+          "tasks": [
+            "2.6",
+            "3.4",
+            "4.2",
+            "4.7"
+          ]
+        },
+        {
+          "id": "DSP-08",
+          "title": "Đi làm Nghỉ độc lập giờ ca",
+          "scenarios": [
+            "DSP-08-S1",
+            "DSP-08-S2"
+          ],
+          "tasks": [
+            "1.1",
+            "2.1",
+            "3.2",
+            "4.7"
+          ]
+        },
+        {
+          "id": "DSP-09",
+          "title": "Monitor capacity được bảo vệ dưới contention",
+          "scenarios": [
+            "DSP-09-S1",
+            "DSP-09-S2",
+            "DSP-09-S3"
+          ],
+          "tasks": [
+            "2.5",
+            "3.2",
+            "4.4",
+            "7.2",
+            "7.4"
+          ]
+        },
+        {
+          "id": "DSP-10",
+          "title": "Availability trước Previous Staff Continuity",
+          "scenarios": [
+            "DSP-10-S1",
+            "DSP-10-S2",
+            "DSP-10-S3",
+            "DSP-10-S4"
+          ],
+          "tasks": [
+            "1.1",
+            "2.2",
+            "3.1",
+            "6.1",
+            "7.4"
+          ]
+        },
+        {
+          "id": "DSP-13",
+          "title": "Ưu tiên người chờ lâu nhất có thể phục vụ",
+          "scenarios": [
+            "DSP-13-S1",
+            "DSP-13-S2",
+            "DSP-13-S3",
+            "DSP-13-S4"
+          ],
+          "tasks": [
+            "2.8",
+            "3.1",
+            "3.2",
+            "3.5"
+          ]
+        },
+        {
+          "id": "DSP-14",
+          "title": "Nhắc Leader khi chờ lâu hoặc bị vượt nhiều lần",
+          "scenarios": [
+            "DSP-14-S1",
+            "DSP-14-S2"
+          ],
+          "tasks": [
+            "3.1",
+            "3.2",
+            "3.5"
+          ]
+        },
+        {
+          "id": "SIM-01",
+          "title": "Manifest và cửa sổ tái lập",
+          "scenarios": [
+            "SIM-01-S1"
+          ],
+          "tasks": [
+            "1.2",
+            "1.3",
+            "3.5",
+            "5.3",
+            "7.1"
+          ]
+        },
+        {
+          "id": "SIM-02",
+          "title": "Validator độc lập",
+          "scenarios": [
+            "SIM-02-S1"
+          ],
+          "tasks": [
+            "2.7",
+            "5.1",
+            "7.2"
+          ]
+        },
+        {
+          "id": "SIM-03",
+          "title": "Công suất và marginal productivity",
+          "scenarios": [
+            "SIM-03-S1",
+            "SIM-03-S2"
+          ],
+          "tasks": [
+            "3.5",
+            "3.6",
+            "5.3",
+            "6.3",
+            "7.3"
+          ]
+        },
+        {
+          "id": "SIM-04",
+          "title": "Deterministic budget và watchdog",
+          "scenarios": [
+            "SIM-04-S1",
+            "SIM-04-S2"
+          ],
+          "tasks": [
+            "1.3",
+            "2.9",
+            "4.8",
+            "5.1",
+            "5.3",
+            "6.3",
+            "7.2",
+            "7.4"
+          ]
+        },
+        {
+          "id": "SIM-05",
+          "title": "Hàm mục tiêu có cohort và unserved cost",
+          "scenarios": [
+            "SIM-05-S1",
+            "SIM-05-S2",
+            "SIM-05-S3"
+          ],
+          "tasks": [
+            "1.3",
+            "2.8",
+            "3.6",
+            "6.3",
+            "7.3",
+            "7.4"
+          ]
+        }
+      ]
+    },
+    {
+      "change": "OC-05",
+      "folder": "openspec/changes/build-station-dashboard-and-execution-workflow/",
+      "requirements": 8,
+      "scenarios": 28,
+      "taskCount": 35,
+      "checked": 0,
+      "trace": [
+        {
+          "id": "EXE-01",
+          "title": "Dashboard đủ chức năng theo quyền",
+          "scenarios": [
+            "EXE-01-S1",
+            "EXE-01-S2",
+            "EXE-01-S3",
+            "EXE-01-S4"
+          ],
+          "tasks": [
+            "1.5",
+            "2.1",
+            "4.1",
+            "4.3",
+            "4.7",
+            "5.1",
+            "5.3",
+            "5.4",
+            "5.5"
+          ]
+        },
+        {
+          "id": "EXE-02",
+          "title": "Xác nhận bước và actual holds",
+          "scenarios": [
+            "EXE-02-S1",
+            "EXE-02-S2"
+          ],
+          "tasks": [
+            "1.1",
+            "1.4",
+            "2.2",
+            "2.3",
+            "2.4",
+            "3.1",
+            "3.4",
+            "3.5",
+            "4.2",
+            "5.2",
+            "5.4",
+            "5.5"
+          ]
+        },
+        {
+          "id": "EXE-03",
+          "title": "Vệ sinh và đếm buổi đúng kết quả",
+          "scenarios": [
+            "EXE-03-S1",
+            "EXE-03-S2",
+            "EXE-03-S3",
+            "EXE-03-S4"
+          ],
+          "tasks": [
+            "1.1",
+            "1.2",
+            "2.4",
+            "2.5",
+            "3.5",
+            "4.2",
+            "5.1",
+            "5.4"
+          ]
+        },
+        {
+          "id": "EXE-04",
+          "title": "Ngoại lệ giữa buổi giữ lịch sử",
+          "scenarios": [
+            "EXE-04-S1",
+            "EXE-04-S2",
+            "EXE-04-S3",
+            "EXE-04-S4"
+          ],
+          "tasks": [
+            "1.2",
+            "1.4",
+            "2.6",
+            "2.7",
+            "2.8",
+            "2.9",
+            "3.1",
+            "4.3",
+            "4.4",
+            "5.4"
+          ]
+        },
+        {
+          "id": "EXE-05",
+          "title": "Ghi nhận tại quầy đúng người thực hiện",
+          "scenarios": [
+            "EXE-05-S1",
+            "EXE-05-S2",
+            "EXE-05-S3"
+          ],
+          "tasks": [
+            "1.3",
+            "1.5",
+            "2.1",
+            "3.4",
+            "3.7",
+            "4.5",
+            "5.2",
+            "5.3",
+            "5.4"
+          ]
+        },
+        {
+          "id": "EXE-06",
+          "title": "SSE khôi phục từ revision durable",
+          "scenarios": [
+            "EXE-06-S1",
+            "EXE-06-S2",
+            "EXE-06-S3",
+            "EXE-06-S4"
+          ],
+          "tasks": [
+            "1.5",
+            "1.6",
+            "3.2",
+            "3.3",
+            "3.6",
+            "3.7",
+            "4.6",
+            "5.2",
+            "5.3",
+            "5.4",
+            "5.5"
+          ]
+        },
+        {
+          "id": "EXE-07",
+          "title": "Sự cố thiếu nguồn lực và chuyển giường có kiểm soát",
+          "scenarios": [
+            "EXE-07-S1",
+            "EXE-07-S2",
+            "EXE-07-S3",
+            "EXE-07-S4"
+          ],
+          "tasks": [
+            "2.5",
+            "2.6",
+            "2.7",
+            "3.1",
+            "4.4"
+          ]
+        },
+        {
+          "id": "EXE-08",
+          "title": "Thu nhỏ và thoát ứng dụng tại quầy",
+          "scenarios": [
+            "EXE-08-S1",
+            "EXE-08-S2",
+            "EXE-08-S3"
+          ],
+          "tasks": [
+            "5.6"
+          ]
+        }
+      ]
+    },
+    {
+      "change": "OC-06",
+      "folder": "openspec/changes/harden-security-rbac-reporting-and-ops/",
+      "requirements": 17,
+      "scenarios": 69,
+      "taskCount": 67,
+      "checked": 0,
+      "trace": [
+        {
+          "id": "SEC-01",
+          "title": "Session và thu hồi hiện hành",
+          "scenarios": [
+            "SEC-01-S1",
+            "SEC-01-S2",
+            "SEC-01-S3",
+            "SEC-01-S4",
+            "SEC-01-S5"
+          ],
+          "tasks": [
+            "1.1",
+            "1.3",
+            "2.1",
+            "2.2",
+            "2.5",
+            "3.1",
+            "3.2",
+            "3.3",
+            "3.4",
+            "3.5",
+            "3.7",
+            "3.9",
+            "3.12",
+            "7.1",
+            "7.2"
+          ]
+        },
+        {
+          "id": "SEC-02",
+          "title": "Permission matrix và scope",
+          "scenarios": [
+            "SEC-02-S1",
+            "SEC-02-S2",
+            "SEC-02-S3",
+            "SEC-02-S4"
+          ],
+          "tasks": [
+            "1.1",
+            "1.3",
+            "2.2",
+            "2.3",
+            "3.3",
+            "3.5",
+            "3.7",
+            "3.9",
+            "6.33",
+            "7.2"
+          ]
+        },
+        {
+          "id": "SEC-03",
+          "title": "Audit bất biến và PII đúng mục đích",
+          "scenarios": [
+            "SEC-03-S1",
+            "SEC-03-S2"
+          ],
+          "tasks": [
+            "1.2",
+            "1.3",
+            "2.3",
+            "2.4",
+            "3.1",
+            "3.2",
+            "3.8",
+            "3.10",
+            "5.2",
+            "5.4",
+            "5.5",
+            "5.7",
+            "6.2",
+            "6.12",
+            "6.13",
+            "7.2"
+          ]
+        },
+        {
+          "id": "SEC-04",
+          "title": "Thu hồi stream đang mở",
+          "scenarios": [
+            "SEC-04-S1",
+            "SEC-04-S2"
+          ],
+          "tasks": [
+            "3.6",
+            "3.12",
+            "5.4",
+            "7.1",
+            "7.2"
+          ]
+        },
+        {
+          "id": "SEC-05",
+          "title": "Mật khẩu tạm và bắt đổi chính chủ",
+          "scenarios": [
+            "SEC-05-S1",
+            "SEC-05-S2",
+            "SEC-05-S3",
+            "SEC-05-S4",
+            "SEC-05-S5"
+          ],
+          "tasks": [
+            "2.4",
+            "2.5",
+            "3.8",
+            "3.9",
+            "3.10",
+            "3.11",
+            "7.1",
+            "7.2"
+          ]
+        },
+        {
+          "id": "SEC-06",
+          "title": "Bàn giao và khôi phục tài khoản Owner",
+          "scenarios": [
+            "SEC-06-S1",
+            "SEC-06-S2",
+            "SEC-06-S3",
+            "SEC-06-S4",
+            "SEC-06-S5"
+          ],
+          "tasks": [
+            "3.11",
+            "3.12",
+            "6.32"
+          ]
+        },
+        {
+          "id": "RPT-01",
+          "title": "KPI có định nghĩa và nguồn lịch sử",
+          "scenarios": [
+            "RPT-01-S1",
+            "RPT-01-S2",
+            "RPT-01-S3"
+          ],
+          "tasks": [
+            "4.1",
+            "4.2",
+            "4.3",
+            "4.4",
+            "5.1",
+            "5.5",
+            "5.6",
+            "7.1",
+            "7.2"
+          ]
+        },
+        {
+          "id": "RPT-02",
+          "title": "Excel thực hiện ngày theo actual participant",
+          "scenarios": [
+            "RPT-02-S1",
+            "RPT-02-S2",
+            "RPT-02-S3",
+            "RPT-02-S4"
+          ],
+          "tasks": [
+            "4.3",
+            "4.5",
+            "5.1",
+            "5.2",
+            "5.3",
+            "5.4",
+            "5.6",
+            "6.33",
+            "7.1",
+            "7.2"
+          ]
+        },
+        {
+          "id": "OPS-01",
+          "title": "Đóng gói và backfill đúng owner",
+          "scenarios": [
+            "OPS-01-S1",
+            "OPS-01-S2",
+            "OPS-01-S3"
+          ],
+          "tasks": [
+            "6.1",
+            "6.2",
+            "6.3",
+            "6.4",
+            "6.5",
+            "6.27",
+            "6.33",
+            "7.2"
+          ]
+        },
+        {
+          "id": "OPS-02",
+          "title": "RPO bằng base backup và WAL thực",
+          "scenarios": [
+            "OPS-02-S1",
+            "OPS-02-S2",
+            "OPS-02-S3",
+            "OPS-02-S4"
+          ],
+          "tasks": [
+            "6.6",
+            "6.7",
+            "6.8",
+            "6.10",
+            "6.19",
+            "6.21",
+            "6.30",
+            "7.1",
+            "7.2"
+          ]
+        },
+        {
+          "id": "OPS-03",
+          "title": "Cảnh báo tại máy và email tùy chọn",
+          "scenarios": [
+            "OPS-03-S1",
+            "OPS-03-S2",
+            "OPS-03-S3",
+            "OPS-03-S4",
+            "OPS-03-S5"
+          ],
+          "tasks": [
+            "6.11",
+            "6.12",
+            "6.13",
+            "6.20",
+            "7.1",
+            "7.2"
+          ]
+        },
+        {
+          "id": "OPS-04",
+          "title": "Giữ mọi backup đã tạo",
+          "scenarios": [
+            "OPS-04-S1"
+          ],
+          "tasks": [
+            "6.9",
+            "6.10",
+            "6.21",
+            "6.29",
+            "7.1",
+            "7.2"
+          ]
+        },
+        {
+          "id": "OPS-05",
+          "title": "Đối chiếu sau phục hồi trước khi vận hành lại",
+          "scenarios": [
+            "OPS-05-S1",
+            "OPS-05-S2",
+            "OPS-05-S3",
+            "OPS-05-S4",
+            "OPS-05-S5"
+          ],
+          "tasks": [
+            "6.14",
+            "6.15",
+            "6.16",
+            "6.17",
+            "6.18",
+            "6.19",
+            "6.21",
+            "6.25",
+            "6.32"
+          ]
+        },
+        {
+          "id": "OPS-06",
+          "title": "Nhắc nhận việc và xử lý cảnh báo khi bảo trì",
+          "scenarios": [
+            "OPS-06-S1",
+            "OPS-06-S2",
+            "OPS-06-S3",
+            "OPS-06-S4"
+          ],
+          "tasks": [
+            "6.20"
+          ]
+        },
+        {
+          "id": "OPS-07",
+          "title": "Bộ cài Windows dùng ngoại tuyến trên một máy",
+          "scenarios": [
+            "OPS-07-S1",
+            "OPS-07-S2",
+            "OPS-07-S3",
+            "OPS-07-S4",
+            "OPS-07-S5",
+            "OPS-07-S6"
+          ],
+          "tasks": [
+            "6.4",
+            "6.22",
+            "6.23",
+            "6.24",
+            "6.27",
+            "6.31"
+          ]
+        },
+        {
+          "id": "OPS-08",
+          "title": "Nâng cấp và gỡ cài đặt giữ nguyên dữ liệu",
+          "scenarios": [
+            "OPS-08-S1",
+            "OPS-08-S2",
+            "OPS-08-S3",
+            "OPS-08-S4"
+          ],
+          "tasks": [
+            "6.24",
+            "6.25",
+            "6.26",
+            "6.27",
+            "6.31"
+          ]
+        },
+        {
+          "id": "OPS-09",
+          "title": "Sao lưu ổ đĩa lúc 00 giờ và một đích S3",
+          "scenarios": [
+            "OPS-09-S1",
+            "OPS-09-S2",
+            "OPS-09-S3",
+            "OPS-09-S4",
+            "OPS-09-S5",
+            "OPS-09-S6",
+            "OPS-09-S7"
+          ],
+          "tasks": [
+            "6.28",
+            "6.29",
+            "6.30",
+            "6.32"
+          ]
+        }
+      ]
+    }
+  ],
+  "uiSearchValidation": "validate_data.py passed for 12 domain files, 23 stack files and ui-reasoning.csv. Contrast calculations apply to proposed solid colors on white only.",
+  "verification": "Read-only openspec status and instructions apply returned intent-driven, artifacts complete, state ready on all six changes. No code executed or approved by these statuses."
+}

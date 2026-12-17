@@ -1,0 +1,667 @@
+{
+  "recordedAt": "2026-12-16T14:09:53.643Z",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "command": "node scripts/check-process.mjs --report Docs/process/evidence/windows-standalone-2026-12-16.json",
+  "environment": {
+    "node": "v24.21.0",
+    "platform": "win32"
+  },
+  "scope": "Active OpenSpec specs/changes and active Docs integrity (excluding _archive and changes/archive)",
+  "checks": [
+    {
+      "name": "Schema contract",
+      "result": "Passed",
+      "details": {
+        "adr": "adr-index.md",
+        "specs": "specs/**/spec.md"
+      }
+    },
+    {
+      "name": "Active Markdown links, fences, and zero glossary-companion clutter",
+      "result": "Failed",
+      "message": "Broken link in Docs\\process\\records.md: evidence/windows-standalone-2026-12-16.json"
+    },
+    {
+      "name": "Active changes ADR review content",
+      "result": "Passed",
+      "details": {
+        "activeChangesChecked": 6
+      }
+    },
+    {
+      "name": "Physical table inventory agrees with ownership and manifest",
+      "result": "Passed",
+      "details": {
+        "physicalTables": 26,
+        "modules": [
+          {
+            "module": "resources-catalog",
+            "tables": 12
+          },
+          {
+            "module": "clinical-operations",
+            "tables": 9
+          },
+          {
+            "module": "identity-audit-reporting",
+            "tables": 5
+          }
+        ],
+        "tables": [
+          "beds",
+          "machines",
+          "station_device_assignments",
+          "employees",
+          "procedures",
+          "procedure_versions",
+          "employee_qualifications",
+          "service_packages",
+          "service_package_items",
+          "scheduling_policies",
+          "clinic_operational_state",
+          "diagnosis_codes",
+          "patients",
+          "patient_diagnoses",
+          "treatment_courses",
+          "visits",
+          "initial_examinations",
+          "treatment_orders",
+          "treatment_sessions",
+          "treatment_session_steps",
+          "resource_reservations",
+          "users",
+          "user_roles",
+          "user_sessions",
+          "audit_logs",
+          "idempotency_keys"
+        ],
+        "foreignKeyReferencesInspected": 48,
+        "runtimeMigration": "Not Run; SQL was inspected, not executed"
+      }
+    },
+    {
+      "name": "Requirement scenario identifiers and task traceability",
+      "result": "Passed",
+      "details": {
+        "changes": [
+          {
+            "change": "build-station-dashboard-and-execution-workflow",
+            "requirements": 7,
+            "scenarios": 24,
+            "tasks": 34,
+            "completed": 0
+          },
+          {
+            "change": "define-core-clinical-resources-and-catalog",
+            "requirements": 8,
+            "scenarios": 22,
+            "tasks": 35,
+            "completed": 0
+          },
+          {
+            "change": "establish-clinicflow-local-foundation",
+            "requirements": 11,
+            "scenarios": 21,
+            "tasks": 20,
+            "completed": 0
+          },
+          {
+            "change": "harden-security-rbac-reporting-and-ops",
+            "requirements": 16,
+            "scenarios": 54,
+            "tasks": 62,
+            "completed": 0
+          },
+          {
+            "change": "implement-course-intake-and-initial-exam",
+            "requirements": 9,
+            "scenarios": 26,
+            "tasks": 34,
+            "completed": 0
+          },
+          {
+            "change": "introduce-configurable-automatic-dispatch",
+            "requirements": 19,
+            "scenarios": 50,
+            "tasks": 43,
+            "completed": 0
+          }
+        ],
+        "runtimeAcceptance": "Not Run; structural traceability is not application testing"
+      }
+    },
+    {
+      "name": "Skill metadata and retained authorization boundaries",
+      "result": "Passed",
+      "details": {
+        "skillCount": 16
+      }
+    },
+    {
+      "name": "OpenSpec schema validation",
+      "result": "Passed",
+      "details": {
+        "command": "openspec schema validate intent-driven --json",
+        "exitCode": 0,
+        "data": {
+          "name": "intent-driven",
+          "path": "E:\\Acupuncture-Resource-Scheduling-System\\openspec\\schemas\\intent-driven",
+          "valid": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "name": "OpenSpec strict validation (all specs & active changes)",
+      "result": "Passed",
+      "details": {
+        "command": "openspec validate --all --strict --json --no-interactive",
+        "exitCode": 0,
+        "data": {
+          "items": [
+            {
+              "id": "architecture-and-development-discipline",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 3
+            },
+            {
+              "id": "build-station-dashboard-and-execution-workflow",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 70
+            },
+            {
+              "id": "define-core-clinical-resources-and-catalog",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 67
+            },
+            {
+              "id": "establish-clinicflow-local-foundation",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 71
+            },
+            {
+              "id": "harden-security-rbac-reporting-and-ops",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 60
+            },
+            {
+              "id": "implement-course-intake-and-initial-exam",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 67
+            },
+            {
+              "id": "introduce-configurable-automatic-dispatch",
+              "type": "change",
+              "valid": true,
+              "issues": [],
+              "durationMs": 78
+            },
+            {
+              "id": "operations-and-process-improvement",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 1
+            },
+            {
+              "id": "requirements-and-change-control",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 1
+            },
+            {
+              "id": "solo-delivery-governance",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 0
+            },
+            {
+              "id": "verification-and-release-control",
+              "type": "spec",
+              "valid": true,
+              "issues": [],
+              "durationMs": 0
+            }
+          ],
+          "summary": {
+            "totals": {
+              "items": 11,
+              "passed": 11,
+              "failed": 0
+            },
+            "byType": {
+              "change": {
+                "items": 6,
+                "passed": 6,
+                "failed": 0
+              },
+              "spec": {
+                "items": 5,
+                "passed": 5,
+                "failed": 0
+              }
+            }
+          },
+          "version": "1.0",
+          "root": {
+            "path": "E:\\Acupuncture-Resource-Scheduling-System",
+            "source": "nearest"
+          }
+        }
+      }
+    },
+    {
+      "name": "OpenSpec doctor",
+      "result": "Passed",
+      "details": {
+        "command": "openspec doctor --json",
+        "exitCode": 0,
+        "data": {
+          "root": {
+            "path": "E:\\Acupuncture-Resource-Scheduling-System",
+            "source": "nearest",
+            "healthy": true,
+            "status": []
+          },
+          "store": null,
+          "references": [],
+          "status": []
+        }
+      }
+    }
+  ],
+  "issues": [
+    "Active Markdown links, fences, and zero glossary-companion clutter: Broken link in Docs\\process\\records.md: evidence/windows-standalone-2026-12-16.json"
+  ],
+  "gitBaseRevision": "ed206f1e0e8588e7ae4aea4c6accf75df4707a6f",
+  "inputIdentity": "Uncommitted working-tree inputs identified by SHA-256; not a new Git commit or runtime test result",
+  "inputHashes": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "5de4951be6c6c266a2507c59ffea219c66e259f4c620e2907ad01e773bbd8f69"
+    },
+    {
+      "path": "Docs/README.md",
+      "sha256": "00e7c37bf8453a93ecc2c61a3582d07d20199b47c09c31fbc90ef3292f0a0444"
+    },
+    {
+      "path": "Docs/architecture/01-system-hld.md",
+      "sha256": "3ba6191771fee711c7bd3135f4023d12a819745782d2f19ddb6f33726b733594"
+    },
+    {
+      "path": "Docs/architecture/02-database-lld.md",
+      "sha256": "9df3fc66aa82d63610d0f3a2a2fd5c4d28fbc878e91f969d98e964b8db299b8f"
+    },
+    {
+      "path": "Docs/architecture/03-backend-lld.md",
+      "sha256": "6fea1c75558dc1f2abebdee303fd3c4e3eb99c599546e2b8a5db11452718d13d"
+    },
+    {
+      "path": "Docs/architecture/04-frontend-lld.md",
+      "sha256": "f65ec5e37b5960f1d48ead204317f6ffb6259d8142fa756130056e464f304a20"
+    },
+    {
+      "path": "Docs/architecture/05-windows-standalone.md",
+      "sha256": "224f9b9944be623dfbab0b60954f7244e771089a60586351b4fbf455692b9376"
+    },
+    {
+      "path": "Docs/process/handbook.md",
+      "sha256": "96591020df162a5f1f0423b25f0aaa14fe6d0922a3db1d2025ccd9c12cf21ad2"
+    },
+    {
+      "path": "Docs/process/records.md",
+      "sha256": "30520cd9f7d88c9d23ac20cf3d784c6f4d2f2e7eebd98f13b950b09a10317018"
+    },
+    {
+      "path": "Docs/process/templates.md",
+      "sha256": "21f24d1a64e4e2ab6c51b1bfb73c27f9df6d14b72740c3989e23d348e7618ac7"
+    },
+    {
+      "path": "Docs/requirements/business-review-guide.md",
+      "sha256": "5184d78e344c2786e646135f1df3fe1ee7bc4f23864c3c033b8516c425050d65"
+    },
+    {
+      "path": "Docs/requirements/business-rules.md",
+      "sha256": "bc4c5217202e09ce57ede05b688d7deddbd5fcc3f2063f6f2ea21d2b62006f40"
+    },
+    {
+      "path": "Docs/requirements/mvp-scope-baseline-v1.md",
+      "sha256": "67e303f3c765c48bbd1773245a194936d3a5a0ec1ad813d58343473c256347e5"
+    },
+    {
+      "path": "Docs/requirements/shift-intake-and-capacity-forecast.md",
+      "sha256": "39e8202abcb95e12282a432144105e4b37de9f2907d3ca2ab16dd9c89a9ece2a"
+    },
+    {
+      "path": "Docs/requirements/verification-contracts.md",
+      "sha256": "6c7ec625975912401be8069d3fd703f4914a3048342c32e583a01ccb6c99bcf1"
+    },
+    {
+      "path": "glossary/business.md",
+      "sha256": "b96e778a05d80bf7571e0a2e795ab0110f18fb006a885fea07e37ac525e69f7f"
+    },
+    {
+      "path": "glossary/technical.md",
+      "sha256": "92fa38e043bef673e0b2c37c11e9915e00ab2e58abcb31fd7509693e7eac2ace"
+    },
+    {
+      "path": "openspec/changes/build-station-dashboard-and-execution-workflow/.openspec.yaml",
+      "sha256": "1e85a4b211407cadb8dab2f68254e0ec48b07ea6e7e00be3d221095689bdac8a"
+    },
+    {
+      "path": "openspec/changes/build-station-dashboard-and-execution-workflow/adr-index.md",
+      "sha256": "8444c376fd7c81c26e3b35ca5537afdd8868fc4222fab16e618c5a6d32fc3b94"
+    },
+    {
+      "path": "openspec/changes/build-station-dashboard-and-execution-workflow/adr/0001-revision-snapshot-sse-and-revocation.md",
+      "sha256": "35055ac247c13165d77e99a9df8a2e7b8dde79f7161abcd8068057416eb4aefa"
+    },
+    {
+      "path": "openspec/changes/build-station-dashboard-and-execution-workflow/design.md",
+      "sha256": "aa4329750c7878833c932527d339d2b63211208401fe0a76762a7e340fcc6924"
+    },
+    {
+      "path": "openspec/changes/build-station-dashboard-and-execution-workflow/proposal.md",
+      "sha256": "5c1cccb5b1d9f1ef1db8e70a6785e2b9eaad7275b6a33d0eec75ba0d3a4d8952"
+    },
+    {
+      "path": "openspec/changes/build-station-dashboard-and-execution-workflow/specs/station-dashboard-and-execution/spec.md",
+      "sha256": "af20fc66a52bcf84ce3bbcc9582c60c8e5fec8a0a6d1968784cb073e90458d4a"
+    },
+    {
+      "path": "openspec/changes/build-station-dashboard-and-execution-workflow/tasks.md",
+      "sha256": "f26dcb822b44ed9bfc25ac6de0487076b492b0df9ed19926a7cb0eac5e35650d"
+    },
+    {
+      "path": "openspec/changes/define-core-clinical-resources-and-catalog/.openspec.yaml",
+      "sha256": "1e85a4b211407cadb8dab2f68254e0ec48b07ea6e7e00be3d221095689bdac8a"
+    },
+    {
+      "path": "openspec/changes/define-core-clinical-resources-and-catalog/adr-index.md",
+      "sha256": "0dc970c4036c9db041a1b832462fec9c2f5c7ee300b553d71f0048fdb544a87e"
+    },
+    {
+      "path": "openspec/changes/define-core-clinical-resources-and-catalog/adr/0001-operating-windows-and-controlled-intake-extension.md",
+      "sha256": "9bb8c775d6d99eabc638ba79a7370e1c883e4d7dc8c01fc820a15d5e6ea819ee"
+    },
+    {
+      "path": "openspec/changes/define-core-clinical-resources-and-catalog/design.md",
+      "sha256": "9299472046487ea70dea4903a4d2ec893c32bdd4666edc4b3903422c1725328d"
+    },
+    {
+      "path": "openspec/changes/define-core-clinical-resources-and-catalog/proposal.md",
+      "sha256": "4543e757ea091cfa91263f6dcc3898a9f2da146a6f036ec117ee3c1555e1d84a"
+    },
+    {
+      "path": "openspec/changes/define-core-clinical-resources-and-catalog/specs/clinical-resources-and-catalog/spec.md",
+      "sha256": "d5944b2e94e64c38c77e514afb025fc05f4ad1b0f635b07808b4632c2639eafc"
+    },
+    {
+      "path": "openspec/changes/define-core-clinical-resources-and-catalog/tasks.md",
+      "sha256": "83e2b6f963267c4341733bc41889cccee3aab2e1fbdcd6f9393c0e2c3b3c5ed4"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/.openspec.yaml",
+      "sha256": "7d6cd18cf1d437251b142f1076b2e3da5083e72b4cff15365792843004798b0c"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/adr-index.md",
+      "sha256": "7a448a5b6c5f1088de9602886d79cb13c673280a5982dc214d7fda866e3b22af"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/adr/0001-adopt-nodejs-nestjs.md",
+      "sha256": "0382415ce7ff3427cfae4e3d7ca803190ccbd87fd111539bad711a0bd2e0e555"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/adr/0002-clean-architecture-modular-layout.md",
+      "sha256": "649fa2b707b9f77c68694493b4671e72e01ce57dd33230ff194e8c105e2f8ce1"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/adr/0003-adopt-express-over-nestjs.md",
+      "sha256": "efea86537e8cff48bceec9b90866c839f5d52ecfe927d006ff065fc1ce946309"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/adr/0004-module-scoped-transaction-ports.md",
+      "sha256": "46ecd45255da18317c90f0806187e0d02e6e9dd17debaf90de86e64d4c17bb01"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/design.md",
+      "sha256": "9f0cf70fc807109316345ce9ea86db9a4264df744a800e37262c95907ca436b5"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/proposal.md",
+      "sha256": "24aecec4d0115407e5f075a1da8e967aed8f0e8faee0c3c38129906ffde02f61"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/specs/local-runtime-foundation/spec.md",
+      "sha256": "20595c1775992da76d84bcaa0de3321328f13c9dc6424b41548478f76c723a40"
+    },
+    {
+      "path": "openspec/changes/establish-clinicflow-local-foundation/tasks.md",
+      "sha256": "b5c26ee7cb133a28c07a6b8e5dad169ed824b15fc0bbfa8eaeca29bd8ca4fb6f"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/.openspec.yaml",
+      "sha256": "1e85a4b211407cadb8dab2f68254e0ec48b07ea6e7e00be3d221095689bdac8a"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr-index.md",
+      "sha256": "7a42e95e5512fb201a3a61d14a4b629cbd8d989a643943a07d0033a3547fa21e"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0001-physical-base-and-continuous-wal-pitr.md",
+      "sha256": "d31fe2a79ced23b2128b53434fadce10aec9ec968573ebf15d672fa4291f31af"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0002-cloud-primary-and-paper-fallback.md",
+      "sha256": "61968b455973d2e44b25d4f27e880b0394bcf1e28213d4fa66c1057fcbe4326c"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0003-planned-maintenance-window.md",
+      "sha256": "2e81dff8bf5dc2ba54483db5151c0ec50267caa938052ae789bab5ff10f43911"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0004-concurrent-login-sessions.md",
+      "sha256": "ed0b005c9c9bc56755050f8c7a2127cbc0ea9a1a6d0882e5b6be2df248bfe21d"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0005-preserve-patient-history-without-age-expiry.md",
+      "sha256": "d22681344dd3bd527d5b3d62f9d240a18aaeb347b474b540084d3f3601cb89ec"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0006-retain-all-created-backups.md",
+      "sha256": "e360514dfeccce413a5c54a68f6a83ec7281127f476fccd2243b8676ced6d998"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0007-server-enforced-login-expiry.md",
+      "sha256": "0f4fa1b988c4b1b0dc6d22d5ca6f1899429cca4f3c461f54dfc6457d09ec6a93"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0008-admin-issued-temporary-credentials.md",
+      "sha256": "584f400bb38e1d9606ee4e7268d7234e10485326b6acd45b1954782e012da9e7"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0009-independent-monitoring-and-email-alerts.md",
+      "sha256": "ed372ec63e349f5af0fb1981a0a26f25f0eb26db55dda2f77dcdb3d70e8a8c56"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0010-review-state-before-resuming-after-restore.md",
+      "sha256": "3ebfc6a5c0bc5f4a492ad4bb04f80a5d00940b189768fbf13e3bb2a8c91ed647"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0011-owner-only-backup-key-custody.md",
+      "sha256": "7438386fbb586359820369e386626f97db3f84c21fb44aca020fc383fc88f59c"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0012-windows-standalone.md",
+      "sha256": "ed8f261466ce59f11478feda1e48bee310e066ff33dd115676bf82ee381799d8"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/adr/0013-local-backups-s3-and-alerts.md",
+      "sha256": "10e92b495c8ac350905737f44fe172b703ab1780c0d1c589515685ce5442c68d"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/design.md",
+      "sha256": "574f6234a1afea535f97f0b5f8569c8447f23a7374ed3235866e70857ed9370c"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/proposal.md",
+      "sha256": "739a1a0551bbd5b13fb103045f630022c945f738b89fc606d4f4a746389ba4f4"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md",
+      "sha256": "31e11d9e7fba2f9606daa48a403f9e9fbb4e720aaa8f7db603197fe48c3f9070"
+    },
+    {
+      "path": "openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md",
+      "sha256": "66c427e384a22ce1d708dfb3756dbee2e3059a3897904b68591ba356d84917cb"
+    },
+    {
+      "path": "openspec/changes/implement-course-intake-and-initial-exam/.openspec.yaml",
+      "sha256": "1e85a4b211407cadb8dab2f68254e0ec48b07ea6e7e00be3d221095689bdac8a"
+    },
+    {
+      "path": "openspec/changes/implement-course-intake-and-initial-exam/adr-index.md",
+      "sha256": "c36673ef0abda2091d43fa113130002d5084dce2abdef6de3febffd1cf73a681"
+    },
+    {
+      "path": "openspec/changes/implement-course-intake-and-initial-exam/design.md",
+      "sha256": "d937e8e8f760808041804d1239f0033c379c05d42f8d6a9bad01cc39d5523f23"
+    },
+    {
+      "path": "openspec/changes/implement-course-intake-and-initial-exam/proposal.md",
+      "sha256": "8233b8bb7fc7876dc25bbb250acc2344bf7e031f9ca595277c0af6ed84c751bc"
+    },
+    {
+      "path": "openspec/changes/implement-course-intake-and-initial-exam/specs/course-intake-and-initial-exam/spec.md",
+      "sha256": "8d08f7651083ba01aededcadd72e8e9d3df4e2d1457a0382188a42bb3e37aa48"
+    },
+    {
+      "path": "openspec/changes/implement-course-intake-and-initial-exam/tasks.md",
+      "sha256": "201079d3ee2616ecb763027abe9cdece31e5faf64d899cee473275153e93e562"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/.openspec.yaml",
+      "sha256": "746a2bd4b4ed1fe8d768a82f8cc7ba0b276103fea0f262d5ab5f273f61b1a480"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/adr-index.md",
+      "sha256": "c424ac3d2ec5e0b06dd284242a519913ef37fabe4cd1671e32bc18b4366b2378"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/adr/0001-separate-dispatch-evaluation-from-commit.md",
+      "sha256": "3765fbeb8ce4c79e8313dce879d5b87457212fdb33077684b86e7c2161964044"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/adr/0002-postgresql-gist-reservation-uow.md",
+      "sha256": "39cefa02dc6eb98a26f94667abb2ff4074295f7093672a04475ae7a59e03dcfe"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/adr/0003-serialize-capacity-and-freshness-checks.md",
+      "sha256": "8ba751770a29daf4ed3d65405eee8789a8a3c34884347afee7aa26dabf21489a"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/adr/0004-separate-planned-and-actual-reservations.md",
+      "sha256": "8f252030aac489550177055f33d5b9633035214e9b40402933559f0a3cb8b05a"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/adr/0005-isolate-scheduling-cpu-in-workers.md",
+      "sha256": "3008e0e7f8256773eaa6ff39b39df464e24fae43e099380f2373066db01efab4"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/adr/0006-read-only-shift-capacity-forecast.md",
+      "sha256": "5d82c7c2b0252df077c9f64b3837f3069c54e1c4ff1e055fd0850bb989f4442b"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/design.md",
+      "sha256": "e9e2b38a48ac6cb810c7278f11ade010e96dfa8279f8274f2ff579142b292ee3"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/proposal.md",
+      "sha256": "8e72160fbf1480a312ec8ae5aecd3dcddc7295efe86fbd9af80db0c5fa67d0cb"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/specs/configurable-automatic-dispatch/spec.md",
+      "sha256": "f4fd9ed86314c722d1575e16ad9f94a068f408b9c1b6a639e02372024fecebb6"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/specs/dispatch-simulation-evaluation/spec.md",
+      "sha256": "c064a5317f96e1269e4c9d9f8bbc4775dacf3a27bda8bab7fe019c28d431978f"
+    },
+    {
+      "path": "openspec/changes/introduce-configurable-automatic-dispatch/tasks.md",
+      "sha256": "49b71332256a53611e1ab82f38f912f42187bfacbdc24099ba985a90e1250533"
+    },
+    {
+      "path": "openspec/config.yaml",
+      "sha256": "826bde3eac31ea861d6028b46b7791748b7bd03825e116fad40650bf468c6780"
+    },
+    {
+      "path": "openspec/schemas/intent-driven/schema.yaml",
+      "sha256": "b451ca7f975772c3efc38dad88f678df807792bc1f9c1ce845d2b3e16b541744"
+    },
+    {
+      "path": "openspec/schemas/intent-driven/templates/adr-index.md",
+      "sha256": "26f9f6262700f6182dd54e100c983e13d92ffd0b942bf676bd0408c90b99a761"
+    },
+    {
+      "path": "openspec/schemas/intent-driven/templates/adr.md",
+      "sha256": "cb5111adc2c1c74bc8b297fe1aa3c33ace29511d795d742f1833620ed3ac37a7"
+    },
+    {
+      "path": "openspec/schemas/intent-driven/templates/design.md",
+      "sha256": "7d62a6b20118547fc62c2002aee7c1dc661b4a68097537499a1d2baf6531fb54"
+    },
+    {
+      "path": "openspec/schemas/intent-driven/templates/proposal.md",
+      "sha256": "b0b2c06e8f5aec7449b7eda99502eca9b24379014298a35c72755c6e31a21ddc"
+    },
+    {
+      "path": "openspec/schemas/intent-driven/templates/spec.md",
+      "sha256": "4f9899ef2870fc20d3aa6b9d47e2a294863b7cfe843213434569dc0bf9729aeb"
+    },
+    {
+      "path": "openspec/schemas/intent-driven/templates/tasks.md",
+      "sha256": "30b8189ea586b66fdb03cd92a8f6d3d8961bf85a6f1f4f73e3517f1a182cd265"
+    },
+    {
+      "path": "openspec/specs/architecture-and-development-discipline/spec.md",
+      "sha256": "c397ff7152f7ed948b35f97f21669ee53b38dec58e7f8c40102afd734620b359"
+    },
+    {
+      "path": "openspec/specs/operations-and-process-improvement/spec.md",
+      "sha256": "c6b981bc38df7fdf39e805202b2aa471fe4cb93c449f62c73f63b641b38efc5b"
+    },
+    {
+      "path": "openspec/specs/requirements-and-change-control/spec.md",
+      "sha256": "bf1a5dac78774f6e68b2723498e2746898fca8f7a29f9d8378831fe9e341e452"
+    },
+    {
+      "path": "openspec/specs/solo-delivery-governance/spec.md",
+      "sha256": "0cfb393441d13ea3f14436ed303287ff2586d26317664b5ead6505d02aac1ac5"
+    },
+    {
+      "path": "openspec/specs/verification-and-release-control/spec.md",
+      "sha256": "2c254ac1785e16d4206ac1277ada6e0e5a766f2940d4a1b0d5eded6fbb518a2e"
+    },
+    {
+      "path": "scripts/check-process.mjs",
+      "sha256": "4a4c5f5a41166c546508eed215918fd8e04ba7fa6d537bcece3f1fe1abf679dc"
+    }
+  ],
+  "passed": false
+}

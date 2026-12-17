@@ -1,0 +1,1521 @@
+{
+  "date": "2026-12-17",
+  "revision": "main ed206f1 + local planning changes",
+  "scope": "Active OC-01..06. Document coverage only. Task IDs local to each change. Runtime Not Run.",
+  "counts": {
+    "requirements": 94,
+    "scenarios": 419,
+    "uncheckedTasks": 347,
+    "adrIndexEntries": 39
+  },
+  "referenceChecks": [
+    {
+      "source": "Smart Weighbridge & Business Management System",
+      "path": "AGENTS.md",
+      "sha256": "b8147d90c49c89965cb72ca83111943778ac8bf8c1f552b72604c78759f23475",
+      "matches": true,
+      "baseline": "precode-trace-2026-12-16.json"
+    },
+    {
+      "source": "Smart Weighbridge & Business Management System",
+      "path": "Docs/architecture.md",
+      "sha256": "475435a6673f4d83adc57da5d3522e3a8e41d84ab0323a7edd715d86e79eb1d4",
+      "matches": true,
+      "baseline": "precode-trace-2026-12-16.json"
+    },
+    {
+      "source": "Smart Weighbridge & Business Management System",
+      "path": "openspec/changes/adopt-standalone-desktop-architecture/design.md",
+      "sha256": "736e1ad1a8460d31c66f2aaa0d8e286d6acf83c6322117ac282818d4d8fd04fd",
+      "matches": true,
+      "baseline": "precode-trace-2026-12-16.json"
+    },
+    {
+      "source": "Smart Weighbridge & Business Management System",
+      "path": "apps/scale-agent/desktop/standalone-main.mjs",
+      "sha256": "7023ab2e36a57d5013fc582b171a527af8a458aa31cd23842466cd74d552bf8d",
+      "matches": true,
+      "baseline": "precode-trace-2026-12-16.json"
+    },
+    {
+      "source": "Smart Weighbridge & Business Management System",
+      "path": "apps/scale-agent/desktop/standalone-preload.cjs",
+      "sha256": "f1b3bdb1fd574c00305d1d3d41719c1dce1a66d3f71e145320d2e116688ac3f8",
+      "matches": true,
+      "baseline": "precode-trace-2026-12-16.json"
+    },
+    {
+      "source": "Smart Weighbridge & Business Management System",
+      "path": "apps/scale-agent/desktop/standalone-storage.mjs",
+      "sha256": "dad1cff2f94793b4cc7ebadce391dcf7e4c49e931af2f59b5e03c648a2c156c3",
+      "matches": true,
+      "baseline": "precode-trace-2026-12-16.json"
+    },
+    {
+      "source": "travel-agent",
+      "path": "docs/project-structure.md",
+      "sha256": "d1b532edb7f48375b87fe55d32c664d128fc826d8b34473c8e94d080883cacfd",
+      "matches": true,
+      "baseline": "planning-checkpoint-2026-12-02-reference.json"
+    },
+    {
+      "source": "travel-agent",
+      "path": "docs/clean-architecture-fastapi-ai-prompt-v2.md",
+      "sha256": "4f36ade04fe766eb5e90ea42978c5d5b2f0380f10d600eae60e799f8e5a29c8c",
+      "matches": true,
+      "baseline": "planning-checkpoint-2026-12-02-reference.json"
+    },
+    {
+      "source": "travel-agent",
+      "path": "app/domain/repositories/unit_of_work.py",
+      "sha256": "ffa033325a535fc3dbbf3370ed6996773193a732d8597a33378da8e9d2f76998",
+      "matches": true,
+      "baseline": "planning-checkpoint-2026-12-02-reference.json"
+    },
+    {
+      "source": "travel-agent",
+      "path": "app/infrastructure/database/unit_of_work.py",
+      "sha256": "767d3e6e8a3a7e7afd878315534202bbcbe54d32308117c95ccdf1f1dd136f1a",
+      "matches": true,
+      "baseline": "planning-checkpoint-2026-12-02-reference.json"
+    },
+    {
+      "source": "travel-agent",
+      "path": "app/bootstrap/providers.py",
+      "sha256": "a1d7559cdfa2a89cc93c8573cb539ec236c37723a1b2c5ebdb28efb2d50a81a4",
+      "matches": true,
+      "baseline": "planning-checkpoint-2026-12-02-reference.json"
+    },
+    {
+      "source": "travel-agent",
+      "path": "app/bootstrap/container.py",
+      "sha256": "8d2037a6336236ab7438172417470dd45c570d8b4f6aebc9e4bf33b3ad52dcac",
+      "matches": true,
+      "baseline": "planning-checkpoint-2026-12-02-reference.json"
+    },
+    {
+      "source": "travel-agent",
+      "path": "app/application/use_cases/contacts/create_contact.py",
+      "sha256": "03bff146c02e138907323a4d4f8b12256436b2e6aa85f32abd129e04a4e15239",
+      "matches": true,
+      "baseline": "planning-checkpoint-2026-12-02-reference.json"
+    }
+  ],
+  "changes": [
+    {
+      "id": "OC-01",
+      "root": "openspec/changes/establish-clinicflow-local-foundation",
+      "requirements": 13,
+      "scenarios": 34,
+      "tasks": 29,
+      "adr": [
+        [
+          "ADR-0001",
+          "Superseded"
+        ],
+        [
+          "ADR-0002",
+          "Accepted"
+        ],
+        [
+          "ADR-0003",
+          "Accepted"
+        ],
+        [
+          "ADR-0004",
+          "Accepted"
+        ],
+        [
+          "ADR-0005",
+          "Accepted"
+        ],
+        [
+          "ADR-0006",
+          "Accepted"
+        ]
+      ],
+      "coverage": {
+        "FND-01": {
+          "scenarios": 2,
+          "tasks": [
+            "1.1",
+            "1.2",
+            "5.1",
+            "6.1",
+            "6.3"
+          ]
+        },
+        "FND-02": {
+          "scenarios": 2,
+          "tasks": [
+            "4.1",
+            "4.2",
+            "4.3"
+          ]
+        },
+        "FND-03": {
+          "scenarios": 2,
+          "tasks": [
+            "5.1",
+            "5.2",
+            "5.3",
+            "5.6"
+          ]
+        },
+        "FND-04": {
+          "scenarios": 2,
+          "tasks": [
+            "3.3",
+            "3.4"
+          ]
+        },
+        "FND-05": {
+          "scenarios": 2,
+          "tasks": [
+            "1.3",
+            "5.1",
+            "5.5",
+            "6.1"
+          ]
+        },
+        "FND-06": {
+          "scenarios": 2,
+          "tasks": [
+            "2.2",
+            "2.3",
+            "3.6",
+            "3.8",
+            "4.1"
+          ]
+        },
+        "FND-07": {
+          "scenarios": 2,
+          "tasks": [
+            "1.1",
+            "6.2",
+            "6.3"
+          ]
+        },
+        "FND-08": {
+          "scenarios": 2,
+          "tasks": [
+            "4.3",
+            "5.4"
+          ]
+        },
+        "FND-09": {
+          "scenarios": 2,
+          "tasks": [
+            "3.1",
+            "3.4",
+            "4.2",
+            "4.3",
+            "4.4",
+            "4.5"
+          ]
+        },
+        "FND-10": {
+          "scenarios": 2,
+          "tasks": [
+            "3.2",
+            "6.1"
+          ]
+        },
+        "FND-11": {
+          "scenarios": 5,
+          "tasks": [
+            "2.1",
+            "2.2",
+            "3.5",
+            "3.6",
+            "3.7",
+            "3.8"
+          ]
+        },
+        "FND-12": {
+          "scenarios": 5,
+          "tasks": [
+            "4.4",
+            "4.5",
+            "5.5"
+          ]
+        },
+        "FND-13": {
+          "scenarios": 4,
+          "tasks": [
+            "4.6",
+            "5.4",
+            "5.5",
+            "5.6"
+          ]
+        }
+      }
+    },
+    {
+      "id": "OC-02",
+      "root": "openspec/changes/define-core-clinical-resources-and-catalog",
+      "requirements": 9,
+      "scenarios": 42,
+      "tasks": 48,
+      "adr": [
+        [
+          "ADR-0001",
+          "Accepted"
+        ],
+        [
+          "ADR-0002",
+          "Accepted"
+        ],
+        [
+          "ADR-0003",
+          "Accepted"
+        ],
+        [
+          "ADR-0004",
+          "Accepted"
+        ]
+      ],
+      "coverage": {
+        "CAT-08": {
+          "scenarios": 5,
+          "tasks": [
+            "1.8",
+            "2.8",
+            "3.7",
+            "3.8",
+            "4.5",
+            "5.6",
+            "5.7"
+          ]
+        },
+        "CAT-01": {
+          "scenarios": 2,
+          "tasks": [
+            "1.1",
+            "1.7",
+            "2.1",
+            "3.1",
+            "3.2",
+            "3.5",
+            "3.6",
+            "3.11",
+            "4.1",
+            "4.2",
+            "5.1",
+            "5.5"
+          ]
+        },
+        "CAT-02": {
+          "scenarios": 3,
+          "tasks": [
+            "1.2",
+            "1.7",
+            "2.2",
+            "2.12",
+            "3.1",
+            "3.2",
+            "3.6",
+            "4.1",
+            "4.2",
+            "5.1",
+            "5.5"
+          ]
+        },
+        "CAT-03": {
+          "scenarios": 7,
+          "tasks": [
+            "1.3",
+            "1.7",
+            "1.9",
+            "2.3",
+            "2.9",
+            "2.11",
+            "3.3",
+            "3.4",
+            "3.9",
+            "4.2",
+            "4.6",
+            "5.2",
+            "5.5"
+          ]
+        },
+        "CAT-04": {
+          "scenarios": 6,
+          "tasks": [
+            "1.4",
+            "2.5",
+            "2.6",
+            "2.10",
+            "2.11",
+            "3.2",
+            "3.5",
+            "3.10",
+            "3.11",
+            "4.4",
+            "4.6",
+            "5.3",
+            "5.5"
+          ]
+        },
+        "CAT-05": {
+          "scenarios": 2,
+          "tasks": [
+            "1.5",
+            "1.7",
+            "2.6",
+            "2.13",
+            "3.1",
+            "3.4",
+            "3.5",
+            "3.6",
+            "4.4",
+            "5.3",
+            "5.5"
+          ]
+        },
+        "CAT-06": {
+          "scenarios": 6,
+          "tasks": [
+            "1.3",
+            "1.7",
+            "2.4",
+            "2.12",
+            "3.3",
+            "3.5",
+            "4.1",
+            "4.3",
+            "5.2",
+            "5.5"
+          ]
+        },
+        "CAT-07": {
+          "scenarios": 4,
+          "tasks": [
+            "1.6",
+            "1.7",
+            "2.7",
+            "2.10",
+            "2.11",
+            "3.1",
+            "3.4",
+            "3.5",
+            "3.10",
+            "4.4",
+            "4.6",
+            "5.4",
+            "5.5"
+          ]
+        },
+        "CAT-09": {
+          "scenarios": 7,
+          "tasks": [
+            "2.13",
+            "3.11",
+            "3.12",
+            "5.8"
+          ]
+        }
+      }
+    },
+    {
+      "id": "OC-03",
+      "root": "openspec/changes/implement-course-intake-and-initial-exam",
+      "requirements": 16,
+      "scenarios": 82,
+      "tasks": 65,
+      "adr": [
+        [
+          "ADR-0001",
+          "Accepted"
+        ],
+        [
+          "ADR-0002",
+          "Accepted"
+        ],
+        [
+          "ADR-0003",
+          "Accepted"
+        ]
+      ],
+      "coverage": {
+        "INT-01": {
+          "scenarios": 2,
+          "tasks": [
+            "1.1",
+            "1.7",
+            "2.1",
+            "2.2",
+            "3.1",
+            "3.3",
+            "4.1",
+            "5.1",
+            "5.4"
+          ]
+        },
+        "INT-02": {
+          "scenarios": 4,
+          "tasks": [
+            "1.2",
+            "1.10",
+            "2.3",
+            "2.4",
+            "2.17",
+            "3.1",
+            "3.3",
+            "3.11",
+            "4.3",
+            "5.4"
+          ]
+        },
+        "INT-03": {
+          "scenarios": 10,
+          "tasks": [
+            "1.2",
+            "1.3",
+            "1.7",
+            "1.10",
+            "2.3",
+            "2.5",
+            "2.6",
+            "2.12",
+            "2.15",
+            "3.1",
+            "3.2",
+            "3.4",
+            "3.6",
+            "3.10",
+            "3.11",
+            "4.1",
+            "4.3",
+            "4.7",
+            "5.1",
+            "5.4",
+            "5.9"
+          ]
+        },
+        "INT-04": {
+          "scenarios": 2,
+          "tasks": [
+            "1.3",
+            "1.8",
+            "2.4",
+            "2.14",
+            "4.1",
+            "4.3",
+            "4.4",
+            "5.4",
+            "5.5"
+          ]
+        },
+        "INT-05": {
+          "scenarios": 5,
+          "tasks": [
+            "1.5",
+            "1.6",
+            "1.7",
+            "2.6",
+            "2.8",
+            "2.9",
+            "2.11",
+            "2.16",
+            "3.5",
+            "3.12",
+            "4.2",
+            "5.3",
+            "5.4"
+          ]
+        },
+        "INT-06": {
+          "scenarios": 5,
+          "tasks": [
+            "1.4",
+            "1.7",
+            "2.6",
+            "2.7",
+            "2.11",
+            "2.12",
+            "2.16",
+            "3.1",
+            "3.5",
+            "3.12",
+            "4.2",
+            "4.7",
+            "5.2",
+            "5.4"
+          ]
+        },
+        "INT-07": {
+          "scenarios": 3,
+          "tasks": [
+            "1.8",
+            "2.10",
+            "2.14",
+            "3.7",
+            "4.4",
+            "5.4",
+            "5.5"
+          ]
+        },
+        "INT-08": {
+          "scenarios": 4,
+          "tasks": [
+            "1.8",
+            "2.10",
+            "3.7",
+            "4.4",
+            "5.4",
+            "5.5"
+          ]
+        },
+        "INT-09": {
+          "scenarios": 4,
+          "tasks": [
+            "1.3",
+            "1.10",
+            "2.3",
+            "2.14",
+            "3.1",
+            "4.3",
+            "5.1",
+            "5.4"
+          ]
+        },
+        "INT-10": {
+          "scenarios": 14,
+          "tasks": [
+            "2.11",
+            "2.12",
+            "2.17",
+            "2.18",
+            "3.8",
+            "3.9",
+            "3.10",
+            "3.12",
+            "3.14",
+            "3.15",
+            "4.5",
+            "5.4",
+            "5.6",
+            "5.7",
+            "5.9"
+          ]
+        },
+        "INT-11": {
+          "scenarios": 5,
+          "tasks": [
+            "1.9",
+            "2.13",
+            "2.15",
+            "2.16",
+            "3.10",
+            "4.6",
+            "5.4",
+            "5.8"
+          ]
+        },
+        "INT-12": {
+          "scenarios": 4,
+          "tasks": [
+            "1.10",
+            "2.14",
+            "3.11",
+            "4.7",
+            "5.4",
+            "5.9"
+          ]
+        },
+        "INT-13": {
+          "scenarios": 4,
+          "tasks": [
+            "2.18",
+            "3.13",
+            "5.4",
+            "5.10"
+          ]
+        },
+        "INT-14": {
+          "scenarios": 8,
+          "tasks": [
+            "2.19",
+            "2.20",
+            "3.14",
+            "5.11",
+            "5.12"
+          ]
+        },
+        "INT-15": {
+          "scenarios": 3,
+          "tasks": [
+            "2.19",
+            "3.14",
+            "5.11"
+          ]
+        },
+        "INT-16": {
+          "scenarios": 5,
+          "tasks": [
+            "2.20",
+            "3.15",
+            "4.8",
+            "5.12"
+          ]
+        }
+      }
+    },
+    {
+      "id": "OC-04",
+      "root": "openspec/changes/introduce-configurable-automatic-dispatch",
+      "requirements": 23,
+      "scenarios": 99,
+      "tasks": 65,
+      "adr": [
+        [
+          "ADR-0001",
+          "Accepted"
+        ],
+        [
+          "ADR-0002",
+          "Accepted"
+        ],
+        [
+          "ADR-0003",
+          "Accepted"
+        ],
+        [
+          "ADR-0004",
+          "Accepted"
+        ],
+        [
+          "ADR-0005",
+          "Accepted"
+        ],
+        [
+          "ADR-0006",
+          "Accepted"
+        ],
+        [
+          "ADR-0007",
+          "Accepted"
+        ],
+        [
+          "ADR-0008",
+          "Accepted"
+        ],
+        [
+          "ADR-0009",
+          "Accepted"
+        ],
+        [
+          "ADR-0010",
+          "Accepted"
+        ]
+      ],
+      "coverage": {
+        "DSP-11": {
+          "scenarios": 8,
+          "tasks": [
+            "1.4",
+            "2.11",
+            "2.12",
+            "3.7",
+            "3.12",
+            "4.9",
+            "5.4",
+            "6.4",
+            "6.5",
+            "7.5",
+            "7.6"
+          ]
+        },
+        "DSP-12": {
+          "scenarios": 4,
+          "tasks": [
+            "2.10",
+            "2.12",
+            "3.7",
+            "3.8",
+            "3.10",
+            "7.5"
+          ]
+        },
+        "DSP-01": {
+          "scenarios": 3,
+          "tasks": [
+            "1.1",
+            "2.1",
+            "2.11",
+            "3.1",
+            "7.1"
+          ]
+        },
+        "DSP-02": {
+          "scenarios": 5,
+          "tasks": [
+            "1.2",
+            "2.7",
+            "2.11",
+            "2.12",
+            "3.1",
+            "3.10",
+            "3.13",
+            "4.5",
+            "5.5",
+            "7.1"
+          ]
+        },
+        "DSP-03": {
+          "scenarios": 3,
+          "tasks": [
+            "2.3",
+            "3.1"
+          ]
+        },
+        "DSP-04": {
+          "scenarios": 5,
+          "tasks": [
+            "2.4",
+            "2.14",
+            "4.5",
+            "4.13",
+            "7.2",
+            "7.6"
+          ]
+        },
+        "DSP-05": {
+          "scenarios": 13,
+          "tasks": [
+            "3.4",
+            "3.8",
+            "3.9",
+            "3.14",
+            "4.10",
+            "5.2",
+            "5.5",
+            "6.2"
+          ]
+        },
+        "DSP-06": {
+          "scenarios": 5,
+          "tasks": [
+            "1.2",
+            "3.2",
+            "3.3",
+            "3.8",
+            "3.9",
+            "3.10",
+            "4.1",
+            "4.2",
+            "4.3",
+            "4.4",
+            "4.5",
+            "4.6",
+            "4.10",
+            "4.11",
+            "4.13",
+            "4.14",
+            "5.1",
+            "5.2",
+            "5.5",
+            "6.2",
+            "7.4"
+          ]
+        },
+        "DSP-07": {
+          "scenarios": 3,
+          "tasks": [
+            "2.6",
+            "3.4",
+            "4.2",
+            "4.7",
+            "4.12",
+            "4.14"
+          ]
+        },
+        "DSP-08": {
+          "scenarios": 2,
+          "tasks": [
+            "1.1",
+            "2.1",
+            "3.2",
+            "4.7"
+          ]
+        },
+        "DSP-09": {
+          "scenarios": 3,
+          "tasks": [
+            "2.5",
+            "3.2",
+            "4.4",
+            "7.2",
+            "7.4"
+          ]
+        },
+        "DSP-10": {
+          "scenarios": 6,
+          "tasks": [
+            "1.1",
+            "2.2",
+            "2.11",
+            "2.13",
+            "3.1",
+            "6.1",
+            "7.4",
+            "7.6"
+          ]
+        },
+        "DSP-13": {
+          "scenarios": 4,
+          "tasks": [
+            "2.8",
+            "2.13",
+            "3.1",
+            "3.2",
+            "3.5"
+          ]
+        },
+        "DSP-14": {
+          "scenarios": 2,
+          "tasks": [
+            "2.12",
+            "3.1",
+            "3.2",
+            "3.5"
+          ]
+        },
+        "DSP-15": {
+          "scenarios": 4,
+          "tasks": [
+            "3.11",
+            "4.13",
+            "5.6",
+            "6.5"
+          ]
+        },
+        "DSP-16": {
+          "scenarios": 4,
+          "tasks": [
+            "3.11",
+            "5.6",
+            "6.5"
+          ]
+        },
+        "DSP-17": {
+          "scenarios": 4,
+          "tasks": [
+            "3.12",
+            "5.6",
+            "6.5",
+            "7.6"
+          ]
+        },
+        "DSP-18": {
+          "scenarios": 7,
+          "tasks": [
+            "2.15",
+            "3.13",
+            "3.14",
+            "4.14",
+            "7.7"
+          ]
+        },
+        "SIM-01": {
+          "scenarios": 1,
+          "tasks": [
+            "1.2",
+            "1.3",
+            "2.11",
+            "3.5",
+            "5.3",
+            "7.1",
+            "7.6"
+          ]
+        },
+        "SIM-02": {
+          "scenarios": 4,
+          "tasks": [
+            "2.7",
+            "2.11",
+            "2.12",
+            "2.14",
+            "5.1",
+            "7.2",
+            "7.6"
+          ]
+        },
+        "SIM-03": {
+          "scenarios": 2,
+          "tasks": [
+            "3.5",
+            "3.6",
+            "5.3",
+            "6.3",
+            "7.3"
+          ]
+        },
+        "SIM-04": {
+          "scenarios": 2,
+          "tasks": [
+            "1.3",
+            "2.9",
+            "3.12",
+            "4.8",
+            "5.1",
+            "5.3",
+            "6.3",
+            "7.2",
+            "7.4"
+          ]
+        },
+        "SIM-05": {
+          "scenarios": 5,
+          "tasks": [
+            "1.3",
+            "2.8",
+            "2.13",
+            "2.15",
+            "3.6",
+            "6.3",
+            "7.3",
+            "7.4",
+            "7.6",
+            "7.7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "OC-05",
+      "root": "openspec/changes/build-station-dashboard-and-execution-workflow",
+      "requirements": 12,
+      "scenarios": 59,
+      "tasks": 53,
+      "adr": [
+        [
+          "ADR-0001",
+          "Accepted"
+        ],
+        [
+          "ADR-0002",
+          "Accepted"
+        ]
+      ],
+      "coverage": {
+        "EXE-01": {
+          "scenarios": 8,
+          "tasks": [
+            "1.5",
+            "2.1",
+            "4.1",
+            "4.3",
+            "4.7",
+            "4.8",
+            "4.9",
+            "4.10",
+            "4.11",
+            "5.1",
+            "5.3",
+            "5.4",
+            "5.5"
+          ]
+        },
+        "EXE-02": {
+          "scenarios": 6,
+          "tasks": [
+            "1.1",
+            "1.4",
+            "2.2",
+            "2.3",
+            "2.4",
+            "2.10",
+            "2.11",
+            "2.12",
+            "3.1",
+            "3.4",
+            "3.5",
+            "3.8",
+            "3.9",
+            "4.2",
+            "4.8",
+            "5.2",
+            "5.4",
+            "5.5"
+          ]
+        },
+        "EXE-03": {
+          "scenarios": 5,
+          "tasks": [
+            "1.1",
+            "1.2",
+            "2.4",
+            "2.5",
+            "2.11",
+            "2.14",
+            "3.5",
+            "3.8",
+            "4.2",
+            "5.1",
+            "5.4"
+          ]
+        },
+        "EXE-04": {
+          "scenarios": 8,
+          "tasks": [
+            "1.2",
+            "1.4",
+            "2.6",
+            "2.7",
+            "2.8",
+            "2.9",
+            "2.10",
+            "2.11",
+            "2.12",
+            "3.1",
+            "4.3",
+            "4.4",
+            "4.8",
+            "4.9",
+            "5.4"
+          ]
+        },
+        "EXE-05": {
+          "scenarios": 4,
+          "tasks": [
+            "1.3",
+            "1.5",
+            "2.1",
+            "3.4",
+            "3.7",
+            "3.9",
+            "4.5",
+            "5.2",
+            "5.3",
+            "5.4"
+          ]
+        },
+        "EXE-06": {
+          "scenarios": 4,
+          "tasks": [
+            "1.5",
+            "1.6",
+            "3.2",
+            "3.3",
+            "3.6",
+            "3.7",
+            "4.6",
+            "4.9",
+            "5.2",
+            "5.3",
+            "5.4",
+            "5.5",
+            "5.7"
+          ]
+        },
+        "EXE-07": {
+          "scenarios": 4,
+          "tasks": [
+            "2.5",
+            "2.6",
+            "2.7",
+            "2.12",
+            "3.1",
+            "4.4"
+          ]
+        },
+        "EXE-08": {
+          "scenarios": 4,
+          "tasks": [
+            "5.6",
+            "5.7",
+            "5.8",
+            "5.9"
+          ]
+        },
+        "EXE-09": {
+          "scenarios": 6,
+          "tasks": [
+            "1.7",
+            "2.13",
+            "3.10",
+            "4.10"
+          ]
+        },
+        "EXE-10": {
+          "scenarios": 5,
+          "tasks": [
+            "1.7",
+            "2.14",
+            "3.10",
+            "4.10"
+          ]
+        },
+        "EXE-11": {
+          "scenarios": 3,
+          "tasks": [
+            "1.7",
+            "2.15",
+            "3.10",
+            "4.10",
+            "5.10"
+          ]
+        },
+        "EXE-12": {
+          "scenarios": 2,
+          "tasks": [
+            "1.7",
+            "3.10",
+            "4.10",
+            "5.9"
+          ]
+        }
+      }
+    },
+    {
+      "id": "OC-06",
+      "root": "openspec/changes/harden-security-rbac-reporting-and-ops",
+      "requirements": 21,
+      "scenarios": 103,
+      "tasks": 87,
+      "adr": [
+        [
+          "ADR-0001",
+          "Accepted"
+        ],
+        [
+          "ADR-0002",
+          "Superseded"
+        ],
+        [
+          "ADR-0003",
+          "Accepted"
+        ],
+        [
+          "ADR-0004",
+          "Accepted"
+        ],
+        [
+          "ADR-0005",
+          "Accepted"
+        ],
+        [
+          "ADR-0006",
+          "Accepted"
+        ],
+        [
+          "ADR-0007",
+          "Accepted"
+        ],
+        [
+          "ADR-0008",
+          "Accepted"
+        ],
+        [
+          "ADR-0009",
+          "Superseded"
+        ],
+        [
+          "ADR-0010",
+          "Accepted"
+        ],
+        [
+          "ADR-0011",
+          "Accepted"
+        ],
+        [
+          "ADR-0012",
+          "Accepted"
+        ],
+        [
+          "ADR-0013",
+          "Accepted"
+        ],
+        [
+          "ADR-0014",
+          "Accepted"
+        ]
+      ],
+      "coverage": {
+        "SEC-01": {
+          "scenarios": 5,
+          "tasks": [
+            "1.1",
+            "1.3",
+            "2.1",
+            "2.2",
+            "2.5",
+            "3.1",
+            "3.2",
+            "3.3",
+            "3.4",
+            "3.5",
+            "3.7",
+            "3.9",
+            "3.12",
+            "3.17",
+            "7.1",
+            "7.2"
+          ]
+        },
+        "SEC-02": {
+          "scenarios": 8,
+          "tasks": [
+            "1.1",
+            "1.3",
+            "2.2",
+            "2.3",
+            "3.3",
+            "3.5",
+            "3.7",
+            "3.9",
+            "3.14",
+            "3.15",
+            "3.16",
+            "3.17",
+            "5.11",
+            "6.33",
+            "7.2",
+            "7.3"
+          ]
+        },
+        "SEC-03": {
+          "scenarios": 2,
+          "tasks": [
+            "1.2",
+            "1.3",
+            "2.3",
+            "2.4",
+            "3.1",
+            "3.2",
+            "3.8",
+            "3.10",
+            "3.14",
+            "3.15",
+            "5.2",
+            "5.4",
+            "5.5",
+            "5.7",
+            "5.11",
+            "6.2",
+            "6.12",
+            "6.13",
+            "7.2"
+          ]
+        },
+        "SEC-04": {
+          "scenarios": 2,
+          "tasks": [
+            "3.6",
+            "3.12",
+            "5.4",
+            "7.1",
+            "7.2"
+          ]
+        },
+        "SEC-05": {
+          "scenarios": 5,
+          "tasks": [
+            "2.4",
+            "2.5",
+            "3.8",
+            "3.9",
+            "3.10",
+            "3.11",
+            "7.1",
+            "7.2"
+          ]
+        },
+        "SEC-06": {
+          "scenarios": 7,
+          "tasks": [
+            "3.11",
+            "3.12",
+            "3.13",
+            "6.32"
+          ]
+        },
+        "RPT-01": {
+          "scenarios": 4,
+          "tasks": [
+            "4.1",
+            "4.2",
+            "4.3",
+            "4.4",
+            "4.6",
+            "5.1",
+            "5.5",
+            "5.6",
+            "5.9",
+            "5.10",
+            "7.1",
+            "7.2"
+          ]
+        },
+        "RPT-02": {
+          "scenarios": 6,
+          "tasks": [
+            "4.3",
+            "4.5",
+            "4.6",
+            "5.1",
+            "5.2",
+            "5.3",
+            "5.4",
+            "5.6",
+            "5.8",
+            "5.9",
+            "5.10",
+            "5.11",
+            "5.12",
+            "6.33",
+            "7.1",
+            "7.2"
+          ]
+        },
+        "OPS-01": {
+          "scenarios": 5,
+          "tasks": [
+            "5.8",
+            "6.1",
+            "6.2",
+            "6.3",
+            "6.4",
+            "6.5",
+            "6.27",
+            "6.33",
+            "6.37",
+            "6.38",
+            "7.2"
+          ]
+        },
+        "OPS-02": {
+          "scenarios": 4,
+          "tasks": [
+            "6.6",
+            "6.7",
+            "6.8",
+            "6.10",
+            "6.19",
+            "6.21",
+            "6.30",
+            "7.1",
+            "7.2"
+          ]
+        },
+        "OPS-03": {
+          "scenarios": 5,
+          "tasks": [
+            "6.11",
+            "6.12",
+            "6.13",
+            "6.20",
+            "7.1",
+            "7.2"
+          ]
+        },
+        "OPS-04": {
+          "scenarios": 1,
+          "tasks": [
+            "6.9",
+            "6.10",
+            "6.21",
+            "6.29",
+            "6.39",
+            "7.1",
+            "7.2"
+          ]
+        },
+        "OPS-05": {
+          "scenarios": 6,
+          "tasks": [
+            "6.14",
+            "6.15",
+            "6.16",
+            "6.17",
+            "6.18",
+            "6.19",
+            "6.21",
+            "6.25",
+            "6.32",
+            "6.34",
+            "6.35",
+            "6.36",
+            "7.3"
+          ]
+        },
+        "OPS-06": {
+          "scenarios": 4,
+          "tasks": [
+            "6.20"
+          ]
+        },
+        "OPS-07": {
+          "scenarios": 9,
+          "tasks": [
+            "6.4",
+            "6.22",
+            "6.23",
+            "6.24",
+            "6.27",
+            "6.31",
+            "6.34",
+            "6.35",
+            "6.36"
+          ]
+        },
+        "OPS-08": {
+          "scenarios": 4,
+          "tasks": [
+            "6.24",
+            "6.25",
+            "6.26",
+            "6.27",
+            "6.31",
+            "6.35"
+          ]
+        },
+        "OPS-09": {
+          "scenarios": 8,
+          "tasks": [
+            "6.28",
+            "6.29",
+            "6.30",
+            "6.32",
+            "6.35",
+            "6.39"
+          ]
+        },
+        "SEC-07": {
+          "scenarios": 5,
+          "tasks": [
+            "4.6",
+            "4.8",
+            "5.11",
+            "7.3"
+          ]
+        },
+        "RPT-03": {
+          "scenarios": 4,
+          "tasks": [
+            "4.7",
+            "5.12",
+            "7.3"
+          ]
+        },
+        "RPT-04": {
+          "scenarios": 5,
+          "tasks": [
+            "4.8",
+            "5.12",
+            "7.3"
+          ]
+        },
+        "OPS-10": {
+          "scenarios": 4,
+          "tasks": [
+            "6.39",
+            "7.3"
+          ]
+        }
+      }
+    }
+  ]
+}

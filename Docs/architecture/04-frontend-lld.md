@@ -1,25 +1,35 @@
-# 04. Frontend LLD — React 19/Vite 8 và hai giao diện vận hành
+# 04. Frontend LLD — React 19/Vite 8 trên một màn hình trung tâm Windows
 
 | Thuộc tính | Chi tiết |
 | --- | --- |
-| Mã / phiên bản | ARCH-LLD-FE-001 / v1.2, 01/12/2026, chờ review |
+| Mã / phiên bản | ARCH-LLD-FE-001 / v1.11, 17/12/2026. Cập nhật cấu hình và thực hiện tại quầy, đang review |
 | Stack | React 19, Vite 8, strict TypeScript, React Router, CSS Modules/design tokens |
-| Scope | Mọi chức năng trên PC/Tablet trung tâm theo permissions; Mobile /my-tasks tùy chọn, cùng SPA |
+| Scope | [Electron trên một máy Windows](05-windows-standalone.md) mở React từ Express nội bộ. Một giao diện trung tâm theo quyền, sáu vai trò đăng nhập. |
 | Nguồn | [Baseline](../requirements/mvp-scope-baseline-v1.md), [Backend permissions/contracts](03-backend-lld.md), [verification](../requirements/verification-contracts.md) |
+
+Mỗi màn hình và chức năng hiển thị đi qua [Google Stitch](../design/stitch/README.md) trước khi code. [Prompt sơ đồ giường](../design/stitch/01-board.md) đề xuất sơ đồ trực quan với các nhóm trạng thái lọc được. Giữ định danh và vị trí giường ổn định, không xếp lại theo trạng thái khi đang thao tác.
+
+[Hướng dẫn review giao diện Windows](07-desktop-ui-review.md) áp dụng cho bố cục, thứ tự bàn phím, dữ liệu thay đổi và bằng chứng NFR-08.
+
+**Khởi động.** React trong bản Windows dùng đường dẫn tương đối cùng nguồn Express. Cấu hình origin Vite chỉ cho phát triển. Đọc [trạng thái khởi động](05-windows-standalone.md#khởi-động-và-nhận-diện-dữ-liệu) qua phiên ứng dụng. Không chờ ready 200 mới cho đăng nhập đối chiếu. Tránh vòng thử lại thứ hai. Hủy kết quả cũ khi đổi yêu cầu. Mọi nhánh khởi động không dùng thông tin bệnh nhân hoặc thông tin kết nối.
 
 ## 1. Routes và quyền
 
 | Route | Quyền / chức năng |
 | --- | --- |
-| /login | Auth; redirect theo permissions, multi-role được chọn workspace |
+| /login | Auth; requiresPasswordChange dẫn sang đổi mật khẩu; chỉ user không bị hạn chế mới vào workspace theo permissions |
+| Thiết lập ngay tại máy | Chỉ mở trên bộ dữ liệu mới đã xác minh, Owner tự nhập mật khẩu và nhận mã khôi phục một lần |
+| /login · Quên mật khẩu Owner | Nhập mã khôi phục tài khoản, đặt mật khẩu mới, nhận mã thay thế một lần và đăng nhập lại. Không yêu cầu khóa sao lưu |
+| /change-password | Phiên còn hiệu lực, đổi mật khẩu chính chủ; cờ bắt đổi chặn patient/board/report/SSE nghiệp vụ, đổi xong yêu cầu login lại |
+| /users | Owner/Admin quản lý tài khoản và issue/reset mật khẩu tạm cho tài khoản không có vai trò Owner, secret chỉ hiển thị lúc trả về |
 | /board | Board read của 6 vai trò điều hành; điều phối/tiến độ mọi trạm theo execution:any; đủ chức năng không phụ thuộc điện thoại |
 | /intake | Patient/queue; hoàn tất khám và xác nhận diagnosis chỉ EXAMINER/MEDICAL_LEAD; Leader/Admin kiêm role để thực hiện |
+| /intake/history-import | Tùy chọn. Lễ tân có thể tải mẫu Excel, xem trước và lưu lỗi. Chỉ Owner/Admin/Leader được xác nhận. Phân biệt với nhập thông tin bệnh nhân cơ bản |
 | /resources | Beds/machines theo resources:manage; tất cả employee có Đi làm/Nghỉ theo employees:duty |
 | /catalog | Procedures/packages/policies/diagnosis codes: CRUD draft/retire; publish cần Medical Lead |
 | /reports | KPI/simulation, Excel thực hiện theo ngày và backfill theo permission riêng |
 | /audit | Owner/Admin, allowlist fields |
-| /my-tasks | Practitioner khi bật Mobile, own step/monitor; không finish whole session/cleanup |
-| Preview drawer | Owner/Admin dùng tasks-preview endpoint read-only; không giả actor/employee cookie |
+| /ops/recovery | Restricted recovery workspace theo ops:recovery:review; đối chiếu physical/history, không cho dùng normal board để nhận/phân bổ mới trước release |
 
 Backend mục 5 là nguồn chuẩn; frontend nhận permissions từ /auth/me. 100% chức năng nằm trên workspace trung tâm không đồng nghĩa TEAM_LEAD được approve clinical. Không có quyền thì ẩn/giải thích role cần kiêm nhiệm, không gửi lệnh giả được chấp nhận.
 
@@ -32,23 +42,41 @@ src/frontend/src/
   app/{App.tsx,router.tsx,layout/}
   shared/{api/,sse/,clock/,audio/,ui/}
   features/
-    auth/
+    auth/{LoginPage,ChangePasswordPage,UsersPage}
     intake/{PatientTypeahead,InitialExamForm,PatientDiagnosisHistory,MethodEligibilityPanel}
     dashboard/{StationDashboardPage,StationCard,EmployeeDutyStrip,RecommendationBanner,ExceptionActionDrawer}
-    my-tasks/{PractitionerMobilePage,ActiveTaskCard,MonitoredBedCard}
     resources/{BedEditor,MachineEditor,EmployeeDutyTable}
     catalog/{ProcedureEditor,DiagnosisCodeEditor,PolicyEditor,ClinicalApprovalPanel}
     reports/{KpiPage,DailyExecutionReport,SimulationPage,RetroactiveBackfillForm,PrintFallbackSheet}
     audit/
+    operations/{OperationalHealthPanel,RecoveryReviewPage}
 ```
 
-Entity/SQL types không đi vào UI; api-types theo HTTP contracts. HTTP client tạo một Idempotency-Key cho mỗi ý định ghi và giữ cùng key khi timeout/retry; không tạo key mới ở mỗi lần retry. Cancellation/timeout hữu hạn, phản hồi chưa rõ thì refetch trạng thái command/snapshot.
+Entity/SQL types không đi vào UI; api-types theo HTTP contracts. Với lệnh ghi nghiệp vụ, HTTP client tạo một Idempotency-Key cho mỗi ý định và giữ cùng key khi timeout/retry. Credential issue/reset/change không dùng cache/replay secret và không tự retry; no-store, không ghi password vào URL/log/persistence. Cancellation/timeout hữu hạn, lệnh nghiệp vụ chưa rõ thì refetch command/snapshot.
 
 ## 3. Dashboard trung tâm
 
-Board có 3 nhóm: Đang điều trị (gồm RESERVED), Sẵn sàng, Đang vệ sinh; thêm hàng đợi khám/giường, intake gate, Recommend/Auto, FIXED/FLEXIBLE và EmployeeDutyStrip. Beds MAINTENANCE/RETIRED/DRAINING có badge riêng, không giả READY. Gợi ý giường đang CLEANING chỉ là ETA; nút commit chưa bật tới khi server xác nhận READY và đánh giá lại.
+Board có 3 nhóm: Đang điều trị (gồm RESERVED), Sẵn sàng, Đang vệ sinh; thêm hàng đợi khám/giường, intake gate, Recommend/Auto, FIXED mặc định, chỉ bật FLEXIBLE trong phạm vi y lệnh, gói và chính sách cho phép và EmployeeDutyStrip. Beds MAINTENANCE/RETIRED/DRAINING có badge riêng, không giả READY. Gợi ý giường đang CLEANING chỉ là ETA; nút commit chưa bật tới khi server xác nhận READY và đánh giá lại.
 
-StationCard hiển thị bệnh nhân tối thiểu, course progress, method/phases, người thực hiện và giám sát riêng với người bấm xác nhận, thời gian actual/planned, countdown. Hết máy báo OVERDUE_CLOSEOUT; không tự complete/nhả tài nguyên. Nút Bắt đầu/Hoàn tất bước; finish-treatment chỉ khi server báo đủ required steps; cleanup có timer tối thiểu và cần Leader/Admin xác nhận. Interrupted card giữ nhãn Tính buổi/Bảo lưu và lý do xuyên bước vệ sinh, không đổi thành ca hoàn tất bình thường.
+StationCard hiển thị bệnh nhân tối thiểu, course progress, method/phases, người thực hiện và giám sát riêng với người bấm xác nhận, thời gian actual/planned, countdown. Hết máy báo OVERDUE_CLOSEOUT; không tự complete/nhả tài nguyên. Nút Bắt đầu/Hoàn tất bước; finish-treatment chỉ khi server báo đủ required steps; cleanup có timer tối thiểu và cần Owner/Admin/Leader xác nhận. Interrupted card giữ nhãn Tính buổi/Bảo lưu và lý do xuyên bước vệ sinh, không đổi thành ca hoàn tất bình thường.
+
+**Hàng chờ.** Xếp theo mốc đủ điều kiện chờ giường, hiển thị giờ gốc, số phút chờ, số lượt bị vượt và lý do. Khi đạt ngưỡng cấu hình, mặc định 2 lượt hoặc 30 phút, thì hiện nhắc Leader bằng chữ và biểu tượng. Hẹn hiển thị theo reviewDueAt và serverTime dù không có SSE mới, đồng bộ lại khi trở về tab. Hiển thị trạng thái dữ liệu cũ khi mất kết nối. Chỉ Leader duyệt ngoại lệ có lý do. Khi chưa dùng giường, Leader xác nhận “Tạm vắng” và lý do, thấy giữ chỗ được nhả, danh sách vắng tách riêng với “Đã có mặt lại”. Không có thao tác lấy lại giường của người khác.
+
+**83A–86A.** Hiển thị nhóm đồng thời cùng giờ, phân biệt ưu tiên người cũ và lý do chọn người khác để phục vụ được nhiều khách. Khi có thay người tự động, cập nhật đúng phiên, nêu ai thay ai, lúc nào, lý do và trường hợp cần xử lý. Không tự xác nhận chưa dùng giường. Chỉ Leader đặt mốc xét lại kèm lý do. Giữ mốc chờ gốc, số lần bị vượt và nhắc việc. Ghi cả người và máy khi chuyển. Không đổi tên người thực hiện chỉ vì có người chuyển máy.
+
+**Nguồn lực.** Hiển thị tải hiện tại trên trần cá nhân, “Chưa duyệt” khi thiếu mức và cảnh báo vượt tải. Chỉ MEDICAL_LEAD sửa trần, có phiên bản. Thẻ trạm và lịch nhân viên hiển thị người đang dọn khác người bấm xác nhận. Đồng hồ dọn dùng đệm cấu hình, khởi tạo 1 phút giữa thủ thuật hoặc 2 phút cuối từ lúc bắt đầu dọn, không vẽ thêm khoảng dọn.
+
+**Sự cố.** Banner ngay trên bảng của Leader và phụ trách chuyên môn khi không có máy thay, giường hỏng hoặc mất người giám sát. Hiện rõ giờ, vị trí, người còn đảm nhiệm và khoảng chưa có người. Chỉ hiện thao tác chuyển khi có sự cố, yêu cầu xác nhận chuyên môn, kiểm lại trạm đích và ghi bàn giao. Giường cũ có thẻ dọn riêng theo đoạn, không hiển thị nút cộng buổi. Xung đột thì tải lại và giữ cảnh báo.
+
+### 3.1. IntakeWindowPanel và RemainingCapacityPanel
+
+Trên Dashboard/intake có ngày/ca đang mở, shiftEnd, cutoff mặc định/gia hạn hiệu lực, countdown theo serverTime, trạng thái manual OPEN/PAUSED và effective gate reason. Mở từng ca bằng intake:gate; không kế thừa OPEN qua ca/ngày. Extension drawer chỉ intake:extend, bắt reason/until<=shiftEnd và hiển thị người duyệt/hết hạn; FRONT_DESK không được duyệt. Đồng hồ client chỉ hiển thị, server quyết định nhận mới sau khóa. Đi làm/Nghỉ và xử lý actual đang chạy độc lập.
+
+RemainingCapacityPanel tách bốn số đang chờ/có phương án kịp/chưa có phương án kịp/nhận mới thêm, kèm unknown khi thiếu dữ liệu. Có package/mix và tỷ lệ khám đầu, assumptions/rounding/asOf/độ mới và nhãn ước tính; NEEDS_PROFILE không giả0. Giữ queue không kịp có danh sách/lý do/chuyển ca, không tự hủy hoặc đổi y lệnh. Dự báo0 trước cutoff chỉ cảnh báo; sau cutoff ghi0 do ngừng nhận. Worker timeout trả best-found/uncertainty đúng nhãn, không nói đã chứng minh tối đa nếu thiếu cận hợp lệ. Ghi rõ nguồn lực, thứ tự chờ và thời lượng đã gồm dọn, tách người tạm vắng khỏi bốn số.
+
+**88A+B, 89A.** Khi hết thời gian, phân biệt kết quả Auto đã ghi với Gợi ý chưa duyệt và trường hợp chưa đủ điều kiện. Không tự gửi lại hoặc hiện nút duyệt trên kết quả đã ghi. Ghi rõ giới hạn tìm kiếm. Với 10 khách chờ, 3 chưa đủ dữ liệu, ghi “Ước tính trên 7 khách, chưa tính 3” bên cạnh số có thể nhận thêm. Tách kết quả mới có điều kiện khỏi dữ liệu cũ cần tải lại.
+
+Refetch khi revision/config/nguồn lực/order/ca/extension hoặc thời gian làm kết quả cũ; coalesce/cancel request cũ, không tạo loop ghi hay auto-reserve. Chọn khách thật vẫn evaluate/commit; kế hoạch mới gồm cleanup phải kịp ca. Khóa start phiên chưa bắt đầu khi không kịp nhưng vẫn cho closeout/complete/handoff/cleanup an toàn với phiên đã chạy, kể cả sau shiftEnd.
 
 ## 4. Cong tac Di lam / Nghi nhan vien
 
@@ -58,32 +86,77 @@ EmployeeDutyStrip trên /board và bảng /resources cùng dữ liệu, gồm t�
 - OFF: Nghỉ/OFF_DUTY, không có gợi ý mới. Tạm nghỉ/ON_BREAK cũng không nhận mới.
 - Yêu cầu nghỉ lúc còn việc: server trả 202; công tắc hiện Đang bàn giao → Nghỉ, loại ngay khỏi nhận mới; drawer liệt kê direct/monitor cần handoff và người thay hợp lệ. Không hiển thị đã nghỉ hoặc tự giải phóng ca trước kết quả server.
 - Không có người thay: hiển thị lý do và việc cần Leader xử lý; không gán người thiếu chứng chỉ/bận. Hủy yêu cầu nghỉ bằng ON được audit. Không tự reset khi sang ngày/restart; hiện nhãn Cập nhật lần cuối và yêu cầu xác nhận thực tế nếu cần.
-- Sau response/event refetch duty + recommendations; 409 do phiên bản cũ giữ state server mới, không bật/tắt lạc quan như đã thành công. Mobile không bắt buộc và không tự cấp quyền tự đổi duty.
+- Sau response/event refetch duty + recommendations; 409 do phiên bản cũ giữ state server mới, không bật/tắt lạc quan như đã thành công. Đăng nhập không tự thay đổi trạng thái đi làm.
 
 ## 5. Gợi ý nhân viên và giới hạn phương pháp
 
-Gợi ý ghi rõ: Đang đi làm, Trống lịch cho bước dự kiến (gồm đệm/CLOSEOUT/monitor), đủ kỹ năng; sau đó mới hiển thị nhãn Đã từng phục vụ. Người cũ đang bận không đứng trên người phù hợp đang rảnh. Leader chọn chờ là thao tác riêng có reason/ETA, không mặc định giữ bệnh nhân chờ vì continuity. Tái khám truy history theo patient qua các course.
+Theo 68A–72A, phân biệt kỳ kỹ năng và từng bước còn thiếu, tách khỏi lý do bận hoặc vượt trần. Khi sửa gói hoặc mã bệnh, giữ riêng bản nháp và bản có hiệu lực. Dùng ID phiên bản cụ thể, đọc lại khi xung đột. Đánh dấu phần chưa bắt đầu bị giữ do ngừng thủ thuật, nêu mục nào cần duyệt lại và vì sao. Giữ kết quả đã làm, không tự thay thủ thuật hay nhả giường. Backend quyết định quyền và trạng thái.
 
-MethodEligibilityPanel hiển thị mỗi thủ thuật: số đã thực hiện/21, trạng thái có thể chọn/tạm khóa, lý do, phương pháp khác đã hoàn tất và mốc được quay lại. Đạt 21 thì chặn lần 22; phương pháp khác đã làm và đủ 7*24h mới mở lại. UI không cho sửa số đếm/timestamp, không reset khi đổi course/employee/tên catalog. Khi unlock đến hạn refetch server trước chọn/commit; không dùng đồng hồ client để cấp quyền.
+**75A–79A.** Phân biệt lượt hoãn cũ, tạm vắng trong ca và lượt mới. Hiện liệu trình đang mở nếu đã có. Tách chờ xác minh y lệnh và chờ bổ sung kết quả khám khỏi chờ giường. Giữ đúng mốc bàn và người đã hoàn thành khám. Phân biệt tiếp xúc sớm với tiếp xúc khi bắt đầu. Khi trả chỗ, chưa có thông tin tiếp xúc phải yêu cầu xác minh. Không đặt sẵn lựa chọn chưa dùng.
 
-DiagnosisCodeEditor CRUD danh mục, retire giữ lịch sử; PatientDiagnosisHistory có người chuyên môn xác nhận và reason/effective time khi thay đổi. Đạt 42 phiên cùng primary code hiển thị Cần rà soát chuyên môn. Không có nút đảo mã tự động/đổi mã chỉ để né kiểm tra bảo hiểm; reviewer ghi quyết định dựa tình trạng thực tế. Đây là dữ liệu clinical reference tối thiểu, không mở rộng thành EMR/HIS hoặc tự kê chẩn đoán.
+Gợi ý ghi rõ: Đang đi làm, Trống lịch cho bước dự kiến (gồm đệm/CLOSEOUT/monitor), đủ kỹ năng; so các phương án phục vụ đồng thời và thời gian chờ, sau đó giải thích tiêu chí phụ hiện hành là người cũ hoặc cân bằng tải. Người cũ đang bận không đứng trên người phù hợp đang rảnh. Leader chọn chờ là thao tác riêng có reason/ETA, không mặc định giữ bệnh nhân chờ vì continuity. Tái khám truy history theo patient qua các course.
+
+MethodEligibilityPanel hiển thị mỗi thủ thuật: số đã thực hiện/giới hạn hiện hành, trạng thái có thể chọn/tạm khóa, lý do, phương pháp khác đã hoàn tất và mốc được quay lại. Đạt L thì chặn lần tiếp theo, phương pháp khác đã hoàn tất và đủ D × 24 giờ mới mở lại. UI không cho sửa số đếm/timestamp, không reset khi đổi course/employee/tên catalog. Khi unlock đến hạn refetch server trước chọn/commit; không dùng đồng hồ client để cấp quyền.
+Với 80A, phân biệt số thật và số trong chỉ định. Hiển thị lý do vượt khi 20 + 2. Không tự cắt hoặc gửi riêng một phần.
+
+DiagnosisCodeEditor CRUD danh mục, retire giữ lịch sử; PatientDiagnosisHistory có người chuyên môn xác nhận và reason/effective time khi thay đổi. Theo 81A, hiển thị yêu cầu xác nhận riêng từng lượt sau ngưỡng được duyệt (mặc định 42) tính theo lượt hoàn tất liên tiếp cùng mã chính. Không điền sẵn quyết định từ lượt trước. Không có nút đảo mã tự động/đổi mã chỉ để né kiểm tra bảo hiểm; reviewer ghi quyết định dựa tình trạng thực tế. Đây là dữ liệu clinical reference tối thiểu, không mở rộng thành EMR/HIS hoặc tự kê chẩn đoán.
+
+### Chuyển lịch sử theo INT-10
+
+Cho phép **Bắt đầu mới** khi chưa có dữ liệu và **Nhập lịch sử Excel** khi có tệp. Không thêm bước bắt buộc trước đăng nhập hoặc mở ca. Có thể vào lại từ màn hình tiếp nhận để nhập bổ sung sau. Chỉ hiển thị nút xác nhận khi có history:confirm. Tệp trống hoặc hủy không phát lệnh ghi, không báo mọi bệnh nhân thiếu lịch sử.
+
+
+**87B.** Khi buổi có nhiều nhân viên, bước đối chiếu phải ghi đúng một người chính có căn cứ cho buổi đó, không chọn sẵn từ thứ tự dòng. Thiếu hoặc thay đổi ánh xạ thì giữ lỗi nhóm bệnh nhân với mã buổi và dòng liên quan. Không ngăn ghi các nhóm độc lập hợp lệ. Không sửa tệp để duyệt thay quyền chuyên môn.
+Thực hiện theo [mẫu nghiệp vụ](../requirements/business-review-guide.md#nhập-lịch-sử-khi-chuyển-sang-clinicflow). Luồng gồm tải mẫu Excel, chọn tệp .xlsx, xem trước, xác nhận nhóm và tra kết quả. Hiển thị số bệnh nhân, buổi, lần thực hiện và người tham gia riêng biệt. Lọc dòng lỗi theo trường và lý do, kiểm tra liên kết danh mục, đối chiếu trước/sau cho từng người. Không gộp theo tên hoặc chọn sẵn nhóm chưa khớp.
+Theo 82A, cho chuyên môn đối chiếu ngay trường hợp mã đã ngừng hoặc người xác nhận cũ đã nghỉ. Tách quyền xác minh và duyệt ghi, hiển thị riêng căn cứ gốc và hai người thao tác hiện tại. Không yêu cầu kích hoạt lại mã. Chỉ chấp nhận xác nhận khi dấu vân tay, ánh xạ và dữ liệu đích vẫn khớp.
+
+Nếu tệp hoặc dữ liệu đích đổi sau xem trước, yêu cầu so lại. Hiển thị nhóm thành công, đã có, cần sửa và chờ xác nhận chuyên môn. Khi mất phản hồi, đối chiếu kết quả trước khi gửi lại. Xóa nội dung tệp và bản xem trước khi rời luồng hoặc hết phiên. Không lưu hồ sơ vào bộ nhớ bền phía giao diện. Cho phép lưu danh sách lỗi tối thiểu qua hộp thoại tại máy. Ví dụ, nhập 95 người đã kiểm và giữ 5 người lỗi để sửa. Khi đổi người trực, mở lại tệp dưới tài khoản có quyền xác nhận.
 
 ## 6. Bao cao ngay va Excel
 
 /reports có tab Thực hiện trong ngày, chọn ngày mặc định theo Asia/Ho_Chi_Minh, preview các cột tương ứng workbook, nút Xuất Excel theo reports:daily-execution:export. Một dòng = một lần thực hiện phương pháp + một nhân viên thực sự tham gia, không phải nhân viên bấm hộ. Cùng method qua SETUP/RUN/CLOSEOUT và cùng người gộp một dòng; khác người tách dòng, cùng patient có nhiều method/lần đến tách execution ID.
 
-Có patient/name, employee/name, method, diagnosis snapshot, actual start/end, role, execution/session IDs, status và nhãn nhập bù; không phone/birth-year/clinical notes. Nhiều participant không làm tăng usage 21 hoặc KPI. Workbook .xlsx thật, text cells an toàn, metadata timezone/revision/filter/generatedAt; rỗng vẫn header. Loading/cancel/failure rõ, giữ filter khi lỗi, không tải file có HTML error nhưng đặt đuôi xlsx. Report aggregate export vẫn pseudonymized, không dùng permission báo cáo ngày để tải mọi PII.
+Có patient/name, employee/name, method, diagnosis snapshot, actual start/end, role, actualDirectMinutes, execution/session IDs, status và nhãn nhập bù; không phone/birth-year/clinical notes. Nhiều participant không làm tăng bộ đếm thủ thuật hoặc KPI. Workbook .xlsx thật, text cells an toàn, metadata timezone/revision/filter/generatedAt; rỗng vẫn header. Loading/cancel/failure rõ, giữ filter khi lỗi, không tải file có HTML error nhưng đặt đuôi xlsx. Report aggregate export vẫn pseudonymized, không dùng permission báo cáo ngày để tải mọi PII.
 
-## 7. Mobile, SSE và trạng thái kết nối
+**106A–107A.** Danh sách vượt tổng có lọc theo bệnh nhân, đợt và trạng thái. Hiện từng đợt, số thực/tổng và số vượt, kể cả đã đóng. 10/10 dự kiến thêm một chỉ hiện cảnh báo ở lượt. Danh sách ngày cần xuất lại đọc từ máy chủ theo quyền xuất, giữ khi đổi người hoặc mở lại. Chỉ bỏ ngày đã lưu đủ bản mới nhất, kể cả ngày cũ rỗng. Hiện rõ tệp có bộ lọc, lỗi ghi, hủy hoặc đính chính mới. Tải lại khi có thay đổi, bỏ dữ liệu người trước khi hết phiên.
 
-/my-tasks chỉ own steps + monitored beds, cần assigned employee và feature bật. Nút own start/complete; whole-session finish/cleanup ở Leader/Admin. Preview Admin read-only có banner rõ, không giả nguồn thao tác thực.
+## 7. Phiên người dùng, SSE và trạng thái kết nối
 
-SSE theo Backend mục 7: subscribe/buffer/snapshot, revision string, ignore cũ/coalesce/refetch, heartbeat và stale. Reconnect/restart luôn snapshot; không coi EventEmitter có replay. Sau revoke/feature off server đóng stream, UI xóa state nhạy cảm và đăng nhập lại/permission message. Handoff làm refetch scope; không giữ thẻ cũ ngoài quyền.
+Sau bàn giao, đăng nhập Windows tự mở đến /login. Không tự đăng nhập hoặc mở ca. Khi đang điều trị, X thu nhỏ xuống khay. Mở lại khi phiên còn hạn không yêu cầu nhập lại mật khẩu. Kiểm phiên, quyền và lấy trạng thái mới trước khi hiển thị dữ liệu. Khi phiên mất hiệu lực, đóng stream, xóa dữ liệu cũ. Nhắc việc do tiến trình nội bộ phát chỉ nêu có việc đến hạn, không có thông tin nhận diện.
 
-ServerTime dùng hiệu chuẩn countdown, periodic resync sau reconnect/visibility change. Audio chỉ sau user gesture, vibration là enhancement tùy hỗ trợ; banner/nhãn luôn đủ khi không có âm/rung. Background mobile không được hứa chuông chính xác hoặc delivery offline. Không tự ghi actual do timer. Reduced-motion, contrast, focus, keyboard và viewport kiểm theo NFR profile; chưa có render/UX test để tuyên bố đã đạt WCAG.
+Theo quyết định 52, luôn hiện chế độ Auto hoặc Gợi ý trên bảng. Nếu Auto đã gán trong lúc không có người đăng nhập, hiển thị các lượt do hệ thống gán khi trở lại theo quyền. Gợi ý tiếp tục chờ duyệt. Lệnh Thoát tách khỏi X và yêu cầu xác nhận kèm cảnh báo dừng nhắc việc và Auto. Hủy thì giữ nguyên.
 
-Leader và Practitioner bấm cùng bước: backend xác thực scope/state/version, first commit thắng; nếu đích đã đạt trả snapshot hiện hành, không nhân đôi. Nếu target khác/conflict thật thì 409 với lý do và refetch; không báo thành công lạc quan.
+**66B.** Sau dừng bất thường, phân biệt chế độ Auto với khả năng gán mới. Đồng bộ lượt đã ghi, thể hiện đang chờ người trực xác nhận và chỉ gửi khi có chủ đích, có dispatch:mode theo 67A (Owner, Admin, Leader). Tải lại, SSE, đăng nhập hoặc đổi chế độ không tự xác nhận. Nếu đang phục hồi thì theo OPS-05.
+
+Absolute10h/idle30m theo server. UI gửi activity được coalesce khi có thao tác người dùng, không dùng SSE/poll/countdown/heartbeat nền để kéo dài idle. Có thông báo trước/đúng lúc hết hạn theo deadline server; khi đã hết phải login lại, không tự đổi trạng thái buổi/giường. Phiên requiresPasswordChange chỉ vào luồng đổi mật khẩu; cache dữ liệu nghiệp vụ không được mở trước khi hoàn tất và xác thực lại. Reset/đổi password làm các phiên cũ mất quyền, xử lý thông báo/refetch theo Auth. Mật khẩu tạm hạn24 giờ từ cấp/reset; deadline phiên hạn chế không vượt temp expiry, hết hạn phải cấp lại.
+
+Mọi thao tác diễn ra tại quầy. Khi đổi người trực, đăng xuất, đóng luồng dữ liệu, xóa cache nhạy cảm rồi đăng nhập lại. Người đủ quyền chọn đúng nhân viên thực hiện khi xác nhận bước. Không có `/my-tasks`, cửa sổ xem trước KTV hoặc nút mở kênh điện thoại.
+
+SSE theo Backend mục 7: subscribe/buffer/snapshot, revision string, ignore cũ/coalesce/refetch, heartbeat và stale. Reconnect/restart luôn snapshot; không coi EventEmitter có replay. Sau thu hồi quyền/đăng xuất server đóng stream, UI xóa state nhạy cảm và đăng nhập lại/permission message. Handoff làm refetch scope; không giữ thẻ cũ ngoài quyền.
+
+Mất Internet không đồng nghĩa mất kết nối tới Express. Không khóa thao tác theo tín hiệu mạng ngoài của Windows. Khi API nội bộ hoặc PostgreSQL ngừng, báo trạng thái cũ, chặn ghi phụ thuộc máy chủ và cung cấp thử lại. Khi mở lại phải lấy snapshot và đối chiếu lệnh chưa rõ kết quả. Dùng giấy và nhập bù theo quyền chỉ khi không thể vận hành trên máy. Không tự phát lại lệnh.
+
+Hiệu chỉnh countdown từ serverTime, đồng bộ lại khi mở cửa sổ. Dùng nhãn và banner cả khi không có âm thanh. Không tự ghi nhận thao tác theo đồng hồ. Kiểm tương phản, focus và bàn phím trên Windows.
+
+Nếu có hai lệnh xác nhận cùng bước, backend xác thực scope/state/version, first commit thắng; nếu đích đã đạt trả snapshot hiện hành, không nhân đôi. Nếu target khác/conflict thật thì 409 với lý do và refetch; không báo thành công lạc quan.
+
+### 7.1. Sau phục hồi backup
+
+Recovery gate không tự mở theo trạng thái trong backup. UI yêu cầu đăng nhập lại, hiển thị điểm phục hồi/đối chiếu pending và hạn chế thao tác nhận/phân bổ/start mới; workspace đối chiếu vẫn truy cập khi normal readiness503. Owner/Admin/Leader rà giường/máy/nhân viên theo quyền, nguồn giấy/history được xác nhận đúng chuyên môn. Patient còn history chưa rõ có cảnh báo/chặn mới; không cho bấm giả READY hoặc completed để vượt gate. Sau release phải mở thủ công ca hiện tại.
+
+Cache/SSE mang recoveryEpoch+boardRevision. Epoch đổi thì bỏ cache và pending intent cũ, reauth/refetch; không so revision mới thấp hơn với epoch cũ hoặc tự replay lệnh điều trị qua restore. Khởi động lại dịch vụ thông thường giữ epoch. Khi đăng nhập Windows mới không dùng lại phiên người trực trước. Hiển thị RTO tới đối chiếu xong và safe readiness, không coi process online là đã phục hồi xong.
 
 ## 8. Kiểm chứng
 
-RTL/Playwright cho duty ON/OFF/pending handoff, trống lịch-before-continuity, gián đoạn/bảo lưu qua cleanup, method 21/7-day boundary, diagnosis review, Excel nhiều participant, mất mạng/reconnect/restart, revoke stream, bàn giao scope và 2 người bấm cùng bước. Keyboard/mobile/desktop theo verification contracts. Đây là kế hoạch, tất cả runtime/UI tests Not Run.
+OperationalHealthPanel tại quầy dành cho ops:status:read. Hiện thời gian và số bản tại đĩa, S3 đang chờ, lần sao lưu ngoài máy thành công gần nhất, mốc WAL, thiếu dung lượng và lỗi cần xử lý. Giữ cảnh báo tại máy khi email tắt hoặc ngoại tuyến. Hiển thị chưa đủ dữ liệu nếu không có nguồn, phân biệt đã nhận với đã khắc phục. Không hiển thị dữ liệu bệnh nhân hoặc khóa. Bộ chọn tệp Excel qua preload, không trao quyền tệp tùy ý.
+
+RTL/Playwright bổ sung cutoff exact boundary/lock wait, manual next-window open, extension role/expiry/PAUSED, forecast3total−1waiting=2additional/unknown/timeout/0advisory, safe overrun và restored epoch/review gate. RTL/Playwright cho duty ON/OFF/pending handoff, trống lịch-before-continuity, gián đoạn/bảo lưu qua cleanup, method 21/7-day boundary, diagnosis review, Excel nhiều participant, mất mạng/reconnect/restart, revoke stream, bàn giao scope và bấm trùng cùng bước. Bàn phím và cửa sổ Windows theo verification contracts. Đây là kế hoạch, tất cả runtime/UI tests Not Run.
+
+Kiểm trên bản đóng gói theo [mục 5.3](../requirements/verification-contracts.md#53-nghiệm-thu-bộ-cài-windows-một-máy) với khay hệ thống, đổi người trực, mã khôi phục, nhập lại tệp và ẩn danh thông báo. Đo riêng các luồng theo 34C.
+
+## Bổ sung 17/12/2026 · Hợp đồng thao tác
+
+- [Cấu hình](../requirements/configurable-dispatch.md) theo quyền. Xem bản đang áp dụng và bản nháp, mức cũ/mới, đơn vị, nguồn cấu hình, ảnh hưởng, lý do từ chối, duyệt và đọc lại khi thay đổi. Số giường, máy, người, thủ thuật và gói lấy từ dữ liệu. Không đặt giới hạn theo bộ mẫu, không tự dùng số mặc định khi thiếu bản đã duyệt.
+- Hiện đã tính, tổng, lần dự kiến và số vượt. Yêu cầu lý do cho từng lượt, phân biệt chờ xác nhận vượt tổng với khóa thủ thuật và rà soát mã bệnh. Hiện mới nhất sau khi xác nhận hoặc dữ liệu thay đổi. Không tự xác nhận khi refresh. Owner/Admin/Leader xác nhận vượt và đổi ưu tiên phụ có lưu vết trong ca. Tách thao tác kết thúc của EXAMINER/MEDICAL_LEAD, hiển thị việc còn mở hoặc xung đột khi đóng.
+- Tách giờ ghi và giờ thực, tạm ngừng và tiếp tục, người giao và nhận, chờ dọn và đang dọn. Dọn ngay cho gộp mốc, dọn muộn cần giờ bắt đầu. Đính chính hiển thị bản trước/sau và ngày báo cáo cần xuất lại. Thông báo đã thấy độc lập với hoàn tất. Mọi lệnh gửi theo ID và phiên bản cụ thể, tải lại nếu xung đột.
+- 108B. Hiện ổ đích, số GB trống, ngưỡng có thể chỉnh theo quyền và tình trạng đủ chỗ cho lần kế. Tách chưa đo được, dưới ngưỡng và không đủ chỗ. Không suy ra số ngày hoặc gợi ý xóa tự động.

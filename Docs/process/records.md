@@ -582,3 +582,461 @@ Trạng thái: Passed trong phạm vi tài liệu/tooling local, ngày 02/12/202
 Staging/commit chỉ thực hiện sau khi kiểm tra active đạt và staged scope khớp phần được ủy quyền. [Lịch sử staged checks](evidence/planning-checkpoint-2026-12-02-git-checks.json) giữ lần staging với autocrlf=false làm lệch canonical HTML blob, lần diff dùng setting không đồng nhất, và kết quả cuối theo setting repository. Bốn original input Git blobs đã khớp parent; SHA-256 của 48 archive files trên đĩa không đổi. Whitespace lịch sử của archive được báo riêng; không đổi Failed thành Passed hoặc coi archive là tài liệu active.
 
 Inventory vẫn 53 requirements, 110 scenarios, 0/180 tasks và 26 physical tables; 5 ADR kỹ thuật mới Proposed. Kết quả authoring không thay runtime Not Run hoặc quyết định G3/G4 còn chờ chủ dự án review.
+
+## BUSINESS-REVIEW-20261202
+
+| Trường | Nội dung |
+| --- | --- |
+| Loại / nguồn | Authoring phục vụ review nghiệp vụ: người dùng làm rõ cần business, luồng dữ liệu và chức năng cần thiết kế, sau đó yêu cầu tiếp tục |
+| Ngày ghi / timezone | 02/12/2026, Asia/Bangkok; không suy timestamp chính xác của thông điệp người dùng |
+| Bản chuẩn bị | BUSINESS-REVIEW-001 v1.0 tại [business-review-guide.md](../requirements/business-review-guide.md), theo parent ed206f1e0e8588e7ae4aea4c6accf75df4707a6f |
+| Scope | Tổng hợp nguồn hiện hành thành hành trình, 2 sơ đồ nghiệp vụ, vai trò/quyền, dữ liệu, quy tắc 21/7/42, ngoại lệ, KPI/Excel và nhóm màn hình; thêm điều hướng ở Docs/README và baseline |
+| Trạng thái | Sẵn sàng để chủ dự án review; BIZ-REV-01..13 đều Chờ review; không gán phản hồi Đồng ý/Approved cho chủ dự án |
+| Chuẩn thuật ngữ | Dùng glossary/business.md hiện hành; không thêm thuật ngữ mới hoặc companion glossary reference |
+| Thay đổi yêu cầu | Không thay nội dung rule/spec, 53 requirements/110 scenarios; tài liệu hướng dẫn không tự tạo requirement hoặc AC mới |
+| Giới hạn quyền | Chỉ viết tài liệu local; không stage/commit/push hoặc mở bước triển khai ứng dụng; G3/G4 và ADR mới giữ trạng thái hiện hành |
+| Người review tiếp | Chủ dự án góp ý theo mục 10 của hướng dẫn; thay đổi nghiệp vụ nếu có sẽ được ghi nguồn và cập nhật baseline/spec tương ứng |
+
+### CHECK-BUSINESS-REVIEW-20261202
+
+Trạng thái: Passed trong phạm vi authoring local, ngày 02/12/2026. [Report authoring](evidence/business-review-authoring-2026-12-02.json) giữ lệnh, môi trường, parent revision, input hashes và kết quả checks. Các report checkpoint trước được giữ nguyên.
+
+| Kiểm tra đã chạy | Actual result |
+| --- | --- |
+| openspec validate --all --strict --json --no-interactive | Passed 11/11: 6 changes và 5 synced specs |
+| openspec schema validate intent-driven --json | Valid, không issues |
+| openspec doctor --json | Healthy |
+| node scripts/check-process.mjs --report Docs/process/evidence/business-review-authoring-2026-12-02.json | Passed 9/9, không issues |
+
+Self-review đối chiếu hướng dẫn với baseline, spec, thuật ngữ và phần quyền nghiệp vụ hiện hành: tách đúng buổi liệu trình/lần thực hiện/dòng Excel; điều kiện trống lịch trước continuity; 21/7 và 42; actor khác performer; nhập bù khác nguồn lực hiện tại. Hướng dẫn chứa 2 sơ đồ và 13 dòng góp ý Chờ review. Không đổi rule hoặc checkbox implementation trong OpenSpec; G3/G4 và 5 ADR mới giữ trạng thái cũ. Đây là self-review tài liệu, không reviewer độc lập hoặc UAT.
+
+Application/SQL/Excel/runtime và render Mermaid vẫn Not Run trong phạm vi này. Chủ dự án review nghiệp vụ qua BIZ-REV-01..13; không suy Accepted/Approved hoặc quyền triển khai từ authoring checks xanh.
+
+## BUSINESS-CONFIRM-20261202
+
+| Trường | Nội dung |
+| --- | --- |
+| Loại quyết định | Xác nhận nội dung nghiệp vụ BUSINESS-REVIEW-001 v1.0 sau lượt tổng hợp/review |
+| Người quyết định / nguồn | Chủ dự án trực tiếp xác nhận trong chat: “oke chốt như vậy nhé”, sau khi nhận hướng dẫn và danh sách BIZ-REV-01..13 |
+| Ngày ghi / timezone | 02/12/2026, Asia/Bangkok; chưa có timestamp chính xác của thông điệp, không suy từ thời điểm ghi hồ sơ |
+| Bản được xem xét | BUSINESS-REVIEW-001 v1.0 trước cập nhật trạng thái, SHA-256 bbb1b8d681eb5ed4cf400c23f2f274406e922452b714b4927af01d2f8b76401a; nội dung nguồn giữ theo [evidence xác nhận](evidence/business-confirmation-2026-12-02-source.json) |
+| Phạm vi chốt | Luồng bệnh nhân và dữ liệu; vai trò/quyền nghiệp vụ; danh mục/nguồn lực; Đi làm/Nghỉ/bàn giao; availability trước continuity; giới hạn 21/7 và rà soát 42; thực hiện/vệ sinh/tính buổi; ngoại lệ, KPI/Excel và nhóm chức năng cần thiết kế |
+| Kết quả | Confirmed về nghiệp vụ; BIZ-REV-01..13 chuyển từ Chờ review sang Đã chốt theo đặc tả trong hướng dẫn |
+| Tác động | Đồng bộ trạng thái tại hướng dẫn, Docs/README và liên kết baseline. Giữ v1.0/v1.1 vì không thay nội dung quy tắc hoặc bổ sung requirement/AC |
+| Bằng chứng bản trước | 75 input hashes khớp report authoring trước khi ghi nhận; report trước được bảo toàn, SHA-256 và reference hashes nằm trong evidence xác nhận |
+| Ranh giới quyết định | Xác nhận hướng dẫn và phần business được trình bày; reference hashes chỉ định danh nguồn, không tự phê duyệt nguyên tài liệu tham chiếu. Không tự ghi Approved toàn bộ G2/NFR hoặc UAT/runtime |
+| G3 / G4 | Kiến trúc vẫn In Review; triển khai vẫn On Hold chờ review kiến trúc; 5 ADR mới Proposed, không đổi Accepted/Superseded lịch sử |
+| Quyền Git / ứng dụng | Xác nhận nghiệp vụ không mở quyền stage/commit/push/deploy, scaffold hoặc chạy ứng dụng; giữ local |
+| Bước tiếp theo | Dùng bản nghiệp vụ đã chốt làm đầu vào review kiến trúc và thiết kế giao diện; kiến trúc tiếp tục đối chiếu E:/travel-agent theo chỉ dẫn đã có |
+| Lịch sử thay đổi | Tiếp nối BUSINESS-REVIEW-20261202: trạng thái Chờ review ở hồ sơ authoring là lịch sử trước thông điệp xác nhận này |
+
+### CHECK-BUSINESS-CONFIRM-20261202
+
+Trạng thái: Passed trong phạm vi authoring local ngày 02/12/2026. [Report kiểm tra](evidence/business-confirmation-2026-12-02-checks.json) ghi command/môi trường/parent revision/input hashes cho bản cập nhật trạng thái; không thay report authoring trước.
+
+| Kiểm tra đã chạy | Actual result |
+| --- | --- |
+| openspec validate --all --strict --json --no-interactive | Passed 11/11: 6 changes và 5 synced specs |
+| openspec schema validate intent-driven --json | Valid, không issues |
+| openspec doctor --json | Healthy |
+| node scripts/check-process.mjs --report Docs/process/evidence/business-confirmation-2026-12-02-checks.json | Passed 9/9, không issues |
+
+Nội dung rule/spec, kiến trúc và tasks implementation giữ nguyên; 13 mục chuyển trạng thái theo nguồn xác nhận của người dùng. Việc checks xanh chỉ chứng minh tính toàn vẹn tài liệu trong phạm vi checker, không là nguồn của quyết định chốt nghiệp vụ. Runtime/SQL/Excel/render Mermaid vẫn Not Run.
+
+## ARCH-REVIEW-Q01-20261202
+
+| Trường | Nội dung |
+| --- | --- |
+| Quyết định | Cloud VPS primary; mất Internet tại phòng khám dùng giấy dự phòng, nhập bù sau khi kết nối phục hồi |
+| Câu hỏi / lựa chọn | Câu 1: mất Internet bên ngoài nhưng PC/LAN vẫn hoạt động. A: giấy/nhập bù với Cloud primary; B: ứng dụng tiếp tục đầy đủ trong LAN |
+| Người quyết định / nguồn | Chủ dự án trả lời trực tiếp “A nhé” trong cuộc phỏng vấn kiến trúc |
+| Ngày ghi / timezone | 02/12/2026, Asia/Bangkok; không suy timestamp chính xác của thông điệp |
+| ADR | [OC-06 ADR-0002](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0002-cloud-primary-and-paper-fallback.md), Accepted trong phạm vi lựa chọn A |
+| Hệ quả thiết kế | UI mất kết nối/stale và khóa ghi cần máy chủ; không yêu cầu queue ghi offline hoặc LAN tự tiếp quản. Reconnect lấy snapshot, đối chiếu lệnh mất response và nhập bù có kiểm soát theo contract hiện hành |
+| Tài liệu đồng bộ | HLD2.2, Frontend7, openspec/config.yaml và ADR/index OC-06 |
+| Trạng thái còn lại | G3 vẫn In Review, G4 vẫn On Hold; năm ADR transaction/capacity/reservations/SSE/PITR còn Proposed; các mục NFR khác chưa được chốt từ câu trả lời này |
+| Hình thức phỏng vấn tiếp | Người dùng yêu cầu mỗi lượt 5–10 câu để trả lời một lần; áp dụng thay cách hỏi một câu/lượt của skill grill-me |
+| Giới hạn quyền | Ghi nhận thiết kế local; không stage/commit/push/implement/deploy hoặc chạy ứng dụng |
+
+### CHECK-ARCH-REVIEW-Q01-20261202
+
+Passed trong phạm vi authoring local ngày 02/12/2026: openspec validate --all --strict --json --no-interactive đạt 11/11; openspec schema validate intent-driven --json hợp lệ; openspec doctor --json healthy; node scripts/check-process.mjs --report Docs/process/evidence/architecture-review-q01-2026-12-02.json đạt 9/9. [Report kiểm tra](evidence/architecture-review-q01-2026-12-02.json) giữ command/môi trường/parent revision/input hashes và kết quả; không thay report business/checkpoint trước. Runtime vẫn Not Run.
+
+## ARCH-REVIEW-Q02-Q08-20261202
+
+Ngày ghi 02/12/2026, Asia/Bangkok; người quyết định là chủ dự án trong cuộc phỏng vấn này. Nguồn trực tiếp: thông điệp “2. A”, sau đó “3. A / 4. A / 5. A / 6. A”; câu 7 hỏi có cần thiết không; câu 8 yêu cầu “Lưu toàn bộ dữ liệu của khách hàng không giới hạn ngày tháng có bao nhiêu lưu bấy nhiêu”. Không suy timestamp chính xác của từng thông điệp.
+
+| Câu | Trạng thái | Nội dung ghi nhận |
+| --- | --- | --- |
+| 2A | Confirmed | Cho phép bảo trì/cập nhật khoảng 5–10 phút ngoài giờ, có kế hoạch/thông báo; không phải quyền deploy hiện tại |
+| 3A | Confirmed | Mốc thiết kế/kiểm thử 20 thiết bị đồng thời, không là giới hạn cứng, không phê duyệt toàn bộ profile/latency |
+| 4A | Confirmed target | Khi phải phục hồi sau lỗi nặng VPS/CSDL, chấp nhận RPO<=15 phút; chưa là proof phục hồi hoặc chấp thuận toàn bộ cơ chế backup |
+| 5A | Confirmed target | RTO<=30 phút từ bắt đầu khôi phục; chưa chốt phạm vi trực/độ trễ phát hiện và phản hồi sự cố |
+| 6A | Confirmed | Tài khoản có nhiều phiên PC/Mobile, quản lý/thu hồi từng phiên; không tự đăng xuất phiên cũ khi login mới |
+| 7 | Pending | Chủ dự án hỏi “Tôi thấy điều này có cần thiết không?”; chưa chọn absolute/idle timeout. 10h/30m vẫn là đề xuất |
+| 8 — dữ liệu khách hàng | Confirmed | Giữ toàn bộ dữ liệu khách hàng thuộc phạm vi MVP mà không tự xóa theo ngày tháng; không tự mở rộng loại dữ liệu thu thập |
+| 8b — bản backup | Pending clarification | Câu trả lời về hồ sơ không xác định thời hạn giữ từng bản backup. PITR30 ngày/bản tháng12 tháng vẫn Proposed, không tự đổi thành lưu mọi backup vĩnh viễn |
+
+Phiên đăng nhập khác buổi điều trị và tuổi dữ liệu. Hết hạn login yêu cầu xác thực lại, không tự dừng treatment_session hoặc xóa hồ sơ. Tham khảo [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) để giải thích idle/absolute expiry; đây không là nguồn quyết định cho mốc 10h/30m của dự án.
+
+Đã tạo [ADR-0003 bảo trì](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0003-planned-maintenance-window.md), [ADR-0004 nhiều phiên](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0004-concurrent-login-sessions.md), [ADR-0005 giữ lịch sử](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0005-preserve-patient-history-without-age-expiry.md), Accepted đúng phạm vi lựa chọn. Các con số tải/RPO/RTO là quality targets, ghi tại verification contracts; ADR-0001 PITR vẫn Proposed. HLD/DB/Backend, config và ADR index được đồng bộ; không đổi 26-table manifest hoặc DDL thực thi.
+
+G3 vẫn In Review, G4 vẫn On Hold; năm ADR transaction/capacity/reservations/SSE/PITR còn Proposed. Functional/PG/Excel/performance/security/recovery/maintenance tests vẫn Not Run, mọi task implementation giữ unchecked. Thời gian backup/restore và đáp ứng tải phải đo lại khi dữ liệu tăng, không suy mục tiêu RPO thành dữ liệu tự xóa sau 15 phút hoặc dataset mẫu thành số khách tối đa. Giữ local, không stage/commit/push/implement/deploy. Hỏi tiếp theo nhóm 5–10 câu như người dùng yêu cầu.
+
+### CHECK-ARCH-REVIEW-Q02-Q08-20261202
+
+Passed trong phạm vi authoring local ngày 02/12/2026: openspec validate --all --strict --json --no-interactive đạt 11/11; openspec schema validate intent-driven --json hợp lệ; openspec doctor --json healthy; node scripts/check-process.mjs --report Docs/process/evidence/architecture-review-q02-q08-2026-12-02.json đạt 9/9. [Report kiểm tra](evidence/architecture-review-q02-q08-2026-12-02.json) giữ command/môi trường/parent revision/input hashes và kết quả; các report checkpoint/business/câu 1 được bảo toàn.
+
+Self-review tách rõ mục tiêu được chọn khỏi runtime Passed, chính sách lưu dữ liệu khỏi backup retention, phiên đăng nhập khỏi buổi điều trị. Chỉ các lựa chọn 2A–6A và yêu cầu giữ dữ liệu đã được xác nhận; không gán đáp án cho câu 7 hoặc 8b. Không đổi 26-table manifest, không chạy ứng dụng hoặc đổi checkbox implementation.
+
+## ARCH-REVIEW-Q07-Q11-20261202
+
+Ngày ghi 02/12/2026, Asia/Bangkok. Nguồn: chủ dự án trả lời “7. A / 8. B / 9. A / 10. A / 11. A” cho bảng làm rõ 7/8b và các câu 9–11; “8. B” được đối chiếu với lựa chọn 8bB trong bảng ngay trước. Không suy timestamp chính xác của thông điệp.
+
+| Câu | Quyết định đã xác nhận | Giới hạn/phần còn mở |
+| --- | --- | --- |
+| 7A | Absolute10h/idle30m; phiên hết hạn yêu cầu đăng nhập lại | Không dừng buổi điều trị/xóa hồ sơ; thiết kế activity/heartbeat cần kiểm chứng |
+| 8bB | Giữ mọi bản backup đã tạo không tự hết hạn theo tuổi | Khác chính sách giữ hồ sơ; cần storage/key/catalog/compatibility; cơ chế PITR và nhà cung cấp chưa được duyệt toàn bộ |
+| 9A | Có người trực xử lý trong thời gian phòng khám vận hành thực tế | Không hứa human24/7; RTO30m tính từ bắt đầu khôi phục, chưa gộp thời gian chờ phản hồi |
+| 10A | Giám sát ngoài VPS, Email + Dashboard khi App truy cập được | Chưa có nhà cung cấp/người nhận/SMTP/probe cadence/escalation; không gửi email thật trong lượt thiết kế |
+| 11A | Owner/Admin cấp hoặc reset mật khẩu tạm, bắt người dùng đổi lại | Chưa chọn thời hạn sử dụng mật khẩu tạm; không bật self-service reset qua email |
+
+Các quyết định được ghi riêng tại [ADR-0006 retention backup](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0006-retain-all-created-backups.md), [ADR-0007 timeout](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0007-server-enforced-login-expiry.md), [ADR-0008 credential](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0008-admin-issued-temporary-credentials.md) và [ADR-0009 monitoring](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0009-independent-monitoring-and-email-alerts.md), Accepted theo lựa chọn đã trả lời. Các trạng thái Pending tại record lượt trước là lịch sử trước thông điệp này; không xóa lịch sử đó.
+
+Tác động thiết kế: cập nhật HLD/container ngoài VPS, DB blueprint trong 26 bảng hiện có, Auth/Frontend, verification contracts, OpenSpec SEC/OPS scenarios và tasks. Mật khẩu tạm/secret không vào audit/log/idempotency cache; phiên bắt đổi mật khẩu chưa đọc dữ liệu nghiệp vụ. Sau reset/đổi mật khẩu cần kiểm thu hồi phiên cũ; prototype activity/temporary-password TTL cần review/kiểm chứng trước apply. Việc bổ sung scenario/task là kế hoạch, không đổi checkbox sang Done.
+
+G3 vẫn In Review, G4 vẫn On Hold. Năm ADR transaction/capacity/reservations/SSE/PITR còn Proposed, không coi việc chọn backup forever là chấp thuận cơ chế PITR. Giữ local; không stage/commit/push, triển khai ứng dụng, gửi mail hoặc kết nối dịch vụ thật.
+
+### CHECK-ARCH-REVIEW-Q07-Q11-20261202
+
+Passed trong phạm vi authoring local ngày 02/12/2026. OpenSpec strict đạt 11/11; schema intent-driven valid; doctor healthy; node scripts/check-process.mjs --report Docs/process/evidence/architecture-review-q07-q11-2026-12-02.json đạt 9/9. [Report hiện hành](evidence/architecture-review-q07-q11-2026-12-02.json) giữ command/môi trường/parent revision/input hashes và actual result.
+
+[Lần đầu chưa đạt](evidence/architecture-review-q07-q11-2026-12-02-initial.json) được bảo toàn: strict trả exit1 do hai requirement SEC-01/OPS-02 dài hơn500 ký tự. Đã tách SEC-05 (mật khẩu tạm) và OPS-04 (retention) khỏi session/recovery, chuyển các ví dụ mới về nhóm tương ứng rồi retest đạt; không đổi kết quả lỗi đầu thành Passed.
+
+Inventory hiện hành: 56 requirements, 118 scenarios, 0/190 tasks implementation (OC-06:0/45); 26 bảng vật lý vẫn12+9+5. Bổ sung SEC-05, OPS-03, OPS-04 và 8 scenarios/10 task mới theo quyết định của chủ dự án; chỉ các bản kế hoạch được cập nhật, không có code đã chạy.
+
+Self-review kiểm ranh giới external monitor ngoài VPS/ba module trong App, session expiry tách hoạt động nền, phiên bắt đổi không truy cập bệnh nhân, không cache secret credential, backup archive khác WAL làm việc và key/metadata cần cho recovery. Thêm thuật ngữ UserSession vào glossary kỹ thuật, không tạo companion files. Năm ADR transaction/capacity/reservations/SSE/PITR còn Proposed; TTL mật khẩu tạm và vendor/recipient/cadence/escalation vẫn mở. Runtime/DDL/email delivery/Mermaid render vẫn Not Run.
+
+## ARCH-REVIEW-Q12-Q27-20261203
+
+Ngày ghi 03/12/2026, Asia/Bangkok. Chủ dự án là người quyết định. Nguồn: thông điệp “12A, 13A, 14B, 15A, 16A, 17A, 18A, 19A, 20A” kèm yêu cầu ngừng nhận trước cuối ca20 phút và dự báo khả năng nhận thêm; sau ví dụ hai lệnh cùng đọc tải2/3, chủ dự án chọn **14A**. Trả lời làm rõ: **21A, 22A, 23A, 24A, 25B, 26A, 27A**. Không suy timestamp chính xác của thông điệp; các Pending/Proposed tại record trước là lịch sử.
+
+| Câu | Quyết định đã chốt | Phạm vi và tác động |
+| --- | --- | --- |
+| 12A | Mật khẩu tạm có hạn24 giờ, bắt đổi lần đầu | Tính từ lúc cấp/reset bằng server time; cả phiên hạn chế cũng không vượt temp expiry; quá hạn phải cấp lại |
+| 13A | Ghi clinical/resource/audit/idempotency trong một ACID transaction qua opaque context và module-scoped public ports | Chấp thuận OC-01 ADR-0004, không mở global repositories hoặc lộ pg/HTTP vào core |
+| 14B → 14A | Sau minh họa, chốt khóa hàng employee và đọc/kiểm lại tải trong transaction | Chấp thuận OC-04 ADR-0003; hai lệnh tranh slot monitor cuối không cùng nhận vượt3/3 |
+| 15A | PLANNED hữu hạn tách ACTUAL giữ đến xác nhận | Chấp thuận OC-04 ADR-0004; ETA/đồng hồ không cấp quyền dùng nguồn lực thật |
+| 16A | Reporting đọc public readers/DTO trên snapshot read-only nhất quán | Bổ sung OC-01 ADR-0004, không SQL vào internals module khác |
+| 17A | CPU scheduling/simulation chạy qua worker giới hạn ngân sách/cancel | OC-04 ADR-0005; Application dùng port, worker API nằm Infrastructure; số worker/ngân sách cần đo |
+| 18A | SSE invalidation tối thiểu + durable revision + snapshot/refetch đã xác thực | Chấp thuận OC-05 ADR-0001, không giả event memory là durable replay |
+| 19A | Physical base + continuous encrypted off-host WAL/PITR và logical dump riêng | Chấp thuận OC-06 ADR-0001; vẫn cần drill, không ghi RPO/RTO đã đạt |
+| 20A | Sau restore phải đối chiếu giường/máy/nhân viên và phần lịch sử có thể thiếu trước nhận/phân bổ mới | OC-06 ADR-0010; trạng thái OPEN/READY trong backup không chứng minh thực tế hiện tại |
+| 21A | Chỉ xếp kế hoạch kịp điều trị, đệm và vệ sinh trong ca | Điều phối xử lý người còn chờ không kịp sang ca khác/hẹn lại; đã bắt đầu tiếp tục an toàn |
+| 22A | Tách đang chờ, có phương án kịp, chưa có phương án kịp, nhận mới thêm | Dữ liệu chưa đủ hiển thị riêng, không biến N/A thành0 hoặc giấu queue |
+| 23A | Điều phối chọn gói/cơ cấu gói và tỷ lệ cần khám đầu | Hiển thị giả định; không thay y lệnh bệnh nhân thật hoặc khẳng định tối ưu toàn cục khi chưa chứng minh |
+| 24A | Dự báo0 trước cutoff chỉ cảnh báo | Không tự đóng nhận sớm từ ước tính; kiểm điều kiện thực tế khi xếp |
+| 25B | Owner/Admin/Leader duyệt gia hạn nhận có lý do và thời hạn | Không tự kéo dài giờ kết thúc ca, không vượt PAUSED/recovery/clinical/resource guards |
+| 26A | Người có quyền mở thủ công từng ca | Đồng hồ chỉ ngừng nhận ở cutoff; không tự mở ca sau hoặc đổi duty |
+| 27A | RTO<=30m tính tới phục hồi, đối chiếu xong và có thể vận hành an toàn | Từ bắt đầu khôi phục, gồm thời gian đối chiếu; không dừng đồng hồ ở DB ping/app smoke |
+
+### DEC-PRODUCT-041 — Giờ nhận theo ca và gia hạn có kiểm soát
+
+Mặc định ngừng nhận20 phút trước hết ca: 11:10 khi ca sáng kết thúc11:30, 16:40 nếu ca cuối kết thúc17:00. Cấu hình có phiên bản; mở từng ca thủ công. Gia hạn theo25B chỉ thay hạn nhận, không đổi giờ kết thúc ca. Kế hoạch mới đủ điều trị/đệm/vệ sinh trong ca theo21A, việc đã bắt đầu không auto-stop. Quyết định này **thay phần không rào chắn giờ nhận của DEC-PRODUCT-031** và ví dụ cũ DSP-08-S1; không thay attendance thủ công hoặc an toàn ACTUAL holds. Baseline v1.2 và [SHIFT-CAPACITY-001](../requirements/shift-intake-and-capacity-forecast.md) là nguồn hiện hành.
+
+### DEC-PRODUCT-042 — Dự báo khả năng nhận thêm cuối ca
+
+Theo22A–24A, dự báo read-only theo profile gói/cơ cấu và tỷ lệ khám đầu, tới toàn bộ giờ kết thúc ca; tách queue có thể phục vụ khỏi khách nhận mới thêm. Bảo vệ công việc hiện có; expose giả định/độ mới/phần thiếu dữ liệu. Dự báo0 trước cutoff chỉ cảnh báo, không đóng quầy; sau cutoff không gia hạn thì nhận mới thêm0 vì gate. Không viết reservation, không thêm KPI thứ12 hoặc giả chứng minh tối ưu.
+
+Tác động: baseline v1.2, business guide v1.1, verification, HLD/LLDs, glossary và sáu change được đồng bộ. BIZ-REV-14/15 ghi nhận phần hành vi bổ sung theo nguồn trên; xác nhận BUSINESS-REVIEW-001 v1.0 ngày02/12 vẫn được bảo toàn riêng. Năm ADR từng Proposed nay Accepted theo câu13/14/15/18/19; ADR mới ghi nhận17A,041/042 và20A/27A. Các lựa chọn implementation như field JSON/snapshot, recovery epoch chống stale replay, API path và worker budget là blueprint để review, không gán thành câu trả lời riêng của chủ dự án.
+
+G3 toàn bộ vẫn In Review, G4 On Hold. Không thêm bảng ngoài manifest26, không có task implementation Done. Không stage/commit/push/apply/deploy, không chạy ứng dụng/DB/restore hoặc gửi email. Runtime AC/NFR, DDL, UI và recovery drill vẫn Not Run. Kết quả kiểm tra authoring sẽ ghi sau khi thực thi checker, không lấy các mục tiêu được chọn làm bằng chứng đã đạt.
+
+### CHECK-ARCH-REVIEW-Q12-Q27-20261203
+
+Kiểm tra authoring local ngày03/12/2026 đạt9/9: OpenSpec strict11/11; schema intent-driven valid; doctor healthy; integrity links/anchors/fences, ADR/index, manifest26 và stable requirement/scenario/task IDs đều Passed. Lệnh `node scripts/check-process.mjs --report Docs/process/evidence/architecture-review-q12-q27-and-shift-cutoff-2026-12-03.json` ghi [report của lượt này](evidence/architecture-review-q12-q27-and-shift-cutoff-2026-12-03.json), parent revision, môi trường và SHA-256 từng đầu vào. Report được làm mới sau cập nhật hồ sơ để gắn đúng working-tree inputs; report các lượt trước giữ nguyên.
+
+Inventory: **62 requirements,148 scenarios,0/217 tasks implementation** (OC-01:20, OC-02:35, OC-03:34, OC-04:43, OC-05:34, OC-06:51); tăng6 requirements/30 scenarios/27 tasks từ lượt trước. 26 bảng vẫn12+9+5; các fields ca/epoch/recovery nằm trong bảng hiện có. Năm ADR nền chuyển Accepted theo nguồn đã chọn, bốn ADR mới ghi nhận ca/worker/forecast/recovery review; không đánh implementation Done từ việc hoàn thiện artifact.
+
+Self-review riêng đã đối chiếu rule041 thay031 và ví dụ cũ DSP-08-S1, cutoff kiểm sau chờ khóa, gia hạn không đổi shiftEnd, thời gian forecast đầy đủ khác online horizon120m, queue trước additional demand, unknown/best-found không giả0/optimum. Recovery gate kiểm theo loại command để không chặn complete/closeout/cleanup an toàn; restored state/revision/session không tự cấp quyền vận hành, epoch/marker là blueprint được nêu rõ. `git diff --check` đạt; index rỗng, HEAD giữ ed206f1e0e8588e7ae4aea4c6accf75df4707a6f và chưa có src. Runtime/DB/worker/SSE/UI/Excel/restore/email vẫn Not Run; G3 In Review/G4 On Hold.
+
+## ARCH-REVIEW-Q28-Q33-20261216
+
+Ngày ghi 16/12/2026, Asia/Bangkok. Chủ dự án trả lời trực tiếp “28. Admin vận hành”, 29B, 30B, 31A, 32B và 33B. Phạm vi là vận hành OC-06 và tiêu chí kiểm chứng. Các lựa chọn này không thay quy tắc xếp lịch hoặc quyền chuyên môn.
+
+| Câu | Lựa chọn đã chốt | Dùng để làm gì |
+| --- | --- | --- |
+| 28 | Admin vận hành nhận email đầu tiên về sự cố, sao lưu và dung lượng | Xác định đầu mối xử lý. Người dự phòng nhận khi chuyển cấp theo câu 30 |
+| 29B | Kiểm tra dịch vụ mỗi 30 giây, cảnh báo khi lỗi liên tục đủ 3 phút | Tránh báo động khi kết nối gián đoạn ngắn. Kiểm tra thành công bắt đầu lại việc đếm thời gian lỗi |
+| 30B | Nếu chưa ai xác nhận nhận việc, nhắc sau 15 phút và báo người dự phòng sau 30 phút | Tách việc nhận xử lý khỏi việc khắc phục xong. Khi đã xác nhận thì dừng nhắc nhận việc |
+| 31A | Vẫn theo dõi trong bảo trì đã thông báo và có hạn. Chỉ tạm ngưng email cho gián đoạn dự kiến, hết hạn mà còn lỗi thì cảnh báo | Vẫn cảnh báo riêng khi sao lưu lỗi hoặc mất dữ liệu |
+| 32B | Chỉ Owner giữ khóa giải mã bản sao lưu ngoài VPS | Admin vận hành và người dự phòng không tự có quyền giữ khóa. Việc phục hồi phụ thuộc khả năng cung cấp khóa của Owner |
+| 33B | Diễn tập phục hồi hằng quý trên môi trường tách biệt và sau thay đổi lớn về cấu trúc cơ sở dữ liệu hoặc sao lưu | Kiểm khả năng giải mã, phục hồi và đối chiếu thực tế đến khi vận hành an toàn theo câu 27A |
+
+Quy ước thiết kế để kiểm thử câu 30 là tính cả hai mốc từ cảnh báo đầu tiên của cùng sự cố. Ví dụ, nếu phát cảnh báo lúc 09:03 thì nhắc lúc 09:18 và chuyển cấp lúc 09:33 nếu chưa có ai nhận xử lý. Các mốc này tách biệt với RTO 30 phút tính từ lúc bắt đầu khôi phục. Khi diễn tập, ghi riêng thời gian chờ Owner cung cấp khóa và tính phần chờ sau khi bắt đầu khôi phục vào RTO.
+
+**Câu 34 chưa có lựa chọn.** Quy mô kiểm thử 20 thiết bị đã chốt ở câu 3. Ngưỡng p95 cho mở/tìm dữ liệu, gợi ý và dự báo cuối ca vẫn là đề xuất. Nhà cung cấp giám sát, địa chỉ email và danh tính người dự phòng chưa được chỉ định.
+
+Đối chiếu [hợp đồng kiểm chứng](../requirements/verification-contracts.md#52-cảnh-báo-và-diễn-tập-phục-hồi) và [đặc tả OC-06](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md). Chỉ cập nhật tài liệu. G3 In Review, G4 On Hold. Gửi email, cấu hình dịch vụ, diễn tập khôi phục và đo tốc độ vẫn Not Run.
+
+Phạm vi review sau khi chủ dự án hỏi về mức độ cần thiết của các chi tiết này được làm rõ trong [thiết kế OC-06](../../openspec/changes/harden-security-rbac-reporting-and-ops/design.md). Các lựa chọn 28–33 là đầu vào cấu hình vận hành và diễn tập. Câu 34 có thể để đến lúc kiểm thử hiệu năng. Không dùng các câu hỏi này làm điều kiện khởi động OC-01 và không suy ra yêu cầu xây hệ thống quản lý sự cố riêng.
+
+### CHECK-ARCH-REVIEW-Q28-Q33-20261216
+
+[Báo cáo kiểm tra tài liệu](evidence/architecture-review-q28-q33-2026-12-16.json) ghi 9/9 kiểm tra đạt, gồm OpenSpec strict 11/11, schema intent-driven và doctor. Sáu gói có 63 yêu cầu, 156 tình huống và 0/219 tác vụ triển khai hoàn thành. Lần gọi ban đầu không khởi chạy được bộ kiểm tra vì môi trường giới hạn không đọc được OpenSpec trong thư mục npm của người dùng. Chạy lại với quyền truy cập công cụ đã cài cho kết quả trên. Các kiểm tra này chỉ đánh giá tài liệu và cấu trúc đặc tả.
+
+## BUSINESS-REVIEW-Q35-Q42-20261216
+
+Ngày 16/12/2026, chủ dự án yêu cầu đồng bộ tài liệu và đặc tả theo 35A, 36B, 37C, 38C, 39A, 40A, 41A, 42A. Riêng 40A xác nhận việc dọn đã nằm trong khoảng 1–2 phút. Các quyết định sau có hiệu lực cho MVP. Giữ nguyên bản ghi cũ để truy vết.
+
+| Quyết định | Nội dung đã chọn | Phần cập nhật và yêu cầu liên quan |
+|---|---|---|
+| DEC-PRODUCT-043 · 35A | Giữ định mức ban đầu 5/20/2 phút cho Điện châm, 15 cho Cứu, 20 cho Xoa bóp. Hiệu chỉnh theo phiên bản sau quan sát. | Làm rõ 024, CAT-04 |
+| DEC-PRODUCT-044 · 36B | Phụ trách chuyên môn đặt trần giám sát riêng cho từng nhân viên. | Thay trần chung mặc định 3 ở 025, CAT-03/05, DSP-09 |
+| DEC-PRODUCT-045 · 37C | Ưu tiên người chờ lâu nhất có thể phục vụ. Chỉ vượt vì chưa đủ điều kiện hoặc ngoại lệ được xác nhận có lý do. | Thay thứ tự tối ưu số lượt trước ở D-OBJ-01, DSP-13, SIM-05. Giữ quy tắc chọn nhân viên 037. |
+| DEC-PRODUCT-046 · 38C | Nhắc Leader khi bị vượt ít nhất 2 lượt hoặc chờ từ 30 phút, tùy mốc đến trước. | DSP-14, EXE-01 |
+| DEC-PRODUCT-047 · 39A | Leader xác nhận tạm vắng trước khi dùng giường, nhả tài nguyên, giữ cùng lượt và mốc chờ để xét lại khi trở về. | Bổ sung 032, INT-09, RPT-01 |
+| DEC-PRODUCT-048 · 40A | Nhân viên vừa làm dọn trong đệm 1 phút giữa hai thủ thuật hoặc tối thiểu 2 phút giữa bệnh nhân. Không cộng hai lần. | Làm rõ 027 và dự báo 042, DSP-04/11/12, EXE-03, SIM-03 |
+| DEC-PRODUCT-049 · 41A | Mặc định FIXED, chỉ đảo trong giới hạn chỉ định cho phép. Điều kiện Scenario B giữ riêng. | Giới hạn quyền chọn thứ tự ở 030, INT-03, DSP-03 |
+| DEC-PRODUCT-050 · 42A | Sự cố thiếu máy thay, giường không dùng được hoặc mất người giám sát phải báo Leader và phụ trách chuyên môn. Chỉ chuyển giường do sự cố khi đã có xác nhận chuyên môn và bàn giao hợp lệ. | Bổ sung ngoại lệ giữ cùng giường, EXE-04/07, SEC-02, RPT-02 |
+
+**Quy ước thiết kế cần đối chiếu khi review** gồm mốc vào hàng chờ giường, phân thứ tự trùng giờ bằng visitId, tính một lần trên mỗi cặp lượt khi chốt, loại thời gian vắng khỏi cơ hội phân công nhưng bảo toàn thời gian chờ gốc, dùng người hoàn tất bước trực tiếp cuối làm người dọn. Trần chưa duyệt chặn giao giám sát mới. Phân quyền chi tiết, trạng thái, API và cấu trúc lưu trữ vẫn là thiết kế đang review.
+
+[Danh mục 78 quy tắc](../requirements/business-rules.md) giữ mã gốc 001–076 và thêm 077–078. [Hướng dẫn nghiệp vụ](../requirements/business-review-guide.md), [baseline v1.3](../requirements/mvp-scope-baseline-v1.md), [dự báo](../requirements/shift-intake-and-capacity-forecast.md), [nghiệm thu](../requirements/verification-contracts.md) và OC-02..06 cùng áp dụng. OC-01 giữ phạm vi nền. Sáu gói có 67 yêu cầu, 182 tình huống và 0/219 tác vụ triển khai hoàn thành.
+
+Giữ nguyên báo cáo kiểm toán và CSV ngày 16/12 như ảnh chụp trước thay đổi. Chưa có đo đạc AS-IS, mức giám sát thực được duyệt hoặc kết quả chạy ứng dụng. Không tự đóng phát hiện kiểm toán, tăng điểm sẵn sàng, trả lời thay câu 34 hay phê duyệt G3/G4.
+
+### CHECK-BUSINESS-REVIEW-Q35-Q42-20261216
+
+[Kết quả kiểm tra tài liệu và OpenSpec](evidence/business-review-q35-q42-2026-12-16.json) ghi 9/9 mục đạt, gồm kiểm tra liên kết, 26 bảng, truy vết yêu cầu, schema intent-driven, OpenSpec strict 11/11 và doctor. Báo cáo lưu SHA-256 của 90 đầu vào. Đối chiếu với danh mục 199 tệp trước cập nhật cho thấy 35 tệp thay đổi trong phạm vi tài liệu, hướng dẫn và đặc tả. Danh mục quy tắc hiện hành và báo cáo kiểm tra là hai tệp bổ sung. Không có kết quả kiểm thử ứng dụng.
+
+## LOCAL-WINDOWS-20261216
+
+Ngày 16/12/2026, chủ dự án chỉ định `E:\Smart Weighbridge & Business Management System` và chọn mô hình cài, sử dụng duy nhất trên một máy Windows. Đã đối chiếu tài liệu, cấu hình đóng gói, trình cài, mã khởi động, lưu trữ, kiểm tra bản sao và kiểm tra bộ cài trong `apps/scale-agent`. Kiến trúc năm tầng tiếp tục theo `E:\travel-agent`. [Bản đồ áp dụng](../architecture/05-windows-standalone.md) tách quyết định của khách với phương án kỹ thuật.
+
+| Phạm vi | Quyết định |
+|---|---|
+| Nơi chạy | [OC-06 ADR-0012](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0012-windows-standalone.md) thay ADR-0002 và phần VPS của câu 1. Electron mở React, Node.js và Express nội bộ, PostgreSQL 18 cục bộ. Không dùng SQLite, máy chủ LAN hoặc đồng bộ dữ liệu hoạt động với VPS. |
+| Giao diện | Thay kênh cá nhân của DEC-PRODUCT-035. Chỉ dùng màn hình trung tâm. Không có /my-tasks, API cá nhân hoặc vai trò đăng nhập KTV trên bản Windows. Giữ phân công, tải, kỹ năng và báo cáo theo người thực hiện. EXE-05 và BR-061 được sửa tại chỗ để kiểm điều kiện này. Mốc 20 thiết bị trước đây chỉ còn dùng làm tải thử tổng hợp. |
+| Sao lưu | [OC-06 ADR-0013](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0013-local-backups-s3-and-alerts.md) bổ sung bản tại máy lúc 00:00 mỗi ngày, tối thiểu hai phiên bản, tự gửi qua API đến một đích S3. Giữ WAL liên tục, không tự xóa bản cũ, Owner giữ khóa và đối chiếu sau phục hồi. |
+| Cảnh báo | Tại máy là chính, chỉ gửi email khi bật và có mạng, thay quy định kênh bắt buộc tại ADR-0009. Giữ thời gian nhắc và chuyển cấp, không cam kết thông báo ngay khi máy tắt. |
+
+Giả định thiết kế gồm bản cài x64, PostgreSQL như dịch vụ Windows riêng, tác vụ nền không cần Electron, múi giờ Việt Nam, chạy bù khi bỏ lỡ, xác minh bản mã S3 và báo mốc phục hồi theo từng nơi. Giữ các bản logic trong ngày của thiết kế trước với vai trò bổ sung. Chưa có thông số máy, tài khoản dịch vụ, bucket hoặc cấu hình email thật. Không sao chép dữ liệu, khóa hay nghiệp vụ trạm cân.
+
+Sáu change hiện hành có 70 yêu cầu, 197 tình huống và 0/228 tác vụ triển khai hoàn thành. Chưa có ứng dụng, bộ cài, dịch vụ Windows, tác vụ sao lưu hay hoạt động gửi dữ liệu. Thiết kế kỹ thuật tổng thể vẫn chờ review G3/G4.
+
+### CHECK-LOCAL-WINDOWS-20261216
+
+Kết quả cuối nằm tại `Docs/process/evidence/windows-standalone-2026-12-16-final.json`, gồm kiểm tra schema, OpenSpec strict, doctor, nội dung ADR, liên kết và cấu trúc tài liệu. Đã sửa liên kết tới tiêu đề Mobile cũ trong ADR-0002. [Lần xuất đầu](evidence/windows-standalone-2026-12-16.json) báo thiếu chính tệp kết quả vì kiểm tra liên kết diễn ra trước khi tệp được tạo. Báo cáo cuối dùng đường dẫn văn bản để không phụ thuộc tệp chưa sinh. Các kiểm tra này không chứng minh đã tạo bộ cài hoặc đã phục hồi thành công.
+
+### WINDOWS-SERVICE-TASK-SCHEDULER-20261216
+
+Ngày 16/12/2026, chủ dự án chốt hai lựa chọn triển khai trong [thiết kế Windows một máy](../architecture/05-windows-standalone.md). Hai lựa chọn này thay phần giả định tương ứng của LOCAL-WINDOWS-20261216.
+
+| Thành phần | Quyết định | Kiểm chứng dự kiến |
+|---|---|---|
+| [ADR-0012](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0012-windows-standalone.md) | PostgreSQL 18 chạy dưới dạng Windows Service riêng của ClinicFlow | OPS-07-S4 kiểm tra khởi động lại máy, thoát Electron và cách ly cụm PostgreSQL có sẵn |
+| [ADR-0013](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0013-local-backups-s3-and-alerts.md) | Windows Task Scheduler gọi công cụ sao lưu theo lịch 00:00 giờ Việt Nam | OPS-09-S1/S3/S6 kiểm tra không có người đăng nhập, lịch bị lỡ và dịch vụ dữ liệu khởi động chậm |
+
+Giữ phạm vi sao lưu trên ổ đĩa và S3, chính sách giữ lịch sử và đối chiếu phục hồi đã chốt. Báo cáo kiểm tra tài liệu tại `Docs/process/evidence/windows-service-task-scheduler-2026-12-16.json`. Chưa cài dịch vụ, đăng ký tác vụ hoặc chạy kiểm thử ứng dụng. Trạng thái G3/G4 giữ nguyên.
+
+## ARCH-REVIEW-Q34C-Q43-Q54-20261216
+
+Ngày 16/12/2026 · Chủ dự án xác nhận 34C, 43A–49A, 50A, 51B, 53A, 54B. Câu 52 yêu cầu giữ linh hoạt, không chọn sẵn A hoặc B. Phạm vi là tài liệu và đặc tả.
+
+| Câu | Quyết định | Kiểm chứng dự kiến |
+|---|---|---|
+| 34C | Chốt ngưỡng sau khi đo trên máy khách, tách tìm bệnh nhân, gợi ý và dự báo. | [NFR-05/16](../requirements/verification-contracts.md#54-đo-hiệu-năng-trên-máy-đích) |
+| 43A | Một máy Windows 11 x64, bộ cài ngoại tuyến. | OPS-07-S5 |
+| 44A | Dùng chung tài khoản Windows, từng người dùng tài khoản ClinicFlow riêng. | SEC-01-S5 |
+| 45A | X thu nhỏ khi đang điều trị, giữ nhắc việc. Thoát hẳn có xác nhận. | EXE-08 |
+| 46A | Owner trực tiếp đặt mật khẩu lần đầu khi bàn giao bản mới. | SEC-06-S1/S2 |
+| 47A | Phòng khám sở hữu và trả phí cho kho S3. | OPS-09-S7 |
+| 48A | Kỹ thuật dùng công cụ phục hồi riêng, Owner trực tiếp mở khóa. | OPS-05-S5 |
+| 49A | Kỹ thuật cập nhật thủ công ngoài giờ. | OPS-08-S4 |
+| 50A | Sau bàn giao, đăng nhập Windows tự mở đến màn hình đăng nhập ClinicFlow. | OPS-07-S6 |
+| 51B | Bấm X giữ phiên cho đến đăng xuất hoặc hết hạn sau 30 phút không hoạt động hay 10 giờ tuyệt đối. | EXE-08-S1/S2 |
+| 52 | Yêu cầu thao tác linh hoạt, tránh buộc người trực đăng nhập lại chỉ để giữ chế độ điều phối. | DSP-05-S3..S5 |
+| 53A | Admin không cấp lại mật khẩu Owner. Owner dùng mã cá nhân một lần, tách khỏi khóa sao lưu. | SEC-06-S3..S5 |
+| 54B | Hỗ trợ nhập hàng loạt lịch sử liệu trình dở, xem trước lỗi và đối chiếu. | INT-10, OPS-01 |
+
+**Diễn giải thiết kế để review**. Với 52, dùng hai chế độ hiện có. Nếu ứng dụng còn chạy, Auto đã bật tiếp tục gán hợp lệ trong ca dưới danh tính SYSTEM kể cả khi khóa, hết phiên hoặc đăng xuất. Gợi ý chờ người có quyền duyệt. Không tự bắt đầu hay xác nhận điều trị. Đề xuất CSV ban đầu cho 54B được thay bằng Excel theo [55A](#arch-review-q55-q59-20261216). Không thêm vai trò kỹ thuật lâm sàng, module hay bảng thứ 27.
+
+Xem [vận hành Windows](../architecture/05-windows-standalone.md), [luồng chuyển lịch sử](../requirements/business-review-guide.md#nhập-lịch-sử-khi-chuyển-sang-clinicflow) và [nghiệm thu](../requirements/verification-contracts.md#53-nghiệm-thu-bộ-cài-windows-một-máy). Bổ sung ADR-0012/0013 và thu hẹp cấp lại mật khẩu tạm về tài khoản không có vai trò Owner. Giữ các quyết định khác và lịch sử trước đây. G3/G4 chưa mở. Chưa cài, nhập dữ liệu, thử phục hồi hay đo hiệu năng thực tế.
+
+## ARCH-REVIEW-Q55-Q59-20261216
+
+Ngày 16/12/2026 · Chủ dự án chốt 55A, 56A, 57A, 58A, 59A và bổ sung trực tiếp về trường hợp không có dữ liệu cũ. Phạm vi là thiết kế và đặc tả INT-10, SEC-02, RPT-02 và OPS-01.
+
+**Nhập lịch sử là tùy chọn.** Không có dữ liệu cũ thì bắt đầu mới ngay. Có thể bổ sung sau. Nếu có dữ liệu, chỉ kiểm phần được cung cấp và đối chiếu với lịch sử đã lưu. Không yêu cầu một tệp rỗng, không tự đánh dấu thiếu lịch sử khi người dùng bỏ qua. Không xóa dữ liệu có sẵn, không bỏ qua đối chiếu bắt buộc sau sự cố.
+
+| Câu | Quyết định | Tình huống nghiệm thu |
+|---|---|---|
+| 55A | Nhập trực tiếp Excel .xlsx. CSV hồ sơ cơ bản và báo cáo ngày có luồng riêng. | INT-10-S10 |
+| 56A | Nguồn cũ có từng buổi, thời gian, thủ thuật, nhân viên và mã bệnh. Đối chiếu theo mã và lần thực hiện. | INT-10-S1..S5, RPT-02-S4 |
+| 57A | Lễ tân được chuẩn bị và xem lỗi. Chỉ Owner, Admin hoặc Leader xác nhận ghi. Chuyên môn cần quyền riêng. | SEC-02-S4 |
+| 58A | Cho nhập 95 người đã khớp, giữ danh sách 5 người lỗi để sửa sau. Không ghi dở một người. | INT-10-S7 |
+| 59A | Nhận toàn bộ lịch sử đối chiếu được của mọi bệnh nhân, kể cả liệu trình đã kết thúc. | INT-10-S8 |
+| Bổ sung | Bỏ qua, hủy hoặc để trống không khóa vận hành. | INT-10-S6/S9 |
+
+[Luồng nghiệp vụ](../requirements/business-review-guide.md#nhập-lịch-sử-khi-chuyển-sang-clinicflow) · [Mẫu Excel v1 để review](../requirements/templates/ClinicFlow-History-v1.xlsx) · [Hợp đồng đọc tệp](../architecture/03-backend-lld.md#chuyển-lịch-sử-excel-tùy-chọn-54b-và-55a59a)
+
+Mẫu v1 đề xuất 16 cột, trang nhập trống và ví dụ mã giả riêng. Đã kiểm tra bố cục, tiêu đề, vùng nhập trống, ba danh sách chọn và mở lại tệp bằng công cụ tạo bảng tính. SHA-256 `24aaa5ff70da453471528a8f3a9b00590ec0e5604cc271cd2e941a3ccd5d4169`. Chưa thử nhập vào ứng dụng hoặc với dữ liệu thật. Bằng chứng kiểm tra tài liệu cho các câu 34C và 43–59 tại `Docs/process/evidence/windows-review-q34c-q43-q59-2026-12-16.json`. Chưa mở G3/G4.
+
+## ARCH-REVIEW-Q52-CONFIRMED-20261216
+
+Ngày 16/12/2026 · **Confirmed by user**. Chủ dự án trả lời “Oke chốt câu 52 như vậy nhé.” Quyết định này thay trạng thái đề xuất của câu 52 tại [lượt trước](#arch-review-q34c-q43-q54-20261216).
+
+- Giữ hai chế độ, mặc định Gợi ý. Thu nhỏ, khóa, đăng xuất hoặc hết phiên không đổi chế độ. Auto đã bật được chốt gán dưới SYSTEM khi tiến trình còn chạy trong ca đã mở, đủ điều kiện thực tế và kịp cả vệ sinh. Không mượn quyền người đã rời phiên. Không tự bắt đầu, xác nhận hoặc nhả giường.
+- Gợi ý chờ người có quyền duyệt. Chuyển chế độ trong lúc đang tính phải kiểm lại trước ghi. Thoát hẳn dừng nhận tác vụ mới. Đăng nhập lại đọc trạng thái hiện hành.
+- Truy vết qua BR-044, [DSP-05-S1..S7](../../openspec/changes/introduce-configurable-automatic-dispatch/specs/configurable-automatic-dispatch/spec.md#requirement-dsp-05-auto-recommend-và-manual-override), OC-04 task 3.8, EXE-08 và SEC-01/04. Kiểm thử ứng dụng chưa chạy.
+
+## PRECODE-REVIEW-20261216
+
+Ngày 16/12/2026 · Chủ dự án yêu cầu rà lại kiến trúc, toàn bộ OpenSpec và áp dụng kỷ luật, UI/UX, skills của Smart Weighbridge trước khi code. Đối chiếu trên working tree của main tại HEAD `ed206f1`, gồm cả tài liệu sửa và tệp chưa theo dõi. Không đổi dự án tham chiếu.
+
+- [Kết luận và phát hiện](../architecture/06-precode-review.md) · [Chuẩn review UI tại quầy](../architecture/07-desktop-ui-review.md) · [Hướng dẫn agent](../../AGENTS.md).
+- Mang bốn skill còn thiếu vào kho, giữ 16 skill hiện có. Bổ sung [ARC-06..08](../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-06-phân-tích-và-kiểm-chứng-theo-phạm-vi) cho quy trình và ranh giới hiện hành. Không sao chép nghiệp vụ trạm cân. Giữ sáu gói sản phẩm và 26 bảng. Không archive.
+- [Truy vết từng yêu cầu và dấu kiểm tra nguồn](evidence/precode-trace-2026-12-16.json). Báo cáo kiểm tra quy trình tại `Docs/process/evidence/precode-review-2026-12-16.json`. Bằng chứng phiên bản trước giữ nguyên.
+- Kết quả là review tài liệu. G3 còn review, G4 chưa phê duyệt. Không coi đề xuất xử lý phát hiện là quyết định sản phẩm, không triển khai, không chạy ứng dụng, không chuyển dữ liệu và không tự commit.
+
+## UI-STITCH-20261216
+
+Ngày 16/12/2026 · Chủ dự án yêu cầu tự thiết kế từng màn hình và chức năng trong Google Stitch trước khi làm UI. Sau khi xem mẫu thẻ xanh dương, chủ dự án loại mẫu đó và chọn B cho bảng điều phối.
+
+- [Quy trình và phạm vi bàn giao](../design/stitch/README.md) · [ARC-09-S1/S2](../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-09-chủ-dự-án-thiết-kế-từng-giao-diện-trên-google-stitch) · [Kiểm tra UX](../architecture/07-desktop-ui-review.md).
+- Gửi trước prompt, phong cách và mẫu minh họa bằng dữ liệu giả. Chủ dự án tạo và gửi bản Stitch. Rà UX rồi tối ưu trong phạm vi được giao. Áp dụng cả chức năng bổ sung trên màn hình cũ.
+- [Mẫu 01](../design/stitch/01-board.md) dùng trắng ấm, xanh ngọc đậm, khoảng thở rộng và sơ đồ giường trực quan. Vị trí cố định và hàng chờ bên phải là đề xuất bố cục. Chưa nhận bản Stitch, chưa phê duyệt UI hay code. Không thay đổi quyền vận hành, nghiệp vụ hoặc phạm vi bản Windows.
+
+## VERIFY-BEFORE-ACTION-20261216
+
+Ngày 16/12/2026 · Chủ dự án yêu cầu kiểm chứng từng câu hỏi, đưa ra giải pháp hoặc phản biện có căn cứ và xác nhận chưa đến giai đoạn UI/UX. Áp dụng [quy tắc ra quyết định](../../AGENTS.md#cách-ra-quyết-định) cho toàn dự án theo [ARC-06](../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-06-phân-tích-và-kiểm-chứng-theo-phạm-vi).
+
+- Đính chính thời điểm của [UI-STITCH-20261216](#ui-stitch-20261216). Hướng B là sở thích để tham khảo về sau. Không có yêu cầu thiết kế đang chờ chủ dự án. Giữ quy trình Stitch khi đến đúng đầu việc.
+- Đối chiếu [checkpoint](#doc-checkpoint-20261202), [G3/G4](handbook.md#quality-gates-g1g7) và [review trước triển khai](../architecture/06-precode-review.md). Commit local `ed206f1` hoàn thành mốc bước 1–2. Bản kế hoạch hiện hành của OC-01 còn thay đổi ngoài commit. G3 tiếp tục review, G4 vẫn On Hold. Không duyệt thay chủ dự án hay mở quyền triển khai.
+
+## ARCH-REVIEW-Q60-Q66-20261216
+
+Ngày 16/12/2026 · Chủ dự án trả lời “60A, 61A, 62A, 63A, 64A, 65A, 66B” và yêu cầu đồng bộ tài liệu rồi tiếp tục review. Các lựa chọn dưới đây đã chốt cho thiết kế. Bổ sung [baseline v1.6](../requirements/mvp-scope-baseline-v1.md), [trạng thái khởi động](../architecture/05-windows-standalone.md#khởi-động-và-nhận-diện-dữ-liệu) và [tiêu chí kiểm chứng](../requirements/verification-contracts.md).
+
+| Quyết định | Thay đổi so với kế hoạch trước | Nguồn nghiệm thu |
+|---|---|---|
+| 60A | Tách GET /api/v1/system/startup khỏi health. Chỉ trả trạng thái tối thiểu cho phiên mở đã xác minh. | [OC-01 ADR-0005](../../openspec/changes/establish-clinicflow-local-foundation/adr/0005-startup-status.md), FND-09/12 |
+| 61A | Thay khoảng chờ chưa xác định bằng tối đa 30 giây tự thử PostgreSQL, mỗi lần trong 3 giây, sau đó thử thủ công. | FND-12-S1/S2, OPS-07-S7 |
+| 62A | Cấp quyền một lần cho phiên bàn giao bộ mới. Owner tự đặt mật khẩu, không cần thêm mã kích hoạt riêng. | [OC-06 ADR-0008](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0008-admin-issued-temporary-credentials.md), SEC-06-S1..S7 |
+| 63A | Đối chiếu định danh bộ dữ liệu trong cấu hình máy và 010 cùng định danh cụm và phiên bản. Giữ 26 bảng. | [OC-02 ADR-0002](../../openspec/changes/define-core-clinical-resources-and-catalog/adr/0002-dataset-identity.md), CAT-08, OPS-07/09 |
+| 64A | Thực hiện cả PgUnitOfWork trong OC-01. Giữ triển khai ReadSnapshotRunner ở OC-04. | [OC-01 ADR-0004](../../openspec/changes/establish-clinicflow-local-foundation/adr/0004-module-scoped-transaction-ports.md), FND-06/11 |
+| 65A | OC-01 kiểm chứng Electron tối thiểu trước bản cài đầy đủ của OC-06. | [OC-06 ADR-0012](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0012-windows-standalone.md), FND-13, OPS-07 |
+| 66B | Sau dừng bất thường, bảo toàn dữ liệu và chế độ, chờ người trực xác nhận trước khi Auto tiếp tục. Giữ [câu 52](#arch-review-q52-confirmed-20261216) khi tiến trình còn chạy và OPS-05 khi thực sự phục hồi. | [OC-04 ADR-0007](../../openspec/changes/introduce-configurable-automatic-dispatch/adr/0007-resume-auto-after-interruption.md), BR-044/055, DSP-05-S8..S11, EXE-08-S4, OPS-07-S9 |
+
+[Review tiếp theo](../architecture/08-review-oc01-oc02.md) tách đề xuất chưa duyệt khỏi bảy quyết định. Câu hỏi về ORM chưa thay đổi nền pg và migration SQL hiện hành. R01 có hướng xử lý, chưa có bằng chứng thực thi. G3 vẫn In Review, G4 On Hold. Không cấp quyền triển khai, commit, push hoặc thiết kế UI. Kết quả kiểm tra tài liệu riêng của lượt này lưu tại `Docs/process/evidence/architecture-review-q60-q66-2026-12-16.json`.
+
+## ARCH-REVIEW-Q67-Q74-20261216
+
+**16/12/2026 · Chủ dự án chốt 67A, 68A, 69A, 70A, 71A, 72A, 73A, 74A.** Cập nhật [baseline v1.7](../requirements/mvp-scope-baseline-v1.md), [hướng dẫn nghiệp vụ](../requirements/business-review-guide.md), [kiến trúc](../architecture/01-system-hld.md), [DDL](../architecture/02-database-lld.md), [truy cập dữ liệu và quyền](../architecture/03-backend-lld.md) cùng OC-01..06. [Đối chiếu phương án](../architecture/08-review-oc01-oc02.md).
+
+| Câu | Kết quả ở cấp thiết kế | Truy vết |
+|---|---|---|
+| 67A | Owner, Admin và Leader dùng dispatch:mode để xác nhận tiếp tục Auto sau dừng bất thường. Giữ nguyên 52, 66B và OPS-05. | [OC-04 ADR-0007](../../openspec/changes/introduce-configurable-automatic-dispatch/adr/0007-resume-auto-after-interruption.md), DSP-05, EXE-08, SEC-02 |
+| 68A | Giữ các kỳ kỹ năng không chồng nhau theo nhân viên và thủ thuật. | [OC-02 ADR-0003](../../openspec/changes/define-core-clinical-resources-and-catalog/adr/0003-qualification-periods.md), CAT-03, DSP-01 |
+| 69A | Tách trực tiếp, thiết lập, giám sát và kết thúc. Kiểm trần riêng, kiểm đủ kỳ cho từng bước. | CAT-03, DSP-01, SIM-01/02 |
+| 70A | Giữ phiên bản gói và mã bệnh, bản đang dùng tồn tại khi soạn nháp. | [OC-02 ADR-0004](../../openspec/changes/define-core-clinical-resources-and-catalog/adr/0004-versioned-catalog.md), CAT-04/07, INT-03/06, RPT-02 |
+| 71A | Khi ngừng thủ thuật, giữ phần liên quan chưa làm để chuyên môn rà lại. Không tự thay hoặc ngắt việc thật. | CAT-04, INT-11, DSP-02, EXE-04 |
+| 72A | Duyệt lại phần thay đổi và phụ thuộc, cả chỉ định khi không xác định được phạm vi. | [OC-03 ADR-0001](../../openspec/changes/implement-course-intake-and-initial-exam/adr/0001-scoped-order-review.md), INT-11 |
+| 73A | Giữ node-postgres, SQL tham số hóa, migration SQL và PgUnitOfWork, không dùng ORM. | [OC-01 ADR-0006](../../openspec/changes/establish-clinicflow-local-foundation/adr/0006-pg-explicit-sql.md), FND-06/11 |
+| 74A | Application kiểm cặp thủ thuật và phiên bản qua catalog. Thêm FK ghép trên bước ở 040. | R06, INT-03/10, DSP-06 |
+
+Thiết kế cụ thể dùng code ổn định, id từng bản và row_version để kiểm sửa đồng thời. Lưu phạm vi duyệt theo mục trong chỉ định. Giữ 26 bảng. [Kiểm chứng](../requirements/verification-contracts.md) sẽ cần PostgreSQL 18 thật khi được phép. [Review OC-03](../architecture/09-review-oc03.md) ghi riêng các đề xuất 75–82 chưa phê duyệt. G3 In Review, G4 On Hold. Không thay đổi quyền code, UI, Git hay triển khai. Kiểm tra tài liệu tại `Docs/process/evidence/architecture-review-q67-q74-2026-12-16.json`. Migration và kiểm thử ứng dụng vẫn Not Run.
+
+## ARCH-REVIEW-Q75-Q82-20261216
+
+**16/12/2026 · Chủ dự án chốt 75A, 76A, 77A, 78A, 79A, 80A, 81A và 82A** theo [bảng phương án OC-03](../architecture/09-review-oc03.md). Phạm vi là [baseline v1.8](../requirements/mvp-scope-baseline-v1.md), [luồng nghiệp vụ](../requirements/business-review-guide.md), [quy tắc](../requirements/business-rules.md), [dự báo](../requirements/shift-intake-and-capacity-forecast.md), [kiến trúc](../architecture/01-system-hld.md) và các gói liên quan OC-02..06. Giữ nền tảng OC-01.
+
+| Quyết định | Điểm thay đổi và phạm vi giữ nguyên | Đối chiếu |
+|---|---|---|
+| 75A | Thay nhánh chuyển lượt chưa rõ bằng đóng lượt hoãn có lý do rồi nhận lượt liên kết khi khách thực sự quay lại. Không cộng buổi. Tạm vắng trong ca giữ vị trí. | [ADR-0002](../../openspec/changes/implement-course-intake-and-initial-exam/adr/0002-visit-and-course-lifecycle.md), INT-12-S1..S4, DSP-11/12, RPT-01 |
+| 76A | Ghi tiếp xúc sớm hoặc cùng lúc bắt đầu. Chưa rõ thì xác minh, đã dùng phải dọn. | INT-09-S2/S4, DSP-07, EXE-02/03 |
+| 77A | Bổ sung giới hạn một liệu trình mở bên cạnh một lượt hoạt động. Không tự đóng liệu trình cũ. | INT-02-S3/S4, INT-10, BR-003 |
+| 78A | Quầy tiếp nhận y lệnh ngoài chưa xác minh, chờ chuyên môn, không giữ tài nguyên. Nếu thiếu căn cứ thì khám đầu. | INT-03-S6/S7, DSP-02, SEC-02 |
+| 79A | Tách kết thúc khám khỏi đủ dữ kiện xếp giường. Trả bàn và người sau đệm, cho phép bổ sung vào kết quả cũ. | INT-03-S8..S10, BR-005 |
+| 80A | Kiểm cả chỉ định khi duyệt và sửa, không cắt bớt mục nếu tổng số lần vượt 21. Giữ quy tắc quay lại sau đổi và đủ 168 giờ. | INT-05-S5, DSP-02, EXE-04 |
+| 81A | Xác nhận riêng từng lượt sau ngưỡng 42 khi chuỗi vẫn tiếp tục. Không tự đổi mã. | INT-06-S5, BR-036 |
+| 82A | Đối chiếu ngay trong nhóm nhập. Phân biệt nguồn, người xác minh và người duyệt ghi. Không mở lại danh mục, nhập vẫn tùy chọn. | [ADR-0003](../../openspec/changes/implement-course-intake-and-initial-exam/adr/0003-history-evidence.md), CAT-07, INT-10-S12..S14, OPS-01 |
+
+[Thiết kế dữ liệu](../architecture/02-database-lld.md) giữ 26 bảng. Hai trạng thái chờ, khóa ngoại ghép lượt và liệu trình, đường dẫn lệnh và tên quyền trong [Backend LLD](../architecture/03-backend-lld.md) là cách cụ thể hóa của thiết kế. Kiểm theo [hợp đồng nghiệm thu](../requirements/verification-contracts.md). Điểm xuất phát main `ed206f1` kèm thay đổi cục bộ. Xác thực bằng `node scripts/check-process.mjs`, gồm OpenSpec strict, schema và doctor. Bằng chứng tài liệu `Docs/process/evidence/architecture-review-q75-q82-2026-12-16.json`.
+
+[Review OC-04](../architecture/10-review-oc04.md) ghi riêng câu 83–89 đang chờ quyết định. Chưa chốt các đề xuất đó. G3 In Review, G4 On Hold. Migration, kiểm chứng PostgreSQL, ứng dụng và hiệu năng vẫn Not Run. Không mở quyền code, UI, commit hay triển khai.
+
+## ARCH-REVIEW-Q83-Q89-20261216
+
+**16/12/2026 · Chủ dự án chốt 83A, 84A, 85A, 86A, 87B, 88A và B, 89A** theo [bảng phương án OC-04](../architecture/10-review-oc04.md). Áp dụng cho [baseline v1.9](../requirements/mvp-scope-baseline-v1.md), [luồng nghiệp vụ](../requirements/business-review-guide.md), [quy tắc](../requirements/business-rules.md), [dự báo](../requirements/shift-intake-and-capacity-forecast.md), [HLD](../architecture/01-system-hld.md), các LLD và OC-02..06. Giữ nền tảng OC-01.
+
+| Câu | Thay đổi so với trước | Đối chiếu |
+|---|---|---|
+| 83A | Xét đồng thời các giường trước khi chọn người cũ. Bảo vệ thứ tự và giờ sớm nhất của người trước, so số lượt kịp và chi phí chờ rồi mới ưu tiên lịch sử. Gán cùng giờ không tính vượt nhau. | [ADR-0008](../../openspec/changes/introduce-configurable-automatic-dispatch/adr/0008-parallel-dispatch-and-timeout.md), DSP-06/10/13, SIM-02/05 |
+| 84A | Auto được thay người nghỉ đột xuất trên phân công Auto đã xác minh chưa dùng giường, giữ khách, giường, chỉ định và giờ. Kiểm lại, thông báo, ghi lý do. Đã tiếp xúc hoặc chưa rõ thì báo quầy. | [ADR-0009](../../openspec/changes/introduce-configurable-automatic-dispatch/adr/0009-staff-replacement-wait-and-move.md), CAT-06, DSP-15-S1..S4, EXE-04-S7/S8 |
+| 85A | Leader đặt mốc xét lại trong ca có lý do. Đến hạn xét lại theo chế độ hiện hành, giữ giờ chờ, lượt vượt và nhắc việc. Không giữ tài nguyên hay tự cấp phép vượt. | DSP-13/14, DSP-16-S1..S4, EXE-01-S6, SEC-02 |
+| 86A | Chuyển máy lưu động giữa giường chiếm cả máy và người chuyển trong cùng một phút. Ai chỉ chuyển máy không thành người phục vụ trên lịch sử, KPI hoặc Excel. | DSP-04, EXE-02-S6, EXE-05-S4, RPT-02 |
+| 87B | Nhập lịch sử nhiều người cùng buổi cần đối chiếu người chính thuộc tập đã phục vụ trước khi ghi nhóm bệnh nhân. Giữ các người tham gia khác. Nhóm lỗi chờ sửa riêng, không bắt nhập khi dùng mới. | INT-13-S1..S4, DSP-10, OPS-01, RPT-02 |
+| 88A+B | Diễn giải hai lựa chọn theo chế độ hiện hành khi hết thời gian tìm lịch. Auto kiểm lại dưới khóa rồi chốt phương án hợp lệ tốt nhất đã tìm thấy. Gợi ý chờ duyệt. Không ghi nếu chưa kiểm đủ, bị hủy hoặc đầu vào đã đổi. | ADR-0008, DSP-17-S1..S4, SIM-04, EXE-01-S7 |
+| 89A | Dự báo được ước tính thêm trên tập đủ dữ liệu khi có giả định hợp lệ. Tách rõ số chưa xét, thời điểm và điều kiện. Cửa nhận đóng vẫn cho số nhận thêm bằng 0. | DSP-11/12, EXE-01-S3/S5, NFR-16 |
+
+[Thiết kế dữ liệu](../architecture/02-database-lld.md) giữ 26 bảng. Giữ mẫu Excel v1 A–P, đối chiếu người chính tại bước xác minh. Cách phân nhánh theo chế độ cho 88A+B, mốc chờ ở 030, cặp giữ máy và người ở 040 cùng các đường dẫn [Backend](../architecture/03-backend-lld.md) là phần cụ thể hóa của thiết kế. Xem [hợp đồng nghiệm thu](../requirements/verification-contracts.md). Điểm xuất phát main `ed206f1` kèm thay đổi cục bộ. Kiểm tài liệu bằng `node scripts/check-process.mjs` gồm OpenSpec strict, schema và doctor. Bằng chứng tại `Docs/process/evidence/architecture-review-q83-q89-2026-12-16.json`.
+
+[Review OC-05](../architecture/11-review-oc05.md) tách riêng các phương án 90–96 đang chờ quyết định. G3 In Review, G4 On Hold. Chưa duyệt các đề xuất này. Migration, PostgreSQL, ứng dụng và hiệu năng vẫn Not Run. Chưa có quyền triển khai, thiết kế UI hoặc commit.
+
+## ARCH-REVIEW-Q90-Q96-20261217
+
+**17/12/2026 · Chủ dự án chốt 90A, 91A, 92A, 93A, 94A, 95A và 96A** theo [bảng OC-05](../architecture/11-review-oc05.md). Thay trạng thái chờ ngày 16/12, chọn 95A thay cho khuyến nghị 95B. Áp dụng vào [baseline v1.10](../requirements/mvp-scope-baseline-v1.md), [quy tắc](../requirements/business-rules.md), thiết kế vận hành OC-04..06 và [ADR-0002](../../openspec/changes/build-station-dashboard-and-execution-workflow/adr/0002-execution-segments-and-corrections.md).
+
+| Câu | Làm rõ hành vi trước và sau | Truy vết |
+|---|---|---|
+| 90A | Khi báo muộn giữ giờ thật, giờ ghi và lý do. Kiểm xung đột, không nhả chỗ hồi tố. | EXE-09-S1/S2 |
+| 91A | Thay máy không đồng nghĩa chạy lại. Ghi thời gian ngừng và chỉ tiếp tục cùng lần sau xác nhận chuyên môn. | EXE-09-S3/S4, EXE-07 |
+| 92A | Bàn giao cả giữa bước trực tiếp. Tách từng đoạn, không ghi đè người trước hoặc đếm thêm lần. | EXE-09-S5/S6, RPT-02 |
+| 93A | Tách rời giường và bắt đầu dọn khi muộn. Ghi chung nếu đồng thời. Tính thời lượng từ lúc thực dọn. | EXE-10-S1/S2/S5, BKPI-07 |
+| 94A | Giữ mặc định 40A, bổ sung Leader chỉ định người dọn thay khi có ngoại lệ, đủ điều kiện và lý do. | EXE-10-S3/S4 |
+| 95A | Owner, Admin hoặc Leader sửa trực tiếp người hoặc giờ sau chốt có căn cứ. Giữ bản gốc, quyền chuyên môn, kiểm báo cáo và lịch sử liên quan. | EXE-11-S1/S2, SEC-07-S1..S4, RPT-01/02 |
+| 96A | Việc quá hạn nhắc ngay, nhắc gộp mặc định hai phút đến khi đã thấy hoặc xử lý. Không tự hoàn tất. | EXE-12-S1/S2, EXE-08 |
+
+## ARCH-REVIEW-Q97-Q102-20261217
+
+**17/12/2026 · Chủ dự án yêu cầu cấu hình hoạt động ngay tại quầy và chọn 97A, 98A, 99A, 100A, 101A, 102A** trong lần hỏi bổ sung. Áp dụng cho [cấu hình và điều phối](../requirements/configurable-dispatch.md), [luồng nghiệp vụ](../requirements/business-review-guide.md), [dự báo](../requirements/shift-intake-and-capacity-forecast.md), [HLD](../architecture/01-system-hld.md), LLD và OC-02..06. [ADR-0010](../../openspec/changes/introduce-configurable-automatic-dispatch/adr/0010-versioned-dispatch-inputs.md) bổ sung lựa chọn phụ cho ADR-0008. Giữ OC-01, 26 bảng và mẫu nhập Excel v1.
+
+| Câu | Điều chỉnh có hiệu lực | Truy vết |
+|---|---|---|
+| 97A | Bỏ giới hạn số đã tính không được vượt tổng ở thiết kế 030. Cảnh báo trước mỗi lượt vượt, cần xác nhận có lý do. Lưu 11/10 thật, không đổi tổng, không tự đóng hoặc mở lại. Lịch sử có căn cứ vượt tổng không còn bị loại chỉ vì vượt. | INT-14-S1..S6, INT-10-S13, DSP-18-S6 |
+| 98A | Bản gói gợi ý tổng, chuyên môn xác nhận hoặc chỉnh riêng từng liệu trình. | CAT-09-S4, INT-14-S7 |
+| 99A | Chỉ định đã duyệt giữ nội dung gốc, trước công việc mới kiểm điều kiện hiện hành. Không tự dừng việc thật. | INT-15-S1..S3, DSP-18-S5 |
+| 100A | Sau các tiêu chí chính cho chọn lịch sử hoặc cân bằng tải, mặc định lịch sử. Ưu tiên hàng chờ và kiểm trống lịch giữ nguyên. | DSP-10, DSP-18-S1/S2, SIM-05-S5 |
+| 101A | Thay giới hạn cứng 21, 7, 42 bằng mức khởi tạo. MEDICAL_LEAD duyệt thay đổi cả hai chiều có phiên bản. Không thay cơ chế xác nhận đúng mã bệnh và kiểm quay lại sau đổi phương pháp. | CAT-05, CAT-09-S3, INT-05/06/15 |
+| 102A | Ngừng nhận việc mới ngay khi giảm nguồn lực, giữ việc thật đến hoàn tất hoặc bàn giao, xét lại phần chưa chạy. | CAT-01/06/09, DSP-18-S3..S5 |
+
+Cách lưu đoạn thực hiện, kiểm phiên bản và tính tải trong [Database](../architecture/02-database-lld.md) và [Backend](../architecture/03-backend-lld.md) là cụ thể hóa kỹ thuật. [Review OC-06](../architecture/12-review-oc06.md) ghi các đề xuất 103–108 đang chờ, gồm phân quyền chi tiết cho hai thao tác mới. Không ghi nhận các đề xuất này là quyết định.
+
+**Bằng chứng cho cả hai nhóm.** Main `ed206f1` kèm thay đổi cục bộ, Windows, Node.js 24.21.0. Kiểm theo [hợp đồng nghiệm thu](../requirements/verification-contracts.md) và `node scripts/check-process.mjs` gồm OpenSpec strict, schema và doctor. Kết quả kiểm tài liệu trong `Docs/process/evidence/architecture-review-q90-q102-2026-12-17.json`. G3 In Review, G4 On Hold. Migration, ứng dụng, UI, PostgreSQL, Excel thực, công suất và phục hồi vẫn Not Run. Không mở quyền code, thiết kế UI, commit hoặc triển khai.
+
+## ARCH-REVIEW-Q103-Q108-20261217
+
+**Nguồn và trạng thái.** Ngày 17/12/2026 chủ dự án trả lời “103A, 104A, 105A, 106A, 107A, 108B” và yêu cầu đồng bộ tài liệu, OpenSpec, rà soát lần cuối sáu gói. Chốt các lựa chọn còn chờ tại [Q97–102](#arch-review-q97-q102-20261217). [Review OC-06](../architecture/12-review-oc06.md) lưu phương án so sánh. Phạm vi gồm [baseline v1.11](../requirements/mvp-scope-baseline-v1.md), BR-087..092, kiến trúc và sáu gói hiện hành. Giữ các lựa chọn trước ngoài phần được làm rõ.
+
+| Câu | Trước và sau | Truy vết |
+|---|---|---|
+| 103A | 97A yêu cầu lý do từng lượt vượt. Chốt Owner/Admin/Leader được xác nhận riêng lượt này, không duyệt thay chuyên môn. | INT-14-S8, EXE-01-S8, SEC-02-S8 |
+| 104A | Chưa có lệnh kết thúc chủ động. Chỉ EXAMINER hoặc MEDICAL_LEAD kết thúc khi hết việc mở. Không tự đóng khi đạt tổng, không cắt số thực. | INT-16-S1..S5, EXE-01-S8, OC-03 ADR-0002 |
+| 105A | 100A cho chọn tiêu chí phụ. Chốt Owner/Admin/Leader đổi trong ca có audit. Loại phương án theo bản cũ, không vượt điều kiện bắt buộc. | CAT-09-S7, DSP-18-S7, SEC-02-S8, OC-04 ADR-0010 |
+| 106A | Tách danh sách lọc các đợt thực sự vượt, một dòng mỗi đợt kể cả đã đóng. Giữ nguyên 11 KPI và cột Excel ngày. | RPT-03-S1..S4, RPT-02 |
+| 107A | Từ thông báo khi sửa sang nhắc bền từng ngày đã bị tác động tới khi lưu đủ bản hiện hành. Không thay tệp đã giao. | EXE-11-S3, SEC-07-S3/S5, RPT-04-S1..S5, OC-06 ADR-0014 |
+| 108B | Từ theo dõi dung lượng chung sang cảnh báo theo số GB trống cấu hình và cảnh báo riêng nếu không đủ cho lần kế. Không dự báo ngày hoặc tự xóa. | OPS-10-S1..S4, OPS-04/09, OC-06 ADR-0013 |
+
+**Kết quả rà soát.** [Tổng hợp sáu gói](../architecture/06-precode-review.md) và [tiêu chí nghiệm thu](../requirements/verification-contracts.md). Bổ sung đường lưu cờ Auto sau sự cố và kiểm vai trò sau phục hồi, tách chặn lệnh mới khỏi xử lý an toàn. Làm rõ chế độ CONTINUITY của các ví dụ DSP-10 và SIM-05. Chỉnh bảng OC-04 từng lặp 88 thay 86 và bổ sung actualDirectMinutes còn thiếu ở danh sách Backend theo hợp đồng Excel hiện có. Kỹ thuật đề xuất dùng audit hiện có cho mốc ngày, Electron Main xác nhận lưu, GB thập phân và Owner/Admin chỉnh ngưỡng. Đây là chi tiết thiết kế cần kiểm chứng. Chưa chốt một con số GB cho phòng khám.
+
+**Bằng chứng.** Windows, Node.js 24.21.0, main `ed206f1e0e8588e7ae4aea4c6accf75df4707a6f` kèm thay đổi cục bộ. [Đối chiếu yêu cầu và nguồn tham chiếu](evidence/architecture-review-q103-q108-trace-2026-12-17.json) gồm 94 yêu cầu, 419 kịch bản, 347 đầu việc chưa thực thi và 39 ADR, 13 tệp tham chiếu khớp SHA-256. Lệnh `node scripts/check-process.mjs --report Docs/process/evidence/architecture-review-q103-q108-2026-12-17.json` gồm OpenSpec strict toàn bộ, schema intent-driven và doctor. [Kết quả theo từng lệnh và mã băm đầu vào](evidence/architecture-review-q103-q108-2026-12-17.json). Kiểm thêm liên kết và `git diff --check`. G3 In Review, G4 On Hold. Runtime, migration PG18, đo lịch, Excel, UI, sao lưu và diễn tập phục hồi đều Not Run. Không cấp quyền Apply, commit hoặc triển khai.
+
+## ARCH-APPROVAL-OC01-20261217
+
+**Quyết định ngày 17/12/2026, Asia/Bangkok.** Chủ dự án xác nhận “Oke chốt kiến trúc như vậy nhé” và giao tạo một commit local tài liệu cùng các spec trên main, sau đó bắt đầu OC-01 theo kế hoạch. Áp dụng cho [bản tổng hợp](../architecture/06-precode-review.md) sau câu 108 trên nền ed206f1, [kiểm tra và mã băm trước duyệt](evidence/architecture-review-q103-q108-2026-12-17.json) và [ma trận sáu gói](evidence/architecture-review-q103-q108-trace-2026-12-17.json). Thay thế trạng thái chờ duyệt trước đó trong phạm vi dưới đây. Giữ lịch sử các lần review.
+
+- **G3 Approved** cho kiến trúc đã review của OC-01..06. Giữ ba module, năm trách nhiệm kiến trúc, pg và PostgreSQL 18, Express nội bộ và React trong Electron. Không duyệt thay thiết kế Stitch từng chức năng hoặc UAT.
+- **G4 Approved cho OC-01** theo yêu cầu bắt đầu [29 đầu việc](../../openspec/changes/establish-clinicflow-local-foundation/tasks.md). Thực hiện tại workspace sau khi đối chiếu commit planning với main. Kiểm công cụ và phụ thuộc, chạy kiểm tra đơn vị, HTTP, build và môi trường thử cô lập. Phân biệt bằng chứng thật với Not Run. Không dùng dữ liệu khách, tạo bảng nghiệp vụ hay cài đặt dịch vụ. Rollback bằng dừng tiến trình thử, tách dữ liệu thử và quay về bản planning khi được giao. Không đụng dữ liệu phòng khám.
+- **G4 các gói khác vẫn On Hold.** Một commit tài liệu gồm quy tắc/skill đi kèm, bằng chứng, glossary, Docs và OpenSpec. Thay đổi triển khai OC-01 để cục bộ chưa commit. Không tạo nhánh, push, archive hoặc triển khai cho khách. Ghi revision thực tế và bằng chứng chạy trong lần Apply.
