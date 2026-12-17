@@ -2,7 +2,9 @@
 
 **17/12/2026 · trạng thái khi review trước phê duyệt.** Đã đối chiếu 16 yêu cầu, 82 kịch bản và 65 đầu việc trong [đặc tả](../../openspec/changes/implement-course-intake-and-initial-exam/specs/course-intake-and-initial-exam/spec.md), [thiết kế](../../openspec/changes/implement-course-intake-and-initial-exam/design.md), [ADR](../../openspec/changes/implement-course-intake-and-initial-exam/adr-index.md) và [kế hoạch](../../openspec/changes/implement-course-intake-and-initial-exam/tasks.md). [67A–74A](../process/records.md#arch-review-q67-q74-20261216) đã chốt. Chủ dự án chọn [75A–82A](../process/records.md#arch-review-q75-q82-20261216). [87B](10-review-oc04.md) bổ sung INT-13. [Review OC-05](11-review-oc05.md). Chưa chạy ứng dụng hoặc migration. [97A–101A](../requirements/configurable-dispatch.md) bổ sung INT-14/15. Vượt tổng có căn cứ phải báo và giữ số thật.
 
-Cập nhật sau review theo [ARCH-APPROVAL-OC01-20261217](../process/records.md#arch-approval-oc01-20261217). Kiến trúc đã duyệt, chỉ OC-01 được giao triển khai.
+Cập nhật sau review theo [ARCH-APPROVAL-OC01-20261217](../process/records.md#arch-approval-oc01-20261217). Khi đó kiến trúc đã duyệt, chỉ OC-01 được giao triển khai.
+
+**Cập nhật 17/12/2026 sau OC-02.** [Quyền tiếp tục OC-03 rồi OC-04](../process/records.md#oc02-resources-and-next-20261217). Đã chạy 030, 031 và một phần luồng quầy trong schema PostgreSQL 18 thử nghiệm. [Kết quả và phạm vi còn mở](../process/evidence/oc03-intake-2026-12-17.md).
 
 **Kết luận.** Đã cập nhật cách xử lý người chờ qua ca, giường đã dùng, liệu trình và bằng chứng chuyên môn trước khi hoàn thiện 030/031. Điểm dễ sai nhất là người đến thật lúc sáng còn trong hàng chờ khi ca chiều mở. Khóa một lượt đang hoạt động ngăn tiếp nhận trùng nhưng không biết người đó còn có mặt hay không. Có thể xử lý bằng trạng thái, quyền và giao dịch trong các module hiện tại.
 
@@ -72,3 +74,11 @@ Trước khi ghi, khóa bệnh nhân và đối chiếu lại thay đổi từ l
 1. Đã cập nhật INT-01..16, đồng bộ DSP, SIM, EXE và phần quyền, báo cáo, nhập bù liên quan. [ADR-0002](../../openspec/changes/implement-course-intake-and-initial-exam/adr/0002-visit-and-course-lifecycle.md) ghi vòng đời lượt, [ADR-0003](../../openspec/changes/implement-course-intake-and-initial-exam/adr/0003-history-evidence.md) ghi bằng chứng nhập.
 2. Phân định bằng chứng theo [manifest](02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc). Khi được triển khai, kiểm giao dịch 030 và tranh chấp bàn ở 031 sau khi có 010/020. Kiểm lịch sử thực hiện, chống đếm trùng và sử dụng giường trên dữ liệu 040. Không dựng bảng giả để báo đạt.
 3. Đã đối chiếu tiếp với [OC-04](10-review-oc04.md), [OC-05](11-review-oc05.md) và [OC-06](12-review-oc06.md). Xem trạng thái phê duyệt ở đầu tài liệu.
+
+## 5. Cập nhật khi triển khai tại máy ngày 17/12/2026
+
+[Đánh giá 42 khung Stitch](../design/stitch/08-oc03-review.md) và [bằng chứng kiểm](../process/evidence/oc03-desk-2026-12-17.md) ghi trạng thái sau review. Kiểm 030/031 rồi nâng cấp 040 trong schema thử. Trước khi ghi chỉ định, kiểm lại bệnh nhân, lượt và liệu trình trong giao dịch. Lấy gói, phiên bản, mã và thông tin thực hiện qua hợp đồng danh mục. Đối chiếu lại lịch sử, quyền và cấu hình. Kiểm tra riêng quyền xác nhận vượt, đóng liệu trình và rà soát mã. Cửa nhận chỉ chi phối lượt mới. Các bước xác minh sau khám vẫn cần đúng ca. Chưa xác nhận hoàn tất OC-03 hoặc thuật toán OC-04.
+
+## 6. Sau khi hoàn thiện OC-03
+
+[65 đầu việc và kết quả theo yêu cầu](../process/evidence/oc03-final-2026-12-17.md) thay trạng thái triển khai từng phần ở mục 5. Đã kiểm nhập Excel, điều chỉnh chỉ định, tranh chấp tiếp nhận và liên kết thực thi qua 040 trên schema thử. [31 ảnh](../process/evidence/oc03-final/index.html) · [Kế hoạch tích hợp OC-04](13-oc04-readiness.md). Việc thuật toán và thao tác tại giường gọi lại các điều kiện trong giao dịch phải kiểm tiếp trên luồng thật trước vận hành.

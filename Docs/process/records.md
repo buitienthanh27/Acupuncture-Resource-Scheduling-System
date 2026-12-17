@@ -1063,3 +1063,55 @@ Cách lưu đoạn thực hiện, kiểm phiên bản và tính tải trong [Dat
 
 - **G5 Approved cho OC-01.** [29/29 đầu việc](../../openspec/changes/establish-clinicflow-local-foundation/tasks.md) trên nền 983fe9b. Đối chiếu [100 tệp và 8 ảnh](evidence/oc01-ui-files-2026-12-17.json) khớp SHA-256 trước commit, [kiểm chứng](evidence/oc01-ui-2026-12-17.md) và [kiểm tra quy trình](evidence/oc01-ui-checks-2026-12-17.json). Giữ các giới hạn đã ghi về môi trường thử và UAT.
 - **G4 Approved cho OC-02** theo [48 đầu việc](../../openspec/changes/define-core-clinical-resources-and-catalog/tasks.md) sau commit OC-01. Chỉ dùng môi trường thử cô lập. Chưa giao commit OC-02, sync, archive, push, triển khai cho khách hoặc các gói sau. Giữ quy trình Stitch cho từng giao diện mới.
+
+## OC02-010-OC06-020-20261217
+
+**Mốc và thẩm quyền.** Sau commit local OC-01 `1350d1f5aa9333cbee6aaceab3cdadfe5b0cebed` trên main, Git sạch, đã kiểm tra đủ artifact của OC-02, schema intent-driven, 0/48. Kiểm xong migration 010 sau lần chạy `npm run check` trên Windows với PostgreSQL 18 thử, 59 bài đơn vị/HTTP/giao diện và 19 bài PostgreSQL đạt. Chưa xác nhận tích hợp IAM từ các cổng thử này.
+
+**G4 Approved bổ sung có giới hạn.** Chủ dự án trả lời ngày 17/12/2026 “Cho phép làm riêng phần 020 của OC-06 sau khi kiểm xong 010. Chưa mở các phần khác”. Sau 010 cho phép [lát cắt SEC của OC-06](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md) theo [manifest](../architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), kết nối quyền vào OC-02. Đã đối chiếu 20 tệp planning OC-06 với main, chưa đổi, CLI ready 0/87. Chưa cho phép các phần còn lại, tài khoản thật, phát hành, commit thêm hoặc push. Giao diện từng chức năng chờ Stitch.
+
+## OC02-APPLY-IAM-020-20261217
+
+**17/12/2026, Asia/Bangkok · In Progress.** Theo [quyền OC-02 và 020](#oc02-010-oc06-020-20261217), đã thực hiện 40/48 đầu việc OC-02 và 20/87 đầu việc OC-06 thuộc lát cắt IAM. Trước đó các cổng danh mục chưa có nguồn phiên thực. Sau 020, API kiểm phiên do server quản lý, RBAC, cùng giao dịch cho dữ liệu, audit và chống ghi lặp. Chạy kiểm tra độc lập và tích hợp trên nền commit local `1350d1f`. [Kết quả, giới hạn, truy vết CAT/SEC](evidence/oc02-010-iam-020-2026-12-17.md) · [SHA-256](evidence/oc02-010-iam-020-files-2026-12-17.json).
+
+**Còn mở.** [Prompt Stitch đã gửi](../design/stitch/03-resources-prompt.txt). Chưa nhận giao diện mới. Chờ tích hợp với ca tiếp nhận OC-03, trách nhiệm lâm sàng, SSE và bàn giao thật theo phụ thuộc. Không bật tài khoản hoặc ghi dữ liệu khi thiếu cấu hình triển khai đã xác minh. Không xác nhận G5 cho OC-02/OC-06, UAT, quyền bổ sung, commit mới, push, sync hay archive.
+
+## OC02-RESOURCES-AND-NEXT-20261217
+
+**17/12/2026, Asia/Bangkok · OC-02 In Progress.** Chủ dự án gửi bản Stitch đã chỉnh theo mẫu 08, yêu cầu “Oke hãy triển khai theo kế hoạch”. Trước đó Giường và máy mới có prompt. Đã [rà soát bản xuất và các điều chỉnh](../design/stitch/03-resources-review.md), triển khai [5.1 và hợp đồng 5.7](../../openspec/changes/define-core-clinical-resources-and-catalog/tasks.md) trên nền main `1350d1f5aa9333cbee6aaceab3cdadfe5b0cebed`. [Kết quả kiểm tra CAT-01/02/03/06/08](evidence/oc02-resources-2026-12-17.md). Chưa hoàn tất UI của 5.2/5.3/5.4/5.6, kiểm tại quầy và tự rà soát cuối gói. Chưa xác nhận G5 hoặc UAT.
+
+**Quyền triển khai tiếp theo đã được giao theo thứ tự.** Trong cùng lượt, chủ dự án yêu cầu “xong O2 triển khải luôn 3 4 luôn nhé, không cần hỏi lại tôi, về báo cáo xuất ra tôi kiểm tra sau”. Trước đó quyền thực hiện giới hạn ở OC-02 và phần IAM 020. Sau khi hoàn tất OC-02, tiếp tục [OC-03](../../openspec/changes/implement-course-intake-and-initial-exam/tasks.md) rồi [OC-04](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md) trong phạm vi kế hoạch đã chốt, không yêu cầu duyệt lại quyền thực hiện. Đã kiểm hai thư mục planning trên main không có khác biệt cục bộ. Thứ tự [migration](../architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc) là 010 → 020 → 030 → 031 → 040. Kiểm lại điều kiện kỹ thuật từng gói trước Apply. Việc chủ dự án kiểm báo cáo xuất để sau. Không mở OC-05, các phần OC-06 ngoài 020, commit mới, push, sync, archive hoặc triển khai máy khách. Giữ quy trình [nhận thiết kế Stitch](../design/stitch/README.md) theo từng chức năng.
+
+## OC02-STITCH-REVIEW-20261217
+
+**17/12/2026, Asia/Bangkok · OC-02 In Progress.** Chủ dự án báo đã hoàn tất các màn hình còn lại, gửi lại [dự án Stitch](https://stitch.google.com/projects/5813312897090601705) và giao rà soát, tối ưu, triển khai theo kế hoạch. Trước đó đã xem bản xuất 16:58 đến khung 11. Đã nhận liên kết mới, chưa đọc được nội dung mới qua trình duyệt hoặc tệp xuất. Giữ 5.2/5.3/5.4/5.6 và kiểm tra cuối 5.5/5.8 ở trạng thái mở theo [quy trình thiết kế](../design/stitch/README.md).
+
+**Thay đổi đã kiểm.** Sửa cách đối chiếu bản nháp 5.1 để tránh ghi đè dữ liệu vừa thay đổi, sắp khu vực và thu gọn hàng có một giường. Bổ sung đọc danh mục nhất quán, trạng thái nhận theo giờ máy chủ và lệnh dữ liệu cho các chức năng còn lại. [Bằng chứng CAT-01 đến CAT-09 và giới hạn](evidence/oc02-review-2026-12-17.md) · [Đầu việc OC-02](../../openspec/changes/define-core-clinical-resources-and-catalog/tasks.md). Giữ nguyên quyền và thứ tự OC-02 → OC-03 → OC-04 đã ghi ở trên. Chưa nghiệm thu toàn gói.
+
+## OC02-STITCH-1915-20261217
+
+**17/12/2026 · Implementation complete, kiểm tra cục bộ.** Chủ dự án cung cấp ZIP (2) từ Downloads, yêu cầu review, tối ưu và tiếp tục triển khai theo kế hoạch. Đã đọc [55 khung, gồm 36 khung mới](../design/stitch/06-oc02-review.md). Thay trạng thái chờ thiết kế ở trên. [OC-02](../../openspec/changes/define-core-clinical-resources-and-catalog/tasks.md) từ 42/48 lên 48/48 đầu việc triển khai. Bổ sung UI nhân viên, năng lực, danh mục, phiên bản, tùy chọn và lịch. Kiểm giường trống khi gắn, tháo, lưu kho cùng giao dịch, khắc phục lỗi hiện lại ưu tiên cũ. [Bằng chứng kiểm, giới hạn, ảnh và truy vết](evidence/oc02-office-2026-12-17.md). Giữ quyền [tiếp tục OC-03 rồi OC-04](#oc02-resources-and-next-20261217). Không tự xác nhận G5, UAT, quyền Git hay phát hành.
+
+## OC03-INTAKE-20261217
+
+**17/12/2026 · In Progress.** Theo [quyền triển khai OC-03, OC-04 đã giao](#oc02-resources-and-next-20261217) và yêu cầu tiếp tục sau bản Stitch (2). Trước đó 0/65, nền main `1350d1f5aa9333cbee6aaceab3cdadfe5b0cebed`. Sau kiểm 010/020 và OC-02 tại máy, đã chạy 030/031 trong schema thử, kiểm [18/65 đầu việc OC-03](../../openspec/changes/implement-course-intake-and-initial-exam/tasks.md). [Hồ sơ kiểm INT-01..09/11/12, số liệu và giới hạn](evidence/oc03-intake-2026-12-17.md). CSV hồ sơ được kiểm theo cả tệp, tách khỏi nhập lịch sử Excel từng bệnh nhân. Không cho quầy tự duyệt y lệnh hoặc trả giường chưa xác minh. [Prompt 32–43](../design/stitch/07-intake-prompts.txt) đã gửi, chờ thiết kế OC-03. Giữ quyền và thứ tự các gói, chưa mở OC-05 hoặc phần OC-06 ngoài 020. Không tự xác nhận G5, UAT, bàn giao hoặc quyền Git.
+
+## OC03-STITCH-2011-20261217
+
+**17/12/2026 · Đang thực hiện.** Chủ dự án gửi bản xuất Stitch (3) từ Downloads cho nhóm 32–43 sau khi nhận prompt. [Đã so bản (2), ghi SHA-256, đọc 42 khung bổ sung và đối chiếu từng nhóm](../design/stitch/08-oc03-review.md). Thay trạng thái chờ thiết kế ở mốc [OC03-INTAKE](#oc03-intake-20261217). Giữ quyết định mở ca thủ công, chỉ xác nhận chuyên môn có căn cứ, ưu tiên phiên bản được duyệt và điều kiện theo lịch sử. Không sao chép hành vi tự mở ca, tự thay mã, tự đổi thủ thuật hoặc quy trình CSV nhập một phần.
+
+Theo [quyền tiếp tục đã giao](#oc02-resources-and-next-20261217), [OC-03](../../openspec/changes/implement-course-intake-and-initial-exam/tasks.md) từ 18 lên 29/65 đầu việc đã kiểm. Đã có giao diện và API từ tiếp nhận đến chờ giường. [OC-04](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md) từ 0 lên 2/65 để thực hiện nâng cấp sau 031 và đọc lịch sử thực hiện trong 040. [Truy vết INT và DSP, kết quả và giới hạn](evidence/oc03-desk-2026-12-17.md) · [24 ảnh kiểm](evidence/oc03-desk/index.html). Chưa đóng OC-03, OC-04 hoặc mở các phần khác của OC-06 ngoài 020. Không triển khai OC-05, xác nhận thay UAT, phát hành, commit hoặc push.
+
+## OC03-FINAL-20261217
+
+**17/12/2026 · Hoàn tất phần triển khai cục bộ OC-03.** Chủ dự án giao toàn bộ phần còn lại, sau đó review, lập kế hoạch, kiểm lại phần đã triển khai và chuẩn bị OC-04. Tiếp nối [mốc 29/65](#oc03-stitch-2011-20261217) theo [quyền đã giao](#oc02-resources-and-next-20261217). [65/65 đầu việc](../../openspec/changes/implement-course-intake-and-initial-exam/tasks.md) có [bằng chứng theo nhóm INT-01..16](evidence/oc03-final-2026-12-17.md) và [31 ảnh chạy thử](evidence/oc03-final/index.html). Bảo lưu lịch sử các mốc trước.
+
+Đã triển khai trả giường sau xác minh chưa dùng, kết thúc khám kèm chỉ định hoặc bổ sung sau, thay chẩn đoán có nguồn, duyệt lại đúng phần và kiểm trước gán hoặc bắt đầu. Luồng Excel tùy chọn dùng bộ ghi trong clinical-operations theo OC-03 3.8 sau 040. Tách nguồn gốc, người xác minh và người duyệt. Đổi căn cứ hoặc thay người chính buộc đọc lại. Một giao dịch cho mỗi nhóm, không tạo giữ chỗ thật. Quy trình OPS-01 độc lập và phần OC-06 ngoài 020 chưa mở.
+
+[Tự kiểm và kế hoạch OC-04](../architecture/13-oc04-readiness.md) giữ [OC-04 ở 2/65](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md). Bước đề nghị kế tiếp là 1.2–1.4. Chưa tạo UI điều phối, chưa có số đo công suất, chưa mở OC-05, UAT, G5, phát hành hoặc quyền Git.
+
+## OC02-OC03-CHECKPOINT-20261217
+
+**17/12/2026 · Chủ dự án chốt OC-02 và OC-03**, cho phép tạo một commit cục bộ trên `main` từ nền `1350d1f`. Mốc này lưu [OC-02, 48/48](../../openspec/changes/define-core-clinical-resources-and-catalog/tasks.md) và [OC-03, 65/65](../../openspec/changes/implement-course-intake-and-initial-exam/tasks.md) cùng mã nguồn, OpenSpec, thiết kế, kiểm thử và bằng chứng đang có trong thư mục làm việc.
+
+Bao gồm [IAM 020](evidence/oc02-010-iam-020-2026-12-17.md) và [migration 040](evidence/oc03-desk-2026-12-17.md) đã dùng cho hai gói. Đối chiếu [nguồn lực](evidence/oc02-office-2026-12-17.md) và [tiếp nhận](evidence/oc03-final-2026-12-17.md). Giữ nguyên trạng thái OC-04 và OC-06. Chưa nghiệm thu tại máy khách, archive, phát hành hoặc push.

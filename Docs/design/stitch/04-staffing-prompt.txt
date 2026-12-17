@@ -1,0 +1,12 @@
+Thiết kế “Nhân viên và trạng thái trực” trong Nguồn lực của ClinicFlow, tiếng Việt, máy Windows tại quầy. Bám sát mẫu 08B Giường và máy. Dùng Be Vietnam Pro, thanh trên xanh ngọc đậm #083E3B, nền #F8F7F2, bề mặt trắng, hàng chọn xanh bạc hà có dấu chọn. Ưu tiên bảng dễ quét, không dùng thẻ KPI hoặc ảnh chân dung. Vẽ 1440×900 và 1024×768.
+
+Bảng có tìm kiếm, lọc, mã và tên nhân viên, chức danh, Đi làm / Nghỉ / Tạm nghỉ, số việc đang làm và đã xếp, số giường giám sát / trần được duyệt. Phân biệt “Chưa duyệt” với 0. Trạng thái trực độc lập tài khoản đăng nhập. Tất cả dữ liệu giả.
+
+Tạo các frame riêng.
+1. Leader thấy Lan đang giám sát 2/3, Minh đang nghỉ, Mai tạm nghỉ, An chưa duyệt trần. Cho đổi trạng thái và xem ảnh hưởng.
+2. Lan xin nghỉ khi còn 2 giường và 1 việc đã xếp. Hiện “Đang bàn giao”, ngừng giao mới, giữ trách nhiệm hiện tại và đánh dấu việc chưa chạy cần xét lại. Không tự chuyển việc cho người khác.
+3. Owner/Admin thêm và sửa nhân viên, tách quyền khám và điều trị. Nhân viên mới mặc định Nghỉ.
+4. Phụ trách chuyên môn duyệt trần cá nhân, cảnh báo khi hạ từ 3 xuống 1 trong khi đang giám sát 2. Duyệt kỹ năng từng thủ thuật theo khoảng hiệu lực, gồm trực tiếp, thiết lập, giám sát máy, kết thúc. Hiện lỗi trùng thời gian.
+5. Lễ tân chỉ xem. Vẽ thêm đang tải, chưa có dữ liệu, mất kết nối, dữ liệu đã đổi và khôi phục sau mở lại. Giữ bản nháp khi đối chiếu.
+
+Ngăn chi tiết bên phải, phủ lên nền ở 1024×768. Giữ tên nhân viên và lệnh xác nhận rõ ràng. Nút cao tối thiểu 48px, focus dễ thấy, trạng thái có nhãn chữ. Không thiết kế màn hình KTV riêng.

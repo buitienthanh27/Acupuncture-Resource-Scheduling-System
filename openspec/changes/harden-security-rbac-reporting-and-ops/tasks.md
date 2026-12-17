@@ -1,6 +1,6 @@
 # Tasks — harden-security-rbac-reporting-and-ops
 
-Revision 17/12/2026: **0/87 tasks implementation hoàn thành**. Owner: chủ dự án/Codex local theo scope; kiến trúc review từng phần, không tự apply/commit/push/archive.
+Revision 17/12/2026: **20/87 tasks implementation hoàn thành**. [Chỉ được giao phần IAM 020](../../../Docs/process/records.md#oc02-010-oc06-020-20261217). Chưa mở các phần còn lại. Không commit, push hoặc archive.
 
 Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification nêu trong dòng; nếu lớn hơn tách trước khi thực hiện, không cộng thành cam kết tiến độ. Dependency/migration/authority xem design và DB manifest. Mỗi Use Case có unit tests qua fake port, DB-specific dùng PG18 thật. Chỉ đánh Done khi có actual evidence; fixture/AC còn ở kế hoạch là Not Run.
 
@@ -8,37 +8,37 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 
 ## 1. Phase1 domain và auth ports
 
-- [ ] 1.1 User/Session expiry/roles union/clinical role rules + unit tests. SEC-01 SEC-02
-- [ ] 1.2 AuditEntry và permission contracts/allowlist + unit tests immutable intent. SEC-03
-- [ ] 1.3 Khai báo IdentityScope/PasswordHasher/SessionAuthenticator/AuditWriter/Idempotency ports. SEC-01 SEC-02 SEC-03
+- [x] 1.1 User/Session expiry/roles union/clinical role rules + unit tests. SEC-01 SEC-02
+- [x] 1.2 AuditEntry và permission contracts/allowlist + unit tests immutable intent. SEC-03
+- [x] 1.3 Khai báo IdentityScope/PasswordHasher/SessionAuthenticator/AuditWriter/Idempotency ports. SEC-01 SEC-02 SEC-03
 
 ## 2. Phase1 application
 
-- [ ] 2.1 Login/Logout/ValidateSession use cases + unit tests fake clock/hash/session revoke. SEC-01
-- [ ] 2.2 ManageUser/roles/employee-link use cases + tests revoke và chuyên môn không suy Admin. SEC-01 SEC-02
-- [ ] 2.3 Unauthorized-attempt audit after rollback/dedup requestId + unit tests no partial write. SEC-02 SEC-03
-- [ ] 2.4 Issue/ResetTemporaryPassword Use Cases + fake-port tests one-time result/revoke target/limited access; không cache secret. SEC-05 SEC-03
-- [ ] 2.5 ChangeOwnPassword/activity policies + fake-clock tests current credential/idle/absolute/re-auth; temp TTL24h và limited-session expiry boundary. SEC-01 SEC-05
+- [x] 2.1 Login/Logout/ValidateSession use cases + unit tests fake clock/hash/session revoke. SEC-01
+- [x] 2.2 ManageUser/roles/employee-link use cases + tests revoke và chuyên môn không suy Admin. SEC-01 SEC-02
+- [x] 2.3 Unauthorized-attempt audit after rollback/dedup requestId + unit tests no partial write. SEC-02 SEC-03
+- [x] 2.4 Issue/ResetTemporaryPassword Use Cases + fake-port tests one-time result/revoke target/limited access; không cache secret. SEC-05 SEC-03
+- [x] 2.5 ChangeOwnPassword/activity policies + fake-clock tests current credential/idle/absolute/re-auth; temp TTL24h và limited-session expiry boundary. SEC-01 SEC-05
 
 ## 3. Phase1 infrastructure và HTTP
 
-- [ ] 3.1 Viết020 identity5 tables sau010, approval FKs và runtime role grants audit INSERT/SELECT only. SEC-01 SEC-03
-- [ ] 3.2 Implement Argon2/PgIdentityScope/session/idempotency + PG18 expiry/revoke/rollback tests. SEC-01 SEC-03
-- [ ] 3.3 Auth/Origin/CSRF/permission middleware + API matrix positive/negative tests. SEC-01 SEC-02 Tách quyền xác nhận vượt, tạm vắng, duyệt trần và chuyển giường.
-- [ ] 3.4 Login rate limiter/settings và tests bounded failure responses không secrets. SEC-01
-- [ ] 3.5 Wire auth/users routes và container explicit, no clinical repository imports. SEC-01 SEC-02
+- [x] 3.1 Viết020 identity5 tables sau010, approval FKs và runtime role grants audit INSERT/SELECT only. SEC-01 SEC-03
+- [x] 3.2 Implement Argon2/PgIdentityScope/session/idempotency + PG18 expiry/revoke/rollback tests. SEC-01 SEC-03
+- [x] 3.3 Auth/Origin/CSRF/permission middleware + API matrix positive/negative tests. SEC-01 SEC-02 Tách quyền xác nhận vượt, tạm vắng, duyệt trần và chuyển giường.
+- [x] 3.4 Login rate limiter/settings và tests bounded failure responses không secrets. SEC-01
+- [x] 3.5 Wire auth/users routes và container explicit, no clinical repository imports. SEC-01 SEC-02
 - [ ] 3.6 ConnectionRegistry revoke hooks/<=1s DB sweep phối hợp OC-05 + open-stream tests. SEC-04
 - [ ] 3.7 Login/Users/roles UI + RTL expiry/kiêm nhiệm/revoke feedback. SEC-01 SEC-02
-- [ ] 3.8 Hoàn thiện020 users flags/temp expiry và IAM repositories; PG tests reset/change/revoke trong cùng tx, không thêm bảng. SEC-05 SEC-03
-- [ ] 3.9 Wire activity/change-password/reset schemas/routers và limited-auth guard; Supertest expiry/background/no secret cache/no blind credential retry. SEC-01 SEC-02 SEC-05
+- [x] 3.8 Hoàn thiện020 users flags/temp expiry và IAM repositories; PG tests reset/change/revoke trong cùng tx, không thêm bảng. SEC-05 SEC-03
+- [x] 3.9 Wire activity/change-password/reset schemas/routers và limited-auth guard; Supertest expiry/background/no secret cache/no blind credential retry. SEC-01 SEC-02 SEC-05
 - [ ] 3.10 ChangePassword/one-time credential UI + RTL first-login restriction/re-auth/no browser persistence. SEC-05 SEC-03
-- [ ] 3.11 Khởi tạo Owner một lần, giao mã riêng, kiểm đồng thời, bảo vệ vai trò và chặn đường reset qua Admin. SEC-05 SEC-06
+- [x] 3.11 Khởi tạo Owner một lần, giao mã riêng, kiểm đồng thời, bảo vệ vai trò và chặn đường reset qua Admin. SEC-05 SEC-06
 - [ ] 3.12 Khôi phục tài khoản, thay mã, thu hồi phiên, thử dùng lại sau restore và kiểm không ghi bí mật. Kiểm đổi người tại quầy. SEC-01 SEC-04 SEC-06
 - [ ] 3.13 Kiểm phiên bàn giao do bộ cài cấp, khóa theo bộ dữ liệu, tạo Owner một lần và xử lý mất phản hồi sau commit. SEC-06
-- [ ] 3.14 Kiểm ma trận dispatch:mode, qualifications:approve, clinical:approve và xác nhận chỉ định theo phạm vi. Thử kiêm nhiệm, đổi quyền, audit và từ chối sai quyền. SEC-02 SEC-03
-- [ ] 3.15 Kiểm quyền xác minh y lệnh, bổ sung sau khám, xác nhận từng lượt và đối chiếu lịch sử. SEC-02 SEC-03
-- [ ] 3.16 Thử quyền đặt chờ của Leader và ngăn suy quyền từ quyền điều phối hoặc duyệt nhập. SEC-02
-- [ ] 3.17 Kiểm ma trận 103A–105A và thu hồi giữa phiên cho từng quyền độc lập, kể cả tài khoản kiêm nhiệm. SEC-01 SEC-02
+- [x] 3.14 Kiểm ma trận dispatch:mode, qualifications:approve, clinical:approve và xác nhận chỉ định theo phạm vi. Thử kiêm nhiệm, đổi quyền, audit và từ chối sai quyền. SEC-02 SEC-03
+- [x] 3.15 Kiểm quyền xác minh y lệnh, bổ sung sau khám, xác nhận từng lượt và đối chiếu lịch sử. SEC-02 SEC-03
+- [x] 3.16 Thử quyền đặt chờ của Leader và ngăn suy quyền từ quyền điều phối hoặc duyệt nhập. SEC-02
+- [x] 3.17 Kiểm ma trận 103A–105A và thu hồi giữa phiên cho từng quyền độc lập, kể cả tài khoản kiêm nhiệm. SEC-01 SEC-02
 
 ## 4. Reporting domain và application
 

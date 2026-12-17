@@ -243,21 +243,26 @@ Prefix /api/v1 trừ /health/live, /health/ready và /openapi/v1.json. Chỉ Ope
 | GET /intake/history/template, POST /intake/history/preview | history:preview. Mẫu Excel .xlsx v1. Xem trước chỉ đọc, đối chiếu theo mã nguồn, lỗi từng dòng và tổng theo người |
 | POST /intake/history/confirm | history:confirm. Kiểm lại tệp, ánh xạ, phiên bản và nhóm đã xác nhận. Trả nhóm thành công, trùng hoặc cần rà soát |
 | POST /intake/history/verify | history:verify. Xác nhận căn cứ theo bệnh nhân, nguồn, ánh xạ, dấu vân tay và phiên bản, gồm đối chiếu người chính từng buổi theo INT-13. Không ghi buổi hoặc chiếm nguồn lực. |
+| GET /intake | patients:read. Tra cứu hồ sơ và đọc trạng thái ca, hàng chờ, bàn và người khám tại quầy. |
 | POST /intake/check-in; PATCH /intake/gate; POST /visits/:id/cancel-waiting | Intake/visits; gate mở dated window hiện tại, check-in kiểm effective cutoff sau khóa; hoãn dùng LEFT_WAITING với SHIFT_CAPACITY_DEFERRED. Lần sau kiểm deferredFromVisitId thuộc bệnh nhân, ca cũ và chưa liên kết |
 | POST /intake/extensions; POST /intake/extensions/revoke | intake:extend; windowKey/reason/until/expectedConfigVersion, audit approve/revoke, không đổi shiftEnd |
-| GET/PATCH /resources/operating-calendar | resources:read/operating-calendar:manage; future-window versioned config |
+| GET/PATCH /resources/operating-calendar | GET cần `resources:read`, trả lịch, phiên bản, bản chụp ca, `gate`, `accepting`, tùy chọn và mốc `now` của máy chủ. `OPEN` vẫn có thể hết hạn nhận. PATCH cần `operating-calendar:manage`, chỉ sửa cấu hình cho ca tương lai. |
 | POST /dispatch/shift-capacity/evaluate | capacity:forecast; read-only profile/mix/initialExamRatio, asOf/epoch/revision/status/counters, cancel/overload |
 | POST /initial-exams/:id/start, /complete | exam:start/complete; desk/direct actual hold, xác nhận kết quả thực tế kể cả khi thiếu gói hoặc tổng buổi |
 | POST /visits/:id/verify-external-order | order:verify. Kiểm nguồn, người, lý do và phiên bản. Nếu không đủ căn cứ thì chuyển chờ khám, không tạo lần khám giả. |
-| POST /visits/:id/complete-order | order:verify. Bổ sung theo đúng liệu trình và kết quả đã có, kiểm mọi điều kiện trước khi xếp. |
-| POST /visits/:id/diagnosis-review | diagnosis:review. Ràng buộc quyết định với lượt, mã chính, căn cứ lịch sử, phiên bản, lý do và thời điểm. Cho phép giữ mã đúng thực tế. |
+| GET /visits/:id/order-options | diagnosis:confirm. Đọc theo patientId, phiên bản, lịch sử, gói, thủ thuật và điều kiện áp dụng. |
+| POST /visits/:id/complete-order, /confirm-order | order:verify và diagnosis:confirm. Bổ sung khi đã khám, xác minh ngoài hoặc kết thúc khám kèm chỉ định. Nếu gửi exam thì kiểm thêm exam:complete. Xác nhận tổng lần đầu và rà soát ngưỡng trong cùng giao dịch. |
+| GET /visits/:id/order-review, POST /visits/:id/review-order | order:verify. Gửi phiên bản lượt, đợt, chỉ định, lịch sử, mục đổi, phạm vi duyệt và bằng chứng. Chỉ scenario-b:approve được duyệt cặp nằm trong cả gói và chính sách. Giữ phần đã bắt đầu. |
+| POST /visits/:id/diagnosis-review | diagnosis:review với dữ liệu chỉ định đầy đủ như complete-order. Ràng buộc quyết định với lượt, mã chính, căn cứ lịch sử, phiên bản, lý do và thời điểm. Cho phép giữ mã đúng thực tế. |
 | GET /station-board; GET /events/station-board | board/events; snapshot và invalidation |
 | PATCH /dispatch/mode; POST /dispatch/evaluate, /commit | dispatch permissions, commit READY only |
 | PATCH /resources/employees/:id/monitor-limit | employees:approve-monitor-limit, limit/version/reason, audit trước và sau |
 | POST /visits/:id/temporary-absence, /return | queue:presence, reason, xác minh chưa dùng hoặc có mặt trở lại trong ca |
+| POST /visits/:id/release-unused | queue:presence. Đối chiếu lượt, phiên, giường và xác nhận chưa sử dụng. Hoãn hoặc hủy cần thêm visits:cancel. |
 | POST /visits/:id/wait | queue:wait, TEAM_LEAD. Yêu cầu lý do, reviewAt, expectedVersion, đúng trạng thái chờ và now < reviewAt < shiftEnd. Không giữ tài nguyên. |
 | PATCH /dispatch/preferences | dispatch:preferences, expectedConfigVersion, tieBreakMode, waitAlertBypasses, waitAlertMinutes, overdueReminderMinutes. 105A. Ghi audit, trả bản đã lưu và tính lại các đề xuất cũ |
-| POST /courses/:id/confirm-total | course:confirm-total. Bản gói, tổng riêng, lý do, expectedCourseVersion |
+| POST /courses/:id/confirm-total | course:confirm-total trong cùng giao dịch xác nhận chỉ định đầu. Dùng dữ liệu complete-order, visitId và courseVersion, không tạo tổng rời khỏi chỉ định. |
+| GET /patients/:id/courses | patients:read. Mỗi đợt một dòng với trạng thái và số đã tính, giữ cả phần vượt. |
 | POST /visits/:id/ack-course-overrun | course:ack-overrun. Lượt, tiến độ, tổng và phiên bản đã đọc, lý do bắt buộc. Không tự gán |
 | POST /courses/:id/close | course:close, expectedCourseVersion. Trả COMPLETED, số thực, tổng, người và thời điểm. Sai quyền 403, còn việc hoặc sai phiên bản 409 |
 | POST /sessions/:id/bed-segments/:reservationId/verify-unused | execution:any. Xác minh chưa tiếp xúc cho xét thay người, gắn đúng phiên bản, không tự nhả giường. |
@@ -277,9 +282,14 @@ Prefix /api/v1 trừ /health/live, /health/ready và /openapi/v1.json. Chỉ Ope
 | POST /sessions/:id/incidents | execution:any, mốc thực tế và lý do, báo cả hai vai trò |
 | POST /sessions/:id/transfer-approval, /transfer-bed | incident:approve-transfer rồi incident:transfer, kiểm nguồn và đích, version, bàn giao |
 | POST /sessions/:id/bed-segments/:reservationId/confirm-cleanup | cleanup:confirm. Kiểm đoạn giường cũ thuộc phiên, phiên bản và thời gian dọn. Không chốt liệu trình, không gỡ trạng thái hỏng. |
-| GET /resources/{beds,machines,employees}[/:id] | resources:read; minimal resource/roster DTO, đủ cho duty UI |
+| GET /resources/{beds,machines,employees}[/:id] | resources:read, dữ liệu danh mục |
+| GET /resources/stations | resources:read, trạm và máy cùng revision, vị trí gắn, nơi cất, tình trạng bận, phiên bản và đợt phục hồi |
+| GET /resources/staffing | resources:read, nhân viên, trạng thái trực, yêu cầu chờ, trần giám sát, số việc thật, số giường giám sát và số việc đã xếp. Không trả mã lượt hoặc lịch chi tiết |
+| GET /resources/beds/:id/assignments | resources:manage, lịch sử gắn và tháo máy theo trạm |
+| PATCH /resources/beds/:id/machine | resources:manage, kiểm trạm READY và máy dưới khóa. Gắn lần đầu, thay hoặc tháo riêng. Khi tháo, vị trí cất `storageZone` và mốc kết thúc được ghi cùng giao dịch |
 | POST/PATCH /resources/{beds,machines,employees}[/:id] | resources:manage; drain/history |
 | PATCH /resources/employees/:id/duty | employees:duty; 200 applied/202 pending |
+| GET /catalog | `catalog:read` đọc bốn nhóm đang áp dụng. `?drafts=true` cần `clinical:draft` để xem cả nháp và lịch sử. Trả `actorId`, `revision`, `configVersion`, `recoveryEpoch`, `now`. Nếu phiên bản thay đổi trong lúc đọc thì trả 409, khi cần phục hồi trả 503. |
 | GET /catalog/{procedures,packages,policies,diagnosis-codes}[/:id] | catalog:read chỉ ACTIVE; đọc draft cần clinical:draft |
 | POST/PATCH /catalog/{procedures,packages,policies,diagnosis-codes}[/:id] | clinical:draft; soft-retire không xóa history |
 | POST /catalog/:kind/:id/approve | clinical:approve, optimistic version/audit |

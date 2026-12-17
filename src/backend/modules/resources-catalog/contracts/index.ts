@@ -1,2 +1,95 @@
-// Public operations are added with their owning use cases. Do not export internal models.
-export {}
+// Consumers supply their opaque transaction type. No repository crosses this boundary.
+export interface ResourceKeys { employees: string[]; beds: string[]; machines: string[] }
+export interface EmployeeInfo {
+  id: string; code: string; name: string; version: number
+  employment: 'ACTIVE' | 'INACTIVE'; duty: 'ON_DUTY' | 'ON_BREAK' | 'OFF_DUTY'
+  pending: 'ON_BREAK' | 'OFF_DUTY' | null
+  monitorLimit: number | null; canTreat: boolean; canExamine: boolean; jobTitle: string
+}
+export interface BedInfo {
+  id: string; code: string; name: string; version: number
+  admin: 'ACTIVE' | 'MAINTENANCE' | 'DRAINING' | 'RETIRED'
+  state: 'READY' | 'RESERVED' | 'IN_TREATMENT' | 'CLEANING'
+  kind: 'TREATMENT_BED' | 'EXAM_DESK'; zone: string; sortOrder: number
+}
+export interface MachineInfo {
+  id: string; code: string; name: string; version: number
+  admin: 'ACTIVE' | 'MAINTENANCE' | 'RETIRED'
+  mobility: 'FIXED_TO_STATION' | 'PORTABLE_POOL'; device: string; location: string | null
+  storageZone?: string | null
+}
+export interface DutyLoad {
+  actual: number; monitors: number; plannedIds: string[]
+  busy: { start: number; end: number | null; kind: string }[]
+}
+export interface ResourceSnapshot {
+  employees: EmployeeInfo[]; beds: BedInfo[]; machines: MachineInfo[]
+}
+export interface DispatchConfigurationPort<Tx> {
+  configuration(tx: Tx): Promise<{
+    version: number
+    preferences: { tieBreakMode: 'CONTINUITY' | 'BALANCE_LOAD'; waitAlertBypasses: number
+      waitAlertMinutes: number; overdueReminderMinutes: number }
+    policy: null | { id: string; version: number; uses: number; returnDays: number; reviewAfter: number
+      exam: number; between: number; cleanup: number; transition: number; move: number
+      candidates: number; horizon: number; budgetMs: number; sequence?: 'FIXED' | 'FLEXIBLE'
+      concurrentPairs: readonly (readonly [string, string])[] }
+  }>
+}
+export interface ResourceCommitPort<Tx> {
+  lockAndRead(tx: Tx, keys: ResourceKeys): Promise<ResourceSnapshot>
+  applyBedState(tx: Tx, id: string, version: number, state: BedInfo['state']): Promise<BedInfo>
+}
+export interface EmployeeDutyPort<Tx> {
+  readDuty(tx: Tx, id: string): Promise<{ employee: EmployeeInfo; load: DutyLoad }>
+  skills(tx: Tx, employeeId: string, procedureId: string): Promise<{
+    start: number; end: number | null; procedureId: string
+    skills: readonly ('DIRECT' | 'SETUP_DIRECT' | 'MACHINE_RUN' | 'CLOSEOUT')[]
+  }[]>
+  finalizePending(tx: Tx, employeeId: string, version: number, actor: string, reason: string): Promise<EmployeeInfo>
+}
+export interface DiagnosisCatalogPort<Tx> {
+  diagnosisAt(tx: Tx, code: string, when: number | null): Promise<{ id: string; version: number; name: string } | null>
+  activeDiagnosis(tx: Tx, id: string): Promise<boolean>
+  procedurePair(tx: Tx, procedureId: string, versionId: string, historical: boolean): Promise<boolean>
+}
+export interface ResourceMetricsPort<Tx> {
+  roster(tx: Tx): Promise<ResourceSnapshot>
+}
+export interface IntakeSnapshot {
+  key:string; start:number; end:number; cutoff:number; openedAt:number; openedBy:string; calendarVersion:number
+  extension?:{until:number; approvedBy:string; approvedAt:number; reason:string}
+}
+export interface IntakeDeskPort<Tx> {
+  desk(tx:Tx,actor:string):Promise<{snapshot:IntakeSnapshot|null;gate:'OPEN'|'PAUSED';opened:boolean;now:number;
+    epoch:string;configVersion:number;recovery:boolean;revision:string;accepting:boolean}>
+}
+export interface IntakeWindowPort<Tx> extends OperatingWindowPort<Tx> {
+  lockedWindow(tx:Tx,actor:string):Promise<{snapshot:IntakeSnapshot;gate:'OPEN'|'PAUSED';opened:boolean;now:number;
+    epoch:string;configVersion:number;recovery:boolean}>
+  saveWindow(tx:Tx,snapshot:IntakeSnapshot,gate:'OPEN'|'PAUSED'):Promise<void>
+}
+export interface OperatingWindowPort<Tx> {
+  datasetId(tx: Tx): Promise<string>
+  current(tx: Tx, lock: boolean): Promise<{
+    calendarVersion: number; configVersion: number; epoch: string; accepting: boolean
+    autoResumeRequired: boolean; recovery: boolean; now: number; windowKey: string | null; snapshot?: IntakeSnapshot | null
+  }>
+}
+
+export interface ClinicalOption {id:string;code:string;name:string;version:number}
+export interface TreatmentCatalog {
+  diagnoses:ClinicalOption[]
+  packages:(ClinicalOption & {procedureIds:readonly string[];concurrentPairs?:readonly (readonly [string,string])[];defaultSessions:number|null;sequence?:'FIXED'|'FLEXIBLE'})[]
+  methods:(ClinicalOption & {procedureId:string;totalMinutes:number;steps:readonly {stepKind:string;durationMinutes:number}[]})[]
+}
+export interface HistoricalOption extends ClinicalOption {
+  approvedAt:number;endedAt:number|null;status:string;procedureId:string|null
+}
+export interface HistoryCatalog {
+  diagnoses:HistoricalOption[];methods:HistoricalOption[];packages:HistoricalOption[]
+}
+export interface TreatmentCatalogPort<Tx>{
+  treatmentOptions(tx:Tx):Promise<TreatmentCatalog>
+  historyOptions(tx:Tx):Promise<HistoryCatalog>
+}

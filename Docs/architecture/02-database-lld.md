@@ -101,6 +101,8 @@ CREATE TABLE beds (
 
 -- 2. Máy điện châm & Thiết bị điều trị
 CREATE TABLE machines (
+    current_bed_id      UUID REFERENCES beds(id), -- Vị trí gần nhất của máy lưu động
+    storage_zone        VARCHAR(64), -- Nơi cất khi chưa gắn, không thay lịch sử gắn máy
     id                  UUID PRIMARY KEY,
     code                VARCHAR(32) NOT NULL UNIQUE,
     display_name        VARCHAR(100) NOT NULL,

@@ -4,13 +4,20 @@ import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { X509Certificate } from 'node:crypto'
 import type { Settings } from '../config/settings.js'
+import type { StartupPorts } from '../shared/application/startup.js'
+import type { LocalBindings } from './identity.js'
 import { createApp } from './app.js'
 import { createAppContainer } from './container.js'
 
-export async function startHost(config: Settings, launch?: { key: string; unclean: boolean }) {
-  const container = createAppContainer(config, launch)
+export async function startHost(config: Settings, launch?: { key: string; unclean: boolean },
+  verified?: { installation: StartupPorts; bindings: Omit<LocalBindings, 'origin'> }) {
+  if (verified && !launch) throw new Error('Authenticated routes require the local HTTPS launcher')
+  let origin = ''
+  const container = createAppContainer(config, launch, verified?.installation,
+    verified ? { ...verified.bindings, origin: () => origin } : undefined)
   const app = createApp(container.health, {
     spaOrigin: config.spaOrigin,
+    catalog: container.catalog,
     assets: fileURLToPath(new URL('../../frontend/', import.meta.url)),
     onError: () => container.logger.error('Request failed'),
   })
@@ -34,6 +41,7 @@ export async function startHost(config: Settings, launch?: { key: string; unclea
   }
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Missing listener')
+  if (launch) origin = 'https://127.0.0.1:' + address.port
   let closing: Promise<void> | undefined
   return {
     port: address.port, fingerprint,

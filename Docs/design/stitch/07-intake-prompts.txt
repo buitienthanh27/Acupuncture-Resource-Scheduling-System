@@ -1,0 +1,47 @@
+CLINICFLOW · GOOGLE STITCH · OC-03 · TIẾP NHẬN VÀ KHÁM ĐẦU
+
+Trong cùng dự án ClinicFlow, thiết kế tiếp các khung 32–43. Giữ nguyên những khung đã có. Tạo các màn hình và trạng thái riêng có tên theo số, cho ứng dụng Windows tại quầy, toàn bộ nội dung bằng tiếng Việt tự nhiên. Mỗi khung có một nhiệm vụ chính. Chỉ dùng dữ liệu minh họa dưới đây.
+
+PHONG CÁCH VÀ MẪU CHUẨN
+
+Kế thừa mẫu 08B, danh sách nhân viên 12, ngăn chi tiết 13 và lịch làm việc 28. Nền trắng ngà ấm, màu xanh ngọc đậm, Be Vietnam Pro, chữ số thẳng cột, xanh nhạt cho hàng đang chọn, hổ phách cho việc cần xác nhận và đỏ cho lỗi ngăn tiếp tục. Từng trạng thái có chữ và biểu tượng. Tham khảo cách SAP Fiori List Report và Object Page phân cấp bảng, tiêu đề hồ sơ và thanh hành động. Giao diện bình tĩnh, ít đường viền, khoảng trống tập trung quanh hành động, ưu tiên đọc nhanh tên và mã. Tránh bảng thẻ KPI, hình trang trí, gradient, bảng xanh dương và menu chưa có chức năng.
+
+Bản chính 1440×900 và biến thể 1024×768 cho từng nhóm. Giữ tiêu đề hồ sơ, mã, lượt, người thao tác và hành động chính trong tầm mắt. Ngăn bên phải ở khung lớn, ngăn phủ ở khung nhỏ. Bảng cuộn trong vùng riêng, tiêu đề cố định. Không thu nhỏ chữ để nhét hết cột. Nút chính cao 48px, thứ tự Tab rõ, có focus, Esc và nút đóng. Đánh dấu đã nhập nhưng chưa lưu. Không dùng xác nhận chỉ bằng màu. Không có mobile, đăng nhập KTV hay dịch vụ mạng.
+
+32 · Tìm người bệnh
+Ô tìm tên, mã, bốn số cuối điện thoại được focus khi mở. Danh sách chứa hai người trùng tên “An Mẫu” với mã BN-001 và BN-015, năm sinh, điện thoại che còn 4 số, tiến độ 3/10 và trạng thái lượt. Ngăn chi tiết hiển thị “Buổi dự kiến 4/10”, giờ đến, ca, hồ sơ đang chọn và nút “Tiếp nhận”. Tạo khung chưa tìm, không có kết quả, đang có lượt, tạm vắng và cần rà soát lịch sử. Không tự chọn hàng đầu tiên. Tài khoản chỉ được xem không có nút ghi.
+
+33 · Tạo và sửa hồ sơ
+Mã nội bộ, họ tên, mã tham chiếu nếu có, năm sinh, giới tính, số điện thoại, ghi chú vận hành. Mã nội bộ cố định khi sửa. Khung trùng mã, trùng tên và số điện thoại đặt hai hồ sơ cạnh nhau, cho xem lại. Không tự gộp hoặc tạo thay thế. Khi dữ liệu đã đổi, so sánh bản vừa đọc và bản đang nhập.
+
+34 · Ghi nhận có mặt
+Hiển thị rõ ca đang nhận, người bệnh, mã, liệu trình đang mở. Người mới được chờ khám dù chưa có tổng số buổi. Tái khám đi tiếp cùng đợt. Khung y lệnh ngoài chờ xác minh và chuyển sang chờ khám khi thiếu căn cứ. Chưa xác minh thì không giữ bàn hay giường. Chặn lượt trùng kể cả đang tạm vắng. Bổ sung trường hợp trở lại từ lịch hẹn ca sáng khi ca chiều đã mở. Không tự đưa khách sang ca mới.
+
+35 · Cửa nhận theo ca
+Một dải thao tác gọn ở đầu trang Tiếp nhận. Ca sáng 07:30–11:30, ngừng nhận lúc 11:10. Mở thủ công, tạm ngừng, mở lại và trạng thái hết giờ nhận. Khung 11:09:59 và 11:10:00. Owner, Admin hoặc Trưởng nhóm mới được duyệt hoặc thu hồi gia hạn có lý do, ví dụ tới 11:20. Hết gia hạn, ca đã tạm dừng, ngoài giờ và đang phục hồi là các trạng thái riêng. Hiển thị giờ máy chủ. Gia hạn không thay đổi giờ kết thúc ca. Lượt đang điều trị vẫn tiếp tục. Giữ đủ chỗ cho thông tin dự báo sau này, chưa thiết kế toàn bảng điều phối.
+
+36 · Chờ khám và khám đầu
+Hàng chờ theo giờ đến. Bàn, người khám, trạng thái đi làm và khoảng trống. Đang khám, quá giờ dự kiến nhưng chưa kết thúc, bàn bận, bàn trống, bắt đầu, kết thúc có xác nhận và thời gian đệm. Tách tài khoản nhập khỏi người thực hiện. Khung “Đã khám, chờ bổ sung” giữ kết quả, cho bổ sung gói hoặc tổng mà không khám lại. Chỉ người đủ quyền xác nhận chuyên môn. Phân biệt người có y lệnh ngoài hợp lệ không cần khám tại bàn.
+
+37 · Xác nhận chỉ định
+Gói và phiên bản, tổng gợi ý và số buổi được duyệt riêng, tên thủ thuật và thứ tự, danh sách bước cùng thời gian. Mặc định cố định, chỉ cho đổi thứ tự khi y lệnh cho phép rõ. Phê duyệt cặp đồng thời riêng bởi Phụ trách chuyên môn. Bản trước và sau cập nhật. Khi rút một thủ thuật, đánh dấu mục và phần phụ thuộc cần duyệt lại. Nếu chưa rõ ảnh hưởng, giữ toàn bộ phần chưa bắt đầu. Giữ nguyên phần đang làm và đã hoàn tất. Có lỗi phiên bản cũ và liên kết xem lý do.
+
+38 · Lịch sử mã bệnh và rà soát
+Dòng thời gian nêu mã minh họa D-TEST, phiên bản, ngày hiệu lực, người và nguồn xác nhận. Cùng mã qua các phiên bản có 42 lượt liên tiếp. Lượt 43 và 44 mỗi lượt cần quyết định riêng của người chuyên môn, nguồn, lý do và thời gian. Cho giữ nguyên mã nếu đúng thực tế. Không tự thay mã, không gợi ý mã khác, không khẳng định bảo hiểm. Chỉ xem ở Lễ tân, phân biệt bản cũ đã xác nhận với bản mới.
+
+39 · Điều kiện thủ thuật
+Hiển thị số lần theo từng thủ thuật, phiên bản chính sách, lý do và điều kiện còn thiếu. Ví dụ 20/21 yêu cầu thêm 2 lần độc lập thì phải sửa chỉ định. 21/21 chưa đổi thì chưa có ngày mở lại. Đã thực hiện phương pháp khác ngày 01/12 10:00 thì đủ 7 ngày lúc 08/12 10:00. Tách khung còn chờ, cần đọc lại từ máy chủ, đủ điều kiện và lịch sử chưa rõ. Nhấn mạnh đây là số lần hoàn tất theo bệnh nhân, không nhân theo nhân viên. Các mốc chỉ là ví dụ cấu hình.
+
+40 · Tiến độ và kết thúc liệu trình
+9/10, 10/10, dự kiến 11/10 vượt 1, 11/10 đã ghi thật, gián đoạn bảo lưu và lượt 12 cần xác nhận mới. Chỉ Owner, Admin hoặc Trưởng nhóm xác nhận vượt có lý do cho đúng lượt. Không tự nâng tổng hay mở giường. Chỉ người khám hoặc Phụ trách chuyên môn kết thúc đợt. Khung riêng cho đóng sớm, còn lượt hoạt động, chờ vệ sinh, chưa chốt kết quả và đã đóng. Lịch sử vẫn giữ khi sang đợt mới.
+
+41 · Tạm vắng, trở lại, rời hàng, hẹn khác ca
+Bốn thao tác tách biệt có người xác nhận, thời điểm và lý do. Trưởng nhóm xác nhận vắng trước tiếp xúc, khi quay lại cùng ca giữ mốc 08:00 và hai lần bị vượt. Không tự lấy lại giường. Giữ chỗ đang chờ xác minh, đã dùng thì chuyển xử lý và vệ sinh. Hoãn khác ca đóng lượt cũ có lý do, hủy lần khám đang chờ, không cộng buổi. Khi trở lại tạo lượt liên kết và giờ chờ mới nếu ca đang nhận.
+
+42 · CSV khởi tạo hồ sơ
+Tải mẫu, chọn tệp, xem trước bảng theo dòng. Thiếu mã, trùng mã, trùng tên và điện thoại, tệp đã thay đổi, lỗi cần sửa, xác nhận ghi và kết quả. Tách khỏi nhập lịch sử điều trị. Không ghi khi xem trước, không tự gộp.
+
+43 · Lịch sử điều trị Excel tùy chọn
+Cho “Bắt đầu dùng ngay” hoặc “Nhập lịch sử sau”. Tải mẫu .xlsx, chọn tệp, đối chiếu theo nhóm bệnh nhân, so sánh tiến độ trước và sau, chi tiết theo buổi, lần thực hiện, nhân viên và mã bệnh. Ví dụ 95 nhóm khớp, 5 nhóm lỗi. Lễ tân chuẩn bị, chuyên môn xác minh nguồn, Owner/Admin/Trưởng nhóm xác nhận ghi 95 nhóm. Cho xuất danh sách lỗi, sửa và nạp lại 5 nhóm. Tách người xác nhận ban đầu, người kiểm chứng hiện tại và người duyệt nhập. Buổi nhiều người cần bằng chứng người chính. Hiển thị tệp thay đổi, nạp lặp, mã đã ngừng, số lần vượt tổng, lịch sử làm đổi điều kiện, không phát sinh giữ chỗ.
+
+Với mỗi nhóm tạo cả trạng thái tải, trống, từ chối quyền, phiên hết hạn, dữ liệu thay đổi, lỗi sát trường và mất kết nối khi chưa rõ đã lưu. Cho đối chiếu trước khi gửi lại. Không hiển thị thông tin người bệnh ngoài cửa sổ đăng nhập. Không sửa khung 01–31, không sinh mã chương trình.

@@ -25,8 +25,8 @@ Mỗi màn hình và chức năng hiển thị đi qua [Google Stitch](../design
 | /board | Board read của 6 vai trò điều hành; điều phối/tiến độ mọi trạm theo execution:any; đủ chức năng không phụ thuộc điện thoại |
 | /intake | Patient/queue; hoàn tất khám và xác nhận diagnosis chỉ EXAMINER/MEDICAL_LEAD; Leader/Admin kiêm role để thực hiện |
 | /intake/history-import | Tùy chọn. Lễ tân có thể tải mẫu Excel, xem trước và lưu lỗi. Chỉ Owner/Admin/Leader được xác nhận. Phân biệt với nhập thông tin bệnh nhân cơ bản |
-| /resources | Beds/machines theo resources:manage; tất cả employee có Đi làm/Nghỉ theo employees:duty |
-| /catalog | Procedures/packages/policies/diagnosis codes: CRUD draft/retire; publish cần Medical Lead |
+| /resources | Xem trạm và máy theo resources:read. Quản lý và lịch sử gắn/tháo cần resources:manage. [Giường và máy](../design/stitch/03-resources-review.md) tách trạng thái quản lý khỏi sử dụng. [Nhân viên và lịch](../design/stitch/06-oc02-review.md) dùng `?tab=staff` và `?tab=calendar`. Trạng thái trực theo employees:duty |
+| /catalog | Thủ thuật, gói, chính sách và mã bệnh theo phiên bản. Công bố cần Medical Lead. `?tab=preferences` tách ưu tiên và cảnh báo vận hành khỏi duyệt chuyên môn |
 | /reports | KPI/simulation, Excel thực hiện theo ngày và backfill theo permission riêng |
 | /audit | Owner/Admin, allowlist fields |
 | /ops/recovery | Restricted recovery workspace theo ops:recovery:review; đối chiếu physical/history, không cho dùng normal board để nhận/phân bổ mới trước release |
@@ -160,3 +160,7 @@ Kiểm trên bản đóng gói theo [mục 5.3](../requirements/verification-con
 - Hiện đã tính, tổng, lần dự kiến và số vượt. Yêu cầu lý do cho từng lượt, phân biệt chờ xác nhận vượt tổng với khóa thủ thuật và rà soát mã bệnh. Hiện mới nhất sau khi xác nhận hoặc dữ liệu thay đổi. Không tự xác nhận khi refresh. Owner/Admin/Leader xác nhận vượt và đổi ưu tiên phụ có lưu vết trong ca. Tách thao tác kết thúc của EXAMINER/MEDICAL_LEAD, hiển thị việc còn mở hoặc xung đột khi đóng.
 - Tách giờ ghi và giờ thực, tạm ngừng và tiếp tục, người giao và nhận, chờ dọn và đang dọn. Dọn ngay cho gộp mốc, dọn muộn cần giờ bắt đầu. Đính chính hiển thị bản trước/sau và ngày báo cáo cần xuất lại. Thông báo đã thấy độc lập với hoàn tất. Mọi lệnh gửi theo ID và phiên bản cụ thể, tải lại nếu xung đột.
 - 108B. Hiện ổ đích, số GB trống, ngưỡng có thể chỉnh theo quyền và tình trạng đủ chỗ cho lần kế. Tách chưa đo được, dưới ngưỡng và không đủ chỗ. Không suy ra số ngày hoặc gợi ý xóa tự động.
+
+## Quầy OC-03 đã kiểm tại máy
+
+[31 ảnh](../process/evidence/oc03-final/index.html) · [Thiết kế nguồn và đối chiếu](../design/stitch/08-oc03-review.md). Tại /intake, xác nhận đủ dữ kiện có thể kết thúc khám kèm chỉ định. Khi sửa mục phải thấy mục cũ, thay đổi và phần phụ thuộc cần duyệt. Không gửi lại ngầm khi điều kiện đổi. /intake/history-import cho phép bỏ qua, nạp tệp sau và lưu riêng lỗi CSV. Tách xem trước, xác minh và duyệt từng nhóm, kiểm phiên khi chuyển người trực. Đường dẫn con phải tải lại được qua gốc Express.

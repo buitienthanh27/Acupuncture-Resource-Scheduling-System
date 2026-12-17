@@ -4,6 +4,7 @@ import { healthRouter, type HealthDependencies } from '../shared/presentation/he
 export function createApp(deps: HealthDependencies, options: {
   spaOrigin: string
   assets?: string
+  catalog?: express.Router | undefined
   onError(): void
 }) {
   const app = express()
@@ -19,7 +20,12 @@ export function createApp(deps: HealthDependencies, options: {
     next()
   })
   app.use(healthRouter(deps))
-  if (options.assets) app.use(express.static(options.assets, { dotfiles: 'deny' }))
+  if (options.catalog) app.use('/api/v1', options.catalog)
+  const assets = options.assets
+  if (assets) {
+    app.use(express.static(assets, { dotfiles: 'deny' }))
+    app.get(['/resources','/catalog','/intake','/intake/history-import'], (_req, res) => res.sendFile('index.html', { root: assets }))
+  }
   app.use((_req, res) => { res.status(404).json({ code: 'NOT_FOUND' }) })
   const handleError: ErrorRequestHandler = (_error, _req, res, next) => {
     options.onError()

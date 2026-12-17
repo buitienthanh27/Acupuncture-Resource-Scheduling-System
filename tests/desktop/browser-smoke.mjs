@@ -76,7 +76,9 @@ async function checkStates(page, origin, width, height) {
   await page.keyboard.press('Space')
   if (width === 1024) assert.equal(await page.evaluate(() => document.getAnimations().length), 0)
   await (await retry.promise).fulfill({ status: 503, body: 'PRIVATE_TEST_DETAIL' })
-  await page.getByRole('button', { name: 'Thử lại' }).waitFor()
+  // Substring matching also finds the busy label “Đang thử lại”.
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).waitFor()
+  assert.equal(await button.isEnabled(), true)
   assert.equal(await button.evaluate(el => el === document.activeElement), true)
   assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_TEST_DETAIL|127\.0\.0\.1/)
   await page.keyboard.press('Space')

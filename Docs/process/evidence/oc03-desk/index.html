@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'">
+<title>ClinicFlow · Kiểm tra quầy tiếp nhận</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f7f2;color:#123d3b;font:15px/1.55 "Segoe UI",sans-serif}header{background:#083f3c;color:white;display:flex;align-items:center;gap:20px;padding:15px 3vw}header strong{font-size:21px}header span{border-left:1px solid #67928c;padding-left:20px}
+main{max-width:1800px;margin:auto;padding:18px 2vw;display:grid;grid-template-columns:minmax(255px,21%) 1fr;gap:2.5vw}
+nav{height:calc(100vh - 110px);overflow:auto;padding-right:8px}
+a{color:inherit;text-decoration:none}nav a{display:flex;align-items:baseline;gap:8px;padding:6px 9px;border-radius:7px;font-size:14px}nav b{font-variant-numeric:tabular-nums;color:#497771;font-size:12px}
+nav a:hover,body:has(#reception-1440:target) [href="#reception-1440"],body:has(#reception-1024:target) [href="#reception-1024"],body:has(#profile-1440:target) [href="#profile-1440"],body:has(#profile-1024:target) [href="#profile-1024"],body:has(#create-1024:target) [href="#create-1024"],body:has(#compare-1024:target) [href="#compare-1024"],body:has(#confirm-1024:target) [href="#confirm-1024"],body:has(#existing-1024:target) [href="#existing-1024"],body:has(#csv-errors:target) [href="#csv-errors"],body:has(#extension:target) [href="#extension"],body:has(#queue-1440:target) [href="#queue-1440"],body:has(#exam-start:target) [href="#exam-start"],body:has(#exam-complete:target) [href="#exam-complete"],body:has(#buffer:target) [href="#buffer"],body:has(#order-checks:target) [href="#order-checks"],body:has(#eligibility-1024:target) [href="#eligibility-1024"],body:has(#diagnosis:target) [href="#diagnosis"],body:has(#diagnosis-1024:target) [href="#diagnosis-1024"],body:has(#ready-for-bed:target) [href="#ready-for-bed"],body:has(#overrun:target) [href="#overrun"],body:has(#limit:target) [href="#limit"],body:has(#review:target) [href="#review"],body:has(#timeline:target) [href="#timeline"],body:has(#review-reason:target) [href="#review-reason"],body:not(:has(:target)) nav a:first-of-type{background:#dbece4;color:#064c43;font-weight:600}
+a:focus-visible{outline:3px solid #156bb3;outline-offset:-3px}
+h2{font-size:14px;margin:14px 0 5px;border-bottom:1px solid #c8dad2;padding:0 0 6px 8px}h2:first-child{margin-top:0}
+h1{letter-spacing:-.5px;line-height:1.25;font-size:clamp(20px,2vw,30px);margin:4px 0 14px}small,footer{color:#476c68}figure{margin:0;display:none}figure:target,body:not(:has(:target)) figure:first-child{display:block}
+img{display:block;border:1px solid #ccdad3;border-radius:10px;width:100%;height:auto;max-height:calc(100vh - 258px);object-fit:contain;background:white}
+footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;font-size:13px}footer a{padding:7px 12px;color:#054740;background:white;border:1px solid #b3cec3;font-weight:600;border-radius:8px}footer a:hover{background:#e0eee5}
+@media(max-width:850px){main{display:flex;flex-direction:column-reverse}nav{height:auto}footer{flex-wrap:wrap}header{font-size:13px}img{max-height:none}}
+</style></head><body>
+<header><strong>ClinicFlow</strong><span>Quầy tiếp nhận · OC-03</span><span>17/12/2026</span></header>
+<main><nav aria-label="Ảnh kiểm tra"><h2>Tìm và tiếp nhận</h2><a href="#reception-1440"><b>01</b>Quầy tiếp nhận</a>
+<a href="#reception-1024"><b>02</b>Quầy ở màn hình nhỏ</a>
+<a href="#profile-1440"><b>03</b>Chọn đúng người khi trùng tên</a>
+<a href="#profile-1024"><b>04</b>Xem liệu trình tại quầy</a>
+<a href="#create-1024"><b>05</b>Tạo hồ sơ</a>
+<a href="#compare-1024"><b>06</b>Đối chiếu đuôi số</a>
+<a href="#confirm-1024"><b>07</b>Xác nhận có mặt</a>
+<a href="#existing-1024"><b>08</b>Đã có lượt hoạt động</a>
+<a href="#csv-errors"><b>09</b>Đối chiếu lỗi CSV</a>
+<a href="#extension"><b>10</b>Gia hạn trong ca</a>
+<h2>Khám và chỉ định</h2><a href="#queue-1440"><b>11</b>Các lượt đang hoạt động</a>
+<a href="#exam-start"><b>12</b>Chọn bàn và người khám</a>
+<a href="#exam-complete"><b>13</b>Kết thúc khám, chờ bổ sung</a>
+<a href="#buffer"><b>14</b>Bàn còn bận trong thời gian đệm</a>
+<a href="#order-checks"><b>15</b>Gói và số buổi riêng</a>
+<a href="#eligibility-1024"><b>16</b>Đối chiếu từng thủ thuật</a>
+<a href="#diagnosis"><b>17</b>Xác nhận chuyên môn</a>
+<a href="#diagnosis-1024"><b>18</b>Xác nhận ở màn hình nhỏ</a>
+<a href="#ready-for-bed"><b>19</b>Đã vào hàng chờ giường</a>
+<h2>Kiểm tra giới hạn</h2><a href="#overrun"><b>20</b>Buổi dự kiến 11/10</a>
+<a href="#limit"><b>21</b>Chặn yêu cầu 20 + 2 lần</a>
+<a href="#review"><b>22</b>Rà soát sau 42 lượt</a>
+<a href="#timeline"><b>23</b>Lịch sử mã bệnh theo lượt</a>
+<a href="#review-reason"><b>24</b>Căn cứ cho lượt hiện tại</a></nav>
+<section aria-label="Ảnh chụp Chrome"><figure id="reception-1440">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 1 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Quầy tiếp nhận</h1>
+<a href="reception-1440.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="reception-1440.png" alt="Quầy tiếp nhận"></a>
+<footer><a href="#review-reason">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#reception-1024">Tiếp →</a></footer>
+</figure>
+<figure id="reception-1024">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 2 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Quầy ở màn hình nhỏ</h1>
+<a href="reception-1024.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="reception-1024.png" alt="Quầy ở màn hình nhỏ"></a>
+<footer><a href="#reception-1440">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#profile-1440">Tiếp →</a></footer>
+</figure>
+<figure id="profile-1440">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 3 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Chọn đúng người khi trùng tên</h1>
+<a href="profile-1440.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="profile-1440.png" alt="Chọn đúng người khi trùng tên"></a>
+<footer><a href="#reception-1024">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#profile-1024">Tiếp →</a></footer>
+</figure>
+<figure id="profile-1024">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 4 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Xem liệu trình tại quầy</h1>
+<a href="profile-1024.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="profile-1024.png" alt="Xem liệu trình tại quầy"></a>
+<footer><a href="#profile-1440">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#create-1024">Tiếp →</a></footer>
+</figure>
+<figure id="create-1024">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 5 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Tạo hồ sơ</h1>
+<a href="create-1024.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="create-1024.png" alt="Tạo hồ sơ"></a>
+<footer><a href="#profile-1024">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#compare-1024">Tiếp →</a></footer>
+</figure>
+<figure id="compare-1024">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 6 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Đối chiếu đuôi số</h1>
+<a href="compare-1024.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="compare-1024.png" alt="Đối chiếu đuôi số"></a>
+<footer><a href="#create-1024">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#confirm-1024">Tiếp →</a></footer>
+</figure>
+<figure id="confirm-1024">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 7 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Xác nhận có mặt</h1>
+<a href="confirm-1024.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="confirm-1024.png" alt="Xác nhận có mặt"></a>
+<footer><a href="#compare-1024">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#existing-1024">Tiếp →</a></footer>
+</figure>
+<figure id="existing-1024">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 8 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Đã có lượt hoạt động</h1>
+<a href="existing-1024.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="existing-1024.png" alt="Đã có lượt hoạt động"></a>
+<footer><a href="#confirm-1024">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#csv-errors">Tiếp →</a></footer>
+</figure>
+<figure id="csv-errors">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 9 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Đối chiếu lỗi CSV</h1>
+<a href="csv-errors.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="csv-errors.png" alt="Đối chiếu lỗi CSV"></a>
+<footer><a href="#existing-1024">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#extension">Tiếp →</a></footer>
+</figure>
+<figure id="extension">
+<small>Tìm và tiếp nhận &nbsp; / &nbsp; 10 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Gia hạn trong ca</h1>
+<a href="extension.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="extension.png" alt="Gia hạn trong ca"></a>
+<footer><a href="#csv-errors">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#queue-1440">Tiếp →</a></footer>
+</figure>
+<figure id="queue-1440">
+<small>Khám và chỉ định &nbsp; / &nbsp; 11 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Các lượt đang hoạt động</h1>
+<a href="queue-1440.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="queue-1440.png" alt="Các lượt đang hoạt động"></a>
+<footer><a href="#extension">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#exam-start">Tiếp →</a></footer>
+</figure>
+<figure id="exam-start">
+<small>Khám và chỉ định &nbsp; / &nbsp; 12 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Chọn bàn và người khám</h1>
+<a href="exam-start.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="exam-start.png" alt="Chọn bàn và người khám"></a>
+<footer><a href="#queue-1440">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#exam-complete">Tiếp →</a></footer>
+</figure>
+<figure id="exam-complete">
+<small>Khám và chỉ định &nbsp; / &nbsp; 13 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Kết thúc khám, chờ bổ sung</h1>
+<a href="exam-complete.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="exam-complete.png" alt="Kết thúc khám, chờ bổ sung"></a>
+<footer><a href="#exam-start">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#buffer">Tiếp →</a></footer>
+</figure>
+<figure id="buffer">
+<small>Khám và chỉ định &nbsp; / &nbsp; 14 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Bàn còn bận trong thời gian đệm</h1>
+<a href="buffer.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="buffer.png" alt="Bàn còn bận trong thời gian đệm"></a>
+<footer><a href="#exam-complete">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#order-checks">Tiếp →</a></footer>
+</figure>
+<figure id="order-checks">
+<small>Khám và chỉ định &nbsp; / &nbsp; 15 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Gói và số buổi riêng</h1>
+<a href="order-checks.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="order-checks.png" alt="Gói và số buổi riêng"></a>
+<footer><a href="#buffer">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#eligibility-1024">Tiếp →</a></footer>
+</figure>
+<figure id="eligibility-1024">
+<small>Khám và chỉ định &nbsp; / &nbsp; 16 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Đối chiếu từng thủ thuật</h1>
+<a href="eligibility-1024.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="eligibility-1024.png" alt="Đối chiếu từng thủ thuật"></a>
+<footer><a href="#order-checks">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#diagnosis">Tiếp →</a></footer>
+</figure>
+<figure id="diagnosis">
+<small>Khám và chỉ định &nbsp; / &nbsp; 17 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Xác nhận chuyên môn</h1>
+<a href="diagnosis.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="diagnosis.png" alt="Xác nhận chuyên môn"></a>
+<footer><a href="#eligibility-1024">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#diagnosis-1024">Tiếp →</a></footer>
+</figure>
+<figure id="diagnosis-1024">
+<small>Khám và chỉ định &nbsp; / &nbsp; 18 trên 24 &nbsp; · &nbsp; 1024 × 768</small><h1>Xác nhận ở màn hình nhỏ</h1>
+<a href="diagnosis-1024.png" aria-label="Xem ảnh gốc"><img width="1024" height="768" src="diagnosis-1024.png" alt="Xác nhận ở màn hình nhỏ"></a>
+<footer><a href="#diagnosis">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#ready-for-bed">Tiếp →</a></footer>
+</figure>
+<figure id="ready-for-bed">
+<small>Khám và chỉ định &nbsp; / &nbsp; 19 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Đã vào hàng chờ giường</h1>
+<a href="ready-for-bed.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="ready-for-bed.png" alt="Đã vào hàng chờ giường"></a>
+<footer><a href="#diagnosis-1024">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#overrun">Tiếp →</a></footer>
+</figure>
+<figure id="overrun">
+<small>Kiểm tra giới hạn &nbsp; / &nbsp; 20 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Buổi dự kiến 11/10</h1>
+<a href="overrun.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="overrun.png" alt="Buổi dự kiến 11/10"></a>
+<footer><a href="#ready-for-bed">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#limit">Tiếp →</a></footer>
+</figure>
+<figure id="limit">
+<small>Kiểm tra giới hạn &nbsp; / &nbsp; 21 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Chặn yêu cầu 20 + 2 lần</h1>
+<a href="limit.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="limit.png" alt="Chặn yêu cầu 20 + 2 lần"></a>
+<footer><a href="#overrun">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#review">Tiếp →</a></footer>
+</figure>
+<figure id="review">
+<small>Kiểm tra giới hạn &nbsp; / &nbsp; 22 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Rà soát sau 42 lượt</h1>
+<a href="review.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="review.png" alt="Rà soát sau 42 lượt"></a>
+<footer><a href="#limit">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#timeline">Tiếp →</a></footer>
+</figure>
+<figure id="timeline">
+<small>Kiểm tra giới hạn &nbsp; / &nbsp; 23 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Lịch sử mã bệnh theo lượt</h1>
+<a href="timeline.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="timeline.png" alt="Lịch sử mã bệnh theo lượt"></a>
+<footer><a href="#review">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#review-reason">Tiếp →</a></footer>
+</figure>
+<figure id="review-reason">
+<small>Kiểm tra giới hạn &nbsp; / &nbsp; 24 trên 24 &nbsp; · &nbsp; 1440 × 900</small><h1>Căn cứ cho lượt hiện tại</h1>
+<a href="review-reason.png" aria-label="Xem ảnh gốc"><img width="1440" height="900" src="review-reason.png" alt="Căn cứ cho lượt hiện tại"></a>
+<footer><a href="#timeline">← Trước</a><span>Dữ liệu giả · Ca thử theo giờ chạy · Chọn ảnh để xem kích thước gốc</span><a href="#reception-1440">Tiếp →</a></footer>
+</figure></section></main></body></html>

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  base: './',
+  base: '/',
   // Production builds must never read the backend .env.
   envPrefix: 'CLINICFLOW_PUBLIC_API_ORIGIN',
   server: { host: '127.0.0.1', port: 5173, strictPort: true },

@@ -1,0 +1,19 @@
+// Clinical commands supply identifiers, progress and window metadata only.
+const fields = new Set([
+  'id','code','version','rowVersion','employeeId','employee','roles','active','kind','name','displayName',
+  'admin','zone','sortOrder','state','employment','duty','pending','canTreat','canExamine','jobTitle',
+  'monitorLimit','effectiveAt','skills','procedureId','procedureIds','targetStatus','limit','overloaded',
+  'machineId','mobility','device','location','station','bedId','start','end','term','recheck','recheckPlanned',
+  'row','data','status','approvedAt','endedAt','affected','requiredDeviceType','steps','stepOrder','stepKind',
+  'durationMinutes','allowCloseoutHandoff','totalMinutes','defaultSessions','sequence','concurrentPairs',
+  'uses','returnDays','reviewAfter','exam','between','cleanup','transition','move','budgetMs','horizon','candidates',
+  'calendar','timezone','cutoffBeforeEndMinutes','windows','tieBreakMode','waitAlertBypasses','waitAlertMinutes',
+  'overdueReminderMinutes','gate','windowKey','cutoff','until','approvedBy','patientId','courseId','visitId','completed','total','examDeskId','examinerId','at','policyVersion','next',
+])
+
+export function auditSnapshot(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return Object.freeze(value.map(auditSnapshot))
+  return Object.freeze(Object.fromEntries(Object.entries(value).filter(([name]) => fields.has(name))
+    .map(([key, v]) => [key, auditSnapshot(v)])))
+}

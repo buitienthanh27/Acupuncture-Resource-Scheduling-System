@@ -97,4 +97,10 @@ DB manifest là thứ tự thực thi, không chạy các SQL snippet nhóm theo
 
 ## Open Questions
 
-[Review OC-03](../../../Docs/architecture/09-review-oc03.md) ghi kết quả 75A–82A sau [67A–74A](../../../Docs/process/records.md#arch-review-q67-q74-20261216). Áp dụng các ngưỡng có phiên bản (khởi tạo 21/7/42) và xác nhận chuyên môn đúng thực tế. Kiểm cặp ở 030 qua cổng catalog và kiểm FK bước sau 040. Chưa chạy migration hay kiểm thử ứng dụng. [Tasks](tasks.md) vẫn chờ triển khai.
+[Review OC-03](../../../Docs/architecture/09-review-oc03.md) ghi kết quả 75A–82A sau [67A–74A](../../../Docs/process/records.md#arch-review-q67-q74-20261216). Áp dụng các ngưỡng có phiên bản (khởi tạo 21/7/42) và xác nhận chuyên môn đúng thực tế. Kiểm cặp ở 030 qua cổng catalog và kiểm FK bước sau 040. Đã chạy 030/031, kiểm API hồ sơ, cửa nhận và lượt chờ trong schema thử. [Tiến độ](tasks.md) và [giới hạn kiểm chứng](../../../Docs/process/evidence/oc03-intake-2026-12-17.md).
+
+## Kết quả triển khai tại máy ngày 17/12/2026
+
+[Truy vết OC-03 và giới hạn kiểm chứng](../../../Docs/process/evidence/oc03-final-2026-12-17.md). API quầy được lắp qua bootstrap/identity từ container. Kết thúc khám và xác nhận chỉ định có thể ghi chung giao dịch. Khi thiếu chi tiết vẫn có đường kết thúc riêng và trả bàn sau đệm. Lưu phiên bản và phạm vi duyệt trong treatment_orders, kiểm lại danh mục và lịch sử dưới khóa bệnh nhân. Bộ kiểm khi chốt hoặc bắt đầu do clinical-operations cung cấp, việc gọi từ luồng thật thuộc OC-04 và OC-05.
+
+Sau 040, 3.8 triển khai bộ ghi lịch sử trong clinical-operations dùng cho Excel. Mã đối chiếu ràng buộc trạng thái nhóm và chứng cứ đã xác minh. Kiểm lại khi xác nhận, không tạo phân công hiện tại. Chưa thực hiện luồng OPS-01 độc lập, báo cáo ngày hoặc phục hồi. [Kế hoạch kiểm tích hợp](../../../Docs/architecture/13-oc04-readiness.md).

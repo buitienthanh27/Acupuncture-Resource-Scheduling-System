@@ -1,0 +1,20 @@
+ClinicFlow · Ba prompt riêng cho phần còn lại của OC-02
+
+Dán từng đoạn cùng với phần phong cách chung. Mẫu tham chiếu là 08B (bảng và ngăn bên phải) và 11 (màn hình quầy nhỏ) trong cùng dự án Stitch. Dùng dữ liệu giả.
+
+PHONG CÁCH CHUNG
+Ứng dụng desktop ClinicFlow bằng tiếng Việt có dấu, 1440×900 và 1024×768. Giữ thanh trên xanh ngọc #083E3B, nền giấy trắng ấm #F8F7F2, phông Be Vietnam Pro, bảng trắng và dấu chọn theo mẫu 08B. Bố cục danh sách và ngăn chi tiết, tiêu đề và hành động xác nhận luôn thấy. Ngăn phủ ở cỡ nhỏ, có focus, Esc và nút đóng. Nút cao từ 48px. Phân biệt trạng thái bằng cả chữ và biểu tượng. Chỉ hiện hành động đúng quyền. Mỗi chức năng có khung con cho đang tải, chưa có dữ liệu, chỉ xem, lỗi sát trường, mất kết nối giữ bản nháp và đối chiếu dữ liệu vừa thay đổi. Tránh bảng KPI và thanh điều hướng mẫu không có tác dụng.
+
+PROMPT 5.3 · THỦ THUẬT, GÓI VÀ CHÍNH SÁCH
+Tạo các frame độc lập cho Danh mục. Bảng lọc theo mã, tên, trạng thái và phiên bản. Owner/Admin và Phụ trách chuyên môn được lập nháp. Chỉ Phụ trách chuyên môn được công bố. Dùng riêng ba trạng thái bản nháp, đang áp dụng và đã ngừng. Đặt bản đang dùng cạnh bản đề xuất, có xem ảnh hưởng, lý do và người duyệt. Giữ chỉ định đang thực hiện.
+
+1. Thêm, sửa bản nháp, xem lịch sử, ngừng dùng thủ thuật. Ví dụ Điện châm gồm thiết lập 5 phút, chạy máy 20 phút, kết thúc 2 phút. Ví dụ thủ thuật trực tiếp 15 phút không dùng máy. Cho thêm loại thiết bị và bước theo dữ liệu. Mỗi bước có kỹ năng, thời lượng, thứ tự. Chỉ bước kết thúc mới được đánh dấu cho phép bàn giao. Tính tổng và báo bước còn thiếu.
+2. Tạo gói từ thủ thuật đã duyệt, đặt số buổi mặc định hoặc chưa xác định. Mặc định thứ tự cố định. Chỉ đảo thứ tự khi có phép. Cho chỉ rõ các cặp được thực hiện đồng thời và quy tắc ghi đè của chỉ định.
+3. Chính sách có phiên bản, thời gian khám, đệm giữa bước, vệ sinh trong đệm, di chuyển, giới hạn tìm kiếm, ngưỡng lượt và mốc đánh giá lại. Dữ liệu minh họa 21 lần, ít nhất 7 ngày từ khi hoàn tất thủ thuật thay thế, rà soát sau 42 buổi. Đây là giá trị cấu hình có duyệt. Báo lỗi khi nhập đệm vệ sinh bằng 0. Không tăng gấp đôi thời gian dọn.
+4. Tách tùy chọn vận hành của Owner/Admin/Leader khỏi chính sách chuyên môn. Chỉ khi các lịch tương đương mới ưu tiên người từng phục vụ hoặc cân bằng tải. Có lý do, ảnh hưởng và nút lưu. Thay tùy chọn không tự mở ca hoặc đổi chế độ.
+
+PROMPT 5.4 · MÃ BỆNH
+Thiết kế danh mục mã bệnh bằng mã giả DEMO-01. Hiển thị danh sách tìm kiếm, mã logic, tên, trạng thái, phiên bản, mốc hiệu lực, lịch sử. Vẽ thêm nháp, sửa nháp, đối chiếu trước/sau, xem ảnh hưởng và ngừng dùng có lý do. Owner/Admin và Phụ trách chuyên môn lập nháp. Chỉ Phụ trách chuyên môn công bố. Chỉ mã đang áp dụng được chọn cho xác nhận mới. Thay phiên bản không sửa dữ liệu đã dùng. Minh họa trùng mã, bản đã bị người khác duyệt, quyền chỉ đọc. Không tự đổi mã, không đề xuất mã thay thế để bỏ qua yêu cầu rà soát.
+
+PROMPT 5.6 · LỊCH LÀM VIỆC
+Thiết kế phần Lịch làm việc trong Nguồn lực. Owner/Admin sửa, các vai trò khác chỉ xem. Phân biệt rõ ca đã mở hôm nay với lịch các ca tương lai. Ví dụ 07:30–11:30, 13:00–17:00, ngừng nhận trước 20 phút, hiển thị 11:10 và 16:40. Thời gian và số ca đều là dữ liệu có thể điều chỉnh cho tương lai. Cho thêm, sửa và bỏ khung giờ với mã ca duy nhất. Tính giờ ngừng nhận khi thay đổi, báo chồng lấn, thời gian không hợp lệ và ca đang chạy. Xem bản hiện hành, thay đổi đề xuất, lý do, phiên bản cũ và kết quả lưu. Đổi cấu hình không sửa ca đang mở, không tự mở nhận hay đổi trạng thái đi làm. Không thiết kế luồng tiếp nhận hoặc gia hạn tại đây.

@@ -1,6 +1,6 @@
 # Tasks — introduce-configurable-automatic-dispatch
 
-Revision 17/12/2026: **0/65 tasks implementation hoàn thành**. Owner: chủ dự án/Codex local theo scope; bản sửa chờ review, không tự apply/commit/push/archive.
+17/12/2026 · **2/65 tasks implementation hoàn thành**. Đã kiểm phạm vi và [migration 040 phục vụ OC-03](../../../Docs/process/evidence/oc03-desk-2026-12-17.md) theo [quyền đã giao](../../../Docs/process/records.md#oc02-resources-and-next-20261217). Thuật toán điều phối và màn hình OC-04 chưa hoàn thành. Không tự commit, push hoặc archive. [Kế hoạch kiểm lại và chuẩn bị 1.2–1.4](../../../Docs/architecture/13-oc04-readiness.md).
 
 Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification nêu trong dòng; nếu lớn hơn tách trước khi thực hiện, không cộng thành cam kết tiến độ. Dependency/migration/authority xem design và DB manifest. Mỗi Use Case có unit tests qua fake port, DB-specific dùng PG18 thật. Chỉ đánh Done khi có actual evidence; fixture/AC còn ở kế hoạch là Not Run.
 
@@ -8,7 +8,7 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 
 ## 1. Preflight và contracts
 
-- [ ] 1.1 Dùng quyết định036..040 và review artifacts đúng revision/main, không hỏi lại D-* đã chốt. DSP-01 DSP-08 DSP-10
+- [x] 1.1 Dùng quyết định036..040 và review artifacts đúng revision/main, không hỏi lại D-* đã chốt. DSP-01 DSP-08 DSP-10
 - [ ] 1.2 Định nghĩa snapshot/cohort/horizon/expected versions/actual-planned DTOs và unit roundtrip. DSP-02 DSP-06 SIM-01
 - [ ] 1.3 Định nghĩa manifest/score/termination/candidate budget contract và tests. SIM-01 SIM-04 SIM-05
 
@@ -53,7 +53,7 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 
 ## 4. Infrastructure và migrations
 
-- [ ] 4.1 Viết040 session/steps (gồm HISTORICAL của INT-10, chống tạo từ luồng trạm) và ALTER031 owner/FKs/phase constraints, schema26 final. DSP-06
+- [x] 4.1 Viết040 session/steps (gồm HISTORICAL của INT-10, chống tạo từ luồng trạm) và ALTER031 owner/FKs/phase constraints, schema26 final. DSP-06
 - [ ] 4.2 PG scoped repositories/actual holds + integration create/release/transition. DSP-06 DSP-07
 - [ ] 4.3 Public ResourceCommit/Audit/Revision adapters cùng PoolClient + integration rollback/stale config. DSP-06
 - [ ] 4.4 Employee lock protocol và50x PG contention different-bed/setup-separated/last-monitor-slot. DSP-09 Kiểm hạ trần đồng thời và xếp lại visit sau hủy RESERVED trước tiếp xúc. DSP-06

@@ -13,7 +13,7 @@
     "db:up": "docker compose --profile dev up -d --wait",
     "db:stop": "docker compose --profile dev stop",
     "desktop:install": "install-electron",
-    "typecheck": "npm run preflight && tsc -p tsconfig.json && tsc -p src/frontend/tsconfig.json",
+    "typecheck": "npm run preflight && tsc -p tsconfig.json && tsc -p src/frontend/tsconfig.json && tsc -p tests/desktop",
     "lint": "eslint src tests scripts/architecture.mjs && node scripts/architecture.mjs",
     "build": "npm run typecheck && tsc -p tsconfig.build.json && vite build src/frontend",
     "start": "node --env-file-if-exists=.env dist/backend/main.js",
@@ -23,6 +23,8 @@
     "test:pg": "node --env-file-if-exists=.env scripts/test-pg.mjs",
     "test:desktop": "node scripts/desktop.mjs --smoke",
     "test:browser": "node --env-file-if-exists=.env tests/desktop/browser-smoke.mjs",
+    "test:intake": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run tests/desktop/intake.test.ts",
+    "test:resources": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run tests/desktop/resources.test.ts",
     "check": "npm run lint && npm test && npm run build && npm run test:pg"
   },
   "dependencies": {
@@ -33,7 +35,9 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "7.18.8",
+    "saxes": "6.0.0",
     "selfsigned": "5.5.0",
+    "yauzl": "3.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -45,8 +49,10 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/supertest": "6.0.3",
+    "@types/yauzl": "3.4.0",
     "electron": "45.8.0",
     "eslint": "10.17.0",
+    "fflate": "0.8.4",
     "jsdom": "29.1.1",
     "playwright-core": "1.66.0",
     "supertest": "7.3.2",

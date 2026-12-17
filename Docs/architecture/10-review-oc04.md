@@ -60,3 +60,7 @@ Các điều kiện đi kèm vẫn giữ nguyên.
 5. **Hợp đồng thao tác.** [Backend LLD](03-backend-lld.md#6-hop-dong-http) ghi lệnh đặt chờ, xác minh chưa dùng cho phép xét thay và ghi nhận chuyển máy. Thử theo cả hai chế độ và lúc không còn phiên đăng nhập. Không xóa nhắc 30 phút hoặc tự giữ tài nguyên khi Leader hẹn xét lại.
 
 **Đối chiếu cuối.** [103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217). 105A cho Owner/Admin/Leader đổi ưu tiên ngay trong ca, có lưu vết. Khi thay đổi trong lúc tính, kiểm DSP-18-S7. Sau dừng bất thường, kiểm DSP-05-S13 trước khi tự gán. [Review OC-05](11-review-oc05.md) đối chiếu việc thực tế.
+
+## Chuẩn bị triển khai sau OC-03
+
+[Review nền, thứ tự triển khai và kiểm hồi quy](13-oc04-readiness.md). Đã có 1.1 và 4.1. Ưu tiên 1.2–1.4, dữ liệu thử và bộ kiểm lịch trước khi thử ghi phân công. Chưa chạy mô phỏng công suất hoặc giao diện điều phối.

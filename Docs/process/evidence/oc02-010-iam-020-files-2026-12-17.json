@@ -1,0 +1,170 @@
+{
+  "base": "1350d1f5aa9333cbee6aaceab3cdadfe5b0cebed",
+  "scope": "OC-02 and OC-06 IAM 020 work in progress, raw local SHA-256, 2026-12-17",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "9b4cbfe5c84a35b2a953b93389568c5cb1241b42ae6c919d1102233946a53be7"
+    },
+    {
+      "path": "src/backend/bootstrap/app.ts",
+      "sha256": "a755fe1d3de13b9cc1ad6c8a90bf62f08eabe0494ff57de74cf95601da2bafcc"
+    },
+    {
+      "path": "src/backend/bootstrap/catalog.ts",
+      "sha256": "dad2b41ba706b14ac15b8448a446392b183fe389e85c1eb41db2830ad74c97e0"
+    },
+    {
+      "path": "src/backend/bootstrap/container.ts",
+      "sha256": "1a1e55b1b8e5de8384e862589a03002bc9d7c0b988c758eaf6d259cf2c1af052"
+    },
+    {
+      "path": "src/backend/bootstrap/identity.ts",
+      "sha256": "7b45b1d2c58be8154cd26570d10bc9f7a5c50274ed372942461f57881de58886"
+    },
+    {
+      "path": "src/backend/bootstrap/startup.ts",
+      "sha256": "6f40e460a7da3f906c4f30a3bca7cf300a1052d09f05a24692350f4217e8d9cb"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/application/ports/identity.ts",
+      "sha256": "fb6627cc3e8311dc376b81ba8420c2b29b3f3598472f127b7b9c8fd5778bfdfd"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/application/use-cases/accounts.ts",
+      "sha256": "36fc329207b1654d78b24bb2e503196fcdcad190cebe4885e0c20bd7fef85eff"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/application/use-cases/security.ts",
+      "sha256": "ea97c2d74a637335b628d9e5442a4cc0437e94be1da92fca2ebcc39557b5b586"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/domain/services/audit.ts",
+      "sha256": "be1b25c7774b46b12b3d4c8e58dc8f1defea2dbab24cea6f23914d2370604355"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/domain/services/permissions.ts",
+      "sha256": "a5d2ba8b536f367909e598f2026ea655db2f73dce93a328ab3f2b87946fca41a"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/infrastructure/argon.ts",
+      "sha256": "b9265f64830b56e60c98efd347f50316e88685c5c3de3fed4a768a8c6c635f57"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/infrastructure/migrations/020_identity_audit.sql",
+      "sha256": "0539f020d213b776d8f75ee1ee9df026e758f2502c33a6589e3d25826d65aae6"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/infrastructure/repositories/identity.ts",
+      "sha256": "25faad3e479e42c6ae50c534a2a4576f67f7a4b206fb28a8fc2c6a1b2cef9c94"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/presentation/routers/identity.ts",
+      "sha256": "f9e6055de21fde3a0e997c074abbf43d4b76a20b2d6a0879659b61644a23b2c4"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/application/ports/catalog.ts",
+      "sha256": "ba7bb1252d1fdfc521c8ea6264e118a7fb9c2609fe2b68d6c0e48cb4ab5b1421"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/application/use-cases/catalog.ts",
+      "sha256": "0019572cae62d1bb7ced4710c31ea9722a0bbb12aad877e3b0e1e308aea2479b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/application/use-cases/command.ts",
+      "sha256": "0587b4a87553c08f44579497e29ad60df241edef55dfc3a1bcd161a91c6d5321"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/application/use-cases/read-catalog.ts",
+      "sha256": "a9cf9f19316ccd4606cee9d92ecbc2a8aae2483c4b8b6101c34a513985f379d1"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/application/use-cases/resources.ts",
+      "sha256": "c74251f162a07578cb58b4b0eec0e2d8bba416e0e85b96897b52018815dc408f"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/contracts/index.ts",
+      "sha256": "fe7d8a6f55c87d3082ad109a2434cdf665287b20672fa554c36de4333d204ac0"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/domain/services/calendar.ts",
+      "sha256": "fc1d875d8beed76dda03e4bae20068eb87cefcc24e29c5b2bb6ed32f1423a1da"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/domain/services/resources.ts",
+      "sha256": "7479fb5c10c8dffaa75fcfbf229edddc9dd07a77817477eb893857c2bb622e16"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/domain/services/versions.ts",
+      "sha256": "d4d96727290ce78fd6d2e5951e2ecee0aed4aff70b7653c2d91d5c9008de1d6a"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/infrastructure/migrations/010_resources_catalog.sql",
+      "sha256": "7c56b112c6985f8edc6512f95b4413aa56eef25f9538502fad6519e985ce2845"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/infrastructure/migrations/initialize.ts",
+      "sha256": "e11f6c57c5c5ad5a31f3f490512a9bdd8c99f2913db40a4854a085b5241d25fc"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/infrastructure/repositories/pg-catalog.ts",
+      "sha256": "30cbdc19998a1ece01a68fc61058ab99358d7e0f389588a379244cf2b59a79e8"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/infrastructure/repositories/pg-revisions.ts",
+      "sha256": "4752a70fb902397e1de8fad30c353f27456e1e292272b1af852b7c54602773ec"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/presentation/routers/catalog.ts",
+      "sha256": "29d66dd4f28c37f723edd73eeb407d0a6833af832c5a5520d6c0f6cafc83b2be"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/presentation/schemas/catalog.ts",
+      "sha256": "1041982fcde42b1764431fd236968f3e3d660ee7a67a310fd2580a0c97bf9048"
+    },
+    {
+      "path": "tests/desktop/browser-smoke.mjs",
+      "sha256": "8c87794eecdfb710bce4cd49b6b221c19e977aa8c82a21c420eeea9486eca9d7"
+    },
+    {
+      "path": "tests/http/catalog.test.ts",
+      "sha256": "d98b0d87a628a2fa48ab864b7f40825c4ea3f802754da7eed12179cb0c563958"
+    },
+    {
+      "path": "tests/integration/catalog-fixture.ts",
+      "sha256": "792da5bcad4d92938f2632266152fd3fbeb2ae66d183ebe083fe8b5c666f94f3"
+    },
+    {
+      "path": "tests/integration/catalog-schema.test.ts",
+      "sha256": "ea49e36762a393a6992171fa089d5fad18d02e0500984d0e1cc2806ef2d36d78"
+    },
+    {
+      "path": "tests/integration/catalog-writes.test.ts",
+      "sha256": "9873edd20796e0784771da30a69494861845c84ad0b9419ba14b187d407b20a1"
+    },
+    {
+      "path": "tests/integration/fixtures/oc02-demo.sql",
+      "sha256": "d4a363f8843e84367aaebb61780500aa86717ff36ecff971f4c9eda7a6fb2891"
+    },
+    {
+      "path": "tests/integration/identity.test.ts",
+      "sha256": "27f5b9746122a7e734cbe132d2d4332e38281cb7f3986d573c9ab979a6564a09"
+    },
+    {
+      "path": "tests/unit/catalog-domain.test.ts",
+      "sha256": "a436d5102644b33ad3bc4fbb9f17242c4c0e1d42e0c10a30641b2135f7f69cf6"
+    },
+    {
+      "path": "tests/unit/catalog-harness.ts",
+      "sha256": "35eb388e29433055834ffdc2eedf8d2f8357ad89b1a5995ed0eaf0dc0909f4a4"
+    },
+    {
+      "path": "tests/unit/catalog-use-cases.test.ts",
+      "sha256": "7d52341b15891310372d33c7c6bdfdc03ca1161b642fbc3e74175de66d270472"
+    },
+    {
+      "path": "tests/unit/identity.test.ts",
+      "sha256": "760976e89150f2464ceea87ba578cb0b4c78b460b64551e3fb0f6d625ebc1bf4"
+    }
+  ]
+}

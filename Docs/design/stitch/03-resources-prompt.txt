@@ -1,0 +1,22 @@
+Thiết kế màn hình “Giường và máy” tại /resources cho ClinicFlow, ứng dụng Windows 11 chạy trên một máy tại quầy. Dùng tiếng Việt có dấu. Tạo các frame riêng ở 1440×900 và 1024×768.
+
+Lấy logo, phông Be Vietnam Pro và màu từ ClinicFlow Desktop Connection States trong dự án này. Nền trắng ấm #F8F7F2, tiêu đề #183936, hành động chính #074D48, xanh nhạt #DFEAE3. Tham khảo cấu trúc SAP Fiori List Report với bảng và ngăn chi tiết bên phải. Phong cách phòng khám cao cấp, điềm tĩnh, dễ đọc. Giữ khoảng thở giữa các nhóm. Không dùng lưới thẻ KPI, tranh lá lớn hoặc hiệu ứng kính.
+
+Khung chính có tiêu đề “Nguồn lực”, tab “Giường và bàn khám” và “Máy”, ô tìm theo mã hoặc tên, lọc khu vực và trạng thái, nút chính theo tab. Danh sách linh hoạt, giữ vị trí theo mã khi trạng thái thay đổi. Tách rõ trạng thái quản lý và trạng thái sử dụng. Có biểu tượng kèm chữ.
+
+Mẫu dữ liệu giả
+G01 · Phòng A · Đang hoạt động · Sẵn sàng · M01
+G03 · Phòng A · Đang hoạt động · Sẵn sàng · M03 đang bảo trì
+G05 · Phòng B · Chờ ngừng dùng · Đang điều trị · M05
+G08 · Phòng B · Đang hoạt động · Đang vệ sinh · Chưa gắn máy
+EXAM-01 · Bàn khám · Đang hoạt động · Sẵn sàng
+M10 · Máy điện châm · Cố định · Chưa gắn
+M11 · Máy điện châm · Lưu động · Vị trí gần nhất Phòng B
+
+Xuất riêng từng luồng
+1. Danh sách giường và danh sách máy, thêm G10, sửa tên/khu vực, thêm máy và chọn cố định hoặc lưu động.
+2. Ngăn chi tiết G03, thay M03 bằng M10. Hiển thị trước/sau, lý do, xác nhận và lịch sử gắn/tháo có thời gian. Máy đang bận hoặc đã gắn nơi khác không được chọn. Máy lưu động không gắn mặc định.
+3. Yêu cầu ngừng dùng G05 đang điều trị. Giải thích “Không nhận lượt mới. Giữ nguyên lượt đang thực hiện.” Cho xem ảnh hưởng và nhập lý do. Không có xóa vĩnh viễn.
+4. Biến thể chỉ xem, đang tải, chưa có dữ liệu, mất kết nối, dữ liệu vừa thay đổi, trùng mã, máy vừa được gắn nơi khác. Đặt lỗi sát trường, giữ nội dung đã nhập và có thao tác tải lại phù hợp.
+
+Owner/Admin được quản lý. Người chỉ có quyền xem không có nút ghi. Điều khiển cao tối thiểu 48 px, focus bàn phím rõ, chữ thường tương phản tối thiểu 4.5:1. Ở 1024×768 dùng ngăn chi tiết phủ lên bảng, giữ mã trạm và nút xác nhận trong tầm nhìn. Không hiển thị bệnh nhân, không thiết kế dashboard điều phối hoặc đăng nhập.
