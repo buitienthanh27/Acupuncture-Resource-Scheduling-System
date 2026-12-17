@@ -1,0 +1,31 @@
+import express, { type ErrorRequestHandler } from 'express'
+import { healthRouter, type HealthDependencies } from '../shared/presentation/health.js'
+
+export function createApp(deps: HealthDependencies, options: {
+  spaOrigin: string
+  assets?: string
+  onError(): void
+}) {
+  const app = express()
+  app.disable('x-powered-by')
+  app.use((req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+    res.vary('Origin')
+    if (deps.development && req.get('Origin') === options.spaOrigin && req.path.startsWith('/health/')) {
+      res.setHeader('Access-Control-Allow-Origin', options.spaOrigin)
+    }
+    next()
+  })
+  app.use(healthRouter(deps))
+  if (options.assets) app.use(express.static(options.assets, { dotfiles: 'deny' }))
+  app.use((_req, res) => { res.status(404).json({ code: 'NOT_FOUND' }) })
+  const handleError: ErrorRequestHandler = (_error, _req, res, next) => {
+    options.onError()
+    if (res.headersSent) return next()
+    res.status(500).json({ code: 'INTERNAL_ERROR' })
+  }
+  app.use(handleError)
+  return app
+}

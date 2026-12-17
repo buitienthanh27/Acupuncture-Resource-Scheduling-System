@@ -1,0 +1,159 @@
+:global(body) {
+  margin: 0;
+}
+
+.shell {
+  --paper: #f8f7f2;
+  --ink: #183936;
+  --muted: #49625f;
+  --teal: #074d48;
+  --sage: #dfeae3;
+  --radius: 12px;
+  display: grid;
+  grid-template-columns: 45fr 55fr;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+}
+
+.shell::after {
+  content: '';
+  background: url('./botanical.svg') center / cover no-repeat;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: 48px 64px;
+  gap: 32px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 38px;
+  letter-spacing: -0.3px;
+}
+
+.brand img {
+  padding: 8px;
+  background: var(--teal);
+  border-radius: var(--radius);
+}
+
+.connection {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  max-width: 440px;
+  margin-block: auto;
+  padding-bottom: 88px;
+}
+
+.indicator {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius);
+  background: var(--sage);
+  color: var(--teal);
+}
+
+.shell[data-connection='connected'] .indicator { color: #146c43; }
+
+.shell[data-connection='unavailable'] .indicator {
+  background: #fbf1e3;
+  color: #854a0e;
+}
+
+.connection h1 {
+  margin: 0;
+  font-size: 44px;
+  line-height: 54px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  text-wrap: balance;
+}
+
+.connection p {
+  margin: 16px 0 0;
+  min-height: 60px;
+  color: var(--muted);
+  font-size: 19px;
+  line-height: 30px;
+  text-wrap: balance;
+}
+
+.action { min-height: 48px; }
+
+.action button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 192px;
+  min-height: 48px;
+  padding: 8px 32px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--teal);
+  color: white;
+  font: 600 17px/24px 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  cursor: pointer;
+}
+
+.action button:hover { background: #166b62; }
+.action button:active { background: var(--teal); }
+
+.action button:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.action button[aria-disabled='true'] {
+  background: #416e69;
+  cursor: progress;
+}
+
+.spinner {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+}
+
+.action .spinner { width: 16px; height: 16px; }
+
+@keyframes spin { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner { animation: spin 0.9s linear infinite; }
+  .action button { transition: background-color 150ms ease; }
+}
+
+@media (max-width: 1279px) {
+  .shell { grid-template-columns: 46fr 54fr; }
+  .panel { padding: 24px 32px; }
+  .connection { max-width: 400px; gap: 16px; padding-bottom: 48px; }
+  .connection p { margin-top: 8px; }
+  .indicator { width: 48px; height: 48px; }
+  .indicator svg { width: 24px; height: 24px; }
+}
+
+@media (max-width: 959px) {
+  .shell { grid-template-columns: 1fr; }
+  .shell::after { display: none; }
+  .panel { padding-inline: clamp(16px, 6vw, 48px); }
+  .connection h1 { font-size: clamp(30px, 7vw, 44px); line-height: 1.25; }
+}
+
+@media (max-height: 600px) {
+  .connection { padding-bottom: 0; }
+}

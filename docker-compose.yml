@@ -1,0 +1,21 @@
+name: clinicflow-oc01
+services:
+  postgres:
+    profiles: [dev]
+    image: postgres:18-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+    environment:
+      POSTGRES_DB: clinicflow_test
+      POSTGRES_USER: clinicflow_dev
+      POSTGRES_PASSWORD: ${CLINICFLOW_DB_PASSWORD:?Generate a private .env first}
+    ports:
+      - "127.0.0.1:${CLINICFLOW_DB_PORT:-55438}:5432"
+    volumes:
+      - pg18-dev:/var/lib/postgresql
+      - ./src/backend/shared/infrastructure/migrations/001_extensions.sql:/docker-entrypoint-initdb.d/001_extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -d clinicflow_test -U clinicflow_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 25
+volumes:
+  pg18-dev:

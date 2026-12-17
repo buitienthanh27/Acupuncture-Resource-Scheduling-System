@@ -1,0 +1,386 @@
+{
+  "planningCommit": "983fe9b59fcf216197cd7e9a61fe9e262a1eb490",
+  "scope": "OC-01, working tree before G5, 2026-12-17 Asia/Bangkok, raw SHA-256",
+  "files": [
+    {
+      "path": ".env.example",
+      "sha256": "e6b7ae1a81032c1aa693e247d31d40afe7400c5e9a070abb05948a7d83f0341f"
+    },
+    {
+      "path": ".node-version",
+      "sha256": "73fb1b615e2043a933be1c0895cde4358036acc28d785692509b822aa53c761f"
+    },
+    {
+      "path": "README.md",
+      "sha256": "39d0b40fea1d3407954c59da1f7468f7ad968ed02055fe1c2694533b575444fa"
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "9b9d9f48218e880f13a1593ba5397b769c53bb0c2e518b17a0c327ed9ce0b080"
+    },
+    {
+      "path": "eslint.config.mjs",
+      "sha256": "6d5bf4f2118b28d0f1a07c11cfe561201fcb37404babe875060e0ff03628d9f8"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "57535b9626fcdb621fe5ccdc69043de6d9490ffec39970d7cccff5eadaeb3832"
+    },
+    {
+      "path": "package.json",
+      "sha256": "e1551fb97ad71eb5b69bb07c231fe13055fc30df928c067c65c02fc24278bc8b"
+    },
+    {
+      "path": "scripts/architecture.mjs",
+      "sha256": "78871879f73621db09bf08556d18c853c9845728c0af8e95d1fbaa611aaa2b87"
+    },
+    {
+      "path": "scripts/desktop.mjs",
+      "sha256": "4a7dac6b6f95629c7f1733921131414c8adce524a6f65208d074a55edd74d598"
+    },
+    {
+      "path": "scripts/init-dev-env.mjs",
+      "sha256": "a94bd6b13e6873ab2170748f0d6c36175a4fb2e9229ee254ef0366fdddaa8daf"
+    },
+    {
+      "path": "scripts/preflight.mjs",
+      "sha256": "c49f1e917e05ae3086a8dee6507de1e325327e78bce6ab231c5e316300e41aae"
+    },
+    {
+      "path": "scripts/test-pg.mjs",
+      "sha256": "2094bd9bed8ab3d2261f8323d74dbdec96ce2119ebb0d5920f9069baa14e04fa"
+    },
+    {
+      "path": "src/backend/bootstrap/app.ts",
+      "sha256": "e650bda3dd2cabb88c3b1193efe815b9d23358675d34b0aa0a0f7890b2317cbc"
+    },
+    {
+      "path": "src/backend/bootstrap/container.ts",
+      "sha256": "4e1a807f318f5cc0f94c2cb5234d3b43532756c80ce501e43891fbf2e7fcfe21"
+    },
+    {
+      "path": "src/backend/bootstrap/startup.ts",
+      "sha256": "cc5d952c81869249e2f86626b2d2e45f49546dedf65407b05b04dc23eb58fa08"
+    },
+    {
+      "path": "src/backend/common/logging.ts",
+      "sha256": "2d6bba90f701cb6030dcf5d74fa0cbc217b90e37403422877ccbb21962ef5d91"
+    },
+    {
+      "path": "src/backend/config/settings.ts",
+      "sha256": "325c5ede7fc149134e9c13f1354d4cf0e4174fe02e2e45eac1078a39674811ab"
+    },
+    {
+      "path": "src/backend/main.ts",
+      "sha256": "68dccaadcc6d9485373e93e78b5408b9516f01fd7b69179065a2706a45b35b47"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/application/dto/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/application/mappers/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/application/ports/repository-scope.ts",
+      "sha256": "0888bb7ef9a606d2b2864a6d78f0c3a3551a60510f7b03496b269026deaffa33"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/application/use-cases/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/contracts/index.ts",
+      "sha256": "c6ba2431d95b693f4286d8dfa8593a4f5575c27bcfd8a0a0c71e334a2106b8d6"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/domain/entities/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/domain/repositories/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/domain/services/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/infrastructure/models/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/infrastructure/repositories/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/presentation/handlers/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/presentation/routers/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/clinical-operations/presentation/schemas/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/application/dto/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/application/mappers/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/application/ports/repository-scope.ts",
+      "sha256": "30472bd4273af27fa61c9a946d88ec8fa775c542ee8944e9f605a224d4a85343"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/application/use-cases/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/contracts/index.ts",
+      "sha256": "c6ba2431d95b693f4286d8dfa8593a4f5575c27bcfd8a0a0c71e334a2106b8d6"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/domain/entities/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/domain/repositories/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/domain/services/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/infrastructure/models/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/infrastructure/repositories/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/presentation/handlers/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/presentation/routers/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/identity-audit-reporting/presentation/schemas/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/application/dto/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/application/mappers/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/application/ports/repository-scope.ts",
+      "sha256": "4aceaaa70de588fcea8c3cd0456725c8aa371f3e1059401fdb5269428a451193"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/application/use-cases/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/contracts/index.ts",
+      "sha256": "c6ba2431d95b693f4286d8dfa8593a4f5575c27bcfd8a0a0c71e334a2106b8d6"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/domain/entities/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/domain/repositories/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/domain/services/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/infrastructure/models/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/infrastructure/repositories/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/presentation/handlers/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/presentation/routers/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/modules/resources-catalog/presentation/schemas/.gitkeep",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "src/backend/shared/application/readiness.ts",
+      "sha256": "9cb8d57d3a5ee24c72dc6c21bd6f789f5793de0cf438e34f7b2e97b0c8894c7a"
+    },
+    {
+      "path": "src/backend/shared/application/startup.ts",
+      "sha256": "2b2d86f2d70082bcfc55286c80a552fdf074bffe812e615a393cf9536b05e3ea"
+    },
+    {
+      "path": "src/backend/shared/domain/exceptions/domain-error.ts",
+      "sha256": "3a55cb68b9967e7f7facaf772fc6595bd2d7bcbcebc286f75c6fdd9821b91613"
+    },
+    {
+      "path": "src/backend/shared/domain/read-snapshot-runner.ts",
+      "sha256": "5de6608ef669a9d443b5dabc748388c75a003139f28f352b5e860ec1f77b049f"
+    },
+    {
+      "path": "src/backend/shared/domain/transaction-context.ts",
+      "sha256": "ffaad8ac3cb3f62fd6a99362843925e8e9fe7021f297004d6a51e2d7d8d71c8f"
+    },
+    {
+      "path": "src/backend/shared/domain/unit-of-work.ts",
+      "sha256": "819c02cf7bec257c47681318e935d176a32943b81d269c24f62c0b83603325be"
+    },
+    {
+      "path": "src/backend/shared/domain/value-objects/time-range.ts",
+      "sha256": "8da77d2aac0c89c0514a8d81fd6190dc73df98f2b39d4a52d484da933ad12d30"
+    },
+    {
+      "path": "src/backend/shared/infrastructure/migrations/001_extensions.sql",
+      "sha256": "1a5271e26242fb4c35e1e720c6d7dd98ccec0ade633e289424e31eb2655473e2"
+    },
+    {
+      "path": "src/backend/shared/infrastructure/pg-pool.ts",
+      "sha256": "e8c5b5671043408a30f30165216c2acfabee90253c37ee40274f4a7c37681b97"
+    },
+    {
+      "path": "src/backend/shared/infrastructure/pg-readiness.ts",
+      "sha256": "a9e1415895bfcbe271d2e5837b618a3fb53f0feee9415ac65e0a65f00c4f82dd"
+    },
+    {
+      "path": "src/backend/shared/infrastructure/pg-unit-of-work.ts",
+      "sha256": "228fd8c0a9a225d16b21e3ea4f803bfabd77ea6e7d0d59660dc562f815a0b280"
+    },
+    {
+      "path": "src/backend/shared/presentation/health.ts",
+      "sha256": "004ab057b722b850c5215c9454a2ad1c1f1823b0cbc31c9ccced9c63fb6fda55"
+    },
+    {
+      "path": "src/desktop/host.ts",
+      "sha256": "2501fca848b46dd4dcc81950ee26d6f796ae36284707297e46e83b261407cddf"
+    },
+    {
+      "path": "src/desktop/lifecycle.ts",
+      "sha256": "b7c87b17fe436c93831f3f9be8edc3e638cbd48e326edbe34916ba140f5efaa4"
+    },
+    {
+      "path": "src/desktop/main.ts",
+      "sha256": "ec7f7d8b126934f193dd72023adaedd7a443aaec2344fa8004ae66dbc13126c1"
+    },
+    {
+      "path": "src/desktop/window.ts",
+      "sha256": "f9c76f403520428b9e55c0e65340efb2244bae06a59848c09e28b1f443414273"
+    },
+    {
+      "path": "src/frontend/index.html",
+      "sha256": "f65e694452960407a24625e56f2b68eb9f6294c26f22c996908784ab6bc01169"
+    },
+    {
+      "path": "src/frontend/src/app/App.tsx",
+      "sha256": "30a70a7d36ae16281881d89eb00aae8eb994159068639a17fcfcc75209c02de1"
+    },
+    {
+      "path": "src/frontend/src/main.tsx",
+      "sha256": "db90477dd36159c0eced24a29fab0d4e47e1879f284ee15acfcea6b5f0bb6f66"
+    },
+    {
+      "path": "src/frontend/src/shared/api/health.ts",
+      "sha256": "b38e289086f486bd04934ad79185b477d02cbfdf405b4b48fe5f8a854900fd05"
+    },
+    {
+      "path": "src/frontend/src/shared/api/use-connection.ts",
+      "sha256": "04a0f329e813ac772f67f2fb42fe688eb5f96d1cb533d343ea61ee9d55d92fda"
+    },
+    {
+      "path": "src/frontend/tsconfig.json",
+      "sha256": "10344e5bf752f93c0bb2340ba621f1a5dd6006ca8cc3571cfda72c00f8c6f37e"
+    },
+    {
+      "path": "src/frontend/vite.config.ts",
+      "sha256": "fbc350161477c4546b82f9e7be89cb932511b54c84c53df9a2905c0f828700bb"
+    },
+    {
+      "path": "tests/desktop/browser-smoke.mjs",
+      "sha256": "22473a53922fb43c639f369557a5a1b5a406b71199911093b065d9b72b676a53"
+    },
+    {
+      "path": "tests/desktop/failed-host.mjs",
+      "sha256": "c40034dd49bb086b1423ed6a9a83bb0c139fc90125a9b78dc7656fe1a0beb722"
+    },
+    {
+      "path": "tests/desktop/smoke.mjs",
+      "sha256": "ce77759695a9ea0318a022712ba3dcb4f477cdeba924b45c36036bb6f1f4d049"
+    },
+    {
+      "path": "tests/frontend/connection.test.ts",
+      "sha256": "ea9bdef950b6e84d4f8151febb991f93e0905b18b565cd5b3b9f0be5250ab2d9"
+    },
+    {
+      "path": "tests/http/health.test.ts",
+      "sha256": "e534f200d769d03d3b96bc816b738ae8e132756c8cb25c258dfdbeac7c6d5969"
+    },
+    {
+      "path": "tests/integration/host.test.ts",
+      "sha256": "eb280d99725687df2b861f148755ce6906cd33fe7c14214ad94a82e394443a8c"
+    },
+    {
+      "path": "tests/integration/postgres.test.ts",
+      "sha256": "288d1e5fa45f3ef1a0db9b1edf2c9c17726dbf9c8d0959268b4d08f37c365742"
+    },
+    {
+      "path": "tests/integration/provider.ts",
+      "sha256": "731b8b1eae6330424ef8ed8be6c1f814a26569be05f1ec42561129b86d5d6113"
+    },
+    {
+      "path": "tests/unit/architecture.test.mjs",
+      "sha256": "98960184c8cd3d62fd43fee3146a2cec34d30c7a555893d220cb9876d256df2f"
+    },
+    {
+      "path": "tests/unit/config.test.ts",
+      "sha256": "f48cef7caddad7e7bb8785dc9979b18d097c7e431ae2c892aed02121a3415fab"
+    },
+    {
+      "path": "tests/unit/domain.test.ts",
+      "sha256": "01fa411147cc865c02f01979045369e88eae16081ad4b1c0c17633007c108f3f"
+    },
+    {
+      "path": "tests/unit/pg.test.ts",
+      "sha256": "7a8f946cf2802d7871e9263a82bbd281d0b8f87a0749ba9d917073a5d3836e26"
+    },
+    {
+      "path": "tests/unit/startup.test.ts",
+      "sha256": "84098522659878787a9c7bd92e5e2bcbf044b98035d7b2a635a778c14d88f350"
+    },
+    {
+      "path": "tsconfig.build.json",
+      "sha256": "ba44ed7f0307e30828b02c971d9a622804a0bc6981f283feb33d5a68d2d4ca2c"
+    },
+    {
+      "path": "tsconfig.json",
+      "sha256": "c1b3ebf7d3b82aea6a08b65860a11d21a93f980094c3f1678e348a51660030a3"
+    }
+  ]
+}

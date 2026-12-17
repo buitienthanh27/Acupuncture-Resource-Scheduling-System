@@ -1,0 +1,58 @@
+{
+  "name": "clinicflow",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": "24.21.0"
+  },
+  "packageManager": "npm@12.2.2",
+  "scripts": {
+    "preflight": "node scripts/preflight.mjs",
+    "db:init": "node scripts/init-dev-env.mjs",
+    "db:up": "docker compose --profile dev up -d --wait",
+    "db:stop": "docker compose --profile dev stop",
+    "desktop:install": "install-electron",
+    "typecheck": "npm run preflight && tsc -p tsconfig.json && tsc -p src/frontend/tsconfig.json",
+    "lint": "eslint src tests scripts/architecture.mjs && node scripts/architecture.mjs",
+    "build": "npm run typecheck && tsc -p tsconfig.build.json && vite build src/frontend",
+    "start": "node --env-file-if-exists=.env dist/backend/main.js",
+    "dev": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js src/frontend --host 127.0.0.1 --strictPort",
+    "desktop": "node scripts/desktop.mjs",
+    "test": "vitest run tests/unit tests/http tests/frontend",
+    "test:pg": "node --env-file-if-exists=.env scripts/test-pg.mjs",
+    "test:desktop": "node scripts/desktop.mjs --smoke",
+    "test:browser": "node --env-file-if-exists=.env tests/desktop/browser-smoke.mjs",
+    "check": "npm run lint && npm test && npm run build && npm run test:pg"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "5.3.1",
+    "express": "5.3.0",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "7.18.8",
+    "selfsigned": "5.5.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/supertest": "6.0.3",
+    "electron": "45.8.0",
+    "eslint": "10.17.0",
+    "jsdom": "29.1.1",
+    "playwright-core": "1.66.0",
+    "supertest": "7.3.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "4.1.12"
+  }
+}

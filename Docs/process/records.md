@@ -1040,3 +1040,26 @@ Cách lưu đoạn thực hiện, kiểm phiên bản và tính tải trong [Dat
 - **G3 Approved** cho kiến trúc đã review của OC-01..06. Giữ ba module, năm trách nhiệm kiến trúc, pg và PostgreSQL 18, Express nội bộ và React trong Electron. Không duyệt thay thiết kế Stitch từng chức năng hoặc UAT.
 - **G4 Approved cho OC-01** theo yêu cầu bắt đầu [29 đầu việc](../../openspec/changes/establish-clinicflow-local-foundation/tasks.md). Thực hiện tại workspace sau khi đối chiếu commit planning với main. Kiểm công cụ và phụ thuộc, chạy kiểm tra đơn vị, HTTP, build và môi trường thử cô lập. Phân biệt bằng chứng thật với Not Run. Không dùng dữ liệu khách, tạo bảng nghiệp vụ hay cài đặt dịch vụ. Rollback bằng dừng tiến trình thử, tách dữ liệu thử và quay về bản planning khi được giao. Không đụng dữ liệu phòng khám.
 - **G4 các gói khác vẫn On Hold.** Một commit tài liệu gồm quy tắc/skill đi kèm, bằng chứng, glossary, Docs và OpenSpec. Thay đổi triển khai OC-01 để cục bộ chưa commit. Không tạo nhánh, push, archive hoặc triển khai cho khách. Ghi revision thực tế và bằng chứng chạy trong lần Apply.
+
+## OC01-APPLY-20261217
+
+**Triển khai local, 17/12/2026 Asia/Bangkok.** Theo [quyết định của chủ dự án](#arch-approval-oc01-20261217), đã tạo đúng một commit planning trên main `983fe9b59fcf216197cd7e9a61fe9e262a1eb490` từ ed206f1 với 175 tệp. Tại điểm bắt đầu Apply, Git sạch, đủ proposal, specs, design, ADR và tasks trên main. OpenSpec intent-driven ready 0/29. Chỉ thực hiện OC-01. Giữ nguyên 50 dòng có khoảng trắng cuối dòng trong hai tệp skill tham chiếu để bảo toàn bản sao. Không push hoặc commit code.
+
+**Kết quả.** [Báo cáo kiểm chứng FND-01..13](evidence/oc01-foundation-2026-12-17.md) và [mã băm bản làm việc](evidence/oc01-foundation-files-2026-12-17.json). 28/29 đầu việc. Đã chạy install sạch, typecheck, lint, build, 40 kiểm thử Vitest, 6 kiểm thử với PostgreSQL 18.7, trình duyệt và Electron ẩn. Docker chỉ phục vụ thử nghiệm. Tắt container cuối lượt và giữ volume. Dùng chứng thư tạm theo tiến trình trong phiên thử, ghim đúng nguồn trong Electron, không sửa kho tin cậy Windows.
+
+**Còn mở.** [5.1](../../openspec/changes/establish-clinicflow-local-foundation/tasks.md) có khung React/Vite kỹ thuật. [Đã chuyển prompt và mẫu](../design/stitch/README.md), chờ thiết kế của chủ dự án rồi mới thực hiện phần hiển thị và xác minh lại FND-03. G5 In Review. Không xác nhận Done, UAT, sync hoặc archive. Không áp dụng OC-02..06.
+
+## OC01-STITCH-20261217
+
+**Nguồn và phạm vi.** Chủ dự án gửi [ClinicFlow Desktop Connection States](https://stitch.google.com/projects/5813312897090601705) ngày 17/12/2026. [Bản xuất và rà UX](../design/stitch/02-connection-review.md) ghi dấu SHA-256, bốn khung 1440×900 và khung lỗi 1024×768. Theo [G4 của OC-01](#arch-approval-oc01-20261217), chỉ triển khai kết nối tại máy. Giữ nguyên thiết kế trên Stitch. Áp dụng bố cục của khung nhỏ cho ba trạng thái còn lại.
+
+**Thay đổi.** Đã giải quyết phần còn mở của [lần kiểm 28/29](#oc01-apply-20261217). [Đầu việc 5.1](../../openspec/changes/establish-clinicflow-local-foundation/tasks.md) chuyển từ khung kỹ thuật ẩn sang màn hình kết nối React hiển thị trong Electron. Thử lại giữ focus và ngăn lệnh lặp. Kết quả /health/live chỉ xác nhận phản hồi của dịch vụ. Đã sửa lỗi ẩn cửa sổ ở bản chạy thường.
+
+**Kết quả.** [Kiểm chứng FND-03 S1–S2, FND-13 và tám ảnh](evidence/oc01-ui-2026-12-17.md) · [Mã băm](evidence/oc01-ui-files-2026-12-17.json). Hoàn thành 29/29 đầu việc triển khai, 41 bài Vitest và 6 bài PostgreSQL đạt. Kiểm trình duyệt, Electron ẩn và hiển thị cửa sổ thật đạt. G5 In Review để chủ dự án đánh giá. Không xác nhận UAT, commit code, push, archive hay cấp quyền OC-02..06.
+
+## OC01-APPROVED-OC02-START-20261217
+
+**Quyết định ngày 17/12/2026, Asia/Bangkok.** Chủ dự án chốt OC-01, yêu cầu một commit local trên main cho toàn bộ OC-01 rồi triển khai OC-02 theo kế hoạch. Thay thế trạng thái chờ G5 của [OC-01](#oc01-stitch-20261217) và chờ G4 của riêng OC-02 trong [phạm vi đã duyệt](#arch-approval-oc01-20261217).
+
+- **G5 Approved cho OC-01.** [29/29 đầu việc](../../openspec/changes/establish-clinicflow-local-foundation/tasks.md) trên nền 983fe9b. Đối chiếu [100 tệp và 8 ảnh](evidence/oc01-ui-files-2026-12-17.json) khớp SHA-256 trước commit, [kiểm chứng](evidence/oc01-ui-2026-12-17.md) và [kiểm tra quy trình](evidence/oc01-ui-checks-2026-12-17.json). Giữ các giới hạn đã ghi về môi trường thử và UAT.
+- **G4 Approved cho OC-02** theo [48 đầu việc](../../openspec/changes/define-core-clinical-resources-and-catalog/tasks.md) sau commit OC-01. Chỉ dùng môi trường thử cô lập. Chưa giao commit OC-02, sync, archive, push, triển khai cho khách hoặc các gói sau. Giữ quy trình Stitch cho từng giao diện mới.

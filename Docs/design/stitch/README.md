@@ -1,6 +1,6 @@
 # ClinicFlow · Thiết kế từng chức năng qua Google Stitch
 
-**Chưa đến giai đoạn thiết kế UI.** [Lưu tham khảo cho đúng đầu việc](../../process/records.md#verify-before-action-20261216) · [01 — Sơ đồ giường](01-board.md) · [Prompt](01-board-prompt.txt) · [Hình mẫu](01-board-reference.png)
+**Đang ở OC-01, chỉ trạng thái kết nối tại máy.** [Prompt Stitch](02-connection-prompt.txt) · [Mẫu tham khảo](02-connection-reference.svg). [Sơ đồ giường](01-board.md) vẫn để tham khảo sau.
 
 Hướng B cho bảng điều phối dùng nền trắng ấm, xanh ngọc đậm, khoảng thở rộng và sơ đồ giường trực quan. Đây là hướng phong cách đã chọn. Bản vẽ chi tiết do chủ dự án tạo trên Stitch và gửi lại. [Quyết định](../../process/records.md#ui-stitch-20261216) · [ARC-09](../../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-09-chủ-dự-án-thiết-kế-từng-giao-diện-trên-google-stitch)
 
@@ -21,7 +21,8 @@ Mỗi dòng dưới đây là nhóm chức năng để tra cứu. Tách dòng th
 | /board · Mở ca, ngừng nhận, gia hạn, giả định dự báo | OC-03, OC-04, OC-05 | Chưa gửi mẫu chi tiết |
 | /board · Duyệt gợi ý, chế độ tự động, thứ tự, vắng mặt và ngoại lệ | OC-03, OC-04, OC-05 | Chưa gửi |
 | /board · Thực hiện, bàn giao, gián đoạn, chuyển giường và vệ sinh | OC-05 | Chưa gửi |
-| Khởi động, trạng thái dịch vụ và phiên cửa sổ Windows | OC-01, OC-05, OC-06 | Chưa gửi |
+| Kết nối tại máy, lỗi và Thử lại | OC-01 FND-03 | [Bản xuất Stitch 17/12/2026, 11:12 và review](02-connection-review.md) · Bốn trạng thái lớn, khung lỗi nhỏ. Áp dụng bố cục nhỏ cho ba trạng thái còn lại. [Kết quả và ảnh](../../process/evidence/oc01-ui-2026-12-17.md) · Chờ chủ dự án review. |
+| Thiết lập, phục hồi và phiên cửa sổ Windows | OC-05, OC-06 | Chưa gửi |
 | Thiết lập Owner, /login, quên mật khẩu, /change-password và /users | OC-06 | Chưa gửi |
 | /resources · Đi làm, nghỉ, tải giám sát, giường, máy và bảo trì | OC-02, OC-05 | Chưa gửi |
 | /catalog · Thủ thuật, gói, mã bệnh, chính sách và duyệt phiên bản | OC-02 | Chưa gửi |

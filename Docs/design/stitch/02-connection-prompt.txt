@@ -1,0 +1,9 @@
+Thiết kế riêng trạng thái kết nối nội bộ cho ClinicFlow, ứng dụng Windows 11 dùng tại một máy ở quầy phòng khám. Dùng tiếng Việt có dấu. Xuất 3 trạng thái của cùng một màn hình ở 1440×900 và 1024×768, giữ vị trí nội dung ổn định khi đổi trạng thái.
+
+Hướng tham khảo là phòng khám cao cấp, bình tĩnh, rõ ràng. Nền trắng ấm #F8F7F2, tiêu đề #183936, nút xanh ngọc đậm #074D48 chữ trắng. Segoe UI. Trên trái có dấu hiệu nhận diện ClinicFlow tinh gọn. Cụm thông tin đặt lệch trái, ở khoảng giữa chiều cao, dòng chữ ngắn. Bên phải là nét vẽ thực vật hoặc đường cong đồng mức rất nhạt, có thể lược bớt ở 1024. Hạn chế đường viền và bóng. Tham khảo bố cục 02-connection-reference.svg kèm theo. Không dùng lưới thẻ dashboard.
+
+1. “Đang kết nối” — “ClinicFlow đang kiểm tra dịch vụ trên máy này.” Dấu hiệu đang xử lý nhỏ, không phần trăm giả. Khi thử lại không cho bấm lặp.
+2. “Đã kết nối” — “Dịch vụ trên máy đã phản hồi.” Dùng dấu kiểm và chữ. Đây mới là xác nhận kết nối. Không báo sẵn sàng tiếp nhận, tự mở ca hoặc tự cho đăng nhập.
+3. “Chưa thể kết nối” — “Dịch vụ trên máy chưa phản hồi. Hãy thử kết nối lại.” Chỉ một nút “Thử lại”, chiều cao tối thiểu 48 px, icon mũi tên tròn, có biến thể focus khi Tab, kích hoạt bằng Enter hoặc Space. Gửi kèm trạng thái khi đang thử lại.
+
+Giữ tương phản chữ thường ít nhất 4.5:1, dùng nhãn chữ kèm biểu tượng. Thông báo trạng thái không giành focus. Không dùng hình ảnh hay phông chữ phụ thuộc Internet. Không có dữ liệu bệnh nhân, IP, URL, mã lỗi, mật khẩu, tải lại cả cửa sổ, thông báo mất Internet hay hành động cài đặt lại. Không thiết kế đăng nhập, điều phối hoặc khôi phục. Tệp trả lại gồm từng khung và chú thích trạng thái, khoảng cách, kích thước chữ và focus.

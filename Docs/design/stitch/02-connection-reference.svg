@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+<title id="title">ClinicFlow · Mẫu tham khảo trạng thái kết nối nội bộ</title>
+<desc id="desc">Trạng thái dịch vụ trên máy chưa phản hồi, có nút Thử lại.</desc>
+<defs>
+  <linearGradient id="surface" x2="1" y2="0.3"><stop stop-color="#faf9f5"/><stop offset="1" stop-color="#f1f4ee"/></linearGradient>
+  <path id="leaf" d="M0 0 C-94 -56 -54 -190 7 -248 C50 -142 57 -52 0 0Z"/>
+  <g id="sprig" stroke-linecap="round">
+    <path d="M0 0Q-52 -286 70 -588M-7 -156Q-148 -220 -190 -348M1 -250Q132 -309 154 -433M28 -445Q-52 -505 -72 -606" fill="none"/>
+    <use href="#leaf" transform="translate(-120 -249) rotate(-51) scale(.97)"/>
+    <use href="#leaf" transform="translate(93 -319) rotate(50) scale(1.08)"/>
+    <use href="#leaf" transform="translate(-29 -512) rotate(-27) scale(.81)"/>
+    <use href="#leaf" transform="translate(54 -535) rotate(19) scale(.82)"/>
+  </g>
+</defs>
+<path fill="url(#surface)" d="M0 0h1440v900H0z"/>
+<circle cx="1152" cy="465" r="290" fill="#e3ece5"/>
+<circle cx="1152" cy="465" r="311" fill="none" stroke="#cadbd2"/>
+<circle cx="1318" cy="258" r="35" fill="#dfc99d"/>
+<g stroke="#6c9887" stroke-width="2" fill="#c6dcd0">
+  <use href="#sprig" transform="translate(1088 790) rotate(12) scale(.78)" opacity=".52"/>
+  <use href="#sprig" transform="translate(1040 840) rotate(-16) scale(.58)" opacity=".66"/>
+</g>
+<g font-family="Segoe UI, sans-serif" fill="#183936">
+  <g transform="translate(90 68)">
+    <path fill="#074d48" d="M0 2Q22 1 22 22Q0 22 0 2M46 2Q24 1 24 22Q46 22 46 2M0 46Q22 47 22 26Q0 26 0 46M46 46Q24 47 24 26Q46 26 46 46"/>
+    <text x="62" y="34" font-size="32" font-weight="650" letter-spacing="-1">ClinicFlow</text>
+  </g>
+  <g transform="translate(150 328)">
+    <g fill="none" stroke="#854a0e" stroke-width="2.2">
+      <circle cx="15" cy="1" r="13"/><path d="M15 -6v9m0 3v2"/>
+    </g>
+    <text x="45" y="7" font-size="17" fill="#854a0e" font-weight="600" letter-spacing="1.5">KẾT NỐI TẠI MÁY</text>
+    <text y="91" font-weight="600" font-size="54" letter-spacing="-1.8">Chưa thể kết nối</text>
+    <text y="146" font-size="23" fill="#49625f">Dịch vụ trên máy chưa phản hồi.</text>
+    <text y="181" font-size="23" fill="#49625f">Hãy thử kết nối lại.</text>
+    <rect y="231" width="170" height="58" rx="12" fill="#074d48"/>
+    <path d="M50 256a10 10 0 1 0 1 9m-1 -16v8h-8" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="71" y="267" fill="white" font-size="21" font-weight="600">Thử lại</text>
+  </g>
+</g>
+</svg>
