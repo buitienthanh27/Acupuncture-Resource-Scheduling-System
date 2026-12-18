@@ -1,11 +1,35 @@
 import type { Settings } from '../config/settings.js'
-import { protectedApi, type LocalBindings } from './identity.js'
+import { composeIdentity, type IdentityBindings } from './identity.js'
+import { composeClinical } from './clinical.js'
+import { PgCatalogScope } from '../infrastructure/repositories/resources/pg-catalog.js'
+import { catalogRouter } from '../presentation/routers/catalog.js'
+import { composeCatalog, type CatalogBindings } from './resources.js'
 import { createLogger } from '../common/logging.js'
-import { ReadStartup, type StartupPorts } from '../shared/application/startup.js'
-import { withinBudget } from '../shared/application/readiness.js'
-import { createPool, PROBE_MS } from '../shared/infrastructure/pg-pool.js'
-import { PgUnitOfWork } from '../shared/infrastructure/pg-unit-of-work.js'
-import { pgReadiness } from '../shared/infrastructure/pg-readiness.js'
+import { ReadStartup, type StartupPorts } from '../application/use-cases/system/startup.js'
+import { withinBudget } from '../application/use-cases/system/readiness.js'
+import { createPool, PROBE_MS } from '../infrastructure/database/pg-pool.js'
+import { PgUnitOfWork } from '../infrastructure/database/pg-unit-of-work.js'
+import { pgReadiness } from '../infrastructure/database/pg-readiness.js'
+
+export type LocalBindings = Omit<CatalogBindings, 'security'> & IdentityBindings
+
+export function protectedApi(uow: PgUnitOfWork, installation: StartupPorts, local: LocalBindings) {
+  const catalog = new PgCatalogScope(uow.resolve)
+  const { router, security, authenticate, denied, digest } = composeIdentity(uow, installation, local, async (tx, lock) => {
+    const state = await catalog.forTransaction(tx).operations(lock)
+    return { id: state.datasetId, recovery: state.recovery, epoch: state.epoch }
+  })
+  const resources = composeCatalog(uow, { ...local, security }, catalog)
+  router.use(catalogRouter(resources.handlers, authenticate, denied))
+  router.use(composeClinical(uow, {
+    resources: resources.ports, windows: resources.ports, security, digest,
+    proof: security.historyProof.bind(security),
+    revisions: { advance: (tx, actor, config = false) => catalog.forTransaction(tx).advance(actor, config) },
+    publish: event => local.publish({ operation: event.operation, revision: event.revision, value: { epoch: event.epoch } }),
+    notifyFailure: local.notifyFailure,
+  }, authenticate, denied))
+  return { router, ports: resources.ports }
+}
 
 // Only the technical health check is available until 010/020 can verify a binding.
 const foundationOnly: StartupPorts = {

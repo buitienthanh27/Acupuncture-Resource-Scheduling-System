@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import type { TransactionContext } from '../../src/backend/shared/domain/transaction-context.js'
-import { PgUnitOfWork } from '../../src/backend/shared/infrastructure/pg-unit-of-work.js'
-import { createPool } from '../../src/backend/shared/infrastructure/pg-pool.js'
-import { pgReadiness } from '../../src/backend/shared/infrastructure/pg-readiness.js'
-import { withinBudget } from '../../src/backend/shared/application/readiness.js'
+import type { TransactionContext } from '../../src/backend/domain/shared/transaction-context.js'
+import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
+import { createPool } from '../../src/backend/infrastructure/database/pg-pool.js'
+import { pgReadiness } from '../../src/backend/infrastructure/database/pg-readiness.js'
+import { withinBudget } from '../../src/backend/application/use-cases/system/readiness.js'
 import { testDatabase, verifyProvider } from './provider.js'
 
 const db = testDatabase(process.env)

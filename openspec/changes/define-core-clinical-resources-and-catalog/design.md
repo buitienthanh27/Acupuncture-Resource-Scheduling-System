@@ -1,6 +1,6 @@
 # Thiết kế Nguồn lực, Đi làm/Nghỉ, CRUD thủ thuật và mã bệnh (OC-02)
 
-Revision 17/12/2026, review từng phần. Các lựa chọn12–27 có nguồn tại records và ADR index; chấp thuận từng quyết định không tự Approved toàn bộ G3/G4. Chi tiết implementation vẫn là blueprint, runtime Not Run.
+18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
 
@@ -85,4 +85,8 @@ DB manifest là thứ tự thực thi, không chạy các SQL snippet nhóm theo
 
 ## Open Questions
 
-Các quyết định thuộc phạm vi gói đã được đối chiếu với [review tổng thể](../../../Docs/architecture/06-precode-review.md). Còn xác minh phụ thuộc, phiên bản công cụ và kiểm thử thật theo [tasks](tasks.md) khi được giao. G3 In Review, G4 On Hold.
+Các quyết định thuộc phạm vi gói đã được đối chiếu với [review tổng thể](../../../Docs/architecture/06-precode-review.md). Xem [mốc chốt OC-02/03](../../../Docs/process/records.md#oc02-oc03-checkpoint-20261217) và [kết quả kiểm tại quầy thử](../../../Docs/process/evidence/oc02-office-2026-12-17.md).
+
+## Vị trí backend theo phương án B
+
+Nguồn lực dùng domain/resources, application/use-cases/resources, application/ports/resources.ts và infrastructure/repositories/resources. Công bố kiểu qua application/contracts/resources.ts. Lắp ghép tại bootstrap/resources.ts. 010 vẫn thuộc resources-catalog. [Bản đồ mã nguồn](../../../Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency). SQL tập trung trong `src/backend/infrastructure/database/migrations` theo [manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc).

@@ -808,6 +808,8 @@ Mọi field trên là blueprint trong26 bảng hiện có; external recovery mar
 
 ## 4. Manifest migration va thu tu phu thuoc
 
+Nguồn SQL hiện hành ở [infrastructure/database/migrations](../../src/backend/infrastructure/database/migrations/). Dùng thứ tự 001 → 010 → 020 → 030 → 031 → 040. [Khởi tạo danh mục](../../src/backend/infrastructure/database/initialize-catalog.ts) nhận SQL 010 trong giao dịch khởi tạo. Việc di chuyển tệp không thay nội dung, chủ bảng hoặc thứ tự thực thi và không yêu cầu chạy lại migration trên dữ liệu hiện có.
+
 | Migration dự kiến | Owner/change | Bảng mới | Kiểm chứng bắt buộc |
 | --- | --- | --- | --- |
 | 001_extensions | OC-01 infrastructure foundation | 0: btree_gist, pg_trgm | PG18 thật, PgUnitOfWork commit/rollback/cách ly, readiness và test database |

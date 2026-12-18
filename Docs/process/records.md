@@ -1115,3 +1115,17 @@ Theo [quyền tiếp tục đã giao](#oc02-resources-and-next-20261217), [OC-03
 **17/12/2026 · Chủ dự án chốt OC-02 và OC-03**, cho phép tạo một commit cục bộ trên `main` từ nền `1350d1f`. Mốc này lưu [OC-02, 48/48](../../openspec/changes/define-core-clinical-resources-and-catalog/tasks.md) và [OC-03, 65/65](../../openspec/changes/implement-course-intake-and-initial-exam/tasks.md) cùng mã nguồn, OpenSpec, thiết kế, kiểm thử và bằng chứng đang có trong thư mục làm việc.
 
 Bao gồm [IAM 020](evidence/oc02-010-iam-020-2026-12-17.md) và [migration 040](evidence/oc03-desk-2026-12-17.md) đã dùng cho hai gói. Đối chiếu [nguồn lực](evidence/oc02-office-2026-12-17.md) và [tiếp nhận](evidence/oc03-final-2026-12-17.md). Giữ nguyên trạng thái OC-04 và OC-06. Chưa nghiệm thu tại máy khách, archive, phát hành hoặc push.
+
+## BACKEND-LAYER-FIRST-20261217
+
+**17/12/2026 · Đã chốt B và giao refactor.** Sau [checkpoint OC-02/03](#oc02-oc03-checkpoint-20261217) ở `62152a0`, chủ dự án yêu cầu cập nhật AGENTS, tài liệu và OpenSpec, chuyển toàn bộ backend sang năm tầng tập trung, review và kiểm lại trước OC-04. Thay bố cục lặp theo module bằng [ADR-0007](../../openspec/changes/establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Giữ ba chủ sở hữu, đúng cổng theo giao dịch, 26 bảng, phiên bản dữ liệu và HTTP hiện hành. Lõi cân của Smart Weighbridge và travel-agent là mẫu tổ chức, không chuyển phần cứng hoặc stack từ dự án mẫu.
+
+Quyền thiết kế và thực hiện chỉ áp dụng cho [nhóm 7 của OC-01](../../openspec/changes/establish-clinicflow-local-foundation/tasks.md), FND-11-S6..S8 và các điểm nối liên quan trong các gói hiện có. Không thêm tính năng hoặc mở phần kế tiếp của OC-04. Ghi riêng kết quả kiểm, giữ nguyên các mốc lịch sử, không tự thực hiện UAT, archive, commit hay push.
+
+## BACKEND-LAYER-FIRST-VERIFY-20261218
+
+**18/12/2026 · Hoàn thành refactor và tự kiểm cục bộ** theo [quyết định B](#backend-layer-first-20261217) trên main `62152a0c2f8052e4989679c661108b37b571eb7c` cùng thay đổi chưa commit. [OC-01](../../openspec/changes/establish-clinicflow-local-foundation/tasks.md) giữ 29 đầu việc gốc, hoàn thành thêm 7.1–7.4, tổng 33/33. [FND-11-S6..S8](../../openspec/changes/establish-clinicflow-local-foundation/specs/local-runtime-foundation/spec.md) thay kiểm cây riêng mỗi module bằng kiểm năm tầng tập trung và ba chủ sở hữu, bảo toàn giao dịch, API và sáu migration.
+
+[Bằng chứng, lệnh và giới hạn](evidence/backend-layer-first-2026-12-18.md) · [Kiểm OpenSpec](evidence/backend-layer-first-checks-2026-12-18.json). Sửa thiếu kiểu datasetId khi tách bootstrap. Bổ sung chặn pg ở router, Express ở kho và kiểm tra alias thật. Đạt 189 bài ứng dụng, 49 bài PostgreSQL và hai luồng tại quầy thử. Kiểm riêng trình duyệt và Electron đạt. Giữ cảnh báo Vite trong báo cáo.
+
+[OC-04](../architecture/13-oc04-readiness.md) giữ 2/65 đầu việc đã có. Bước tiếp theo là 1.2–1.4 trên dữ liệu giả. Chưa triển khai thêm điều phối. Giữ nguyên phạm vi OC-02, OC-03, OC-05 và OC-06. Lần tự kiểm này không thay UAT, G5, bản cài Windows thật hoặc phê duyệt Git.

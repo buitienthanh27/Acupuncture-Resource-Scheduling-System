@@ -2,7 +2,7 @@
 
 Nền tảng phát triển cục bộ trên Windows x64. Một tiến trình Express trên Node.js 24, React 19 qua Vite 8, Electron và PostgreSQL 18. [Kế hoạch](openspec/changes/establish-clinicflow-local-foundation/tasks.md) và [hồ sơ kiến trúc](Docs/README.md).
 
-**Tiến độ ngày 17/12/2026.** OC-01 đã chốt trong commit local `1350d1f`. Đã triển khai backend và giao diện [OC-02](openspec/changes/define-core-clinical-resources-and-catalog/tasks.md) và phần [IAM 020](openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md). [Báo cáo kiểm chứng và giới hạn](Docs/process/evidence/oc02-010-iam-020-2026-12-17.md).
+**Tiến độ ngày 17/12/2026.** OC-02 và OC-03 đã lưu trong commit local `62152a0`. OC-01 đã chốt trong commit local `1350d1f`. Đã triển khai backend và giao diện [OC-02](openspec/changes/define-core-clinical-resources-and-catalog/tasks.md) và phần [IAM 020](openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md). [Báo cáo kiểm chứng và giới hạn](Docs/process/evidence/oc02-010-iam-020-2026-12-17.md).
 
 Bản chạy mặc định vẫn hiển thị [kết nối tại máy](Docs/design/stitch/02-connection-review.md). API tài khoản và dữ liệu yêu cầu cấu hình bàn giao được xác minh và cổng chuyên môn tại điểm khởi chạy. Nếu thiếu, ứng dụng không đăng ký các tuyến được bảo vệ. Không có tài khoản mặc định. [Nguồn lực và danh mục](Docs/design/stitch/06-oc02-review.md) dùng `/resources` và `/catalog` trong phiên đã xác thực. [Ảnh giao diện và kết quả kiểm OC-02](Docs/process/evidence/oc02-office-2026-12-17.md). [Kiểm thử trên Chrome](Docs/process/evidence/oc02-resources-2026-12-17.md) dùng HTTPS loopback, tài khoản giả và schema thử riêng.
 
@@ -24,7 +24,7 @@ npm run db:up
 ```
 
 - `db:init` tạo `.env` riêng từ [.env.example](.env.example) với mật khẩu ngẫu nhiên và giữ file có sẵn. Không đưa file này vào Git, ảnh chụp hoặc log. Khi đã có volume, phải giữ đúng mật khẩu đã khởi tạo. Không dùng mật khẩu của phòng khám.
-- [Compose](docker-compose.yml) dùng profile dev, dự án clinicflow-oc01, volume riêng và cổng 127.0.0.1:55438. Khi khởi tạo lần đầu, [001_extensions](src/backend/shared/infrastructure/migrations/001_extensions.sql) chỉ bật btree_gist và pg_trgm. Tài khoản khởi tạo là tài khoản thử trong container. Không dùng làm tài khoản runtime của bản cài Windows.
+- [Compose](docker-compose.yml) dùng profile dev, dự án clinicflow-oc01, volume riêng và cổng 127.0.0.1:55438. Khi khởi tạo lần đầu, [001_extensions](src/backend/infrastructure/database/migrations/001_extensions.sql) chỉ bật btree_gist và pg_trgm. Tài khoản khởi tạo là tài khoản thử trong container. Không dùng làm tài khoản runtime của bản cài Windows.
 - Bộ kiểm tra CSDL chỉ nhận cấu hình local tường minh với `CLINICFLOW_TEST_DB=clinicflow_test`, cùng tên DB và user `clinicflow_dev`. Thiếu cấu hình trả mã 2 với Not Run. Probe ban đầu chỉ SELECT. Bài thử 010 và 020 tạo schema tên ngẫu nhiên trong container này, một vai trò NOLOGIN cho kiểm tra quyền và dữ liệu tổng hợp. Cần quyền tạo schema và vai trò ở cụm thử. Các đối tượng này được dọn sau kiểm thử.
 - Khi cổng bận, chọn cổng trống tại file riêng trước khi chạy. Cấu hình `PORT` đi cùng `CLINICFLOW_PUBLIC_API_ORIGIN`. Giữ origin Vite khớp chính xác `SPA_ORIGIN` và địa chỉ máy cục bộ. Backend không dùng thông tin PG mặc định khi thiếu cấu hình.
 
@@ -67,12 +67,13 @@ npm run test:desktop
 
 ## Kiểm tra 010 và 020
 
-- Chạy `npm run test:pg` sau `npm run db:up`. [Tạo schema thử](tests/integration/catalog-fixture.ts) bao gồm [010](src/backend/modules/resources-catalog/infrastructure/migrations/010_resources_catalog.sql) trong giao dịch có dataset_id và recovery_epoch riêng. [Dữ liệu mẫu](tests/integration/fixtures/oc02-demo.sql) chỉ dùng trong kiểm thử.
-- [Kiểm tra IAM tích hợp](tests/integration/identity.test.ts) áp dụng [020](src/backend/modules/identity-audit-reporting/infrastructure/migrations/020_identity_audit.sql) sau 010. Tên vai trò ứng dụng riêng được truyền vào `clinicflow.runtime_role` trong giao dịch migration. Thử 17 bảng, ràng buộc, tài khoản, phiên, quyền, nhật ký và chống ghi lặp. Không chạy script bằng tài khoản ứng dụng hoặc trên cụm khách hàng.
-- [Lắp ghép API](src/backend/bootstrap/identity.ts) lấy địa chỉ từ listener HTTPS tại máy, kiểm nguồn và CSRF. Các bên gọi thử dùng cổng bàn giao và trách nhiệm lâm sàng dành riêng cho kiểm thử. Tuyệt đối không lấy các fixture đó làm cấu hình bàn giao.
+- Chạy `npm run test:pg` sau `npm run db:up`. [Tạo schema thử](tests/integration/catalog-fixture.ts) bao gồm [010](src/backend/infrastructure/database/migrations/010_resources_catalog.sql) trong giao dịch có dataset_id và recovery_epoch riêng. [Dữ liệu mẫu](tests/integration/fixtures/oc02-demo.sql) chỉ dùng trong kiểm thử.
+- [Kiểm tra IAM tích hợp](tests/integration/identity.test.ts) áp dụng [020](src/backend/infrastructure/database/migrations/020_identity_audit.sql) sau 010. Tên vai trò ứng dụng riêng được truyền vào `clinicflow.runtime_role` trong giao dịch migration. Thử 17 bảng, ràng buộc, tài khoản, phiên, quyền, nhật ký và chống ghi lặp. Không chạy script bằng tài khoản ứng dụng hoặc trên cụm khách hàng.
+- [Lắp ghép API](src/backend/bootstrap/container.ts) lấy địa chỉ từ listener HTTPS tại máy, kiểm nguồn và CSRF. Các bên gọi thử dùng cổng bàn giao và trách nhiệm lâm sàng dành riêng cho kiểm thử. Tuyệt đối không lấy các fixture đó làm cấu hình bàn giao.
 
 ## Cấu trúc
 
-- [Backend](src/backend/bootstrap/container.ts) lắp các phụ thuộc của shared và ba module. Cổng giao dịch chỉ nhận context mờ. [PgUnitOfWork](src/backend/shared/infrastructure/pg-unit-of-work.ts) ánh xạ mỗi context sang một kết nối trong thời gian giao dịch. OC-04 sẽ triển khai cổng đọc snapshot.
+- [Backend](src/backend/bootstrap/container.ts) lắp các phụ thuộc của ba nhóm theo [năm tầng tập trung](Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency). Cổng giao dịch chỉ nhận context mờ. [PgUnitOfWork](src/backend/infrastructure/database/pg-unit-of-work.ts) ánh xạ mỗi context sang một kết nối trong thời gian giao dịch. OC-04 sẽ triển khai cổng đọc snapshot.
+- Tìm quy tắc ở `domain`, tác vụ ở `application/use-cases`, các cổng và hợp đồng ở `application/ports` và `application/contracts`. `presentation/routers` nhận HTTP. `infrastructure` chứa adapter cùng [sáu migration](src/backend/infrastructure/database/migrations/). `bootstrap` nối các nhóm. Chạy `node scripts/architecture.mjs` để kiểm nhanh ranh giới. Xem [kết quả hồi quy sau khi gom tầng](Docs/process/evidence/backend-layer-first-2026-12-18.md).
 - [Frontend](src/frontend/src/app/App.tsx) giữ React Router và kiểm tra kết nối. [Desktop](src/desktop/lifecycle.ts) quản lý vòng đời. Không cung cấp IPC đọc tệp, lệnh hệ thống hoặc truy cập CSDL cho React.
 - [Hồ sơ quyết định và kiểm tra](Docs/process/records.md). Kiểm thiết kế và quy trình bằng `node scripts/check-process.mjs` khi có OpenSpec CLI.

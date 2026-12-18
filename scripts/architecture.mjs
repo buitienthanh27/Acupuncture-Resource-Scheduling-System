@@ -1,39 +1,89 @@
 import ts from 'typescript'
 import path from 'node:path'
+import { isBuiltin } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
-const modules = ['resources-catalog', 'clinical-operations', 'identity-audit-reporting']
-const layers = ['contracts', 'application', 'domain', 'infrastructure', 'presentation']
+// Keys ending in / cover files directly inside one group, never nested groups.
+const owners = new Map()
+for (const [owner, groups] of Object.entries({
+  'clinical-operations': [
+    'domain/clinical/', 'application/ports/clinical/', 'application/use-cases/patients/',
+    'application/use-cases/examinations/', 'application/use-cases/treatments/',
+    'infrastructure/repositories/clinical/', 'infrastructure/excel/history-workbook.ts',
+    'presentation/routers/patients.ts', 'presentation/routers/history-import.ts',
+  ],
+  'resources-catalog': [
+    'domain/resources/', 'application/ports/resources.ts', 'application/contracts/resources.ts',
+    'application/use-cases/resources/', 'infrastructure/repositories/resources/',
+    'infrastructure/database/initialize-catalog.ts', 'presentation/routers/catalog.ts',
+    'presentation/schemas/catalog.ts',
+  ],
+  'identity-audit-reporting': [
+    'domain/identity/', 'application/ports/identity.ts', 'application/use-cases/identity/',
+    'infrastructure/repositories/identity/', 'infrastructure/security/argon.ts', 'presentation/routers/identity.ts',
+  ],
+  shared: [
+    'domain/shared/', 'application/ports/repository-scope.ts', 'application/use-cases/system/',
+    'infrastructure/database/pg-pool.ts', 'infrastructure/database/pg-readiness.ts',
+    'infrastructure/database/pg-unit-of-work.ts', 'presentation/routers/health.ts',
+  ],
+  startup: ['bootstrap/', 'config/settings.ts', 'common/logging.ts', 'main.ts'],
+})) {
+  for (const group of groups) owners.set(group, owner)
+}
+
 function classify(root, file) {
-  const [folder, name, layer] = path.relative(root, file).split(path.sep)
-  if (folder === 'shared') return { owner: folder, layer: name }
-  if (folder === 'modules' && modules.includes(name)) return { owner: name, layer }
-  return { owner: folder, layer: folder }
+  const relative = path.relative(root, file).split(path.sep).join('/')
+  const group = relative.slice(0, relative.lastIndexOf('/') + 1)
+  const owner = owners.get(relative) ?? owners.get(group)
+  if (!owner) return null
+  return { owner, layer: relative.split('/')[0], contract: group === 'application/contracts/' }
 }
 
 function allowed(from, to) {
-  const same = to.owner === from.owner
-  if (from.layer === 'contracts') return to.layer === 'contracts' && same
-  if (from.layer === 'domain') return to.layer === 'domain' && (same || to.owner === 'shared')
-  if (to.layer === 'contracts') return true
-  if (!same && to.owner !== 'shared') return false
-  if (from.layer === 'application') return ['domain', 'application'].includes(to.layer)
-  return [from.layer, 'application', 'domain'].includes(to.layer)
+  if (!to) return false
+  if (from.layer === 'bootstrap') return true
+  if (from.layer === 'main.ts') return ['bootstrap', 'config'].includes(to.layer)
+  if (from.owner === 'startup') return from.layer === to.layer
+  const same = from.owner === to.owner || to.owner === 'shared'
+  if (from.contract) return to.contract && same
+  if (from.layer === 'domain') return same && to.layer === 'domain'
+  return to.contract || (same && [from.layer, 'application', 'domain'].includes(to.layer))
 }
 
 // Resolve with the project's compiler options, including path aliases and .js -> .ts.
 export function checkFile(root, file, source, options) {
   const from = classify(root, file)
-  const core = ['contracts', 'domain', 'application'].includes(from.layer)
+  const name = path.relative(root, file)
+  if (!from) return [name + ': unclassified backend file']
+  const core = ['domain', 'application'].includes(from.layer)
   const problems = []
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
+  function report(node, detail) {
+    const line = ast.getLineAndCharacterOfPosition(node.getStart()).line + 1
+    problems.push(name + ':' + line + ' -> ' + detail)
+  }
   function check(node) {
-    const specifier = ts.isStringLiteralLike(node) ? node.text : undefined
-    const target = specifier && ts.resolveModuleName(specifier, file, options, ts.sys).resolvedModule
-    const internal = target && !target.isExternalLibraryImport
-    if (!specifier || (internal ? !allowed(from, classify(root, target.resolvedFileName)) : core)) {
-      const line = ast.getLineAndCharacterOfPosition(node.getStart()).line + 1
-      problems.push(path.relative(root, file) + ':' + line + ' -> ' + (specifier ?? 'computed import'))
+    if (!ts.isStringLiteralLike(node)) return report(node, 'computed import')
+    const specifier = node.text
+    const target = ts.resolveModuleName(specifier, file, options, ts.sys).resolvedModule
+    const external = target ? target.isExternalLibraryImport : isBuiltin(specifier)
+    if (external) {
+      // Use the resolved path so a tsconfig alias cannot hide a database or HTTP driver.
+      const resolved = target?.resolvedFileName.replaceAll('\\', '/') ?? ''
+      const driver = resolved.match(/\/node_modules\/(?:@types\/)?(pg|express)\//)?.[1]
+      if (core || (driver === 'pg' && from.layer !== 'infrastructure')
+        || (driver === 'express' && !['presentation', 'bootstrap'].includes(from.layer))) report(node, specifier)
+    } else if (!target || !allowed(from, classify(root, target.resolvedFileName))) {
+      report(node, specifier)
+    }
+  }
+  if (from.contract) {
+    for (const statement of ast.statements) {
+      if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)
+        || (ts.isImportDeclaration(statement) && statement.importClause?.isTypeOnly)
+        || (ts.isExportDeclaration(statement) && statement.isTypeOnly)) continue
+      report(statement, 'public contracts must be type-only')
     }
   }
   function visit(node) {
@@ -53,19 +103,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const config = ts.readConfigFile('tsconfig.json', ts.sys.readFile)
   const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, process.cwd())
   const problems = []
-  for (const owner of modules) for (const layer of layers) {
-    if (!ts.sys.directoryExists(path.join(root, 'modules', owner, layer))) problems.push(owner + '/' + layer)
+  const layers = ['domain', 'application', 'infrastructure', 'presentation', 'bootstrap']
+  for (const layer of layers) {
+    if (!ts.sys.directoryExists(path.join(root, layer))) problems.push('Missing layer: ' + layer)
   }
-  for (const name of ts.sys.getDirectories(path.join(root, 'modules'))) {
-    if (!modules.includes(name)) problems.push('Unknown module: ' + name)
+  for (const folder of ts.sys.getDirectories(root)) {
+    if (![...layers, 'common', 'config'].includes(folder)) problems.push('Unknown backend folder: ' + folder)
   }
-  for (const folder of ['modules', 'shared']) {
-    for (const file of ts.sys.readDirectory(path.join(root, folder), ['.ts', '.tsx', '.mts', '.cts'])) {
-      problems.push(...checkFile(root, file, ts.sys.readFile(file), options))
-    }
+  const files = ts.sys.readDirectory(root, ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'])
+  for (const file of files) {
+    problems.push(...checkFile(root, file, ts.sys.readFile(file), options))
   }
   if (problems.length) {
     console.error(problems.join('\n'))
     process.exitCode = 1
-  } else console.info('Architecture checks passed for shared and three modules')
+  } else console.info('Architecture checks passed for five layers, three owners and ' + files.length + ' files')
 }

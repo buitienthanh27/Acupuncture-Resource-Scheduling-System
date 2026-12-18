@@ -1,8 +1,8 @@
 # Nguồn lực, Đi làm/Nghỉ, CRUD thủ thuật và mã bệnh (OC-02)
 
-Bản sửa planning 17/12/2026 theo review RV-01..13 và yêu cầu bổ sung; chờ chủ dự án review. Chưa triển khai; xem [specs](specs/), [design](design.md), [ADR index](adr-index.md) và [tasks](tasks.md).
+18/12/2026 · Đã chốt 48/48 đầu việc cục bộ. Giữ quyền ghi danh mục và nguồn lực sau khi chuyển tầng. Xem [specs](specs/), [thiết kế](design.md), [ADR](adr-index.md) và [tiến độ](tasks.md).
 
-Checkpoint 02/12/2026: phạm vi yêu cầu được chốt cho mốc tài liệu; kiến trúc/ADR kỹ thuật và apply bước 3–4 chờ chủ dự án review theo nền E:/travel-agent và stack ClinicFlow. Xem [DOC-CHECKPOINT-20261202](../../../Docs/process/records.md#doc-checkpoint-20261202).
+[Checkpoint 02/12/2026](../../../Docs/process/records.md#doc-checkpoint-20261202) ghi mốc chốt tài liệu. [Duyệt kiến trúc ngày 17/12](../../../Docs/process/records.md#arch-approval-oc01-20261217) và [quyết định B](../../../Docs/process/records.md#backend-layer-first-20261217) là căn cứ hiện hành. Quyền thực hiện theo từng gói.
 
 ## Why
 
@@ -37,14 +37,14 @@ Nguồn lực, Đi làm/Nghỉ, CRUD thủ thuật và mã bệnh (OC-02) cần 
 
 ### Modified Capabilities
 
-Không sửa các capability quy trình đã synced. Bản sửa này chỉnh planning của change chưa apply, không đồng nghĩa sửa code đang chạy.
+Giữ nguyên năm đặc tả quy trình đã đồng bộ. Quy tắc về bố cục và kiểm phụ thuộc dùng chung được quản lý ở [FND-11](../establish-clinicflow-local-foundation/specs/local-runtime-foundation/spec.md).
 
 ## Impact
 
-Owner: resources-catalog; giữ 3 module/5 tầng, 26 bảng vật lý cuối cùng. Foundation OC-01; 010_resources_catalog tạo12 bảng trước IAM020. Duty UI/API có auth cần lát cắt SEC của OC-06; handoff phối hợp clinical public ports khi OC-05 có mặt.
+Owner: resources-catalog; giữ 3 chủ sở hữu nghiệp vụ trong [5 tầng tập trung](../../../Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency), 26 bảng vật lý cuối cùng. Foundation OC-01; 010_resources_catalog tạo12 bảng trước IAM020. Duty UI/API có auth cần lát cắt SEC của OC-06; handoff phối hợp clinical public ports khi OC-05 có mặt.
 
-[HLD](../../../Docs/architecture/01-system-hld.md), [DB manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), [Backend](../../../Docs/architecture/03-backend-lld.md), [Frontend](../../../Docs/architecture/04-frontend-lld.md) là nguồn chi tiết; không mở microservices hoặc deployment. User cho sửa tài liệu và review lại; không commit/push/apply/archive.
+[HLD](../../../Docs/architecture/01-system-hld.md), [DB manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), [Backend](../../../Docs/architecture/03-backend-lld.md), [Frontend](../../../Docs/architecture/04-frontend-lld.md) là nguồn chi tiết; không mở microservices hoặc deployment. Lần chuyển tầng chỉ thay cách tổ chức và kiểm chứng mã hiện có.
 
 ## Bổ sung phạm vi ngày03/12/2026
 
-CAT-08/DEC-PRODUCT-041: operating calendar có phiên bản, dated active snapshot, cutoff end−20m và gia hạn có hạn trong singleton hiện có. Calendar management không suy clinical approval; seed PAUSED, ca mới cần mở thủ công. Không tăng12 bảng catalog/26 bảng toàn hệ thống. Nguồn: [quyết định12–27](../../../Docs/process/records.md#arch-review-q12-q27-20261203) và [SHIFT-CAPACITY-001](../../../Docs/requirements/shift-intake-and-capacity-forecast.md). Đồng bộ vào spec/design/tasks hiện hành; mọi task implementation vẫn unchecked, không tự mở quyền code/commit/push/deploy.
+CAT-08/DEC-PRODUCT-041: operating calendar có phiên bản, dated active snapshot, cutoff end−20m và gia hạn có hạn trong singleton hiện có. Calendar management không suy clinical approval; seed PAUSED, ca mới cần mở thủ công. Không tăng12 bảng catalog/26 bảng toàn hệ thống. Nguồn: [quyết định12–27](../../../Docs/process/records.md#arch-review-q12-q27-20261203) và [SHIFT-CAPACITY-001](../../../Docs/requirements/shift-intake-and-capacity-forecast.md). Đối chiếu [tiến độ từng đầu việc](tasks.md). Việc đồng bộ tài liệu không tự mở quyền triển khai, commit, push hoặc phát hành.

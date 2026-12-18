@@ -1,8 +1,8 @@
+import { readMigration } from '../migrations.js'
 import { createServer } from 'node:https'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { Pool } from 'pg'
 import { chromium } from 'playwright-core'
@@ -10,8 +10,8 @@ import { generate } from 'selfsigned'
 import { it, expect, vi } from 'vitest'
 import { fixture } from '../integration/catalog-fixture.js'
 import { testDatabase } from '../integration/provider.js'
-import { PgUnitOfWork } from '../../src/backend/shared/infrastructure/pg-unit-of-work.js'
-import { protectedApi } from '../../src/backend/bootstrap/identity.js'
+import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
+import { protectedApi } from '../../src/backend/bootstrap/container.js'
 import { createApp } from '../../src/backend/bootstrap/app.js'
 
 it('CAT-01 through CAT-09 opens the compiled workspace on local HTTPS, checks both viewports and commits with the signed-in user', async () => {
@@ -28,7 +28,7 @@ it('CAT-01 through CAT-09 opens the compiled workspace on local HTTPS, checks bo
   const server = createServer({ cert: pair.cert, key: pair.private })
   try {
     await db.create()
-    const ddl = await readFile('src/backend/modules/identity-audit-reporting/infrastructure/migrations/020_identity_audit.sql','utf8')
+    const ddl = await readMigration('020_identity_audit')
     await db.tx.run(async tx => {
       const client = db.tx.resolve(tx)
       await client.query('CREATE ROLE '+role+' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE')

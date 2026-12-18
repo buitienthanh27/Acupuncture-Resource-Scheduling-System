@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { ReadStartup, type Installation } from '../../src/backend/shared/application/startup.js'
+import { ReadStartup, type Installation } from '../../src/backend/application/use-cases/system/startup.js'
 
 const established: Installation = { binding: 'established', recovery: false, autoResumeRequired: false }
 const ports = (state = established) => ({

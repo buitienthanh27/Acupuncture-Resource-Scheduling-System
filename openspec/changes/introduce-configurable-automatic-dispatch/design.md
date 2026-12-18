@@ -1,6 +1,6 @@
 # Thiết kế Dispatch nguyên tử, availability trước continuity và simulation (OC-04)
 
-Revision 17/12/2026, review từng phần. Các lựa chọn12–27 có nguồn tại records và ADR index; chấp thuận từng quyết định không tự Approved toàn bộ G3/G4. Chi tiết implementation vẫn là blueprint, runtime Not Run.
+18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
 
@@ -96,3 +96,7 @@ DB manifest là thứ tự thực thi, không chạy các SQL snippet nhóm theo
 ## Open Questions
 
 Xem [review OC-04](../../../Docs/architecture/10-review-oc04.md) cho kết quả 83–89 và [review OC-05](../../../Docs/architecture/11-review-oc05.md) cho 90A–96A. Các quyết định từ câu 75 đến câu 105 đã được phản ánh trong kiểm tra điều kiện. Giữ nguyên ưu tiên hàng chờ và kiểm trống lịch trước người cũ. Định mức tính toán, độ trễ và kiểm chứng giao dịch cần đo khi triển khai theo [tasks](tasks.md).
+
+## Vị trí backend theo phương án B
+
+Bộ sinh, bộ kiểm lịch và mô phỏng thuần sẽ đặt trong domain/scheduling. Luồng đánh giá và chốt lịch sẽ ở application/use-cases/scheduling. Cả hai do clinical-operations sở hữu. Dùng lại cổng lâm sàng và hợp đồng nguồn lực. 040 nằm cùng chuỗi migration. Chỉ tạo thư mục mới khi triển khai đầu việc tương ứng. [Bản đồ mã nguồn](../../../Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency). SQL tập trung trong `src/backend/infrastructure/database/migrations` theo [manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc).

@@ -3,7 +3,7 @@ import request from 'supertest'
 import { createApp } from '../../src/backend/bootstrap/app.js'
 import { createAppContainer } from '../../src/backend/bootstrap/container.js'
 import { settings } from '../../src/backend/config/settings.js'
-import { ReadStartup, type Installation } from '../../src/backend/shared/application/startup.js'
+import { ReadStartup, type Installation } from '../../src/backend/application/use-cases/system/startup.js'
 
 const spaOrigin = 'http://127.0.0.1:5173'
 const launchKey = 'fixture-only'

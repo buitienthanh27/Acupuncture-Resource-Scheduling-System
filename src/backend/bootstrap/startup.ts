@@ -4,10 +4,9 @@ import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { X509Certificate } from 'node:crypto'
 import type { Settings } from '../config/settings.js'
-import type { StartupPorts } from '../shared/application/startup.js'
-import type { LocalBindings } from './identity.js'
+import type { StartupPorts } from '../application/use-cases/system/startup.js'
 import { createApp } from './app.js'
-import { createAppContainer } from './container.js'
+import { createAppContainer, type LocalBindings } from './container.js'
 
 export async function startHost(config: Settings, launch?: { key: string; unclean: boolean },
   verified?: { installation: StartupPorts; bindings: Omit<LocalBindings, 'origin'> }) {

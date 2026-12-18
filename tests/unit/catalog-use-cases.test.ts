@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { harness } from './catalog-harness.js'
-import { ResourcePorts } from '../../src/backend/modules/resources-catalog/application/use-cases/read-catalog.js'
+import { ResourcePorts } from '../../src/backend/application/use-cases/resources/read-catalog.js'
 
 it('CAT-01/02 allows managed resources, blocks stale edits and conflicts before writes', async () => {
   const { api, who, permissions, bed, repo, machine } = harness()

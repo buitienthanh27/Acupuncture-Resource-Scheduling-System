@@ -22,4 +22,4 @@ Chọn **Phương án 1** (`DEC-TECH-003`), thay thế phần lựa chọn frame
 
 - Positive: Loại bỏ hoàn toàn `reflect-metadata`, decorators và `@nestjs/*`; cấu trúc `Express Router + Zod Schema + bootstrap/container.ts` đối xứng gần như tuyệt đối với `FastAPI Router + Pydantic Schema + app/bootstrap/` của kho mẫu `E:\travel-agent`; nhẹ RAM và khởi động tức thời.
 - Negative: Tự tổ chức các middleware chuẩn (`requireAuth`, `requirePermissions`, `idempotencyMiddleware`, `domainErrorHandler`) thay vì dùng Guard/Filter đóng sẵn của NestJS.
-- Follow-up: Chuẩn hóa bộ 4 middlewares dùng chung tại `src/backend/shared/presentation/middlewares/` ngay trong Phase 1.
+- Follow-up: Chuẩn hóa bộ 4 middlewares dùng chung tại `src/backend/presentation/middlewares/` ngay trong Phase 1.

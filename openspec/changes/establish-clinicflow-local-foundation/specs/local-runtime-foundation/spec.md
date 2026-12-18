@@ -157,7 +157,7 @@ Foundation SHALL có docker-compose.yml profile phát triển với PostgreSQL18
 
 ### Requirement: FND-11 Boundary và transaction contract được kiểm chứng
 
-Foundation SHALL có ba module, contracts TS thuần, opaque TransactionContext và ports riêng từng module. Kiểm tra kiến trúc MUST chặn import sai tầng, framework/DB trong core qua đường dẫn, alias, type và re-export ở shared và modules. PgUnitOfWork dùng một kết nối mỗi giao dịch, tách context song song, commit hoặc rollback, đóng context và trả kết nối cả khi lỗi. Chưa tạo bảng nghiệp vụ. ReadSnapshotRunner chỉ có contract ở OC-01.
+Foundation SHALL dùng năm tầng tập trung trong `src/backend`. Ba module dùng cổng riêng, giao tiếp qua hợp đồng TS thuần và cùng TransactionContext mờ. Bộ kiểm MUST chặn nhóm lạ, import sai tầng và framework hoặc DB trong lõi, kể cả alias, kiểu, import động và re-export. PgUnitOfWork dùng một kết nối mỗi giao dịch, cách ly song song, commit hoặc rollback, đóng context và trả kết nối cả khi lỗi. OC-01 chỉ định nghĩa hợp đồng ReadSnapshotRunner.
 
 #### Scenario: FND-11-S1 Import sai tầng bị phát hiện
 - **GIVEN** fixture đưa pg vào Domain qua alias hoặc re-export
@@ -183,6 +183,22 @@ Foundation SHALL có ba module, contracts TS thuần, opaque TransactionContext 
 - **GIVEN** hai giao dịch chạy đồng thời với dữ liệu thử riêng
 - **WHEN** một giao dịch thất bại và một giao dịch thành công
 - **THEN** chỉ dữ liệu của giao dịch thành công được lưu, không dùng nhầm context
+
+#### Scenario: FND-11-S6 Tổ chức mã nguồn theo tầng
+- **GIVEN** backend dùng năm tầng domain, application, infrastructure, presentation và bootstrap
+- **WHEN** kiểm cây mã có một tệp thuộc cây module cũ hoặc nhóm không có chủ sở hữu
+- **THEN** kiểm tra thất bại và nêu đường dẫn cần phân loại
+
+#### Scenario: FND-11-S7 Bảo vệ ranh giới sau khi gom tầng
+- **GIVEN** Use Case tiếp nhận cần thông tin nguồn lực
+- **WHEN** kiểm import qua `application/contracts` và qua cổng nội bộ riêng của nguồn lực
+- **THEN** chỉ hợp đồng công khai được phép, kể cả khi đổi sang alias, type import hoặc re-export
+- **AND** kiểm riêng router nhập pg và kho dữ liệu nhập Express phải báo lỗi đúng tệp và dòng
+
+#### Scenario: FND-11-S8 Giữ nguyên chuỗi khởi tạo cơ sở dữ liệu
+- **GIVEN** sáu tệp SQL của revision 62152a0 và bản đã chuyển vào infrastructure/database/migrations
+- **WHEN** so sánh nội dung, kiểm mount Compose và nâng schema thử 031 lên 040
+- **THEN** nội dung SQL giữ nguyên, 001 trỏ đúng tệp, dữ liệu khám còn nguyên và schema cuối có 26 bảng
 
 ### Requirement: FND-12 Trạng thái khởi động và thử lại có giới hạn
 

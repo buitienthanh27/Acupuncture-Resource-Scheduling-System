@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
 import { confirmDiagnosis, diagnosisReview, evaluateOrder, reviewScope, type Execution, type DiagnosisVisit,
-  type UsageHistory } from '../../src/backend/modules/clinical-operations/domain/services/history.js'
+  type UsageHistory } from '../../src/backend/domain/clinical/history.js'
 
 const policy={uses:21,returnDays:7,reviewAfter:42,version:4}
 const day=86400000

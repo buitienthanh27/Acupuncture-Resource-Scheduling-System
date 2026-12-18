@@ -1,10 +1,11 @@
+import { readMigration } from '../migrations.js'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { Pool } from 'pg'
 import express from 'express'
 import request from 'supertest'
-import { protectedApi } from '../../src/backend/bootstrap/identity.js'
-import { PgUnitOfWork } from '../../src/backend/shared/infrastructure/pg-unit-of-work.js'
+import { protectedApi } from '../../src/backend/bootstrap/container.js'
+import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { testDatabase } from './provider.js'
 import { historyLine,workbook } from '../history-fixture.js'
@@ -42,10 +43,8 @@ beforeAll(async ()=>{
     const client=db.tx.resolve(tx)
     await client.query('CREATE ROLE '+role+' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE')
     await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[role])
-    for(const [owner,name] of [
-      ['identity-audit-reporting','020_identity_audit'],['clinical-operations','030_intake_diagnoses'],
-      ['clinical-operations','031_exam_reservations'],['clinical-operations','040_treatment_execution']
-    ]) await client.query(await readFile('src/backend/modules/'+owner+'/infrastructure/migrations/'+name+'.sql','utf8'))
+    for(const name of ['020_identity_audit','030_intake_diagnoses','031_exam_reservations','040_treatment_execution'] as const)
+      await client.query(await readMigration(name))
   })
   const login={username:'operator',password:id()}
   await post('/auth/owner/initialize').send({...login,displayName:'Test'}).expect(200)

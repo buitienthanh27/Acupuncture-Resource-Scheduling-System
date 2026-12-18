@@ -1,6 +1,6 @@
 # Thiết kế Auth, truthful reporting, Excel ngày và PITR (OC-06)
 
-Revision 17/12/2026, review từng phần. Các lựa chọn12–27 có nguồn tại records và ADR index; chấp thuận từng quyết định không tự Approved toàn bộ G3/G4. Chi tiết implementation vẫn là blueprint, runtime Not Run.
+18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
 
@@ -92,7 +92,7 @@ DB manifest là thứ tự thực thi, không chạy các SQL snippet nhóm theo
 
 ## Open Questions
 
-[Review OC-06](../../../Docs/architecture/12-review-oc06.md) ghi 103A–107A và 108B đã chốt. Các giới hạn tham chiếu 21/7/42 là giá trị khởi tạo theo 101A, không tự diễn giải thành quy định bảo hiểm hoặc tự đảo mã. [Tasks](tasks.md) và kiểm chứng thực thi vẫn Not Run.
+[Review OC-06](../../../Docs/architecture/12-review-oc06.md) ghi 103A–107A và 108B đã chốt. Các giới hạn tham chiếu 21/7/42 là giá trị khởi tạo theo 101A, không tự diễn giải thành quy định bảo hiểm hoặc tự đảo mã. Đã kiểm cục bộ [IAM 020](../../../Docs/process/evidence/oc02-010-iam-020-2026-12-17.md). Phần còn lại trong [tasks](tasks.md) vẫn Not Run.
 
 ## Cảnh báo và diễn tập phục hồi ngày 16/12/2026
 
@@ -101,3 +101,7 @@ Các lựa chọn này thuộc phần vận hành của OC-06. Khi dựng khung 
 Theo [câu 28–33](../../../Docs/process/records.md#arch-review-q28-q33-20261216), Admin vận hành nhận cảnh báo ban đầu. Kiểm tra mỗi 30 giây khi ứng dụng dự kiến hoạt động, cảnh báo sau 3 phút lỗi liên tục và xử lý nhắc sau 15 phút, chuyển cấp sau 30 phút khi chưa ai nhận việc. Cảnh báo chính tại máy, email tùy chọn khi có mạng. OPS-06 xử lý bảo trì. Chỉ Owner giữ khóa giải mã tách khỏi máy. Diễn tập phục hồi hằng quý và sau thay đổi lớn về cấu trúc dữ liệu hoặc sao lưu theo [tiêu chí kiểm chứng](../../../Docs/requirements/verification-contracts.md#52-cảnh-báo-và-diễn-tập-phục-hồi). Theo 34C, đo riêng thời gian tìm bệnh nhân, gợi ý xếp lịch và dự báo trên máy đích trước khi chốt ngưỡng p95.
 
 Theo [ADR-0013](adr/0013-local-backups-s3-and-alerts.md), PostgreSQL 18 chạy dưới dạng Windows Service riêng cho ClinicFlow. Windows Task Scheduler gọi công cụ sao lưu OPS-09 lúc 00:00 giờ Việt Nam, lưu ít nhất hai phiên bản hợp lệ trên đĩa và gửi bản mã lên một đích S3 qua API. Giữ toàn bộ lịch sử và WAL. Khi mất mạng ghi trạng thái chờ và gửi lại, máy tắt thì chạy bù. Kiểm riêng mốc phục hồi trên máy và trên S3.
+
+## Vị trí backend theo phương án B
+
+Phần 020 dùng domain/identity, application/use-cases/identity, application/ports/identity.ts, infrastructure/security và infrastructure/repositories/identity. Giữ cùng chủ sở hữu cho báo cáo tại application/use-cases/reporting khi triển khai. Các chức năng chưa mở vẫn ở kế hoạch. [Bản đồ mã nguồn](../../../Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency). SQL tập trung trong `src/backend/infrastructure/database/migrations` theo [manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc).

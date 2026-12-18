@@ -1,8 +1,8 @@
 # Intake, course, diagnosis và guard21/7 ngày (OC-03)
 
-Bản sửa planning 17/12/2026 theo review RV-01..13 và yêu cầu bổ sung; chờ chủ dự án review. Chưa triển khai; xem [specs](specs/), [design](design.md), [ADR index](adr-index.md) và [tasks](tasks.md).
+18/12/2026 · Đã chốt 65/65 đầu việc cục bộ. Nhóm hồ sơ, khám và điều trị vẫn dùng chung giao dịch lâm sàng. Xem [specs](specs/), [thiết kế](design.md), [ADR](adr-index.md) và [tiến độ](tasks.md).
 
-Checkpoint 02/12/2026: phạm vi yêu cầu được chốt cho mốc tài liệu; kiến trúc/ADR kỹ thuật và apply bước 3–4 chờ chủ dự án review theo nền E:/travel-agent và stack ClinicFlow. Xem [DOC-CHECKPOINT-20261202](../../../Docs/process/records.md#doc-checkpoint-20261202).
+[Checkpoint 02/12/2026](../../../Docs/process/records.md#doc-checkpoint-20261202) ghi mốc chốt tài liệu. [Duyệt kiến trúc ngày 17/12](../../../Docs/process/records.md#arch-approval-oc01-20261217) và [quyết định B](../../../Docs/process/records.md#backend-layer-first-20261217) là căn cứ hiện hành. Quyền thực hiện theo từng gói.
 
 ## Why
 
@@ -37,14 +37,14 @@ Intake, course, diagnosis và guard21/7 ngày (OC-03) cần nhất quán với [
 
 ### Modified Capabilities
 
-Không sửa các capability quy trình đã synced. Bản sửa này chỉnh planning của change chưa apply, không đồng nghĩa sửa code đang chạy.
+Giữ nguyên năm đặc tả quy trình đã đồng bộ. Quy tắc về bố cục và kiểm phụ thuộc dùng chung được quản lý ở [FND-11](../establish-clinicflow-local-foundation/specs/local-runtime-foundation/spec.md).
 
 ## Impact
 
-Owner: clinical-operations; giữ 3 module/5 tầng, 26 bảng vật lý cuối cùng. OC-01 + catalog010 + SEC/IAM020; clinical030 rồi exam-reservations031. Kiểm thử tiếp nhận và khám không cần bảng phiên của OC-04. Phần ghi lịch sử hàng loạt INT-10 chỉ chạy sau migration 040 và khi có các bộ ghi lịch sử của OPS-01.
+Owner: clinical-operations; giữ 3 chủ sở hữu nghiệp vụ trong [5 tầng tập trung](../../../Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency), 26 bảng vật lý cuối cùng. OC-01 + catalog010 + SEC/IAM020; clinical030 rồi exam-reservations031. Kiểm thử tiếp nhận và khám không cần bảng phiên của OC-04. Phần ghi lịch sử hàng loạt INT-10 chỉ chạy sau migration 040 và khi có các bộ ghi lịch sử của OPS-01.
 
-[HLD](../../../Docs/architecture/01-system-hld.md), [DB manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), [Backend](../../../Docs/architecture/03-backend-lld.md), [Frontend](../../../Docs/architecture/04-frontend-lld.md) là nguồn chi tiết; không mở microservices hoặc deployment. User cho sửa tài liệu và review lại; không commit/push/apply/archive.
+[HLD](../../../Docs/architecture/01-system-hld.md), [DB manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), [Backend](../../../Docs/architecture/03-backend-lld.md), [Frontend](../../../Docs/architecture/04-frontend-lld.md) là nguồn chi tiết; không mở microservices hoặc deployment. Lần chuyển tầng chỉ thay cách tổ chức và kiểm chứng mã hiện có.
 
 ## Bổ sung phạm vi ngày03/12/2026
 
-INT-04/07/08 theo041: manual OPEN cho từng dated window, server clock kiểm sau singleton lock, cutoff end−20m, Owner/Admin/Leader gia hạn reason/until<=shiftEnd. Khách đến trước cutoff vẫn cần phương án kịp cả cleanup; không kịp được điều phối LEFT_WAITING/chuyển ca có history, không cộng buổi. Backfill ghi sự thật không bị current cutoff làm mất lịch sử. Nguồn: [quyết định12–27](../../../Docs/process/records.md#arch-review-q12-q27-20261203) và [SHIFT-CAPACITY-001](../../../Docs/requirements/shift-intake-and-capacity-forecast.md). Đồng bộ vào spec/design/tasks hiện hành; mọi task implementation vẫn unchecked, không tự mở quyền code/commit/push/deploy.
+INT-04/07/08 theo041: manual OPEN cho từng dated window, server clock kiểm sau singleton lock, cutoff end−20m, Owner/Admin/Leader gia hạn reason/until<=shiftEnd. Khách đến trước cutoff vẫn cần phương án kịp cả cleanup; không kịp được điều phối LEFT_WAITING/chuyển ca có history, không cộng buổi. Backfill ghi sự thật không bị current cutoff làm mất lịch sử. Nguồn: [quyết định12–27](../../../Docs/process/records.md#arch-review-q12-q27-20261203) và [SHIFT-CAPACITY-001](../../../Docs/requirements/shift-intake-and-capacity-forecast.md). Đối chiếu [tiến độ từng đầu việc](tasks.md). Việc đồng bộ tài liệu không tự mở quyền triển khai, commit, push hoặc phát hành.

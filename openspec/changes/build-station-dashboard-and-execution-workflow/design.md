@@ -1,6 +1,6 @@
 # Thiết kế Dashboard, duty UX, actual execution và SSE (OC-05)
 
-Revision 17/12/2026, review từng phần. Các lựa chọn12–27 có nguồn tại records và ADR index; chấp thuận từng quyết định không tự Approved toàn bộ G3/G4. Chi tiết implementation vẫn là blueprint, runtime Not Run.
+18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
 
@@ -88,3 +88,7 @@ DB manifest là thứ tự thực thi, không chạy các SQL snippet nhóm theo
 ## Open Questions
 
 [Review OC-05](../../../Docs/architecture/11-review-oc05.md) đã chốt 90A–96A. Đối chiếu cấu hình với CAT-09, INT-14 và DSP-18. Xem [review OC-06](../../../Docs/architecture/12-review-oc06.md). Thử nghiệm thực thi và [tasks](tasks.md) chưa chạy.
+
+## Vị trí backend theo phương án B
+
+Luồng thực thi tiếp tục thuộc clinical-operations, dùng domain/clinical và application/use-cases/treatments. Router đặt trong presentation/routers, kho ở infrastructure/repositories/clinical, dùng lại ngữ cảnh giao dịch. Không tạo cây tầng riêng cho từng màn hình. [Bản đồ mã nguồn](../../../Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency). SQL tập trung trong `src/backend/infrastructure/database/migrations` theo [manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc).

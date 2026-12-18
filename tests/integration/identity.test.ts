@@ -1,11 +1,11 @@
+import { readMigration } from '../migrations.js'
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import express from 'express'
 import request from 'supertest'
 import { Pool } from 'pg'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { protectedApi } from '../../src/backend/bootstrap/identity.js'
-import { PgUnitOfWork } from '../../src/backend/shared/infrastructure/pg-unit-of-work.js'
+import { protectedApi } from '../../src/backend/bootstrap/container.js'
+import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
 import { testDatabase } from './provider.js'
 import { fixture } from './catalog-fixture.js'
 
@@ -72,7 +72,7 @@ async function change(username: string, current: string) {
 
 beforeAll(async () => {
   await db.create()
-  const ddl = await readFile('src/backend/modules/identity-audit-reporting/infrastructure/migrations/020_identity_audit.sql','utf8')
+  const ddl = await readMigration('020_identity_audit')
   await db.tx.run(async tx => {
     const client = db.tx.resolve(tx)
     await client.query('CREATE ROLE '+role+' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE')

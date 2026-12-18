@@ -94,7 +94,7 @@ Lệnh **Thoát ClinicFlow** yêu cầu xác nhận riêng, nêu rõ việc đan
 |---|---|
 | `src/desktop/` | Electron Main, preload, vòng đời, chọn tệp, đối chiếu định danh, điều phối tiến trình. Không nhân bản logic điều phối hoặc xác thực nghiệp vụ. |
 | `src/frontend/` | SPA, màn hình trung tâm và điều khiển theo quyền. Dùng chung hợp đồng API. |
-| `src/backend/` | Năm tầng hiện hành. Bootstrap lắp application ports và adapters. Infrastructure quản lý kết nối, migration, khóa và worker. |
+| `src/backend/` | [Năm tầng tập trung](03-backend-lld.md#1-cấu-trúc-và-dependency). Bootstrap lắp application ports và adapters. Infrastructure quản lý kết nối, migration, khóa và worker. |
 | `packaging/windows/` | Cấu hình NSIS, manifest phát hành, kiểm tra cài, nâng cấp và gỡ. Chỉ mô tả vị trí dự kiến, chưa tạo mã. |
 
 `docker-compose.yml` của OC-01 chỉ phục vụ phát triển hoặc diễn tập độc lập. Gói Windows không yêu cầu Docker, Caddy hoặc dịch vụ VPS. Không đóng gói song song hai CSDL.

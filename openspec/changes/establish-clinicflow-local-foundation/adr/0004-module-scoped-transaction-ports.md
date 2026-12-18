@@ -10,7 +10,7 @@ Cập nhật03/12/2026: chủ dự án chấp thuận lựa chọn 13A và16A t�
 
 ## Context and Problem Statement
 
-Global TransactionalRepositories mở internals của mọi bounded context và làm shared/domain phụ thuộc repository module. Cần cùng ACID transaction cho clinical/resource/audit nhưng vẫn giữ ownership đã chốt.
+Global TransactionalRepositories mở internals của mọi bounded context và làm domain/shared phụ thuộc repository module. Cần cùng ACID transaction cho clinical/resource/audit nhưng vẫn giữ ownership đã chốt.
 
 ## Considered Options
 
@@ -20,7 +20,7 @@ Global TransactionalRepositories mở internals của mọi bounded context và 
 
 ## Decision Outcome
 
-Chọn opaque TransactionContext/UnitOfWork ở shared/domain; mỗi module có scope riêng, các public ports nhận cùng context, Infrastructure ánh xạ cùng PoolClient. Clinical sở hữu backfill; reporting chỉ đọc public metrics/execution DTO.
+Chọn opaque TransactionContext/UnitOfWork ở domain/shared; mỗi module có scope riêng, các public ports nhận cùng context, Infrastructure ánh xạ cùng PoolClient. Clinical sở hữu backfill; reporting chỉ đọc public metrics/execution DTO.
 
 ### Consequences
 

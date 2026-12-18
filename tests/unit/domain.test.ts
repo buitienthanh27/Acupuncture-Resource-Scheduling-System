@@ -1,9 +1,9 @@
 import { expect, it, expectTypeOf } from 'vitest'
-import { TimeRange } from '../../src/backend/shared/domain/value-objects/time-range.js'
-import { DomainError } from '../../src/backend/shared/domain/exceptions/domain-error.js'
-import type { UnitOfWork } from '../../src/backend/shared/domain/unit-of-work.js'
-import type { TransactionContext } from '../../src/backend/shared/domain/transaction-context.js'
-import type { ReadSnapshotContext } from '../../src/backend/shared/domain/read-snapshot-runner.js'
+import { TimeRange } from '../../src/backend/domain/shared/time-range.js'
+import { DomainError } from '../../src/backend/domain/shared/domain-error.js'
+import type { UnitOfWork } from '../../src/backend/domain/shared/unit-of-work.js'
+import type { TransactionContext } from '../../src/backend/domain/shared/transaction-context.js'
+import type { ReadSnapshotContext } from '../../src/backend/domain/shared/read-snapshot-runner.js'
 
 it('uses half-open UTC intervals, accounting for buffers on either side', () => {
   const a = new TimeRange(0, 60_000)

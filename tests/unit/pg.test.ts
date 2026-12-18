@@ -1,10 +1,10 @@
 import { EventEmitter } from 'node:events'
 import { expect, it, vi } from 'vitest'
 import type { Pool, PoolClient } from 'pg'
-import { PgUnitOfWork } from '../../src/backend/shared/infrastructure/pg-unit-of-work.js'
+import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
 import { verifyProvider } from '../integration/provider.js'
-import { pgReadiness } from '../../src/backend/shared/infrastructure/pg-readiness.js'
-import { withinBudget } from '../../src/backend/shared/application/readiness.js'
+import { pgReadiness } from '../../src/backend/infrastructure/database/pg-readiness.js'
+import { withinBudget } from '../../src/backend/application/use-cases/system/readiness.js'
 
 function fake() {
   const release = vi.fn()

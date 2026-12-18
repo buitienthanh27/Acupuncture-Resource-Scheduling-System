@@ -1,8 +1,8 @@
 # Auth, truthful reporting, Excel ngày và PITR (OC-06)
 
-Bản sửa planning 17/12/2026 theo review RV-01..13 và yêu cầu bổ sung; chờ chủ dự án review. Chưa triển khai; xem [specs](specs/), [design](design.md), [ADR index](adr-index.md) và [tasks](tasks.md).
+18/12/2026 · Đã có phần IAM 020. Các phần báo cáo, đóng gói và phục hồi vẫn theo kế hoạch. Xem [specs](specs/), [thiết kế](design.md), [ADR](adr-index.md) và [tiến độ](tasks.md).
 
-Checkpoint 02/12/2026: phạm vi yêu cầu được chốt cho mốc tài liệu; kiến trúc/ADR kỹ thuật và apply bước 3–4 chờ chủ dự án review theo nền E:/travel-agent và stack ClinicFlow. Xem [DOC-CHECKPOINT-20261202](../../../Docs/process/records.md#doc-checkpoint-20261202).
+[Checkpoint 02/12/2026](../../../Docs/process/records.md#doc-checkpoint-20261202) ghi mốc chốt tài liệu. [Duyệt kiến trúc ngày 17/12](../../../Docs/process/records.md#arch-approval-oc01-20261217) và [quyết định B](../../../Docs/process/records.md#backend-layer-first-20261217) là căn cứ hiện hành. Quyền thực hiện theo từng gói.
 
 ## Why
 
@@ -42,17 +42,17 @@ Auth, truthful reporting, Excel ngày và PITR (OC-06) cần nhất quán với 
 
 ### Modified Capabilities
 
-Không sửa các capability quy trình đã synced. Bản sửa này chỉnh planning của change chưa apply, không đồng nghĩa sửa code đang chạy.
+Giữ nguyên năm đặc tả quy trình đã đồng bộ. Quy tắc về bố cục và kiểm phụ thuộc dùng chung được quản lý ở [FND-11](../establish-clinicflow-local-foundation/specs/local-runtime-foundation/spec.md).
 
 ## Impact
 
-Owner: identity-audit-reporting; giữ 3 module/5 tầng, 26 bảng vật lý cuối cùng. OC-01 + catalog010 trước identity020. Report/Excel/ops slice sau clinical030/031/040 và execution facts OC-05; không đánh cả change Done khi auth slice hoàn thành.
+Owner: identity-audit-reporting; giữ 3 chủ sở hữu nghiệp vụ trong [5 tầng tập trung](../../../Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency), 26 bảng vật lý cuối cùng. OC-01 + catalog010 trước identity020. Report/Excel/ops slice sau clinical030/031/040 và execution facts OC-05; không đánh cả change Done khi auth slice hoàn thành.
 
-[HLD](../../../Docs/architecture/01-system-hld.md), [DB manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), [Backend](../../../Docs/architecture/03-backend-lld.md), [Frontend](../../../Docs/architecture/04-frontend-lld.md) là nguồn chi tiết; không mở microservices hoặc deployment. User cho sửa tài liệu và review lại; không commit/push/apply/archive.
+[HLD](../../../Docs/architecture/01-system-hld.md), [DB manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc), [Backend](../../../Docs/architecture/03-backend-lld.md), [Frontend](../../../Docs/architecture/04-frontend-lld.md) là nguồn chi tiết; không mở microservices hoặc deployment. Lần chuyển tầng chỉ thay cách tổ chức và kiểm chứng mã hiện có.
 
 ## Bổ sung phạm vi ngày03/12/2026
 
-SEC-05 TTL24h theo12A; limited session không vượt temp expiry. Câu19A chốt base/off-host WAL/PITR,16A chốt public read-only snapshot. OPS-05/20A/27A: external restore marker/ledger, đối chiếu physical/history, revoke restored sessions, blueprint epoch/idempotency scope, normal readiness gate. RTO30m bao gồm reconcile tới safe operation; unresolved patient history vẫn chặn mới. Nhà cung cấp, địa chỉ liên hệ và ngưỡng tốc độ vẫn còn mở. Chưa có bằng chứng thực thi. Nguồn: [quyết định12–27](../../../Docs/process/records.md#arch-review-q12-q27-20261203) và [SHIFT-CAPACITY-001](../../../Docs/requirements/shift-intake-and-capacity-forecast.md). Đồng bộ vào spec/design/tasks hiện hành; mọi task implementation vẫn unchecked, không tự mở quyền code/commit/push/deploy.
+SEC-05 TTL24h theo12A; limited session không vượt temp expiry. Câu19A chốt base/off-host WAL/PITR,16A chốt public read-only snapshot. OPS-05/20A/27A: external restore marker/ledger, đối chiếu physical/history, revoke restored sessions, blueprint epoch/idempotency scope, normal readiness gate. RTO30m bao gồm reconcile tới safe operation; unresolved patient history vẫn chặn mới. Nhà cung cấp, địa chỉ liên hệ và ngưỡng tốc độ vẫn còn mở. Chưa có bằng chứng thực thi. Nguồn: [quyết định12–27](../../../Docs/process/records.md#arch-review-q12-q27-20261203) và [SHIFT-CAPACITY-001](../../../Docs/requirements/shift-intake-and-capacity-forecast.md). Đối chiếu [tiến độ từng đầu việc](tasks.md). Việc đồng bộ tài liệu không tự mở quyền triển khai, commit, push hoặc phát hành.
 
 ## Cảnh báo và diễn tập phục hồi ngày 16/12/2026
 

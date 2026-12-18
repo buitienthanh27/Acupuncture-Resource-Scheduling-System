@@ -5,11 +5,11 @@
 | Mã / phiên bản | ARCH-HLD-001 / v1.11, 17/12/2026. Cập nhật cấu hình và thực hiện tại quầy, đang review |
 | Nguồn | [Baseline v1.11](../requirements/mvp-scope-baseline-v1.md), DEC-PRODUCT-007/022..050, DEC-TECH-001..003 |
 | Tham chiếu | E:/travel-agent: inward dependency, Use Case/DTO/mapper/port, composition root |
-| Thực trạng | Chưa có app; sơ đồ là thiết kế tương lai, không phải deployment evidence |
+| Thực trạng | OC-01..03 đã có mã và kiểm thử cục bộ. Các sơ đồ bao gồm cả phần chưa triển khai. Xem [kế hoạch tích hợp](13-oc04-readiness.md). |
 
 ## 1. Các nguyên tắc
 
-- Một Node.js 24/Express Modular Monolith, một React 19/Vite 8 SPA, PostgreSQL 18; 3 module nội bộ, 5 tầng. Không Redis/broker/microservices/AI.
+- Một Node.js 24/Express Modular Monolith, một React 19/Vite 8 SPA, PostgreSQL 18; 3 module nghiệp vụ dùng chung [5 tầng tập trung](03-backend-lld.md#1-cấu-trúc-và-dependency). Không Redis/broker/microservices/AI.
 - Nguồn lực, procedures, diagnosis catalog, gói, timing và policy là dữ liệu cấu hình. Seed 9 giường + 1 bàn khám, 3 thủ thuật và 7 gói; không là giới hạn code.
 - Một màn hình trung tâm trên Windows, sáu vai trò điều hành theo quyền. KTV là nhân viên thực hiện, không có giao diện hoặc quyền đăng nhập cá nhân riêng. Phân biệt thẩm quyền chuyên môn, người xác nhận và người thực hiện.
 - Nhân viên Đi làm/Nghỉ thủ công, đủ kỹ năng và trống lịch trước khi xét continuity. Không kéo lịch để chờ người cũ đang bận khi có người phù hợp đang rảnh. Duty thay đổi không tự ngừng intake hoặc auto-complete công việc.
@@ -19,7 +19,7 @@
 
 ## 2. C4 nhẹ và các luồng
 
-Giữ Mermaid flowchart/sequenceDiagram nhẹ đã chọn trong handbook. Container là đơn vị chạy; module/layer là component trong App. Giả định deployment một tiến trình API nội bộ trên máy Windows; thay đổi sang nhiều replica cần review lại event invalidation/session registry. Năm ADR transaction/capacity/reservations/SSE/PITR đã Accepted theo13A/14A/15A/18A/19A;17A chốt bounded workers. ADR mới ghi nhận ca/gia hạn, forecast và recovery review; G3 toàn bộ vẫn In Review, G4 On Hold. Chưa có benchmark runtime.
+Giữ Mermaid flowchart/sequenceDiagram nhẹ đã chọn trong handbook. Container là đơn vị chạy; module/layer là component trong App. Giả định deployment một tiến trình API nội bộ trên máy Windows; thay đổi sang nhiều replica cần review lại event invalidation/session registry. Năm ADR transaction/capacity/reservations/SSE/PITR đã Accepted theo13A/14A/15A/18A/19A;17A chốt bounded workers. ADR mới ghi nhận ca/gia hạn, forecast và recovery review; Phạm vi được giao xem [records](../process/records.md#backend-layer-first-20261217). Chưa có benchmark runtime.
 
 ### 2.1. System context
 

@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest'
 import { allowed, validate, roles, absoluteMs, idleMs, type Permission,
-  type Role, type Principal } from '../../src/backend/modules/identity-audit-reporting/domain/services/permissions.js'
-import { auditSnapshot } from '../../src/backend/modules/identity-audit-reporting/domain/services/audit.js'
+  type Role, type Principal } from '../../src/backend/domain/identity/permissions.js'
+import { auditSnapshot } from '../../src/backend/domain/identity/audit.js'
 import { Login, Logout, ManageUser, IssueTemporaryPassword, ResetTemporaryPassword, ChangeOwnPassword,
-  ValidateSession } from '../../src/backend/modules/identity-audit-reporting/application/use-cases/accounts.js'
-import { TransactionSecurity } from '../../src/backend/modules/identity-audit-reporting/application/use-cases/security.js'
-import type { Dependencies, Store } from '../../src/backend/modules/identity-audit-reporting/application/ports/identity.js'
-import type { TransactionContext } from '../../src/backend/shared/domain/transaction-context.js'
+  ValidateSession } from '../../src/backend/application/use-cases/identity/accounts.js'
+import { TransactionSecurity } from '../../src/backend/application/use-cases/identity/security.js'
+import type { Dependencies, Store } from '../../src/backend/application/ports/identity.js'
+import type { TransactionContext } from '../../src/backend/domain/shared/transaction-context.js'
 
 function fixture() {
   const principal: Principal = { id: 'actor', active: true, limited: false, temporaryUntil: null, roles: ['ADMIN'],

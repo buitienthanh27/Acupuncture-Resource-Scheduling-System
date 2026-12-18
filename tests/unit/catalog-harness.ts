@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { vi } from 'vitest'
-import type { TransactionContext } from '../../src/backend/shared/domain/transaction-context.js'
-import { DomainError } from '../../src/backend/shared/domain/exceptions/domain-error.js'
-import type { BedInfo, EmployeeInfo, MachineInfo, DutyLoad } from '../../src/backend/modules/resources-catalog/contracts/index.js'
-import type { Revision } from '../../src/backend/modules/resources-catalog/domain/services/versions.js'
-import type { CatalogStore, Dependencies, Operations, Permission, Result } from '../../src/backend/modules/resources-catalog/application/ports/catalog.js'
-import { catalogUseCases } from '../../src/backend/bootstrap/catalog.js'
+import type { TransactionContext } from '../../src/backend/domain/shared/transaction-context.js'
+import { DomainError } from '../../src/backend/domain/shared/domain-error.js'
+import type { BedInfo, EmployeeInfo, MachineInfo, DutyLoad } from '../../src/backend/application/contracts/resources.js'
+import type { Revision } from '../../src/backend/domain/resources/versions.js'
+import type { CatalogStore, Dependencies, Operations, Permission, Result } from '../../src/backend/application/ports/resources.js'
+import { catalogUseCases } from '../../src/backend/bootstrap/resources.js'
 
 export function harness() {
   const actor = randomUUID(), epoch = randomUUID(), datasetId = randomUUID()

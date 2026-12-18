@@ -22,4 +22,4 @@ Chọn **Phương án 1** (`DEC-TECH-002`, `DEC-TECH-003`): giữ 100% tính thu
 
 - Positive: Mã nguồn trong sáng 100% chuẩn TypeScript/Node.js, giải quyết triệt để bài toán nhất quán giao dịch (`REQ-Q08`) và dễ kiểm thử đơn vị bằng Fake `UnitOfWork`.
 - Negative: Phải viết lớp ánh xạ tường minh giữa `Domain Entity`, `Application DTO` và `Zod HTTP Schema`.
-- Follow-up: Thiết lập quy tắc ESLint `no-restricted-imports` ngay từ `establish-clinicflow-local-foundation` để tự động bảo vệ ranh giới tầng.
+- Kiểm ranh giới theo [ADR-0007](0007-layer-first-backend.md). `npm run lint` chạy ESLint và [bộ kiểm dùng trình biên dịch TypeScript](../../../../scripts/architecture.mjs) để phân giải alias, kiểu và re-export theo đúng cấu hình dự án.

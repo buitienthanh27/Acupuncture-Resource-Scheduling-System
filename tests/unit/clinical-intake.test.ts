@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { checkCourse, countSession, duplicate, exam, extension, newVisit, nextSession, openCourse,
   patientData, queue, requireIntake, searchKey, waitingChange, type Course, type Finalization
-} from '../../src/backend/modules/clinical-operations/domain/services/intake.js'
-import { openSnapshot,accepting } from '../../src/backend/modules/resources-catalog/domain/services/calendar.js'
+} from '../../src/backend/domain/clinical/intake.js'
+import { openSnapshot,accepting } from '../../src/backend/domain/resources/calendar.js'
 
 const pending:Course={id:'c',patientId:'p',status:'PENDING_INITIAL_EXAM',total:null,completed:0,packageId:null,version:1}
 const active:Course={...pending,status:'ACTIVE',total:10,completed:3,packageId:'pkg'}

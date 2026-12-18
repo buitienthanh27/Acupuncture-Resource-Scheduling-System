@@ -2,37 +2,68 @@
 
 | Thuộc tính | Chi tiết |
 | --- | --- |
-| Mã / phiên bản | ARCH-LLD-BE-001 / v1.11, 17/12/2026. Cập nhật cấu hình và thực hiện tại quầy, đang review |
+| Mã / phiên bản | ARCH-LLD-BE-001 / v1.12, 18/12/2026 · Năm tầng tập trung |
 | Stack đã chốt | Node.js 24 LTS, Express 5, strict TypeScript, Zod, pg, PostgreSQL 18 |
 | Căn cứ | [Baseline](../requirements/mvp-scope-baseline-v1.md), [verification](../requirements/verification-contracts.md), DEC-PRODUCT-007/022..050, DEC-TECH-001..003 |
 
 Express chạy trong tiến trình Node.js 24 cục bộ do Electron quản lý. Chỉ lắng nghe loopback, cùng nguồn với React và kiểm danh tính phiên mở ứng dụng. Không cấp quyền ngầm từ tài khoản Windows. Xem [vòng đời ứng dụng và công cụ sao lưu độc lập](05-windows-standalone.md).
-| Trạng thái | Thiết kế trước implementation; application tests và migration vẫn Not Run |
+
 
 ## 1. Cấu trúc và dependency
 
+[ADR-0007](../../openspec/changes/establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md) · [Quyết định của chủ dự án](../process/records.md#backend-layer-first-20261217)
+
 ```text
 src/backend/
-  main.ts
-  config/settings.ts
-  common/{logging.ts,uuidv7.ts}
-  bootstrap/{container.ts,app.ts,startup.ts}
-  shared/domain/{exceptions/,value-objects/time-range.ts,transaction-context.ts,unit-of-work.ts}
-  shared/infrastructure/{pg-pool.ts,pg-unit-of-work.ts,migrations/}
-  shared/presentation/{validate.ts,middlewares/}
-  modules/{resources-catalog,clinical-operations,identity-audit-reporting}/
-    domain/{entities/,services/,repositories/}
-    application/{dto/,mappers/,ports/,use-cases/}
-    contracts/                   # public pure-TS contracts, DTOs only
-    infrastructure/{models/,repositories/}
-    presentation/{schemas/,routers/,handlers/}
+  domain/
+    clinical/  resources/  identity/  shared/
+  application/
+    use-cases/{patients,examinations,treatments,resources,identity,system}/
+    ports/{clinical/,resources.ts,identity.ts,repository-scope.ts}
+    contracts/resources.ts
+  infrastructure/
+    database/{pg-pool.ts,pg-unit-of-work.ts,pg-readiness.ts,initialize-catalog.ts,migrations/}
+    repositories/{clinical,resources,identity}/
+    excel/  security/
+  presentation/
+    routers/  schemas/
+  bootstrap/
+    container.ts  app.ts  startup.ts  clinical.ts  resources.ts  identity.ts
+  main.ts  config/settings.ts  common/logging.ts
 ```
 
-Dependency: `presentation -> application -> domain <- infrastructure`; bootstrap lắp ráp. Application dùng domain của chính module, shared/domain và public contracts của module khác. Contracts không import domain nội bộ/framework. ESLint kiểm shared/modules, aliases, relative imports và re-exports, có fixture vi phạm để chứng minh. Entity, DTO, HTTP Zod schema, SQL row là các kiểu riêng. E:/travel-agent là mẫu Use Case/mapper/port/composition root; auth mock và CRUD tests của mẫu không là bằng chứng runtime ClinicFlow.
+#### Chủ sở hữu trong từng tầng
+
+| Chủ sở hữu | Domain và nhóm Use Case | Cổng và adapter | HTTP |
+|---|---|---|---|
+| clinical-operations | clinical, patients, examinations, treatments. scheduling khi đến OC-04 | ports/clinical, repositories/clinical, excel/history-workbook | patients, history-import |
+| resources-catalog | resources | ports/resources, contracts/resources, repositories/resources, khởi tạo 010 | catalog |
+| identity-audit-reporting | identity, reporting khi triển khai | ports/identity, repositories/identity, security | identity |
+| Nền dùng chung | domain/shared, system | ports/repository-scope, database và các kết nối dùng chung | health |
+
+Chỉ tạo DTO, mapper, handler, middleware hay worker khi có mã sử dụng. Mỗi tệp nghiệp vụ có một chủ sở hữu. Tệp và nhóm chưa được phân loại làm [kiểm tra kiến trúc](../../scripts/architecture.mjs) thất bại. Kiểm cả alias, type, import động và re-export. Domain thuần, chỉ dùng quy tắc cùng chủ và domain/shared. Application chỉ dùng lõi cùng chủ, các kiểu dùng chung và hợp đồng TS thuần công khai. Presentation và Infrastructure phụ thuộc vào lõi, không nhập lẫn nhau. Chỉ Infrastructure được nhập pg. Express chỉ có ở Presentation và Bootstrap. Chỉ bootstrap lắp các triển khai giữa các chủ sở hữu. Config và common hỗ trợ khởi động.
+
+#### Sơ đồ thành phần trong tiến trình Express
+
+```mermaid
+flowchart LR
+  B[Bootstrap] -->|Lắp router| P[Presentation]
+  B -->|Tạo Use Case| A[Application]
+  B -->|Cấp adapter| I[Infrastructure]
+  P --> A
+  A --> D[Domain]
+  I -->|Thực hiện cổng| A
+  I --> D
+  I -->|pg| PG[(PostgreSQL 18)]
+```
+
+- Các mũi tên giữa các tầng biểu diễn phụ thuộc mã. Cơ sở dữ liệu là hệ thống lưu trữ ngoài tiến trình.
+- Ví dụ xác nhận chỉ định đi từ [router](../../src/backend/presentation/routers/patients.ts) qua [Use Case](../../src/backend/application/use-cases/treatments/orders.ts), [quy tắc](../../src/backend/domain/clinical/history.ts) và [cổng](../../src/backend/application/ports/clinical/orders.ts). [Bootstrap](../../src/backend/bootstrap/clinical.ts) cấp [kho PostgreSQL](../../src/backend/infrastructure/repositories/clinical/orders.ts).
+- Ba nhóm dùng cùng TransactionContext và giữ quyền ghi bảng theo [manifest](02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc). Hợp đồng giao tiếp chéo là kiểu dữ liệu thuần, không công bố kho, PoolClient hoặc kiểu nội bộ.
 
 ### 1.1. Nen tham chieu travel-agent cho buoc 3–4
 
-Theo chỉ dẫn ngày 02/12/2026, bước triển khai và kiểm chứng sau checkpoint phải dựa trên kiến trúc trong E:/travel-agent rồi thích nghi với stack ClinicFlow. Bước 3–4 hiện chờ review của chủ dự án; bảng này ghi nguồn và cách đối chiếu, không tự phê duyệt thiết kế hoặc tạo source app.
+Theo chỉ dẫn ngày 02/12/2026, bước triển khai và kiểm chứng sau checkpoint phải dựa trên kiến trúc trong E:/travel-agent rồi thích nghi với stack ClinicFlow. Bảng dưới ghi nguồn đối chiếu. Bố cục hiện hành theo ADR-0007.
 
 Nguồn chính: docs/project-structure.md (dependency/layers/DTO/DI), docs/clean-architecture-fastapi-ai-prompt-v2.md (các mục Architecture, Repository Pattern, Application, Presentation, Testing), openspec/config.yaml và code mẫu tương ứng. Định danh HEAD và SHA-256 các nguồn đọc nằm trong [reference inventory](../process/evidence/planning-checkpoint-2026-12-02-reference.json); nội dung working tree được hash riêng vì HEAD của kho tham chiếu không chứng minh file chưa thay đổi.
 
@@ -55,15 +86,15 @@ Trước apply, chủ dự án review mapping cùng HLD/LLD, lifecycle transacti
 ### 2.1. Module-scoped UnitOfWork
 
 ```typescript
-// shared/domain: không biết repository cụ thể hoặc PoolClient.
+// domain/shared: không biết repository cụ thể hoặc PoolClient.
 declare const transactionBrand: unique symbol;
 export interface TransactionContext { readonly [transactionBrand]: true; }
 export interface UnitOfWork {
   run<T>(work: (tx: TransactionContext) => Promise<T>): Promise<T>;
 }
-// Port của từng application, scope chỉ chứa repositories của chính module.
-export interface ClinicalRepositoryScope {
-  forTransaction(tx: TransactionContext): ClinicalRepositories;
+// application/ports/repository-scope.ts. T là một cổng lưu trữ của đúng chủ sở hữu.
+export interface RepositoryScope<T> {
+  forTransaction(tx: TransactionContext): T;
 }
 // Public contract do resources-catalog sở hữu.
 export interface ResourceCommitPort {
@@ -72,9 +103,9 @@ export interface ResourceCommitPort {
 }
 ```
 
-Không có global TransactionalRepositories. ClinicalRepositories chỉ chứa patient/diagnosis/course/visit/exam/order/session/step/reservation. Catalog và IAM có scope riêng. PgUnitOfWork cấp một PoolClient mỗi run, BEGIN/COMMIT, ROLLBACK và release trong finally; opaque context được Infrastructure ánh xạ tới client, không lưu mutable current client trên singleton. Mọi read-for-commit, AuditWriterPort, IdempotencyStorePort và ResourceCommitPort nhận cùng tx. Reader(pool) chỉ phục vụ evaluate/read-only; không thay locked snapshot.
+Không có global TransactionalRepositories. Từng cổng lâm sàng nhận đúng kho đã khai báo. Catalog và IAM có scope riêng. PgUnitOfWork cấp một PoolClient mỗi run, BEGIN/COMMIT, ROLLBACK và release trong finally; opaque context được Infrastructure ánh xạ tới client, không lưu mutable current client trên singleton. Mọi read-for-commit, AuditWriterPort, IdempotencyStorePort và ResourceCommitPort nhận cùng tx. Reader(pool) chỉ phục vụ evaluate/read-only; không thay locked snapshot.
 
-**64A.** OC-01 triển khai PgUnitOfWork bằng pg trong shared/infrastructure. Câu lệnh sử dụng tham số và ánh xạ hàng dữ liệu tường minh trong Infrastructure. Mỗi lần run có context riêng, từ chối context đã đóng. Kiểm commit, rollback khi cổng thứ hai lỗi, hai lần chạy song song và giải phóng kết nối, kể cả khi có lỗi. Không trả kết nối hỏng về nhóm kết nối khả dụng. Chỉ công bố kết quả sau commit. Dùng dữ liệu thử tách biệt, không tạo bảng nghiệp vụ ở 001. ReadSnapshotRunner có contract ở OC-01, triển khai ở OC-04.
+**64A.** OC-01 triển khai PgUnitOfWork bằng pg trong infrastructure/database. Câu lệnh sử dụng tham số và ánh xạ hàng dữ liệu tường minh trong Infrastructure. Mỗi lần run có context riêng, từ chối context đã đóng. Kiểm commit, rollback khi cổng thứ hai lỗi, hai lần chạy song song và giải phóng kết nối, kể cả khi có lỗi. Không trả kết nối hỏng về nhóm kết nối khả dụng. Chỉ công bố kết quả sau commit. Dùng dữ liệu thử tách biệt, không tạo bảng nghiệp vụ ở 001. ReadSnapshotRunner có contract ở OC-01, triển khai ở OC-04.
 
 RecordRetroactiveSessionUseCase thuộc clinical-operations. IAM báo cáo qua OperationalMetricsReader/TreatmentExecutionReader; không ghi bảng clinical hoặc đọc internal repository. Resource module sở hữu EmployeeDutyPort, DiagnosisCatalogPort, BedOperationalStatusPort và policy; clinical coordinator gọi các port, không lồng hai Use Case có tx khác nhau.
 

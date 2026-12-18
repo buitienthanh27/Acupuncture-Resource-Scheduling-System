@@ -1,8 +1,10 @@
 # Từ quầy tiếp nhận đến điều phối
 
-17/12/2026 · [Kết quả kiểm lại nền hệ thống](../process/evidence/oc03-final-2026-12-17.md) · [Review kiến trúc OC-04](10-review-oc04.md) · [65 đầu việc](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md)
+18/12/2026 · [Hồi quy sau khi gom tầng](../process/evidence/backend-layer-first-2026-12-18.md) · [Kết quả kiểm lại nền hệ thống](../process/evidence/oc03-final-2026-12-17.md) · [Review kiến trúc OC-04](10-review-oc04.md) · [65 đầu việc](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md)
 
 ## Kết luận cho bước tiếp theo
+
+Đã chuyển sang [phương án B](03-backend-lld.md#1-cấu-trúc-và-dependency) và kiểm lại trước 1.2. Khi triển khai, khai báo nhóm `scheduling` thuộc `clinical-operations` trong [bộ kiểm phụ thuộc](../../scripts/architecture.mjs) cùng với tệp đầu tiên. Thuật toán ở `domain/scheduling`, điều phối ở `application/use-cases/scheduling`. Dùng cổng lâm sàng và hợp đồng công khai của nguồn lực. Giữ thứ tự lọc người đủ khả năng và trống lịch trước khi xét người từng phục vụ.
 
 **Đủ cơ sở để bắt đầu 1.2–1.4 trên dữ liệu giả.** OC-04 hiện có 1.1 và 4.1. Đã kiểm đường nâng schema 031 → 040, chưa có thuật toán chọn lịch hoặc lệnh chốt lịch. Chưa đủ cơ sở bật tự gán, công bố công suất tối đa hay cho vận hành tại quầy thực.
 
@@ -33,7 +35,7 @@ Lặp `npm run check` trên schema thử, sau đó `npm run test:resources`, `np
 
 ## Rủi ro cần khóa trước khi ghi lịch
 
-1. **Chỉ định thay đổi sau khi gợi ý.** Gắn phiên bản chỉ định với kế hoạch. Dùng [kiểm tra trong giao dịch](../../src/backend/modules/clinical-operations/application/use-cases/review-order.ts) ở lúc chốt, giữ khóa bệnh nhân đến hết giao dịch. Kiểm lại lịch sử, xác nhận vượt đúng lượt, mã bệnh, phiên bản và phần chưa bắt đầu. OC-05 phải gọi lại khi bắt đầu. Không biến một kết quả đọc cũ thành quyền ghi.
+1. **Chỉ định thay đổi sau khi gợi ý.** Gắn phiên bản chỉ định với kế hoạch. Dùng [kiểm tra trong giao dịch](../../src/backend/application/use-cases/treatments/review-order.ts) ở lúc chốt, giữ khóa bệnh nhân đến hết giao dịch. Kiểm lại lịch sử, xác nhận vượt đúng lượt, mã bệnh, phiên bản và phần chưa bắt đầu. OC-05 phải gọi lại khi bắt đầu. Không biến một kết quả đọc cũ thành quyền ghi.
 2. **Hai lệnh tranh cùng người hoặc giường.** Khóa nhất quán rồi đọc lại. Giới hạn giám sát kiểm trên hàng nhân viên. GiST không bao phủ tổng tải giám sát. Tách giữ dự kiến hữu hạn với chiếm dụng thật đến khi xác nhận. Không chồng lịch với bàn khám và thời gian đệm.
 3. **Đổi cấu hình hoặc gián đoạn.** Khi phiên bản thay đổi, bỏ phương án cũ và tính lại phần chưa chạy. Giữ công việc thực tế. Xác minh chưa tiếp xúc giường trước khi thay người hoặc nhả. Kiểm riêng tín hiệu dừng bất thường, khôi phục và việc đăng xuất bình thường.
 4. **Đo công suất.** Không lấy số giường nhân số chu kỳ làm cam kết. Thử thay đổi số giường, trần giám sát, thiếu người kết thúc, người thực hiện lâu, máy di động và cơ cấu gói. Ghi thời gian của bộ tính và số lần hết ngân sách. Đo trên máy đích trước khi kết luận hiệu năng.

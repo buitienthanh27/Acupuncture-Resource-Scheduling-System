@@ -1,6 +1,6 @@
 # Tasks — define-core-clinical-resources-and-catalog
 
-Revision 17/12/2026: **48/48 tasks implementation hoàn thành**. [Triển khai local theo phê duyệt](../../../Docs/process/records.md#oc01-approved-oc02-start-20261217), chưa giao commit OC-02, push hoặc archive.
+Revision 17/12/2026: **48/48 tasks implementation hoàn thành**. [Triển khai local theo phê duyệt](../../../Docs/process/records.md#oc01-approved-oc02-start-20261217). Đã lưu cùng OC-03 ở [mốc 62152a0](../../../Docs/process/records.md#oc02-oc03-checkpoint-20261217). Chưa push hoặc archive.
 
 Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification nêu trong dòng; nếu lớn hơn tách trước khi thực hiện, không cộng thành cam kết tiến độ. Dependency/migration/authority xem design và DB manifest. Mỗi Use Case có unit tests qua fake port, DB-specific dùng PG18 thật. Chỉ đánh Done khi có actual evidence; fixture/AC còn ở kế hoạch là Not Run.
 

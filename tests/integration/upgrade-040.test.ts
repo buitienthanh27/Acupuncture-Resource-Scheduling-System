@@ -1,4 +1,4 @@
-import {readFile} from 'node:fs/promises'
+import { readMigration } from '../migrations.js'
 import {randomUUID as id} from 'node:crypto'
 import {Pool} from 'pg'
 import {it,expect} from 'vitest'
@@ -15,9 +15,8 @@ it('031 → 040 preserves exam history, excludes simultaneous holds and isolates
       const c=db.tx.resolve(tx)
       await c.query('CREATE ROLE '+role+' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE')
       await c.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[role])
-      for(const path of ['identity-audit-reporting/infrastructure/migrations/020_identity_audit',
-        'clinical-operations/infrastructure/migrations/030_intake_diagnoses','clinical-operations/infrastructure/migrations/031_exam_reservations'])
-        await c.query(await readFile('src/backend/modules/'+path+'.sql','utf8'))
+      for(const name of ['020_identity_audit','030_intake_diagnoses','031_exam_reservations'] as const)
+        await c.query(await readMigration(name))
       await c.query("INSERT INTO users(id,username,password_hash,must_change_password,display_name) VALUES ($1,'fixture','disabled',false,'Test')",[actor])
       await c.query("INSERT INTO patients(id,internal_code,display_name) VALUES($1,'P','Test')",[patient])
       await c.query('INSERT INTO treatment_courses(id,patient_id,course_no) VALUES($1,$2,1)',[course,patient])
@@ -35,7 +34,7 @@ it('031 → 040 preserves exam history, excludes simultaneous holds and isolates
     await db.tx.run(async tx=>{
       const c=db.tx.resolve(tx)
       await c.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[role])
-      await c.query(await readFile('src/backend/modules/clinical-operations/infrastructure/migrations/040_treatment_execution.sql','utf8'))
+      await c.query(await readMigration('040_treatment_execution'))
     })
     expect(await holds()).toEqual(original)
     expect((await pool.query('SELECT * FROM information_schema.tables WHERE table_schema=current_schema()')).rowCount).toBe(26)

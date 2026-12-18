@@ -75,15 +75,15 @@ context: |
        TreatmentOrders, TreatmentSessions, SessionSteps, ResourceReservations, Dispatch.
     3. `identity-audit-reporting`: Users, Sessions, RBAC Roles/Permissions, AuditLogs,
        IdempotencyKeys, 11 Business KPIs, daily XLSX export via clinical read ports.
-  - 5-Layer strict inward dependency inside `src/backend/`:
+  - Layer-first backend with five central layers under `src/backend/` (ADR-0007):
     - `domain/`: 100% pure TypeScript entities, value objects, domain services
       (`RollingHorizonDispatcher`, `ScheduleValidator`), repository & `UnitOfWork`
       interfaces, domain exceptions. Zero Express, HTTP, Zod, or DB imports.
     - `application/`: 1 class per Use Case, plain TS DTOs, mappers, cross-module read
-      ports. Depends on own `domain/`, `shared/domain/` and public pure-TS cross-module `contracts/` only.
+      ports. Depends on own `domain/`, `domain/shared/`, shared port types and public pure-TS `application/contracts/` only.
     - `infrastructure/`: PostgreSQL `PgUnitOfWork`, repositories, row models, SQL
-      migrations, Argon2id hasher. Implements Domain/Application interfaces.
-    - `presentation/http/`: Thin Express routers & handlers, Zod HTTP request/response
+      migrations under `infrastructure/database/migrations/`, Argon2id hasher. Implements Domain/Application interfaces.
+    - `presentation/`: Thin Express routers & handlers, Zod HTTP request/response
       schemas (`Entity !== DTO !== HTTP Schema`), `requireAuth`, `requirePermissions`,
       `idempotencyMiddleware`, `domainErrorHandler`, and SSE stream handlers.
     - `bootstrap/` + `config/` + `common/`: Plain TypeScript Composition Root
@@ -286,8 +286,12 @@ context: |
   Architecture and delivery discipline (ARC-06..08):
   - Use karpathy-guidelines. Distinguish confirmed choices from proposals, expose
     material conflicts, keep changes focused and verify each result before closure.
-  - Place domain, application, contracts, infrastructure and presentation within
-    src/backend/modules/<context> as mapped in the backend LLD. Bootstrap is shared.
+  - Use one domain, application, infrastructure, presentation and bootstrap tree.
+    Group use cases under application/use-cases by feature. Patients, examinations,
+    treatments and scheduling share clinical ownership. Resources and identity have
+    separate owners. Reporting belongs to identity. Keep public contracts in
+    application/contracts. No empty scaffolding or per-owner layer trees.
+    Map new groups in scripts/architecture.mjs and reject unclassified code.
     Only the table owner writes. Keep business commands on Express, narrow OS-only
     operations in Electron, and React free of Node, SQL and filesystem access.
   - Reuse the local UI review criteria in Docs/architecture/07-desktop-ui-review.md.
@@ -330,7 +334,7 @@ rules:
     - Always create `adr-index.md`. Link real ADRs with `## Status` (`Proposed`, `Accepted`, or `Superseded`).
   tasks:
     - "Group tasks by layer build order: config/common -> domain -> ports/UnitOfWork ->
-      application use cases (+ unit tests) -> infrastructure/migrations (+ PG integration
+      application use cases (+ unit tests) -> infrastructure/database/migrations (+ PG integration
       tests) -> bootstrap/presentation -> frontend."
     - Keep each task under ~2 hours of work
     - For visible work, identify the matching user-provided Stitch design and UI review.

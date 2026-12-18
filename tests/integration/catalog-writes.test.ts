@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { composeCatalog } from '../../src/backend/bootstrap/catalog.js'
-import { PgCatalogScope } from '../../src/backend/modules/resources-catalog/infrastructure/repositories/pg-catalog.js'
-import type { Revision } from '../../src/backend/modules/resources-catalog/domain/services/versions.js'
-import type { DutyLoad } from '../../src/backend/modules/resources-catalog/contracts/index.js'
+import { composeCatalog } from '../../src/backend/bootstrap/resources.js'
+import { PgCatalogScope } from '../../src/backend/infrastructure/repositories/resources/pg-catalog.js'
+import type { Revision } from '../../src/backend/domain/resources/versions.js'
+import type { DutyLoad } from '../../src/backend/application/contracts/resources.js'
 import { fixture } from './catalog-fixture.js'
-import { initializeCatalog } from '../../src/backend/modules/resources-catalog/infrastructure/migrations/initialize.js'
+import { initializeCatalog } from '../../src/backend/infrastructure/database/initialize-catalog.js'
 
 const { pool, dataset, epoch, tx, create, close } = fixture()
 const actor = randomUUID()

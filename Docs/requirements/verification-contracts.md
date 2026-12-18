@@ -141,7 +141,7 @@ Runtime exact patches/lockfile pin ở apply. Profile INT-01 vẫn là đề xu�
 
 | ID | Tiêu chí và profile | Test/evidence cần có |
 | --- | --- | --- |
-| NFR-01 Architecture/toolchain | strict TS, no forbidden imports cả shared/modules/aliases/reexports; npm ci từ lockfile, health ready PG18 thật | OC-01 commands và negative import fixture; không chỉ cấu hình rule rồi ghi pass |
+| NFR-01 Architecture/toolchain | strict TS, no forbidden imports trong năm tầng tập trung, ba chủ sở hữu, alias, type và re-export; npm ci từ lockfile, health ready PG18 thật | OC-01 commands và negative import fixture; không chỉ cấu hình rule rồi ghi pass |
 | NFR-02 Transaction correctness | 50 synchronized contenders trên PG18 thật; no partial business write, giao mới không vượt trần cá nhân đã duyệt, state mới được revalidate | Same resource; same employee khác bed và setup không overlap; đổi duty/qualifications/policy đua commit; rollback/idempotency/stale |
 | NFR-03 Auth/RBAC/stream revoke | Nhiều phiên/user và absolute10h/idle30m đã chốt; server quyết expiry, nền không tự gia hạn; live stream không vượt auth/scope | Hai phiên/logout riêng; disable/đổi quyền/reset trên các phiên; fake-clock boundaries, user activity khác heartbeat/SSE; đổi người vận hành, ngăn truy cập tuyến cá nhân cũ; sweep<=1s và revoke latency còn cần runtime proof |
 | NFR-04 SSE recovery | Heartbeat durable revision 5s; stale sau 10s không heartbeat; refetch thành công <=2s sau kết nối phục hồi trên INT-01 | Drop/reorder/duplicate events, subscribe-snapshot race, restart giữa commit/publish, slow consumer, không lộ trạng thái người dùng trước |
@@ -204,6 +204,7 @@ Chạy trên bản cài đã phát hành cho kiểm thử, dữ liệu tổng h�
 | Express chưa chạy, khởi tạo, bình thường, phục hồi và sai dữ liệu | Lỗi tiến trình xử lý tại Electron. Đủ năm trạng thái startup khi Express phản hồi. Không lộ trạng thái nội bộ qua health. Khi đối chiếu, ready 503 vẫn vào đúng luồng giới hạn. | FND-12, OPS-05 |
 | Hai yêu cầu khởi tạo, mất phản hồi, gắn D2 lên máy D1 | Một Owner cho phiên bàn giao hợp lệ. Không phát lại mã, không tạo lại. Không ghi hay gửi bản sao sai nguồn. | SEC-06, CAT-08-S4/S5, OPS-09-S8 |
 | Mất điện lúc 09:35, mở 09:40, đăng nhập và mở lại lần nữa | Ca còn hiệu lực và việc đã ghi được giữ. Auto chờ đúng quyền xác nhận rồi xét lại, không lặp gán, không đổi epoch, không vượt đối chiếu. | DSP-05-S8..S11, EXE-08-S4, OPS-07-S9 |
+| OC-01, năm tầng tập trung và bản nâng 031 → 040 | Chặn cây cũ, nhóm không rõ chủ, đường nhập sai và truy cập nội bộ chéo nhóm. Đối chiếu SQL với 62152a0, mount 001, lịch sử giữ chỗ khám và 26 bảng sau nâng cấp. | FND-11-S6..S8 |
 | OC-01, hai cổng trong cùng giao dịch thử trên PG18 | Thử thành công, lỗi cổng thứ hai, hai giao dịch song song, giải phóng kết nối và từ chối context hết hạn. Không tạo bảng nghiệp vụ. | FND-11-S3..S5 |
 | Kiểm Electron tối thiểu, sau đó lặp trên bản cài | Chỉ một backend, React cùng nguồn HTTPS, từ chối chứng thư và cửa sổ không hợp lệ, thoát sạch không dừng PostgreSQL. Ghi bằng chứng riêng từng giai đoạn. | FND-13, OPS-07 |
 | Hai yêu cầu tạo Owner hoặc dùng cùng mã, Admin thử reset Owner, phục hồi bản cũ | Chỉ một yêu cầu hợp lệ thành công. Không reset qua Admin, cài lại hoặc dùng lại mã cũ. Đổi mã và thu hồi phiên. Không dùng khóa sao lưu để đăng nhập. | SEC-06 |

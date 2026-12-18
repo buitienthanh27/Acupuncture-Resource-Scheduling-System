@@ -1,10 +1,10 @@
 # Thiết kế Foundation Express/React/PostgreSQL18 (OC-01)
 
-Revision 16/12/2026, review từng phần. Các lựa chọn12–27 có nguồn tại records và ADR index; chấp thuận từng quyết định không tự Approved toàn bộ G3/G4. Chi tiết implementation vẫn là blueprint, runtime Not Run.
+18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
 
-Owner shared/bootstrap, yêu cầu FND-01..13. Xem [proposal](proposal.md), [baseline](../../../Docs/requirements/mvp-scope-baseline-v1.md) và [verification](../../../Docs/requirements/verification-contracts.md). Tham chiếu E:/travel-agent ở inward dependencies/Use Case/mapper/ports; không copy mock auth làm production security.
+Owner nền tảng và bootstrap, yêu cầu FND-01..13. Xem [proposal](proposal.md), [baseline](../../../Docs/requirements/mvp-scope-baseline-v1.md) và [verification](../../../Docs/requirements/verification-contracts.md). Tham chiếu E:/travel-agent ở inward dependencies/Use Case/mapper/ports; không copy mock auth làm production security.
 
 ## Goals / Non-Goals
 
@@ -23,11 +23,11 @@ Không triển khai code/database hoặc giả runtime evidence trong lần sử
 | Thành phần | Layer | Trách nhiệm |
 | --- | --- | --- |
 | Settings/logging | config/common | Env validation và redaction |
-| TimeRange, DomainError, TransactionContext, UnitOfWork | shared/domain | Thuần TS, không global repos |
-| Pool, PgUnitOfWork, readiness và probe | shared/infrastructure + tests | Một PoolClient mỗi giao dịch, probe riêng cho kiểm thử |
-| Hợp đồng startup | shared/presentation + bootstrap | GET /api/v1/system/startup kiểm phiên mở, đọc trạng thái từ các cổng đã lắp |
+| TimeRange, DomainError, TransactionContext, UnitOfWork | domain/shared | Thuần TS, không global repos |
+| Pool, PgUnitOfWork, readiness và probe | infrastructure/database + tests | Một PoolClient mỗi giao dịch, probe riêng cho kiểm thử |
+| Hợp đồng startup | presentation/routers + bootstrap | GET /api/v1/system/startup kiểm phiên mở, đọc trạng thái từ các cổng đã lắp |
 | Electron Main | src/desktop | Kiểm chứng vòng đời, đích HTTPS và nguồn cửa sổ |
-| healthRouter, error middleware, Zod | shared/presentation | /health/live, /health/ready, /openapi/v1.json |
+| healthRouter, error middleware, Zod | presentation/routers | /health/live, /health/ready, /openapi/v1.json |
 | createAppContainer/app/startup | bootstrap | new Pool/adapters, routers, graceful shutdown |
 | Health shell | frontend | Dùng chung thời hạn thử lại và hỗ trợ hủy, chưa báo MVP ready |
 
@@ -46,7 +46,7 @@ Câu13A/16A chấp thuận module-scoped transaction/public read ports. ReadSnap
 ### Khởi động và giao dịch · 16/12/2026
 
 - [ADR-0005](adr/0005-startup-status.md) quy định startup riêng với ngân sách thử lại dùng chung. Express đọc trạng thái qua cổng được lắp tại bootstrap. Health kiểm dịch vụ, trạng thái ứng dụng chỉ cho phiên mở hợp lệ. Mọi lệnh vẫn phải kiểm quyền và trạng thái tại lúc ghi.
-- Theo 64A, shared/infrastructure triển khai [ADR-0004](adr/0004-module-scoped-transaction-ports.md) ngay tại OC-01. Trì hoãn đến OC-02 sẽ để repository đầu tiên thiếu giao dịch. Dùng kiểm thử PostgreSQL 18 với dữ liệu tạm trong CSDL thử. Không tạo bảng của 010 hoặc 020.
+- Theo 64A, infrastructure/database triển khai [ADR-0004](adr/0004-module-scoped-transaction-ports.md) ngay tại OC-01. Trì hoãn đến OC-02 sẽ để repository đầu tiên thiếu giao dịch. Dùng kiểm thử PostgreSQL 18 với dữ liệu tạm trong CSDL thử. Không tạo bảng của 010 hoặc 020.
 - Theo 65A, kiểm chứng sớm thay vì đợi đến khi đóng gói. Electron Main sở hữu một tiến trình Express con, kiểm đúng đích HTTPS, chứng thư và nguồn cửa sổ. Bản React đi cùng dùng đường dẫn tương đối cùng nguồn. CORS của Vite chỉ phục vụ phát triển. Kiểm trên nội dung kỹ thuật tối thiểu, không thiết kế màn hình nghiệp vụ. Hợp đồng chi tiết tại [Windows](../../../Docs/architecture/05-windows-standalone.md#khởi-động-và-nhận-diện-dữ-liệu).
 - OC-01 thử năm trạng thái bằng đầu vào kiểm thử tách biệt và thử mất PostgreSQL thật. Khi chưa có 010/020, chế độ phát triển chỉ chứng minh nền kỹ thuật. Không cấp quyền tạo Owner hay coi cờ thử là điều kiện vận hành khách. Kiểm lại với CAT-08, SEC-06, OPS-05/07 khi module tương ứng hiện diện.
 
@@ -58,7 +58,7 @@ Theo [ADR-0006](adr/0006-pg-explicit-sql.md), các adapter dùng pg và mapper t
 
 ## Risks / Trade-offs
 
-Boundary config có thể chỉ đẹp trên giấy: negative import fixtures phải thực sự fail; driver test-only không thay readiness adapter. Runtime/browser checks chưa chạy.
+[Kiểm thử ranh giới](../../../tests/unit/architecture.test.mjs) phải phát hiện từng phụ thuộc sai. Kiểm riêng adapter readiness trên PostgreSQL thật và kiểm tra khởi động trên trình duyệt.
 
 ## Migration Plan
 
@@ -68,4 +68,8 @@ DB manifest là thứ tự thực thi, không chạy các SQL snippet nhóm theo
 
 ## Open Questions
 
-Các quyết định thuộc phạm vi gói đã được đối chiếu với [review tổng thể](../../../Docs/architecture/06-precode-review.md). Còn xác minh phụ thuộc, phiên bản công cụ và kiểm thử thật theo [tasks](tasks.md) khi được giao. [Chủ dự án duyệt kiến trúc và triển khai riêng OC-01 ngày 17/12/2026](../../../Docs/process/records.md#arch-approval-oc01-20261217).
+Các quyết định thuộc phạm vi gói đã được đối chiếu với [review tổng thể](../../../Docs/architecture/06-precode-review.md). [Chủ dự án duyệt kiến trúc và triển khai riêng OC-01 ngày 17/12/2026](../../../Docs/process/records.md#arch-approval-oc01-20261217).
+
+## Vị trí backend theo phương án B
+
+Cấu trúc vật lý và ranh giới của FND-11 theo [ADR-0007](adr/0007-layer-first-backend.md). Lõi dùng domain/shared và application/use-cases/system. Chỉ bootstrap lắp đặt adapter cụ thể. Phát hiện chủ sở hữu theo nhóm chức năng, kiểm cả các tệp không nhận diện được. Dùng một kiểu RepositoryScope<T> nhưng từng cổng chỉ nhận kiểu kho của chủ sở hữu tương ứng. [Bản đồ mã nguồn](../../../Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency). SQL tập trung trong `src/backend/infrastructure/database/migrations` theo [manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc).

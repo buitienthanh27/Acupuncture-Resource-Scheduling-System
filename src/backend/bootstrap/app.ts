@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from 'express'
-import { healthRouter, type HealthDependencies } from '../shared/presentation/health.js'
+import { healthRouter, type HealthDependencies } from '../presentation/routers/health.js'
 
 export function createApp(deps: HealthDependencies, options: {
   spaOrigin: string

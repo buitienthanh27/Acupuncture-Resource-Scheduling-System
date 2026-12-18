@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest'
 import {historyLine,workbook} from '../history-fixture.js'
-import {historyTemplate,readHistoryWorkbook} from '../../src/backend/modules/clinical-operations/infrastructure/history-workbook.js'
-import {groupSheet,excelTime,participants} from '../../src/backend/modules/clinical-operations/domain/services/history-import.js'
+import {historyTemplate,readHistoryWorkbook} from '../../src/backend/infrastructure/excel/history-workbook.js'
+import {groupSheet,excelTime,participants} from '../../src/backend/domain/clinical/history-import.js'
 
 const now=Date.UTC(2026,11,17)
 it('INT-10 reads only the correct worksheet and rejects a damaged file',async()=>{

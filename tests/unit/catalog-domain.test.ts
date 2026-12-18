@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
 import { approveLimit, available, canAssignBed, canReceive, changeBed, changeDuty, mount, qualified,
-  validateQualification, type Qualification, type Skill, type Staff } from '../../src/backend/modules/resources-catalog/domain/services/resources.js'
-import { accepting, openSnapshot, reviseCalendar, validateCalendar } from '../../src/backend/modules/resources-catalog/domain/services/calendar.js'
+  validateQualification, type Qualification, type Skill, type Staff } from '../../src/backend/domain/resources/resources.js'
+import { accepting, openSnapshot, reviseCalendar, validateCalendar } from '../../src/backend/domain/resources/calendar.js'
 import { historical, publish, retire, validateContent, validateProcedure,
-  type Revision, type Procedure } from '../../src/backend/modules/resources-catalog/domain/services/versions.js'
+  type Revision, type Procedure } from '../../src/backend/domain/resources/versions.js'
 
 it('CAT-01 blocks new work while draining and preserves actual state', () => {
   for (const state of ['RESERVED', 'IN_TREATMENT', 'CLEANING'] as const) {

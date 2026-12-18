@@ -1,6 +1,6 @@
 # Thiết kế tiếp nhận, liệu trình và giới hạn theo chính sách (OC-03)
 
-Revision 17/12/2026, review từng phần. Các lựa chọn12–27 có nguồn tại records và ADR index; chấp thuận từng quyết định không tự Approved toàn bộ G3/G4. Chi tiết implementation vẫn là blueprint, runtime Not Run.
+18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
 
@@ -101,6 +101,10 @@ DB manifest là thứ tự thực thi, không chạy các SQL snippet nhóm theo
 
 ## Kết quả triển khai tại máy ngày 17/12/2026
 
-[Truy vết OC-03 và giới hạn kiểm chứng](../../../Docs/process/evidence/oc03-final-2026-12-17.md). API quầy được lắp qua bootstrap/identity từ container. Kết thúc khám và xác nhận chỉ định có thể ghi chung giao dịch. Khi thiếu chi tiết vẫn có đường kết thúc riêng và trả bàn sau đệm. Lưu phiên bản và phạm vi duyệt trong treatment_orders, kiểm lại danh mục và lịch sử dưới khóa bệnh nhân. Bộ kiểm khi chốt hoặc bắt đầu do clinical-operations cung cấp, việc gọi từ luồng thật thuộc OC-04 và OC-05.
+[Truy vết OC-03 và giới hạn kiểm chứng](../../../Docs/process/evidence/oc03-final-2026-12-17.md). API quầy được lắp qua bootstrap/clinical từ container. Kết thúc khám và xác nhận chỉ định có thể ghi chung giao dịch. Khi thiếu chi tiết vẫn có đường kết thúc riêng và trả bàn sau đệm. Lưu phiên bản và phạm vi duyệt trong treatment_orders, kiểm lại danh mục và lịch sử dưới khóa bệnh nhân. Bộ kiểm khi chốt hoặc bắt đầu do clinical-operations cung cấp, việc gọi từ luồng thật thuộc OC-04 và OC-05.
 
 Sau 040, 3.8 triển khai bộ ghi lịch sử trong clinical-operations dùng cho Excel. Mã đối chiếu ràng buộc trạng thái nhóm và chứng cứ đã xác minh. Kiểm lại khi xác nhận, không tạo phân công hiện tại. Chưa thực hiện luồng OPS-01 độc lập, báo cáo ngày hoặc phục hồi. [Kế hoạch kiểm tích hợp](../../../Docs/architecture/13-oc04-readiness.md).
+
+## Vị trí backend theo phương án B
+
+Hồ sơ và tiếp nhận ở application/use-cases/patients, khám ở examinations, chỉ định và liệu trình ở treatments. Cùng dùng domain/clinical, application/ports/clinical và infrastructure/repositories/clinical. Bộ đọc Excel ở infrastructure/excel. 030 và 031 vẫn thuộc clinical-operations. [Bản đồ mã nguồn](../../../Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency). SQL tập trung trong `src/backend/infrastructure/database/migrations` theo [manifest](../../../Docs/architecture/02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc).
