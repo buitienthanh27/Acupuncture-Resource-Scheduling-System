@@ -1,5 +1,7 @@
 # Thiết kế Nguồn lực, Đi làm/Nghỉ, CRUD thủ thuật và mã bệnh (OC-02)
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
@@ -51,7 +53,7 @@ Xem [quy tắc và tình huống nghiệp vụ](../../../Docs/requirements/busin
 
 ### Quyết định ngày 16/12/2026 · Lượt 67–74
 
-[ADR-0003](adr/0003-qualification-periods.md) dùng khoảng hiệu lực [từ, đến) không chồng theo người và thủ thuật. MEDICAL_LEAD duyệt năng lực DIRECT, SETUP_DIRECT, giám sát MACHINE_RUN và CLOSEOUT độc lập. Đổi một kỹ năng giữ lịch sử và các quyền khác đã duyệt. Phải đủ kỹ năng cho toàn khoảng chuyên môn được giao. Kiểm lịch cả đệm và trần giám sát riêng.
+[ADR-0003](adr/0003-qualification-periods.md) dùng khoảng hiệu lực [từ, đến) không chồng theo người và thủ thuật. OWNER/ADMIN duyệt năng lực DIRECT, SETUP_DIRECT, giám sát MACHINE_RUN và CLOSEOUT độc lập. Đổi một kỹ năng giữ lịch sử và các quyền khác đã duyệt. Phải đủ kỹ năng cho toàn khoảng chuyên môn được giao. Kiểm lịch cả đệm và trần giám sát riêng.
 
 [ADR-0004](adr/0004-versioned-catalog.md) giữ mã logic, từng UUID đại diện một bản. Không sửa nội dung hay thành phần bản đã công bố. Công bố thay phiên bản theo khóa và kiểm phiên bản, giữ lịch sử phê duyệt. Một bản nháp chưa ảnh hưởng lịch đang vận hành.
 

@@ -1,8 +1,14 @@
 # Từ quầy tiếp nhận đến điều phối
 
+> [Cập nhật phân quyền ngày 18/12](../process/records.md#desk-roles-20261218) thay thế các lựa chọn phân quyền trước đây trong bản review này, kể cả 104A và 105A. Dùng [ma trận hiện hành](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) khi triển khai và kiểm thử.
+
 18/12/2026 · [Hồi quy sau khi gom tầng](../process/evidence/backend-layer-first-2026-12-18.md) · [Kết quả kiểm lại nền hệ thống](../process/evidence/oc03-final-2026-12-17.md) · [Review kiến trúc OC-04](10-review-oc04.md) · [65 đầu việc](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md)
 
-## Kết luận cho bước tiếp theo
+## Trạng thái sau khi bắt đầu OC-04
+
+Đã lưu refactor trong commit local `1697c44`. [Báo cáo OC-04](../process/evidence/oc04-dispatch-2026-12-18.md) và [checklist hiện hành](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md) thay thế nhận định về tiến độ bên dưới. Nhóm scheduling đã có trong bản đồ năm tầng. [Đã nhận 34 khung 44–49](../design/stitch/10-oc04-review.md). [Kiểm giao diện và điều phối](../process/evidence/oc04-ui-2026-12-18.md) nâng tiến độ lên 55/65. [Rà soát cuối OC-04](../process/evidence/oc04-final-2026-12-18.md) bổ sung bằng chứng đồng thời, mất kết nối và quá giờ. [Kế hoạch OC-05](14-oc05-readiness.md) tách phần thực hiện thật tại trạm.
+
+## Kết luận trước khi triển khai 1.2
 
 Đã chuyển sang [phương án B](03-backend-lld.md#1-cấu-trúc-và-dependency) và kiểm lại trước 1.2. Khi triển khai, khai báo nhóm `scheduling` thuộc `clinical-operations` trong [bộ kiểm phụ thuộc](../../scripts/architecture.mjs) cùng với tệp đầu tiên. Thuật toán ở `domain/scheduling`, điều phối ở `application/use-cases/scheduling`. Dùng cổng lâm sàng và hợp đồng công khai của nguồn lực. Giữ thứ tự lọc người đủ khả năng và trống lịch trước khi xét người từng phục vụ.
 
@@ -40,4 +46,4 @@ Lặp `npm run check` trên schema thử, sau đó `npm run test:resources`, `np
 3. **Đổi cấu hình hoặc gián đoạn.** Khi phiên bản thay đổi, bỏ phương án cũ và tính lại phần chưa chạy. Giữ công việc thực tế. Xác minh chưa tiếp xúc giường trước khi thay người hoặc nhả. Kiểm riêng tín hiệu dừng bất thường, khôi phục và việc đăng xuất bình thường.
 4. **Đo công suất.** Không lấy số giường nhân số chu kỳ làm cam kết. Thử thay đổi số giường, trần giám sát, thiếu người kết thúc, người thực hiện lâu, máy di động và cơ cấu gói. Ghi thời gian của bộ tính và số lần hết ngân sách. Đo trên máy đích trước khi kết luận hiệu năng.
 
-Phần kiểm tích hợp OC-04, OC-05, báo cáo đầy đủ, bản cài thật, backup/restore và UAT vẫn **Not Run**. Không thay đổi quyền Git hoặc phạm vi các gói khác.
+Tại thời điểm lập kế hoạch, phần kiểm tích hợp OC-04, OC-05, báo cáo đầy đủ, bản cài thật, backup/restore và UAT vẫn **Not Run**. Không thay đổi quyền Git hoặc phạm vi các gói khác.

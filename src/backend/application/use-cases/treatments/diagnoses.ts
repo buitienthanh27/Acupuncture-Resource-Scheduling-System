@@ -5,12 +5,19 @@ import {confirmDiagnosis} from '../../../domain/clinical/history.js'
 
 export class ReadPatientTimeline {
   constructor(private readonly d:OrderDependencies){}
-  execute(actor:string,patientId:string,kind:'courses'|'diagnoses'){
+  execute(actor:string,patientId:string,kind:'courses'|'diagnoses'|'recent'){
     const d=this.d
     return d.uow.run(async tx=>{
       await d.security.require(tx,actor,'patients:read')
       requireFact(await d.patients.forTransaction(tx).get(patientId,true),'NOT_FOUND')
       requireFact(!(await d.windows.current(tx,false)).recovery,'RECOVERY_REQUIRED')
+      if(kind==='recent'){
+        const visits=await d.orders.recent(tx,patientId)
+        const {employees}=await d.resources.roster(tx)
+        const names=new Map(employees.map(e=>[e.id,e.name+' · '+e.code]))
+        return visits.map(({id,at,staff,methods,outcome,primary})=>({id,at,outcome,methods,
+          staff:[...new Set([primary,...staff])].map(k=>names.get(k)??'Cần đối chiếu nhân viên')}))
+      }
       if(kind==='courses')return d.orders.progress(tx,patientId)
       const records=await d.orders.diagnoses(tx,patientId)
       const {diagnoses}=await d.resources.historyOptions(tx)

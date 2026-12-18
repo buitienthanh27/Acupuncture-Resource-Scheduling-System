@@ -8,6 +8,8 @@ const owners = new Map()
 for (const [owner, groups] of Object.entries({
   'clinical-operations': [
     'domain/clinical/', 'application/ports/clinical/', 'application/use-cases/patients/',
+    'domain/scheduling/', 'application/use-cases/scheduling/', 'infrastructure/workers/scheduling/',
+    'presentation/routers/dispatch.ts', 'presentation/schemas/simulation.ts',
     'application/use-cases/examinations/', 'application/use-cases/treatments/',
     'infrastructure/repositories/clinical/', 'infrastructure/excel/history-workbook.ts',
     'presentation/routers/patients.ts', 'presentation/routers/history-import.ts',
@@ -20,12 +22,12 @@ for (const [owner, groups] of Object.entries({
   ],
   'identity-audit-reporting': [
     'domain/identity/', 'application/ports/identity.ts', 'application/use-cases/identity/',
-    'infrastructure/repositories/identity/', 'infrastructure/security/argon.ts', 'presentation/routers/identity.ts',
+    'infrastructure/repositories/identity/', 'infrastructure/security/argon.ts', 'presentation/routers/identity.ts', 'presentation/routers/board-events.ts',
   ],
   shared: [
     'domain/shared/', 'application/ports/repository-scope.ts', 'application/use-cases/system/',
     'infrastructure/database/pg-pool.ts', 'infrastructure/database/pg-readiness.ts',
-    'infrastructure/database/pg-unit-of-work.ts', 'presentation/routers/health.ts',
+    'infrastructure/database/pg-unit-of-work.ts', 'infrastructure/database/pg-read-snapshot.ts', 'presentation/routers/health.ts',
   ],
   startup: ['bootstrap/', 'config/settings.ts', 'common/logging.ts', 'main.ts'],
 })) {

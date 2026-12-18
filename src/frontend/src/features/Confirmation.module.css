@@ -1,0 +1,16 @@
+.confirm {
+  box-sizing:border-box; width:min(448px,calc(100vw - 48px)); max-height:calc(100dvh - 40px);
+  margin:auto; border:1px solid #d5e2dc; border-radius:18px; padding:26px; color:#163a36;
+  background:#fffefa; box-shadow:0 24px 70px #052c2b33; font:400 15px/1.5 'Be Vietnam Pro','Segoe UI',sans-serif; overflow-wrap:anywhere;
+}
+.confirm::backdrop {background:#062b2b66}
+.confirm h2 {font-size:21px; line-height:1.4; margin:0}
+.confirm p {font-size:15px; color:#465f5d; line-height:1.6; margin:12px 0 24px;white-space:pre-line}
+.confirm footer {display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+.confirm button {border-radius:10px; min-height:48px; padding:0 16px; font:inherit; font-weight:600;
+  border:1px solid #b6cbc4;background:white;color:#104740;cursor:pointer}
+.confirm button:hover {filter:brightness(.95)}
+.confirm button:focus-visible {outline:3px solid #087769;outline-offset:3px}
+.confirm .danger {color:white;background:#a72f22;border-color:#a72f22}
+.confirm .primary {color:white;background:#074d48;border-color:#074d48}
+.confirm button:disabled {opacity:.6;cursor:wait}

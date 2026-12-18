@@ -1,5 +1,7 @@
 # ClinicFlow · Review OC-05 — Thực hiện tại quầy
 
+> [Cập nhật phân quyền ngày 18/12](../process/records.md#desk-roles-20261218) thay thế các lựa chọn phân quyền trước đây trong bản review này, kể cả 104A và 105A. Dùng [ma trận hiện hành](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) khi triển khai và kiểm thử.
+
 **17/12/2026 · trạng thái khi review trước phê duyệt.** Đã đối chiếu [đề xuất](../../openspec/changes/build-station-dashboard-and-execution-workflow/proposal.md), [12 yêu cầu và 59 kịch bản](../../openspec/changes/build-station-dashboard-and-execution-workflow/specs/station-dashboard-and-execution/spec.md), [thiết kế](../../openspec/changes/build-station-dashboard-and-execution-workflow/design.md), [2 ADR](../../openspec/changes/build-station-dashboard-and-execution-workflow/adr-index.md) và [53 đầu việc](../../openspec/changes/build-station-dashboard-and-execution-workflow/tasks.md). Đã chốt [90A–96A](../process/records.md#arch-review-q90-q96-20261217), kể cả 95A thay khuyến nghị ban đầu. Xem [97A–102A](../requirements/configurable-dispatch.md) và [review OC-06](12-review-oc06.md).
 
 Cập nhật sau review theo [ARCH-APPROVAL-OC01-20261217](../process/records.md#arch-approval-oc01-20261217). Kiến trúc đã duyệt, chỉ OC-01 được giao triển khai.

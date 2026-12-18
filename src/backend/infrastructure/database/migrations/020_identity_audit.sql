@@ -22,7 +22,7 @@ CREATE TABLE users (
 CREATE TABLE user_roles (
     user_id             UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     role_code           VARCHAR(24) NOT NULL
-                        CHECK (role_code IN ('OWNER', 'ADMIN', 'MEDICAL_LEAD', 'EXAMINER', 'TEAM_LEAD', 'FRONT_DESK')),
+                        CHECK (role_code IN ('OWNER', 'ADMIN', 'TEAM_LEAD')),
     granted_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     granted_by_user_id  UUID,
     PRIMARY KEY (user_id, role_code)
@@ -124,3 +124,18 @@ BEGIN
   EXECUTE format('GRANT SELECT,INSERT,DELETE ON user_roles,service_package_items TO %I',runtime_name);
   EXECUTE format('GRANT SELECT,UPDATE ON clinic_operational_state TO %I',runtime_name);
 END $permissions$;
+
+-- DESK-ROLES-20261218: on existing 020 installations apply just this block in a maintenance transaction.
+DO $desk_roles$
+BEGIN
+  LOCK TABLE users, user_roles, user_sessions IN ACCESS EXCLUSIVE MODE;
+  IF EXISTS (SELECT FROM pg_constraint WHERE conrelid='user_roles'::regclass
+             AND conname='user_roles_role_code_check' AND pg_get_constraintdef(oid) LIKE '%FRONT_DESK%') THEN
+    UPDATE user_sessions SET revoked_at=clock_timestamp() WHERE revoked_at IS NULL;
+    UPDATE users u SET is_active=false, token_version=token_version+1, updated_at=clock_timestamp()
+      WHERE NOT EXISTS (SELECT FROM user_roles r WHERE r.user_id=u.id AND r.role_code IN ('OWNER','ADMIN','TEAM_LEAD'));
+    DELETE FROM user_roles WHERE role_code NOT IN ('OWNER','ADMIN','TEAM_LEAD');
+    ALTER TABLE user_roles DROP CONSTRAINT user_roles_role_code_check;
+    ALTER TABLE user_roles ADD CONSTRAINT user_roles_role_code_check CHECK (role_code IN ('OWNER','ADMIN','TEAM_LEAD'));
+  END IF;
+END $desk_roles$;

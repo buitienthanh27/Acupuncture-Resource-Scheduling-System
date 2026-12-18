@@ -1,6 +1,8 @@
 # ClinicFlow · Thiết kế từng chức năng qua Google Stitch
 
-**Đang ở OC-02.** [Giường và máy đã triển khai theo mẫu 08](03-resources-review.md) · [Mẫu bảng trên Chrome](../../process/evidence/oc02-resources/table.png) · [Tiếp theo là Nhân viên](04-staffing-prompt.txt). [Sơ đồ điều phối](01-board.md) thuộc phần sau.
+**Cập nhật ngày 18/12/2026.** Áp dụng [ba vai trò tại quầy](../../process/records.md#desk-roles-20261218) cho mọi ảnh và prompt đã nhận. Tên vai trò cũ trong ảnh chỉ phản ánh thời điểm thiết kế. Điều phối viên tiếp nhận và điều phối trong một phiên. Owner/Admin có thêm quyền quản lý. Áp dụng hộp thoại xác nhận chung và đóng lớp trên cùng theo [UI-09/10](../../architecture/07-desktop-ui-review.md).
+
+**OC-04 · Đã nhận và [review 34 khung 44–49](10-oc04-review.md).** [14 ảnh kiểm thử](../../process/evidence/oc04-ui/index.html) · [Prompt dùng chung](09-oc04-prompts.txt) · [Mẫu 08](03-resources-review.md) · [Mẫu bảng trên Chrome](../../process/evidence/oc02-resources/table.png) · [Đối chiếu quầy OC-03](08-oc03-review.md).
 
 Hướng B cho bảng điều phối dùng nền trắng ấm, xanh ngọc đậm, khoảng thở rộng và sơ đồ giường trực quan. Đây là hướng phong cách đã chọn. Bản vẽ chi tiết do chủ dự án tạo trên Stitch và gửi lại. [Quyết định](../../process/records.md#ui-stitch-20261216) · [ARC-09](../../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-09-chủ-dự-án-thiết-kế-từng-giao-diện-trên-google-stitch)
 
@@ -17,12 +19,17 @@ Mỗi dòng dưới đây là nhóm chức năng để tra cứu. Tách dòng th
 
 | Màn hình hoặc chức năng | OpenSpec | Tình trạng |
 |---|---|---|
-| /board · Sơ đồ, hàng chờ, xem đề xuất và dải dự báo | OC-04, OC-05 | [01](01-board.md) · Hướng B để tham khảo, chưa đến lượt thiết kế |
-| /board · Mở ca, ngừng nhận, gia hạn, giả định dự báo | OC-03, OC-04, OC-05 | [35 · Đã nhận và kiểm cửa nhận tại quầy](08-oc03-review.md). Dự báo trên bảng điều phối chưa triển khai |
-| /board · Duyệt gợi ý, chế độ tự động, thứ tự, vắng mặt và ngoại lệ | OC-03, OC-04, OC-05 | [41 · Đã nhận và kiểm một phần](08-oc03-review.md). Còn nhả giữ chỗ đã gán và điều phối |
-| /board · Thực hiện, bàn giao, gián đoạn, chuyển giường và vệ sinh | OC-05 | Chưa gửi |
+| /board · Sơ đồ và đề xuất theo hàng chờ | OC-04 6.1 | [44](09-oc04-prompts.txt) · [Đã nhận và triển khai cục bộ](10-oc04-review.md) |
+| /board · Phân công tay, xung đột, duyệt vượt | OC-04 6.2 | [45](09-oc04-prompts.txt) · [Đã nhận và triển khai cục bộ](10-oc04-review.md) |
+| /board · Đặt chờ và thay nhân viên | OC-04 6.5 | [46](09-oc04-prompts.txt) · [Đã nhận và triển khai cục bộ](10-oc04-review.md) |
+| /board · Chế độ, giới hạn tìm và tiếp tục Auto | OC-04 6.2, 6.5 | [47](09-oc04-prompts.txt) · [Đã nhận và triển khai cục bộ](10-oc04-review.md) |
+| /board · Dự báo và giả định | OC-04 6.4 | [48](09-oc04-prompts.txt) · [Đã nhận và triển khai cục bộ](10-oc04-review.md) |
+| /reports · So sánh mô phỏng | OC-04 6.3 | [49](09-oc04-prompts.txt) · [Đã nhận và triển khai cục bộ](10-oc04-review.md) |
+| /board · Mở ca, ngừng nhận, gia hạn, giả định dự báo | OC-03, OC-04, OC-05 | [35 · Đã nhận và kiểm cửa nhận tại quầy](08-oc03-review.md). [Đã kiểm dải dự báo của OC-04](10-oc04-review.md) |
+| /board · Duyệt gợi ý, chế độ tự động, thứ tự, vắng mặt và ngoại lệ | OC-03, OC-04, OC-05 | [41 · Đã nhận và kiểm một phần](08-oc03-review.md). [Đã kiểm duyệt, chế độ, đặt chờ và ngoại lệ](10-oc04-review.md). Còn kiểm tích hợp khi đã sử dụng giường |
+| /board · Thực hiện, bàn giao, gián đoạn, chuyển giường và vệ sinh | OC-05 | [Đã chuẩn bị prompt 50–57](11-oc05-prompts.txt), chờ thiết kế |
 | Kết nối tại máy, lỗi và Thử lại | OC-01 FND-03 | [Bản xuất Stitch 17/12/2026, 11:12 và review](02-connection-review.md) · Bốn trạng thái lớn, khung lỗi nhỏ. Áp dụng bố cục nhỏ cho ba trạng thái còn lại. [Kết quả và ảnh](../../process/evidence/oc01-ui-2026-12-17.md) · Chủ dự án đã chốt OC-01. |
-| Thiết lập, phục hồi và phiên cửa sổ Windows | OC-05, OC-06 | Chưa gửi |
+| Thiết lập, phục hồi và phiên cửa sổ Windows | OC-05, OC-06 | [Đã chuẩn bị phần cửa sổ 57](11-oc05-prompts.txt). Thiết lập và phục hồi của OC-06 chưa gửi |
 | Thiết lập Owner, /login, quên mật khẩu, /change-password và /users | OC-06 | Chưa gửi |
 | /resources · Giường và bàn khám, máy, thay máy, lịch sử, ngừng dùng | OC-02 5.1 | 17/12/2026 · [Prompt](03-resources-prompt.txt), [review 14 trạng thái, giới hạn và khung bổ sung](03-resources-review.md), [kết quả](../../process/evidence/oc02-resources-2026-12-17.md) · [bổ sung 30A–D](06-oc02-review.md) |
 | /resources · Đi làm, nghỉ, tải giám sát, duyệt kỹ năng | OC-02 5.2, OC-05 | [Đã gửi prompt Nhân viên](04-staffing-prompt.txt), [review bản xuất 19:15](06-oc02-review.md) · [kết quả](../../process/evidence/oc02-office-2026-12-17.md). Bàn giao thực tế thuộc OC-05 |
@@ -30,7 +37,7 @@ Mỗi dòng dưới đây là nhóm chức năng để tra cứu. Tách dòng th
 | /catalog · Thủ thuật, gói, mã bệnh, chính sách và duyệt phiên bản | OC-02 5.3, 5.4 | [Prompt riêng cho 5.3 và 5.4](05-catalog-calendar-prompts.txt), [review bản xuất 19:15](06-oc02-review.md) · [kết quả](../../process/evidence/oc02-office-2026-12-17.md) |
 | /intake · Tìm và tạo hồ sơ, tiếp nhận, khám, y lệnh, giới hạn 21/7 và rà soát 42 | OC-02, OC-03 | [Prompt 32–42](07-intake-prompts.txt) · [Đã nhận bản (3) và review](08-oc03-review.md). [Quầy, trả giường chưa dùng và duyệt lại](../../process/evidence/oc03-final/index.html) |
 | /intake/history-import · Mẫu, xem trước, lỗi từng bệnh nhân và ghi nhóm hợp lệ | OC-03, OC-06 | [43 · Đã review 5 khung](08-oc03-review.md). Đã kiểm [luồng Excel OC-03](../../process/evidence/oc03-final/index.html#history-start) qua bộ ghi lịch sử của clinical-operations. OPS-01 đầy đủ chưa mở. |
-| /reports · Báo cáo ngày, Excel thực hiện, KPI, mô phỏng và bổ sung dữ liệu | OC-04, OC-06 | Chưa gửi |
+| /reports · Báo cáo ngày, Excel thực hiện, KPI và bổ sung dữ liệu | OC-06 | Chưa gửi |
 | /audit, cảnh báo vận hành, sao lưu và /ops/recovery | OC-06 | Chưa gửi |
 
 Khi nhận từng thiết kế, cập nhật dòng tương ứng với nguồn, ngày, phiên bản, trạng thái đã có, điểm còn thiếu và kết quả review. Không thêm màn hình KTV di động vào bản Windows một máy.

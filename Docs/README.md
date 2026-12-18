@@ -1,5 +1,7 @@
 # Tài Liệu Hiện Hành Của ClinicFlow
 
+[Kiểm thử ba vai trò và hướng dẫn dùng thử ngày 18/12/2026](process/evidence/desk-three-roles-2026-12-18.md) · [Báo cáo tương tác](process/evidence/ClinicFlow-Review-OC01-OC04.html)
+
 **Trước khi code** · [Kết quả review và việc cần xử lý](architecture/06-precode-review.md) · [Tiêu chí UI/UX tại quầy](architecture/07-desktop-ui-review.md) · [Quy tắc làm việc](../AGENTS.md)
 
 **Quyết định 60A–66B** · [Khởi động, giao dịch và tiếp tục Auto](process/records.md#arch-review-q60-q66-20261216) · [Review OC-01 và OC-02](architecture/08-review-oc01-oc02.md)

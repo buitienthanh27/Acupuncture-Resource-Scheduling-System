@@ -1,5 +1,7 @@
 # 01. System HLD — ClinicFlow
 
+[Quyết định 18/12/2026 · ba vai trò](../process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn. Chỉ Owner/Admin chỉnh tham số và ưu tiên thuật toán. Cả ba chọn chế độ, điều phối hàng chờ, đổi trạng thái đi làm, xác nhận vượt và dùng báo cáo theo phạm vi đã triển khai.
+
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Mã / phiên bản | ARCH-HLD-001 / v1.11, 17/12/2026. Cập nhật cấu hình và thực hiện tại quầy, đang review |
@@ -11,7 +13,7 @@
 
 - Một Node.js 24/Express Modular Monolith, một React 19/Vite 8 SPA, PostgreSQL 18; 3 module nghiệp vụ dùng chung [5 tầng tập trung](03-backend-lld.md#1-cấu-trúc-và-dependency). Không Redis/broker/microservices/AI.
 - Nguồn lực, procedures, diagnosis catalog, gói, timing và policy là dữ liệu cấu hình. Seed 9 giường + 1 bàn khám, 3 thủ thuật và 7 gói; không là giới hạn code.
-- Một màn hình trung tâm trên Windows, sáu vai trò điều hành theo quyền. KTV là nhân viên thực hiện, không có giao diện hoặc quyền đăng nhập cá nhân riêng. Phân biệt thẩm quyền chuyên môn, người xác nhận và người thực hiện.
+- Một màn hình trung tâm trên Windows, ba vai trò điều hành theo quyền. KTV là nhân viên thực hiện, không có giao diện hoặc quyền đăng nhập cá nhân riêng. Phân biệt thẩm quyền chuyên môn, người xác nhận và người thực hiện.
 - Nhân viên Đi làm/Nghỉ thủ công, đủ kỹ năng và trống lịch trước khi xét continuity. Không kéo lịch để chờ người cũ đang bận khi có người phù hợp đang rảnh. Duty thay đổi không tự ngừng intake hoặc auto-complete công việc.
 - Planned schedule và actual occupancy là hai phase. GiST ngăn overlap mỗi phase; actual holds mở bảo vệ giường/máy/staff đang bận tới xác nhận. Capacity monitor còn cần employee row lock và locked revalidation.
 - Mọi ghi nghiệp vụ, public port cập nhật resource, audit/idempotency dùng cùng opaque TransactionContext. Không global repository collection xuyên module.
@@ -25,8 +27,8 @@ Giữ Mermaid flowchart/sequenceDiagram nhẹ đã chọn trong handbook. Contai
 
 ```mermaid
 flowchart LR
-  FD[Lễ tân] -->|Walk-in và intake gate| CF[ClinicFlow]
-  EX[Người khám và Medical Lead] -->|Khám đầu, xác nhận mã bệnh và policy| CF
+  FD[Điều phối viên] -->|Walk-in và intake gate| CF[ClinicFlow]
+  EX[Người khám và Owner/Admin] -->|Khám đầu, xác nhận mã bệnh và policy| CF
   TL[Admin và Team Lead] -->|Đi làm Nghỉ, điều phối, tiến độ và vệ sinh| CF
   PR[Nhân viên thực hiện] -->|Báo tiến độ cho người trực quầy| TL
   OW[Chủ phòng khám] -->|KPI và Excel ngày theo quyền| CF
@@ -113,13 +115,13 @@ Tổng 26 bảng; số 17 trước đây là nhãn nhóm thực thể không cò
 
 ## 4. Luồng nghiệp vụ
 
-**Khởi tạo và bổ sung lịch sử**. Khi không có dữ liệu cũ, dùng mới ngay. Có thể nhập sau. Luồng [INT-10](../requirements/business-review-guide.md#nhập-lịch-sử-khi-chuyển-sang-clinicflow) đọc mẫu Excel .xlsx riêng, áp dụng cho mọi bệnh nhân có dữ liệu. Lễ tân xem trước, Owner/Admin/Leader xác nhận nhóm hợp lệ, trả lỗi từng nhóm còn lại. Clinical-operations đối chiếu theo bệnh nhân qua các cổng danh mục và lịch sử, hiển thị chênh lệch trước ghi. Mỗi nhóm được xác nhận ghi trong một giao dịch, giữ nguồn, kết quả và người thực hiện. Tính lại giới hạn trên toàn bộ lịch sử. Không chiếm nguồn lực hiện tại. 82A cho phép chuyên môn xác minh ngay trong luồng nhập đối với mã đã ngừng và nguồn cũ có căn cứ. Tách người xác nhận gốc, người đối chiếu và người duyệt ghi. Theo 87B, khi một buổi có nhiều nhân viên, phải xác minh người phụ trách chính trước khi ghi nhóm bệnh nhân.
+**Khởi tạo và bổ sung lịch sử**. Khi không có dữ liệu cũ, dùng mới ngay. Có thể nhập sau. Luồng [INT-10](../requirements/business-review-guide.md#nhập-lịch-sử-khi-chuyển-sang-clinicflow) đọc mẫu Excel .xlsx riêng, áp dụng cho mọi bệnh nhân có dữ liệu. Cả ba vai trò xem trước và xác nhận nhóm hợp lệ, trả lỗi từng nhóm còn lại. Clinical-operations đối chiếu theo bệnh nhân qua các cổng danh mục và lịch sử, hiển thị chênh lệch trước ghi. Mỗi nhóm được xác nhận ghi trong một giao dịch, giữ nguồn, kết quả và người thực hiện. Tính lại giới hạn trên toàn bộ lịch sử. Không chiếm nguồn lực hiện tại. 82A cho phép chuyên môn xác minh ngay trong luồng nhập đối với mã đã ngừng và nguồn cũ có căn cứ. Tách người xác nhận gốc, người đối chiếu và người duyệt ghi. Theo 87B, khi một buổi có nhiều nhân viên, phải xác minh người phụ trách chính trước khi ghi nhóm bệnh nhân.
 
 ### 4.1. Tiếp nhận, khám đầu và gợi ý
 
 ```mermaid
 sequenceDiagram
-  actor FD as Lễ tân
+  actor FD as Điều phối viên
   participant API as Express
   participant UC as Clinical Use Cases
   participant DB as PostgreSQL UoW
@@ -130,7 +132,7 @@ sequenceDiagram
   UC->>DB: Tạo lượt đúng ca, liên kết lượt hoãn nếu có
   DB-->>UC: COMMIT và boardRevision
   UC-->>TL: SSE invalidation, refetch snapshot
-  Note over API,DB: EXAMINER hoặc MEDICAL_LEAD xác nhận chuyên môn
+  Note over API,DB: người trực quầy xác nhận chuyên môn
   opt Y lệnh ngoài chưa rõ
     UC->>DB: PENDING_EXTERNAL, xác minh hoặc chuyển chờ khám
   end
@@ -175,7 +177,7 @@ Chỉ commit READY bed. PAUSED ngăn khách mới nhưng phục vụ queue hiệ
 
 **66B.** Dừng bất thường giữ chế độ và ca, tạm ngưng Auto gán mới cho tới khi Owner, Admin hoặc Leader dùng dispatch:mode xác nhận (67A). Kiểm lại trước khi ghi. Sự cố không tự xoay recovery epoch, không tự nhả trạm. Khi có phục hồi thực sự, OPS-05 vẫn ưu tiên.
 
-Hàng chờ giường giữ mốc gốc. Chỉ vượt có lý do theo DSP-13. Mặc định Leader nhận cảnh báo từ 2 lần bị vượt hoặc 30 phút. Trần giám sát được MEDICAL_LEAD duyệt riêng cho mỗi nhân viên. Lập lịch giữ FIXED trừ khi y lệnh cho phép đảo trong phạm vi gói và chính sách. Dự báo và mô phỏng dùng cùng quy tắc.
+Hàng chờ giường giữ mốc gốc. Chỉ vượt có lý do theo DSP-13. Mặc định Leader nhận cảnh báo từ 2 lần bị vượt hoặc 30 phút. Trần giám sát được OWNER/ADMIN duyệt riêng cho mỗi nhân viên. Lập lịch giữ FIXED trừ khi y lệnh cho phép đảo trong phạm vi gói và chính sách. Dự báo và mô phỏng dùng cùng quy tắc.
 
 ### 4.2. Thực thi, gián đoạn và vệ sinh
 
@@ -191,7 +193,7 @@ Start bước kiểm actual resource và method eligibility; lấy actual holds.
 | Xác nhận dọn cuối đủ thời gian | NORMAL -> COMPLETED; hai outcome interrupted -> INTERRUPTED terminal | Chốt giường và người dọn, READY nếu đủ điều kiện | Cộng đúng 1 chỉ nếu counted=true và course_counted_at NULL |
 
 Khóa course/visit/session và expected version bảo vệ exactly-once, kể cả người điều phối bấm trùng. Reconfirm đích đã đạt trả snapshot sau auth, không cộng tiếp. Owner/Admin/Leader finish/cleanup. Đã hoàn tất method vẫn tính usage method độc lập lựa chọn bảo lưu buổi; phương pháp mới chỉ làm một phần không giả completed.
-Mặc định người vừa phục vụ dọn trong đệm 1 phút giữa thủ thuật hoặc ít nhất 2 phút cuối buổi. Hợp nhất phần đệm nhân viên trùng giờ. Giữ CLOSEOUT riêng. Máy không có phương án thay, giường hỏng hoặc mất giám sát thực tế đều báo ngay Leader và MEDICAL_LEAD. Ghi nhận khoảng trống thực tế, không tự chuyển hoặc giả bàn giao.
+Mặc định người vừa phục vụ dọn trong đệm 1 phút giữa thủ thuật hoặc ít nhất 2 phút cuối buổi. Hợp nhất phần đệm nhân viên trùng giờ. Giữ CLOSEOUT riêng. Máy không có phương án thay, giường hỏng hoặc mất giám sát thực tế đều báo ngay Leader và OWNER/ADMIN. Ghi nhận khoảng trống thực tế, không tự chuyển hoặc giả bàn giao.
 
 ### 4.3. Nhân viên nghỉ
 
@@ -205,7 +207,7 @@ Mặc định người vừa phục vụ dọn trong đệm 1 phút giữa thủ
 
 ## 5. Security, SSE và vận hành
 
-Permission matrix chuẩn ở [Backend mục 5](03-backend-lld.md#5-ma-tran-quyen-hanh-dong). Owner/Admin không tự có clinical approval; có thể kiêm role theo DEC-PRODUCT-007. Đổi tài khoản phải đóng luồng của phiên trước và tải lại theo quyền. Server thu hồi stream trong process ngay sau auth change và sweep DB <=1s; xác thực lại trước send.
+Permission matrix chuẩn ở [Backend mục 5](03-backend-lld.md#5-ma-tran-quyen-hanh-dong). Owner/Admin có quyền ghi nhận phê duyệt cấu hình theo căn cứ chuyên môn. Điều phối viên chỉ xem danh mục đang dùng. Đổi tài khoản phải đóng luồng của phiên trước và tải lại theo quyền. Server thu hồi stream trong process ngay sau auth change và sweep DB <=1s; xác thực lại trước send.
 
 Bản Windows chỉ dùng trên một máy. Mỗi phiên vẫn được quản lý và thu hồi riêng theo câu 6A, khi đổi người trực cần đăng nhập lại. Câu 7A chốt absolute10h/idle30m do server kiểm, tín hiệu nền không tự kéo dài idle. Owner/Admin cấp/reset mật khẩu tạm cho tài khoản không có vai trò OWNER, bắt đổi trước truy cập nghiệp vụ theo câu 11A; câu12A chốt hạn24 giờ từ lúc cấp/reset, phiên bắt đổi không vượt mốc đó. Dữ liệu khách hàng trong MVP không tự xóa theo tuổi; câu 8bB chốt giữ mọi bản backup đã tạo không tự hết hạn. Xem [lượt 7–11](../process/records.md#arch-review-q07-q11-20261202).
 

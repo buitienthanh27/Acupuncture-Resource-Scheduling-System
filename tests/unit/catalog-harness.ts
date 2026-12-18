@@ -58,7 +58,7 @@ export function harness() {
     } },
     catalog: { forTransaction: () => repo as unknown as CatalogStore },
     clinical: { async responsibilities() { events.push('clinical'); return load },
-      async affectedOrders() { return ['order1'] }, async machineOccupied() { return false } },
+      async affectedOrders() { return ['00000000-0000-4000-8000-000000000001'] }, async machineOccupied() { return false } },
     security: { async require(_tx, _actor, perm) {
       if (!permissions.has(perm)) throw new DomainError('FORBIDDEN')
     }, async claim(_tx, action) { return executed.get(action.key) ?? null },

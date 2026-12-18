@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { access } from './administration'
-import { impact, saveDraft, transition, type Catalog, type Kind, type Revision } from './catalog'
-import { ApiError } from './api'
+import { impact, saveDraft, retireVersion, type Catalog, type Kind, type Revision } from './catalog'
+import { ApiError,writeIntent } from './api'
 import { blank, Definition, problem, types, values } from './Definition'
 import { Comparison, Feedback, format, matchText, Panel, Search } from './Panel'
 import { sameVersion, type Controls } from './useAdministration'
@@ -27,6 +27,7 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
 }){
   const {mode,source,row}=selection
   const [code,change]=useState(row?.code??(kind==='policies'?'DEFAULT':''))
+  const [approver,sign]=useState('')
   const [form,set]=useState(()=>row??blank(kind))
   const rights=access(ui.user)
   const latest=data[kind].find(r=>r.id===row?.id)
@@ -52,9 +53,9 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
     row?.status==='DRAFT'?'Ngừng bản nháp':'Ngừng sử dụng':undefined
   const title=edit?(row?'Soạn ':'Thêm ')+types[kind]:decision?(mode==='approve'?'Duyệt ':'Ngừng ')+types[kind]:nameOf(row!)
   const affectedOrders=affected?.revision===data.revision?affected.orders:undefined
-  const count=affectedOrders===null?null:affectedOrders?.length
+  const count=!row?0:affectedOrders===null?null:affectedOrders?.length
   useEffect(()=>{
-    if(!row || !rights.draft || edit) return
+    if(!row || !rights.draft) return
     let live=true
     void impact(row).then(rows=>{if(live) show({revision:data.revision,orders:rows})})
       .catch(e=>{
@@ -66,8 +67,22 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
   },[row,rights.draft,edit,data,ui.expire])
   function save(reason:string){
     if(edit) ui.submit(saveDraft(data,form.kind,savedCode,form.data,reason,row?.status==='DRAFT'?row:undefined))
-    else if(row && decision) ui.submit(transition(data,row,mode==='approve'?'approve':'retire',reason))
+    else if(row && mode==='retire') ui.submit(retireVersion(data,row,reason))
+    else if(row && mode==='approve') publish(reason)
   }
+  function publish(reason:string){
+    ui.submit(writeIntent(data,'POST','catalog/'+kind+'/apply',{
+      definition:{code:savedCode,data:form.data},draft:row?.status==='DRAFT'?{id:row.id,rowVersion:row.rowVersion}:null,
+      replaces:active?.id??null,approver:approver.trim(),affected:affectedOrders??[],
+    },reason))
+  }
+  const apply=edit?{
+    disabled:count==null||!approver.trim()||!!status||!!(stale&&row),
+    message:[savedCode+' · '+('name' in form.data?form.data.name:'Chính sách')+' · v'+version,
+      ...Object.entries(right).filter(([k,v])=>v!==left[k]).map(([k,v])=>k+' · '+(left[k]?left[k]+' → ':'')+v),
+      count+' chỉ định cần kiểm tra lại. Lịch sử đã ghi được giữ nguyên.','Người duyệt · '+approver.trim()].join('\n'),
+    run:publish
+  }:undefined
   const switchTo=(mode:Selection['mode'])=>{if(latest) select({mode,row:latest,source:data})}
   const editable=rights.draft && (row?.status==='DRAFT' || row?.status==='ACTIVE')
   const clinical=rights.clinical && row?.status==='DRAFT'
@@ -76,7 +91,7 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
   const rows=[...new Set([...Object.keys(left),...Object.keys(right)])].map((k):[string,string,string]=>[k,left[k]??'—',right[k]??'—'])
   return <Panel title={title} subtitle={(code||'Mã mới')+' · v'+version+' · '+(edit?'Bản nháp':states[row!.status])}
     ui={ui} close={close} wide={kind!=='diagnosis-codes' || decision} action={action} danger={mode==='retire'}
-    invalid={changed || (edit && !!error) || (decision && count==null) || (mode==='approve' && !!status)}
+    apply={apply} invalid={changed || (edit && !!error) || (decision && count==null) || (mode==='approve' && (!!status||!approver.trim()))}
     stale={stale && !changed && (edit||decision)} commit={save}>
     {edit && <>
       <div className={s.twos}>
@@ -88,7 +103,10 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
       </div>
       <Definition form={form} set={set} data={data}/>
       {error && code && <p className={s.warning} role="alert">{error}</p>}
-      <p className={s.hint}><Icon name="lock"/>Lưu nháp giữ nguyên bản đang dùng. Chỉ Phụ trách chuyên môn được công bố.</p>
+      <label className={s.field}>Người duyệt chuyên môn
+        <input maxLength={120} placeholder="Cần khi áp dụng ngay" value={approver} onChange={e=>sign(e.target.value)}/></label>
+      <p className={s.hint}><Icon name="lock"/>{count==null?'Chưa xác định ảnh hưởng. Chỉ có thể lưu nháp.':
+        count+' chỉ định cần kiểm tra lại. Lưu nháp giữ nguyên bản đang dùng.'}</p>
     </>}
     {(!edit||stale) && <><h3>{changed?'Đối chiếu với phiên bản vừa cập nhật':'Nội dung phiên bản'}</h3>
       <Comparison rows={rows}/></>}
@@ -96,6 +114,8 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
     {!edit && <>
       {rights.draft && <p className={s.hint}><Icon name="work"/>{count===undefined?'Đang kiểm tra ảnh hưởng…':
         count===null?'Chưa đọc được ảnh hưởng. Hãy tải lại.':count+' chỉ định cần kiểm tra lại. Giữ nguyên công việc đang chạy.'}</p>}
+      {mode==='approve'&&<label className={s.field}>Người duyệt chuyên môn
+        <input required maxLength={120} value={approver} onChange={e=>sign(e.target.value)}/></label>}
       {mode==='approve' && status && <p role="alert" className={s.warning}>{status}</p>}
       {!!affectedOrders?.length && <details><summary>Xem mã chỉ định bị ảnh hưởng</summary>
         <ul>{affectedOrders.map(id=><li key={id}>{id}</li>)}</ul></details>}
@@ -108,7 +128,7 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
           v{item.version} · {states[item.status]}{item.approvedAt?' · '+format.format(item.approvedAt):''}</button>)}
         <div className={s.inline}>
           {editable && !changed && <button type="button" onClick={()=>switchTo('edit')}>
-            {row?.status==='ACTIVE'?'Tạo phiên bản mới':'Sửa bản nháp'}</button>}
+            {row?.status==='ACTIVE'?'Chỉnh sửa':'Sửa bản nháp'}</button>}
           {canRetire && !changed && <button type="button" onClick={()=>switchTo('retire')}>Ngừng dùng</button>}
           {clinical && !changed && <button type="button" className={s.primary} onClick={()=>switchTo('approve')}>Đối chiếu và duyệt</button>}
         </div>
@@ -133,14 +153,21 @@ export function CatalogPage({data,ui,kind}:Props) {
           <option value="">Tất cả trạng thái</option>{Object.entries(states).filter(([k])=>rights.draft||k==='ACTIVE')
             .map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Search>
       <div className={s.sheet}><table><thead><tr><th>{headings[kind]} · {rows.length}</th><th>Chi tiết</th>
-        <th>Phiên bản</th><th>Trạng thái</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} data-picked={r.id===selection?.row?.id}>
+        <th>Phiên bản</th><th>Trạng thái</th>{rights.draft&&<th>Thao tác</th>}</tr></thead><tbody>{rows.map(r=><tr key={r.id} data-picked={r.id===selection?.row?.id}>
           <td><button onClick={()=>pick({mode:'detail',row:r,source:data})} aria-label={r.code+' · '+nameOf(r)+' · v'+r.version}>
             <span><strong>{nameOf(r)}</strong><small>{r.code}</small></span></button></td>
           <td>{describe(r)}</td><td>v{r.version}</td><td><span className={s.badge} data-state={r.status}>
             <Icon name={r.status==='ACTIVE'?'ready':r.status==='DRAFT'?'time':'history'}/>{states[r.status]}</span></td>
+          {rights.draft&&<td><div className={s.rowActions}>
+            <button onClick={()=>pick({mode:'detail',row:r,source:data})}>Xem</button>
+            {(r.status==='ACTIVE'||r.status==='DRAFT')&&<>
+              <button onClick={()=>pick({mode:'edit',row:r,source:data})}>Sửa</button>
+              {(kind!=='policies'||r.status==='DRAFT')&&<button className={s.stop} onClick={()=>pick({mode:'retire',row:r,source:data})}>Ngừng dùng</button>}
+            </>}
+          </div></td>}
         </tr>)}</tbody></table>
         {!rows.length && <p className={s.empty}>{data[kind].length?'Không có kết quả phù hợp.':'Chưa có '+types[kind]+'.'}</p>}</div>
-      <p className={s.footnote}>{rights.draft?'Chọn tên để xem ảnh hưởng và lịch sử phiên bản.':'Chỉ hiển thị các phiên bản đang áp dụng.'}</p>
+      <p className={s.footnote}>{rights.draft?'Chọn tên để xem lịch sử. Khi sửa bản đang áp dụng, hệ thống tự tạo phiên bản mới.':'Chỉ hiển thị các phiên bản đang áp dụng.'}</p>
     </main>
     {selection && <CatalogEditor key={selection.mode+selection.row?.id+selection.source.revision} selection={selection} data={data}
       ui={ui} kind={kind} close={()=>pick(undefined)} select={pick}/>}

@@ -1,5 +1,7 @@
 # Tasks — harden-security-rbac-reporting-and-ops
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 Revision 17/12/2026: **20/87 tasks implementation hoàn thành**. [Chỉ được giao phần IAM 020](../../../Docs/process/records.md#oc02-010-oc06-020-20261217). Chưa mở các phần còn lại. Không commit, push hoặc archive.
 
 Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification nêu trong dòng; nếu lớn hơn tách trước khi thực hiện, không cộng thành cam kết tiến độ. Dependency/migration/authority xem design và DB manifest. Mỗi Use Case có unit tests qua fake port, DB-specific dùng PG18 thật. Chỉ đánh Done khi có actual evidence; fixture/AC còn ở kế hoạch là Not Run.
@@ -102,7 +104,7 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 - [ ] 6.30 Kiểm API một đích S3 bằng môi trường thử được phép, checksum, mất phản hồi, thử lại, mốc WAL và phục hồi độc lập. OPS-02 OPS-09
 - [ ] 6.31 Kiểm nền tảng trước cài, tự mở tới đăng nhập, cập nhật thủ công ngoài giờ khi ứng dụng còn dưới khay. OPS-07 OPS-08
 - [ ] 6.32 Kiểm quyền S3 của phòng khám, công cụ chuyển máy, Owner trực tiếp mở khóa, RTO gồm chờ khóa, một máy hoạt động. OPS-05 OPS-09 SEC-06
-- [ ] 6.33 Kiểm Lễ tân xem trước nhưng không xác nhận INT-10, phân biệt Excel chuyển lịch sử và phiếu nhập bù, đối chiếu tổng và Excel không trùng. SEC-02 OPS-01 RPT-02
+- [ ] 6.33 Kiểm Điều phối viên xem trước và xác nhận INT-10 khi đủ căn cứ, phân biệt Excel chuyển lịch sử và phiếu nhập bù, đối chiếu tổng và Excel không trùng. SEC-02 OPS-01 RPT-02
 - [ ] 6.34 Tích hợp FND-12/13 với bản cài, kiểm 30 giây, trường hợp 503 khi phục hồi, chứng thư và một backend. OPS-05 OPS-07
 - [ ] 6.35 Kiểm đúng cụm nhưng sai dataset_id, mất cấu hình, nâng cấp bị ngắt, chuyển máy, backup lỡ lịch và không ghi nhầm. OPS-05 OPS-07 OPS-08 OPS-09
 - [ ] 6.36 Kiểm dấu dừng bất thường qua hai lần mở, phân biệt thoát sạch và restore, chặn Auto trước khi xét tác vụ nền. OPS-05 OPS-07
@@ -115,3 +117,9 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 - [ ] 7.1 Run NFR-03/05/06/07/10..17 profiles theo verification contract, ghi counts/memory/time/revision; không gửi email thật ngoài quyền được cấp. SEC-01 SEC-04 SEC-05 RPT-01 RPT-02 OPS-02 OPS-03 OPS-04
 - [ ] 7.2 Self-review security/PII/Excel/history/recovery/monitoring, update records; auth slice done không đóng whole OC-06. SEC-01 SEC-02 SEC-03 SEC-04 SEC-05 RPT-01 RPT-02 OPS-01 OPS-02 OPS-03 OPS-04
 - [ ] 7.3 Thử sửa trong lúc xuất, hủy, ghi trễ, ngày rỗng, đổi người, khởi động lại, phục hồi và đối chiếu tài khoản trước khi cấp lại quyền. SEC-02 SEC-07 RPT-03 RPT-04 OPS-05 OPS-10
+
+## Bổ sung sau review tại quầy
+
+- [x] R3.1 SEC-02 · IAM 020 ba vai trò, thu hồi phiên và chuyển đổi tài khoản cũ an toàn.
+
+[Bằng chứng R3.1 ngày 18/12/2026](../../../Docs/process/evidence/desk-three-roles-2026-12-18.md) · Kiểm thử cục bộ bằng dữ liệu giả. Chưa nghiệm thu tại phòng khám.

@@ -1,5 +1,7 @@
 # OC-03 · Quầy tiếp nhận, khám và chỉ định
 
+**Cập nhật ngày 18/12/2026.** Áp dụng [ba vai trò tại quầy](../../process/records.md#desk-roles-20261218) cho mọi ảnh và prompt đã nhận. Tên vai trò cũ trong ảnh chỉ phản ánh thời điểm thiết kế. Điều phối viên tiếp nhận và điều phối trong một phiên. Owner/Admin có thêm quyền quản lý. Áp dụng hộp thoại xác nhận chung và đóng lớp trên cùng theo [UI-09/10](../../architecture/07-desktop-ui-review.md).
+
 Ngày 17/12/2026 · [Dự án Stitch](https://stitch.google.com/projects/5813312897090601705) · [Yêu cầu thiết kế](07-intake-prompts.txt) · [Đặc tả INT-01 đến INT-16](../../../openspec/changes/implement-course-intake-and-initial-exam/specs/course-intake-and-initial-exam/spec.md)
 
 ## Nguồn và phạm vi

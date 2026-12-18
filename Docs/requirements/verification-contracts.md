@@ -71,13 +71,13 @@ L, D, R lấy theo chính sách đã duyệt. Các ví dụ sau dùng bộ khở
 
 FIX-METHOD-01: P1 hoàn tất E lần thứ 21 lúc 01/12 09:00; hoàn tất M lúc 01/12 10:00 -> E bị khóa tới 08/12 10:00 Asia/Ho_Chi_Minh. 08/12 09:59:59 vẫn chặn; đúng 10:00 cho chọn/bắt đầu E và bộ đếm mới. Lịch sử E21 vẫn giữ. Cùng tên đổi version/employee/course không mở sớm. Khác bệnh nhân có count riêng. Một method nhiều participants/phases chỉ tăng 1. Backfill không xóa sự thật vi phạm; gắn review và tính lại eligibility tương lai có audit.
 
-Diagnosis-code CRUD là danh mục clinical tối thiểu, không EMR/HIS. Chỉ mã ACTIVE được Medical Lead approve mới được chọn cho chỉ định mới. Patient diagnosis có source/reason/effective time; visit snapshot bất biến sau thực hiện. 42 completed consecutive visits cùng primary code -> clinical review riêng trước lượt 43, 44 và từng lượt tiếp theo còn đủ ngưỡng, đổi course không reset; interrupted/skipped/cancelled không giả completed, report ghi count basis. Reviewer xác nhận chẩn đoán thật và quyết định chăm sóc; nếu vẫn cùng bệnh ghi decision/reason/source, không buộc đổi mã sai thực tế. Không có thuật toán đảo mã để né kiểm tra bảo hiểm. Ngưỡng 21/7/42 là rule dự án, chưa có nguồn quy định bảo hiểm được xác minh; không tự kết luận claim được chấp nhận.
+Diagnosis-code CRUD là danh mục clinical tối thiểu, không EMR/HIS. Chỉ mã ACTIVE được Owner/Admin approve mới được chọn cho chỉ định mới. Patient diagnosis có source/reason/effective time; visit snapshot bất biến sau thực hiện. 42 completed consecutive visits cùng primary code -> clinical review riêng trước lượt 43, 44 và từng lượt tiếp theo còn đủ ngưỡng, đổi course không reset; interrupted/skipped/cancelled không giả completed, report ghi count basis. Reviewer xác nhận chẩn đoán thật và quyết định chăm sóc; nếu vẫn cùng bệnh ghi decision/reason/source, không buộc đổi mã sai thực tế. Không có thuật toán đảo mã để né kiểm tra bảo hiểm. Ngưỡng 21/7/42 là rule dự án, chưa có nguồn quy định bảo hiểm được xác minh; không tự kết luận claim được chấp nhận.
 
 ### Kiểm tra quyết định [67A–74A](../process/records.md#arch-review-q67-q74-20261216) · Not Run
 
 | Truy vết | Đầu vào và hành động | Kết quả phải quan sát |
 |---|---|---|
-| 67A · DSP-05, SEC-02 | Sau dừng bất thường, gọi tiếp tục bằng Lễ tân, sau đó Leader có quyền và phiên hợp lệ | Lần đầu bị từ chối. Lần sau ghi người xác nhận và chỉ gỡ chặn do sự cố. Không vượt phục hồi hoặc gán theo kết quả cũ. |
+| 67A · DSP-05, SEC-02 | Sau dừng bất thường, gọi tiếp tục khi phiên đã bị thu hồi, sau đó bằng Điều phối viên có phiên hợp lệ | Lần đầu bị từ chối. Lần sau ghi người xác nhận và chỉ gỡ chặn do sự cố. Không vượt phục hồi hoặc gán theo kết quả cũ. |
 | 68A–69A · CAT-03, DSP-01 | Hai lệnh cấp kỳ chồng nhau. Bước giám sát đi qua lúc hết hạn, có hoặc thiếu kỳ nối tiếp | Chống chồng trong DB. Kỳ nối tiếp phải có cùng kỹ năng cần thiết, không được hở. Bận hoặc vượt trần vẫn bị loại. |
 | 70A · CAT-04/07, INT-06 | V1 đang dùng, V2 nháp, hai người cùng công bố. Đọc lại lượt V1 sau đổi tên mã | Tối đa một ACTIVE mỗi mã, không mất V1 khi rollback, lịch sử đúng bản, chuỗi 42 không bị tách. |
 | 71A–72A · INT-11, DSP-02, EXE-04 | Rút thủ thuật sau gợi ý hoặc sau giữ chỗ. Sửa mục độc lập, cặp phối hợp và mục không rõ phụ thuộc | Chặn ghi hoặc bắt đầu phần mất hiệu lực. Duyệt lại đúng phạm vi hoặc toàn bộ khi chưa rõ. Không mất việc đã làm, tự dừng hay tự nhả giường. |
@@ -112,7 +112,7 @@ Diagnosis-code CRUD là danh mục clinical tối thiểu, không EMR/HIS. Chỉ
 | Nguồn | Dữ liệu thử và thao tác | Kết quả quan sát được |
 |---|---|---|
 | 90–92 · EXE-09 | Ghi muộn 09:00 vào 09:05. Dừng máy 09:10, đổi máy 09:14, tiếp tục có duyệt 09:16. A giao B giữa bước | Phân biệt hai giờ, trừ sáu phút ngừng khỏi giờ chạy, kiểm cả lịch B. Một lần đủ điều kiện, hai người thật, hai dòng Excel |
-| 93–94 · EXE-10 | Rời 09:03, dọn 09:05, hai phút tối thiểu. Thử cùng mốc, dọn thay, người nhận bận và giường cũ | Sớm nhất 09:07 nếu dọn muộn. Chỉ Leader chỉ định thay có lý do. Giữ đến xác nhận, không tự cộng buổi ở giường cũ |
+| 93–94 · EXE-10 | Rời 09:03, dọn 09:05, hai phút tối thiểu. Thử cùng mốc, dọn thay, người nhận bận và giường cũ | Sớm nhất 09:07 nếu dọn muộn. Người trực quầy chỉ định thay có lý do. Giữ đến xác nhận, không tự cộng buổi ở giường cũ |
 | 95 · EXE-11, SEC-07, RPT-02 | Thử Owner, Admin, Leader riêng. Đổi A thành B và giờ qua ngày, sửa hai lần từ cùng bản, thiếu chứng cứ, sai quyền | Không cần người duyệt thứ hai. Chỉ bản hợp lệ đầu được ghi, giữ bản gốc, xuất lại đúng hai ngày, ưu tiên đúng B. Không xóa lịch sử hay sửa chỉ định |
 | 96 · EXE-12 | Hai việc quá hạn 09:00, chu kỳ 2 phút rồi đổi cấu hình và thử lại với 3 phút, thu nhỏ, đổi người, đã thấy một việc | Nhắc ngay, đúng chu kỳ mới cho dữ liệu thử mới, chỉ nhắc phần chưa thấy. Không lộ thông tin, nhả việc hay kéo dài phiên |
 | 97–98 · INT-14 | Gói gợi ý 12, P1 duyệt 10. Xét 9/10, 10/10, 11/10. Thử gán tay, Auto, bảo lưu, hai xác nhận dọn, nạp lịch sử 11/10 | Chỉ lượt vượt cần lý do mới. Không giữ giường trước xác nhận. Không tự sửa tổng hoặc đóng liệu trình. Đếm buổi độc lập với thủ thuật |
@@ -126,8 +126,8 @@ Các bộ ngưỡng và thời lượng khác cấu hình khởi tạo chỉ là
 
 | Điều kiện giả lập | Kết quả quan sát được | Yêu cầu |
 |---|---|---|
-| Từ 10/10 gửi xác nhận không lý do, sai vai trò, đúng quyền rồi dùng lại ở lần sau | Chỉ Owner/Admin/Leader có lý do cho đúng lượt được đi tiếp. Không tự bỏ giới hạn thủ thuật hoặc duyệt mã bệnh | INT-14, SEC-02 |
-| Đóng đợt đồng thời tiếp nhận hoặc khi chờ dọn. Sau đó chuyên môn đóng đợt đã xong ở 9/10 hoặc 11/10 | Không đóng khi còn việc, không gắn lượt vào đợt đã đóng. Lệnh lặp chỉ ghi một lần, giữ số thực và lịch sử | INT-16, EXE-01 |
+| Từ 10/10 gửi xác nhận không lý do, phiên bị thu hồi, đúng quyền rồi dùng lại ở lần sau | Chỉ Owner/Admin/Leader có lý do cho đúng lượt được đi tiếp. Không tự bỏ giới hạn thủ thuật hoặc duyệt mã bệnh | INT-14, SEC-02 |
+| Đóng đợt đồng thời tiếp nhận hoặc khi chờ dọn. Sau đó quầy ghi nhận kết thúc theo xác nhận chuyên môn cho đợt đã xong ở 9/10 hoặc 11/10 | Không đóng khi còn việc, không gắn lượt vào đợt đã đóng. Lệnh lặp chỉ ghi một lần, giữ số thực và lịch sử | INT-16, EXE-01 |
 | Đổi ưu tiên trong khi Auto đang tính, thử dừng bất thường rồi thoát sạch khi vẫn chờ xác nhận | Có audit và phiên bản mới, bỏ phương án cũ. Không nhận việc trước xác nhận, người bận vẫn bị loại | CAT-09, DSP-05, DSP-18, FND-13 |
 | Một thủ thuật hai người, 10/10 rồi 11/10, đóng đợt và nhập lại cùng nguồn | Từ 0 sang 1 dòng vượt, lọc được đợt đã đóng. Excel vẫn hai dòng với cột như mục 3, không sinh KPI mới | RPT-02, RPT-03 |
 | Sửa D sang D+1, D rỗng. Thử lỗi ghi, tệp lọc, lưu bản cũ sau sửa mới, khởi động lại, đổi phiên và epoch | Nhắc cả hai ngày. Chỉ lưu đủ bản hiện hành từng ngày mới gỡ đúng ngày. Rollback không tạo nhắc giả | EXE-11, SEC-07, RPT-04, OPS-05 |
@@ -213,7 +213,7 @@ Chạy trên bản cài đã phát hành cho kiểm thử, dữ liệu tổng h�
 | Nhập lịch sử tổng hợp, gồm 3/10 buổi, hai nhân viên cùng lần, nhóm lỗi, mốc 21/7 và 42 | Xem trước không ghi. Chặn sai quyền và dữ liệu thay đổi. Nhập lại giữ 3/10, một lần thủ thuật và hai dòng Excel. Không tự gán, sửa mã bệnh hoặc suy số lần từ tổng buổi. | INT-10, OPS-01, RPT-02 |
 | Cài mới không có dữ liệu cũ. Bỏ qua, hủy hoặc dùng mẫu Excel trắng | Không yêu cầu tệp hoặc cờ hoàn thành nhập. Dùng được quy trình thông thường. Bổ sung sau không ghi đè lượt có sẵn. | INT-10-S6/S8/S9 |
 | [Mẫu Excel v1](templates/ClinicFlow-History-v1.xlsx) gồm cả liệu trình đã kết thúc, mã có số 0 đầu, nhiều dòng cùng người | Chỉ đọc trang Lịch sử từ dòng 7, ngày giờ Việt Nam, bỏ trang ví dụ và dòng trống. Công thức hoặc mẫu sai được báo lỗi. | INT-10-S10 |
-| Lễ tân chuẩn bị 100 người, 95 khớp, 5 lỗi. Leader duyệt 95, sửa và nạp lại 5 | Lễ tân được xem trước, gọi thẳng API ghi bị từ chối. Không ghi dở 5 nhóm lỗi. Có danh sách sửa và nạp lại đủ 100 người, không trùng. Không tự cấp quyền chuyên môn. | INT-10-S7, SEC-02-S4, RPT-02-S4 |
+| Điều phối viên chuẩn bị 100 người, 95 khớp, 5 lỗi. Xác minh và duyệt 95, sửa và nạp lại 5 | Cùng phiên Điều phối viên xem trước và ghi nhóm đã đối chiếu. Gọi thẳng API ghi khi thiếu xác minh không tạo hồ sơ. Không ghi dở 5 nhóm lỗi. Có danh sách sửa và nạp lại đủ 100 người, không trùng. Không tự cấp quyền chuyên môn. | INT-10-S7, SEC-02-S4, RPT-02-S4 |
 
 Kết quả hiện tại **Not Run**. Xem [thiết kế triển khai Windows](../architecture/05-windows-standalone.md).
 

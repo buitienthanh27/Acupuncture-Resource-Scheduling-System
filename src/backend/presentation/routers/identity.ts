@@ -25,7 +25,7 @@ const loginName = z.string().trim().min(1).max(64)
 const name = z.string().trim().min(1).max(120)
 const password = z.string().min(1).max(256)
 const profile = z.strictObject({ username: loginName, displayName: name, employeeId: z.uuid().nullable(),
-  roles: z.array(z.enum(roles)).min(1).max(6).refine(items => new Set(items).size === items.length) })
+  roles: z.array(z.enum(roles)).min(1).max(roles.length).refine(items => new Set(items).size === items.length) })
 const id = z.uuid()
 const version = z.int32().positive()
 const login = z.strictObject({ username: loginName, password })

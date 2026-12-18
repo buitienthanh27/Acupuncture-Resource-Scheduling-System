@@ -91,3 +91,9 @@
   .panel[open]{animation:appear .16s ease-out}
   @keyframes appear {from{opacity:0;translate:12px 0}}
 }
+
+.lookup {display:grid;gap:10px;padding:14px;background:#edf6f2;border:1px solid #ccdfd9;border-radius:13px}
+.lookup>div {display:grid;gap:6px;overflow:auto;max-height:225px}
+.lookup>div button {text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;white-space:normal;padding:10px}
+.lookup>div button span {overflow-wrap:anywhere}
+.lookup>div button small {display:block;font-weight:400;margin-top:4px}

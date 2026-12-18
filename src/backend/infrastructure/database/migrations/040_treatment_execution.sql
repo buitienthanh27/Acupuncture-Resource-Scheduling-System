@@ -162,3 +162,121 @@ BEGIN
   END IF;
   EXECUTE format('GRANT SELECT,INSERT,UPDATE ON treatment_sessions,treatment_session_steps TO %I',runtime_name);
 END $permissions$;
+
+-- OC04-GUARDS-20261218: apply only this suffix once to a pre-existing 040 dataset.
+-- Do not recreate 031/040 tables. Deployment applies the block in a single transaction.
+ALTER TABLE resource_reservations
+  ADD CONSTRAINT chk_unused_verification_time CHECK (unused_verified_at IS NULL OR
+    (status='RELEASED' AND unused_verified_at>=lower(occupied_range))),
+  ADD CONSTRAINT chk_bed_confirmation_release CHECK (cleanup_confirmed_at IS NULL OR status='RELEASED'),
+  ADD CONSTRAINT chk_cleanup_worker_start CHECK (cleanup_employee_id IS NULL OR cleanup_started_at IS NOT NULL),
+  ADD COLUMN cleanup_pauses TSTZMULTIRANGE NOT NULL DEFAULT '{}',
+  ADD CONSTRAINT chk_cleanup_pauses CHECK (isempty(cleanup_pauses) OR
+    (cleanup_started_at IS NOT NULL AND NOT lower_inf(cleanup_pauses) AND lower(cleanup_pauses)>=cleanup_started_at
+      AND (cleanup_confirmed_at IS NULL OR (NOT upper_inf(cleanup_pauses) AND upper(cleanup_pauses)<=cleanup_confirmed_at))));
+
+CREATE FUNCTION protect_execution_hold() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE lost interval;
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.session_id IS NOT NULL THEN
+    IF OLD.portable_move_id IS DISTINCT FROM NEW.portable_move_id
+       OR (OLD.reservation_phase='ACTUAL' AND (
+         (OLD.session_id,OLD.session_step_id,OLD.reservation_phase,OLD.resource_kind,OLD.resource_id,lower(OLD.occupied_range))
+         IS DISTINCT FROM (NEW.session_id,NEW.session_step_id,NEW.reservation_phase,NEW.resource_kind,NEW.resource_id,lower(NEW.occupied_range))
+         OR (OLD.status='RELEASED' AND OLD IS DISTINCT FROM NEW)
+         OR (OLD.bed_contact_at IS NOT NULL AND OLD.bed_contact_at IS DISTINCT FROM NEW.bed_contact_at)
+         OR (OLD.bed_vacated_at IS NOT NULL AND OLD.bed_vacated_at IS DISTINCT FROM NEW.bed_vacated_at)
+         OR (OLD.cleanup_started_at IS NOT NULL AND (OLD.cleanup_started_at,OLD.cleanup_min_minutes)
+             IS DISTINCT FROM (NEW.cleanup_started_at,NEW.cleanup_min_minutes))
+         OR EXISTS (SELECT FROM unnest(OLD.cleanup_pauses) r WHERE
+           (NOT upper_inf(r) AND NOT r <@ NEW.cleanup_pauses) OR
+           (upper_inf(r) AND NOT EXISTS (SELECT FROM unnest(NEW.cleanup_pauses) n WHERE lower(n)=lower(r)))))) THEN
+      RAISE EXCEPTION 'immutable execution evidence' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  IF NEW.cleanup_confirmed_at IS NOT NULL THEN
+    SELECT COALESCE(sum(upper(r)-lower(r)),interval '0') INTO lost FROM unnest(NEW.cleanup_pauses) r;
+    IF NEW.cleanup_confirmed_at-NEW.cleanup_started_at-lost < make_interval(mins=>NEW.cleanup_min_minutes) THEN
+      RAISE EXCEPTION 'incomplete cleanup' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER protect_execution_hold BEFORE INSERT OR UPDATE ON resource_reservations
+  FOR EACH ROW EXECUTE FUNCTION protect_execution_hold();
+
+-- Both entries are written in one transaction. Never accept half a move, a different
+-- interval, or a cross-session mover. PLANNED and ACTUAL can share the move id.
+CREATE UNIQUE INDEX ux_move_parts ON resource_reservations(portable_move_id,reservation_phase,resource_kind)
+  WHERE portable_move_id IS NOT NULL;
+CREATE FUNCTION require_move_pair() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.portable_move_id IS NOT NULL AND
+    (OLD.session_id,OLD.resource_kind,OLD.reservation_phase) IS DISTINCT FROM
+    (NEW.session_id,NEW.resource_kind,NEW.reservation_phase) THEN
+    RAISE EXCEPTION 'move identity changed' USING ERRCODE='23514';
+  END IF;
+  IF NOT EXISTS (SELECT FROM resource_reservations m JOIN resource_reservations e
+      ON e.portable_move_id=m.portable_move_id AND e.reservation_phase=m.reservation_phase
+        AND e.session_id=m.session_id AND e.status=m.status AND e.occupied_range=m.occupied_range
+      WHERE m.portable_move_id=NEW.portable_move_id AND m.reservation_phase=NEW.reservation_phase
+        AND m.resource_kind='MACHINE' AND e.resource_kind='STAFF_DIRECT') THEN
+    RAISE EXCEPTION 'incomplete portable move' USING ERRCODE='23514';
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER check_move_pair AFTER INSERT OR UPDATE ON resource_reservations
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.portable_move_id IS NOT NULL)
+  EXECUTE FUNCTION require_move_pair();
+
+-- Keep actual history append-only. Closing a live segment is the sole edit allowed.
+CREATE FUNCTION check_step_segments() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE part jsonb; prev jsonb; idx integer:=0; ids uuid[]:='{}'; segment_id uuid;
+  lane text; starts bigint; ends bigint; horizons jsonb:='{}';
+BEGIN
+  IF TG_OP='UPDATE' AND jsonb_array_length(NEW.effective_segments)<jsonb_array_length(OLD.effective_segments) THEN
+    RAISE EXCEPTION 'lost segment' USING ERRCODE='23514';
+  END IF;
+  FOR part IN SELECT * FROM jsonb_array_elements(NEW.effective_segments) LOOP
+    IF NEW.step_kind='HISTORICAL' OR NEW.status IN ('PLANNED','SKIPPED') OR NEW.actual_started_at IS NULL
+       OR (part->>'kind'='DIRECT' AND NEW.step_kind='MACHINE_RUN')
+       OR jsonb_typeof(part)<>'object'
+       OR NOT (part ?& ARRAY['id','kind','actorId','source','start','end'])
+       OR COALESCE(part->>'source','')='' OR part->>'kind' IS NULL
+       OR part->>'kind' NOT IN ('DIRECT','MONITOR','MACHINE_RUN','PAUSE','MONITOR_GAP','CLEANUP')
+       OR jsonb_typeof(part->'start')<>'number' OR jsonb_typeof(part->'end') NOT IN ('number','null')
+       OR (part->>'actorId')::uuid IS NULL OR (part->>'kind' IN ('DIRECT','MONITOR','CLEANUP')
+         AND (part->>'employeeId')::uuid IS NULL)
+       OR (part->>'kind' IN ('MACHINE_RUN','MONITOR','PAUSE','MONITOR_GAP') AND
+         (NEW.step_kind<>'MACHINE_RUN' OR (part->>'machineId')::uuid IS NULL)) THEN
+      RAISE EXCEPTION 'invalid segment' USING ERRCODE='23514';
+    END IF;
+    segment_id:=(part->>'id')::uuid;
+    starts:=(part->>'start')::bigint;
+    ends:=(part->>'end')::bigint;
+    lane:=CASE WHEN part->>'kind' IN ('MONITOR','MONITOR_GAP') THEN 'monitor'
+               WHEN part->>'kind' IN ('MACHINE_RUN','PAUSE') THEN 'machine' ELSE 'direct' END;
+    IF segment_id IS NULL OR segment_id=ANY(ids) OR starts<0 OR ends<=starts
+       OR starts<floor(extract(epoch FROM NEW.actual_started_at)*1000)
+       OR (NEW.actual_ended_at IS NOT NULL AND part->>'kind'<>'CLEANUP' AND
+          (ends IS NULL OR ends>floor(extract(epoch FROM NEW.actual_ended_at)*1000))) OR
+       (horizons ? lane AND (horizons->>lane IS NULL OR starts<(horizons->>lane)::bigint)) THEN
+      RAISE EXCEPTION 'overlapping or duplicate segment' USING ERRCODE='23514';
+    END IF;
+    IF TG_OP='UPDATE' THEN
+      prev:=OLD.effective_segments->idx;
+      IF prev IS NOT NULL AND ((prev-'end') IS DISTINCT FROM (part-'end')
+          OR (prev->>'end' IS NOT NULL AND prev IS DISTINCT FROM part)) THEN
+        RAISE EXCEPTION 'cannot rewrite effective history' USING ERRCODE='23514';
+      END IF;
+    END IF;
+    ids:=array_append(ids,segment_id);
+    horizons:=horizons || jsonb_build_object(lane,ends);
+    idx:=idx+1;
+  END LOOP;
+  RETURN NEW;
+EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN
+  RAISE EXCEPTION 'invalid segment field' USING ERRCODE='23514';
+END $$;
+CREATE TRIGGER enforce_step_segments BEFORE INSERT OR UPDATE OF effective_segments,step_kind,status,actual_started_at,actual_ended_at ON treatment_session_steps
+  FOR EACH ROW EXECUTE FUNCTION check_step_segments();

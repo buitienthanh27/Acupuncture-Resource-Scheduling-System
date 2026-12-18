@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { allowed, validate, roles, absoluteMs, idleMs, type Permission,
+import { allowed, validate, grants, roles, absoluteMs, idleMs, type Permission,
   type Role, type Principal } from '../../src/backend/domain/identity/permissions.js'
 import { auditSnapshot } from '../../src/backend/domain/identity/audit.js'
 import { Login, Logout, ManageUser, IssueTemporaryPassword, ResetTemporaryPassword, ChangeOwnPassword,
@@ -50,23 +50,17 @@ it('SEC-01 enforces idle, absolute, suspension, logout and exact temporary bound
   }
 })
 
-it('SEC-02 scopes independent clinical, intake, history, dispatch and queue actions across all six roles', () => {
-  const matrix: [Permission[], Role[]][] = [
-    [['dispatch:mode','course:ack-overrun','execution:correct','execution:ack-overdue','dispatch:preferences',
-      'history:confirm'],['OWNER','ADMIN','TEAM_LEAD']],
-    [['clinical:approve','qualifications:approve','employees:approve-monitor-limit',
-      'incident:approve-transfer','scenario-b:approve'],['MEDICAL_LEAD']],
-    [['queue:wait','queue:presence','dispatch:approve-bypass'],['TEAM_LEAD']],
-    [['order:verify','course:confirm-total','diagnosis:review','history:verify','course:close',
-      'diagnosis:confirm'],['EXAMINER','MEDICAL_LEAD']],
-    [['users:manage','operating-calendar:manage','resources:manage'],['OWNER','ADMIN']],
-    [['history:preview','intake:write'],['OWNER','ADMIN','TEAM_LEAD','FRONT_DESK']],
-  ]
-  for (const [actions,expected] of matrix) for (const action of actions) {
-    expect(roles.filter(role => allowed([role],action)).sort()).toEqual([...expected].sort())
+it('SEC-02 covers all 55 actions for three operators and denies obsolete roles', () => {
+  expect(roles).toEqual(['OWNER','ADMIN','TEAM_LEAD'])
+  const management: Permission[] = ["operating-calendar:manage","employees:approve-monitor-limit","dispatch:preferences","resources:manage","users:manage","clinical:draft","clinical:approve","qualifications:approve","scenario-b:approve","audit:read","ops:backup-configure"]
+  const actions = Object.keys(grants) as Permission[]
+  expect(actions).toHaveLength(55)
+  for (const action of actions) {
+    expect(allowed(['OWNER'],action)).toBe(true)
+    expect(allowed(['ADMIN'],action)).toBe(true)
+    expect(allowed(['TEAM_LEAD'],action)).toBe(!management.includes(action))
+    expect(allowed(['MEDICAL_LEAD' as Role],action)).toBe(false)
   }
-  expect(allowed(['TEAM_LEAD','MEDICAL_LEAD'],'qualifications:approve')).toBe(true)
-  expect(allowed(['ADMIN','OWNER'],'clinical:approve')).toBe(false)
 })
 
 it('SEC-03 excludes credential and clinical notes recursively and snapshots rather than retaining mutable references', () => {
@@ -78,13 +72,14 @@ it('SEC-03 excludes credential and clinical notes recursively and snapshots rath
 })
 
 it('SEC-02/03 records denial outside failed work with server request identity', async () => {
-  const { deps,store } = fixture()
+  const { deps,store,principal } = fixture()
+  principal.roles=['TEAM_LEAD']
   const guard = new TransactionSecurity(deps,()=>'hash')
   await expect(deps.uow.run(ctx => guard.require(ctx,'actor','clinical:approve'))).rejects.toThrow('FORBIDDEN')
   expect(store.audit).not.toHaveBeenCalled()
   await guard.denied('hash','request')
   expect(store.audit).toHaveBeenCalledWith(expect.objectContaining({ requestId:'request',event:'UNAUTHORIZED_ATTEMPT' }),
-    ['ADMIN'])
+    ['TEAM_LEAD'])
 })
 
 it('SEC-05 only changes own password with proof, revokes after reset, never caches credentials and protects Owner', async () => {

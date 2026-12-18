@@ -29,12 +29,15 @@ it('031 → 040 preserves exam history, excludes simultaneous holds and isolates
               (uuidv4(),$1,'STAFF_DIRECT',$3,'PLANNED',tstzrange(now(),now()+interval '5 min','[)'))`,[exam,desk,staff])
     })
     const holds=async()=> (await pool.query('SELECT id,initial_exam_id,resource_kind,resource_id,reservation_phase,occupied_range::text FROM resource_reservations ORDER BY id')).rows
+    const migration=await readMigration('040_treatment_execution')
+    const edge=migration.indexOf('-- OC04-GUARDS-20261218:')
+    expect(edge).toBeGreaterThan(0)
     const original=await holds()
     expect(original).toHaveLength(3)
     await db.tx.run(async tx=>{
       const c=db.tx.resolve(tx)
       await c.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[role])
-      await c.query(await readMigration('040_treatment_execution'))
+      await c.query(migration.slice(0,edge))
     })
     expect(await holds()).toEqual(original)
     expect((await pool.query('SELECT * FROM information_schema.tables WHERE table_schema=current_schema()')).rowCount).toBe(26)
@@ -53,12 +56,28 @@ it('031 → 040 preserves exam history, excludes simultaneous holds and isolates
     await expect(pool.query('UPDATE resource_reservations SET session_id=$1 WHERE initial_exam_id=$2',[session,exam]))
       .rejects.toMatchObject({code:'23514'})
     const bed=id()
-    const attempts=await Promise.allSettled(Array.from({length:50},()=>hold(session,'BED',bed)))
-    expect(attempts.filter(t=>t.status==='fulfilled')).toHaveLength(1)
-    expect(attempts.filter(t=>t.status==='rejected' && t.reason.code==='23P01')).toHaveLength(49)
+    // Stage the winning INSERT, then contend on its uncommitted GiST entry.
+    // Simultaneous uncoordinated speculative inserts can deadlock each other.
+    const winner=await pool.connect()
+    try {
+      await winner.query('BEGIN')
+      await winner.query(`INSERT INTO resource_reservations(id,session_id,resource_kind,resource_id,reservation_phase,occupied_range)
+        VALUES(uuidv4(),$1,'BED',$2,'ACTUAL',tstzrange(now(),NULL,'[)'))`,[session,bed])
+      const attempts=Promise.allSettled(Array.from({length:49},()=>hold(session,'BED',bed)))
+      await expect.poll(async()=> (await winner.query(`SELECT EXISTS (SELECT FROM pg_locks
+        WHERE pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`)).rows[0].waiting,{timeout:3000}).toBe(true)
+      await winner.query('COMMIT')
+      expect((await attempts).map(t=>t.status==='rejected'?t.reason.code:'unexpected success')).toEqual(Array(49).fill('23P01'))
+      expect((await pool.query("SELECT FROM resource_reservations WHERE resource_id=$1",[bed])).rowCount).toBe(1)
+    } finally {winner.release(true)}
     await expect(pool.query("UPDATE resource_reservations SET status='RELEASED' WHERE resource_id=$1",[bed]))
       .rejects.toMatchObject({code:'23514'})
     await pool.query("UPDATE resource_reservations SET status='RELEASED',unused_verified_by=$1,unused_verified_at=now() WHERE resource_id=$2",[actor,bed])
+    const existing=await holds()
+    await db.tx.run(async tx=>{await db.tx.resolve(tx).query(migration.slice(edge))})
+    expect(await holds()).toEqual(existing)
+    await expect(pool.query("UPDATE resource_reservations SET bed_contact_at=now() WHERE resource_id=$1",[bed]))
+      .rejects.toMatchObject({code:'23514'})
     const [a,b]=(await pool.query('SELECT id,procedure_id FROM procedure_versions ORDER BY id')).rows
     const step=(sid:string,kind:string,version:string)=>pool.query(`INSERT INTO treatment_session_steps
       (id,session_id,procedure_id,procedure_version_id,procedure_execution_id,order_item_id,method_snapshot,sequence_no,

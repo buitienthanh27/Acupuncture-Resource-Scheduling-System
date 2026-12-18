@@ -1,0 +1,50 @@
+import {readFile} from 'node:fs/promises'
+import {randomUUID} from 'node:crypto'
+import {Pool} from 'pg'
+import {settings} from '../../dist/backend/config/settings.js'
+import {initializeCatalog} from '../../dist/backend/infrastructure/database/initialize-catalog.js'
+
+const migration=name=>readFile('src/backend/infrastructure/database/migrations/'+name+'.sql','utf8')
+
+// Development fixtures only. Never attach to the default schema or a real clinic installation.
+export async function sandbox(){
+  const config=settings(process.env),db=config.db
+  if(config.mode==='production'||db?.host!=='127.0.0.1'||db.database!=='clinicflow_test'||
+    db.user!=='clinicflow_dev'||process.env.CLINICFLOW_TEST_DB!==db.database||!process.env.CLINICFLOW_DB_PORT)
+    throw new Error('Requires isolated local clinicflow_test')
+  const schema='cf_demo_'+randomUUID().replaceAll('-',''),role='runtime_'+schema
+  const datasetId=randomUUID(),epoch=randomUUID()
+  const pool=new Pool({...db,options:'-c search_path='+schema+',public',connectionTimeoutMillis:3000})
+  const client=await pool.connect()
+  try{
+    const info=(await client.query(`SELECT current_database() AS db,current_setting('server_version_num')::int AS version,
+      (SELECT count(*) FROM pg_extension WHERE extname IN ('btree_gist','pg_trgm'))::int AS extensions`)).rows[0]
+    if(info.db!==db.database||info.version<180000||info.version>=190000||info.extensions!==2)
+      throw new Error('Requires PostgreSQL 18 with 001 extensions')
+    await client.query('BEGIN')
+    await client.query('CREATE SCHEMA '+schema)
+    await client.query('CREATE ROLE '+role+' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE')
+    await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[role])
+    await initializeCatalog(client,await migration('010_resources_catalog'),datasetId,epoch)
+    await client.query(await readFile('tests/integration/fixtures/oc02-demo.sql','utf8'))
+    for(const name of ['020_identity_audit','030_intake_diagnoses','031_exam_reservations','040_treatment_execution'])
+      await client.query(await migration(name))
+    await client.query('COMMIT')
+  }catch(e){
+    await client.query('ROLLBACK')
+    client.release(true)
+    await pool.end()
+    throw e
+  }
+  client.release()
+  const restricted={...config,db:{...db,options:'-c search_path='+schema+',public -c role='+role}}
+  async function close(){
+    try{
+      // Names generated here only. Verify ownership of this exact disposable dataset.
+      const row=(await pool.query('SELECT dataset_id FROM '+schema+'.clinic_operational_state WHERE id=1')).rows[0]
+      if(row?.dataset_id!==datasetId||!/^cf_demo_[0-9a-f]{32}$/.test(schema))throw new Error('Demo binding mismatch')
+      await pool.query('BEGIN; DROP SCHEMA '+schema+' CASCADE; DROP ROLE '+role+'; COMMIT')
+    }finally{await pool.end()}
+  }
+  return {pool,datasetId,epoch,restricted,close}
+}

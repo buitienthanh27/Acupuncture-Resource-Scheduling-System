@@ -20,7 +20,7 @@ export interface MachineInfo {
 }
 export interface DutyLoad {
   actual: number; monitors: number; plannedIds: string[]
-  busy: { start: number; end: number | null; kind: string }[]
+  busy: { start: number; end: number | null; kind: string; plannedExamId?: string|null }[]
 }
 export interface ResourceSnapshot {
   employees: EmployeeInfo[]; beds: BedInfo[]; machines: MachineInfo[]
@@ -92,4 +92,21 @@ export interface HistoryCatalog {
 export interface TreatmentCatalogPort<Tx>{
   treatmentOptions(tx:Tx):Promise<TreatmentCatalog>
   historyOptions(tx:Tx):Promise<HistoryCatalog>
+}
+
+export interface DispatchCatalog<Tx> {
+  scheduling(tx: Tx): Promise<{
+    mode: 'AUTO_ASSIGN' | 'RECOMMEND_ONLY'
+    override: 'FIXED' | 'FLEXIBLE' | null
+    qualifications: { employeeId: string; procedureId: string; start: number; end: number | null
+      skills: ('DIRECT' | 'SETUP_DIRECT' | 'MACHINE_RUN' | 'CLOSEOUT')[] }[]
+    versions: { versionId: string; procedureId: string; device: string | null
+      steps: { stepKind: 'DIRECT' | 'SETUP_DIRECT' | 'MACHINE_RUN' | 'CLOSEOUT'
+        durationMinutes: number; allowCloseoutHandoff: boolean }[] }[]
+  }>
+}
+
+export interface DispatchControls<Tx> {
+  setMode(tx: Tx, mode: 'RECOMMEND_ONLY' | 'AUTO_ASSIGN'): Promise<void>
+  resume(tx: Tx): Promise<void>
 }

@@ -28,16 +28,14 @@ ClinicFlow quản lý hành trình bệnh nhân đã có mặt tại phòng khá
 
 ## 1. Ai dùng hệ thống và được làm gì
 
-Một người có thể kiêm nhiều vai trò. Tài khoản đăng nhập, hồ sơ nhân viên, năng lực chuyên môn và trạng thái Đi làm/Nghỉ là các thông tin riêng.
+Chỉ ba vai trò đầu trong bảng đăng nhập. Tài khoản đăng nhập, hồ sơ nhân viên, năng lực chuyên môn và trạng thái Đi làm/Nghỉ là các thông tin riêng.
 
 | Vai trò | Công việc chính trong nghiệp vụ | Điều kiện cần giữ khi thiết kế |
 | --- | --- | --- |
-| Chủ phòng khám — OWNER | Xem vận hành/báo cáo, điều phối, quản lý tài khoản và nguồn lực, tự đặt mật khẩu đầu tiên, giữ riêng mã khôi phục một lần và khóa bản sao | Phê duyệt chuyên môn cần kiêm vai trò MEDICAL_LEAD |
-| Quản trị — ADMIN | Quản lý tài khoản, giường/máy/nhân sự; vận hành và xem báo cáo | Không đặt lại mật khẩu Owner. Quyền quản trị không tự tạo quyền khám hay phê duyệt chuyên môn |
-| Điều phối — TEAM_LEAD | Đi làm/Nghỉ, gợi ý/tự động gán, tiến độ mọi trạm, vệ sinh, xác nhận tạm vắng/trở lại, rà soát vượt lượt, bàn giao và chuyển giường sau phê duyệt | Điều phối thủ công vẫn phải đáp ứng kỹ năng, lịch trống và tải giám sát |
-| Lễ tân — FRONT_DESK | Tìm/tạo bệnh nhân, tiếp nhận, mở/ngưng nhận khách, hủy lượt còn chờ, nhập bù theo quyền, chuẩn bị và xem lỗi Excel lịch sử | Được đọc danh mục đang dùng để tiếp nhận; quyền này không gồm sửa/phê duyệt chuyên môn hoặc xuất Excel có tên |
-| Người khám — EXAMINER | Khám ban đầu, xác nhận chỉ định và mã bệnh theo bệnh nhân, xác nhận kết thúc liệu trình | Nhân viên thực hiện phải có năng lực khám, đang đủ điều kiện và trống lịch |
-| Phụ trách chuyên môn — MEDICAL_LEAD | Khám, xác nhận chuyên môn và kết thúc liệu trình, duyệt thủ thuật, mã bệnh, kỹ năng và chính sách; duyệt trần giám sát riêng, xác nhận Scenario B và chuyển giường do sự cố | Lưu người xác nhận, thời điểm, lý do/nguồn khi nghiệp vụ yêu cầu |
+| Chủ phòng khám — OWNER | Toàn bộ thao tác tại quầy, quản lý nguồn lực, cấu hình, danh mục, tài khoản, báo cáo và nhật ký | Tự đặt mật khẩu ban đầu, giữ riêng mã khôi phục Owner và khóa bản sao |
+| Quản trị viên — ADMIN | Cùng quyền nghiệp vụ và cấu hình với Chủ phòng khám | Không cấp lại mật khẩu Owner hoặc nắm khóa khôi phục của Owner |
+| Điều phối viên — TEAM_LEAD | Tiếp nhận, ghi nhận khám, xác nhận chỉ định theo chứng từ, nhập lịch sử, xử lý liệu trình, điều phối, dự báo, mô phỏng, báo cáo | Đổi được Gợi ý/Tự động, Đi làm/Nghỉ và xử lý ngoại lệ có lý do. Chỉ xem danh mục. Không sửa chính sách, năng lực, cấu hình, tài khoản hoặc xem nhật ký quản trị |
+| Người khám và người phụ trách chuyên môn | Cung cấp kết quả, chỉ định và quyết định chuyên môn thực tế | Người trực ghi đúng người thực hiện, người xác nhận và căn cứ. Không tạo thêm vai trò đăng nhập |
 | Kỹ thuật viên (nhân viên thực hiện) | Làm công việc được phân, thông báo tiến độ để người có quyền xác nhận tại quầy | Không có tài khoản KTV riêng trong bản Windows. Vẫn ghi đúng người thực hiện trong dữ liệu và Excel |
 | Người phụ trách kỹ thuật máy tính | Giao bản cập nhật thủ công ngoài giờ, hỗ trợ phục hồi máy khác bằng công cụ riêng | Không phải vai trò điều trị. Owner trực tiếp mở khóa, phòng khám sở hữu và trả phí kho S3 |
 
@@ -145,8 +143,8 @@ Ngưỡng rà soát (khởi tạo 42) dùng số lượt đã hoàn tất liên 
 | Bước | Người thao tác | Đầu vào | Kết quả cần lưu hoặc hiển thị |
 | --- | --- | --- | --- |
 | Chuẩn bị vận hành | Owner/Admin; người chuyên môn duyệt phần thuộc quyền | Danh mục, giường/máy, nhân sự/kỹ năng, cấu hình đang dùng | Danh sách nguồn lực/danh mục có hiệu lực; trạng thái thực tế và người cập nhật |
-| Tiếp nhận | Lễ tân hoặc người có quyền tiếp nhận | Bệnh nhân đã có mặt, hồ sơ tìm được/tạo mới, liệu trình | Lượt đến, giờ đến, tiến độ liệu trình và hàng đợi phù hợp; dữ liệu CSV được xem lỗi/trùng trước khi ghi |
-| Khám/xác nhận | Người khám hoặc Medical Lead có năng lực phù hợp | Lượt cần khám hoặc y lệnh ngoài, mã bệnh, gói/thủ thuật | Người/giờ xác nhận, chỉ định hợp lệ, tổng số buổi, lịch sử mã bệnh |
+| Tiếp nhận | Điều phối viên hoặc người có quyền tiếp nhận | Bệnh nhân đã có mặt, hồ sơ tìm được/tạo mới, liệu trình | Lượt đến, giờ đến, tiến độ liệu trình và hàng đợi phù hợp; dữ liệu CSV được xem lỗi/trùng trước khi ghi |
+| Khám/xác nhận | Người khám hoặc Owner/Admin có năng lực phù hợp | Lượt cần khám hoặc y lệnh ngoài, mã bệnh, gói/thủ thuật | Người/giờ xác nhận, chỉ định hợp lệ, tổng số buổi, lịch sử mã bệnh |
 | Kiểm tra điều kiện | Hệ thống; người chuyên môn xử lý phần cần rà soát | Lịch sử phương pháp, mã bệnh và chỉ định hiện tại | Thủ thuật được chọn/tạm khóa, số đã thực hiện, lý do và mốc được quay lại nếu có |
 | Đề xuất/gán | Tự động hoặc Owner/Admin/Leader theo chế độ | Hàng đợi, giường/máy sẵn sàng, nhân viên và lịch việc | Phương án hợp lệ, thời gian, phân công công đoạn/giám sát, lý do chọn và nguồn tự động/gợi ý/thủ công |
 | Thực hiện | Leader/Admin/Owner xác nhận theo quyền tại quầy | Buổi đã gán, thủ thuật/công đoạn hiện tại | Người thực sự phục vụ, người bấm hộ nếu có, giờ bắt đầu/kết thúc, tiến độ và cảnh báo |
@@ -166,7 +164,7 @@ Nhập trên trang **Lịch sử** từ dòng 7. Trang **Hướng dẫn** có v�
 |---|---|---|
 | 1. Tải và điền mẫu | Mã nguồn bệnh nhân, liệu trình, tổng buổi, mã buổi và kết quả, mã lần thực hiện, thủ thuật, nhân viên, giờ thực, mã bệnh và nguồn xác nhận | Giữ mã nguồn ổn định. Hai nhân viên cùng làm dùng chung mã lần thực hiện, mỗi người một dòng. |
 | 2. Xem trước | Hồ sơ mới, hồ sơ khớp, dòng trùng, thiếu mã hoặc sai thời gian, danh mục chưa khớp. Hiển thị số dòng và nguyên nhân | Không ghi khi xem trước. Không tự gộp người trùng tên, tạo nhân viên hay suy diễn mã bệnh. |
-| 3. Đối chiếu | So số buổi, số lần từng thủ thuật, lần đổi gần nhất, chuỗi mã bệnh và chênh lệch với dữ liệu hiện tại. Buổi nhiều người phải đối chiếu người chính | Lễ tân được chuẩn bị và xem lỗi. Chỉ Owner, Admin hoặc Leader xác nhận ghi nhóm đã khớp. Khác biệt chuyên môn cần người có quyền xác nhận. Giữ riêng nhóm chưa rõ để sửa. |
+| 3. Đối chiếu | So số buổi, số lần từng thủ thuật, lần đổi gần nhất, chuỗi mã bệnh và chênh lệch với dữ liệu hiện tại. Buổi nhiều người phải đối chiếu người chính | Cả ba vai trò được chuẩn bị, xem lỗi và xác nhận ghi nhóm đã khớp. Khác biệt chuyên môn cần người có quyền xác nhận. Giữ riêng nhóm chưa rõ để sửa. |
 | 4. Ghi và kiểm lại | Số người đã nhập, bỏ qua do trùng, cần xử lý. Tra lại lịch sử theo nguồn | Ghi trọn từng bệnh nhân, không tạo lịch bận. Người đã biết còn thiếu lịch sử cần đối chiếu trước khi xếp. Nhập lại cùng sự kiện không tăng số lần. |
 
 **Tệp có 100 bệnh nhân**. Nếu 95 người đã khớp và 5 người có lỗi, xác nhận 95 người trước. Lưu danh sách lỗi theo người, dòng, trường và lý do. Sửa và nạp lại 5 người sau. Xem trước, hủy hoặc bỏ qua không tự tạo dấu thiếu lịch sử, không xóa hồ sơ và không khóa cả quầy. Khi đã biết có mâu thuẫn cần đối chiếu, chỉ xử lý người liên quan. Nếu mất dữ liệu đã lưu do sự cố, áp dụng quy trình phục hồi.
@@ -202,7 +200,7 @@ Nguồn: CAT-01..05/07, DSP-01, DEC-PRODUCT-022..024.
 
 Các thời lượng trên là cấu hình ban đầu có phiên bản. Điện châm rồi Cứu liên tục từ 08:00 cần 27 + 1 + 15 + 2 = **45 phút**. Người vừa làm dọn trong khoảng đệm. Nếu đến 08:47 mới dọn xong và xác nhận thì chưa thể nhận người tiếp theo lúc 08:45.
 
-Giữ **FIXED** theo thứ tự chỉ định. Chỉ dùng **FLEXIBLE** nếu y lệnh cho phép rõ ràng trong phạm vi gói và chính sách. Scenario A tuần tự là mặc định. Cho đảo thứ tự không cho phép làm đồng thời. Scenario B cho làm Cứu trong pha máy Điện châm cần Medical Lead duyệt cả chính sách và ca. Khi chưa có cách bố trí đệm được duyệt cho trường hợp chồng pha, chỉ xét lịch tuần tự.
+Giữ **FIXED** theo thứ tự chỉ định. Chỉ dùng **FLEXIBLE** nếu y lệnh cho phép rõ ràng trong phạm vi gói và chính sách. Scenario A tuần tự là mặc định. Cho đảo thứ tự không cho phép làm đồng thời. Scenario B cho làm Cứu trong pha máy Điện châm cần Owner/Admin duyệt cả chính sách và ca. Khi chưa có cách bố trí đệm được duyệt cho trường hợp chồng pha, chỉ xét lịch tuần tự.
 
 Đối chiếu DEC-PRODUCT-043/044/048/049, CAT-03..05 và DSP-03/04/09.
 
@@ -238,7 +236,7 @@ Ví dụ: A từng phục vụ nhưng bận đến 09:20, B đủ kỹ năng và
 
 **Nghỉ đột xuất (84A).** Nếu Lan nghỉ sau khi Auto gán mà khách chưa dùng giường và đã xác minh điều đó, Auto có thể thay Minh nếu đủ điều kiện, giữ khách, giường, chỉ định và giờ. Báo người trực và lưu lý do. Đã nằm, chưa rõ, đổi chế độ, không đủ người hoặc cần dời giờ thì chuyển điều phối xử lý. Không tự thay người cho việc đang chạy.
 
-**Chọn chờ (85A).** Chỉ Leader ghi lý do và giờ xét lại còn trong ca. Chờ từ 08:00, hẹn xét lại 08:35 thì hệ thống vẫn nhắc lúc 08:30, hoặc sớm hơn nếu đã bị vượt hai lượt. Tới 08:35 xét lại theo chế độ hiện hành. Không giữ giường, máy hay người. Muốn cho người sau vượt vẫn phải áp dụng DSP-13.
+**Chọn chờ (85A).** Người trực quầy ghi lý do và giờ xét lại còn trong ca. Chờ từ 08:00, hẹn xét lại 08:35 thì hệ thống vẫn nhắc lúc 08:30, hoặc sớm hơn nếu đã bị vượt hai lượt. Tới 08:35 xét lại theo chế độ hiện hành. Không giữ giường, máy hay người. Muốn cho người sau vượt vẫn phải áp dụng DSP-13.
 
 **Hết thời gian tìm lịch (88A+B).** Nếu có lịch đã kiểm xong, đủ bằng chứng về thứ tự, Auto kiểm lại trước khi gán, Gợi ý chờ người duyệt. Nếu chưa kiểm đủ, báo cần xét lại. Không dùng hết thời gian làm lý do vượt hoặc báo tối ưu.
 

@@ -77,7 +77,7 @@ export function ReviewPanel({ui,data,user,visit:v,back}:Props & {visit:Visit;bac
           </select></label></>}
       </div>)}
       {r.pairs.some(pair=>pair.some(id=>scope.has(id)))&&<p className={b.warning}>Phê duyệt làm đồng thời cũ của cặp bị ảnh hưởng sẽ mất hiệu lực.</p>}
-      {user.roles.includes('MEDICAL_LEAD')&&!replacements.length&&r.possible.map(pair=>
+      {user.roles.some(role=>role==='OWNER'||role==='ADMIN')&&!replacements.length&&r.possible.map(pair=>
         <label key={pair.join()} className={s.tick}><input type="checkbox" checked={pairs.includes(pair)}
           onChange={e=>{permit(e.target.checked?[...pairs,pair]:pairs.filter(p=>p!==pair));confirm(false)}}/>
           Duyệt làm đồng thời {name(pair[0])} và {name(pair[1])}</label>)}

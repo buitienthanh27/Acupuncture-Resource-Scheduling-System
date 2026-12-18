@@ -1,0 +1,57 @@
+CLINICFLOW · OC-05 · TỪ PHÂN CÔNG ĐẾN HOÀN TẤT ĐIỀU TRỊ
+
+Thiết kế bổ sung cho dự án ClinicFlow Desktop hiện có trên Google Stitch. Giữ nguyên các khung 01–49. Dùng 44A làm màn hình gốc, 44B và 46C cho ngăn chi tiết, 47C–D cho trạng thái sau sự cố, 48A cho dải dự báo. Dùng dữ liệu giả. Mọi chữ người dùng đọc đều bằng tiếng Việt. Chỉ có màn hình trung tâm trên một máy Windows. Không tạo trang di động hay tài khoản đăng nhập cho kỹ thuật viên.
+
+Hệ thống hình ảnh
+Dùng mẫu 08B, trắng ngà ấm, xanh ngọc đậm, viền đá mảnh, nền bạc hà nhạt cho vùng đang chọn, Be Vietnam Pro. Tham khảo SAP Fiori Flexible Column Layout để giữ ngữ cảnh khi mở chi tiết, Microsoft Fluent cho menu Windows và đường viền focus. Giữ vị trí giường cố định, giờ theo 24 giờ với chữ số thẳng cột, nhãn và biểu tượng đi cùng màu. Dành màu hổ phách cho việc đến hạn và đỏ cho sự cố cần can thiệp. Tránh thẻ KPI lớn, gradient và minh họa trang trí. Tương phản chữ thường ít nhất 4,5 trên 1.
+
+Yêu cầu xuất
+Mỗi mã A, B, C, D bên dưới là một khung riêng 1440×900. Thêm biến thể 1024×768 cho từng khung A, 51C, 54C và 57B. Bản gọn mở chi tiết thay vùng sơ đồ khi cần, có đường quay lại đúng giường. Không thu nhỏ chữ hoặc cuộn ngang toàn cửa sổ. Giữ mã giường, tên và mã khách, người trực, người thực hiện và nút chính luôn thấy được trong ngăn thao tác. Mỗi trạng thái có một hành động chính rõ ràng, nút hủy và lý do nếu bị khóa. Hiển thị focus bàn phím. Không dùng ví dụ dưới đây làm giới hạn cố định của phần mềm.
+
+50 · Trung tâm thực hiện
+50A · 10:30 ca sáng 07:30–11:30, ngừng nhận 11:10. Giữ dải dự báo và hàng chờ của 44A. Các bộ lọc Sẵn sàng, Đang điều trị, Đang vệ sinh nằm phía trên sơ đồ. G01 đang chạy máy, G02 đã giữ cho An Mẫu · BN-001, G03 chờ xác nhận sạch, G04 trống. Phân biệt giường đã giữ với đang điều trị. Dải nhân viên hiển thị Đi làm, Nghỉ, Đang nghỉ giữa giờ, Chờ bàn giao và số ca giám sát trên trần cá nhân.
+50B · Đến hạn ở hai giường và hàng chờ vừa thay đổi. Giữ nguyên focus và người được chọn. Nêu lượt chờ lâu, số lần bị vượt, mốc hẹn xét lại và số khách chưa đủ thông tin dự báo.
+50C · Điều phối viên tại quầy vừa tiếp nhận vừa điều phối. Giữ các thao tác xác nhận điều trị có căn cứ. Chỉ chủ phòng khám và quản trị viên thấy lệnh chỉnh cấu hình. Không tạo tài khoản cho nhân viên thực hiện.
+50D · Mất kết nối. Hiện giờ cập nhật cuối, khóa thao tác theo dữ liệu cũ. Khi khôi phục tải lại và kiểm đúng giường trước khi cho tiếp tục.
+
+51 · Tiếp xúc và bắt đầu
+51A · G02 đã giữ. An Mẫu · BN-001, điện châm, máy M02. Tách người trực Lan Mẫu và người thực hiện Minh Mẫu. Cho ghi “Đã nằm giường” trước khi bắt đầu. Nếu chưa dùng, người trực có thể xác minh riêng để trả chỗ. Không đánh dấu sẵn.
+51B · Đã nằm lúc 10:31. Bắt đầu lúc 10:33, giữ giờ tiếp xúc cũ. Khóa trả giường, nêu lý do.
+51C · Chưa có mốc tiếp xúc. Cho xác nhận nằm cùng lúc bắt đầu. Xem nhân viên, kỹ năng, tình trạng máy, thời gian còn lại trong ca và chỉ định trước khi lưu. Đang lưu khóa gửi lặp.
+51D · Đã có thay đổi. Nêu nhân viên vừa nghỉ, máy bận hoặc thủ thuật bị rút. Nút kiểm tra lại. Người chỉ di chuyển máy được ghi riêng.
+
+52 · Theo dõi từng bước
+52A · Trục thời gian bên trong ngăn G02. Chuẩn bị 10:33–10:38, chạy máy 10:38–10:58, kết thúc dự kiến 10:58–11:00. Hiện giờ dự kiến và giờ thực tế, nhân viên từng đoạn, máy, người giám sát. Đếm ngược bằng chữ số rõ. Chuyển bước cần xác nhận.
+52B · Đã 11:01, quá giờ chạy máy 3 phút. Giữ giường và máy, đánh dấu “Xét lại lịch” cho phần chưa làm, không tự chuyển bước. Tách “Đã thấy” khỏi “Xác nhận kết thúc”.
+52C · Ghi muộn lúc 11:05 cho việc thực tế 11:02. Giữ hai mốc, lý do, người làm và người ghi. Phương án bị chặn vì thời điểm đó trùng lịch phải chỉ rõ khoảng trùng.
+52D · Hoàn tất bước cuối và xác nhận bệnh nhân rời giường. Chuyển sang chờ vệ sinh. Chưa tăng số buổi.
+
+53 · Tạm ngừng, bàn giao và tiếp tục
+53A · G01 dừng máy lúc 10:42. Nêu lý do, khoảng chạy thật, người chịu trách nhiệm, giữ tài nguyên còn dùng. Thời gian ngừng tách khỏi thời gian chạy.
+53B · Bàn giao Minh Mẫu sang Hà Mẫu lúc 10:46. Hiển thị điều kiện kỹ năng, ca trực, thời gian trống, giám sát hiện có và sau bàn giao. Giữ lịch sử hai người và cùng một lần thực hiện.
+53C · Người nhận vừa bận. Giữ người cũ nếu còn giám sát được. Nếu đã mất giám sát, hiện khoảng trống và báo Leader cùng phụ trách chuyên môn.
+53D · Máy sẵn sàng trở lại. Chờ phụ trách chuyên môn xác nhận, sau đó người có quyền kiểm lại và bấm tiếp tục. Không tự chạy lại.
+
+54 · Sự cố, chuyển trạm và thay đổi chỉ định
+54A · Máy M02 hỏng, hiện phương án đổi máy hoặc chưa có máy phù hợp. Thể hiện người chuyển và khoảng bận trùng với máy. Không tính người chuyển là người làm thủ thuật.
+54B · Giường G02 hỏng. Chọn G04 đủ điều kiện, đợi xác nhận chuyên môn và bàn giao. Có biến thể đích vừa bận. Không tự chuyển.
+54C · Đã chuyển sang G04. Giữ cùng lượt, cùng lần thực hiện. Theo dõi G02 chờ dọn riêng. Dọn G02 không cộng buổi.
+54D · Thêm hoặc bỏ mục chưa bắt đầu cần người có chuyên môn. Hiện lý do chặn theo hạn mức cấu hình, điều kiện quay lại và phần cần xét lại. Bảo toàn bước đã làm.
+
+55 · Dừng buổi và vệ sinh
+55A · Hai kết quả dừng giữa buổi riêng biệt “Tính buổi” và “Bảo lưu”. Không chọn sẵn. Nêu tác động lên tiến độ, yêu cầu lý do và xác nhận đúng quyền. Nếu chưa thực hiện thủ thuật, chỉ xử lý việc dọn sau tiếp xúc.
+55B · Rời lúc 11:03, bắt đầu dọn lúc 11:06, định mức đã áp dụng 2 phút. Người vừa thực hiện phụ trách. Hiện thời gian thực dọn đã trừ thời gian ngừng, mốc sớm nhất được xác nhận. Không cộng đệm vệ sinh lần hai.
+55C · Người trực chỉ định người dọn khác, ghi lý do và giờ bàn giao. Chặn người trùng việc. Tách thời gian dọn khỏi thời gian điều trị.
+55D · Xác nhận sạch đúng giường. Hiện kết quả cập nhật số buổi đúng một lần hoặc bảo lưu. Giường hỏng vẫn khóa. Ca kết thúc không tự giải phóng tài nguyên.
+
+56 · Liệu trình và đính chính
+56A · Dự kiến vượt 10 buổi đã duyệt. Owner, Admin hoặc Leader xác nhận riêng lượt này và ghi lý do. Hiện 11/10 khi có kết quả thực tế. Không tự đóng liệu trình, người trực ghi nhận kết thúc theo căn cứ chuyên môn khi đã giải quyết công việc.
+56B · Đính chính sau chốt, xem bản cũ cạnh bản đề nghị. Sửa giờ và người làm có lý do, căn cứ và nhật ký, giữ lịch sử.
+56C · Thay đổi ngày hoàn tất. Đánh dấu cả hai ngày báo cáo cần cập nhật. Không tự ghi đè tệp. Chỉ thể hiện nhắc cập nhật, chưa thiết kế chức năng xuất Excel.
+56D · Người khác vừa đính chính, phiên bản đã cũ hoặc mất quyền. Khóa lưu và tải lại bản hiệu lực.
+
+57 · Nhắc việc, khay Windows và phục hồi
+57A · Hai việc quá hạn cùng lúc trong ứng dụng, gộp nhắc theo thời gian cấu hình. “Đã thấy” riêng từng việc dừng nhắc việc đó, giữ nguyên công việc. Thông báo Windows chỉ ghi “ClinicFlow có việc cần xử lý”, không tên, mã bệnh nhân, thủ thuật hay chi tiết bệnh.
+57B · Bấm X khi đang điều trị thu vào khay Windows. Menu Mở ClinicFlow và Thoát ClinicFlow. Hộp xác nhận thoát nêu số việc còn làm, nhắc việc và tự gán sẽ dừng, dữ liệu đã ghi được giữ. Mặc định Hủy.
+57C · Mở lại khi còn phiên, đang kiểm quyền và đồng bộ. Hết phiên hoặc đổi người thì đăng nhập lại trước khi hiện dữ liệu. Không kéo dài phiên vì thu nhỏ.
+57D · Sau sự cố, hiển thị phân công đã ghi dù phản hồi trước đó bị mất. Tách Auto đang chờ xác nhận khỏi trạng thái chặn đối chiếu sau phục hồi dữ liệu. Chỉ Owner, Admin hoặc Leader được phép tiếp tục Auto sau kiểm tra. Không tự khởi động điều trị.

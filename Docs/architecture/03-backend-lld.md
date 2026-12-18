@@ -36,7 +36,7 @@ src/backend/
 
 | Chủ sở hữu | Domain và nhóm Use Case | Cổng và adapter | HTTP |
 |---|---|---|---|
-| clinical-operations | clinical, patients, examinations, treatments. scheduling khi đến OC-04 | ports/clinical, repositories/clinical, excel/history-workbook | patients, history-import |
+| clinical-operations | clinical, patients, examinations, treatments, scheduling | ports/clinical, repositories/clinical, excel/history-workbook, workers/scheduling | patients, history-import, dispatch, schemas/simulation |
 | resources-catalog | resources | ports/resources, contracts/resources, repositories/resources, khởi tạo 010 | catalog |
 | identity-audit-reporting | identity, reporting khi triển khai | ports/identity, repositories/identity, security | identity |
 | Nền dùng chung | domain/shared, system | ports/repository-scope, database và các kết nối dùng chung | health |
@@ -105,7 +105,7 @@ export interface ResourceCommitPort {
 
 Không có global TransactionalRepositories. Từng cổng lâm sàng nhận đúng kho đã khai báo. Catalog và IAM có scope riêng. PgUnitOfWork cấp một PoolClient mỗi run, BEGIN/COMMIT, ROLLBACK và release trong finally; opaque context được Infrastructure ánh xạ tới client, không lưu mutable current client trên singleton. Mọi read-for-commit, AuditWriterPort, IdempotencyStorePort và ResourceCommitPort nhận cùng tx. Reader(pool) chỉ phục vụ evaluate/read-only; không thay locked snapshot.
 
-**64A.** OC-01 triển khai PgUnitOfWork bằng pg trong infrastructure/database. Câu lệnh sử dụng tham số và ánh xạ hàng dữ liệu tường minh trong Infrastructure. Mỗi lần run có context riêng, từ chối context đã đóng. Kiểm commit, rollback khi cổng thứ hai lỗi, hai lần chạy song song và giải phóng kết nối, kể cả khi có lỗi. Không trả kết nối hỏng về nhóm kết nối khả dụng. Chỉ công bố kết quả sau commit. Dùng dữ liệu thử tách biệt, không tạo bảng nghiệp vụ ở 001. ReadSnapshotRunner có contract ở OC-01, triển khai ở OC-04.
+**64A.** OC-01 triển khai PgUnitOfWork bằng pg trong infrastructure/database. Câu lệnh sử dụng tham số và ánh xạ hàng dữ liệu tường minh trong Infrastructure. Mỗi lần run có context riêng, từ chối context đã đóng. Kiểm commit, rollback khi cổng thứ hai lỗi, hai lần chạy song song và giải phóng kết nối, kể cả khi có lỗi. Không trả kết nối hỏng về nhóm kết nối khả dụng. Chỉ công bố kết quả sau commit. Dùng dữ liệu thử tách biệt, không tạo bảng nghiệp vụ ở 001. OC-04 hiện thực ReadSnapshotRunner bằng [PgReadSnapshotRunner](../../src/backend/infrastructure/database/pg-read-snapshot.ts). Giao dịch REPEATABLE READ, READ ONLY kết thúc trước khi chuyển dữ liệu sang worker.
 
 RecordRetroactiveSessionUseCase thuộc clinical-operations. IAM báo cáo qua OperationalMetricsReader/TreatmentExecutionReader; không ghi bảng clinical hoặc đọc internal repository. Resource module sở hữu EmployeeDutyPort, DiagnosisCatalogPort, BedOperationalStatusPort và policy; clinical coordinator gọi các port, không lồng hai Use Case có tx khác nhau.
 
@@ -130,6 +130,7 @@ GiST trên resource_reservations có reservation_phase PLANNED/ACTUAL. PLANNED l
 - Start lấy actual holds cho direct staff/desk/machine tương ứng. Máy giữ từ lúc chuyển nếu cần hoặc từ SETUP đến CLOSEOUT; giữ người làm trực tiếp và đệm tương ứng, không giữ tay trong MACHINE_RUN. Clock hết không nhả hold.
 - Khi xong thao tác, ghi work_ended_at. Tính hợp các khoảng chuyển việc và dọn trùng nhau cho người vừa làm. Giữ giường và người này trong đệm theo phiên bản, mẫu 1 phút giữa thủ thuật hoặc 2 phút cuối tới xác nhận. Người rút kim thay là người dọn nếu đây là bước cuối. Nếu dọn lâu hơn thì giữ đến lúc xong. Thời gian chuyển máy sang giường khác tính riêng từ moveStart, không áp dụng khi máy ở nguyên vị trí. Giữ STAFF_DIRECT của người chuyển đồng thời với MACHINE theo thời lượng cấu hình, khởi tạo một phút theo 86A. Không gộp thao tác chuyển máy vào thời gian dọn hoặc ghi hai lần khi tới đích. Ghi nhận di chuyển thực tế riêng và chỉ trả người sau khi đã xác nhận. Không suy ra có thực hiện điều trị từ việc di chuyển.
 - Overrun không kéo actual range đè future reservation vì actual đã mở. Invalidate/replan các planned steps chưa bắt đầu dưới khóa tập affected sessions/resources; giữ nguyên mọi actual và IN_PROGRESS. Trả snapshot/reason mới thay gợi ý cũ.
+- [Luồng điều phối cục bộ](../../src/backend/application/use-cases/scheduling/auto.ts) hẹn xét lại theo giờ dự kiến của bước đang làm. Khi quá giờ, khóa phiên, bước, giữ chỗ và tài nguyên, đánh dấu bước chưa chạy, tăng revision và ghi DISPATCH_REPLAN một lần. Khi chưa biết giờ trả thực tế, giữ các tài nguyên và đọc lại lịch. Nguồn đọc lâm sàng của 040 trả tải hiện tại cho danh mục và khám đầu. Chỉ bỏ giữ dự kiến của chính lần khám đang bắt đầu.
 - Swap/handoff chốt segment thực tế cũ, mở segment mới và audit; không ghi đè để mất participant/machine history. Chỉ trả READY sau khi xác minh chưa dùng và giường đủ điều kiện. Gián đoạn sau tiếp xúc phải qua CLEANING.
 
 **Tạm vắng.** MarkTemporarilyAbsent kiểm quyền Leader và xác nhận chưa tiếp xúc, khóa visit cùng phiên và các giữ chỗ liên quan. Đặt visit TEMPORARILY_ABSENT, hủy RESERVED chưa dùng và giải phóng tài nguyên còn giữ, chỉ trả READY nếu đủ điều kiện. Trong cùng ca, ConfirmReturn đưa cùng visit về QUEUED_FOR_BED với mốc và số vượt cũ, kiểm lại phòng khám, y lệnh, trần, lịch và giờ kết thúc ca. Không chạy lại check-in hoặc lấy lại giường đã giao. Lượt LEFT_WAITING đã đóng không dùng lệnh này.
@@ -142,13 +143,13 @@ CorrectExecution chỉ nhận thay đổi người hoặc giờ có bằng chứ
 
 **[97A–102A](../process/records.md#arch-review-q97-q102-20261217).** Xem [hợp đồng cấu hình](../requirements/configurable-dispatch.md). Dùng bản chỉ định đã duyệt và điều kiện hiện hành. Nếu completed + 1 > total trên liệu trình mở, trả COURSE_OVERRUN_ACK_REQUIRED kèm courseId, visitId, version, completed, total, projected, excess. Giữ hàng chờ nhưng loại khỏi gán tự động, gán tay và bắt đầu mới tới khi xác nhận hợp lệ. Khi tổng chưa có, dùng trạng thái chờ bổ sung. Xác nhận riêng theo lượt không thay kiểm tra khác. Tính buổi cuối dưới khóa, không giới hạn số thực bởi tổng đã duyệt.
 
-**[103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217).** Chỉ Owner/Admin/Leader có quyền tương ứng xác nhận có lý do trước mỗi lượt vượt hoặc đổi ưu tiên phụ có audit trong ca. Kiểm lại xác nhận gắn đúng lượt, liệu trình và số thực/tổng đã duyệt khi gán và bắt đầu. CloseCourse chỉ cho EXAMINER hoặc MEDICAL_LEAD có course:close. Khóa như tiếp nhận và chốt buổi, đọc lại ACTIVE, phiên bản, lượt, công việc, dọn và phần cần tính. Từ chối khi còn việc mở. Lưu số thực, người đóng, thời điểm và audit, phát thay đổi sau commit. Gửi lại cùng khóa trả cùng kết quả, không đóng sang đợt khác.
+**[103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217).** Cả ba vai trò xác nhận có lý do trước mỗi lượt vượt. Chỉ Owner/Admin đổi ưu tiên phụ có audit trong ca. Kiểm lại xác nhận gắn đúng lượt, liệu trình và số thực/tổng đã duyệt khi gán và bắt đầu. CloseCourse chỉ cho người trực quầy có course:close. Khóa như tiếp nhận và chốt buổi, đọc lại ACTIVE, phiên bản, lượt, công việc, dọn và phần cần tính. Từ chối khi còn việc mở. Lưu số thực, người đóng, thời điểm và audit, phát thay đổi sau commit. Gửi lại cùng khóa trả cùng kết quả, không đóng sang đợt khác.
 
-**75A–79A.** Khóa bệnh nhân, liệu trình, lượt và nguồn lực liên quan theo thứ tự chung. Xác minh chức năng truy cập ngay khi ghi. Chỉ một liệu trình PENDING_INITIAL_EXAM hoặc ACTIVE, một lượt đang hoạt động. Xung đột tạo mới phải đọc lại, không tự đóng bản cũ. Hoãn lượt đang chờ có xác minh và lý do. Hủy bản khám WAITING cùng kế hoạch chưa chạy, giữ nguyên kết quả khám đã có. Với RESERVED, yêu cầu cả visits:cancel và execution:any. Xác minh chưa dùng, hủy giữ chỗ và đóng lượt trong cùng giao dịch để Auto không gán lại giữa hai thao tác. Lễ tân không tự nhả giường. Không áp dụng cho việc đang thực hiện. Lần trở lại khác ca là check-in mới có liên kết, kiểm giờ sau khóa, không dùng ConfirmReturn.
+**75A–79A.** Khóa bệnh nhân, liệu trình, lượt và nguồn lực liên quan theo thứ tự chung. Xác minh chức năng truy cập ngay khi ghi. Chỉ một liệu trình PENDING_INITIAL_EXAM hoặc ACTIVE, một lượt đang hoạt động. Xung đột tạo mới phải đọc lại, không tự đóng bản cũ. Hoãn lượt đang chờ có xác minh và lý do. Hủy bản khám WAITING cùng kế hoạch chưa chạy, giữ nguyên kết quả khám đã có. Với RESERVED, yêu cầu cả visits:cancel và execution:any. Xác minh chưa dùng, hủy giữ chỗ và đóng lượt trong cùng giao dịch để Auto không gán lại giữa hai thao tác. Không nhả giường nếu chưa xác minh chưa sử dụng. Không áp dụng cho việc đang thực hiện. Lần trở lại khác ca là check-in mới có liên kết, kiểm giờ sau khóa, không dùng ConfirmReturn.
 
 Ghi tiếp xúc cho đúng đoạn BED/ACTUAL với reservationId, expectedSessionVersion và effectiveAt. Nếu trùng giờ bắt đầu, cùng lệnh ghi cả hai trong một giao dịch. Không sửa giờ nằm trước đó. Không dùng NULL làm bằng chứng. Khi nhả chỗ, yêu cầu người trực đủ quyền xác minh chưa dùng kèm thời điểm, kiểm lại tiếp xúc và version. Nếu hai lệnh mâu thuẫn, từ chối lệnh cũ và yêu cầu xác minh ngay, không tự ghi đè. Sau tiếp xúc mà chưa điều trị phải ghi nhận rời, bảo lưu và dọn, không tạo lần thực hiện.
 
-**Sự cố.** RecordResourceIncident lưu thực tế kể cả khi chưa tìm được người hoặc máy thay. Mất giám sát phải đóng đoạn hiện diện thực và hiện khoảng thiếu người, giữ giường, máy còn chiếm và khóa phân công bị ảnh hưởng. Báo Leader và MEDICAL_LEAD ngay. TransferBed kiểm xác nhận chuyên môn gắn với sự cố và phiên bản, khóa cả trạm cũ và mới, kiểm lại đích ACTIVE/READY, máy, năng lực, lịch, người dọn, tải, y lệnh và bàn giao thực tế. Ghi nguyên tử các đoạn cùng session/execution, không chép lại bước đã làm. Nếu xung đột thì bác chuyển và giữ sự cố. Dọn giường cũ theo reservation ID, không tăng buổi và không mở giường hỏng. Khi chưa chuyển được, vẫn cho người có quyền ghi nhận gián đoạn và kết quả thực tế.
+**Sự cố.** RecordResourceIncident lưu thực tế kể cả khi chưa tìm được người hoặc máy thay. Mất giám sát phải đóng đoạn hiện diện thực và hiện khoảng thiếu người, giữ giường, máy còn chiếm và khóa phân công bị ảnh hưởng. Báo Leader và OWNER/ADMIN ngay. TransferBed kiểm xác nhận chuyên môn gắn với sự cố và phiên bản, khóa cả trạm cũ và mới, kiểm lại đích ACTIVE/READY, máy, năng lực, lịch, người dọn, tải, y lệnh và bàn giao thực tế. Ghi nguyên tử các đoạn cùng session/execution, không chép lại bước đã làm. Nếu xung đột thì bác chuyển và giữ sự cố. Dọn giường cũ theo reservation ID, không tăng buổi và không mở giường hỏng. Khi chưa chuyển được, vẫn cho người có quyền ghi nhận gián đoạn và kết quả thực tế.
 
 ## 3. Đi làm / Nghỉ và ưu tiên nhân viên
 
@@ -191,7 +192,7 @@ Domain nhận snapshot bất biến, evaluatedAt/inputHash/policy versions truy�
 
 **83A, 85A.** Với nhóm bắt đầu song song, dùng cùng mốc lịch, khóa đầy đủ theo thứ tự chung, kiểm lại nhóm và chốt nguyên tử, không ghi vượt giữa các thành viên. Nếu xung đột, rollback và đánh giá lại. Khi Leader hẹn xét lại, khách vẫn hiện diện. Chưa tới mốc thì không gán cho họ, song vẫn kiểm tính khả thi gốc khi có người sau muốn đi trước. Lý do chờ không thay duyệt vượt. Đến hạn, xét lại ngay theo chế độ hiện hành, kể cả không có sự kiện SSE. Sau khởi động đọc mốc lưu trong DB, không phát lại lệnh chờ cũ. Sau cuối ca dùng INT-12.
 
-Horizon online cho kế hoạch mới H=[evaluatedAt,min(evaluatedAt+online_horizon_minutes,shiftEnd)), seed120 phút. Forecast cuối ca dùng toàn bộ [evaluatedAt,shiftEnd], không cắt120 phút; mọi kế hoạch mới phải kịp cả buffers/cleanup trước shiftEnd. FIXED mặc định giữ y lệnh. FLEXIBLE cần quyền rõ ràng từ chỉ định trong giới hạn gói và chính sách, duyệt thứ tự ổn định theo order-item ID. Ba thủ thuật có tối đa 6 hoán vị, k lớn hơn dùng bounded enumeration, không hardcode k<=3. Scenario B cần policy và y lệnh được Medical Lead phê duyệt. Thiếu quy tắc đệm cho pha chồng nhau thì loại phương án chồng, không suy ra đệm bằng 0. Availability-before-continuity là bước lọc trước score.
+Horizon online cho kế hoạch mới H=[evaluatedAt,min(evaluatedAt+online_horizon_minutes,shiftEnd)), seed120 phút. Forecast cuối ca dùng toàn bộ [evaluatedAt,shiftEnd], không cắt120 phút; mọi kế hoạch mới phải kịp cả buffers/cleanup trước shiftEnd. FIXED mặc định giữ y lệnh. FLEXIBLE cần quyền rõ ràng từ chỉ định trong giới hạn gói và chính sách, duyệt thứ tự ổn định theo order-item ID. Ba thủ thuật có tối đa 6 hoán vị, k lớn hơn dùng bounded enumeration, không hardcode k<=3. Scenario B cần policy và y lệnh được Owner/Admin phê duyệt. Thiếu quy tắc đệm cho pha chồng nhau thì loại phương án chồng, không suy ra đệm bằng 0. Availability-before-continuity là bước lọc trước score.
 
 Chỉ so điểm các lịch qua DSP-13 trên cùng cohort C. Với CONTINUITY mặc định, ưu tiên giá trị nhỏ hơn của `(-completedWithinH,waitingCost,-priorServiceMatches,-previousPrimaryMatches,-cohesion,loadVector,canonicalAssignmentKey)`. completedWithinH đếm treatmentEnd<=H.end, tách cleanup. waitingCost cộng max(0,start-or-H.end-queuedForBedAt) cho mọi khách C; người chưa bắt đầu vẫn tính tới H.end, không bỏ khỏi mẫu. priorServiceMatches/previousPrimaryMatches đều đếm patient với actual history đã hoàn tất, không đếm step/participant rows; loadVector xếp giảm dần số phút công việc từng người trong cùng tập nhân viên và khoảng H. Hợp nhất các khoảng trực tiếp đã có và dự kiến, gồm khám, chuyển máy, dọn và đệm làm bận. Không cộng trùng ACTUAL/PLANNED, không giả giám sát là thời gian trực tiếp. Trần giám sát kiểm riêng. BALANCE_LOAD chuyển nguyên loadVector lên sau waitingCost trước các tiêu chí lịch sử. So từ người bận nhất, lần lượt tới hết, rồi mới xét tiêu chí tiếp theo. Simulation báo riêng within-H và drain-end, không đổi horizon để tăng throughput.
 
@@ -217,39 +218,40 @@ Câu16A: ReadSnapshotRunner port cấp opaque context cho readers của các mod
 
 ## 5. Ma tran quyen hanh dong
 
-Nguồn chuẩn cho HTTP, Use Case và React. Vai trò kiêm nhiệm lấy hợp permissions; quyền chuyên môn không suy từ OWNER/ADMIN. Mọi chức năng có trên giao diện trung tâm theo quyền của sáu vai trò đăng nhập. KTV là nhân viên thực hiện, người điều phối xác nhận thay phải ghi đúng người thực hiện.
+Nguồn chuẩn cho HTTP, Use Case và React. Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
 
 | Permission | Roles | Scope/guard |
 | --- | --- | --- |
-| board:read, events:board | OWNER, ADMIN, TEAM_LEAD, FRONT_DESK, EXAMINER, MEDICAL_LEAD | DTO vận hành tối thiểu |
-| patients:read, resources:read, catalog:read | OWNER, ADMIN, TEAM_LEAD, FRONT_DESK, EXAMINER, MEDICAL_LEAD | Patient/roster/active catalog DTO tối thiểu cho nghiệp vụ; không mở draft hoặc toàn bộ HR/clinical notes |
-| intake:write, intake:gate, visits:cancel | OWNER, ADMIN, TEAM_LEAD, FRONT_DESK | Mở thủ công ca hiện tại, cutoff/recovery vẫn kiểm; hoãn và hủy khi chờ. Đã gán chưa dùng cần thêm execution:any để nhả và đóng nguyên tử |
+| board:read, events:board | OWNER, ADMIN, TEAM_LEAD | DTO vận hành tối thiểu |
+| patients:read, resources:read, catalog:read | OWNER, ADMIN, TEAM_LEAD | Patient/roster/active catalog DTO tối thiểu cho nghiệp vụ; không mở draft hoặc toàn bộ HR/clinical notes |
+| intake:write, intake:gate, visits:cancel | OWNER, ADMIN, TEAM_LEAD | Mở thủ công ca hiện tại, cutoff/recovery vẫn kiểm; hoãn và hủy khi chờ. Đã gán chưa dùng cần thêm execution:any để nhả và đóng nguyên tử |
 | intake:extend | OWNER, ADMIN, TEAM_LEAD | Lý do, thời hạn cụ thể<=shiftEnd; không bỏ PAUSED hoặc clinical guards |
 | operating-calendar:manage | OWNER, ADMIN | Cấu hình có phiên bản áp dụng ca chưa mở; không sửa clinical policy qua quyền này |
 | capacity:forecast | OWNER, ADMIN, TEAM_LEAD | Read-only profile/mix/tỷ lệ khám, không tạo reservation |
-| ops:recovery:review | OWNER, ADMIN, TEAM_LEAD | Đối chiếu vận hành có audit; clinical history confirmation vẫn cần role chuyên môn |
-| exam:start, exam:complete, diagnosis:confirm | EXAMINER, MEDICAL_LEAD | Người thực hiện can_examine, lịch trống; Leader/Admin kiêm role để xác nhận |
-| order:verify, diagnosis:review, history:verify | EXAMINER, MEDICAL_LEAD | Xác minh y lệnh ngoài và bổ sung, xác nhận riêng theo lượt, đối chiếu nguồn lịch sử theo phạm vi chuyên môn. Không cấp quyền ghi nhóm nhập. |
+| ops:recovery:review | OWNER, ADMIN, TEAM_LEAD | Đối chiếu vận hành có audit; đối chiếu lịch sử vẫn cần căn cứ |
+| exam:start, exam:complete, diagnosis:confirm | OWNER, ADMIN, TEAM_LEAD | Người thực hiện can_examine, lịch trống; quầy ghi đúng nhân viên và căn cứ |
+| order:verify, diagnosis:review, history:verify | OWNER, ADMIN, TEAM_LEAD | Xác minh y lệnh ngoài và bổ sung, xác nhận riêng theo lượt, đối chiếu nguồn lịch sử theo phạm vi chuyên môn. Không cấp quyền ghi nhóm nhập. |
 | dispatch:evaluate, dispatch:commit, dispatch:mode | OWNER, ADMIN, TEAM_LEAD | 67A dùng dispatch:mode để tiếp tục Auto sau sự cố. Manual reason, không bỏ hard constraints |
-| queue:presence, queue:wait, dispatch:approve-bypass, incident:transfer | TEAM_LEAD | Xác nhận vắng/trở lại, hẹn xét lại, ngoại lệ vượt có lý do, chuyển sau xác nhận chuyên môn |
-| employees:approve-monitor-limit, incident:approve-transfer | MEDICAL_LEAD | Duyệt trần cá nhân hoặc chuyển giường gắn với sự cố |
+| queue:presence, queue:wait, dispatch:approve-bypass, incident:transfer | OWNER, ADMIN, TEAM_LEAD | Xác nhận vắng/trở lại, hẹn xét lại, ngoại lệ vượt có lý do, chuyển sau xác nhận chuyên môn |
+| employees:approve-monitor-limit | OWNER, ADMIN | Giới hạn theo từng người, có căn cứ |
+| incident:approve-transfer | OWNER, ADMIN, TEAM_LEAD | Ghi nhận xác nhận chuyên môn gắn với đúng sự cố |
 | execution:any, cleanup:confirm | OWNER, ADMIN, TEAM_LEAD | Mọi trạm, đúng state/version |
 | course:ack-overrun, execution:correct, execution:ack-overdue | OWNER, ADMIN, TEAM_LEAD | Xác nhận vượt từng lượt, đính chính giờ/người, đã thấy việc quá hạn. Không cấp quyền sửa chuyên môn |
-| dispatch:preferences | OWNER, ADMIN, TEAM_LEAD | Tiêu chí phụ, ngưỡng nhắc hàng chờ và chu kỳ nhắc việc. Không đổi giới hạn chuyên môn |
-| cleanup:reassign | TEAM_LEAD | Chỉ định người dọn ngoại lệ, lý do và kiểm lịch |
-| execution:approve-resume | MEDICAL_LEAD | Xác nhận chuyên môn đúng lần ngừng máy |
-| course:confirm-total | EXAMINER, MEDICAL_LEAD | Xác nhận tổng khi duyệt, chỉnh riêng theo thẩm quyền, có lý do và phiên bản |
-| course:close | EXAMINER, MEDICAL_LEAD | 104A. Xác nhận đợt đã kết thúc, độc lập xác nhận vượt |
-| resources:manage, users:manage | OWNER, ADMIN | Không tự approve clinical. Admin không được reset, sửa quyền hoặc thông tin xác thực Owner, kể cả tự cấp OWNER |
+| dispatch:preferences | OWNER, ADMIN | Tiêu chí phụ, ngưỡng nhắc hàng chờ và chu kỳ nhắc việc. Không đổi giới hạn chuyên môn |
+| cleanup:reassign | OWNER, ADMIN, TEAM_LEAD | Chỉ định người dọn ngoại lệ, lý do và kiểm lịch |
+| execution:approve-resume | OWNER, ADMIN, TEAM_LEAD | Xác nhận chuyên môn đúng lần ngừng máy |
+| course:confirm-total | OWNER, ADMIN, TEAM_LEAD | Xác nhận tổng khi duyệt, chỉnh riêng theo thẩm quyền, có lý do và phiên bản |
+| course:close | OWNER, ADMIN, TEAM_LEAD | 104A. Xác nhận đợt đã kết thúc, độc lập xác nhận vượt |
+| resources:manage, users:manage | OWNER, ADMIN | Admin không được reset, sửa quyền hoặc thông tin xác thực Owner, kể cả tự cấp OWNER |
 | employees:duty | OWNER, ADMIN, TEAM_LEAD | Đi làm/Nghỉ và pending handoff |
-| clinical:draft | OWNER, ADMIN, MEDICAL_LEAD | Draft chưa dùng scheduling |
-| clinical:approve, qualifications:approve, scenario-b:approve | MEDICAL_LEAD | Duyệt từng bản thủ thuật/gói/mã bệnh/policy, kỳ kỹ năng theo bước và Scenario B theo từng ca |
+| clinical:draft | OWNER, ADMIN | Draft chưa dùng scheduling |
+| clinical:approve, qualifications:approve, scenario-b:approve | OWNER, ADMIN | Duyệt từng bản thủ thuật/gói/mã bệnh/policy, kỳ kỹ năng theo bước và Scenario B theo từng ca |
 | reports:read, simulations:run, reports:daily-execution:export | OWNER, ADMIN, TEAM_LEAD | reports:read cho báo cáo vượt. Ngày cần xuất lại và lưu Excel yêu cầu quyền xuất riêng |
-| backfill:write, print:operational | OWNER, ADMIN, TEAM_LEAD, FRONT_DESK | Reason, history; không tạo current hold |
-| history:preview | OWNER, ADMIN, TEAM_LEAD, FRONT_DESK | Tải mẫu .xlsx, xem trước và lưu danh sách lỗi theo phạm vi |
+| backfill:write, print:operational | OWNER, ADMIN, TEAM_LEAD | Reason, history; không tạo current hold |
+| history:preview | OWNER, ADMIN, TEAM_LEAD | Tải mẫu .xlsx, xem trước và lưu danh sách lỗi theo phạm vi |
 | history:confirm | OWNER, ADMIN, TEAM_LEAD | Chỉ ghi nhóm đã đối chiếu. Không cấp quyền xác nhận chuyên môn. Kiểm lại quyền ngay khi ghi |
 | audit:read | OWNER, ADMIN | Xem lịch sử theo phạm vi được cấp |
-| auth:password:change | Mọi user đã xác thực, kể cả đang bắt đổi mật khẩu | Chỉ mật khẩu chính chủ, credential/session còn hiệu lực; không tự mở quyền nghiệp vụ |
+| auth:password:change | OWNER, ADMIN, TEAM_LEAD | Chỉ mật khẩu chính chủ, credential/session còn hiệu lực; không tự mở quyền nghiệp vụ |
 | ops:status:read | OWNER, ADMIN, TEAM_LEAD | Metadata health/backup/alert allowlist, không credential hoặc dữ liệu bệnh nhân |
 | ops:backup-configure | OWNER, ADMIN | Đề xuất phân quyền chỉnh ngưỡng GB, chỉ nhận số dương và phiên bản, không cấp khóa giải mã |
 
@@ -262,7 +264,7 @@ Prefix /api/v1 trừ /health/live, /health/ready và /openapi/v1.json. Chỉ Ope
 | GET /health/live; GET /health/ready | Public; live không DB, ready kiểm DB timeout3s và recovery gate/normal readiness,200/503; recovery UI/auth vẫn truy cập theo quyền khi normal chưa ready |
 | GET /system/startup | 60A, 61A. Chỉ phiên khởi chạy hợp lệ, chưa cần đăng nhập. Trả trạng thái tối thiểu theo [Windows](05-windows-standalone.md#khởi-động-và-nhận-diện-dữ-liệu). Không lộ ID, đường dẫn, lỗi SQL hay bí mật. |
 | POST /auth/owner/initialize | Đường dẫn đề xuất cho InitializeOwner, 62A. Theo vòng đời lệnh cấp thông tin xác thực, không dùng kho phát lại lệnh nghiệp vụ. Kiểm quyền bàn giao riêng gắn phiên và dữ liệu mới, không đòi có sẵn tài khoản. Từ chối lần hai, không tự phát lại. |
-| POST /dispatch/resume-auto | Đường dẫn đề xuất cho 66B. Xác nhận có chủ đích, kiểm dispatch:mode, phiên bản, mốc phục hồi và chống lặp. Chỉ bỏ chặn Auto do sự cố, không ghi phân giường trực tiếp. |
+| POST /dispatch/resume-auto | 66B. Xác nhận có chủ đích, kiểm dispatch:mode, phiên bản, mốc phục hồi và chống lặp. Chỉ bỏ chặn Auto do sự cố, không ghi phân giường trực tiếp. |
 | POST /auth/login, /logout, /heartbeat; GET /auth/me | Cookie auth; me trả requiresPasswordChange và deadlines; heartbeat chỉ kiểm/trả auth state, không tự gia hạn idle/absolute |
 | POST /auth/activity | Cookie/CSRF, activity từ thao tác người dùng; server tự lấy thời điểm, rate-limit/coalesce; không hồi sinh phiên hết hạn |
 | POST /auth/change-password | auth:password:change, verify credential hiện tại, đổi chính chủ; thu hồi phiên cũ và yêu cầu xác thực lại, no-store |
@@ -286,7 +288,9 @@ Prefix /api/v1 trừ /health/live, /health/ready và /openapi/v1.json. Chỉ Ope
 | GET /visits/:id/order-review, POST /visits/:id/review-order | order:verify. Gửi phiên bản lượt, đợt, chỉ định, lịch sử, mục đổi, phạm vi duyệt và bằng chứng. Chỉ scenario-b:approve được duyệt cặp nằm trong cả gói và chính sách. Giữ phần đã bắt đầu. |
 | POST /visits/:id/diagnosis-review | diagnosis:review với dữ liệu chỉ định đầy đủ như complete-order. Ràng buộc quyết định với lượt, mã chính, căn cứ lịch sử, phiên bản, lý do và thời điểm. Cho phép giữ mã đúng thực tế. |
 | GET /station-board; GET /events/station-board | board/events; snapshot và invalidation |
-| PATCH /dispatch/mode; POST /dispatch/evaluate, /commit | dispatch permissions, commit READY only |
+| GET /dispatch/board | board:read. Đọc nhất quán theo phiên và ca, trả nhãn hiển thị, trạng thái trạm, nguồn lực, phiên đang giữ và phiên bản cho các lần kiểm tiếp theo. |
+| PATCH /dispatch/mode, POST /dispatch/evaluate, /dispatch/commit | dispatch:mode, dispatch:evaluate, dispatch:commit. Chỉ gán ngay cho giường READY. Chỉ ký gợi ý trong RECOMMEND_ONLY. Xem trước xếp tay dùng manual và trả danh sách lượt trước cần ngoại lệ. Phương án đã ký gắn với epoch, cấu hình, revision, chế độ và nhóm lượt. Kiểm lại dưới khóa cho cả gán tay và Auto. |
+| POST /dispatch/recheck-staff | dispatch:commit. Xác nhận đã kiểm tra giường chưa dùng, phiên bản, người nghỉ và lý do. Giữ giờ, giường, chỉ định và phiên Auto. Khi không còn đủ căn cứ, giữ chỗ và báo điều phối. |
 | PATCH /resources/employees/:id/monitor-limit | employees:approve-monitor-limit, limit/version/reason, audit trước và sau |
 | POST /visits/:id/temporary-absence, /return | queue:presence, reason, xác minh chưa dùng hoặc có mặt trở lại trong ca |
 | POST /visits/:id/release-unused | queue:presence. Đối chiếu lượt, phiên, giường và xác nhận chưa sử dụng. Hoãn hoặc hủy cần thêm visits:cancel. |
@@ -323,10 +327,12 @@ Prefix /api/v1 trừ /health/live, /health/ready và /openapi/v1.json. Chỉ Ope
 | GET /catalog | `catalog:read` đọc bốn nhóm đang áp dụng. `?drafts=true` cần `clinical:draft` để xem cả nháp và lịch sử. Trả `actorId`, `revision`, `configVersion`, `recoveryEpoch`, `now`. Nếu phiên bản thay đổi trong lúc đọc thì trả 409, khi cần phục hồi trả 503. |
 | GET /catalog/{procedures,packages,policies,diagnosis-codes}[/:id] | catalog:read chỉ ACTIVE; đọc draft cần clinical:draft |
 | POST/PATCH /catalog/{procedures,packages,policies,diagnosis-codes}[/:id] | clinical:draft; soft-retire không xóa history |
-| POST /catalog/:kind/:id/approve | clinical:approve, optimistic version/audit |
+| POST /catalog/:kind/:id/approve | clinical:approve, approver, affected, rowVersion, replaces, lý do và nhật ký |
+| POST /catalog/:kind/apply | clinical:approve, definition, draft, approver, affected, replaces và lý do. Cùng giao dịch tạo hoặc cập nhật nháp và công bố |
 | GET /patients/:id/diagnoses; GET /patients/:id/method-eligibility | patients:read; diagnosis history DTO và per-method count/blockedUntil/reason |
 | POST /patients/:id/diagnoses; POST /patient-diagnoses/:id/supersede | diagnosis:confirm; source/reason/clinical confirmation/history |
-| GET /reports/kpis; POST /simulations/run | reports:read, simulations:run |
+| GET /reports/kpis | reports:read, thuộc phần báo cáo |
+| POST /simulations/run, /simulations/compare | simulations:run. Chỉ kịch bản SYNTHETIC theo [schema](../../src/backend/presentation/schemas/simulation.ts). Tính lại cả cặp, giữ cùng tập khách và kỳ. Chỉ thêm một nguồn lực hoặc chỉ đổi ưu tiên phụ với phiên bản cấu hình kế tiếp theo SIM-05-S5. |
 | GET /reports/daily-executions.xlsx?date=YYYY-MM-DD | reports:daily-execution:export, mục 8 |
 | GET /reports/course-overruns | reports:read. Lọc patientId, courseId, status và phân trang theo khóa ổn định. Một dòng mỗi courseId |
 | GET /reports/daily-executions/pending | reports:daily-execution:export. Trả ngày, mốc sửa và thời điểm, không trả hồ sơ |
@@ -353,6 +359,8 @@ Eligibility GET trả 200 với eligible/count/limit/reasonCode/returnEligibleAt
 - **73A–74A.** Cổng catalog đối chiếu từng cặp procedureId và procedureVersionId ở Application, kể cả khi nhận từ JSON, nhập bù và Excel. Repository dùng pg với tham số và cùng client của PgUnitOfWork. FK ghép kiểm lần cuối đối với bước vật lý. Khi sai cặp, rollback phạm vi ghi nguyên tử, không thay bằng bản hiện hành. Không tiết lộ lỗi SQL thô.
 
 ## 7. SSE, session và thu hồi quyền
+
+**OC-04 · 18/12/2026.** [BoardEvents](../../src/backend/presentation/routers/board-events.ts) phục vụ `GET /api/v1/events/station-board` trong Express trên máy đã xác minh. Đăng ký bằng quyền events:board, kiểm lại khi phát và đóng khi mất quyền. [Hồi quy](../process/evidence/oc04-final-2026-12-18.md) kiểm cập nhật trong khi worker chạy, không kéo dài phiên và không phát thông tin bệnh nhân. OC-05 nối các lệnh thực hiện vào luồng này và kiểm đầy đủ đổi người, tải chậm, mất tín hiệu và khôi phục.
 
 256-bit random session token, DB SHA-256; cf_session HttpOnly/Secure/SameSite=Lax/Path=/api. Câu 6A đã chốt một user có nhiều phiên độc lập trên cùng máy, từng phiên được quản lý/thu hồi riêng; đăng nhập mới không tự kết thúc phiên cũ, logout chỉ phiên hiện tại. Disable user/đổi quyền áp dụng mọi phiên bị ảnh hưởng theo contract hiện hành. Xem [ADR-0004](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0004-concurrent-login-sessions.md).
 
@@ -437,3 +445,7 @@ Công cụ vận hành Windows ghi nhật ký ngoài CSDL nghiệp vụ và đ�
 Theo OPS-03/06, khi ứng dụng dự kiến hoạt động, kiểm tra mỗi 30 giây, báo Admin vận hành sau 3 phút lỗi liên tục. Nếu sự cố còn tiếp diễn và chưa ai nhận, nhắc sau 15 phút và báo người dự phòng sau 30 phút, tính từ cảnh báo đầu tiên trong thiết kế. Vẫn ghi nhận trong bảo trì, chỉ tạm ngưng thông báo gián đoạn dự kiến trong thời hạn đã thông báo. Hết hạn mà lỗi còn đủ ngưỡng thì báo ngay. Lỗi sao lưu hoặc mất dữ liệu vẫn được báo riêng. Nhân sự trực trong giờ vận hành. Xem [tiêu chí kiểm chứng](../requirements/verification-contracts.md#52-cảnh-báo-và-diễn-tập-phục-hồi).
 
 container.ts tạo Pool/UoW, module-scoped ports, dispatcher/validator/worker, scoped SSE registry, hasher, XLSX writer và Use Cases. app.ts chỉ HTTP wiring. Không EventEmitter/Worker/Pool trong Application. Unit fakes qua ports; integration PostgreSQL 18 thật gồm 50x contention, stale duty/policy, actual overrun, patient/method guard, idempotency, auth/stream revoke và commit-publish restart. Excel đọc lại file và kiểm grain/PII/text cells. Xem [DB manifest](02-database-lld.md#4-manifest-migration-va-thu-tu-phu-thuoc) và [verification](../requirements/verification-contracts.md); kết quả runtime vẫn Not Run.
+
+## Cập nhật quầy ngày 18/12/2026
+
+Cả ba dùng GET /api/v1/intake?q=… để tìm theo mã, tên hoặc điện thoại. GET /api/v1/patients/:id/recent kiểm patients:read, trạng thái đối chiếu và trả tối đa năm buổi gần nhất theo giờ kết thúc kèm thủ thuật và nhân viên. POST /api/v1/catalog/:kind/apply cho Owner/Admin kiểm phiên bản, danh sách chỉ định bị ảnh hưởng, người duyệt chuyên môn và lý do. Ghi bản mới, thay thế bản trước, nhật ký và chống lặp trong cùng giao dịch. Tách tài khoản thao tác và người duyệt. Sửa qua phiên bản và ngừng dùng giữ tham chiếu cũ.

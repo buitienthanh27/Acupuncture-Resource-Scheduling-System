@@ -1,5 +1,7 @@
 # Auth, truthful reporting, Excel ngày và PITR (OC-06)
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 18/12/2026 · Đã có phần IAM 020. Các phần báo cáo, đóng gói và phục hồi vẫn theo kế hoạch. Xem [specs](specs/), [thiết kế](design.md), [ADR](adr-index.md) và [tiến độ](tasks.md).
 
 [Checkpoint 02/12/2026](../../../Docs/process/records.md#doc-checkpoint-20261202) ghi mốc chốt tài liệu. [Duyệt kiến trúc ngày 17/12](../../../Docs/process/records.md#arch-approval-oc01-20261217) và [quyết định B](../../../Docs/process/records.md#backend-layer-first-20261217) là căn cứ hiện hành. Quyền thực hiện theo từng gói.
@@ -27,7 +29,7 @@ Auth, truthful reporting, Excel ngày và PITR (OC-06) cần nhất quán với 
 
 - Kiểm quyền duyệt trần và chuyển giường, giữ mốc chờ gốc, không nhân đôi năng suất hay dữ liệu Excel do dọn hoặc đổi trạm.
 
-- INT-10 là tùy chọn. Lễ tân chuẩn bị và xem lỗi Excel lịch sử. Owner, Admin và Leader được xác nhận nhóm hợp lệ, giữ đúng quyền chuyên môn và tách dữ liệu nhập lại khi báo cáo.
+- INT-10 là tùy chọn. Điều phối viên chuẩn bị và xem lỗi Excel lịch sử. Owner, Admin và Leader được xác nhận nhóm hợp lệ, giữ đúng quyền chuyên môn và tách dữ liệu nhập lại khi báo cáo.
 - Auth/RBAC/audit migration020 là lát cắt sớm sau catalog010, không chờ xong toàn bộ OC-05.
 - Permission matrix và stream revocation đang mở, clinical approve không suy từ Admin/Owner; immutable runtime audit grants.
 - BKPI-01..11 có formula/source/denominator/history, tách actual/backfill/simulation.

@@ -2,6 +2,7 @@ import express, { type Request, type RequestHandler, type ErrorRequestHandler } 
 import { z } from 'zod'
 import { DomainError } from '../../domain/shared/domain-error.js'
 import type { Identity, Result } from '../../application/ports/resources.js'
+import type { Draft } from '../../application/use-cases/resources/catalog.js'
 import type { ApproveMonitorLimit, ApproveQualification, AssignMachine, ManageBed, ManageEmployee, ManageMachine,
   RequestEmployeeDutyChange } from '../../application/use-cases/resources/resources.js'
 import type { ManageDiagnosisCode, ManageOperatingCalendar, ManagePackage, PublishProcedureVersion, UpdateDispatchPolicy,
@@ -96,19 +97,27 @@ export function catalogRouter(api: Handlers, authenticate: Authenticate, denied?
   read('/history/employees', history('employees'))
 
   function register<T extends { code: string }>(kind: keyof typeof s.definitions, schema: z.ZodType<T>,
-    handler: { execute(user: Identity, input: (T & { id?: string; rowVersion?: number }) | Transition): Promise<Result> }) {
+    handler: { execute(user: Identity, input: (T & { id?: string; rowVersion?: number; apply?: NonNullable<Draft<'procedures'>['apply']> }) | Transition): Promise<Result> }) {
     const path = '/catalog/' + kind
     read(path, r => ({ kind, drafts: r.query.drafts === 'true' }))
     read(path + '/:id', r => ({ kind, drafts: r.query.drafts === 'true', id: s.id.parse(r.params.id) }))
     read('/history/' + kind, history(kind))
     read(path + '/:code/impact', r => ({ impact: kind, code: z.string().max(64).parse(r.params.code) }))
     write('post', path, (u,v) => handler.execute(u, schema.parse(v)))
+    const approval={approver:z.string().trim().min(1).max(120),affected:z.array(s.id)}
+    write('post', path + '/apply', (u,v) => {
+      const { definition, draft, ...apply } = z.strictObject({
+        definition:schema, draft:z.strictObject({ id:s.id, rowVersion:s.rowVersion }).nullable(),
+        replaces:s.id.nullable(), ...approval,
+      }).parse(v)
+      return handler.execute(u,{ ...definition, ...(draft ?? {}), apply })
+    })
     write('patch', path + '/:id', (u,v,id) => {
       const { rowVersion, ...data } = z.looseObject({ rowVersion: s.rowVersion }).parse(v)
       return handler.execute(u, { ...schema.parse(data), rowVersion, id })
     })
     write('post', path + '/:id/approve', (u,v,id) =>
-      handler.execute(u, { ...s.transition.parse(v), id, action: 'publish' }))
+      handler.execute(u, { ...s.transition.extend(approval).parse(v), id, action: 'publish' }))
     write('post', path + '/:id/retire', (u,v,id) =>
       handler.execute(u, { ...s.transition.parse(v), id, action: 'retire' }))
   }

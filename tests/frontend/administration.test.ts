@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { save } from '../../src/frontend/src/features/resources/api'
 import { access, cutoffPreview, editCalendar, editEmployee, editPreferences, newEmployee, qualificationHistory, schedule,
   staffing, type Employee, type Schedule } from '../../src/frontend/src/features/resources/administration'
-import { catalog, impact, saveDraft, transition, type Revision } from '../../src/frontend/src/features/resources/catalog'
+import { catalog, impact, saveDraft, retireVersion, type Revision } from '../../src/frontend/src/features/resources/catalog'
 
 const actor = (roles: string[]) => ({ id:'actor', roles, requiresPasswordChange:false, csrfToken:'local',
   idleUntil:Date.now()+300000, expires:Date.now()+500000 })
@@ -27,12 +27,10 @@ function mockApi(value: unknown) {
 }
 afterEach(() => { vi.unstubAllGlobals() })
 
-it('CAT-03/06 separates personnel, duty and clinical permissions even for a combined account', () => {
-  expect(access(actor(['OWNER']))).toEqual({manage:true,operate:true,draft:true,clinical:false})
+it('CAT-03/06 grants configuration only to owners and administrators', () => {
+  for(const role of ['OWNER','ADMIN'])expect(access(actor([role]))).toEqual({manage:true,operate:true,draft:true,clinical:true})
   expect(access(actor(['TEAM_LEAD']))).toEqual({manage:false,operate:true,draft:false,clinical:false})
-  expect(access(actor(['MEDICAL_LEAD']))).toEqual({manage:false,operate:false,draft:true,clinical:true})
-  expect(access(actor(['ADMIN','MEDICAL_LEAD']))).toEqual({manage:true,operate:true,draft:true,clinical:true})
-  for (const role of ['FRONT_DESK','EXAMINER']) expect(Object.values(access(actor([role]))).some(Boolean)).toBe(false)
+  expect(Object.values(access(actor(['FRONT_DESK']))).some(Boolean)).toBe(false)
 })
 
 it('CAT-03/06 keeps attendance separate from profile changes and handles a pending leave acknowledgement', async () => {
@@ -71,8 +69,8 @@ it('CAT-04/05/07/09 reads only approved entries for desk and builds edits, appro
   const draft: Revision<'diagnosis-codes'> = {...active,id:'v2',version:2,rowVersion:4,status:'DRAFT',approvedAt:null,
     data:{name:'Tên mới'}}
   const calls = mockApi({...base,procedures:[],packages:[],policies:[],'diagnosis-codes':[active,draft]})
-  await catalog(actor(['FRONT_DESK']))
-  const data = await catalog(actor(['MEDICAL_LEAD']))
+  await catalog(actor(['TEAM_LEAD']))
+  const data = await catalog(actor(['ADMIN']))
   await impact(draft)
   expect(calls.map(c => c.url)).toEqual(['/api/v1/catalog','/api/v1/catalog?drafts=true',
     '/api/v1/catalog/diagnosis-codes/TEST%2F01/impact'])
@@ -80,10 +78,8 @@ it('CAT-04/05/07/09 reads only approved entries for desk and builds edits, appro
   expect(edit.method).toBe('PATCH')
   expect(JSON.parse(edit.body).data.rowVersion).toBe(4)
   expect(() => saveDraft(data,active.kind,active.code,active.data,'Sửa tên',active)).toThrow('IMMUTABLE_VERSION')
-  const approve = transition(data,draft,'approve','Duyệt')
-  expect(JSON.parse(approve.body).data).toEqual({code:draft.code,rowVersion:4,replaces:'v1'})
-  expect(transition(data,active,'retire','Ngừng').path).toBe('catalog/diagnosis-codes/v1/retire')
-  expect(() => transition(data,active,'approve','Duyệt')).toThrow('IMMUTABLE_VERSION')
+  expect(retireVersion(data,active,'Ngừng').path).toBe('catalog/diagnosis-codes/v1/retire')
+  expect(() => retireVersion(data,{...active,id:'stale'},'Ngừng')).toThrow('IMMUTABLE_VERSION')
 })
 
 it('CAT-08 keeps live gate state separate from cutoff previews and preference changes', async () => {

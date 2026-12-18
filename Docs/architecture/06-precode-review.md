@@ -1,5 +1,7 @@
 # ClinicFlow · Rà soát trước khi triển khai
 
+> [Cập nhật phân quyền ngày 18/12](../process/records.md#desk-roles-20261218) thay thế các lựa chọn phân quyền trước đây trong bản review này, kể cả 104A và 105A. Dùng [ma trận hiện hành](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) khi triển khai và kiểm thử.
+
 **17/12/2026 · Main tại `ed206f1` và bản kế hoạch cục bộ sau câu 108.** [103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217) · [Ma trận yêu cầu và đầu việc](../process/evidence/architecture-review-q103-q108-trace-2026-12-17.json) · [Quyết định 90A–96A](../process/records.md#arch-review-q90-q96-20261217) · [97A–102A](../requirements/configurable-dispatch.md) · [Review OC-06](12-review-oc06.md) · [Quyết định 60A–66B](../process/records.md#arch-review-q60-q66-20261216) · [67A–74A](../process/records.md#arch-review-q67-q74-20261216) · [75A–82A](../process/records.md#arch-review-q75-q82-20261216) · [83–89](../process/records.md#arch-review-q83-q89-20261216) · [Review OC-05](11-review-oc05.md) · [Review OC-04](10-review-oc04.md) · [Review OC-03](09-review-oc03.md) · [Review OC-01, OC-02 và quyền](08-review-oc01-oc02.md) · [Kiểm tra UI khi đến lượt](07-desktop-ui-review.md)
 
 ## 1. Kết luận
@@ -69,9 +71,9 @@ CSDL có `bed_contact_at`, `bed_vacated_at` và thời điểm xác nhận dọn
 
 Đặc tả cho phép y lệnh ngoài đã xác nhận, duyệt Scenario B từng trường hợp, rà soát sau 42 buổi và tiếp tục cùng mã nếu đúng thực tế. Bảng API trước lượt 75–82 chưa chỉ ra cách ghi đủ các quyết định này, đặc biệt khi không có khám đầu hoặc khi mã bệnh không thay đổi. Quyền nhập hồ sơ, điều phối hay quản trị không thay thế phê duyệt chuyên môn.
 
-**Đã chốt 77A–81A.** Kiểm một liệu trình mở và cặp lượt với liệu trình. Phân biệt chờ xác minh y lệnh, chờ bổ sung sau khám và chờ giường. Kiểm giới hạn trước duyệt cả chỉ định. Ghi riêng xác nhận lượt 43, 44 và từng lượt tiếp theo còn trên ngưỡng. Duyệt Scenario B theo ca vẫn thuộc MEDICAL_LEAD. Xem [Backend LLD](03-backend-lld.md#6-hop-dong-http).
+**Đã chốt 77A–81A.** Kiểm một liệu trình mở và cặp lượt với liệu trình. Phân biệt chờ xác minh y lệnh, chờ bổ sung sau khám và chờ giường. Kiểm giới hạn trước duyệt cả chỉ định. Ghi riêng xác nhận lượt 43, 44 và từng lượt tiếp theo còn trên ngưỡng. Duyệt Scenario B theo ca vẫn thuộc OWNER/ADMIN. Xem [Backend LLD](03-backend-lld.md#6-hop-dong-http).
 
-**Cách đóng** — OC-02 task 4.4, OC-03 task 2.15/2.16/3.11/4.7. Kiểm Lễ tân chỉ có quyền tiếp nhận, Admin không kiêm chuyên môn, người được phép xác nhận và chỉ định bị sửa sau phê duyệt. Lượt 43 được tiếp tục đúng mã sau khi rà soát hợp lệ và có nguồn.
+**Cách đóng** — OC-02 task 4.4, OC-03 task 2.15/2.16/3.11/4.7. Kiểm Điều phối viên thiếu căn cứ chuyên môn, Admin đang dùng lệnh đính chính, người được phép xác nhận và chỉ định bị sửa sau phê duyệt. Lượt 43 được tiếp tục đúng mã sau khi rà soát hợp lệ và có nguồn.
 
 ### R05 · Nhập thêm lịch sử khi đã có buổi mới
 
@@ -79,7 +81,7 @@ CSDL có `bed_contact_at`, `bed_vacated_at` và thời điểm xác nhận dọn
 
 Ba điểm cần xử lý cùng nhau. Mã bệnh cũ có thể đã ngừng dùng trong danh mục hiện tại. Trang nhập có căn cứ xác nhận nhưng nguồn không luôn trùng tài khoản hoặc nhân viên chuyên môn hiện tại. Lịch sử nạp sau có thể làm thay đổi điều kiện của một lượt đã gán. CSDL có trường bắt buộc về người xác nhận và có giới hạn số buổi đã hoàn tất của liệu trình.
 
-**Đã chốt 82A.** Đối chiếu ngay khi nhập, phân biệt mã hợp lệ tại thời điểm lịch sử với mã đang dùng cho chỉ định mới. Ánh xạ bằng chứng nguồn và người đối chiếu riêng, không gán Lễ tân thành người xác nhận chuyên môn. Nếu không khớp thì giữ lỗi đúng nhóm bệnh nhân. Khóa và đọc lại hồ sơ khi ghi, tính lại các mốc 21/7/42, kiểm lại kế hoạch chưa bắt đầu. Không dựng sự kiện giả, xóa lượt thật hoặc tự dừng công việc đang diễn ra.
+**Đã chốt 82A.** Đối chiếu ngay khi nhập, phân biệt mã hợp lệ tại thời điểm lịch sử với mã đang dùng cho chỉ định mới. Ánh xạ bằng chứng nguồn và người đối chiếu riêng, không gán Điều phối viên thành người xác nhận chuyên môn. Nếu không khớp thì giữ lỗi đúng nhóm bệnh nhân. Khóa và đọc lại hồ sơ khi ghi, tính lại các mốc 21/7/42, kiểm lại kế hoạch chưa bắt đầu. Không dựng sự kiện giả, xóa lượt thật hoặc tự dừng công việc đang diễn ra.
 
 **Cách đóng** — OC-03 task 2.11/2.17/3.8/3.12/5.7 và OC-06 task 6.33/6.37. Tệp có 95 nhóm đúng và 5 lỗi. Sau xem trước có thêm một lượt thực, một mã cũ ngừng dùng, một lượt được gán. Chứng minh nhập lại không trùng, giữ đúng số thực khi vượt tổng và có căn cứ, không bỏ qua giới hạn và không chặn bệnh nhân khác. Không có tệp vẫn dùng mới ngay.
 

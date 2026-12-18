@@ -120,7 +120,7 @@ Chỉ patient đã có mặt, order/exam/diagnosis hợp lệ SHALL vào tập x
 
 ### Requirement: DSP-03 FIXED FLEXIBLE và Scenario A B
 
-Hệ thống SHALL giữ cùng giường trong điều phối thông thường. Chỉ xử lý chuyển vì sự cố theo EXE-07. FIXED mặc định theo y lệnh. FLEXIBLE chỉ xét hoán vị được y lệnh cho phép trong giới hạn gói và chính sách. Scenario A mặc định. Scenario B MUST có MEDICAL_LEAD duyệt policy và ca, có đủ quy tắc đệm khi chồng pha. Không giới hạn danh mục ở ba thủ thuật.
+Hệ thống SHALL giữ cùng giường trong điều phối thông thường. Chỉ xử lý chuyển vì sự cố theo EXE-07. FIXED mặc định theo y lệnh. FLEXIBLE chỉ xét hoán vị được y lệnh cho phép trong giới hạn gói và chính sách. Scenario A mặc định. Scenario B MUST có OWNER/ADMIN duyệt policy và ca, có đủ quy tắc đệm khi chồng pha. Không giới hạn danh mục ở ba thủ thuật.
 
 #### Scenario: DSP-03-S1 Làm phương pháp khác trước khi chờ máy
 - **GIVEN** y lệnh E+M cho phép FLEXIBLE, gói và chính sách cho phép, giường và nhân viên rảnh nhưng máy E bận thêm 15 phút
@@ -226,9 +226,9 @@ TEAM_LEAD/ADMIN/OWNER SHALL chọn AUTO_ASSIGN hoặc RECOMMEND_ONLY. Auto gán 
 - **THEN** không cho gán trước khi hoàn tất OPS-05, mở ca hợp lệ và đáp ứng điều kiện tiếp tục
 
 #### Scenario: DSP-05-S12 Phân quyền tiếp tục Auto
-- **GIVEN** đang chờ xác nhận sau sự cố, Lễ tân chỉ có quyền tiếp nhận
-- **WHEN** Lễ tân xác nhận rồi Leader có dispatch:mode xác nhận với dữ liệu mới
-- **THEN** lần đầu bị từ chối và giữ chặn, lần sau cho xét lại đúng ca, không bỏ qua OPS-05
+- **GIVEN** Auto chờ xác nhận sau sự cố
+- **WHEN** phiên bị thu hồi rồi phiên hợp lệ lần lượt gửi xác nhận
+- **THEN** giữ chặn ở lần đầu, chỉ xét lại sau lần hợp lệ và vẫn kiểm OPS-05
 
 #### Scenario: DSP-05-S13 Đóng bình thường khi còn chờ xác nhận
 - **GIVEN** Auto tạm chặn sau sự cố và chưa ai xác nhận tiếp tục
@@ -414,7 +414,7 @@ Khi nhân viên nghỉ đột xuất, hệ thống SHALL chỉ tự thay trên p
 
 ### Requirement: DSP-16 Chờ có lý do và mốc xét lại
 
-Chỉ TEAM_LEAD SHALL đặt chờ thủ công có lý do và mốc tương lai trong ca cho người hiện diện đang chờ giường. Không giữ tài nguyên. MUST giữ mốc hàng chờ, lượt vượt và nhắc Leader. Khi đến hạn phải xét lại theo chế độ hiện tại, kể cả khi không có sự kiện mới. Không tự phê duyệt vượt, gia hạn, chuyển ca, bỏ chặn sau sự cố hoặc phục hồi.
+Cả ba vai trò SHALL đặt chờ thủ công có lý do và mốc tương lai trong ca cho người hiện diện đang chờ giường. Không giữ tài nguyên. MUST giữ mốc hàng chờ, lượt vượt và nhắc Leader. Khi đến hạn phải xét lại theo chế độ hiện tại, kể cả khi không có sự kiện mới. Không tự phê duyệt vượt, gia hạn, chuyển ca, bỏ chặn sau sự cố hoặc phục hồi.
 
 #### Scenario: DSP-16-S1 Tới hạn không có sự kiện
 - **GIVEN** chờ từ 08:00, Leader hẹn xét lại 08:35, đang ở Gợi ý
@@ -427,7 +427,7 @@ Chỉ TEAM_LEAD SHALL đặt chờ thủ công có lý do và mốc tương lai 
 - **THEN** vẫn cần ngoại lệ Leader theo DSP-13 nếu không có trở ngại khác, không coi lý do chờ là duyệt vượt
 
 #### Scenario: DSP-16-S3 Sai thẩm quyền hoặc mốc
-- **GIVEN** Lễ tân đặt chờ hoặc Leader thiếu lý do, chọn giờ đã qua hoặc chạm cuối ca
+- **GIVEN** Phiên hết hạn đặt chờ hoặc Leader thiếu lý do, chọn giờ đã qua hoặc chạm cuối ca
 - **WHEN** gửi lệnh
 - **THEN** từ chối, không thay đổi hàng chờ
 
@@ -462,7 +462,7 @@ Khi chạm giới hạn thời gian, hệ thống SHALL giữ phương án tốt
 
 ### Requirement: DSP-18 Tính lại theo cấu hình và cân bằng tải
 
-Bộ xếp lịch SHALL dựng đủ khoảng theo bước và cấu hình đã duyệt cho Auto, Gợi ý, kiểm gán tay, dự báo và mô phỏng. MUST bảo vệ điều kiện bắt buộc, thứ tự và giờ sớm nhất trước số lượt kịp và chi phí chờ. Khi ngang nhau Owner/Admin/Leader được đổi trong ca giữa ưu tiên lịch sử (mặc định) hoặc cân bằng phút bận hiện có và dự kiến trong cùng khoảng xét. Đổi cấu hình, nguồn lực, việc thật hoặc tiến độ làm mất hiệu lực kết quả cũ.
+Bộ xếp lịch SHALL dựng đủ khoảng theo bước và cấu hình đã duyệt cho Auto, Gợi ý, kiểm gán tay, dự báo và mô phỏng. MUST bảo vệ điều kiện bắt buộc, thứ tự và giờ sớm nhất trước số lượt kịp và chi phí chờ. Khi ngang nhau Owner/Admin được đổi trong ca giữa ưu tiên lịch sử (mặc định) hoặc cân bằng phút bận hiện có và dự kiến trong cùng khoảng xét. Đổi cấu hình, nguồn lực, việc thật hoặc tiến độ làm mất hiệu lực kết quả cũ.
 
 #### Scenario: DSP-18-S1 Cùng thời gian, khác tải
 - **GIVEN** A từng phục vụ có 40 phút bận trong khoảng xét, B có 10 phút, cả hai đủ điều kiện và trống đúng bước mới 15 phút

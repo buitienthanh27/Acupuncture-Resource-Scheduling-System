@@ -1,3 +1,6 @@
+import { BoardEvents } from '../presentation/routers/board-events.js'
+import { authenticated } from '../application/use-cases/identity/accounts.js'
+import type { TransactionContext } from '../domain/shared/transaction-context.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { PgUnitOfWork } from '../infrastructure/database/pg-unit-of-work.js'
 import type { StartupPorts } from '../application/use-cases/system/startup.js'
@@ -14,12 +17,16 @@ export type IdentityBindings = Omit<IdentityOptions, 'verified'> &
   Pick<Dependencies, 'datasetId' | 'failureLimit' | 'cooldownMs' | 'revokeStreams'>
 
 export function composeIdentity(uow: PgUnitOfWork, installation: StartupPorts, local: IdentityBindings,
-  readBinding: Binding) {
+  readBinding: Binding, revision:(tx:TransactionContext)=>Promise<{epoch:string;revision:string;now:number}>) {
   const scope = new PgIdentityScope(uow.resolve, readBinding)
   for (const limit of [local.failureLimit,local.cooldownMs,local.attemptsPerMinute]) {
     if (!Number.isSafeInteger(limit) || limit <= 0) throw new Error('Invalid authentication limits')
   }
-  const deps = { ...local, uow, secrets, scope }
+  const events=new BoardEvents()
+  const deps = { ...local, uow, secrets, scope, revokeStreams(user:string,session?:string){
+    events.revoke(user,session)
+    local.revokeStreams(user,session)
+  } }
   // Only the request's session digest is ambient. Database contexts are always explicit.
   const hashes = new AsyncLocalStorage<string>()
   const current = () => hashes.getStore() ?? ''
@@ -49,5 +56,15 @@ export function composeIdentity(uow: PgUnitOfWork, installation: StartupPorts, l
     return principal.id
   }
   const denied = (requestId:string) => security.denied(current(),requestId)
-  return { router, security, authenticate, denied, digest: secrets.digest }
+  router.get('/events/station-board',events.subscribe(async hash=>{
+    const host=await inspect()
+    if(host.binding!=='established'||host.recovery)throw new DomainError('CATALOG_UNAVAILABLE')
+    return uow.run(async tx=>{
+      const state=await revision(tx)
+      const principal=await authenticated(deps,scope.forTransaction(tx),hash,{permission:'events:board'})
+      return {user:principal.id,session:principal.sessionId,boardRevision:state.revision,
+        recoveryEpoch:state.epoch,serverTime:state.now}
+    })
+  }))
+  return { router, security, authenticate, denied, events, digest: secrets.digest }
 }

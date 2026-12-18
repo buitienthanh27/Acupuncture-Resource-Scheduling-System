@@ -13,7 +13,7 @@ function Administration({tab}:{tab:Exclude<Section,'stations'>}) {
   const {data,controls:ui,busy,notice,expired,issue,reload,generation}=useAdministration(tab)
   const catalog=tab!=='staff' && tab!=='calendar'
   const rights=ui && access(ui.user)
-  const readOnly=tab==='calendar'?!rights?.manage:tab==='preferences'?!rights?.operate:
+  const readOnly=tab==='calendar'?!rights?.manage:tab==='preferences'?!rights?.manage:
     tab==='staff'?!rights?.operate && !rights?.clinical:!rights?.draft
   return <div className={s.shell}>
     <TopBar user={ui?.user} readOnly={readOnly} busy={busy} refresh={reload} catalog={catalog}/>

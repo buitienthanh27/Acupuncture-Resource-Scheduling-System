@@ -18,8 +18,8 @@ context: |
     inserting staff with qualified fallback), Moxibustion (15m direct), Massage
     (20m direct) — and 7 standard service packages (expandable via UI).
   - Concurrency & Buffers: Default Scenario A (sequential); Scenario B (Moxibustion
-    during machine run) opt-in only when approved by Medical Lead. Concurrent
-    monitoring limits are approved by MEDICAL_LEAD per employee. Unset blocks new monitoring.
+    during machine run) opt-in only when approved by Owner/Admin. Concurrent
+    monitoring limits are approved by OWNER/ADMIN per employee. Unset blocks new monitoring.
     The outgoing performer normally cleans within configured buffers (seed 1m between
     procedures, 2m turnover). Confirm actual cleanup. Merge overlapping staff transitions,
     keep portable moves separate. Durations are versioned estimates.
@@ -36,14 +36,15 @@ context: |
     Coordinator chooses Recommend or Auto-Assign. Prefer earliest feasible present waiter
     before throughput. Record a blocker or reasoned exception for every bypass. Alert Leader
     by default at 2 bypasses OR 30 minutes. Temporary absence before bed use releases unused holds
-    after Leader confirmation and preserves the visit and original queue position.
+    after explicit operator confirmation and preserves the visit and original queue position.
     Incidents with no replacement, an unusable bed or lost supervision alert Leader and
-    Medical Lead. A bed transfer requires clinical confirmation, actual handoff and history.
+    Owner/Admin. A bed transfer requires clinical confirmation, actual handoff and history.
   - UX & Actors (DEC-PRODUCT-033/035 scoped to Windows by OC-06 ADR-0012): operational
     and administrative controls reside on the Admin / Team Lead centralized Windows
     screens (3-group Station Dashboard: IN_TREATMENT, READY, CLEANING with 1-click card
     actions and SSE sync) so the clinic runs completely without requiring staff phones.
-    The Windows release has six central roles. No practitioner login, personal routes,
+    Only OWNER/ADMIN configure catalogs, credentials, skills and algorithm parameters. All three operate the desk and record actual performers, clinical decisions and sources separately.
+    The Windows release has three roles (OWNER, ADMIN, TEAM_LEAD). No practitioner login, personal routes,
     practitioner-preview API or mobile toggle. Keep employee identity, attendance, skills, assignment
     and actual performer separate from the operator who confirms work.
 
@@ -247,7 +248,7 @@ context: |
     patient to improve throughput. Score previous service only among equivalent plans.
     Q84A: Auto may replace staff on a prior automatic assignment after sudden leave
     only on verified non-use, preserving patient, bed, order and start time.
-    Q85A: TEAM_LEAD sets reason and in-shift review time. Re-evaluate on time in
+    Q85A: Any of the three operators sets a reason and in-shift review time. Re-evaluate on time in
     current mode. Preserve queue age and alerts. No resource hold or implicit bypass.
     Q86A: one shared interval (seed 1m) for the portable machine and actual mover. This task
     alone is not clinical participation, prior service or an execution export row.
@@ -259,7 +260,7 @@ context: |
     with the excluded count. Keep unknown patients in total waiting.
     Q90A-96A: preserve effective and recorded times, pause and resume machine steps only
     after clinical clearance for resume. Keep actual handoff segments and execution ID.
-    Time cleaning from actual start. TEAM_LEAD may assign an eligible substitute with reason.
+    Time cleaning from actual start. Any of the three operators may assign an eligible substitute with reason.
     OWNER, ADMIN or TEAM_LEAD may correct performer/time with evidence and audit after close.
     Group overdue reminders until seen or resolved (default 2 minutes). Never release on time alone.
     Q97A-102A: keep real progress even above the agreed total. Warn before each excess visit
@@ -270,14 +271,13 @@ context: |
     L, D and the diagnosis review threshold can change in either direction with clinical approval.
     Invalidate stale proposals, preserve actual work, stop new assignments to draining resources.
     Q103A-107A and Q108B: OWNER, ADMIN or TEAM_LEAD acknowledges each projected excess
-    visit with reason and may change the audited tie-breaker in shift. EXAMINER or
-    MEDICAL_LEAD explicitly closes an active course after work is resolved. Report actual
+    visit with reason. Only OWNER/ADMIN change scheduling preferences. Any of the three operators explicitly closes an active course after work is resolved. Report actual
     overruns once per course separately from daily Excel. Corrected export days stay pending
     until a current complete save per day. Warn locally below a configurable free GB threshold
     or when the next backup cannot fit. Preserve good generations and WAL.
     Q54B and Q55-59: optional Excel .xlsx history import, all patients and courses.
     Allow a fresh start without a file and later import. Validate supplied records only.
-    Front desk can preview. Only OWNER, ADMIN or TEAM_LEAD can confirm valid patient
+    The operator can preview. Only OWNER, ADMIN or TEAM_LEAD can confirm valid patient
     groups. Preserve error lists for retry, clinical authority and existing records.
     No duplicate counts or live holds. Do not bypass the post-restore review.
     Q34C: measure patient lookup, suggestions and forecast p95 separately on the target

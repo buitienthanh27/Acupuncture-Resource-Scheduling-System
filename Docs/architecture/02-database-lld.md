@@ -2,7 +2,7 @@
 
 | Thuộc tính | Chi tiết |
 | --- | --- |
-| **Mã tài liệu** | `ARCH-LLD-DB-001` (`v1.9`, 17/12/2026, thiết kế đang review, chưa chạy migration) |
+| **Mã tài liệu** | `ARCH-LLD-DB-001` (`v1.10`, 18/12/2026, đã kiểm migration trên PostgreSQL 18 thử) |
 | **Hệ quản trị CSDL** | **PostgreSQL 18.x** (Bắt buộc bật `btree_gist` và `pg_trgm`) |
 | **Quy mô mô hình** | **26 bảng vật lý**: resources-catalog 12, clinical-operations 9, identity-audit-reporting 5; manifest mục 4 là nguồn đếm migration/restore. Không xóa vật lý lịch sử đã sử dụng. |
 | **Múi giờ lưu trữ** | Toàn bộ cột thời gian dùng `TIMESTAMPTZ` (lưu UTC, tầng hiển thị/báo cáo quy đổi theo `Asia/Ho_Chi_Minh`) |
@@ -267,7 +267,7 @@ CREATE TABLE scheduling_policies (
     CHECK (NOT is_active OR (approved_by_user_id IS NOT NULL AND approved_at IS NOT NULL))
 );
 CREATE UNIQUE INDEX ux_one_active_policy ON scheduling_policies ((is_active)) WHERE is_active;
--- Seed clinical records ở DRAFT/inactive; sau 020 tạo tài khoản/role để Medical Lead approve.
+-- Seed clinical records ở DRAFT/inactive; sau 020 tạo tài khoản/role để Owner/Admin approve.
 -- Không dùng approved_by giả hoặc active fallback khi chưa có policy được duyệt.
 
 -- 8. Trạng thái vận hành tức thời của Quầy & Bàn điều phối (Singleton Row id = 1)
@@ -596,6 +596,7 @@ CREATE TABLE resource_reservations (
     bed_vacated_at      TIMESTAMPTZ,
     cleanup_started_at  TIMESTAMPTZ,
     cleanup_min_minutes INT CHECK (cleanup_min_minutes > 0),
+    cleanup_pauses      TSTZMULTIRANGE NOT NULL DEFAULT '{}',
     cleanup_employee_id UUID REFERENCES employees(id),
     cleanup_confirmed_at TIMESTAMPTZ,
     cleanup_confirmed_by UUID,
@@ -662,7 +663,7 @@ CREATE TABLE users (
 CREATE TABLE user_roles (
     user_id             UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     role_code           VARCHAR(24) NOT NULL
-                        CHECK (role_code IN ('OWNER', 'ADMIN', 'MEDICAL_LEAD', 'EXAMINER', 'TEAM_LEAD', 'FRONT_DESK')),
+                        CHECK (role_code IN ('OWNER', 'ADMIN', 'TEAM_LEAD')),
     granted_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     granted_by_user_id  UUID,
     PRIMARY KEY (user_id, role_code)
@@ -738,7 +739,7 @@ Mọi range nửa mở [start,end), lower hữu hạn và không rỗng. `reserv
 | STAFF_DIRECT | Chuyển máy lưu động, pha trực tiếp và hợp các đệm chuyển việc, dọn của người vừa làm | Giữ đến hết đệm và xác nhận dọn cuối nếu có. Không giữ trực tiếp suốt MACHINE_RUN |
 | MACHINE | Từ move/setup đến CLOSEOUT, một phút chuyển cùng người khi đổi giường | Từ acquire/move thực tế đến confirm CLOSEOUT; không nhả khi hết planned time |
 
-Trần monitor không được bảo vệ bằng EXCLUDE STAFF_DIRECT: mọi commit/start/handoff và cập nhật trần khóa employee rồi sweep-line max windows, cùng tx và cùng protocol với duty/qualification writers. Dùng trần riêng được MEDICAL_LEAD duyệt trên employees, NULL hoặc 0 không nhận giám sát mới. Dùng version hiện có và audit trước/sau để dựng lịch sử. Giảm trần dưới tải đang chạy phải báo vượt tải, giữ thực tế và xét lại kế hoạch chưa chạy. Count mỗi machine-run một lần, dùng actual open range cho IN_PROGRESS. Actual overrun invalidate/replan PLANNED phần chưa bắt đầu thay vì kéo một range hữu hạn vào claim tương lai; không thay actual history. Release/swap/handoff đóng segment cũ, giữ lại row và append audit, mở segment mới. Khi phase/bước đã bắt đầu hoặc hoàn tất, PLANNED claim tương ứng chuyển RELEASED và giữ history; không để planned cũ khóa giả việc đã xong. Future steps chưa bắt đầu vẫn qua revalidation/replan.
+Trần monitor không được bảo vệ bằng EXCLUDE STAFF_DIRECT: mọi commit/start/handoff và cập nhật trần khóa employee rồi sweep-line max windows, cùng tx và cùng protocol với duty/qualification writers. Dùng trần riêng được OWNER/ADMIN duyệt trên employees, NULL hoặc 0 không nhận giám sát mới. Dùng version hiện có và audit trước/sau để dựng lịch sử. Giảm trần dưới tải đang chạy phải báo vượt tải, giữ thực tế và xét lại kế hoạch chưa chạy. Count mỗi machine-run một lần, dùng actual open range cho IN_PROGRESS. Actual overrun invalidate/replan PLANNED phần chưa bắt đầu thay vì kéo một range hữu hạn vào claim tương lai; không thay actual history. Release/swap/handoff đóng segment cũ, giữ lại row và append audit, mở segment mới. Khi phase/bước đã bắt đầu hoặc hoàn tất, PLANNED claim tương ứng chuyển RELEASED và giữ history; không để planned cũ khóa giả việc đã xong. Future steps chưa bắt đầu vẫn qua revalidation/replan.
 
 **83A, 88A+B.** Khi chốt nhiều lượt đồng thời, dùng một mã nhóm và mốc bắt đầu dự kiến chung trong dispatch_explanation. Không xét thứ tự INSERT để ghi vượt. Khóa cả nhóm và kiểm phiên bản cùng dữ kiện. Nếu một phần mất hiệu lực thì rollback cả nhóm. Lưu chế độ, phiên bản, lý do chọn, trạng thái kết thúc tìm kiếm và số ứng viên đã kiểm. Không ghi phân công từ xem trước, dự báo hoặc mô phỏng.
 
@@ -752,7 +753,7 @@ Khóa toàn bộ tập affected theo patient/course/visit/session/employee/bed/m
 
 Employee duty/pending lưu hiện trạng; timeline nằm trong audit_logs: EMPLOYEE_CREATED, DUTY_CHANGE_REQUESTED, DUTY_STATUS_CHANGED, EMPLOYEE_CAPABILITY_CHANGED, RESOURCE_STATUS_CHANGED có effectiveAt và before/after có schema. Khóa employee khi đổi duty hoặc qualifications. Nghỉ pending loại khỏi nhận mới ngay, giữ việc/monitor tới handoff. Seed duty OFF_DUTY; không suy attendance từ login, ngày hoặc giờ ca.
 
-**68A–69A.** MEDICAL_LEAD duyệt một tập kỹ năng cho mỗi kỳ [từ, đến) của cặp nhân viên và thủ thuật. NULL ở cuối là chưa định ngày hết hạn. Khi thay một kỹ năng, khóa nhân viên, kết thúc kỳ cũ và ghi tập đầy đủ cho kỳ mới trong cùng giao dịch. Không xóa kỳ đã dùng. Kiểm kỹ năng tương ứng DIRECT, SETUP_DIRECT, MACHINE_RUN và CLOSEOUT suốt bước, kể cả khi có hai kỳ liền nhau. Không lấp khoảng trống bằng suy đoán. Lịch và trần giám sát được kiểm riêng. Dùng [btree_gist](https://www.postgresql.org/docs/18/btree-gist.html) đã có ở 001_extensions cho phép so bằng UUID trong ràng buộc loại trừ.
+**68A–69A.** OWNER/ADMIN duyệt một tập kỹ năng cho mỗi kỳ [từ, đến) của cặp nhân viên và thủ thuật. NULL ở cuối là chưa định ngày hết hạn. Khi thay một kỹ năng, khóa nhân viên, kết thúc kỳ cũ và ghi tập đầy đủ cho kỳ mới trong cùng giao dịch. Không xóa kỳ đã dùng. Kiểm kỹ năng tương ứng DIRECT, SETUP_DIRECT, MACHINE_RUN và CLOSEOUT suốt bước, kể cả khi có hai kỳ liền nhau. Không lấp khoảng trống bằng suy đoán. Lịch và trần giám sát được kiểm riêng. Dùng [btree_gist](https://www.postgresql.org/docs/18/btree-gist.html) đã có ở 001_extensions cho phép so bằng UUID trong ràng buộc loại trừ.
 
 **Hàng chờ.** Giữ nguyên queued_for_bed_at và bypass_count khi tạm vắng trong cùng ca. Ghi trong audit_logs các lần vắng, trở lại và vượt lượt, gồm thời điểm, lý do, actor hoặc SYSTEM và cặp visit trước/sau. Khóa các visit bị ảnh hưởng theo thứ tự chung, kiểm lại revision cùng điều kiện, chống trùng theo cặp trên lịch sử đã commit trước khi tăng. Chỉ tính người chờ có mặt. Không suy ra vắng từ đồng hồ. Hủy RESERVED chỉ khi xác minh chưa dùng, đóng giữ chỗ và chuyển bước PLANNED sang SKIPPED có lý do trong cùng giao dịch. Lượt trở lại có thể nhận session mới, không hồi sinh lệnh cũ.
 
@@ -771,6 +772,8 @@ Employee duty/pending lưu hiện trạng; timeline nằm trong audit_logs: EMPL
 **107A · 020/040.** Dùng audit_logs của IAM với entity_type = DAILY_EXPORT và entity_id là ngày YYYY-MM-DD. Cổng audit ghi DAILY_EXPORT_INVALIDATED cho tập ngày bị ảnh hưởng bởi báo cáo đã xuất cùng giao dịch SEC-07. Sự kiện đính chính SEC-07 luôn giữ ngày cũ và mới cùng revision để phát hiện sửa trong lần xuất đầu. Dùng after_state có cấu trúc lưu mã bản xuất, epoch, revision, phạm vi, mốc sửa và tham chiếu cần thiết theo loại sự kiện. Không sao chép tệp hoặc đường dẫn. Lấy mốc sửa mới nhất theo board_revision được cấp dưới khóa singleton, không sắp theo giờ máy. DAILY_EXPORT_SAVED chỉ giải quyết đúng mốc của bản đầy đủ. Các sự kiện lưu và sửa nối thêm qua chỉ mục hiện có. Không xóa nhắc còn hiệu lực khi xoay epoch, không nhận biên nhận cũ. Xem [ADR-0014](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0014-daily-export-reconciliation.md).
 
 Các cặp đồng thời ghi rõ hai bước, phiên bản và điều kiện đệm trong phạm vi đã duyệt. Kiểm giao của chính sách, gói, y lệnh và xác nhận từng ca. Mặc định rỗng tức tuần tự, không mở tự động cho thủ thuật mới. Kiểm từng cặp phiên bản qua catalog. Dùng stable orderItemId cho từng vị trí kể cả khi lặp thủ thuật.
+
+**OC-04 · Kiểm chứng 040 ngày 18/12.** [Migration thực thi](../../src/backend/infrastructure/database/migrations/040_treatment_execution.sql) giữ nguyên 26 bảng. [Bài nâng cấp](../../tests/integration/upgrade-040.test.ts) chạy 031 đến 040 rồi áp phần bắt đầu tại `-- OC04-GUARDS-20261218:` trên schema 040 cũ đã có giữ chỗ. Với cơ sở dữ liệu mới chạy cả tệp một lần. Với đúng bản 040 cũ chỉ áp phần bổ sung một lần trong giao dịch sau khi đối chiếu revision và dữ liệu. Nếu ràng buộc không thỏa, rollback và kiểm tra lịch sử, không tự xóa chứng cứ. Chưa áp dụng bản cài khách. Khối này bảo vệ dấu tiếp xúc và xác minh trả giường, trừ `cleanup_pauses` khi xác nhận, kiểm đoạn hiệu lực và cặp máy di động với người chuyển tại commit. `dispatch_explanation.reviewed` giữ các phiên bản đã xét. `pendingReview` đánh dấu các bước phải xét lại sau quá giờ.
 
 **90A–92A, 95A–96A · 040.** effective_segments trên bước giữ các đoạn hiệu lực gồm định danh đoạn, loại, người, vai trò hoặc máy, giờ bắt đầu và kết thúc, nguồn ghi. Chỉ có một đoạn trực tiếp đang mở trên mỗi bước. Tách các khoảng chạy máy, ngừng, mất giám sát và bàn giao. Không suy máy đã chạy từ occupied_range. Giữ các mốc gốc và actor trong audit, kiểm tập đoạn theo session version. Liên kết xác nhận tiếp tục, đã thấy quá hạn và đính chính với đúng lần sự kiện qua audit có cấu trúc. Không sửa ACTUAL cũ khi đính chính. Bản hiệu lực là nguồn đọc thống nhất cho báo cáo và ưu tiên, actual holds vẫn bảo vệ lịch thật. HISTORICAL giữ nguồn riêng theo INT-10.
 
@@ -818,7 +821,7 @@ Nguồn SQL hiện hành ở [infrastructure/database/migrations](../../src/back
 | 030_intake_diagnoses | OC-03, sau 010/020 | 6: patients, patient_diagnoses, treatment_courses, visits, initial_examinations, treatment_orders | Xác nhận vượt trên lượt, kết thúc theo quyền, đếm thực, pending course NULL, valid clinical diagnosis, không trùng liệu trình mở hoặc lượt hoạt động, ca, lượt hoãn và hẹn xét lại, FK khám đúng cặp, căn cứ lịch sử, history và identity FK, phiên bản và phạm vi duyệt chỉ định |
 | 031_exam_reservations | OC-03, sau 030 | 1: resource_reservations bản exam-only | Chỉ có initial_exam_id NOT NULL; chưa có session_id/session_step_id; check owner initial exam và GiST phase, trả sau xác nhận và đệm kể cả chờ bổ sung; exam/direct contention trên PG18 thật |
 | 040_treatment_execution | OC-04, sau 031 | 2: treatment_sessions, treatment_session_steps; ALTER resource_reservations | Thêm session/step IDs và FKs, initial_exam_id nullable + owner XOR; FK ghép thủ thuật và phiên bản, procedure execution identity/actual holds, đoạn hiệu lực, tạm ngừng, tiếp xúc, giờ dọn theo cấu hình, xác minh chưa dùng và cặp chuyển máy; 50x contention |
-| 050_integrity_and_seed | OC-02/03/04/06 | 0 | FK/check/index bổ sung và seed synthetic có nhãn, clinical seed DRAFT/inactive chờ Medical Lead duyệt sau IAM020; đối chiếu manifest cuối 26 bảng |
+| 050_integrity_and_seed | OC-02/03/04/06 | 0 | FK/check/index bổ sung và seed synthetic có nhãn, clinical seed DRAFT/inactive chờ Owner/Admin duyệt sau IAM020; đối chiếu manifest cuối 26 bảng |
 
 Không đòi OC-03 tạo bảng session giả hoặc chờ xong OC-04 mới kiểm exam. OC-06 SEC là lát cắt sớm có dependency 010; KPI/Ops/export là lát cắt sau, không đóng cả OC-06 từ auth pass. 031 -> 040 là migration ALTER giữ nguyên reservations khám, không drop/create mất dữ liệu. Test up trên database trống và upgrade từ 031 có exam data trên PostgreSQL 18 thật; down/forward recovery theo rủi ro, không dùng PostgreSQL giả.
 
@@ -838,6 +841,10 @@ Chỉ lịch sử RETROACTIVE đã kết thúc được thiếu kế hoạch, ch
 
 ### Môi trường Windows một máy
 
-Cụm PostgreSQL 18 cục bộ chạy dưới dạng Windows Service riêng của ClinicFlow, giữ 26 bảng và các ràng buộc lịch. Cả ứng dụng và công cụ sao lưu do Windows Task Scheduler gọi đều phải kiểm tra đúng định danh cụm và so dataset_id bằng truy vấn chỉ đọc trước ghi hoặc sao lưu. Mỗi hồ sơ nhân viên có thể tồn tại không cần tài khoản. Sáu vai trò tại quầy vẫn tách khỏi người thực sự thực hiện, kể cả khi Owner/Admin/Leader ghi nhận thay. Chưa có migration sản xuất cần chuyển đổi. Nếu gặp dữ liệu từ mô hình quyền khác thì dừng và đối chiếu trước khi nâng cấp, không tự gán quyền thay thế.
+Cụm PostgreSQL 18 cục bộ chạy dưới dạng Windows Service riêng của ClinicFlow, giữ 26 bảng và các ràng buộc lịch. Cả ứng dụng và công cụ sao lưu do Windows Task Scheduler gọi đều phải kiểm tra đúng định danh cụm và so dataset_id bằng truy vấn chỉ đọc trước ghi hoặc sao lưu. Mỗi hồ sơ nhân viên có thể tồn tại không cần tài khoản. ba vai trò tại quầy vẫn tách khỏi người thực sự thực hiện, kể cả khi Owner/Admin/Leader ghi nhận thay. Chưa có migration sản xuất cần chuyển đổi. Nếu gặp dữ liệu từ mô hình quyền khác thì dừng và đối chiếu trước khi nâng cấp, không tự gán quyền thay thế.
 
 Cài đặt, lịch sao lưu, trạng thái gửi lên S3 và dấu phục hồi thuộc công cụ vận hành ngoài CSDL nghiệp vụ. Kiểm đúng định danh cụm, phiên bản PostgreSQL, extension, schema và mốc phục hồi trước khi mở ghi. Xem [bộ cài Windows](05-windows-standalone.md).
+
+## Cập nhật quầy ngày 18/12/2026
+
+Trong 020, user_roles.role_code chỉ nhận OWNER, ADMIN, TEAM_LEAD. Khi nâng từ mô hình cũ, sao lưu trước và chạy riêng đoạn DESK-ROLES-20261218 của [migration 020](../../src/backend/infrastructure/database/migrations/020_identity_audit.sql) trong bảo trì. Khóa bảng, thu hồi phiên, bỏ quyền cũ, giữ các quyền hợp lệ, vô hiệu hóa tài khoản mất hết vai trò. Người quản lý kiểm từng tài khoản trước khi cấp quyền mới. Không sửa lịch sử audit. Bản cài mới chạy toàn bộ 020. Không chạy lại toàn bộ migration trên cơ sở dữ liệu có sẵn.

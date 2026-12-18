@@ -1,0 +1,43 @@
+import { RunCapacitySimulation, ReadSimulationComparison } from '../application/use-cases/scheduling/simulate.js'
+import { ReadDispatchBoard } from '../application/use-cases/scheduling/board.js'
+import { AutoDispatch } from '../application/use-cases/scheduling/auto.js'
+import { PgSystemAudit } from '../infrastructure/repositories/identity/system-audit.js'
+import { createHmac, randomBytes } from 'node:crypto'
+import { CommitDispatch } from '../application/use-cases/scheduling/commit.js'
+import { PgAllocation } from '../infrastructure/repositories/clinical/allocation.js'
+import { availableParallelism } from 'node:os'
+import type { OrderDependencies } from '../application/ports/clinical/orders.js'
+import type { SchedulingDeps } from '../application/ports/clinical/scheduling.js'
+import { EvaluateDispatch, ForecastRemainingShiftCapacity } from '../application/use-cases/scheduling/evaluate.js'
+import { readInputs } from '../application/use-cases/scheduling/inputs.js'
+import { PgReadSnapshotRunner } from '../infrastructure/database/pg-read-snapshot.js'
+import type { PgUnitOfWork } from '../infrastructure/database/pg-unit-of-work.js'
+import { PgClinicalReader } from '../infrastructure/repositories/clinical/scheduling.js'
+import { PgDispatchCatalog } from '../infrastructure/repositories/resources/scheduling.js'
+import { SchedulingExecutor } from '../infrastructure/workers/scheduling/executor.js'
+import { dispatchRouter } from '../presentation/routers/dispatch.js'
+
+export function composeScheduling(uow: PgUnitOfWork, orders: OrderDependencies,
+  authenticate: () => Promise<string | null>, denied: (requestId: string) => Promise<void>) {
+  const runner = new PgReadSnapshotRunner(uow)
+  const data = { orders, clinical: new PgClinicalReader(uow.resolve), catalog: new PgDispatchCatalog(uow.resolve) }
+  const deps: SchedulingDeps = {
+    require: (actor, permission) => uow.run(tx => orders.security.require(tx, actor, permission)),
+    digest: orders.digest,
+    reader: { runner, read: ctx => readInputs(data, runner.transaction(ctx)) },
+    executor: new SchedulingExecutor(Math.max(1, availableParallelism() - 1)),
+  }
+  const signingKey = randomBytes(32)
+  const writes = { ...data, controls: data.catalog, allocations: new PgAllocation(uow.resolve) }
+  const commit = new CommitDispatch(writes)
+  const audit = new PgSystemAudit(uow.resolve)
+  const auto = new AutoDispatch(writes, deps, {
+    audit: (tx, key, value, action) => audit.record(tx, key, value, action),
+    advance: tx => data.catalog.advanceSystem(tx),
+  })
+  const router = dispatchRouter({ board:new ReadDispatchBoard(deps,data,ctx=>runner.transaction(ctx)), evaluate: new EvaluateDispatch(deps), forecast: new ForecastRemainingShiftCapacity(deps),
+    simulate: new RunCapacitySimulation(deps), compare: new ReadSimulationComparison(), commit,
+    sign: data => createHmac('sha256', signingKey).update(data).digest('hex') },
+    authenticate, denied)
+  return { router, auto }
+}

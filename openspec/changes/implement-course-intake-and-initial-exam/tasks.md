@@ -1,5 +1,7 @@
 # Tasks — implement-course-intake-and-initial-exam
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 17/12/2026 · **65/65 tasks implementation hoàn thành** tại máy phát triển. [Quyền thực hiện](../../../Docs/process/records.md#oc03-final-20261217) · [Mốc 18/65](../../../Docs/process/evidence/oc03-intake-2026-12-17.md) · [Mốc 29/65](../../../Docs/process/evidence/oc03-desk-2026-12-17.md) · [Kết quả, truy vết và giới hạn](../../../Docs/process/evidence/oc03-final-2026-12-17.md) · [Kế hoạch OC-04](../../../Docs/architecture/13-oc04-readiness.md). Đang chờ kiểm liên thông điều phối và thực thi tại các gói tương ứng. Chưa xác nhận G5, UAT hoặc archive.
 
 Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification nêu trong dòng; nếu lớn hơn tách trước khi thực hiện, không cộng thành cam kết tiến độ. Dependency/migration/authority xem design và DB manifest. Mỗi Use Case có unit tests qua fake port, DB-specific dùng PG18 thật. Chỉ đánh Done khi có actual evidence; fixture/AC còn ở kế hoạch là Not Run.
@@ -71,8 +73,8 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 
 - [x] 4.4 Gate/extension/defer endpoints và raw HTTP permission/boundary/version tests; không dùng forecast0 để từ chối. INT-04 INT-07 INT-08
 - [x] 4.5 Mẫu Excel .xlsx v1, xem trước và xác nhận lịch sử qua API, kiểm quyền và chống nhập lặp. INT-10
-- [x] 4.6 Kiểm hợp đồng gửi xác nhận theo phạm vi, từ chối sai vai trò và phiên bản cũ, không tự cho thực hiện thủ thuật ngừng. INT-11
-- [x] 4.7 Kiểm API xác minh, bổ sung, hoãn và rà soát đúng lượt. Thử sai vai trò, mã lượt cũ và retry. INT-03 INT-06 INT-12
+- [x] 4.6 Kiểm hợp đồng gửi xác nhận theo phạm vi, từ chối phiên bị thu hồi và phiên bản cũ, không tự cho thực hiện thủ thuật ngừng. INT-11
+- [x] 4.7 Kiểm API xác minh, bổ sung, hoãn và rà soát đúng lượt. Thử phiên đã thu hồi, mã lượt cũ và retry. INT-03 INT-06 INT-12
 - [x] 4.8 POST /courses/:id/close kiểm course:close, epoch, version và idempotency, trả số thực, lỗi 403/409 đúng nguyên nhân. INT-16
 
 ## 5. Frontend và kiểm chứng
@@ -85,9 +87,15 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 
 - [x] 5.6 Màn hình đối chiếu và kiểm luồng tệp lỗi, sửa nhóm riêng, 3/10 buổi, báo cáo và lịch sử chờ rà soát. INT-10
 
-- [x] 5.7 Kiểm bỏ qua, bắt đầu mới, bổ sung sau, 95/100 nhóm, xuất danh sách lỗi và sửa 5 người, bảo toàn lịch sử quầy và phân quyền Lễ tân. INT-10
+- [x] 5.7 Kiểm bỏ qua, bắt đầu mới, bổ sung sau, 95/100 nhóm, xuất danh sách lỗi và sửa 5 người, bảo toàn lịch sử quầy và phân quyền Điều phối viên. INT-10
 - [x] 5.8 Kiểm lý do chờ chuyên môn, phần cần duyệt lại hoặc toàn bộ, không gửi tự động khi danh mục đổi. INT-11
 - [x] 5.9 Thử khách trở lại khác ca, trạng thái chờ và lỗi đối chiếu có thể sửa riêng. INT-03 INT-10 INT-12
 - [x] 5.10 Kiểm luồng đối chiếu người chính theo mã buổi, lỗi thiếu căn cứ, sửa riêng nhóm và không bắt nhập tệp khi dùng mới. INT-13
 - [x] 5.11 Kiểm quầy thấy số dự kiến và số vượt, không bỏ qua giới hạn khác, cảnh báo lại ở lượt kế tiếp. INT-14 INT-15
 - [x] 5.12 Kiểm ca 11/10, đợt kết thúc sớm, lượt hoạt động, dọn còn mở và đợt mới độc lập nhưng giữ lịch sử. INT-14 INT-16
+
+## Bổ sung sau review tại quầy
+
+- [x] R3.1 INT-01 INT-16 · Tìm và mở hồ sơ cũ ngay trong ngăn, giữ dữ liệu và ghi nhận tại quầy với một phiên.
+
+[Bằng chứng R3.1 ngày 18/12/2026](../../../Docs/process/evidence/desk-three-roles-2026-12-18.md) · Kiểm thử cục bộ bằng dữ liệu giả. Chưa nghiệm thu tại phòng khám.

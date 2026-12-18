@@ -26,7 +26,7 @@ Quầy cần một xác nhận có chủ đích. Tránh bỏ qua khi đăng xu�
 
 ### Bổ sung theo 67A ngày 16/12/2026
 
-[67A](../../../../Docs/process/records.md#arch-review-q67-q74-20261216) dùng dispatch:mode của Owner, Admin và Leader. Không bổ sung quyền riêng cho Lễ tân. Xác nhận không tự gán, chỉ cho phép xét lại.
+[67A](../../../../Docs/process/records.md#arch-review-q67-q74-20261216) dùng dispatch:mode của Owner, Admin và Leader. Không bổ sung quyền riêng cho Điều phối viên. Xác nhận không tự gán, chỉ cho phép xét lại.
 
 ### Đối chiếu [ngày 17/12/2026](../../../../Docs/process/records.md#arch-review-q103-q108-20261217)
 

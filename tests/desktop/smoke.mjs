@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { launch, takeLock } from '../../dist/desktop/lifecycle.js'
+import { launch, takeLock, guardExit } from '../../dist/desktop/lifecycle.js'
 import { createWindow } from '../../dist/desktop/window.js'
 import { startChild } from '../../dist/desktop/host.js'
 
@@ -50,6 +50,23 @@ async function check() {
     console.info('PASS second launch refused, original host alive')
     await assert.rejects(startChild(false, fileURLToPath(new URL('failed-host.mjs', import.meta.url))), /failed to start/)
     console.info('PASS failed child detected')
+    let calls=0
+    const exit=guardExit(window,()=>{calls++;return runtime.stop()})
+    window.show()
+    const minimized=once(window,'minimize',{signal:AbortSignal.timeout(5000)})
+    window.close()
+    await minimized
+    assert.equal(window.isDestroyed(),false)
+    assert.equal(window.isMinimized(),true)
+    assert.equal(host.child.exitCode,null)
+    await exit(false)
+    assert.equal(calls,0)
+    window.restore()
+    assert.equal(await web.executeJavaScript("fetch('/health/live').then(r => r.status)"),200)
+    await Promise.all([exit(true),exit(true)])
+    assert.equal(calls,1)
+    assert.equal(host.child.exitCode,0)
+    console.info('PASS X minimizes, cancelled exit keeps host, confirmed exit drains once')
   } finally { await runtime.stop() }
   const listener = createServer()
   listener.listen(Number(new URL(host.origin).port), '127.0.0.1')

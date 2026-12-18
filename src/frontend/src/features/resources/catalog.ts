@@ -56,10 +56,10 @@ export function saveDraft<K extends Kind>(source: Catalog, kind: K, code: string
   return writeIntent(source, 'PATCH', path + '/' + previous.id, { code, data, rowVersion:previous.rowVersion }, reason)
 }
 
-export function transition(source: Catalog, row: Revision, action: 'approve' | 'retire', reason: string) {
+export function retireVersion(source: Catalog, row: Revision, reason: string) {
   const { kind, id, code, rowVersion } = row
   const current = source[kind].find(r => r.code === code && r.status === 'ACTIVE')
-  if (row.status !== 'DRAFT' && !(action === 'retire' && current?.id === id)) throw new Error('IMMUTABLE_VERSION')
-  return writeIntent(source,'POST','catalog/'+kind+'/'+id+'/'+action,
-    { code, rowVersion, replaces:action === 'approve' ? current?.id ?? null : null },reason)
+  if (row.status !== 'DRAFT' && current?.id !== id) throw new Error('IMMUTABLE_VERSION')
+  return writeIntent(source,'POST','catalog/'+kind+'/'+id+'/retire',
+    { code, rowVersion, replaces:null },reason)
 }

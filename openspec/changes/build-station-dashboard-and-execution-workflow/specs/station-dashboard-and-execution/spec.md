@@ -4,7 +4,7 @@
 
 ### Requirement: EXE-01 Dashboard đủ chức năng theo quyền
 
-Quầy SHALL có hàng chờ, 3 nhóm giường động, Đi làm/Nghỉ, Auto/Gợi ý, FIXED và FLEXIBLE khi được phép, đủ thao tác theo quyền kiêm nhiệm. MUST kiểm đích và phiên bản trước khi ghi. Hiện tạm vắng, thời gian chờ, số lượt vượt, nhắc Leader, mốc xét lại, kết quả hết thời gian và số chưa tính. Hiện tiến độ, tổng và cảnh báo INT-14 cả trong Auto. Thao tác chuyên môn cần vai trò tương ứng.
+Quầy SHALL có hàng chờ, 3 nhóm giường động, Đi làm/Nghỉ, Auto/Gợi ý, FIXED và FLEXIBLE khi được phép, đủ thao tác theo quyền tại quầy. MUST kiểm đích và phiên bản trước khi ghi. Hiện tạm vắng, thời gian chờ, số lượt vượt, nhắc Leader, mốc xét lại, kết quả hết thời gian và số chưa tính. Hiện tiến độ, tổng và cảnh báo INT-14 cả trong Auto. Thao tác chuyên môn cần vai trò tương ứng.
 
 #### Scenario: EXE-01-S1 Vận hành không điện thoại
 - **GIVEN** Leader có execution:any và người khám có exam permission trên cùng workspace
@@ -41,10 +41,10 @@ Quầy SHALL có hàng chờ, 3 nhóm giường động, Đi làm/Nghỉ, Auto/G
 - **WHEN** quầy nhận kết quả Auto đã ghi hoặc Gợi ý chưa duyệt
 - **THEN** phân biệt rõ đã gán với chờ duyệt, không cho duyệt lần hai và không ghi tối ưu tuyệt đối
 
-#### Scenario: EXE-01-S8 Tách quyền trên cùng máy
-- **GIVEN** Leader xử lý cảnh báo vượt và vừa đổi ưu tiên
-- **WHEN** người khám đăng nhập riêng sau khi Leader đăng xuất
-- **THEN** chỉ hiện thao tác theo quyền mới, không thừa hưởng xác nhận vượt hoặc quyền đổi ưu tiên, chỉ cho đóng đúng đợt sau khi hết việc
+#### Scenario: EXE-01-S8 Tách phiên trên cùng máy
+- **GIVEN** Admin đang cấu hình ưu tiên rồi đăng xuất
+- **WHEN** Điều phối viên đăng nhập
+- **THEN** không hiện hoặc cho ghi cấu hình cũ, cho vận hành theo phiên mới
 
 ### Requirement: EXE-02 Xác nhận bước và actual holds
 
@@ -168,9 +168,9 @@ Bản Windows SHALL chỉ dùng màn hình trung tâm trên một máy. Người
 - **THEN** không có nút bật, trang hoặc API trả công việc cá nhân, không mở dữ liệu qua LAN
 
 #### Scenario: EXE-05-S3 Đổi người trực quầy
-- **GIVEN** Leader đăng xuất và lễ tân đăng nhập trên cùng máy
-- **WHEN** lễ tân mở lại trạng thái cũ hoặc thử xác nhận vệ sinh
-- **THEN** xóa dữ liệu phiên trước, từ chối hành động ngoài quyền và giữ giường đang chờ vệ sinh
+- **GIVEN** Điều phối viên đăng xuất và quản trị viên đăng nhập
+- **WHEN** gửi lệnh xác nhận vệ sinh của phiên cũ
+- **THEN** từ chối và giữ giường chờ dọn đến khi phiên mới xác nhận hợp lệ
 
 #### Scenario: EXE-05-S4 Chỉ di chuyển máy
 - **GIVEN** Minh chuyển máy nhưng không làm thủ thuật và không giám sát
@@ -203,7 +203,7 @@ UI SHALL subscribe-buffer-snapshot với recoveryEpoch+revision string; chỉ b�
 
 ### Requirement: EXE-07 Sự cố thiếu nguồn lực và chuyển giường có kiểm soát
 
-Khi không có máy thay, giường mất khả năng sử dụng hoặc mất giám sát thực tế, hệ thống SHALL cảnh báo ngay Leader và MEDICAL_LEAD, ghi sự cố và giữ phần thực tế còn chiếm. MUST không tự chuyển, tự kết thúc hoặc giả bàn giao. Chỉ chuyển giường vì sự cố sau xác nhận chuyên môn, kiểm lại nguồn lực và bàn giao thực tế. Giữ cùng lượt, phiên và lần thực hiện.
+Khi không có máy thay, giường mất khả năng sử dụng hoặc mất giám sát thực tế, hệ thống SHALL cảnh báo ngay Leader và OWNER/ADMIN, ghi sự cố và giữ phần thực tế còn chiếm. MUST không tự chuyển, tự kết thúc hoặc giả bàn giao. Chỉ chuyển giường vì sự cố sau xác nhận chuyên môn, kiểm lại nguồn lực và bàn giao thực tế. Giữ cùng lượt, phiên và lần thực hiện.
 
 #### Scenario: EXE-07-S1 Máy hỏng và không có máy thay
 - **GIVEN** M01 hỏng khi đang dùng và không có máy phù hợp
@@ -211,7 +211,7 @@ Khi không có máy thay, giường mất khả năng sử dụng hoặc mất g
 - **THEN** báo hai vai trò, đánh dấu máy hỏng, giữ lịch sử và giường đang dùng, không tự tiếp tục bằng máy khác
 
 #### Scenario: EXE-07-S2 Chuyển giường sau xác nhận
-- **GIVEN** G01 đang dùng gặp sự cố, G02 sẵn sàng, đủ người và thiết bị, có xác nhận của MEDICAL_LEAD
+- **GIVEN** G01 đang dùng gặp sự cố, G02 sẵn sàng, đủ người và thiết bị, có xác nhận của OWNER/ADMIN
 - **WHEN** Leader xác nhận bàn giao thực tế sang G02
 - **THEN** ghi nguyên tử các đoạn cũ và mới cùng lý do, G01 cần vệ sinh và vẫn bị chặn nếu còn hỏng, dọn G01 không cộng buổi
 
@@ -286,7 +286,7 @@ Người có execution:any SHALL ghi giờ thực tế, tách giờ ghi máy ch�
 
 ### Requirement: EXE-10 Vệ sinh theo thời điểm bắt đầu và người dọn thực tế
 
-Quầy SHALL ghi rời giường và bắt đầu dọn cùng lúc nếu thực sự đồng thời, tách mốc khi dọn muộn. Cả hai đường xác nhận sạch MUST kiểm khoảng dọn thật theo cấu hình từ lúc bắt đầu, không trước lúc rời hoặc kết thúc sử dụng đoạn đó. Mặc định người vừa làm dọn trong đệm. Khi có sự cố hoặc khách rời trước bước đầu, chỉ TEAM_LEAD được chỉ định người thay đủ điều kiện đang trống kèm lý do. Không cộng thêm thời gian dọn vào chính đệm này.
+Quầy SHALL ghi rời giường và bắt đầu dọn cùng lúc nếu thực sự đồng thời, tách mốc khi dọn muộn. Cả hai đường xác nhận sạch MUST kiểm khoảng dọn thật theo cấu hình từ lúc bắt đầu, không trước lúc rời hoặc kết thúc sử dụng đoạn đó. Mặc định người vừa làm dọn trong đệm. Khi có sự cố hoặc khách rời trước bước đầu, cả ba vai trò được chỉ định người thay đủ điều kiện đang trống kèm lý do. Không cộng thêm thời gian dọn vào chính đệm này.
 
 #### Scenario: EXE-10-S1 Dọn ngay
 - **GIVEN** rời và bắt đầu dọn 09:03, định mức hai phút
@@ -305,7 +305,7 @@ Quầy SHALL ghi rời giường và bắt đầu dọn cùng lúc nếu thực 
 
 #### Scenario: EXE-10-S4 Tranh lịch người dọn
 - **GIVEN** người vừa làm gặp sự cố, B đang chuyển máy
-- **WHEN** Leader chọn B hoặc người chỉ có quyền xác nhận vệ sinh tự đổi người
+- **WHEN** Leader chọn B hoặc người dùng phiên đã hết hạn để đổi người
 - **THEN** từ chối, giữ giường, báo đúng lý do và chưa ghi người thay
 
 #### Scenario: EXE-10-S5 Đổi định mức
@@ -323,7 +323,7 @@ OWNER, ADMIN hoặc TEAM_LEAD SHALL được đính chính trực tiếp giờ v
 - **THEN** bản hiệu lực ghi B, còn bản gốc và lịch sử A sang B, không cần Owner duyệt lần hai, không cộng lại
 
 #### Scenario: EXE-11-S2 Giới hạn quyền
-- **GIVEN** Admin không kiêm chuyên môn
+- **GIVEN** Admin đang dùng lệnh đính chính
 - **WHEN** dùng đính chính để thay chỉ định, kết quả hoặc mã bệnh
 - **THEN** từ chối, không thay lịch sử hoặc điều kiện xếp
 

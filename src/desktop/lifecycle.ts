@@ -40,3 +40,17 @@ export async function launch() {
     throw error
   }
 }
+
+// Minimizing has no authority to stop the local service or change a session.
+// The native menu (and later OC-05 tray) must supply an explicit decision.
+export function guardExit(window: ReturnType<typeof createWindow>, stop:()=>Promise<void>) {
+  let leaving:Promise<void>|undefined
+  window.on('close',event=>{
+    event.preventDefault()
+    if (!leaving) window.minimize()
+  })
+  return (confirmed:boolean) => {
+    if (!confirmed) return Promise.resolve()
+    return leaving ??= Promise.resolve().then(stop)
+  }
+}

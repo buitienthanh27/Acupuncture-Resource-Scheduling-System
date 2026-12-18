@@ -17,7 +17,7 @@ const visit:Visit={...person,id:'v',patientId:'p',state:'QUEUED_FOR_BED',courseI
   examId:null,examDeskId:null,examinerId:null}
 const data:Desk={actorId:'actor',configVersion:1,revision:'1',recoveryEpoch:'ep',now:start,window:w,
   gate:'OPEN',opened:true,accepting:true,people:[person],queue:[],examMinutes:10,examiners:[],desks:[],holds:[]}
-function open(choice:Choice,role='FRONT_DESK',change:Partial<Desk>={}){
+function open(choice:Choice,role='TEAM_LEAD',change:Partial<Desk>={}){
   const send=vi.fn()
   const ui={now:change.now??start,send,close:vi.fn()} as unknown as Controller
   const user={requiresPasswordChange:false,id:'actor',roles:[role],csrfToken:'local',idleUntil:Date.now()+60000,expires:Date.now()+600000}
@@ -27,7 +27,7 @@ function open(choice:Choice,role='FRONT_DESK',change:Partial<Desk>={}){
 const button=(name:string)=>screen.getByRole('button',{name})
 const reason=()=>fireEvent.change(screen.getByLabelText('Lý do xác nhận'),{target:{value:'Đã kiểm tra'}})
 it('INT-04/07 manual dated window stays closed until opened, exact cutoff and extension expire',()=>{
-  const send=open({kind:'gate'},'FRONT_DESK',{gate:'PAUSED',opened:false,accepting:false})
+  const send=open({kind:'gate'},'TEAM_LEAD',{gate:'PAUSED',opened:false,accepting:false})
   expect(screen.getByText('Chưa mở nhận')).toBeTruthy()
   expect(screen.queryByText('Gia hạn tiếp nhận')).toBeNull()
   expect(send).not.toHaveBeenCalled()
@@ -63,6 +63,7 @@ it('INT-09/12 waits for reason and explicit deferral without incrementing or pre
   expect((button('Xác nhận · Hẹn lại ca khác') as HTMLButtonElement).disabled).toBe(true)
   reason()
   fireEvent.click(button('Xác nhận · Hẹn lại ca khác'))
+  fireEvent.click(button('Xác nhận thao tác'))
   expect(send).toHaveBeenCalledWith(expect.objectContaining({path:'visits/v/cancel-waiting',
     data:{patientId:'p',version:3,action:'DEFER',confirmed:true}}))
 })
@@ -77,7 +78,7 @@ it.each([false,true])('INT-01/03/14 check-in requires actual presence, current c
   expect(send).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({patientId:'p',present:true,
     courseId:existing?'c':null,courseVersion:existing?2:null})}))
 })
-it('INT-09 absent and returned require the team lead, and occupied beds cannot be released here',()=>{
+it('INT-09 absent and returned are recorded by the operator, and occupied beds cannot be released here',()=>{
   for(const state of ['QUEUED_FOR_BED','TEMPORARILY_ABSENT'] as const){
     const send=open({kind:'visit',visit:{...visit,state}},'TEAM_LEAD')
     const absent=state==='QUEUED_FOR_BED'
@@ -95,12 +96,13 @@ it('INT-09 absent and returned require the team lead, and occupied beds cannot b
 it('INT-14/16 preserves 11/10 and limits acknowledgment and closure to appropriate roles',()=>{
   open({kind:'visit',visit})
   expect(screen.getByText(/Buổi dự kiến 11\/10/)).toBeTruthy()
-  expect(screen.queryByText('Xác nhận vượt cho lượt này')).toBeNull()
+  expect(button('Xác nhận vượt cho lượt này')).toBeTruthy()
   cleanup()
-  const send=open({kind:'course',person:{...person,course:{...course,completed:11}}},'EXAMINER')
+  const send=open({kind:'course',person:{...person,course:{...course,completed:11}}},'TEAM_LEAD')
   expect(screen.getByText('11/10 buổi')).toBeTruthy()
   reason()
   fireEvent.click(button('Xác nhận kết thúc liệu trình'))
+  fireEvent.click(button('Kết thúc liệu trình'))
   expect(send).toHaveBeenCalledWith(expect.objectContaining({path:'courses/c/close',data:{patientId:'p',courseVersion:2}}))
 })
 
@@ -118,11 +120,10 @@ it('INT-05 a threshold cannot be unlocked by the client clock or waiting without
   expect(screen.getByText(/vượt giới hạn/)).toBeTruthy()
   expect(screen.queryByRole('button')).toBeNull()
 })
-it('INT-03/06 makes verification and the clinical order inaccessible to non-clinical reception',()=>{
+it('INT-03/06 lets the operator record the actual verification or order without changing users',()=>{
   for(const state of ['PENDING_EXTERNAL','PENDING_ORDER_DETAILS'] as const){
     open({kind:'visit',visit:{...visit,state}})
-    expect(screen.queryByRole('button',{name:'Xác minh y lệnh ngoài'})).toBeNull()
-    expect(screen.queryByRole('button',{name:'Bổ sung chỉ định'})).toBeNull()
+    expect(button(state==='PENDING_EXTERNAL'?'Xác minh y lệnh ngoài':'Bổ sung chỉ định')).toBeTruthy()
     cleanup()
   }
 })
@@ -138,16 +139,17 @@ it('INT-01 requires a fresh CSV preview, shows row errors and removes the old re
   send.mockImplementationOnce((_change,show)=>show({rows:2,problems:[{line:3,code:'REVIEW_DUPLICATE'}],previewId:null}))
   fireEvent.click(await screen.findByText('Xem trước dữ liệu'))
   expect(screen.getByText(/Trùng họ tên/)).toBeTruthy()
-  expect(screen.queryByText(/Xác nhận nhập/)).toBeNull()
+  expect(screen.queryByText(/Nhập \d+ hồ sơ/)).toBeNull()
   choose('second.csv')
   expect(screen.queryByText(/Trùng họ tên/)).toBeNull()
   send.mockImplementationOnce((_change,show)=>show({rows:1,problems:[],previewId:'new'}))
   fireEvent.click(await screen.findByText('Xem trước dữ liệu'))
-  fireEvent.click(button('Xác nhận nhập 1 hồ sơ'))
+  fireEvent.click(button('Nhập 1 hồ sơ'))
+  fireEvent.click(button('Xác nhận nhập'))
   expect(send).toHaveBeenLastCalledWith(expect.objectContaining({data:{csv:'a,b',previewId:'new',dryRun:false}}))
 })
 it('INT-01/09 existing visits can only be inspected, never checked in twice',()=>{
-  open({kind:'profile',person},'FRONT_DESK',{queue:[visit]})
+  open({kind:'profile',person},'TEAM_LEAD',{queue:[visit]})
   expect(screen.queryByText('Tiếp nhận bệnh nhân')).toBeNull()
   expect(screen.getByText(/Không tạo lượt trùng/)).toBeTruthy()
   fireEvent.click(button('Xem lượt hiện tại'))
@@ -164,10 +166,10 @@ it('INT-06 shows the frozen code and source without choosing a diagnosis or reus
     diagnoses:[{id:'new',code:'D-TEST',version:2,name:'Tên mới'}],policyVersion:1,returnDays:7,
     reviewRequired:true,consecutive:42,lastCode:'D-TEST',reviewAfter:42,timeline:[previous],previous:null}
   const fetcher=vi.fn(async(path:string)=>Response.json(path.endsWith('/auth/me')?{
-    id:'actor',csrfToken:'local',idleUntil:Date.now()+60000,expires:Date.now()+60000,roles:['EXAMINER']}:{value:data}))
+    id:'actor',csrfToken:'local',idleUntil:Date.now()+60000,expires:Date.now()+60000,roles:['TEAM_LEAD']}:{value:data}))
   vi.stubGlobal('fetch',fetcher)
   try{
-    const send=open({kind:'visit',visit:{...visit,state:'PENDING_ORDER_DETAILS'}},'EXAMINER',{
+    const send=open({kind:'visit',visit:{...visit,state:'PENDING_ORDER_DETAILS'}},'TEAM_LEAD',{
       examiners:[{id:'doctor',name:'Nhân viên mẫu',code:'NV01',available:true}]})
     fireEvent.click(button('Bổ sung chỉ định'))
     fireEvent.change(await screen.findByLabelText('Gói đã duyệt'),{target:{value:'pkg'}})

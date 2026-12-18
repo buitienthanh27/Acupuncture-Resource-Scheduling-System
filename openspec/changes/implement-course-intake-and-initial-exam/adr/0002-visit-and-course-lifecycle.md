@@ -27,4 +27,4 @@ Cần tách điều kiện hiện diện, cửa nhận, kết quả khám và đ
 
 ### Đối chiếu [ngày 17/12/2026](../../../../Docs/process/records.md#arch-review-q103-q108-20261217)
 
-103A và 104A. Tách quyền xác nhận vượt theo lượt có lý do khỏi quyền đóng đợt. Chỉ EXAMINER hoặc MEDICAL_LEAD kết thúc khi không còn lượt, dọn hoặc kết quả chờ. Giữ số thực, người đóng, thời điểm và lịch sử. Khóa cùng thứ tự với tiếp nhận và ghi nhận buổi. Thử INT-14/16.
+103A và 104A. Tách quyền xác nhận vượt theo lượt có lý do khỏi quyền đóng đợt. Chỉ người trực quầy kết thúc khi không còn lượt, dọn hoặc kết quả chờ. Giữ số thực, người đóng, thời điểm và lịch sử. Khóa cùng thứ tự với tiếp nhận và ghi nhận buổi. Thử INT-14/16.

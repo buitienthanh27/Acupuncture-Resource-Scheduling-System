@@ -1,0 +1,478 @@
+{
+  "units": "UTC milliseconds",
+  "assumptions": "Synthetic, one active shift. Both orders verified. No current guard block. No initial exam.",
+  "before": {
+    "manifest": {
+      "dataset": "SYNTHETIC",
+      "seed": "pairV1",
+      "snapshot": {
+        "asOf": 1797555600000,
+        "shiftEnd": 1797556620000,
+        "effectiveCutoff": 1797555420000,
+        "accepting": false,
+        "recovery": false,
+        "mode": "RECOMMEND_ONLY",
+        "autoResumeRequired": false,
+        "epoch": "test",
+        "revision": "1",
+        "configVersion": 1,
+        "windowKey": "AM",
+        "policy": {
+          "id": "POL",
+          "version": 1,
+          "exam": 10,
+          "between": 1,
+          "cleanup": 2,
+          "transition": 1,
+          "move": 1,
+          "candidates": 10000,
+          "horizon": 120,
+          "budgetMs": 2000,
+          "sequence": "FIXED",
+          "tieBreakMode": "CONTINUITY",
+          "waitAlertBypasses": 2,
+          "waitAlertMinutes": 30
+        },
+        "employees": [
+          {
+            "id": "A",
+            "version": 1,
+            "employment": "ACTIVE",
+            "duty": "ON_DUTY",
+            "pending": null,
+            "canTreat": true,
+            "canExamine": false,
+            "monitorLimit": null,
+            "qualifications": [
+              {
+                "procedureId": "P",
+                "skills": [
+                  "DIRECT"
+                ],
+                "start": 1797552000000,
+                "end": null
+              }
+            ]
+          }
+        ],
+        "machines": [],
+        "holds": [],
+        "queue": [
+          {
+            "packageId": "PK",
+            "packageVersion": 1,
+            "orderFlexible": false,
+            "packageFlexible": false,
+            "items": [
+              {
+                "id": "I",
+                "versionId": "V",
+                "procedureId": "P",
+                "device": null,
+                "dependsOn": [],
+                "steps": [
+                  {
+                    "stepKind": "DIRECT",
+                    "durationMinutes": 15,
+                    "allowCloseoutHandoff": false
+                  }
+                ]
+              }
+            ],
+            "id": "S1",
+            "patient": "S1",
+            "orderId": "S1",
+            "version": 1,
+            "courseVersion": 1,
+            "orderVersion": 1,
+            "diagnosisVersion": 1,
+            "guard": "ELIGIBLE",
+            "bypasses": 0,
+            "prior": [
+              "A"
+            ],
+            "previousPrimary": "A",
+            "waitUntil": null,
+            "needsExam": false,
+            "queued": 1797555300000,
+            "windowKey": "AM"
+          },
+          {
+            "packageId": "PK",
+            "packageVersion": 1,
+            "orderFlexible": false,
+            "packageFlexible": false,
+            "items": [
+              {
+                "id": "I",
+                "versionId": "V",
+                "procedureId": "P",
+                "device": null,
+                "dependsOn": [],
+                "steps": [
+                  {
+                    "stepKind": "DIRECT",
+                    "durationMinutes": 15,
+                    "allowCloseoutHandoff": false
+                  }
+                ]
+              }
+            ],
+            "id": "S2",
+            "patient": "S2",
+            "orderId": "S2",
+            "version": 1,
+            "courseVersion": 1,
+            "orderVersion": 1,
+            "diagnosisVersion": 1,
+            "guard": "ELIGIBLE",
+            "bypasses": 0,
+            "prior": [
+              "A"
+            ],
+            "previousPrimary": "A",
+            "waitUntil": null,
+            "needsExam": false,
+            "queued": 1797555360000,
+            "windowKey": "AM"
+          }
+        ],
+        "beds": [
+          {
+            "id": "G1",
+            "version": 1,
+            "kind": "TREATMENT_BED",
+            "admin": "ACTIVE",
+            "state": "READY"
+          },
+          {
+            "id": "G2",
+            "version": 1,
+            "kind": "TREATMENT_BED",
+            "admin": "ACTIVE",
+            "state": "READY"
+          }
+        ]
+      },
+      "horizon": 1797556620000,
+      "solverVersion": "queue-first/1",
+      "inputHash": "d01987f057152e90de25a775f1ae79aaf24fa1804e78b035c548777331c2aa6a",
+      "budget": {
+        "candidates": 10000,
+        "budgetMs": 2000
+      },
+      "exploredCount": 10,
+      "termination": "BEST_FOUND"
+    },
+    "metrics": {
+      "completedWithinH": 1,
+      "drainEnd": 1797556620000,
+      "packages": {
+        "PK": 1
+      },
+      "methods": {
+        "P": 1
+      },
+      "waitingCost": 1560000,
+      "pendingWait": 1260000,
+      "meanServedWait": 300000,
+      "cleanupMinutes": 2,
+      "bedUtilization": 0.5
+    },
+    "schedule": [
+      {
+        "visit": "S1",
+        "bed": "G1",
+        "start": 1797555600000,
+        "treatmentEnd": 1797556500000,
+        "release": 1797556620000,
+        "parts": [
+          {
+            "item": "I",
+            "kind": "DIRECT",
+            "equipment": null,
+            "employee": "A",
+            "start": 1797555600000,
+            "end": 1797556500000,
+            "busyUntil": 1797556620000
+          }
+        ]
+      }
+    ],
+    "score": {
+      "completedWithinH": 1,
+      "waitingCost": 1560000,
+      "priorServiceMatches": 1,
+      "previousPrimaryMatches": 1,
+      "cohesion": 0,
+      "loadVector": [
+        17
+      ],
+      "key": "[[\"S1\",1797555600000,\"G1\",[[\"I\",\"A\",\"\",null]]]]"
+    },
+    "skipped": [
+      {
+        "visit": "S2",
+        "reason": "NO_SLOT"
+      }
+    ]
+  },
+  "after": {
+    "manifest": {
+      "dataset": "SYNTHETIC",
+      "seed": "pairV1",
+      "snapshot": {
+        "asOf": 1797555600000,
+        "shiftEnd": 1797556620000,
+        "effectiveCutoff": 1797555420000,
+        "accepting": false,
+        "recovery": false,
+        "mode": "RECOMMEND_ONLY",
+        "autoResumeRequired": false,
+        "epoch": "test",
+        "revision": "1",
+        "configVersion": 1,
+        "windowKey": "AM",
+        "policy": {
+          "id": "POL",
+          "version": 1,
+          "exam": 10,
+          "between": 1,
+          "cleanup": 2,
+          "transition": 1,
+          "move": 1,
+          "candidates": 10000,
+          "horizon": 120,
+          "budgetMs": 2000,
+          "sequence": "FIXED",
+          "tieBreakMode": "CONTINUITY",
+          "waitAlertBypasses": 2,
+          "waitAlertMinutes": 30
+        },
+        "employees": [
+          {
+            "id": "A",
+            "version": 1,
+            "employment": "ACTIVE",
+            "duty": "ON_DUTY",
+            "pending": null,
+            "canTreat": true,
+            "canExamine": false,
+            "monitorLimit": null,
+            "qualifications": [
+              {
+                "procedureId": "P",
+                "skills": [
+                  "DIRECT"
+                ],
+                "start": 1797552000000,
+                "end": null
+              }
+            ]
+          },
+          {
+            "id": "B",
+            "version": 1,
+            "employment": "ACTIVE",
+            "duty": "ON_DUTY",
+            "pending": null,
+            "canTreat": true,
+            "canExamine": false,
+            "monitorLimit": null,
+            "qualifications": [
+              {
+                "procedureId": "P",
+                "skills": [
+                  "DIRECT"
+                ],
+                "start": 1797552000000,
+                "end": null
+              }
+            ]
+          }
+        ],
+        "machines": [],
+        "holds": [],
+        "queue": [
+          {
+            "packageId": "PK",
+            "packageVersion": 1,
+            "orderFlexible": false,
+            "packageFlexible": false,
+            "items": [
+              {
+                "id": "I",
+                "versionId": "V",
+                "procedureId": "P",
+                "device": null,
+                "dependsOn": [],
+                "steps": [
+                  {
+                    "stepKind": "DIRECT",
+                    "durationMinutes": 15,
+                    "allowCloseoutHandoff": false
+                  }
+                ]
+              }
+            ],
+            "id": "S1",
+            "patient": "S1",
+            "orderId": "S1",
+            "version": 1,
+            "courseVersion": 1,
+            "orderVersion": 1,
+            "diagnosisVersion": 1,
+            "guard": "ELIGIBLE",
+            "bypasses": 0,
+            "prior": [
+              "A"
+            ],
+            "previousPrimary": "A",
+            "waitUntil": null,
+            "needsExam": false,
+            "queued": 1797555300000,
+            "windowKey": "AM"
+          },
+          {
+            "packageId": "PK",
+            "packageVersion": 1,
+            "orderFlexible": false,
+            "packageFlexible": false,
+            "items": [
+              {
+                "id": "I",
+                "versionId": "V",
+                "procedureId": "P",
+                "device": null,
+                "dependsOn": [],
+                "steps": [
+                  {
+                    "stepKind": "DIRECT",
+                    "durationMinutes": 15,
+                    "allowCloseoutHandoff": false
+                  }
+                ]
+              }
+            ],
+            "id": "S2",
+            "patient": "S2",
+            "orderId": "S2",
+            "version": 1,
+            "courseVersion": 1,
+            "orderVersion": 1,
+            "diagnosisVersion": 1,
+            "guard": "ELIGIBLE",
+            "bypasses": 0,
+            "prior": [
+              "A"
+            ],
+            "previousPrimary": "A",
+            "waitUntil": null,
+            "needsExam": false,
+            "queued": 1797555360000,
+            "windowKey": "AM"
+          }
+        ],
+        "beds": [
+          {
+            "id": "G1",
+            "version": 1,
+            "kind": "TREATMENT_BED",
+            "admin": "ACTIVE",
+            "state": "READY"
+          },
+          {
+            "id": "G2",
+            "version": 1,
+            "kind": "TREATMENT_BED",
+            "admin": "ACTIVE",
+            "state": "READY"
+          }
+        ]
+      },
+      "horizon": 1797556620000,
+      "solverVersion": "queue-first/1",
+      "inputHash": "4be3771a2a6efff70a60db89f76d6f72bdd47fc4781b51b32993182aa4018a18",
+      "budget": {
+        "candidates": 10000,
+        "budgetMs": 2000
+      },
+      "exploredCount": 16,
+      "termination": "BEST_FOUND"
+    },
+    "metrics": {
+      "completedWithinH": 2,
+      "drainEnd": 1797556620000,
+      "packages": {
+        "PK": 2
+      },
+      "methods": {
+        "P": 2
+      },
+      "waitingCost": 540000,
+      "pendingWait": 0,
+      "meanServedWait": 270000,
+      "cleanupMinutes": 4,
+      "bedUtilization": 1
+    },
+    "schedule": [
+      {
+        "visit": "S1",
+        "bed": "G1",
+        "start": 1797555600000,
+        "treatmentEnd": 1797556500000,
+        "release": 1797556620000,
+        "parts": [
+          {
+            "item": "I",
+            "kind": "DIRECT",
+            "equipment": null,
+            "employee": "A",
+            "start": 1797555600000,
+            "end": 1797556500000,
+            "busyUntil": 1797556620000
+          }
+        ]
+      },
+      {
+        "visit": "S2",
+        "bed": "G2",
+        "start": 1797555600000,
+        "treatmentEnd": 1797556500000,
+        "release": 1797556620000,
+        "parts": [
+          {
+            "item": "I",
+            "kind": "DIRECT",
+            "equipment": null,
+            "employee": "B",
+            "start": 1797555600000,
+            "end": 1797556500000,
+            "busyUntil": 1797556620000
+          }
+        ]
+      }
+    ],
+    "score": {
+      "completedWithinH": 2,
+      "waitingCost": 540000,
+      "priorServiceMatches": 1,
+      "previousPrimaryMatches": 1,
+      "cohesion": 0,
+      "loadVector": [
+        17,
+        17
+      ],
+      "key": "[[\"S1\",1797555600000,\"G1\",[[\"I\",\"A\",\"\",null]]],[\"S2\",1797555600000,\"G2\",[[\"I\",\"B\",\"\",null]]]]"
+    },
+    "skipped": []
+  },
+  "comparison": {
+    "completedDelta": 1,
+    "waitingDelta": -1020000,
+    "stops": [
+      "BEST_FOUND",
+      "BEST_FOUND"
+    ]
+  }
+}

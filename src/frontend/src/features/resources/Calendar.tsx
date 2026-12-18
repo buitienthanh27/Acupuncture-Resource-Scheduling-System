@@ -18,7 +18,7 @@ export function Preferences({data,ui}:Props) {
   const labels={waitAlertBypasses:'Số lượt bị vượt',waitAlertMinutes:'Thời gian chờ (phút)',overdueReminderMinutes:'Nhắc quá hạn (phút)'}
   const keys=Object.keys(labels) as (keyof typeof labels)[]
   const [reason,note]=useState('')
-  const allowed=access(ui.user).operate
+  const allowed=access(ui.user).manage
   const changed=keys.some(k=>form[k]!==data.preferences[k])||form.tieBreakMode!==data.preferences.tieBreakMode
   const stale=!sameVersion(base,data)
   const [ack,confirm]=useState(0)

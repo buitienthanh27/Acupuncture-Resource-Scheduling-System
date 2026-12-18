@@ -19,13 +19,16 @@
     "start": "node --env-file-if-exists=.env dist/backend/main.js",
     "dev": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js src/frontend --host 127.0.0.1 --strictPort",
     "desktop": "node scripts/desktop.mjs",
+    "demo": "npm run db:up && npm run build && node scripts/desktop.mjs --demo",
+    "test:demo": "node scripts/desktop.mjs --demo --verify-demo",
     "test": "vitest run tests/unit tests/http tests/frontend",
-    "test:pg": "node --env-file-if-exists=.env scripts/test-pg.mjs",
+    "test:pg": "tsc -p tsconfig.build.json && node --env-file-if-exists=.env scripts/test-pg.mjs",
     "test:desktop": "node scripts/desktop.mjs --smoke",
     "test:browser": "node --env-file-if-exists=.env tests/desktop/browser-smoke.mjs",
+    "test:dispatch": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run tests/desktop/dispatch.test.ts",
     "test:intake": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run tests/desktop/intake.test.ts",
     "test:resources": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run tests/desktop/resources.test.ts",
-    "check": "npm run lint && npm test && npm run build && npm run test:pg"
+    "check": "npm run lint && npm test && npm run build && node --env-file-if-exists=.env scripts/test-pg.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.3.1",

@@ -1,6 +1,14 @@
 # ClinicFlow · Nền tảng, danh mục và tài khoản cục bộ
 
+[Quyết định 18/12/2026 · ba vai trò](Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn. Chỉ Owner/Admin chỉnh tham số và ưu tiên thuật toán. Cả ba chọn chế độ, điều phối hàng chờ, đổi trạng thái đi làm, xác nhận vượt và dùng báo cáo theo phạm vi đã triển khai.
+
 Nền tảng phát triển cục bộ trên Windows x64. Một tiến trình Express trên Node.js 24, React 19 qua Vite 8, Electron và PostgreSQL 18. [Kế hoạch](openspec/changes/establish-clinicflow-local-foundation/tasks.md) và [hồ sơ kiến trúc](Docs/README.md).
+
+[Kiểm thử ba vai trò và hướng dẫn dùng thử ngày 18/12/2026](Docs/process/evidence/desk-three-roles-2026-12-18.md)
+
+**Dùng thử OC-01 đến OC-04** · [Hướng dẫn ngoại tuyến, 30 nhóm thao tác và 26 bảng dữ liệu](Docs/process/evidence/ClinicFlow-Review-OC01-OC04.html). Trên máy phát triển đã chuẩn bị theo hướng dẫn bên dưới, mở Docker Desktop rồi chạy [ClinicFlow-Demo.cmd](ClinicFlow-Demo.cmd) hoặc `npm run demo`. Mỗi lần chạy tạo schema riêng trên `clinicflow_test`. Chỉ dùng dữ liệu giả. Cửa sổ mở ở Điều phối viên. Ctrl+1 chọn Chủ phòng khám, Ctrl+2 chọn Điều phối viên, Ctrl+3 chọn Quản trị viên. Thử tìm hồ sơ và khám đầu ngay tại Ctrl+2. Để thử sửa danh mục, dùng Ctrl+3. Nút X thu nhỏ. Ctrl+Q và xác nhận để thoát và xóa dữ liệu của lượt demo này. Docker vẫn chạy.
+
+**Ngày 18/12/2026** · Đã lưu refactor năm tầng trên main tại `1697c44`. [OC-04 trên máy phát triển](openspec/changes/introduce-configurable-automatic-dispatch/tasks.md) gồm điều phối, dự báo và mô phỏng. [Review và hồi quy cuối OC-04](Docs/process/evidence/oc04-final-2026-12-18.md) · [Chuẩn bị OC-05](Docs/architecture/14-oc05-readiness.md) · [Bằng chứng thuật toán](Docs/process/evidence/oc04-dispatch-2026-12-18.md) · [Đối chiếu Stitch 44–49](Docs/design/stitch/10-oc04-review.md) · [14 ảnh ứng dụng](Docs/process/evidence/oc04-ui/index.html) · [Kiểm thử giao diện và API](Docs/process/evidence/oc04-ui-2026-12-18.md). Sau build, chạy `npm run test:dispatch` với PostgreSQL thử và Chrome hoặc Edge cục bộ. Chạy `node scripts/verify-dispatch.mjs` sau build để kiểm lại cặp mô phỏng bằng dữ liệu giả.
 
 **Tiến độ ngày 17/12/2026.** OC-02 và OC-03 đã lưu trong commit local `62152a0`. OC-01 đã chốt trong commit local `1350d1f`. Đã triển khai backend và giao diện [OC-02](openspec/changes/define-core-clinical-resources-and-catalog/tasks.md) và phần [IAM 020](openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md). [Báo cáo kiểm chứng và giới hạn](Docs/process/evidence/oc02-010-iam-020-2026-12-17.md).
 
@@ -73,7 +81,7 @@ npm run test:desktop
 
 ## Cấu trúc
 
-- [Backend](src/backend/bootstrap/container.ts) lắp các phụ thuộc của ba nhóm theo [năm tầng tập trung](Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency). Cổng giao dịch chỉ nhận context mờ. [PgUnitOfWork](src/backend/infrastructure/database/pg-unit-of-work.ts) ánh xạ mỗi context sang một kết nối trong thời gian giao dịch. OC-04 sẽ triển khai cổng đọc snapshot.
+- [Backend](src/backend/bootstrap/container.ts) lắp các phụ thuộc của ba nhóm theo [năm tầng tập trung](Docs/architecture/03-backend-lld.md#1-cấu-trúc-và-dependency). Cổng giao dịch chỉ nhận context mờ. [PgUnitOfWork](src/backend/infrastructure/database/pg-unit-of-work.ts) ánh xạ mỗi context sang một kết nối trong thời gian giao dịch. [OC-04 đọc nhất quán](src/backend/infrastructure/database/pg-read-snapshot.ts) và trả kết nối trước khi tính.
 - Tìm quy tắc ở `domain`, tác vụ ở `application/use-cases`, các cổng và hợp đồng ở `application/ports` và `application/contracts`. `presentation/routers` nhận HTTP. `infrastructure` chứa adapter cùng [sáu migration](src/backend/infrastructure/database/migrations/). `bootstrap` nối các nhóm. Chạy `node scripts/architecture.mjs` để kiểm nhanh ranh giới. Xem [kết quả hồi quy sau khi gom tầng](Docs/process/evidence/backend-layer-first-2026-12-18.md).
 - [Frontend](src/frontend/src/app/App.tsx) giữ React Router và kiểm tra kết nối. [Desktop](src/desktop/lifecycle.ts) quản lý vòng đời. Không cung cấp IPC đọc tệp, lệnh hệ thống hoặc truy cập CSDL cho React.
 - [Hồ sơ quyết định và kiểm tra](Docs/process/records.md). Kiểm thiết kế và quy trình bằng `node scripts/check-process.mjs` khi có OpenSpec CLI.

@@ -1,5 +1,6 @@
+import {useDrawer,type Ask} from '../Confirmation'
 import { useEffect, useId, useRef, useState } from 'react'
-import {read,session,ApiError} from '../resources/api'
+import {read,readWorkspace,session,ApiError} from '../resources/api'
 import { Icon } from '../resources/Art'
 import { Summary } from '../resources/Panel'
 import b from '../resources/Resources.module.css'
@@ -12,16 +13,22 @@ import s from './Intake.module.css'
 export function IntakePanel({choice,...props}:Props & {choice:Choice}){
   const {ui}=props
   const panel=useRef<HTMLDialogElement>(null)
+  const guard=useDrawer(panel,ui.busy,ui.close)
   const label=useId()
-  const [dirty,setDirty]=useState(false),[discard,setDiscard]=useState(false)
   const [stage,next]=useState(choice)
+  const [matched,update]=useState<Props['data']>()
+  function reuse(person:Person,desk:Props['data']){
+    const choose=()=>{guard.mark(false);update(desk);next({kind:'profile',person})}
+    if(guard.dirty)guard.ask({title:'Mở hồ sơ '+person.internalCode+'?',message:'Đã chọn '+person.displayName+
+      '. Phần nhập mới chưa lưu sẽ bị bỏ. Hồ sơ cũ được giữ nguyên.',action:'Mở hồ sơ',danger:true,run:choose})
+    else choose()
+  }
   const [editing,edit]=useState(false)
   const p='person' in stage?stage.person:null
   const v='visit' in stage?stage.visit:null
   const title=editing?'Chỉnh sửa hồ sơ':stage.kind==='profile'?'Hồ sơ bệnh nhân':stage.kind==='arrive'?'Xác nhận có mặt':
     stage.kind==='new'?'Thêm bệnh nhân':stage.kind==='csv'?'Nhập hồ sơ từ CSV':stage.kind==='course'?'Liệu trình hiện tại':
     v?states[v.state]:'Cửa nhận theo ca'
-  const leave=()=>{if(!ui.busy){if(dirty) setDiscard(true);else ui.close()}}
   useEffect(()=>{
     const node=panel.current!,prior=document.activeElement as HTMLElement|null
     if(node.showModal) node.showModal()
@@ -34,25 +41,24 @@ export function IntakePanel({choice,...props}:Props & {choice:Choice}){
     node.querySelector('section')?.scrollTo?.(0,0)
   },[stage,editing])
   return <dialog ref={panel} className={s.panel} aria-labelledby={label} data-wide={stage.kind==='csv'}
-    onCancel={e=>{e.preventDefault();if(discard)setDiscard(false);else leave()}}>
+    {...guard.bind}>
     <div className={b.panelHead}><div><h2 id={label}>{title}</h2>
       {(p||v)&&<small>{(p??v)!.internalCode} · {(p??v)!.displayName}</small>}</div>
-      <button type="button" disabled={ui.busy||discard} aria-label="Đóng ngăn" onClick={leave}><Icon name="close"/></button></div>
-    {discard&&<div className={b.warning} role="alert"><strong>Chưa lưu thay đổi</strong>
-      <button onClick={()=>setDiscard(false)}>Tiếp tục nhập</button><button onClick={ui.close}>Bỏ thay đổi</button></div>}
+      <button type="button" disabled={ui.busy} aria-label="Đóng ngăn" onClick={guard.leave}><Icon name="close"/></button></div>
     {ui.error&&<div className={b.warning} role="alert">{ui.error}
       {ui.blocked&&<button onClick={ui.reload}>Đóng và tải lại</button>}</div>}
-    <div inert={discard||ui.busy} className={s.content} onChange={()=>setDirty(true)}>
-      {stage.kind==='new'||editing?<RecordForm {...props} person={p}/>:
-       stage.kind==='gate'?<Gate {...props}/>:stage.kind==='csv'?<ImportCsv {...props}/>:v?<VisitPanel {...props} visit={v}/>:
-       p&&<Profile {...props} person={p} stage={stage.kind} next={next} edit={()=>edit(true)}/>}
+    <div inert={ui.busy} className={s.content}>
+      {stage.kind==='new'||editing?<RecordForm {...props} person={p} reuse={reuse} mark={guard.mark}/>:
+       stage.kind==='gate'?<Gate {...props}/>:stage.kind==='csv'?<ImportCsv {...props} ask={guard.ask}/>:v?<VisitPanel {...props} ask={guard.ask} data={matched??props.data} visit={v}/>:
+       p&&<Profile {...props} ask={guard.ask} data={matched??props.data} person={p} stage={stage.kind} next={next} edit={()=>edit(true)}/>}
     </div>
-    <footer><button disabled={ui.busy||discard} type="button" onClick={leave}>Đóng</button>
-      <small>{ui.busy?'Đang xử lý…':dirty?'Có thay đổi chưa lưu':''}</small></footer>
+    <footer><button disabled={ui.busy} type="button" onClick={guard.leave}>Đóng</button>
+      <small>{ui.busy?'Đang xử lý…':guard.dirty?'Có thay đổi chưa lưu':''}</small></footer>
+    {guard.modal}
   </dialog>
 }
 
-function Profile({person:p,ui,user,data,stage,next,edit}:Props & {person:Person;stage:string;next(c:Choice):void;edit():void}){
+function Profile({person:p,ui,user,data,stage,next,edit,ask}:Props & {ask:Ask;person:Person;stage:string;next(c:Choice):void;edit():void}){
   const [external,set]=useState(false)
   const [reason,why]=useState('')
   const role=rights(user.roles), gate=gateState(data,ui.now)
@@ -76,6 +82,7 @@ function Profile({person:p,ui,user,data,stage,next,edit}:Props & {person:Person;
       <button onClick={()=>next({kind:'visit',visit:v})}>Xem lượt hiện tại<Icon name="arrow"/></button></>}
     {defer&&<p className={s.info}>Đã hẹn lại từ {defer.key}. Lượt mới sẽ liên kết với lượt cũ khi nhận ở ca khác.</p>}
     {stage==='profile'&&<>
+      <Recent key={p.id} id={p.id} user={user} ui={ui}/>
       {role.write&&<button onClick={edit}>Chỉnh sửa hồ sơ</button>}
       {c&&<button onClick={()=>next({kind:'course',person:p})}>Xem liệu trình</button>}
       {role.write&&!v&&<button data-first className={b.primary} disabled={!canArrive||defer?.key===data.window?.key}
@@ -83,9 +90,10 @@ function Profile({person:p,ui,user,data,stage,next,edit}:Props & {person:Person;
       {!gate.available&&<p>{gate.label}. Kiểm tra cửa nhận trước khi tiếp nhận.</p>}
     </>}
     {stage==='course'&&<>{v&&<p>Chưa thể kết thúc khi còn lượt hoạt động.</p>}
-      {close&&<form onSubmit={e=>{e.preventDefault();if(reason.trim()) void ui.send({path:'courses/'+c.id+'/close',
-        data:{patientId:p.id,courseVersion:c.version},reason,message:'Đã kết thúc liệu trình · '+p.internalCode})}}>
-        <p>Giữ nguyên số buổi thực tế và lịch sử đã ghi. Không tự mở liệu trình mới.</p>
+      {close&&<form onSubmit={e=>{e.preventDefault();if(reason.trim()) ask({title:'Kết thúc liệu trình số '+c.number+'?',
+        message:p.internalCode+' · '+p.displayName+' · '+progress(p)+'. Giữ nguyên số buổi thực tế và lịch sử. Không tự mở liệu trình mới.',
+        danger:true,action:'Kết thúc liệu trình',run:()=>void ui.send({path:'courses/'+c.id+'/close',
+        data:{patientId:p.id,courseVersion:c.version},reason,message:'Đã kết thúc liệu trình · '+p.internalCode})})}}>
         <Reason value={reason} set={why}/><Commit ui={ui} disabled={!reason.trim()}>Xác nhận kết thúc liệu trình</Commit></form>}
     </>}
     {stage==='arrive'&&<form onSubmit={e=>{
@@ -143,22 +151,100 @@ function Gate({data,ui,user}:Props){
 
 interface RecordData {internalCode:string;displayName:string;phone?:string;birthYear?:number;gender?:string;
   externalRefCode?:string;notesOperational?:string;version:number}
-function RecordForm({person,ui,user}:Props & {person:Person|null}){
+type RecentItem={id:string;at:number;methods:string[];staff:string[];outcome:string}
+function Recent({id,user,ui}:Pick<Props,'user'|'ui'>&{id:string}){
+  const [items,show]=useState<RecentItem[]|null>()
+  useEffect(()=>{
+    let live=true
+    void read<RecentItem[]>('patients/'+id+'/recent').then(async rows=>{
+      const active=await session()
+      if(!live)return
+      if(user.id!==active.id||user.csrfToken!==active.csrfToken)return ui.expire()
+      show(Array.isArray(rows)?rows:null)
+    }).catch(e=>{
+      if(!live)return
+      if(e instanceof ApiError&&[401,403].includes(e.status))ui.expire()
+      else show(null)
+    })
+    return ()=>{live=false}
+  },[id,user.id,user.csrfToken,ui.expire])
+  return <div className={s.compare}>
+    <h3>Lịch sử điều trị gần nhất</h3>
+    {items?.length?items.map(r=><div key={r.id}>
+      <strong>{date(r.at)} · {hour(r.at)}{r.outcome?.startsWith('INTERRUPTED')?' · Gián đoạn':''}</strong>
+      <span>{r.methods.join(' · ')||'Chưa có thủ thuật hoàn tất'}</span>
+      <span>Nhân viên · {r.staff.join(', ')}</span>
+    </div>):<p>{items===null?'Chưa tải được lịch sử. Hãy mở lại hồ sơ.':items?'Chưa có buổi điều trị đã ghi.':'Đang tải lịch sử…'}</p>}
+  </div>
+}
+type Reuse=(p:Person,data:Props['data'])=>void
+function FindExisting({user,ui,data,reuse,create}:Props&{reuse:Reuse;create(term:string):void}){
+  const [q,find]=useState(ui.query??'')
+  const [rows,show]=useState<Props['data']|null>()
+  const term=q.trim()
+  useEffect(()=>{
+    if(!term)return
+    let live=true
+    const timer=setTimeout(()=>{
+      void readWorkspace<Props['data']>('intake?q='+encodeURIComponent(term),user).then(async found=>{
+        const latest=await session()
+        if(!live)return
+        if(user.id!==latest.id||user.csrfToken!==latest.csrfToken||found.recoveryEpoch!==data.recoveryEpoch)return ui.expire()
+        show(found)
+      }).catch(e=>{
+        if(!live)return
+        if(e instanceof ApiError&&[401,403,503].includes(e.status))ui.expire()
+        else show(null)
+      })
+    },250)
+    return ()=>{live=false;clearTimeout(timer)}
+  },[term,user.id,user.csrfToken,ui.expire,data.recoveryEpoch])
+  return <div className={s.lookup} data-no-dirty>
+    <label className={b.field}>Tìm hồ sơ đã có<input type="search" data-first autoComplete="off"
+      placeholder="Mã bệnh nhân, họ tên hoặc số điện thoại" maxLength={120} value={q}
+      onChange={e=>{if(term!==e.target.value.trim())show(undefined);find(e.target.value)}}/></label>
+    {term&&<div aria-live="polite">
+      {!rows?<small>{rows===null?'Chưa tra cứu được. Kiểm tra kết nối rồi thử lại.':'Đang tìm…'}</small>:
+        rows.people.length?<><small>Đối chiếu mã và năm sinh trước khi chọn</small>
+          {rows.people.map(p=><button type="button" key={p.id} onClick={()=>reuse(p,rows)}>
+            <span>{p.displayName} · {p.internalCode}
+              <small>{p.birthYear??'Chưa có năm sinh'} · {p.phoneTail?'•••• '+p.phoneTail:'Chưa có điện thoại'} · {progress(p)}</small>
+            </span>Chọn</button>)}</>:<small>Chưa tìm thấy. Kiểm tra lại trước khi tạo hồ sơ mới.</small>}
+      {rows&&<button type="button" onClick={()=>create(term)}>Dùng thông tin tìm kiếm để tạo hồ sơ mới</button>}
+    </div>}
+  </div>
+}
+function RecordForm({person,ui,user,data:desk,reuse,mark}:Props & {person:Person|null;reuse:Reuse;mark(value:boolean):void}){
   const [existing,fill]=useState<RecordData>(),[error,set]=useState('')
-  const [tail,changeTail]=useState(''),[candidates,show]=useState<Person[]>([])
+  const [tail,changeTail]=useState(''),[matches,show]=useState<Props['data']>()
+  const candidates=matches?.people.filter(p=>p.id!==person?.id&&p.phoneTail===tail)??[]
+  const entry=useRef<HTMLFormElement>(null)
+  function create(term:string){
+    const fields=entry.current!.elements
+    const phone=term.replace(/[ .()-]/g,'')
+    const key=/^\+?\d{7,15}$/.test(phone)?'phone':/^[a-z0-9_-]*\d[a-z0-9_-]*$/i.test(term)?'internalCode':'displayName'
+    const target=fields.namedItem(key) as HTMLInputElement
+    if(!target.value&&term.length<=target.maxLength){
+      target.value=key==='phone'?phone:term
+      if(key==='phone'){show(undefined);changeTail(phone.slice(-4))}
+      mark(true)
+    }
+    const first=entry.current!.querySelector<HTMLInputElement>('input:required:invalid')??target
+    first.focus()
+  }
   useEffect(()=>{
     if(tail.length!==4) return
     let live=true
     const timer=setTimeout(()=>{
-      void read<Person[]>('patients?q='+tail).then(async rows=>{
+      void readWorkspace<Props['data']>('intake?q='+tail,user).then(async rows=>{
         const latest=await session()
         if(!live) return
-        if(latest.id!==user.id||latest.csrfToken!==user.csrfToken) return ui.expire()
-        show(rows.filter(r=>r.id!==person?.id&&r.phoneTail===tail))
+        if(latest.id!==user.id||latest.csrfToken!==user.csrfToken||rows.recoveryEpoch!==desk.recoveryEpoch) return ui.expire()
+        show(rows)
       }).catch(e=>{if(live&&e instanceof ApiError&&[401,403].includes(e.status)) ui.expire()})
     },250)
     return ()=>{live=false;clearTimeout(timer)}
-  },[tail,person?.id,user.id,user.csrfToken,ui.expire])
+  },[tail,desk.recoveryEpoch,user.id,user.csrfToken,ui.expire])
   useEffect(()=>{
     if(!person) return
     let live=true
@@ -176,7 +262,9 @@ function RecordForm({person,ui,user}:Props & {person:Person|null}){
     return ()=>{live=false}
   },[person,user.id,user.csrfToken,ui.expire])
   if(person&&!existing) return <section>{error||'Đang tải hồ sơ…'}</section>
-  return <section><form autoComplete="off" onSubmit={e=>{
+  return <section>
+    {!person&&<FindExisting user={user} ui={ui} data={desk} reuse={reuse} create={create}/>}
+    <form ref={entry} autoComplete="off" onSubmit={e=>{
     e.preventDefault()
     const f=new FormData(e.currentTarget)
     const value=(k:string)=>String(f.get(k)??'').trim()||undefined
@@ -190,8 +278,8 @@ function RecordForm({person,ui,user}:Props & {person:Person|null}){
       reason:person?'Cập nhật thông tin hồ sơ tại quầy':'Tạo hồ sơ tại quầy',
       message:(person?'Đã cập nhật ':'Đã tạo hồ sơ ')+data.internalCode})
   }}>
-    <h3>Thông tin nhận diện</h3>
-    <label className={b.field}>Mã bệnh nhân *<input name="internalCode" data-first required maxLength={32}
+    <h3>{person?'Thông tin nhận diện':'Tạo hồ sơ mới'}</h3>
+    <label className={b.field}>Mã bệnh nhân *<input name="internalCode" data-first={person?true:undefined} required maxLength={32}
       readOnly={!!person} defaultValue={existing?.internalCode} pattern=".*\S.*"/></label>
     <label className={b.field}>Họ và tên *<input name="displayName" required maxLength={120}
       defaultValue={existing?.displayName} pattern=".*\S.*"/></label>
@@ -203,14 +291,14 @@ function RecordForm({person,ui,user}:Props & {person:Person|null}){
     <label className={b.field}>Số điện thoại<input type="tel" name="phone" maxLength={32} defaultValue={existing?.phone}
       onChange={e=>{
         const next=e.target.value.replace(/\D/g,'').slice(-4)
-        if(next!==tail){changeTail(next);show([])}
+        if(next!==tail){changeTail(next);show(undefined)}
       }}/></label>
     {!!candidates.length&&<div className={s.compare} aria-live="polite">
       <h3>Đối chiếu hồ sơ cùng đuôi số</h3>
       <p>Cùng bốn số cuối chưa đủ để xác định một người.</p>
       {candidates.map(row=><div key={row.id}><strong>{row.internalCode} · {row.displayName}</strong>
-        <span>{row.birthYear??'Chưa có năm sinh'} · •••• {row.phoneTail}</span></div>)}
-      <p>Nếu đúng hồ sơ cũ, đóng ngăn này rồi tìm theo mã.</p>
+        <span>{row.birthYear??'Chưa có năm sinh'} · •••• {row.phoneTail}</span>
+        {!person&&matches&&<button type="button" onClick={()=>reuse(row,matches)}>Chọn hồ sơ {row.internalCode}</button>}</div>)}
     </div>}
     {error&&<p role="alert">{error}</p>}
     <h3>Thông tin bổ sung</h3>
@@ -219,7 +307,7 @@ function RecordForm({person,ui,user}:Props & {person:Person|null}){
     <Commit ui={ui}>Lưu hồ sơ</Commit>
   </form></section>
 }
-function ImportCsv({ui}:Props){
+function ImportCsv({ui,ask}:Props&{ask:Ask}){
   const [file,choose]=useState<{name:string;csv:string}>(),[preview,show]=useState<Preview>()
   const [error,warn]=useState('')
   const readId=useRef(0)
@@ -255,8 +343,9 @@ function ImportCsv({ui}:Props){
           <tbody>{preview.problems.map(p=><tr key={p.line}><td>{p.line}</td><td>{messages[p.code]??p.code}</td></tr>)}</tbody></table></div>
         <a download="Loi-ho-so.csv" className={s.download} href={'data:text/csv;charset=utf-8,'+encodeURIComponent('\uFEFFDòng,Lỗi\r\n'+
           preview.problems.map(p=>p.line+',"'+(messages[p.code]??'Không hợp lệ')+'"').join('\r\n'))}>Tải danh sách lỗi</a>
-      </>:<button className={b.primary} disabled={ui.busy||ui.blocked||!preview.previewId} onClick={()=>void ui.send({...data,
-        data:{dryRun:false,csv:file.csv,previewId:preview.previewId}})}>Xác nhận nhập {preview.rows} hồ sơ</button>}
+      </>:<button className={b.primary} disabled={ui.busy||ui.blocked||!preview.previewId} onClick={()=>ask({
+        title:'Nhập '+preview.rows+' hồ sơ?',message:file.name+' · Chỉ tạo hồ sơ, không nhập lịch sử điều trị.',
+        action:'Xác nhận nhập',run:()=>void ui.send({...data,data:{dryRun:false,csv:file.csv,previewId:preview.previewId}})})}>Nhập {preview.rows} hồ sơ</button>}
     </>}
   </section>
 }

@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react'
+import {useConfirmation} from '../Confirmation'
 import {Link} from 'react-router'
 import {ApiError} from '../resources/api'
 import {TopBar} from '../resources/Navigation'
@@ -121,13 +122,15 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
       if(commit){mark([]);accept(false)}
     }finally{lock.current=false;run(false)}
   }
+  const confirmation=useConfirmation(busy)
   return <main className={s.page}>
+    {confirmation.modal}
     <div className={s.title}><div><h1>Nhập lịch sử điều trị</h1>
       <p>{clinical?'Đối chiếu chuyên môn':role.lead?'Xem trước và duyệt ghi':'Xem trước tại quầy'} · Tệp Excel v1</p></div>
       {!busy&&<Link to="/intake">{preview?'Trở về quầy':'Bỏ qua bước này'}</Link>}</div>
     {error&&<p className={s.alert} role="alert">{error}</p>}
     {!!Object.keys(results).length&&<p className={s.approved} role="status">{clinical?'Đã xác minh':'Đã ghi'} {completed} / {groups.length} nhóm.
-      {clinical?' Người duyệt ghi cần mở lại đúng tệp trong phiên của mình.':' Mở lại tệp để đối chiếu số đã ghi.'}</p>}
+      {clinical?' Bỏ chọn Đối chiếu chuyên môn và mở lại đúng tệp để ghi lịch sử.':' Mở lại tệp để đối chiếu số đã ghi.'}</p>}
     <fieldset disabled={busy} style={{border:0,padding:0,minWidth:0}}>
       <input ref={input} hidden type="file" accept=".xlsx" onChange={e=>{
         const f=e.target.files?.[0];e.target.value=''
@@ -196,7 +199,11 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
           <label>Lý do xác nhận<input value={reason} maxLength={255} onChange={e=>why(e.target.value)}/></label>
           <label className={s.choice}><input type="checkbox" checked={agree} onChange={e=>accept(e.target.checked)}/>
             {clinical?'Đã kiểm chứng chứng từ, người thực hiện và người chính theo từng buổi':'Đã đối chiếu số buổi và xác minh chuyên môn'}</label>
-          <button disabled={!chosen.length||!reason.trim()||!agree||exceeded&&!over} className={base.primary} onClick={()=>void request(true)}>
+          <button disabled={!chosen.length||!reason.trim()||!agree||exceeded&&!over} className={base.primary} onClick={()=>confirmation.ask({
+            title:(clinical?'Xác minh ':'Ghi lịch sử ')+chosen.length+' nhóm?',
+            message:clinical?'Ghi nhận đối chiếu theo chứng từ. Lịch sử sẽ được nhập ở bước tiếp theo.':
+              'Nhập các nhóm đã chọn vào hồ sơ bệnh nhân. Những nhóm có lỗi được giữ lại để sửa.',
+            action:clinical?'Xác nhận đối chiếu':'Xác nhận ghi',run:()=>void request(true)})}>
             {clinical?'Xác minh':'Ghi lịch sử'} {chosen.length} nhóm</button>
         </div>}
       </>}

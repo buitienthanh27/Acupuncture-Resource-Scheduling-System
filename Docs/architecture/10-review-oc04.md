@@ -1,5 +1,7 @@
 # ClinicFlow · Review OC-04 — Điều phối và mô phỏng
 
+> [Cập nhật phân quyền ngày 18/12](../process/records.md#desk-roles-20261218) thay thế các lựa chọn phân quyền trước đây trong bản review này, kể cả 104A và 105A. Dùng [ma trận hiện hành](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) khi triển khai và kiểm thử.
+
 **17/12/2026 · trạng thái khi review trước phê duyệt.** Đối chiếu [proposal](../../openspec/changes/introduce-configurable-automatic-dispatch/proposal.md), [18 yêu cầu điều phối](../../openspec/changes/introduce-configurable-automatic-dispatch/specs/configurable-automatic-dispatch/spec.md), [5 yêu cầu mô phỏng](../../openspec/changes/introduce-configurable-automatic-dispatch/specs/dispatch-simulation-evaluation/spec.md), [thiết kế](../../openspec/changes/introduce-configurable-automatic-dispatch/design.md), [10 ADR](../../openspec/changes/introduce-configurable-automatic-dispatch/adr-index.md) và [65 đầu việc](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md). Tổng cộng 99 kịch bản. Đầu vào đã chốt tới [75A–82A](../process/records.md#arch-review-q75-q82-20261216). Chủ dự án đã chốt [83–89](../process/records.md#arch-review-q83-q89-20261216). [Review OC-05](11-review-oc05.md) đã chốt 90–96. [Cấu hình 97–102](../requirements/configurable-dispatch.md) bổ sung DSP-18 và tùy chọn ưu tiên ở các lịch tương đương. Chưa chạy bộ lập lịch, đo tải hay thử PostgreSQL.
 
 Cập nhật sau review theo [ARCH-APPROVAL-OC01-20261217](../process/records.md#arch-approval-oc01-20261217). Kiến trúc đã duyệt, chỉ OC-01 được giao triển khai.
@@ -59,7 +61,7 @@ Các điều kiện đi kèm vẫn giữ nguyên.
 4. **Đối chiếu 040 với lịch sử.** Theo 87B và [INT-13](../../openspec/changes/implement-course-intake-and-initial-exam/specs/course-intake-and-initial-exam/spec.md), giữ primary_employee_id bắt buộc. Mẫu nhập v1 giữ nguyên. Khi nhiều người phục vụ phải đối chiếu ở bước xác minh và có bằng chứng trước khi ghi nhóm bệnh nhân. Không tự chọn theo thứ tự dòng hoặc bỏ những người thực hiện khác.
 5. **Hợp đồng thao tác.** [Backend LLD](03-backend-lld.md#6-hop-dong-http) ghi lệnh đặt chờ, xác minh chưa dùng cho phép xét thay và ghi nhận chuyển máy. Thử theo cả hai chế độ và lúc không còn phiên đăng nhập. Không xóa nhắc 30 phút hoặc tự giữ tài nguyên khi Leader hẹn xét lại.
 
-**Đối chiếu cuối.** [103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217). 105A cho Owner/Admin/Leader đổi ưu tiên ngay trong ca, có lưu vết. Khi thay đổi trong lúc tính, kiểm DSP-18-S7. Sau dừng bất thường, kiểm DSP-05-S13 trước khi tự gán. [Review OC-05](11-review-oc05.md) đối chiếu việc thực tế.
+**Đối chiếu cuối.** [103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217). Theo cập nhật ngày 18/12 cho 105A, chỉ Owner/Admin đổi ưu tiên ngay trong ca, có lưu vết. Khi thay đổi trong lúc tính, kiểm DSP-18-S7. Sau dừng bất thường, kiểm DSP-05-S13 trước khi tự gán. [Review OC-05](11-review-oc05.md) đối chiếu việc thực tế.
 
 ## Chuẩn bị triển khai sau OC-03
 

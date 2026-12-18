@@ -1,7 +1,6 @@
 export const usage = { READY: 'Sẵn sàng', RESERVED: 'Đã giữ', IN_TREATMENT: 'Đang điều trị', CLEANING: 'Đang vệ sinh' }
 export const management = { ACTIVE: 'Hoạt động', MAINTENANCE: 'Bảo trì', DRAINING: 'Chờ ngừng dùng', RETIRED: 'Đã ngừng dùng' }
-export const roles: Record<string, string> = { OWNER: 'Chủ phòng khám', ADMIN: 'Quản trị viên', TEAM_LEAD: 'Trưởng nhóm',
-  FRONT_DESK: 'Lễ tân', MEDICAL_LEAD: 'Phụ trách chuyên môn', EXAMINER: 'Người khám' }
+export const roles: Record<string, string> = { OWNER: 'Chủ phòng khám', ADMIN: 'Quản trị viên', TEAM_LEAD: 'Điều phối viên' }
 
 interface Item {
   id: string

@@ -1,0 +1,25 @@
+CLINICFLOW · OC-04 · ĐIỀU PHỐI TẠI QUẦY
+
+Tạo các khung 44–49 trong dự án ClinicFlow hiện có, giữ nguyên các bản đã thiết kế. Ứng dụng Windows một máy, toàn bộ chữ trên màn hình bằng tiếng Việt. Dùng dữ liệu giả bên dưới. Mỗi nhóm có bản 1440×900 và 1024×768. Đặt tên riêng cho các khung phụ A, B, C để có thể xuất cùng một lần.
+
+Phong cách phòng khám cao cấp theo mẫu 08B. Dùng lại thanh điều hướng, khoảng cách và kiểu chữ Be Vietnam Pro từ khung 12, 13, 28 và 41. Nền trắng ngà ấm, xanh ngọc đậm dành cho thao tác chính, nét mảnh màu đá, hàng chọn xanh bạc hà nhạt. Dùng chữ số thẳng cột, trạng thái có biểu tượng kèm chữ. Tham khảo cách SAP Fiori List Report và Flexible Column Layout giữ ngữ cảnh danh sách khi mở chi tiết. Từng màn chỉ có một hành động nổi bật. Tránh bảng thẻ KPI, đổ bóng nổi, gradient, trang trí và bảng ô xanh dương. Giữ tương phản nội dung tối thiểu 4,5 trên 1.
+
+44 · Xem đề xuất theo hàng chờ
+Ca sáng 07:30–11:30. Lúc 10:30, ngừng nhận lúc 11:10. Thanh trên có người trực, chế độ Gợi ý hoặc Tự động, độ mới dữ liệu. Một bên là hàng chờ sắp theo thời gian, bên kia là sơ đồ giường theo khu, giữ nguyên vị trí trạm khi đổi trạng thái. Nhãn trạm, máy, người phụ trách và mốc trống dễ quét bằng mắt. Chọn An Mẫu · BN-001, làm nổi giường G02 và đường liên hệ với hàng được chọn. Ngăn chi tiết nêu Minh đủ kỹ năng và trống từ 10:30, Lan từng phục vụ nhưng bận đến 10:45. Thể hiện gợi ý cho cả hai giường cùng lúc và thứ tự thủ thuật, người giám sát, người kết thúc, máy, khoảng chuyển máy và dọn. Nút “Duyệt phân công” chỉ giữ chỗ. Vẽ thêm hàng chờ rỗng, thiếu kỹ năng, đủ giường nhưng thiếu người giám sát và hồ sơ cần xác nhận chuyên môn.
+
+45 · Phân công thủ công và ngoại lệ
+Giữ tên, mã bệnh nhân và giường ở đầu ngăn. Chọn người, máy, kiểm các khoảng bận trên trục giờ. Hiện lý do khóa ngay cạnh lựa chọn, bắt buộc nhập lý do xếp tay. Chỉ Leader có thể duyệt vượt người đủ điều kiện đến trước, ghi rõ hai lượt và lý do riêng từng cặp. Không cho bỏ qua kỹ năng, giới hạn thủ thuật, ca, máy hoặc vệ sinh. Bản A hợp lệ, B có trùng giờ, C dữ liệu vừa thay đổi, hiển thị khác biệt và “Tính lại”. Bản D đang lưu, chống nhấn hai lần và kết quả đã giữ chỗ.
+
+46 · Chờ và đổi người trước khi dùng giường
+Leader đặt chờ đến 10:40, có lý do và giờ trong ca, giữ giờ đến 10:00, số lần bị vượt và cảnh báo chờ lâu. Chờ không giữ giường hoặc tự duyệt vượt. Bản tiếp theo là Lan nghỉ sau phân công tự động. Hiện rõ khách, giường, giờ dự kiến, người cũ và người thay. Phải chủ động xác minh chưa dùng giường, không đánh dấu sẵn. Nếu đã tiếp xúc, chưa rõ, không còn người thay đúng giờ hoặc chuyển về Gợi ý, giữ giường và báo điều phối. Không tự bắt đầu điều trị.
+
+47 · Chế độ và phục hồi
+Vẽ xác nhận đổi giữa Gợi ý và Tự động cho Owner, Admin, Leader, ghi lý do. Tách “Đang chọn Tự động” khỏi “Tạm dừng gán mới sau sự cố”. Có mục xem lại lịch đang giữ và nút “Tiếp tục tự động” đúng quyền. Đổi chế độ, đăng nhập, thu nhỏ, tải lại không thay xác nhận. Bản đang đối chiếu sau phục hồi khóa gán. Khi hết thời gian tính, ghi “Phương án tốt nhất đã kiểm tra”, cần duyệt ở chế độ Gợi ý. Phân biệt hủy tính, chưa tìm được phương án và máy đang bận. Không tự coi thiếu kết quả là hết chỗ.
+
+48 · Dự báo đến cuối ca
+Một dải số gọn trên bàn điều phối. Ví dụ 10 người đang chờ, 6 kịp ca, 1 không kịp, 3 chưa đủ dữ liệu, ước nhận thêm 2 có điều kiện. Ngăn giả định chọn gói hoặc cơ cấu nhiều gói, tỷ lệ khám đầu, giờ cập nhật và hạn nhận. Minh họa một giường làm được 3 lượt, đã có 1 lượt chờ nên chỉ nhận thêm 2. Vẽ thêm chưa chọn giả định, 0 chỉ cảnh báo, đã ngừng nhận, hết thời gian tính và phiên bản cũ. Không dùng từ tối đa hay bảo đảm, không tự đóng cửa nhận.
+
+49 · So sánh mô phỏng
+Màn riêng cho Owner, Admin và Leader có nhãn cố định “Dữ liệu giả lập”. So cùng 2 lượt, 2 giường, cùng khoảng 08:00–08:17, 15 phút làm và 2 phút dọn. A có 1 người, B có 2 người. Trục giờ chung, hoàn tất 1 và 2, tổng chờ giảm 17 phút. Tách hoàn tất trong kỳ và thời điểm giải phóng hết, khoảng dọn, người chưa phục vụ, tải, giả định và giới hạn tìm kiếm. Trường hợp không đủ mẫu hiện “Chưa có số liệu”. Vẽ thêm đang tính, hủy, không cùng khoảng so sánh và hết thời gian. Không có lệnh ghi lịch thật hoặc trộn báo cáo thực hiện.
+
+Mỗi khung có phiên bản chỉ đọc khi phù hợp. Ở 1024×768, mở ngăn phủ giữ ngữ cảnh và thanh thao tác cố định, không thu nhỏ chữ để ép cột. Đảm bảo Tab, focus rõ, Esc trả về dòng đã chọn, nút chính 48 px, nhãn trên ô nhập, lỗi bên dưới, không chỉ dùng màu. Giữ tên và mã bệnh nhân đang thao tác trong tầm nhìn. Không thiết kế mobile, phần thực hiện điều trị hoặc báo cáo Excel trong đợt này.

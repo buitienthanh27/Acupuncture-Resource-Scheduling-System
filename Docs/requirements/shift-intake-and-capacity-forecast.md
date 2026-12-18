@@ -15,7 +15,7 @@ Giờ ngừng nhận mặc định bằng **giờ kết thúc ca trừ 20 phút*
 
 Một lượt mới được tiếp nhận khi đã có mặt, ca hiện tại đã được mở thủ công, không PAUSED, đã tới giờ bắt đầu, chưa tới hạn nhận hiệu lực và không có chặn phục hồi. Mở/chọn ca tương lai không cấp quyền nhận ngay để vượt cutoff ca hiện tại; đây là điều kiện calendar của blueprint để review. Tại đúng 11:10:00 đã ngừng nhận theo mặc định. Server kiểm thời gian hiện tại sau khi có khóa, không lấy đồng hồ trình duyệt hoặc thời điểm request còn chờ khóa. Lặp lại một lệnh đã commit trước hạn trả kết quả cũ theo idempotency, không tạo lượt mới.
 
-Owner/Admin/Leader (`TEAM_LEAD`) được duyệt **kéo dài giờ nhận** cho ca hiện tại với lý do và thời hạn cụ thể; lưu người duyệt, giờ duyệt, hạn cũ/mới. Hạn mới phải sau thời điểm duyệt và không quá giờ kết thúc ca; hết hạn tự mất hiệu lực. Lễ tân không có quyền duyệt này. Gia hạn không mở ca đang PAUSED, không tự kéo dài giờ kết thúc ca và không bỏ qua điều kiện chuyên môn, lịch trống, tải giám sát hoặc giới hạn 21/7 ngày/42 buổi.
+Owner/Admin/Leader (`TEAM_LEAD`) được duyệt **kéo dài giờ nhận** cho ca hiện tại với lý do và thời hạn cụ thể; lưu người duyệt, giờ duyệt, hạn cũ/mới. Hạn mới phải sau thời điểm duyệt và không quá giờ kết thúc ca; hết hạn tự mất hiệu lực. Gia hạn không mở ca đang PAUSED, không tự kéo dài giờ kết thúc ca và không bỏ qua điều kiện chuyên môn, lịch trống, tải giám sát hoặc giới hạn 21/7 ngày/42 buổi.
 
 ## 2. Bệnh nhân đã chờ và công việc đã bắt đầu
 

@@ -33,7 +33,7 @@ export interface Preview {rows:number;previewId:string|null;problems:{code:strin
 export function rights(roles:string[]){
   const has=(...allowed:string[])=>roles.some(r=>allowed.includes(r))
   const lead=has('OWNER','ADMIN','TEAM_LEAD')
-  return {lead,write:lead||has('FRONT_DESK'),clinical:has('EXAMINER','MEDICAL_LEAD'),presence:has('TEAM_LEAD')}
+  return {lead,write:lead,clinical:lead,presence:lead,manage:has('OWNER','ADMIN')}
 }
 const formatter=(opt:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('vi-VN',{...opt,timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23'})
 export const date=formatter({day:'2-digit',month:'2-digit',year:'numeric'}).format

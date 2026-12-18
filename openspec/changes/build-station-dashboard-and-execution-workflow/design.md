@@ -1,5 +1,7 @@
 # Thiết kế Dashboard, duty UX, actual execution và SSE (OC-05)
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
@@ -45,7 +47,7 @@ EXE-01 tích hợp giờ nhận/gia hạn và forecast4 số kèm profile/exam r
 
 ### Điều phối ngày 16/12/2026
 
-Dùng clock đồng bộ từ server cho nhắc chờ kể cả không có SSE. Lưu từng đoạn BED và người dọn trong đệm hiện có. RecordResourceIncident ghi mất nguồn lực độc lập với việc có người thay, báo Leader và MEDICAL_LEAD. TransferBed chỉ khi có xác nhận chuyên môn, đủ tải và bàn giao, khóa trạm cũ/mới và giữ nguyên session/execution. Cả hai lệnh ConfirmCleanup kiểm cleanup:confirm và cùng quy tắc thời gian trên đúng đoạn giường. Chỉ lệnh cuối phiên có thể tăng buổi đủ điều kiện một lần. Giữ trạng thái hỏng tới khi đủ điều kiện.
+Dùng clock đồng bộ từ server cho nhắc chờ kể cả không có SSE. Lưu từng đoạn BED và người dọn trong đệm hiện có. RecordResourceIncident ghi mất nguồn lực độc lập với việc có người thay, báo Leader và OWNER/ADMIN. TransferBed chỉ khi có xác nhận chuyên môn, đủ tải và bàn giao, khóa trạm cũ/mới và giữ nguyên session/execution. Cả hai lệnh ConfirmCleanup kiểm cleanup:confirm và cùng quy tắc thời gian trên đúng đoạn giường. Chỉ lệnh cuối phiên có thể tăng buổi đủ điều kiện một lần. Giữ trạng thái hỏng tới khi đủ điều kiện.
 
 Xem [quy tắc và tình huống nghiệp vụ](../../../Docs/requirements/business-rules.md).
 

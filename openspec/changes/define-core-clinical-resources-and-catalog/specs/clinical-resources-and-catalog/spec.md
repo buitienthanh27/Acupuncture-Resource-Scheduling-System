@@ -66,7 +66,7 @@ Hệ thống SHALL hỗ trợ FIXED_TO_STATION/PORTABLE_POOL, ghi lịch sử as
 
 ### Requirement: CAT-03 Nhân sự và chứng chỉ theo thủ thuật
 
-Nhân viên độc lập tài khoản, có năng lực khám và điều trị riêng. MEDICAL_LEAD SHALL duyệt từng khoảng kỹ năng không chồng theo người và thủ thuật, tách trực tiếp, thiết lập, giám sát, kết thúc. Giao mới MUST đủ kỹ năng trong thời gian thực hiện, ACTIVE, ON_DUTY, không chờ nghỉ và trống lịch. Chỉ MEDICAL_LEAD duyệt trần giám sát từng người, có phiên bản, người và giờ duyệt. Chưa có trần không giao giám sát.
+Nhân viên độc lập tài khoản, có năng lực khám và điều trị riêng. OWNER/ADMIN SHALL duyệt từng khoảng kỹ năng không chồng theo người và thủ thuật, tách trực tiếp, thiết lập, giám sát, kết thúc. Giao mới MUST đủ kỹ năng trong thời gian thực hiện, ACTIVE, ON_DUTY, không chờ nghỉ và trống lịch. Chỉ OWNER/ADMIN duyệt trần giám sát từng người, có phiên bản, người và giờ duyệt. Chưa có trần không giao giám sát.
 
 #### Scenario: CAT-03-S1 Người rảnh nhưng thiếu kỹ năng
 - **GIVEN** K1 đi làm, trống lịch, chỉ có chứng chỉ Cứu và Xoa bóp
@@ -75,7 +75,7 @@ Nhân viên độc lập tài khoản, có năng lực khám và điều trị r
 
 #### Scenario: CAT-03-S2 Duyệt giới hạn riêng cho từng người
 - **GIVEN** A được duyệt 1 giường, B chưa có trần
-- **WHEN** MEDICAL_LEAD duyệt 3 cho B
+- **WHEN** OWNER/ADMIN duyệt 3 cho B
 - **THEN** lưu người duyệt, thời điểm và phiên bản cho B, trần của A vẫn là 1
 
 #### Scenario: CAT-03-S3 Hạ trần khi đang chạy
@@ -109,7 +109,7 @@ Hệ thống SHALL cho tạo/xem/sửa draft, approve phiên bản và retire th
 
 #### Scenario: CAT-04-S1 Thay thời lượng không đổi ca cũ
 - **GIVEN** Xoa bóp v1 20 phút đã dùng buổi sáng
-- **WHEN** Medical Lead approve v2 25 phút
+- **WHEN** Owner/Admin approve v2 25 phút
 - **THEN** ca mới dùng v2, ca sáng giữ v1 và cùng procedure identity để đếm usage
 
 #### Scenario: CAT-04-S2 Retire không xóa báo cáo
@@ -139,10 +139,10 @@ Hệ thống SHALL cho tạo/xem/sửa draft, approve phiên bản và retire th
 
 ### Requirement: CAT-05 Policy có phiên bản và approval
 
-SchedulingPolicy SHALL có buffers, mặc định FIXED, Scenario B, horizon/budget và ngưỡng theo bản được duyệt, khởi tạo 21/7/42. Chỉ một policy active. Đệm chuyển và dọn MUST tuân thủ định mức đã duyệt, khởi tạo 1 và 2 phút, không cho bỏ vệ sinh. Chuyên môn approve bởi MEDICAL_LEAD; operational mode/intake thuộc clinic_operational_state và config version riêng.
+SchedulingPolicy SHALL có buffers, mặc định FIXED, Scenario B, horizon/budget và ngưỡng theo bản được duyệt, khởi tạo 21/7/42. Chỉ một policy active. Đệm chuyển và dọn MUST tuân thủ định mức đã duyệt, khởi tạo 1 và 2 phút, không cho bỏ vệ sinh. Chuyên môn approve bởi OWNER/ADMIN; operational mode/intake thuộc clinic_operational_state và config version riêng.
 
 #### Scenario: CAT-05-S1 Từ chối bật Scenario B vượt quyền
-- **GIVEN** người dùng chỉ TEAM_LEAD hoặc FRONT_DESK
+- **GIVEN** người dùng chỉ TEAM_LEAD
 - **WHEN** yêu cầu bật Scenario B hoặc approve định mức
 - **THEN** bị từ chối 403, cấu hình không đổi và có audit vi phạm
 
@@ -191,17 +191,17 @@ Hệ thống SHALL tạo/xem/sửa draft, clinical approve và retire diagnosis 
 
 #### Scenario: CAT-07-S1 Approve mã bệnh và bảo toàn dữ liệu cũ
 - **GIVEN** mã DX-TEST là dữ liệu giả DRAFT
-- **WHEN** Medical Lead approve rồi retire sau khi đã có visit snapshot
+- **WHEN** Owner/Admin approve rồi retire sau khi đã có visit snapshot
 - **THEN** snapshot lịch sử giữ nguyên, mã retired không được chọn mới và không có physical delete
 
-#### Scenario: CAT-07-S2 Admin không tự phê duyệt chuyên môn
-- **GIVEN** tài khoản chỉ ADMIN
-- **WHEN** gửi yêu cầu approve diagnosis code
-- **THEN** bị từ chối 403 cho tới khi có role chuyên môn hợp lệ
+#### Scenario: CAT-07-S2 Điều phối viên không công bố mã bệnh
+- **GIVEN** tài khoản chỉ có TEAM_LEAD
+- **WHEN** gửi yêu cầu duyệt mã bệnh
+- **THEN** bị từ chối 403, phiên bản đang dùng giữ nguyên
 
 #### Scenario: CAT-07-S3 Sửa tên mã bệnh
 - **GIVEN** DX1 v1 đã xác nhận trên 42 lượt và có v2 đổi tên
-- **WHEN** MEDICAL_LEAD duyệt v2 rồi kiểm lượt kế tiếp
+- **WHEN** OWNER/ADMIN duyệt v2 rồi kiểm lượt kế tiếp
 - **THEN** lượt cũ giữ đúng tên và bản v1, chọn mới dùng v2, vẫn cần rà soát trước lượt 43
 
 #### Scenario: CAT-07-S4 Đối chiếu mã đã ngừng
@@ -211,7 +211,7 @@ Hệ thống SHALL tạo/xem/sửa draft, clinical approve và retire diagnosis 
 
 ### Requirement: CAT-09 Điều chỉnh quy mô, quy trình và thông số tại quầy
 
-Người có quyền SHALL tạo và chỉnh thủ thuật, các bước có thời lượng, kỹ năng, thiết bị, thứ tự, gói, số buổi mặc định, tài nguyên và chính sách có phiên bản ngay tại quầy. Có thể thêm, tạm ngừng hoặc ngừng dùng mà không sửa mã, SQL hay cài lại. MUST kiểm dữ liệu, phân quyền, xem ảnh hưởng, ghi người, thời điểm và thay đổi. Thay đổi chuyên môn cần MEDICAL_LEAD duyệt. Owner/Admin/Leader được đổi ưu tiên trong ca, có audit, không kèm quyền duyệt chuyên môn. Mẫu chỉ là khởi tạo.
+Người có quyền SHALL tạo và chỉnh thủ thuật, các bước có thời lượng, kỹ năng, thiết bị, thứ tự, gói, số buổi mặc định, tài nguyên và chính sách có phiên bản ngay tại quầy. Có thể thêm, tạm ngừng hoặc ngừng dùng mà không sửa mã, SQL hay cài lại. MUST kiểm dữ liệu, phân quyền, xem ảnh hưởng, ghi người, thời điểm và thay đổi. Thay đổi chuyên môn cần OWNER/ADMIN duyệt. Owner/Admin được đổi ưu tiên trong ca, có audit và kiểm riêng quyền duyệt chuyên môn. Mẫu chỉ là khởi tạo.
 
 #### Scenario: CAT-09-S1 Thêm thủ thuật ngoài bộ mẫu
 - **GIVEN** người có quyền khai báo thủ thuật mới, thời lượng, loại máy, các bước và kỹ năng cần thiết
@@ -225,7 +225,7 @@ Người có quyền SHALL tạo và chỉnh thủ thuật, các bước có th�
 
 #### Scenario: CAT-09-S3 Thay giới hạn cả hai chiều
 - **GIVEN** bản đầu là 21 lần, 7 ngày và 42 lượt
-- **WHEN** MEDICAL_LEAD duyệt các bộ kiểm thử 25/5/50 rồi 18/9/35
+- **WHEN** OWNER/ADMIN duyệt các bộ kiểm thử 25/5/50 rồi 18/9/35
 - **THEN** lưu ba phiên bản riêng và thời điểm áp dụng, chỉ một bản đang hoạt động, không sửa lịch sử
 
 #### Scenario: CAT-09-S4 Cấu hình gói mới
@@ -247,3 +247,8 @@ Người có quyền SHALL tạo và chỉnh thủ thuật, các bước có th�
 - **GIVEN** người có dispatch:preferences đang vận hành trong ca
 - **WHEN** đổi từ CONTINUITY sang BALANCE_LOAD rồi gửi lại cùng lệnh
 - **THEN** chỉ một cập nhật và một audit có người, giờ và hai giá trị. Không đổi Auto/Gợi ý, ca hoặc chỉ định
+
+#### Scenario: CAT-09-S8 Áp dụng tại quầy
+- **GIVEN** Owner hoặc Admin đã xem ảnh hưởng và ghi căn cứ của thay đổi
+- **WHEN** lưu và áp dụng thủ thuật, gói, mã bệnh hoặc chính sách
+- **THEN** tạo hoặc cập nhật bản nháp rồi công bố trong một giao dịch, giữ định danh và lịch sử. Nếu bản gốc đã đổi thì không ghi một phần. Điều phối viên chỉ xem bản đang áp dụng.

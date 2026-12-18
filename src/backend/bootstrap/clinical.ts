@@ -1,3 +1,4 @@
+import { composeScheduling } from './scheduling.js'
 import { randomUUID } from 'node:crypto'
 import { PgPatientScope } from '../infrastructure/repositories/clinical/patients.js'
 import { CreatePatient, SearchPatient, UpdatePatient, ReadPatient } from '../application/use-cases/patients/patients.js'
@@ -36,7 +37,7 @@ export function composeClinical(uow: PgUnitOfWork, bindings: ClinicalBindings,
     visits: new PgVisitScope(uow.resolve), patients: new PgPatientScope(uow.resolve),
   }
   const history = { ...patients, history: new PgHistoryImport(uow.resolve), proof }
-  return patientRouter({
+  const router = patientRouter({
     history: {
       preview: new PreviewTreatmentHistory(history), confirm: new ConfirmTreatmentHistory(history),
       read: readHistoryWorkbook, digest,
@@ -61,4 +62,7 @@ export function composeClinical(uow: PgUnitOfWork, bindings: ClinicalBindings,
     create: new CreatePatient(patients), update: new UpdatePatient(patients),
     search: new SearchPatient(patients), read: new ReadPatient(patients),
   }, authenticate, denied)
+  const scheduling = composeScheduling(uow, patients, authenticate, denied)
+  router.use(scheduling.router)
+  return { router, auto: scheduling.auto }
 }

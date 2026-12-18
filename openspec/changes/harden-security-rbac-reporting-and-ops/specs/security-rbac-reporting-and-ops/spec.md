@@ -33,47 +33,52 @@ Hệ thống SHALL dùng Argon2id/Pg session cookie HttpOnly/Secure/SameSite=Lax
 
 ### Requirement: SEC-02 Permission matrix và scope
 
-Mọi API/Use Case SHALL theo ma trận quyền sáu vai trò tại quầy, hỗ trợ kiêm nhiệm. OWNER/ADMIN MUST không tự duyệt chuyên môn. Từ chối ghi audit sau rollback. Lễ tân xem trước Excel. Chỉ OWNER, ADMIN, TEAM_LEAD được xác nhận nhập theo INT-10, đính chính theo SEC-07 hoặc dùng dispatch:mode để tiếp tục Auto. Chỉ TEAM_LEAD đặt chờ theo DSP-16. Xác nhận lượt vượt và đổi ưu tiên thuộc OWNER, ADMIN, TEAM_LEAD. Kết thúc đợt cần EXAMINER hoặc MEDICAL_LEAD.
+API và Use Case SHALL giới hạn đăng nhập ở OWNER, ADMIN, TEAM_LEAD. Cả ba vận hành trọn lượt, ghi đúng người thực hiện, căn cứ và quyết định chuyên môn. Chỉ OWNER/ADMIN quản lý danh mục, cấu hình, năng lực, tài khoản, audit và sao lưu. Riêng OWNER giữ quyền phục hồi. MUST thu hồi phiên cũ khi nâng cấp, không tự nâng quyền và ghi audit từ chối sau rollback.
 
 #### Scenario: SEC-02-S1 Từ chối chỉnh chuyên môn vượt quyền
-- **GIVEN** user chỉ FRONT_DESK hoặc TEAM_LEAD
+- **GIVEN** user chỉ TEAM_LEAD
 - **WHEN** gọi approve policy/procedure/diagnosis code
 - **THEN**403, không thay cấu hình và có UNAUTHORIZED_ATTEMPT audit
 
-#### Scenario: SEC-02-S2 Admin kiêm chuyên môn
-- **GIVEN** user ADMIN và MEDICAL_LEAD
-- **WHEN** approve phiên bản hợp lệ
-- **THEN** cho phép với clinical role recorded, giữ actor roles tại thời điểm thao tác
+#### Scenario: SEC-02-S2 Ghi nhận phê duyệt danh mục
+- **GIVEN** chủ phòng khám hoặc quản trị viên đã kiểm căn cứ chuyên môn
+- **WHEN** lưu và áp dụng phiên bản hợp lệ
+- **THEN** cập nhật nguyên tử, giữ bản cũ, căn cứ và tài khoản thao tác
 
 #### Scenario: SEC-02-S3 Quyền điều phối không cấp quyền chuyên môn
 - **GIVEN** Leader chỉ có vai trò điều phối
-- **WHEN** thử đổi trần giám sát, cho phép đảo ngoài y lệnh hoặc tự duyệt chuyển giường
+- **WHEN** thử đổi trần giám sát, cho phép đảo ngoài y lệnh hoặc tự duyệt chuyển giường khi thiếu xác nhận chuyên môn
 - **THEN** từ chối và lưu vết, vẫn có thể xác nhận khách tạm vắng trước khi dùng giường
 
-#### Scenario: SEC-02-S4 Tách chuẩn bị tệp và quyền ghi lịch sử
-- **GIVEN** Lễ tân chỉ có FRONT_DESK đã xem lỗi, không có quyền duyệt chuyên môn
-- **WHEN** gọi trực tiếp API xác nhận tệp, sau đó Admin đăng nhập riêng và kiểm lại nhóm hợp lệ
-- **THEN** Lễ tân bị từ chối không ghi dữ liệu, Admin được xác nhận nhập nhóm đã đối chiếu nhưng không tự có quyền xác nhận chuyên môn
+#### Scenario: SEC-02-S4 Nhập lịch sử tại quầy
+- **GIVEN** điều phối viên đã kiểm tra tệp
+- **WHEN** chọn ghi các nhóm đã đối chiếu
+- **THEN** chỉ nhóm đủ dữ kiện được ghi, các lỗi chờ sửa, lưu người thao tác
 
 #### Scenario: SEC-02-S5 Kiểm quyền chéo
-- **GIVEN** một Leader không kiêm chuyên môn và một Lễ tân
-- **WHEN** Leader yêu cầu duyệt kỹ năng còn Lễ tân yêu cầu tiếp tục Auto
-- **THEN** từ chối cả hai, không đổi quyền hoặc trạng thái, giữ audit đúng người
+- **GIVEN** điều phối viên đã đăng nhập
+- **WHEN** gọi API cấu hình thuật toán, duyệt kỹ năng hoặc thay trần
+- **THEN** từ chối từng yêu cầu, ghi nhận vi phạm và giữ cấu hình
 
-#### Scenario: SEC-02-S6 Quyền nhập không thay quyền xác nhận
-- **GIVEN** Lễ tân được chuẩn bị tệp và Admin được duyệt ghi nhưng cả hai không có vai trò chuyên môn
-- **WHEN** họ xác minh y lệnh ngoài, bổ sung chỉ định, rà soát sau 42 hoặc xác nhận thay nguồn cũ
-- **THEN** từ chối từng lệnh, không thay đổi căn cứ lâm sàng
+#### Scenario: SEC-02-S6 Ghi nhận thay nhân viên
+- **GIVEN** điều phối viên tiếp nhận hồ sơ có chỉ định
+- **WHEN** ghi nhận thiếu căn cứ bắt buộc hoặc chọn nhân viên không đủ điều kiện
+- **THEN** từ chối, giữ thông tin cũ và yêu cầu đối chiếu
 
-#### Scenario: SEC-02-S7 Không suy quyền đặt chờ từ quyền điều phối
-- **GIVEN** Admin không kiêm TEAM_LEAD có quyền gán
-- **WHEN** gọi trực tiếp lệnh đặt chờ
-- **THEN** từ chối, không giữ chỗ hoặc thay đổi thứ tự
+#### Scenario: SEC-02-S7 Đặt chờ tại quầy
+- **GIVEN** Admin có phiên hợp lệ
+- **WHEN** đặt chờ có lý do và thời hạn hợp lệ trong ca
+- **THEN** lưu người thao tác và mốc xét lại, không giữ chỗ
 
-#### Scenario: SEC-02-S8 Tách quyền trên cùng đợt
-- **GIVEN** Leader đã ghi lý do cho lượt vượt, người khám chỉ có quyền chuyên môn
-- **WHEN** Leader thử kết thúc đợt và người khám thử đổi ưu tiên điều phối
-- **THEN** cả hai bị từ chối, kiêm nhiệm phải có đúng quyền tại thời điểm ghi
+#### Scenario: SEC-02-S8 Phân chia quyền vận hành và cấu hình
+- **GIVEN** điều phối viên đã xác nhận lý do vượt
+- **WHEN** gửi lệnh đổi ưu tiên và thử đóng đợt đủ điều kiện
+- **THEN** từ chối đổi ưu tiên, đóng đúng đợt theo xác nhận riêng có lưu vết
+
+#### Scenario: SEC-02-S9 Nâng cấp tài khoản cũ
+- **GIVEN** tài khoản chỉ có vai trò đã bỏ, tài khoản kiêm nhiệm và phiên trước nâng cấp
+- **WHEN** chuyển cơ sở dữ liệu sang ba vai trò
+- **THEN** khóa tài khoản không còn vai trò, giữ đúng vai trò hợp lệ ở tài khoản kiêm nhiệm, hủy phiên cũ và giữ nguyên nhật ký.
 
 ### Requirement: SEC-03 Audit bất biến và PII đúng mục đích
 
@@ -84,10 +89,10 @@ Runtime DB role SHALL chỉ INSERT/SELECT audit_logs, cấm UPDATE/DELETE/TRUNCA
 - **WHEN** thử UPDATE/DELETE/TRUNCATE audit_logs
 - **THEN** PostgreSQL từ chối và history giữ nguyên
 
-#### Scenario: SEC-03-S2 Lễ tân không tải workbook có tên
-- **GIVEN** user chỉ FRONT_DESK
-- **WHEN** gọi daily Excel trực tiếp
-- **THEN**403 không trả file hoặc dữ liệu định danh
+#### Scenario: SEC-03-S2 Bảo vệ báo cáo khi hết phiên
+- **GIVEN** phiên đã hết hạn
+- **WHEN** gọi API xuất Excel
+- **THEN** từ chối trước khi tạo hoặc trả tệp
 
 ### Requirement: SEC-04 Thu hồi stream đang mở
 
@@ -515,7 +520,7 @@ OWNER, ADMIN và TEAM_LEAD có execution:correct SHALL được đính chính tr
 - **THEN** đánh dấu cả hai ngày cần xuất lại, dữ liệu hiện hành chỉ tính ở ngày đúng, giữ bản đã giao và lịch sử sửa
 
 #### Scenario: SEC-07-S4 Thiếu quyền hoặc sai phạm vi
-- **GIVEN** Lễ tân có quyền nhập bù hoặc Leader muốn sửa y lệnh qua lệnh đính chính
+- **GIVEN** phiên bị thu hồi hoặc người trực cố sửa y lệnh qua lệnh đính chính giờ và người thực hiện
 - **WHEN** gửi thẳng lệnh
 - **THEN** từ chối, không thay đổi dữ liệu nghiệp vụ, có audit bị từ chối
 
@@ -544,7 +549,7 @@ Người có reports:read SHALL lọc theo bệnh nhân, liệu trình và trạ
 - **THEN** toàn bộ có hai dòng theo hai đợt, lọc đã đóng chỉ còn 12/10 vượt 2
 
 #### Scenario: RPT-03-S4 Phân quyền
-- **GIVEN** người trực chỉ có quyền xem trước tệp lịch sử
+- **GIVEN** phiên người trực đã bị thu hồi sau khi xem trước tệp lịch sử
 - **WHEN** yêu cầu danh sách trực tiếp
 - **THEN** từ chối, không lộ dữ liệu bệnh nhân hoặc kết quả đã lưu của người trước
 

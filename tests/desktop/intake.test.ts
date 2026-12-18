@@ -49,8 +49,6 @@ it('INT-01 through INT-12 reception desk and initial exam on local HTTPS', async
     }, {
       origin: () => origin, attemptsPerMinute: 90, failureLimit: 4, cooldownMs: 60000, datasetId: db.dataset,
       async handover(req) { return req.get('x-test-handover') === token ? db.dataset : null },
-      clinical: { responsibilities: async () => ({ actual: 0, monitors: 0, plannedIds: [], busy: [] }),
-        affectedOrders: async () => [], machineOccupied: async () => false },
       publish: vi.fn(), notifyFailure: vi.fn(), revokeStreams: vi.fn(),
     })
     server.on('request', createApp({ ready: async () => true, development: false, launchKey: undefined,
@@ -132,10 +130,25 @@ it('INT-01 through INT-12 reception desk and initial exam on local HTTPS', async
       expect(await button('Xem An Mẫu BN-001').evaluate(e=>e===document.activeElement)).toBe(true)
       await search.clear()
       await button('Xem Châu Mẫu BN-035').waitFor()
+      await press('Thêm bệnh nhân')
+      await choose('Tìm hồ sơ đã có').fill('BN-001')
+      const found=drawer.getByRole('button',{name:/An Mẫu.*BN-001/})
+      await found.waitFor()
+      await fit('lookup-'+width)
+      await found.click()
+      await drawer.getByText('4/10',{exact:true}).waitFor()
+      await drawer.getByText('Chưa có buổi điều trị đã ghi.').waitFor()
+      await close()
     }
     await press('Thêm bệnh nhân')
     await choose('Mã bệnh nhân').fill('BN-062')
-    await choose('Họ và tên').fill('Hà Mẫu')
+    await choose('Tìm hồ sơ đã có').fill('Hà Mẫu')
+    await press('Dùng thông tin tìm kiếm để tạo hồ sơ mới')
+    await page.mouse.click(36,280)
+    await page.getByRole('alertdialog').waitFor()
+    await fit('discard-1024')
+    await page.keyboard.press('Escape')
+    expect(await choose('Họ và tên').inputValue()).toBe('Hà Mẫu')
     await choose('Năm sinh').fill('1995')
     await choose('Số điện thoại').fill('0001111024')
     await drawer.getByText('Đối chiếu hồ sơ cùng đuôi số').waitFor()
@@ -164,7 +177,8 @@ it('INT-01 through INT-12 reception desk and initial exam on local HTTPS', async
     await fit('csv-errors')
     await upload(header+'\nCSV1,Test,00001,,,,')
     await press('Xem trước dữ liệu')
-    await press('Xác nhận nhập 1 hồ sơ')
+    await press('Nhập 1 hồ sơ')
+    await press('Xác nhận nhập')
     await page.getByText('Đã nhập hồ sơ từ CSV').waitFor()
     await press(/^Đang nhận bệnh nhân/)
     await choose('Thao tác').selectOption('extend')
@@ -175,12 +189,12 @@ it('INT-01 through INT-12 reception desk and initial exam on local HTTPS', async
     await button('Xem lượt BN-062').waitFor()
     await fit('queue-1440')
     await press('Xem lượt BN-062')
-    expect(await button('Bắt đầu khám').count()).toBe(0)
+    expect(await button('Bắt đầu khám').count()).toBe(1)
     await close()
     const credentials={username:'clinical',password:randomUUID()}
     const user=await (await page.request.get(api+'me')).json()
     const change=await page.request.post(origin+'/api/v1/users',{headers:{origin,'X-CSRF-Token':user.csrfToken},
-      data:{username:'clinical',displayName:'Chuyên môn mẫu',employeeId:null,roles:['MEDICAL_LEAD']}})
+      data:{username:'clinical',displayName:'Chuyên môn mẫu',employeeId:null,roles:['TEAM_LEAD']}})
     expect(change.status()).toBe(200)
     const temp=(await change.json()).temporaryPassword
     const signIn=await page.request.post(api+'login',{headers:{origin},data:{username:'clinical',password:temp}})
@@ -292,6 +306,7 @@ it('INT-01 through INT-12 reception desk and initial exam on local HTTPS', async
     await page.getByRole('link',{name:'Bỏ qua bước này'}).click()
     await button('Hồ sơ bệnh nhân').waitFor()
     await page.getByRole('link',{name:'Nhập lịch sử'}).click()
+    await page.getByLabel('Đối chiếu chuyên môn',{exact:true}).check()
     await excel()
     await page.getByLabel('Người đối chiếu chuyên môn').selectOption({index:1})
     await page.getByLabel('Gói theo hồ sơ gốc').selectOption({label:'Xoa bóp · Bản 1'})
@@ -304,9 +319,9 @@ it('INT-01 through INT-12 reception desk and initial exam on local HTTPS', async
     await page.getByLabel(/Đã kiểm chứng chứng từ/).check()
     await fit('history-primary')
     await press('Xác minh 1 nhóm')
+    await press('Xác nhận đối chiếu')
     await page.getByText(/Đã xác minh 1 \/ 2 nhóm/).waitFor()
     await page.setViewportSize({width:1024,height:768})
-    expect((await page.request.post(api+'login',{headers:{origin},data:login})).status()).toBe(200)
     await page.reload()
     await excel()
     await press(/XL-02/)
@@ -322,6 +337,7 @@ it('INT-01 through INT-12 reception desk and initial exam on local HTTPS', async
     await page.getByLabel('Lý do xác nhận').fill('Nhập thử')
     await page.getByLabel(/Đã đối chiếu số buổi/).check()
     await press('Ghi lịch sử 1 nhóm')
+    await press('Xác nhận ghi')
     await page.getByText(/Đã ghi 1 \/ 2 nhóm/).waitFor()
     await page.getByRole('heading',{name:'Nhập lịch sử điều trị'}).scrollIntoViewIfNeeded()
     await fit('history-saved')

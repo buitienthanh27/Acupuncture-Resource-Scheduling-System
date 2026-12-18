@@ -1,3 +1,4 @@
+import type {Ask} from '../Confirmation'
 import { useState } from 'react'
 import { Summary } from '../resources/Panel'
 import b from '../resources/Resources.module.css'
@@ -7,7 +8,7 @@ import { ReviewPanel } from './ReviewPanel'
 import { Reason,Commit,type Props } from './Controls'
 import s from './Intake.module.css'
 
-export function VisitPanel({ui,data,user,visit:v}:Props & {visit:Visit}){
+export function VisitPanel({ui,data,user,visit:v,ask}:Props & {visit:Visit;ask:Ask}){
   const [reason,set]=useState(''),[result,record]=useState('')
   const [deskId,desk]=useState(''),[examinerId,examiner]=useState('')
   const [mode,change]=useState('')
@@ -77,7 +78,12 @@ export function VisitPanel({ui,data,user,visit:v}:Props & {visit:Visit}){
     {!release&&(v.state==='ALLOCATED'||v.state==='IN_TREATMENT')&&<p className={b.warning}>Cần xác minh việc sử dụng giường tại khu điều trị. Không thể trả giường tại quầy.</p>}
     {over&&<p className={b.warning}>Buổi dự kiến {v.completed+1}/{v.total} · Vượt {v.completed+1-v.total!} buổi.
       {v.acknowledged?' Đã xác nhận cho lượt này.':' Chờ xác nhận riêng cho lượt này.'}</p>}
-    {!!Object.keys(options).length&&<form onSubmit={e=>{e.preventDefault();submit()}}>
+    {!!Object.keys(options).length&&<form onSubmit={e=>{e.preventDefault()
+      if(label&&(release||mode==='defer'||mode==='leave'))ask({title:label+'?',
+        message:v.internalCode+' · '+v.displayName+(release?' · '+v.bedCode:'')+'. '+
+          (mode==='absent'?'Giữ thứ tự chờ trước khi tạm vắng.':'Đóng lượt chờ, giữ lịch sử và không cộng buổi điều trị.'),
+        danger:true,action:'Xác nhận thao tác',run:submit})
+      else submit()}}>
       <div className={s.pair}>{Object.entries(options).map(([k,text])=>
         <button key={k} type="button" aria-pressed={mode===k} onClick={()=>{change(k);set('');verify(false)}}>{text}</button>)}</div>
       {mode==='start'&&<>

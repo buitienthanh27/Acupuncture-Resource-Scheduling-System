@@ -1,3 +1,4 @@
+import {useDrawer} from '../Confirmation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError, history } from './api'
 import { available, command, machineStatus, management, mounted, station, validate,
@@ -59,7 +60,8 @@ function MachineBox({ title, machine }: { title: string; machine: Machine | unde
 }
 
 export function Editor({ value: d, data, change, manage, busy, blocked, feedback, close, submit, expire, trigger }: Props) {
-  const panel = useRef<HTMLDialogElement>(null)
+  const panel=useRef<HTMLDialogElement>(null)
+  const guard=useDrawer(panel,busy,close)
   const opener = useRef(trigger)
   const [attempted, attempt] = useState(false)
   const bed = data.beds.find(b => b.id === d.bed?.id)
@@ -74,23 +76,16 @@ export function Editor({ value: d, data, change, manage, busy, blocked, feedback
   const action = { detach:'Tháo ' + current?.code, maintenance:(restoring ? 'Đưa vào sử dụng ' : 'Bảo trì ') + d.code, bed: 'Thêm trạm', machine: 'Thêm máy', view: 'Đóng', swap: next ? 'Gắn ' + next.code + ' vào ' + d.code : current ? 'Thay máy' : 'Gắn máy',
     retire: bed?.state === 'READY' ? 'Ngừng dùng ' + d.code : 'Chờ ngừng dùng ' + d.code, edit: 'Lưu thay đổi' }[d.mode]
   const errors = validate(d, data, bed)
-  const patch = (fields: Partial<Draft>) => change({ ...d, ...fields })
+  const patch = (fields: Partial<Draft>) => {guard.mark(true);change({ ...d, ...fields })}
   const hasChange = d.bed && bed && d.bed.version !== bed.version
   const readOnly = d.mode === 'view'
 
   useEffect(() => {
     const dialog = panel.current!
-    const media = window.matchMedia?.('(max-width: 1200px)')
-    const show = () => {
-      if (dialog.open) dialog.close()
-      if (media?.matches) dialog.showModal()
-      else dialog.setAttribute('open', '')
-      dialog.querySelector('button')?.focus()
-    }
-    show()
-    media?.addEventListener('change', show)
+    if (dialog.showModal) dialog.showModal()
+    else dialog.setAttribute('open', '')
+    dialog.querySelector('button')?.focus()
     return () => {
-      media?.removeEventListener('change', show)
       if (dialog.open) dialog.close?.()
       const button = opener.current
       const id = button?.dataset.station
@@ -118,9 +113,9 @@ export function Editor({ value: d, data, change, manage, busy, blocked, feedback
   }
 
   return <dialog ref={panel} aria-labelledby="editor-title" className={s.drawer}
-    onCancel={e => { e.preventDefault(); close() }}
+    {...guard.bind}
     onKeyDown={e => {
-      if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); close() }
+      if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); guard.leave() }
       if (e.key === 'Tab' && e.currentTarget.matches(':modal')) {
         const controls = e.currentTarget.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled,textarea:enabled')
         const first = controls[0], last = controls[controls.length - 1]
@@ -136,13 +131,16 @@ export function Editor({ value: d, data, change, manage, busy, blocked, feedback
       attempt(true)
       if (Object.keys(errors).length) {
         requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus())
+      } else if(d.mode==='retire') {
+        guard.ask({title:action+'?',message:'Ngừng nhận việc mới. Giữ công việc đang chạy đến khi hoàn tất và giữ nguyên lịch sử sử dụng.',
+          action:'Xác nhận ngừng dùng',danger:true,run:submit})
       } else submit()
     }}>
       <div className={s.panelHead}>
         {bed ? <Equipment bed={bed} machine={!!current} /> : <Icon name={machine || d.mode === 'maintenance' ? 'machine' : 'bed'} />}
         <div><h2 id="editor-title">{bed ? bed.code + ' · ' + bed.name : title}</h2>
           <small>{d.mode === 'maintenance' ? d.code + ' · ' + d.name : bed?.zone ?? 'Bản nháp · Chưa lưu'}</small></div>
-        <button type="button" aria-label="Đóng ngăn" disabled={busy} onClick={close}><Icon name="close" /></button>
+        <button type="button" aria-label="Đóng ngăn" disabled={busy} onClick={guard.leave}><Icon name="close" /></button>
       </div>
       <div className={s.body}>
         {feedback}
@@ -228,7 +226,7 @@ export function Editor({ value: d, data, change, manage, busy, blocked, feedback
         {bed?.kind === 'TREATMENT_BED' && manage &&
           <History key={data.revision} data={data} bed={bed} expire={expire} />}
       </div>
-      <footer><button type="button" disabled={busy} onClick={close}>{readOnly ? 'Đóng' : 'Hủy'}</button>
+      <footer><button type="button" disabled={busy} onClick={guard.leave}>{readOnly ? 'Đóng' : 'Hủy'}</button>
         {!readOnly && <button type="submit" className={d.mode === 'retire' ? s.danger : s.primary}
           disabled={busy || blocked || !!errors.form || !!(d.install && errors.install) || !!(d.code && errors.code) ||
             (d.mode === 'edit' && bed?.name === d.name.trim() && bed.zone === d.zone.trim())}>
@@ -236,5 +234,6 @@ export function Editor({ value: d, data, change, manage, busy, blocked, feedback
         </button>}
       </footer>
     </form>
+    {guard.modal}
   </dialog>
 }

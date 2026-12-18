@@ -91,6 +91,7 @@ it('CAT-01 keeps actual work and the mounted machine while retirement is pending
   fireEvent.click(button('Ngừng dùng'))
   fill(/Lý do/,'Giảm quy mô')
   fireEvent.click(button('Chờ ngừng dùng G05'))
+  fireEvent.click(button('Xác nhận ngừng dùng'))
   await screen.findByRole('button',{name:/G05.*Chờ ngừng dùng.*Đang điều trị.*M05/})
   expect(writes[0]?.body).toMatchObject({ reason:'Giảm quy mô',data:{expectedVersion:5,admin:'RETIRED',patch:{}} })
   expect(writes).toHaveLength(1)
@@ -152,7 +153,7 @@ it('CAT-01 compares the current station with the draft and requires a fresh sess
 })
 
 it('CAT-01/02 shows no writes or restricted history to front desk, including an empty list', async () => {
-  const {calls,data} = fixture('FRONT_DESK')
+  const {calls,data} = fixture('TEAM_LEAD')
   await open()
   expect(screen.queryByText(/Thêm trạm|Thay máy|Ngừng dùng|Lịch sử gắn/)).toBeNull()
   expect(calls.some(path => path.endsWith('/assignments'))).toBe(false)

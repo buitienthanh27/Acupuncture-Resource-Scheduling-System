@@ -1,12 +1,14 @@
 # ClinicFlow · Review OC-06 — Quyền, báo cáo và vận hành Windows
 
+> [Cập nhật phân quyền ngày 18/12](../process/records.md#desk-roles-20261218) thay thế các lựa chọn phân quyền trước đây trong bản review này, kể cả 104A và 105A. Dùng [ma trận hiện hành](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) khi triển khai và kiểm thử.
+
 **17/12/2026 · trạng thái khi review trước phê duyệt.** Đối chiếu [proposal](../../openspec/changes/harden-security-rbac-reporting-and-ops/proposal.md), [21 yêu cầu và 103 kịch bản](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md), [thiết kế](../../openspec/changes/harden-security-rbac-reporting-and-ops/design.md), [14 ADR](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr-index.md) và [87 đầu việc](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md). Trong đó có 2 ADR đã thay thế. Đầu vào mới là [90A–96A](../process/records.md#arch-review-q90-q96-20261217) và [cấu hình 97A–102A](../requirements/configurable-dispatch.md). Chưa thực thi kiểm thử bảo mật, Excel, bản cài hoặc phục hồi.
 
 Cập nhật sau review theo [ARCH-APPROVAL-OC01-20261217](../process/records.md#arch-approval-oc01-20261217). Kiến trúc đã duyệt, chỉ OC-01 được giao triển khai.
 
 ## 1. Kết luận sau khi chốt
 
-**Quyền tại quầy.** 97A đã quy định phải xác nhận riêng lượt vượt, 100A cho quản lý thay tiêu chí phụ. [Ma trận quyền](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) ghi Owner/Admin/Leader theo 103A và 105A, lưu vết mọi thay đổi. Xác nhận vượt không đồng nghĩa được đổi số buổi chỉ định, xác nhận mã bệnh hay bỏ qua giới hạn thủ thuật. Vai trò kiêm nhiệm vẫn phải kiểm quyền cho từng hành động.
+**Quyền tại quầy.** 97A đã quy định phải xác nhận riêng lượt vượt, 100A cho quản lý thay tiêu chí phụ. [Ma trận quyền](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) ghi cả ba vai trò theo 103A và chỉ Owner/Admin cho 105A kể từ 18/12, lưu vết mọi thay đổi. Xác nhận vượt không đồng nghĩa được đổi số buổi chỉ định, xác nhận mã bệnh hay bỏ qua giới hạn thủ thuật. Vai trò kiêm nhiệm vẫn phải kiểm quyền cho từng hành động.
 
 **Kết thúc liệu trình.** Theo INT-16, người khám hoặc phụ trách chuyên môn kết thúc đợt khi không còn lượt hoạt động, việc đang làm, chờ dọn hoặc phần chưa tính. Đọc lại cùng thứ tự khóa với tiếp nhận. Giữ cả lịch sử đến 11/10 và không tự chuyển buổi sang đợt khác.
 

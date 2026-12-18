@@ -24,7 +24,7 @@ const user = async () => ({ actor, epoch, key: randomUUID(), reason: 'test', exp
 const roster = () => tx.run(ctx => ports.roster(ctx))
 const revisions = (kind: Revision['kind']) => tx.run(ctx => repo.forTransaction(ctx).revisions(kind))
 const approve = (draft: Revision, replaces: string | null = null) =>
-  ({ id: draft.id, code: draft.code, rowVersion: draft.rowVersion, action: 'publish' as const, replaces })
+  ({ id: draft.id, code: draft.code, rowVersion: draft.rowVersion, action: 'publish' as const, approver:'Mẫu',affected:['ORDER'], replaces })
 beforeAll(create)
 afterAll(close)
 

@@ -1,5 +1,7 @@
 # MVP Scope Baseline v1.11 — Phạm Vi & Quy Tắc Đã Chốt
 
+[Quyết định 18/12/2026 · ba vai trò](../process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn. Chỉ Owner/Admin chỉnh tham số và ưu tiên thuật toán. Cả ba chọn chế độ, điều phối hàng chờ, đổi trạng thái đi làm, xác nhận vượt và dùng báo cáo theo phạm vi đã triển khai.
+
 | Thuộc tính | Giá trị |
 | --- | --- |
 | **Mã tài liệu / Phiên bản** | `MVP-SCOPE-BASELINE-001` / `v1.11` (17/12/2026, vận hành tại quầy và điều phối theo cấu hình) |
@@ -26,8 +28,8 @@
      - **Cứu:** `15 phút` thao tác trực tiếp (`DIRECT`).
      - **Xoa bóp:** `20 phút` thao tác trực tiếp (`DIRECT`).
 4. **Giám sát máy chạy & Quy tắc kết hợp Scenario A / B (`DEC-PRODUCT-025`, `DEC-PRODUCT-026`):**
-   - Mỗi giường đang chạy máy cần một người giám sát. `MEDICAL_LEAD` đặt trần `max_concurrent_monitored_beds` riêng từng nhân viên. Chưa có trần được duyệt thì không giao giám sát mới. Có thể nhận việc trực tiếp khác nếu đủ điều kiện và vẫn bảo đảm giám sát, lịch rút kim và thời gian đệm.
-   - **Mặc định tuần tự (Scenario A)**. Chỉ ghép song song các bước thuộc cặp đã duyệt trong chính sách, gói và chỉ định, đủ đệm và có xác nhận của MEDICAL_LEAD theo ca. Cứu trong lúc máy chạy là trường hợp mẫu của Scenario B.
+   - Mỗi giường đang chạy máy cần một người giám sát. `OWNER/ADMIN` đặt trần `max_concurrent_monitored_beds` riêng từng nhân viên. Chưa có trần được duyệt thì không giao giám sát mới. Có thể nhận việc trực tiếp khác nếu đủ điều kiện và vẫn bảo đảm giám sát, lịch rút kim và thời gian đệm.
+   - **Mặc định tuần tự (Scenario A)**. Chỉ ghép song song các bước thuộc cặp đã duyệt trong chính sách, gói và chỉ định, đủ đệm và có xác nhận của OWNER/ADMIN theo ca. Cứu trong lúc máy chạy là trường hợp mẫu của Scenario B.
 5. **Phạm vi vật lý của khoảng đệm `1 phút` và `2 phút` (`DEC-PRODUCT-027`):**
    - **Giường và người thực sự dọn** cùng bận trong khoảng cấu hình, mặc định chuyển thủ thuật 1 phút hoặc vệ sinh cuối phiên tối thiểu 2 phút. Nhân viên vừa thực hiện mặc định dọn, có ngoại lệ theo 94A. Tính từ lúc thực sự dọn. Không cộng riêng lượt dọn, cũng không cộng cả 1 và 2 ở cuối phiên. Giường đã dùng chỉ có thể về `READY` khi đủ thời gian, đã xác nhận vệ sinh và đủ điều kiện hoạt động.
    - **Nhân viên (`STAFF_DIRECT`)** mặc định cần 1 phút chuyển việc trực tiếp. Nếu cùng khoảng dọn, lấy hợp thời gian bận, không cộng chồng. `CLOSEOUT` vẫn là công việc trực tiếp trước khi dọn.
@@ -44,7 +46,7 @@
    - **Walk-in Queue 100% ở MVP:** Chỉ xếp giường khi khách đã có mặt tại phòng khám; nếu dừng ngang sau khi bắt đầu điều trị thì bắt buộc chuyển giường sang `CLEANING` và cho chọn nhanh *"Tính hoàn tất 1 buổi"* hoặc *"Bảo lưu buổi"*.
    - **Chờ giường** xét người có mặt, sẵn sàng, chờ lâu nhất có thể phục vụ trước. Xem quy tắc vượt lượt, tạm vắng và sự cố tại mục 5.
 8. **Sử dụng trên một máy Windows tại quầy** theo [ADR-0012](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0012-windows-standalone.md), điều chỉnh kênh sử dụng của 033–035.
-   - **Màn hình trung tâm có 100% chức năng theo quyền:** tiếp nhận/khám, Dashboard, Đi làm/Nghỉ, Auto/Recommend và tiến độ/vệ sinh mọi trạm. [Ma trận quyền](../architecture/03-backend-lld.md#5-ma-tran-quyen-hanh-dong) giữ tách clinical approval với điều phối và hỗ trợ kiêm nhiệm DEC-PRODUCT-007; không phụ thuộc điện thoại nhân viên.
+   - **Màn hình trung tâm có 100% chức năng theo quyền:** tiếp nhận/khám, Dashboard, Đi làm/Nghỉ, Auto/Recommend và tiến độ/vệ sinh mọi trạm. [Ma trận quyền](../architecture/03-backend-lld.md#5-ma-tran-quyen-hanh-dong) phân biệt quyền quản lý với việc ghi nhận quyết định chuyên môn tại quầy. Không cần điện thoại nhân viên.
    - **Chỉ dùng màn hình trung tâm.** Bỏ `/my-tasks`, công tắc Mobile, luồng đăng nhập KTV và quyền thao tác cá nhân trên bản Windows. KTV vẫn có hồ sơ, lịch, năng lực, trạng thái đi làm và lịch sử thực hiện. Người đủ quyền xác nhận tại quầy phải chọn đúng người thực hiện. Quyền chuyên môn vẫn kiểm độc lập.
    - Tiếp nhận trực tiếp siêu tốc trên UI ClinicFlow (kèm nạp CSV danh sách khách ban đầu đơn giản nếu cần).
 
@@ -59,7 +61,7 @@
   3. `implement-course-intake-and-initial-exam` (`OC-03`) — Tiếp nhận nhanh, Liệu trình `TreatmentCourse`, Khám ban đầu 5 phút trên bàn khám riêng, Hàng đợi Walk-in & cổng Mở/Ngưng nhận khách.
   4. `introduce-configurable-automatic-dispatch` (`OC-04`) — Động cơ điều phối tất định (`FIXED/FLEXIBLE`, `Continuity`, `Scenario A/B`, trần giám sát), khóa nguyên tử `PgUnitOfWork` + `GiST Exclusion` và bộ mô phỏng công suất.
   5. `build-station-dashboard-and-execution-workflow` (`OC-05`) — Dashboard 3 nhóm thời gian thực (`SSE`), thao tác 1-nhấp tại Bàn điều phối, cảnh báo rút kim, đổi máy hỏng, vắng mặt đột xuất, dừng ngang.
-  6. `harden-security-rbac-reporting-and-ops` (`OC-06`) — Auth/Session, Action RBAC 6 vai trò tại quầy, `AuditLog` bất biến, 11 Business KPIs (`BKPI-01..11`), logical dump mã hóa + physical base/off-host WAL/PITR, đối chiếu trạng thái trước mở lại và nhập bù sau sự cố.
+  6. `harden-security-rbac-reporting-and-ops` (`OC-06`) — Auth/Session, Action RBAC ba vai trò tại quầy, `AuditLog` bất biến, 11 Business KPIs (`BKPI-01..11`), logical dump mã hóa + physical base/off-host WAL/PITR, đối chiếu trạng thái trước mở lại và nhập bù sau sự cố.
 - **Đã chuyển chính thức sang Phase 2 / Out of Scope:** Đồng bộ/Import đa file phức tạp với phần mềm ngoài (`US-INT-02/03`), Đặt lịch giữ giường từ xa theo giờ hẹn, Đóng gói thanh tra nâng cao (`US-RPT-04/05`), truy cập từ điện thoại hoặc máy khác, đồng bộ hai chiều với đám mây, Microservices, Multi-tenant, EMR/HIS, Kế toán/Thu ngân, AI/CP-SAT phức tạp.
 
 ## 3. Bổ Sung Sau Review Ngày 01/12/2026
@@ -82,7 +84,7 @@ Chi tiết nguồn dữ liệu, ví dụ và kiểm tra biên ở [SHIFT-CAPACIT
 | Quyết định | Quy tắc có hiệu lực |
 |---|---|
 | DEC-PRODUCT-043 · 35A | Giữ Điện châm 5 + 20 + 2, Cứu 15, Xoa bóp 20 phút làm cấu hình ban đầu. Đo thực tế trước khi hiệu chỉnh. |
-| DEC-PRODUCT-044 · 36B | Phụ trách chuyên môn duyệt trần giám sát riêng từng người. Số 3 trong ví dụ chỉ áp dụng cho nhân viên đã được duyệt mức 3. |
+| DEC-PRODUCT-044 · 36B | Owner/Admin ghi quyết định chuyên môn về trần giám sát riêng từng người. Số 3 trong ví dụ chỉ áp dụng cho nhân viên đã được duyệt mức 3. |
 | DEC-PRODUCT-045 · 37C | Ưu tiên thứ tự vào hàng chờ giường trong số người đủ điều kiện. Chỉ vượt nếu người trước chưa thể được phục vụ tại cơ hội đó hoặc có ngoại lệ được xác nhận, có lý do và lưu vết. Tăng số lượt hoàn thành chỉ là tiêu chí phụ. |
 | DEC-PRODUCT-046 · 38C | Mặc định báo Leader ngay khi bị vượt từ 2 lượt hoặc chờ từ 30 phút, tùy mốc nào đến trước. Hiển thị lý do để rà soát, không tự ép gán. |
 | DEC-PRODUCT-047 · 39A | Leader xác nhận khách tạm vắng trước khi dùng giường, trả tài nguyên chưa dùng, giữ lượt và mốc chờ ban đầu. Khi có mặt trong cùng ca lại thì xét lại theo điều kiện hiện tại. Không chiếm lại giường đã giao. |
@@ -115,7 +117,7 @@ Mỗi 00:00 giờ Việt Nam tạo bản sao trên ổ đĩa máy, duy trì ít 
 - **[83A–86A](../process/records.md#arch-review-q83-q89-20261216)**. Xét các giường đồng thời trước ưu tiên người cũ, giữ mốc sớm nhất của người chờ trước. Khi nhân viên nghỉ đột xuất, Auto chỉ tự thay với lượt do Auto gán, đã xác minh chưa dùng giường và giữ nguyên khách, giường, chỉ định, giờ bắt đầu. Báo người trực và lưu lý do. Leader hẹn xét lại có lý do trong ca, không giữ tài nguyên hay tự duyệt vượt. Giữ cả người thực sự chuyển và máy trong cùng khoảng, mẫu một phút.
 - **87B**. Buổi lịch sử nhiều nhân viên phải đối chiếu đúng người phụ trách chính trước khi ghi cả nhóm bệnh nhân. Không xác định được thì giữ lỗi nhóm đó, giữ quyền nhập các nhóm khác.
 - **88A+B và 89A**. Khi hết thời gian, chỉ dùng phương án đã kiểm đủ điều kiện và thứ tự. Áp dụng theo chế độ hiện hành. Auto kiểm lại trước khi chốt, Gợi ý chờ duyệt. Khi thiếu chỉ định của một phần hàng chờ, vẫn hiện dự báo có điều kiện trên phần đủ dữ kiện và nêu số chưa tính. Không coi đó là công suất chắc chắn.
-- **54B và [55A–59A](../process/records.md#arch-review-q55-q59-20261216)**. [Nhập lịch sử Excel](business-review-guide.md#nhập-lịch-sử-khi-chuyển-sang-clinicflow) là tùy chọn. Không có dữ liệu cũ thì dùng mới ngay, có thể bổ sung sau. Khi có dữ liệu, kiểm toàn bộ lịch sử đối chiếu được của mọi bệnh nhân. Lễ tân chuẩn bị và xem trước. Owner, Admin hoặc Leader xác nhận nhóm hợp lệ. Giữ danh sách lỗi để sửa, không ghi dở từng người và không nhân đôi số buổi hay lần thực hiện. Giữ quyền chuyên môn riêng. Không dùng tùy chọn này để xóa lịch sử hoặc bỏ qua phục hồi sau sự cố.
+- **54B và [55A–59A](../process/records.md#arch-review-q55-q59-20261216)**. [Nhập lịch sử Excel](business-review-guide.md#nhập-lịch-sử-khi-chuyển-sang-clinicflow) là tùy chọn. Không có dữ liệu cũ thì dùng mới ngay, có thể bổ sung sau. Khi có dữ liệu, kiểm toàn bộ lịch sử đối chiếu được của mọi bệnh nhân. Cả ba chuẩn bị, xem trước và xác nhận nhóm hợp lệ. Giữ danh sách lỗi để sửa, không ghi dở từng người và không nhân đôi số buổi hay lần thực hiện. Giữ quyền chuyên môn riêng. Không dùng tùy chọn này để xóa lịch sử hoặc bỏ qua phục hồi sau sự cố.
 
 ## 7. Vận hành và cấu hình ngày 17/12/2026
 
@@ -123,5 +125,5 @@ Mỗi 00:00 giờ Việt Nam tạo bản sao trên ổ đĩa máy, duy trì ít 
 - **93A–96A.** Tính từ lúc bắt đầu dọn, gộp thao tác khi dọn ngay. Leader chỉ định người dọn thay khi có ngoại lệ. Owner/Admin/Leader đính chính giờ hoặc người sau chốt có căn cứ và giữ bản cũ. Quá hạn nhắc ngay rồi gộp theo chu kỳ, mặc định hai phút đến khi đã thấy hoặc xử lý.
 - **[97A–99A](../process/records.md#arch-review-q97-q102-20261217).** Gói gợi ý tổng buổi, chuyên môn chốt riêng. Lượt dự kiến vượt cần cảnh báo và xác nhận có lý do từng lần, lưu số thực kể cả 11/10. Giữ chỉ định đã duyệt, kiểm điều kiện hiện hành cho phần chưa làm.
 - **100A–102A.** Chọn ưu tiên lịch sử hoặc cân bằng tải khi lịch ngang nhau. Giá trị 21, 7 và 42 là mức khởi tạo, được thay đổi cả hai chiều theo bản duyệt chuyên môn. Ngừng nguồn lực sẽ chặn giao mới ngay, giữ việc thật và tính lại phần chưa chạy. [Hợp đồng cấu hình](configurable-dispatch.md) quy định phạm vi thay đổi ngay tại quầy.
-- **[103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217).** Owner/Admin/Leader xác nhận riêng từng lượt dự kiến vượt có lý do và có thể đổi tiêu chí phụ ngay trong ca, lưu người đổi và phiên bản. Người khám hoặc phụ trách chuyên môn mới được kết thúc khi đợt đã xong và không còn việc mở. Giữ nguyên số thực, lịch sử và quyền chuyên môn riêng.
+- **[103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217).** Owner/Admin/Leader xác nhận riêng từng lượt dự kiến vượt có lý do. Chỉ Owner/Admin có thể đổi tiêu chí phụ ngay trong ca, lưu người đổi và phiên bản. Người trực ghi nhận kết thúc theo xác nhận chuyên môn khi đợt đã xong và không còn việc mở. Giữ nguyên số thực, lịch sử và quyền chuyên môn riêng.
 - **Báo cáo và bản sao.** Danh sách vượt thực tế lọc riêng, một dòng mỗi liệu trình. Giữ nguyên Excel ngày. Đính chính ảnh hưởng báo cáo đã xuất thì giữ nhắc từng ngày, kể cả ngày cũ và mới, tới khi lưu trọn bản mới nhất. Cảnh báo tại máy khi dung lượng trống dưới ngưỡng GB cấu hình hoặc thiếu chỗ cho bản kế. Không dự báo số ngày hay tự xóa bản tốt.

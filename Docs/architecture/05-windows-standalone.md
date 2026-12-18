@@ -4,7 +4,7 @@
 
 Phòng khám cài **một ứng dụng trên một máy Windows 11 x64**. Quầy dùng chung một tài khoản Windows. Mỗi người vận hành đăng nhập ClinicFlow bằng tài khoản riêng. Người có quyền ghi nhận thay nhân viên thực hiện phải chọn đúng người đã phục vụ để giữ chính xác lịch sử và báo cáo. Toàn bộ công việc tại quầy tiếp tục khi mất Internet. Không cho máy khác hoặc điện thoại truy cập.
 
-**Đã chốt** Electron + React, Node.js + Express nội bộ, PostgreSQL 18 chạy dưới dạng **Windows Service** riêng, **Windows Task Scheduler** gọi công cụ sao lưu lúc 00:00 giờ Việt Nam. Chỉ dùng màn hình trung tâm. Không có `/my-tasks`, API cá nhân, tài khoản đăng nhập riêng cho KTV hay công tắc Mobile. KTV vẫn là nhân viên thực hiện. Sáu vai trò điều hành dùng chung giao diện theo quyền. Mất Internet chỉ ảnh hưởng các tác vụ cần mạng như gửi bản sao lên S3 hoặc email tùy chọn.
+**Đã chốt** Electron + React, Node.js + Express nội bộ, PostgreSQL 18 chạy dưới dạng **Windows Service** riêng, **Windows Task Scheduler** gọi công cụ sao lưu lúc 00:00 giờ Việt Nam. Chỉ dùng màn hình trung tâm. Không có `/my-tasks`, API cá nhân, tài khoản đăng nhập riêng cho KTV hay công tắc Mobile. KTV vẫn là nhân viên thực hiện. ba vai trò điều hành dùng chung giao diện theo quyền. Mất Internet chỉ ảnh hưởng các tác vụ cần mạng như gửi bản sao lên S3 hoặc email tùy chọn.
 
 Bảng dưới đây ghi các câu đã trả lời. Chủ dự án đã xác nhận [quyết định 60A–66B](../process/records.md#arch-review-q60-q66-20261216) và cách vận hành ở câu 52. Chưa tạo bộ cài, chuyển dữ liệu hoặc đo hiệu năng thực tế.
 

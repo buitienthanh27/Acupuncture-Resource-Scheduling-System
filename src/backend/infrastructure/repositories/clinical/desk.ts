@@ -108,7 +108,7 @@ export class PgDeskScope implements RepositoryScope<DeskStore>{
           WHERE session_id=$1 ORDER BY id FOR UPDATE`,[sessionId])
         if(steps.rows.some(r=>r.status!=='PLANNED'||r.actual_started_at)||held.rows.some(r=>r.bed_contact_at||
           r.status==='ACTIVE'&&r.reservation_phase==='ACTUAL'&&r.resource_kind!=='BED')||
-          !held.rows.some(r=>r.status==='ACTIVE'&&r.resource_kind==='BED'&&r.resource_id===bedId))
+          held.rows.filter(r=>r.status==='ACTIVE'&&r.reservation_phase==='ACTUAL'&&r.resource_kind==='BED'&&r.resource_id===bedId).length!==1)
           throw new DomainError('BED_USE_UNVERIFIED')
       },
       async releaseUnused(sessionId,actor,at){

@@ -4,7 +4,7 @@ export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, readonly fields: string[] = []) { super(code) }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch('/api/v1/' + path, {
     credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(12000), ...init,
   })

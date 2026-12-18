@@ -21,4 +21,4 @@ Chọn 68A và 69A. Một khoảng chứa bộ kỹ năng đã duyệt của m�
 
 ### Consequences
 
-Đổi khóa tại 010, duyệt bởi MEDICAL_LEAD sau 020, giữ audit. Khi thay đổi một kỹ năng, bảo toàn phần còn hiệu lực của các kỹ năng khác. CAT-03 và DSP-01 kiểm theo khoảng giao việc.
+Đổi khóa tại 010, duyệt bởi OWNER/ADMIN sau 020, giữ audit. Khi thay đổi một kỹ năng, bảo toàn phần còn hiệu lực của các kỹ năng khác. CAT-03 và DSP-01 kiểm theo khoảng giao việc.

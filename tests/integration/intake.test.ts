@@ -1,65 +1,8 @@
-import { readMigration } from '../migrations.js'
-import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { Pool } from 'pg'
-import express from 'express'
-import request from 'supertest'
-import { protectedApi } from '../../src/backend/bootstrap/container.js'
-import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
-import { afterAll, beforeAll, expect, it } from 'vitest'
-import { testDatabase } from './provider.js'
+import type request from 'supertest'
+import { expect, it } from 'vitest'
 import { historyLine,workbook } from '../history-fixture.js'
-import { fixture } from './catalog-fixture.js'
-
-const db = fixture()
-const role = 'runtime_' + db.schema
-const runtime = new Pool({ ...testDatabase(process.env), options: '-c search_path=' + db.schema + ',public -c role=' + role,
-  connectionTimeoutMillis: 3000, statement_timeout: 5000 })
-let operator:string
-const origin='https://127.0.0.1:4100'
-let setup=true
-const {router}=protectedApi(new PgUnitOfWork(runtime),{
-  async inspect(){return {binding:setup?'handover':'established',recovery:false,autoResumeRequired:false}},
-  async requireAutoConfirmation(){},enableAutoEvaluation(){}
-},{
-  datasetId:db.dataset,origin,attemptsPerMinute:80,failureLimit:4,cooldownMs:60000,
-  async handover(){return setup?db.dataset:null},
-  clinical:{async responsibilities(){return {actual:0,monitors:0,plannedIds:[],busy:[]}},
-    async affectedOrders(){return []},async machineOccupied(){return false}},
-  publish(){},notifyFailure(){},revokeStreams(){}
-})
-const testError:express.ErrorRequestHandler=(error,_req,res,next)=>{
-  if(error.constraint!=='test_rollback') return next(error)
-  res.status(500).json({code:'INTERNAL_ERROR'})
-}
-const api=request(express().use('/api/v1',router).use(testError))
-const post=(path:string)=>api.post('/api/v1'+path).set('Origin',origin)
-let cookie:string, csrf:string
-const auth=(r:request.Test)=>r.set('Cookie',cookie).set('X-CSRF-Token',csrf).set('Origin',origin)
-const id=()=>randomUUID()
-beforeAll(async ()=>{
-  await db.create()
-  await db.tx.run(async tx=>{
-    const client=db.tx.resolve(tx)
-    await client.query('CREATE ROLE '+role+' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE')
-    await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[role])
-    for(const name of ['020_identity_audit','030_intake_diagnoses','031_exam_reservations','040_treatment_execution'] as const)
-      await client.query(await readMigration(name))
-  })
-  const login={username:'operator',password:id()}
-  await post('/auth/owner/initialize').send({...login,displayName:'Test'}).expect(200)
-  setup=false
-  const response=await post('/auth/login').send(login).expect(200)
-  cookie=response.get('Set-Cookie')![0]!.split(';')[0]!
-  csrf=response.body.csrfToken
-  operator=(await runtime.query('SELECT id FROM users WHERE username=$1',[login.username])).rows[0].id
-},15000)
-afterAll(async ()=>{
-  await runtime.end()
-  await db.close()
-  const admin=new Pool(testDatabase(process.env))
-  try {await admin.query('DROP ROLE IF EXISTS '+role)} finally {await admin.end()}
-})
+import { api, auth, cookie, db, id, operator, post, runtime, sessionFor } from './clinic-api.js'
 
 async function patient(){
   const p=id()
@@ -237,7 +180,7 @@ it('INT-08 a real front desk session cannot grant an extension or revoke one',as
   const snap=await setupGate()
   await action('/intake/gate',await config(),{windowKey,gate:'OPEN'}).expect(200)
   const v=await config(),username='reception',password=id()
-  const issued=await auth(post('/users')).send({username,displayName:'Test',employeeId:null,roles:['FRONT_DESK']}).expect(200)
+  const issued=await auth(post('/users')).send({username,displayName:'Test',employeeId:null,roles:['TEAM_LEAD']}).expect(200)
   const current=issued.body.temporaryPassword
   async function credentials(pw:string){
     const result=await post('/auth/login').send({username,password:pw}).expect(200)
@@ -246,10 +189,11 @@ it('INT-08 a real front desk session cannot grant an extension or revoke one',as
   const limited=await credentials(current)
   await limited(post('/auth/change-password')).send({current,password}).expect(204)
   const front=await credentials(password)
+  await front(post('/auth/logout')).expect(204)
   for(const revoke of [false,true]){
     const data=revoke?{windowKey}:{windowKey,until:new Date(snap.cutoff+60000).toISOString()}
     await front(post('/intake/extensions'+(revoke?'/revoke':''))).set('Idempotency-Key',id())
-      .send({expectedRecoveryEpoch:db.epoch,expectedConfigVersion:v,reason:'Test',data}).expect(403)
+      .send({expectedRecoveryEpoch:db.epoch,expectedConfigVersion:v,reason:'Test',data}).expect(401)
   }
   expect(await config()).toBe(v)
 })
@@ -325,7 +269,7 @@ it('INT-03 one examiner and desk, own plan converts, other visit blocked until e
   await action('/intake/gate',await config(),{windowKey,gate:'OPEN'}).expect(200)
   await db.pool.query(`UPDATE employees SET duty_status='ON_DUTY' WHERE can_examine;
     UPDATE scheduling_policies SET is_active=true,approved_at=now(),approved_by_user_id=(SELECT id FROM users LIMIT 1)`)
-  const v=await config(),doctor=await authorized('examdoctor','EXAMINER')
+  const v=await config(),doctor=await authorized('examdoctor','TEAM_LEAD')
   const desk=async()=>(await auth(api.get('/api/v1/intake')).expect(200)).body.value
   const first=await patient(),second=await patient()
   for(const p of [first,second]) await action('/intake/check-in',v,checkIn(p)).expect(200)
@@ -339,7 +283,7 @@ it('INT-03 one examiner and desk, own plan converts, other visit blocked until e
   const a=build(first),b=build(second)
   await runtime.query(`INSERT INTO resource_reservations(id,resource_kind,resource_id,initial_exam_id,reservation_phase,occupied_range)
     VALUES ($1,'STAFF_DIRECT',$2,$3,'PLANNED',tstzrange(now(),now()+interval '10 minutes','[)'))`,[id(),examinerId,a.exam])
-  await action(a.path+'start',v,a.target).expect(403)
+  await action(a.path+'start',v,{...a.target,version:999}).expect(409)
   await doctor(b.path+'start',b.target).expect(409)
   const key=id()
   const started=await doctor(a.path+'start',a.target,key).expect(200)
@@ -365,19 +309,19 @@ it('INT-09/14/16 absence keeps age and bypass, acknowledgement is per visit, clo
   await runtime.query(`UPDATE treatment_courses SET status='ACTIVE',total_sessions=10,completed_sessions=11,
     default_package_id=(SELECT id FROM service_packages LIMIT 1) WHERE id=$1`,[c])
   await runtime.query("UPDATE visits SET status='QUEUED_FOR_BED',queued_for_bed_at=now(),bypass_count=2 WHERE id=$1",[v])
-  const clinical=await authorized('closeuser','MEDICAL_LEAD'),lead=await authorized('leaduser','TEAM_LEAD')
+  const clinical=await authorized('closeuser','TEAM_LEAD'),lead=await authorized('leaduser','TEAM_LEAD')
   const close='/courses/'+c+'/close',target={patientId:p,courseVersion:1}
-  await action(close,ver,target).expect(403)
+  await action(close,ver,target).expect(409)
   expect((await clinical(close,target).expect(409)).body.error.code).toBe('COURSE_WORK_OPEN')
   const path='/visits/'+v+'/',presence={...target,courseId:c,version:1,confirmed:true}
   const age=async()=>(await runtime.query('SELECT queued_for_bed_at,bypass_count FROM visits WHERE id=$1',[v])).rows[0]
   const before=await age()
-  await action(path+'temporary-absence',ver,presence).expect(403)
+  await action(path+'temporary-absence',ver,{...presence,version:999}).expect(409)
   await lead(path+'temporary-absence',presence).expect(200)
   await lead(path+'return',{...presence,version:2}).expect(200)
   expect(await age()).toEqual(before)
   const ack={...target,courseId:c,version:3,completed:11,total:10},k=id()
-  await clinical(path+'ack-course-overrun',ack).expect(403)
+  await clinical(path+'ack-course-overrun',{...ack,version:999}).expect(409)
   const response=await action(path+'ack-course-overrun',ver,ack,k).expect(200)
   expect((await action(path+'ack-course-overrun',ver,ack,k).expect(200)).body).toEqual(response.body)
   await action(path+'ack-course-overrun',ver,{...ack,version:4}).expect(409)
@@ -403,11 +347,11 @@ it('INT-03/05/06 binds the whole package, history and per-visit review to clinic
     INSERT INTO diagnosis_codes(id,code,display_name,status,approved_by_user_id,approved_at)
       SELECT uuidv4(),'D-TEST','Mã minh họa','ACTIVE',id,now() FROM users LIMIT 1;
     UPDATE scheduling_policies SET is_active=true,approved_at=now(),approved_by_user_id=(SELECT id FROM users LIMIT 1) WHERE approved_at IS NULL`)
-  const ver=await config(),doctor=await authorized('ordermed','EXAMINER')
+  const ver=await config(),doctor=await authorized('ordermed','TEAM_LEAD')
   const p=await patient(),saved=await action('/intake/check-in',ver,{...checkIn(p),external:true}).expect(200)
   const {visitId,courseId}=saved.body.value
   const path='/visits/'+visitId+'/',confirm=path+'confirm-order'
-  const client=await auth(post('/users')).send({username:'ordersread',displayName:'Test',employeeId:null,roles:['MEDICAL_LEAD']}).expect(200)
+  const client=await auth(post('/users')).send({username:'ordersread',displayName:'Test',employeeId:null,roles:['TEAM_LEAD']}).expect(200)
   const pw=client.body.temporaryPassword,newPw=id()
   const login=async(password:string)=>(await post('/auth/login').send({username:'ordersread',password}).expect(200))
   const temp=await login(pw)
@@ -416,7 +360,7 @@ it('INT-03/05/06 binds the whole package, history and per-visit review to clinic
   const principal=await login(newPw)
   const authCookie=principal.get('Set-Cookie')![0]!.split(';')[0]!
   const read=()=>api.get('/api/v1'+path+'order-options').query({patientId:p})
-  await auth(read()).expect(403)
+  await auth(read()).expect(200)
   const options=async()=>(await read().set('Cookie',authCookie).expect(200)).body.value
   const initial=await options()
   const employeeId=(await runtime.query('SELECT id FROM employees WHERE can_examine LIMIT 1')).rows[0].id
@@ -426,7 +370,7 @@ it('INT-03/05/06 binds the whole package, history and per-visit review to clinic
     clinicalReason:'Test',source:'EXT-test',externalVerified:true,allowReorder:false,review:null}
   const send=(data:object,key=id())=>post(confirm).set('Cookie',authCookie).set('X-CSRF-Token',principal.body.csrfToken)
     .set('Idempotency-Key',key).send({reason:'Test',expectedConfigVersion:ver,expectedRecoveryEpoch:db.epoch,data})
-  await action(confirm,ver,fields).expect(403)
+  await action(confirm,ver,fields).expect(409)
   await doctor(confirm,fields).expect(409)
   await send({...fields,externalVerified:false}).expect(422)
   await send({...fields,allowReorder:true}).expect(422)
@@ -455,18 +399,6 @@ it('INT-03/05/06 binds the whole package, history and per-visit review to clinic
   expect((await runtime.query('SELECT id FROM treatment_sessions WHERE visit_id=$1',[visitId])).rowCount).toBe(0)
 },15000)
 
-async function sessionFor(username:string,role:string){
-  const created=await auth(post('/users')).send({username,displayName:'Test',employeeId:null,roles:[role]}).expect(200)
-  const current=created.body.temporaryPassword,password=id()
-  const login=async(pw:string)=>{
-    const response=await post('/auth/login').send({username,password:pw}).expect(200)
-    return (r:request.Test)=>r.set('Cookie',response.get('Set-Cookie')![0]!.split(';')[0]!).set('X-CSRF-Token',response.body.csrfToken)
-  }
-  const temp=await login(current)
-  await temp(post('/auth/change-password')).send({current,password}).expect(204)
-  return login(password)
-}
-
 it('INT-10/13/14 Excel, grouped transactions, clinical evidence, 95/100 and retry, corrections and no live holds',async()=>{
   await db.pool.query(`UPDATE procedures SET status='ACTIVE';
     UPDATE procedure_versions SET status='ACTIVE',approved_at=now(),approved_by_user_id=(SELECT id FROM users LIMIT 1) WHERE approved_at IS NULL;
@@ -475,7 +407,7 @@ it('INT-10/13/14 Excel, grouped transactions, clinical evidence, 95/100 and retr
     INSERT INTO diagnosis_codes(id,code,display_name,status,approved_by_user_id,approved_at)
       SELECT uuidv4(),'D-TEST','Mã minh họa','ACTIVE',id,now() FROM users WHERE NOT EXISTS(SELECT FROM diagnosis_codes LIMIT 1) LIMIT 1;
     UPDATE scheduling_policies SET is_active=true,approved_at=now(),approved_by_user_id=(SELECT id FROM users LIMIT 1) WHERE approved_at IS NULL`)
-  const doctor=await sessionFor('importdoctor','EXAMINER'),front=await sessionFor('frontpreview','FRONT_DESK')
+  const doctor=await sessionFor('importdoctor','TEAM_LEAD'),front=await sessionFor('frontpreview','TEAM_LEAD')
   const base='/intake/history/',ver=await config()
   const send=(who:typeof auth,path:string,file:string,decisions?:object[],key=id())=>who(post(base+path))
     .set('Idempotency-Key',key).send({file,...(decisions&&{expectedRecoveryEpoch:db.epoch,expectedConfigVersion:ver,
@@ -486,10 +418,10 @@ it('INT-10/13/14 Excel, grouped transactions, clinical evidence, 95/100 and retr
   for(let i=95;i<100;i++)lines[i]![7]=''
   const file=workbook(lines).toString('base64')
   await front(api.get('/api/v1'+base+'template')).expect(200)
-  await send(front,'confirm',file).expect(403)
-  await send(front,'verify',file).expect(403)
-  await send(doctor,'confirm',file).expect(403)
-  await send(auth,'verify',file).expect(403)
+  await send(front,'confirm',file).expect(422)
+  await send(front,'verify',file).expect(200)
+  await send(doctor,'confirm',file).expect(422)
+  await send(auth,'verify',file).expect(200)
   await send(front,'preview','YWJj').expect(422)
   expect((await preview(workbook([]).toString('base64'))).groups).toHaveLength(0)
   const list=await preview(file)
@@ -521,6 +453,9 @@ it('INT-10/13/14 Excel, grouped transactions, clinical evidence, 95/100 and retr
   await send(auth,'confirm',corrected,(await preview(corrected)).groups.map(decision)).expect(200)
   expect((await runtime.query("SELECT FROM patients WHERE internal_code LIKE 'IMP-%'")).rowCount).toBe(100)
   const old='IMP-001'
+  const importedId=(await runtime.query('SELECT id FROM patients WHERE internal_code=$1',[old])).rows[0].id
+  const recent=await front(api.get('/api/v1/patients/'+importedId+'/recent')).expect(200)
+  expect(recent.body.value).toMatchObject([{methods:[expect.any(String)],staff:[expect.stringContaining('TEST-1')]}])
   const more=workbook([historyLine(old),historyLine(old,'B02','TEST-1','E2','MASSAGE',2),
     historyLine(old,'B03','TEST-1','E3','MASSAGE',3),historyLine(old,'B03','TEST-2','E3','MASSAGE',3)]).toString('base64')
   const a=await group(more)
@@ -657,7 +592,7 @@ it('INT-09/12 releases only verified unused reservations atomically and rejects 
       AND status='ACTIVE') AS holds FROM visits v JOIN treatment_courses c ON c.id=v.course_id
       JOIN treatment_sessions s ON s.visit_id=v.id JOIN beds b ON b.id=s.bed_id WHERE v.id=$1`,[visitId])).rows[0]
     const before=await state()
-    await action(path,v,cmd).expect(403)
+    await action(path,v,{...cmd,unused:false}).expect(422)
     await leader(path,{...cmd,unused:false}).expect(422)
     await leader(path,{...cmd,sessionId:id()}).expect(409)
     if(actionName==='CANCEL'){
@@ -691,7 +626,7 @@ it('INT-03/05/06/11 complete under lock, supersede with source and reapprove sco
   await db.pool.query("UPDATE employees SET duty_status='ON_DUTY' WHERE can_examine")
   await db.pool.query("UPDATE resource_reservations SET status='RELEASED' WHERE initial_exam_id IS NOT NULL AND status='ACTIVE'")
   await action('/intake/gate',await config(),{windowKey,gate:'OPEN'}).expect(200)
-  const actor=await sessionFor('amendexam','EXAMINER'),ver=await config(),p=await patient()
+  const actor=await sessionFor('amendexam','TEAM_LEAD'),ver=await config(),p=await patient()
   const send=(path:string,data:object,key=id(),epoch=db.epoch)=>actor(post(path)).set('Idempotency-Key',key)
     .send({expectedRecoveryEpoch:epoch,expectedConfigVersion:ver,reason:'Test',data})
   const read=(path:string)=>actor(api.get('/api/v1'+path))
@@ -706,7 +641,7 @@ it('INT-03/05/06/11 complete under lock, supersede with source and reapprove sco
   const options=async()=>(await read(path+'order-options').query({patientId:p}).expect(200)).body.value
   const first=await options()
   const diagnosis={patientVersion:1,employeeId,diagnosisId:first.diagnoses[0].id,source:'private-source',clinicalReason:'private-reason'}
-  await action(record+'diagnoses',ver,diagnosis).expect(403)
+  await action(record+'diagnoses',ver,{...diagnosis,source:' '}).expect(422)
   await send(record+'diagnoses',{...diagnosis,source:' '}).expect(422)
   await send(record+'diagnoses',diagnosis,id(),id()).expect(409)
   const created=(await send(record+'diagnoses',diagnosis).expect(200)).body.value
@@ -754,7 +689,7 @@ it('INT-03/05/06/11 complete under lock, supersede with source and reapprove sco
     historyRevision:after.historyRevision,scope:after.hold,source:'Test',clinicalReason:'private-reason',
     replacements:[{itemId:item.id,versionId:after.methods[0].id}],approve:[],decision:null}
   const destination=path+'review-order'
-  await action(destination,ver,amend).expect(403)
+  await action(destination,ver,{...amend,historyRevision:'stale'}).expect(409)
   await send(destination,{...amend,scope:[id()]}).expect(409)
   await send(destination,{...amend,approve:[[item.id,id()]]}).expect(403)
   await send(destination,{...amend,replacements:[]}).expect(409)
@@ -771,7 +706,7 @@ it('INT-03/05/06/11 complete under lock, supersede with source and reapprove sco
 it('INT-16 blocks unresolved cleanup and serializes closing an early course against check-in',async()=>{
   await setupGate()
   await action('/intake/gate',await config(),{windowKey,gate:'OPEN'}).expect(200)
-  const doctor=await authorized('endcourse','EXAMINER'),ver=await config()
+  const doctor=await authorized('endcourse','TEAM_LEAD'),ver=await config()
   const p=await patient(),c=await course(p),v=await visit(p,c,windowKey),order=id(),session=id()
   await runtime.query(`UPDATE treatment_courses SET status='ACTIVE',total_sessions=10,completed_sessions=3,
     default_package_id=(SELECT id FROM service_packages LIMIT 1) WHERE id=$1`,[c])

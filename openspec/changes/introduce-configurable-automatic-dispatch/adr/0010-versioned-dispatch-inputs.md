@@ -26,4 +26,4 @@ Thêm giường, thay nhân sự, đổi ngưỡng hoặc thêm quy trình ghép
 
 ### Đối chiếu [ngày 17/12/2026](../../../../Docs/process/records.md#arch-review-q103-q108-20261217)
 
-105A. Owner/Admin/Leader có dispatch:preferences được đổi tiêu chí phụ trong ca với phiên bản và audit. Chỉ phân định các lịch ngang nhau sau khi kiểm các ràng buộc, ưu tiên hàng chờ, công suất và chờ. Buộc tính lại nếu bản đã đổi trong lúc tính. Kiểm DSP-18-S7.
+105A. Owner/Admin có dispatch:preferences được đổi tiêu chí phụ trong ca với phiên bản và audit. Chỉ phân định các lịch ngang nhau sau khi kiểm các ràng buộc, ưu tiên hàng chờ, công suất và chờ. Buộc tính lại nếu bản đã đổi trong lúc tính. Kiểm DSP-18-S7.

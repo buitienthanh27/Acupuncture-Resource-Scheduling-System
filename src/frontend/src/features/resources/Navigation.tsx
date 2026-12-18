@@ -13,14 +13,15 @@ function Jump({ to,active,children }:{to:string;active:boolean;children:ReactNod
   return router ? <Link to={to} aria-current={active?'page':undefined}>{children}</Link> :
     <a href={to} aria-current={active?'page':undefined}>{children}</a>
 }
-export function TopBar({user,readOnly,busy,refresh,catalog=false,intake=false}:{
-  user:Session|undefined;readOnly:boolean;busy:boolean;refresh():void;catalog?:boolean;intake?:boolean
+export function TopBar({user,readOnly,busy,refresh,catalog=false,intake=false,board=false,reports=false}:{
+  user:Session|undefined;readOnly:boolean;busy:boolean;refresh():void;catalog?:boolean;intake?:boolean;board?:boolean;reports?:boolean
 }) {
   return <header className={s.bar}>
     <strong><img src={mark} alt="" />ClinicFlow</strong>
-    <nav aria-label="Phân hệ"><Jump to="/intake" active={intake}>Tiếp nhận</Jump>
-      <Jump to="/resources" active={!catalog&&!intake}>Nguồn lực</Jump>
-      <Jump to="/catalog" active={catalog}>Danh mục</Jump></nav>
+    <nav aria-label="Phân hệ"><Jump to="/board" active={board}>Điều phối</Jump><Jump to="/intake" active={intake}>Tiếp nhận</Jump>
+      <Jump to="/resources" active={!catalog&&!intake&&!board&&!reports}>Nguồn lực</Jump>
+      <Jump to="/catalog" active={catalog}>Danh mục</Jump>
+      {user?.roles.some(r=>['OWNER','ADMIN','TEAM_LEAD'].includes(r)) && <Jump to="/reports" active={reports}>Mô phỏng</Jump>}</nav>
     <div>{user && <button type="button" onClick={refresh} disabled={busy}><Icon name="history" />
       {busy ? 'Đang cập nhật' : 'Tải lại'}</button>}
       {user && <span>{user.roles.map(r=>roles[r]).join(' · ')}{readOnly && ' · Chỉ xem'}</span>}</div>

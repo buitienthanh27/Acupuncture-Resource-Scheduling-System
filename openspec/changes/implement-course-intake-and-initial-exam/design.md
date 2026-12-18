@@ -1,5 +1,7 @@
 # Thiết kế tiếp nhận, liệu trình và giới hạn theo chính sách (OC-03)
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
@@ -54,7 +56,7 @@ Xem [quy tắc và tình huống nghiệp vụ](../../../Docs/requirements/busin
 
 Có thể bỏ qua khi bắt đầu mới và nạp bổ sung sau. Dùng [mẫu Excel v1](../../../Docs/requirements/templates/ClinicFlow-History-v1.xlsx) cho INT-10. Adapter đọc giá trị trên trang Lịch sử, tách khỏi CSV hồ sơ INT-01 và Excel báo cáo RPT-02. PreviewTreatmentHistory chỉ đọc, kiểm mã nguồn, đối chiếu danh mục và tính chênh lệch theo bệnh nhân. ConfirmTreatmentHistory kiểm lại quyền, dấu vân tay tệp, ánh xạ và phiên bản dữ liệu dưới khóa bệnh nhân. Một giao dịch cho toàn bộ nhóm đã xác nhận của một người. Nhóm lỗi được trả lại để sửa riêng. Xem [mẫu và luồng đối chiếu](../../../Docs/requirements/business-review-guide.md#nhập-lịch-sử-khi-chuyển-sang-clinicflow).
 
-Áp dụng cho toàn bộ lịch sử có thể đối chiếu. Lễ tân được chuẩn bị và xem trước. OWNER, ADMIN, TEAM_LEAD kiểm tra và xác nhận bằng tài khoản riêng. Có thể nạp lại cùng tệp sau đổi người trực. Với 95 người đúng và 5 người lỗi, ghi 95 nhóm, giữ thông tin lỗi để sửa 5 nhóm rồi nhập lại. Tệp trống hoặc bỏ qua không tạo cờ thiếu lịch sử. Không bỏ qua dữ liệu cũ đã biết hoặc đối chiếu phục hồi bắt buộc.
+Áp dụng cho toàn bộ lịch sử có thể đối chiếu. Điều phối viên được chuẩn bị và xem trước. OWNER, ADMIN, TEAM_LEAD kiểm tra và xác nhận bằng tài khoản riêng. Có thể nạp lại cùng tệp sau đổi người trực. Với 95 người đúng và 5 người lỗi, ghi 95 nhóm, giữ thông tin lỗi để sửa 5 nhóm rồi nhập lại. Tệp trống hoặc bỏ qua không tạo cờ thiếu lịch sử. Không bỏ qua dữ liệu cũ đã biết hoặc đối chiếu phục hồi bắt buộc.
 
 Dùng chung quy tắc ghi lịch sử với OPS-01 trong clinical-operations. Giữ thời gian, nguồn, lần thực hiện, người phục vụ và xác nhận chuyên môn thực tế. Đối chiếu số buổi, giới hạn 21 lần, mốc 7 ngày và rà soát mã bệnh 42 buổi trước xếp. Không chuyển số tổng thành thủ thuật giả hoặc tạo lịch bận hiện tại.
 

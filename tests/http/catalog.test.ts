@@ -63,10 +63,12 @@ it('CAT-03/04/07 restricts drafts, clinical approval, qualifications and history
   const result = await h.send('post',dx,input).expect(200)
   const id = result.body.value.id
   expect((await h.get(dx).expect(200)).body.value).toEqual([])
-  const approval = { code: input.code, rowVersion: 1, replaces: null }
+  const approval = { approver:'Mẫu',affected:['00000000-0000-4000-8000-000000000001'],code: input.code, rowVersion: 1, replaces: null }
   await h.send('post',dx + '/' + id + '/approve',approval).expect(403)
   h.permissions.add('clinical:approve')
   await h.send('post',dx + '/' + id + '/approve',{ ...approval, rowVersion: 3 }).expect(409)
+  await h.send('post',dx + '/' + id + '/approve',{...approval,approver:'  '}).expect(422)
+  await h.send('post',dx + '/' + id + '/approve',{...approval,affected:[]}).expect(409)
   await h.send('post',dx + '/' + id + '/approve',approval).expect(200)
   expect((await h.get(dx).expect(200)).body.value).toHaveLength(1)
   const history = '/history/diagnosis-codes?code=DX-TEST&at=2026-12-17T07:00:00Z'
@@ -80,7 +82,7 @@ it('CAT-03/04/07 restricts drafts, clinical approval, qualifications and history
   h.permissions.add('qualifications:approve')
   await h.send('post',path,term).expect(200)
   await h.send('post',path,{ ...term, expectedVersion: 2 }).expect(409)
-  await h.send('post',dx + '/' + id + '/retire',approval).expect(200)
+  await h.send('post',dx + '/' + id + '/retire',{code:input.code,rowVersion:1,replaces:null}).expect(200)
   expect((await h.get(dx).expect(200)).body.value).toEqual([])
 })
 
@@ -157,7 +159,7 @@ it('CAT-08/09 protects the active shift, preferences, calendar and clinical thre
   await h.send('post','/catalog/policies',{ ...policy, data: { ...policy.data, cleanup: 0 } }).expect(422)
   const draft = await h.send('post','/catalog/policies',policy).expect(200)
   await h.send('post','/catalog/policies/' + draft.body.value.id + '/approve',
-    { code: 'DEFAULT', rowVersion: 1, replaces: null }).expect(403)
+    { approver:'Mẫu',affected:[],code: 'DEFAULT', rowVersion: 1, replaces: null }).expect(403)
 })
 
 it('CAT-08/bootstrap does not expose unbound routes or trust an unverified installation', async () => {
@@ -188,7 +190,7 @@ it('CAT-04 permits versioned package and procedure edits but never deletes or al
     steps: [{ stepOrder: 1, stepKind: 'DIRECT', durationMinutes: 15, allowCloseoutHandoff: false }] } }
   const draft = await h.send('post',path,input).expect(200)
   const { id, procedureId } = draft.body.value
-  const approval = { code: input.code, rowVersion: 1, replaces: null }
+  const approval = { approver:'Mẫu',affected:['00000000-0000-4000-8000-000000000001'],code: input.code, rowVersion: 1, replaces: null }
   await h.send('patch',path+'/'+id,{ ...input, rowVersion: 1 }).expect(200)
   await h.send('post',path+'/'+id+'/approve',approval).expect(403)
   h.permissions.add('clinical:approve')
@@ -197,7 +199,7 @@ it('CAT-04 permits versioned package and procedure edits but never deletes or al
   const pack = await h.send('post','/catalog/packages',{ code: 'PKG_TEST',
     data: { name: 'Test', procedureIds: [procedureId], defaultSessions: 10 } }).expect(200)
   await h.send('post','/catalog/packages/'+pack.body.value.id+'/approve',{ ...approval, code: 'PKG_TEST' }).expect(200)
-  await h.send('post',path+'/'+id+'/retire',approval).expect(200)
+  await h.send('post',path+'/'+id+'/retire',{code:input.code,rowVersion:1,replaces:null}).expect(200)
   const app = express().use(catalogRouter(h.api, async () => h.actor))
   await request(app).delete(path+'/'+id).expect(404)
 })

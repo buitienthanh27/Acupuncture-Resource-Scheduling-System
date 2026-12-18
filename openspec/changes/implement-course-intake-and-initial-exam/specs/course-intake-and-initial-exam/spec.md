@@ -8,13 +8,18 @@ Hệ thống SHALL tìm/tạo/cập nhật patient theo mã/tên/SĐT, chỉ lư
 
 #### Scenario: INT-01-S1 Tái khám tìm đúng người bệnh
 - **GIVEN** P1 có liệu trình ACTIVE 3/10 buổi
-- **WHEN** Lễ tân tìm theo tên hoặc bốn số cuối điện thoại
+- **WHEN** Điều phối viên tìm theo tên hoặc bốn số cuối điện thoại
 - **THEN** thấy đúng patient identity, buổi tiếp theo 4/10 và eligibility thủ thuật từ lịch sử
 
 #### Scenario: INT-01-S2 Trùng thông tin trong CSV hồ sơ
 - **GIVEN** hai người cùng tên và số điện thoại nhưng có mã khác nhau
-- **WHEN** Lễ tân xem trước CSV có dòng trùng và dòng thiếu mã nhận diện rõ
+- **WHEN** Điều phối viên xem trước CSV có dòng trùng và dòng thiếu mã nhận diện rõ
 - **THEN** chỉ báo dòng cần đối chiếu, không tự gộp, không ghi lịch sử hay hồ sơ khi xem trước
+
+#### Scenario: INT-01-S3 Chọn lại người cũ trong ngăn tiếp nhận
+- **GIVEN** có hồ sơ cũ và có thể trùng tên
+- **WHEN** tìm theo mã, họ tên hoặc số điện thoại và chọn sau khi đối chiếu
+- **THEN** hiển thị đúng người, tiến độ, lượt và lịch sử đã ghi. Không tự tạo người hoặc lượt. Nếu chọn tạo mới thì giữ thông tin đã nhập.
 
 ### Requirement: INT-02 Đếm buổi exactly-once và bảo lưu
 
@@ -22,7 +27,7 @@ Course SHALL tăng đúng một buổi khi xác nhận vệ sinh cuối phiên c
 
 #### Scenario: INT-02-S1 Rời queue không trừ buổi
 - **GIVEN** P1 chờ buổi 2/10
-- **WHEN** Lễ tân hủy chờ thành LEFT_WAITING
+- **WHEN** Điều phối viên hủy chờ thành LEFT_WAITING
 - **THEN** course vẫn 1/10
 
 #### Scenario: INT-02-S2 Cleanup không cộng lại
@@ -46,7 +51,7 @@ Liệu trình PENDING_INITIAL_EXAM SHALL cho phép total_sessions NULL. Buổi �
 
 #### Scenario: INT-03-S1 Tiếp nhận trước khi biết số buổi
 - **GIVEN** P1 tới lần đầu chưa có gói/số buổi hoặc y lệnh đã xác nhận
-- **WHEN** Lễ tân check-in
+- **WHEN** Điều phối viên check-in
 - **THEN** course PENDING với total_sessions chưa xác định và visit WAITING_INITIAL_EXAM, không xếp giường
 
 #### Scenario: INT-03-S2 Bàn khám bận
@@ -100,7 +105,7 @@ Người có quyền SHALL mở thủ công từng ca theo ngày; OPEN vẫn ch�
 
 #### Scenario: INT-04-S1 Pause vẫn xử lý queue kịp ca và việc đang chạy
 - **GIVEN** 3 khách chờ có phương án kịp cả vệ sinh trong ca và 5 khách đang điều trị
-- **WHEN** Lễ tân PAUSED
+- **WHEN** Điều phối viên PAUSED
 - **THEN** không nhận mới nhưng tiếp tục 8 lượt hiện có với nhân viên đủ điều kiện
 
 #### Scenario: INT-04-S2 Không kế thừa OPEN qua ca
@@ -194,10 +199,10 @@ Owner/Admin/Leader SHALL được duyệt hoặc thu hồi gia hạn nhận cho 
 - **WHEN** xét bệnh nhân lúc11:12 cần29 phút gồm vệ sinh
 - **THEN** không có phương án kịp ca; gia hạn nhận không làm ca kết thúc11:40
 
-#### Scenario: INT-08-S2 Lễ tân không duyệt gia hạn
-- **GIVEN** user chỉ có FRONT_DESK
-- **WHEN** yêu cầu gia hạn nhận tới11:20
-- **THEN** bị từ chối quyền, hạn nhận không đổi
+#### Scenario: INT-08-S2 Gia hạn cần phiên hợp lệ
+- **GIVEN** phiên điều phối đã bị thu hồi
+- **WHEN** gọi API gia hạn tới 11:20
+- **THEN** bị từ chối, hạn nhận không đổi
 
 #### Scenario: INT-08-S3 Gia hạn không mở PAUSED
 - **GIVEN** gia hạn tới11:20 còn hiệu lực nhưng quầy đã PAUSED
@@ -211,7 +216,7 @@ Owner/Admin/Leader SHALL được duyệt hoặc thu hồi gia hạn nhận cho 
 
 ### Requirement: INT-09 Tạm vắng trước khi dùng giường
 
-TEAM_LEAD SHALL xác nhận tạm vắng trước tiếp xúc giường, ghi lý do và thời điểm, hủy giữ chỗ chưa dùng, giữ visit, mốc chờ và số lần bị vượt. Khi vắng MUST không xếp mới. Khi xác nhận có mặt lại trong cùng ca, kiểm lại mọi điều kiện, không tạo lượt tiếp nhận mới, giành lại giường hoặc tăng buổi. Chưa xác minh tiếp xúc không trả thẳng về READY.
+OWNER, ADMIN hoặc TEAM_LEAD SHALL xác nhận tạm vắng trước tiếp xúc giường, ghi lý do và thời điểm, hủy giữ chỗ chưa dùng, giữ visit, mốc chờ và số lần bị vượt. Khi vắng MUST không xếp mới. Khi xác nhận có mặt lại trong cùng ca, kiểm lại mọi điều kiện, không tạo lượt tiếp nhận mới, giành lại giường hoặc tăng buổi. Chưa xác minh tiếp xúc không trả thẳng về READY.
 
 #### Scenario: INT-09-S1 Giữ vị trí sau khi gọi vắng
 - **GIVEN** P chờ từ 08:00 đã bị vượt một lần, đã gán G01 nhưng chưa dùng
@@ -235,7 +240,7 @@ TEAM_LEAD SHALL xác nhận tạm vắng trước tiếp xúc giường, ghi lý
 
 ### Requirement: INT-10 Nhập hàng loạt lịch sử điều trị khi chuyển hệ thống
 
-Nhập lịch sử SHALL là tùy chọn, có thể bỏ qua và dùng mới ngay hoặc nhập sau. Khi có dữ liệu, hỗ trợ toàn bộ lịch sử đối chiếu được của mọi bệnh nhân bằng mẫu Excel .xlsx chi tiết. Lễ tân được xem trước. Chỉ OWNER, ADMIN hoặc TEAM_LEAD được xác nhận ghi. Xem trước MUST chỉ đọc, cho nhập riêng nhóm hợp lệ, giữ danh sách lỗi, không nhân đôi hoặc giữ giường hiện tại. Không thay thế xác nhận chuyên môn. Cho đối chiếu tại chỗ mã và người xác nhận cũ đã ngừng, giữ riêng bằng chứng gốc.
+Nhập lịch sử SHALL là tùy chọn, có thể bỏ qua và dùng mới ngay hoặc nhập sau. Khi có dữ liệu, hỗ trợ toàn bộ lịch sử đối chiếu được của mọi bệnh nhân bằng mẫu Excel .xlsx chi tiết. Cả ba vai trò được xem trước. OWNER, ADMIN hoặc TEAM_LEAD được xác nhận ghi. Xem trước MUST chỉ đọc, cho nhập riêng nhóm hợp lệ, giữ danh sách lỗi, không nhân đôi hoặc giữ giường hiện tại. Không thay thế xác nhận chuyên môn. Cho đối chiếu tại chỗ mã và người xác nhận cũ đã ngừng, giữ riêng bằng chứng gốc.
 
 #### Scenario: INT-10-S1 Xem trước tệp có người trùng và thiếu dữ kiện
 - **GIVEN** hai người trùng tên, một dòng thiếu mã lần thực hiện và một dòng không khớp danh mục
@@ -269,7 +274,7 @@ Nhập lịch sử SHALL là tùy chọn, có thể bỏ qua và dùng mới nga
 
 #### Scenario: INT-10-S7 Nhập 95 người và sửa riêng 5 người
 - **GIVEN** tệp Excel có 100 bệnh nhân, 95 người đủ dữ kiện, 5 người có ít nhất một dòng lỗi
-- **WHEN** Lễ tân xem trước rồi Leader xác nhận 95 người hợp lệ
+- **WHEN** Điều phối viên xem trước, đối chiếu rồi xác nhận 95 người trong cùng phiên hợp lệ
 - **THEN** chỉ ghi trọn 95 nhóm, trả danh sách 5 nhóm lỗi theo dòng và trường để lưu và sửa, không ghi dở hoặc chặn vận hành chung
 
 #### Scenario: INT-10-S8 Nhập thêm sau khi đã vận hành
@@ -334,7 +339,7 @@ Khi thủ thuật ngừng dùng, hệ thống SHALL giữ phần chưa bắt đ�
 #### Scenario: INT-11-S5 Thay đổi liên quan thực hiện đồng thời
 - **GIVEN** hai mục đã được duyệt làm đồng thời theo Scenario B
 - **WHEN** sửa một mục ảnh hưởng điều kiện chồng bước
-- **THEN** mất hiệu lực phê duyệt đồng thời của cặp, chỉ MEDICAL_LEAD được duyệt lại Scenario B, vẫn kiểm chính sách và gói
+- **THEN** mất hiệu lực phê duyệt đồng thời của cặp, chỉ OWNER/ADMIN được duyệt lại Scenario B, vẫn kiểm chính sách và gói
 
 ### Requirement: INT-12 Hẹn lại khác ca
 
@@ -449,17 +454,17 @@ Chỉ định đã duyệt SHALL giữ bản gói, thời lượng và tổng đ
 
 ### Requirement: INT-16 Kết thúc liệu trình theo xác nhận chuyên môn
 
-Chỉ EXAMINER hoặc MEDICAL_LEAD có course:close SHALL được kết thúc liệu trình ACTIVE sau khi kết thúc đợt. MUST kiểm lại phiên bản và việc còn mở dưới khóa, lưu người, thời điểm, trạng thái và số thực. Không tự đóng vì chạm tổng, không cộng buổi, tự tạo đợt mới, chuyển số dư hoặc xóa lịch sử. Xác nhận vượt không cấp quyền đóng.
+Chỉ người trực quầy có course:close SHALL được kết thúc liệu trình ACTIVE sau khi kết thúc đợt. MUST kiểm lại phiên bản và việc còn mở dưới khóa, lưu người, thời điểm, trạng thái và số thực. Không tự đóng vì chạm tổng, không cộng buổi, tự tạo đợt mới, chuyển số dư hoặc xóa lịch sử. Xác nhận vượt không cấp quyền đóng.
 
 #### Scenario: INT-16-S1 Chuyên môn kết thúc khi vượt
 - **GIVEN** một liệu trình ACTIVE đã 11/10, không còn lượt hoặc công việc mở
-- **WHEN** EXAMINER hoặc MEDICAL_LEAD xác nhận kết thúc đúng phiên bản
+- **WHEN** người trực quầy xác nhận kết thúc đúng phiên bản
 - **THEN** chuyển COMPLETED, giữ 11/10 trong lịch sử và báo cáo, không tự mở đợt khác
 
-#### Scenario: INT-16-S2 Xác nhận vượt không phải kết thúc
-- **GIVEN** Leader xác nhận buổi vượt và Admin không kiêm chuyên môn
-- **WHEN** một trong hai yêu cầu đóng bằng API
-- **THEN** từ chối, không thay đổi trạng thái, giữ xác nhận đúng lượt và audit từ chối
+#### Scenario: INT-16-S2 Xác nhận vượt không tự kết thúc
+- **GIVEN** điều phối viên ghi nhận lượt vượt khi liệu trình vẫn còn việc mở
+- **WHEN** yêu cầu kết thúc đợt
+- **THEN** từ chối và giữ nguyên số buổi và xác nhận đúng lượt
 
 #### Scenario: INT-16-S3 Đang chờ dọn hoặc tính buổi
 - **GIVEN** còn lượt hoạt động, phiên đang làm, dừng máy, chờ vệ sinh hoặc kết quả cần tính chưa chốt

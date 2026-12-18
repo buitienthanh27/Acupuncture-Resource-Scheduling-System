@@ -117,10 +117,10 @@ it('SEC-01/03 uses non-owner privileges, forbids audit mutation and protects ori
   await get('/auth/me',owner).expect(200)
 })
 
-it('SEC-02/03 and CAT-07 separate admin and clinical approval, roll back denial and replay one result', async () => {
+it('SEC-02/03 and CAT-07 enforce admin approval and operator denial, roll back denial and replay one result', async () => {
   const { temp } = await issue('admin',['ADMIN'])
   const { session: admin } = await change('admin',temp)
-  const { temp: leadTemp } = await issue('medical',['MEDICAL_LEAD'])
+  const { temp: leadTemp } = await issue('medical',['TEAM_LEAD'])
   const { session: medical } = await change('medical',leadTemp)
   const command = (session: Session, path: string, key: string, data: unknown) =>
     authorize(post('/catalog/diagnosis-codes'+path),session).set('Idempotency-Key',key)
@@ -131,18 +131,18 @@ it('SEC-02/03 and CAT-07 separate admin and clinical approval, roll back denial 
   const [first,repeat] = await Promise.all([save(),save()])
   expect(first.body).toEqual(repeat.body)
   await command(admin,'',key,{ ...payload, code: 'NEW' }).expect(409)
-  const approve = { code: payload.code, replaces: null, rowVersion: 1 }
+  const approve = { approver:'Mẫu',affected:[],code: payload.code, replaces: null, rowVersion: 1 }
   const path = '/' + first.body.value.id + '/approve'
-  await command(admin,path,randomUUID(),approve).expect(403)
+  await command(medical,path,randomUUID(),approve).expect(403)
   expect((await get('/catalog/diagnosis-codes',owner)).body.value).toHaveLength(0)
-  await command(medical,path,randomUUID(),approve).expect(200)
+  await command(admin,path,randomUUID(),approve).expect(200)
   expect((await get('/catalog/diagnosis-codes',owner)).body.value).toHaveLength(1)
   expect(publish).toHaveBeenCalledTimes(2)
   const logs = await runtime.query("SELECT * FROM audit_logs WHERE action_code='diagnosis-codes.publish'")
   expect(logs.rowCount).toBe(1)
-  expect(logs.rows[0].actor_roles).toEqual(['MEDICAL_LEAD'])
+  expect(logs.rows[0].actor_roles).toEqual(['ADMIN'])
   expect((await runtime.query('SELECT * FROM idempotency_keys')).rowCount).toBe(2)
-  expect((await runtime.query("SELECT * FROM audit_logs WHERE action_code='UNAUTHORIZED_ATTEMPT' AND 'ADMIN'=ANY(actor_roles)")).rowCount)
+  expect((await runtime.query("SELECT * FROM audit_logs WHERE action_code='UNAUTHORIZED_ATTEMPT' AND 'TEAM_LEAD'=ANY(actor_roles)")).rowCount)
     .toBeGreaterThan(0)
   const ownerId = (await get('/auth/me',owner)).body.id
   await authorize(post('/users/'+ownerId+'/reset-password'),admin).send({expectedVersion:1}).expect(403)
@@ -176,8 +176,9 @@ it('CAT-03/06/08/09 checks real catalog writes under runtime grants, scoped audi
         data: { ...config.preferences,tieBreakMode:'BALANCE_LOAD' } })
   await preference(randomUUID(),session,randomUUID()).expect(503)
   const key = randomUUID()
-  await preference(db.epoch,session,key).expect(200)
-  await preference(db.epoch,session,key).expect(200)
+  await preference(db.epoch,session,key).expect(403)
+  await preference(db.epoch,owner,key).expect(200)
+  await preference(db.epoch,owner,key).expect(200)
   const logs = await runtime.query("SELECT * FROM audit_logs WHERE action_code='PREFERENCES_CHANGED'")
   expect(logs.rowCount).toBe(1)
   expect(logs.rows[0].before_state.tieBreakMode).toBe('CONTINUITY')
@@ -191,7 +192,7 @@ it('CAT-03/06/08/09 checks real catalog writes under runtime grants, scoped audi
     .send({ ...body, data:{ expectedVersion:2,limit:3 } }).expect(403)
   const who = (await get('/auth/me',session)).body.id
   await authorize(api.patch('/api/v1/users/'+who),owner)
-    .send({ ...profile('coordinator',['FRONT_DESK']),expectedVersion:2,active:false }).expect(204)
+    .send({ ...profile('coordinator',['TEAM_LEAD']),expectedVersion:2,active:false }).expect(204)
   await preference(db.epoch,session,key).expect(401)
 })
 
@@ -200,7 +201,7 @@ it('CAT-01/02 loads the workspace, preserves machine storage and swaps once with
   const view = async () => (await get(path,owner).expect(200)).body.value
   const initial = await view()
   expect(initial.beds).toHaveLength(10)
-  const { temp } = await issue('deskstation',['FRONT_DESK'])
+  const { temp } = await issue('deskstation',['TEAM_LEAD'])
   const { session: desk } = await change('deskstation',temp)
   await get(path,desk).expect(200)
   const bed = initial.beds.find((b: {code:string}) => b.code === 'G03')
@@ -259,8 +260,8 @@ it('CAT-03/06 reloads actual and planned counts, retains pending leave on restar
 })
 
 it('CAT-04/05/07/09 loads consistent published and draft revisions, separate from front desk access', async () => {
-  const doctor = await issue('catalogdoctor',['MEDICAL_LEAD'])
-  const desk = await issue('catalogdesk',['FRONT_DESK'])
+  const doctor = await issue('catalogdoctor',['ADMIN'])
+  const desk = await issue('catalogdesk',['TEAM_LEAD'])
   const { session: approver } = await change('catalogdoctor',doctor.temp)
   const { session: reader } = await change('catalogdesk',desk.temp)
   const read = async (who: Session, drafts = false) =>
@@ -278,15 +279,15 @@ it('CAT-04/05/07/09 loads consistent published and draft revisions, separate fro
   const draft = (minutes:number) => ({code,data:{name:'Mẫu thử',requiredDeviceType:null,totalMinutes:minutes,
     steps:[{stepOrder:1,stepKind:'DIRECT',durationMinutes:minutes,allowCloseoutHandoff:false}]}})
   const one = (await submit(owner,'',draft(20),initial.configVersion).expect(200)).body.value
-  const approve = {code,rowVersion:one.rowVersion,replaces:null}
-  await submit(owner,'/'+one.id+'/approve',approve,initial.configVersion).expect(403)
+  const approve = {approver:'Mẫu',affected:[],code,rowVersion:one.rowVersion,replaces:null}
+  await submit(reader,'/'+one.id+'/approve',approve,initial.configVersion).expect(403)
   const first = (await submit(approver,'/'+one.id+'/approve',approve,initial.configVersion).expect(200)).body
   const two = (await submit(owner,'',draft(25),first.configVersion).expect(200)).body.value
   const active = (await read(reader)).procedures.filter((r:{code:string}) => r.code === code)
   expect(active).toMatchObject([{id:one.id,status:'ACTIVE',data:{totalMinutes:20}}])
   const preview = await read(approver,true)
   expect(preview.procedures).toContainEqual(expect.objectContaining({id:two.id,status:'DRAFT',procedureId:one.procedureId}))
-  await submit(approver,'/'+two.id+'/approve',{code,rowVersion:two.rowVersion,replaces:one.id},preview.configVersion).expect(200)
+  await submit(approver,'/'+two.id+'/approve',{approver:'Mẫu',affected:[],code,rowVersion:two.rowVersion,replaces:one.id},preview.configVersion).expect(200)
   const published = await read(owner,true)
   expect(published.procedures).toContainEqual(expect.objectContaining({id:one.id,status:'SUPERSEDED'}))
   expect(published.procedures).toContainEqual(expect.objectContaining({id:two.id,status:'ACTIVE',procedureId:one.procedureId}))
@@ -324,6 +325,57 @@ it('CAT-08 preserves the open cutoff and persists exactly one audited calendar r
   }
 })
 
+it('CAT-09-S8 publishes directly once, detects stale impact and preserves prior versions',async()=>{
+  const {session: manager}=await change('manager',(await issue('manager',['ADMIN'])).temp)
+  const {session: operator}=await change('casual',(await issue('casual',['TEAM_LEAD'])).temp)
+  const info=async()=>(await get('/catalog?drafts=true',manager).expect(200)).body.value
+  const url='/catalog/diagnosis-codes/apply'
+  const version=(await info()).configVersion
+  const send=(s:Session,version:number,replaces:string|null,key=randomUUID(),affected:string[]=[])=>authorize(post(url),s)
+    .set('Idempotency-Key',key).send({expectedConfigVersion:version,expectedRecoveryEpoch:db.epoch,reason:'Thử áp dụng',
+      data:{definition:{code:'DEMO-APPLY',data:{name:'Mẫu'}},draft:null,approver:'Người duyệt mẫu',replaces,affected}})
+  await send(operator,version,null).expect(403)
+  const key=randomUUID()
+  const first=(await send(manager,version,null,key).expect(200)).body
+  expect((await send(manager,version,null,key).expect(200)).body).toEqual(first)
+  expect(first.value.row.status).toBe('ACTIVE')
+  await send(owner,first.configVersion,null).expect(409)
+  await send(manager,first.configVersion,first.value.row.id,randomUUID(),[randomUUID()]).expect(409)
+  const second=(await send(owner,first.configVersion,first.value.row.id).expect(200)).body
+  expect(second.value.row.version).toBe(2)
+  const saved=(await info())['diagnosis-codes'].filter((r:{code:string})=>r.code==='DEMO-APPLY')
+  expect(saved.map((r:{status:string})=>r.status).sort()).toEqual(['ACTIVE','SUPERSEDED'])
+  expect((await runtime.query("SELECT FROM audit_logs WHERE action_code='diagnosis-codes.apply' AND after_state->>'approvedBy'='Người duyệt mẫu'")).rowCount).toBe(2)
+})
+
+it('SEC-02-S9 upgrades old grants without promotion, invalidates sessions and preserves history',async()=>{
+  for(const retired of ['MEDICAL_LEAD','EXAMINER','FRONT_DESK']){
+    await authorize(post('/users'),owner).send(profile('oldrole',[retired])).expect(422)
+  }
+  const ddl=await readMigration('020_identity_audit')
+  const suffix=ddl.slice(ddl.indexOf('-- DESK-ROLES-20261218'))
+  const rollback = new Error('test rollback')
+  await expect(db.tx.run(async tx=>{
+    const client=db.tx.resolve(tx)
+    const ids=[randomUUID(),randomUUID()]
+    await client.query(`ALTER TABLE user_roles DROP CONSTRAINT user_roles_role_code_check;
+      ALTER TABLE user_roles ADD CONSTRAINT user_roles_role_code_check CHECK (role_code IN
+        ('OWNER','ADMIN','TEAM_LEAD','FRONT_DESK','EXAMINER','MEDICAL_LEAD'))`)
+    await client.query(`INSERT INTO users(id,username,display_name,password_hash,must_change_password)
+      VALUES ($1,'former','Demo','x',false),($2,'combined','Demo','x',false)`,ids)
+    await client.query("INSERT INTO user_roles(user_id,role_code) VALUES ($1,'EXAMINER'),($2,'FRONT_DESK'),($2,'TEAM_LEAD')",ids)
+    const count=(await client.query('SELECT count(*) FROM audit_logs')).rows
+    await client.query(suffix)
+    await client.query(suffix)
+    expect((await client.query('SELECT username,is_active FROM users WHERE id IN ($1,$2) ORDER BY username',ids)).rows)
+      .toEqual([{username:'combined',is_active:true},{username:'former',is_active:false}])
+    expect((await client.query('SELECT role_code FROM user_roles WHERE user_id IN ($1,$2)',ids)).rows).toEqual([{role_code:'TEAM_LEAD'}])
+    expect((await client.query('SELECT FROM user_sessions WHERE revoked_at IS NULL')).rowCount).toBe(0)
+    expect((await client.query('SELECT count(*) FROM audit_logs')).rows).toEqual(count)
+    throw rollback
+  })).rejects.toThrow(rollback)
+})
+
 it('SEC-01/05 temporary reset revokes both sessions, role change and deadlines take effect server-side', async () => {
   const { id,temp } = await issue('staff',['TEAM_LEAD'])
   const { session,password } = await change('staff',temp)
@@ -332,13 +384,13 @@ it('SEC-01/05 temporary reset revokes both sessions, role change and deadlines t
   for (const s of [session,second]) await get('/auth/me',s).expect(401)
   const updated = await change('staff',reset.body.temporaryPassword)
   await authorize(api.patch('/api/v1/users/'+id),owner)
-    .send({ ...profile('staff',['TEAM_LEAD','MEDICAL_LEAD']),expectedVersion:4,active:true }).expect(204)
+    .send({ ...profile('staff',['TEAM_LEAD','ADMIN']),expectedVersion:4,active:true }).expect(204)
   await get('/auth/me',updated.session).expect(401)
   const fresh = await login('staff',updated.password)
-  expect((await get('/auth/me',fresh)).body.roles).toContain('MEDICAL_LEAD')
+  expect((await get('/auth/me',fresh)).body.roles).toContain('ADMIN')
   await db.pool.query("UPDATE user_sessions SET last_seen_at=clock_timestamp()-interval '30 minutes' WHERE user_id=$1",[id])
   await authorize(post('/auth/activity'),fresh).expect(401)
-  const expiring = await issue('limited',['FRONT_DESK'])
+  const expiring = await issue('limited',['TEAM_LEAD'])
   const restricted = await login('limited',expiring.temp)
   await db.pool.query('UPDATE users SET temporary_password_expires_at=clock_timestamp() WHERE id=$1',[expiring.id])
   await get('/auth/me',restricted).expect(401)

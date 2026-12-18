@@ -18,9 +18,9 @@ function supported(items:ApprovedItem[],pkg:Pairs,policy:Pairs){
   }
   return result
 }
-async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:State){
+export async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:State,lock=true){
   requireFact(['QUEUED_FOR_BED','ALLOCATED','IN_TREATMENT'].includes(v.state),'NOT_WAITING')
-  const order=await d.orders.readOrder(tx,v.id)
+  const order=await d.orders.readOrder(tx,v.id,lock)
   requireFact(order?.items.length&&order.pkg&&order.code,'HISTORY_REVIEW')
   const {policy,version}=await d.resources.configuration(tx)
   requireFact(policy&&state.configVersion===version,'POLICY_UNAVAILABLE')

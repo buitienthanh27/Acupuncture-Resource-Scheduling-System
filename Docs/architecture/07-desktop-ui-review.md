@@ -48,7 +48,21 @@ Các giá trị thiết kế dưới đây là điểm bắt đầu để xem tr
 2. **Biết lệnh đã ghi hay chưa.** Phân biệt đang gửi, thành công, sai quyền, xung đột và chưa rõ kết quả. Chặn thao tác lặp trong khi gửi. Khi mất phản hồi, đối chiếu mã lệnh và trạng thái ở máy trước khi cho thử lại.
 3. **Nhìn rõ công việc đang chạy.** Đếm ngược về 0 chỉ nhắc việc. Không tự nhả tài nguyên. Nghỉ có việc đang giữ phải hiện “Đang bàn giao”. Thiếu máy hoặc người trực phải có lối ghi nhận sự cố. Không gán cho người bận chỉ vì đã phục vụ trước đó.
 4. **Đổi người trực.** Sau đăng xuất, xóa dữ liệu cũ kể cả vùng xem trước Excel. Khi đang điều trị, X thu nhỏ tiếp tục nhắc việc chung. Hết phiên yêu cầu đăng nhập lại. Theo [câu 52](../process/records.md#arch-review-q52-confirmed-20261216), Auto và Gợi ý giữ chế độ đã chọn, chỉ Auto có thể gán dưới SYSTEM. Khi quay lại đọc trạng thái mới. Sau dừng bất thường, kiểm [66B](../process/records.md#arch-review-q60-q66-20261216) riêng, không tự xác nhận qua đăng nhập.
-5. **Tiếp nhận và lịch sử.** Cho dùng mới ngay. Lễ tân có thể tải [mẫu](../requirements/templates/ClinicFlow-History-v1.xlsx) và xem lỗi. Ghi nhóm hợp lệ chỉ dành cho Owner, Admin, Leader. Không dùng việc ẩn nút thay cho kiểm quyền API. Khi 95 nhóm được ghi và 5 nhóm lỗi, chỉ rõ nhóm cần sửa và cách nhập lại.
+5. **Tiếp nhận và lịch sử.** Cho dùng mới ngay. Cả ba vai trò có thể tải [mẫu](../requirements/templates/ClinicFlow-History-v1.xlsx), xem lỗi và xác nhận nhóm đã đối chiếu. Không dùng việc ẩn nút thay cho kiểm quyền API. Khi 95 nhóm được ghi và 5 nhóm lỗi, chỉ rõ nhóm cần sửa và cách nhập lại.
+
+### Hộp thoại xác nhận dùng chung
+
+[Yêu cầu sau khi dùng thử ngày 18/12/2026](../process/records.md#ux-confirm-20261218) · Đã áp dụng cho các ngăn OC-02–04, xem [kiểm thử tại quầy](../process/evidence/desk-three-roles-2026-12-18.md). Áp dụng cho mọi màn hình ClinicFlow khi người dùng cần xác nhận một quyết định, kể cả thao tác từ ngăn chi tiết. Dùng một mẫu hộp thoại modal chung, đặt giữa cửa sổ, nêu rõ đối tượng, hệ quả và tên hành động. Tạm khóa tương tác với phần phía sau. Chỉ mở một xác nhận tại một thời điểm. Thay câu hỏi đang chèn trong trang hoặc biểu mẫu, tránh hỏi lại lần hai cho cùng quyết định. Lỗi nhập liệu vẫn ở cạnh trường, trạng thái và thông báo chỉ để đọc vẫn ở đúng ngữ cảnh.
+
+Ưu tiên ngăn **Thêm bệnh nhân**. Khi có thay đổi chưa lưu, chọn Đóng, dấu × của ngăn hoặc Escape sẽ hỏi **Bỏ thay đổi chưa lưu?**. Đặt focus ban đầu vào **Tiếp tục nhập**. Chọn nút này hoặc nhấn Escape trong hộp thoại chỉ đóng xác nhận, giữ dữ liệu, vị trí cuộn và trả focus về biểu mẫu. Chỉ **Bỏ thay đổi** mới hủy phần nhập và đóng ngăn. Nếu chưa sửa gì, đóng trực tiếp.
+
+### Nhấp bên ngoài để đóng màn hình con
+
+[Phản hồi khi xem giường G07](../process/records.md#ux-dismiss-20261218) · Đã áp dụng cho các ngăn OC-02–04, xem [kiểm thử tại quầy](../process/evidence/desk-three-roles-2026-12-18.md). Với ngăn chi tiết và hộp thoại trong ứng dụng, một lần nhấp bên ngoài thực hiện thao tác đóng của lớp trên cùng. Dùng cùng quy tắc với nút Đóng, dấu × và Escape.
+
+- Ngăn chỉ xem hoặc biểu mẫu chưa thay đổi đóng ngay. Trả focus về nơi đã mở ngăn. Nhấp vùng nền bên cạnh G07 chỉ đóng chi tiết G07, không kích hoạt giường hoặc nút nằm dưới con trỏ.
+- Có dữ liệu chưa lưu thì mở [hộp thoại xác nhận dùng chung](#hộp-thoại-xác-nhận-dùng-chung). Nhấp ngoài hộp thoại xác nhận tương đương hủy quyết định, giữ nguyên ngăn và dữ liệu bên dưới. Tuyệt đối không tự đồng ý, ghi hoặc bỏ dữ liệu.
+- Khi đang gửi lệnh ghi, giữ nguyên trạng thái khóa đóng. Chỉ tính là nhấp ngoài nếu nhấn và thả đều ở ngoài. Kéo chọn chữ trong ngăn rồi thả chuột ra ngoài không đóng ngăn.
 
 ## 4. Bảng kiểm trước khi bàn giao
 
@@ -61,6 +75,8 @@ Các giá trị thiết kế dưới đây là điểm bắt đầu để xem tr
 | UI-05 | Đổi người, khóa, hết phiên, thu nhỏ, thoát | Không hiện dữ liệu người trước. Nhắc chung không có tên bệnh nhân. Auto và Gợi ý hành xử đúng theo ca. Dừng bất thường thì Auto chờ xác nhận sau khi mở lại | SEC-01/04, EXE-08, DSP-05 |
 | UI-06 | Bắt đầu mới, tệp trống, tệp lỗi, xác nhận sai quyền và nhập lại | Không khóa vận hành vì thiếu tệp. Tổng buổi và lần sử dụng giữ đúng. Nêu dòng và lỗi có thể sửa | INT-10, SEC-02-S4 |
 | UI-07 | Đổi nhân viên, đổi giường do sự cố rồi xuất Excel | Phân biệt người xác nhận và người thực hiện, không tăng buổi do chuyển giường | EXE-07, RPT-02 |
-| UI-08 | Thử cả sáu vai trò và một tài khoản kiêm nhiệm | Đối chiếu menu, đường dẫn trực tiếp, dữ liệu trả về, stream, tệp và lệnh bị từ chối | SEC-02/03/04 |
+| UI-08 | Thử cả ba vai trò và một tài khoản kiêm nhiệm | Đối chiếu menu, đường dẫn trực tiếp, dữ liệu trả về, stream, tệp và lệnh bị từ chối | SEC-02/03/04 |
+| UI-09 | Tại 1024×768 và 1440×900, thử đóng ngăn nguyên vẹn và đã sửa, dùng Tab, Shift+Tab, Escape, Enter, nhấp nền và bấm lặp | Focus ở trong hộp thoại, không làm dịch biểu mẫu. Hủy giữ nguyên dữ liệu. Chỉ bỏ khi chọn rõ ràng. Không gửi lệnh hai lần hoặc xác nhận nhầm đích khi có cập nhật | [UX-CONFIRM](../process/records.md#ux-confirm-20261218), UI-01, INT-01 |
+| UI-10 | Ở cả hai cỡ quầy, nhấp ngoài chi tiết G07, ngăn nhập đã sửa, hộp thoại xác nhận và ngăn đang ghi. Thử kéo chọn chữ qua mép ngăn | Mỗi lần nhấp chỉ xử lý lớp trên cùng. Không kích hoạt nền, không mất dữ liệu, không đóng khi đang ghi hay kéo chọn. Kiểm lại focus sau đóng | [UX-DISMISS](../process/records.md#ux-dismiss-20261218), UI-01, UI-09 |
 
 Khi chạy, ghi revision, bản cài, độ phân giải, tỷ lệ hiển thị Windows, vai trò, dữ liệu thử, bước làm, kết quả thực, lỗi và ảnh đã loại thông tin nhận diện. Tách kết quả component, browser và Electron. Đo hiệu năng riêng theo [34C](../requirements/verification-contracts.md#54-đo-hiệu-năng-trên-máy-đích).

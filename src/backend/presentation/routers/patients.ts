@@ -84,7 +84,7 @@ export function patientRouter(api:Handlers,authenticate:()=>Promise<string|null>
     const term=z.string().trim().max(120).default('').parse(req.query.q)
     res.json({value:await api.desk.execute(res.locals.actor,term)})
   })
-  for(const kind of ['courses','diagnoses'] as const){
+  for(const kind of ['courses','diagnoses','recent'] as const){
     router.get('/patients/:id/'+kind,auth,async(req,res)=>{
       res.json({value:await api.timeline.execute(res.locals.actor,z.uuid().parse(req.params.id),kind)})
     })

@@ -3,9 +3,8 @@ import { canManage, type Session } from './resources'
 
 export function access(user: Session) {
   const manage = canManage(user)
-  const clinical = user.roles.includes('MEDICAL_LEAD')
   const operate = manage || user.roles.includes('TEAM_LEAD')
-  return { manage, clinical, operate, draft: manage || clinical }
+  return { manage, clinical:manage, operate, draft:manage }
 }
 
 export type Duty = 'ON_DUTY' | 'OFF_DUTY' | 'ON_BREAK'

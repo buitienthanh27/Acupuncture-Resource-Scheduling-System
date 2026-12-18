@@ -24,7 +24,7 @@ export class StartInitialExam {
         const deskEnd=due+policy.cleanup*60000,staffEnd=due+policy.transition*60000
         requireFact(Math.max(deskEnd,staffEnd)<=snapshot.end,'EXAM_TOO_LATE')
         const {load}=await d.resources.readDuty(tx,examinerId)
-        requireFact(!load.actual && !load.monitors && !load.busy.some(b=>b.start<staffEnd && (b.end===null || b.end>now)),
+        requireFact(!load.actual && !load.monitors && !load.busy.some(b=>b.plannedExamId!==examId && b.start<staffEnd && (b.end===null || b.end>now)),
           'EXAMINER_UNAVAILABLE')
         const holds=await repo.holds(now)
         requireFact(!holds.some(h=>h.plannedExamId!==examId &&

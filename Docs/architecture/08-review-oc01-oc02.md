@@ -1,5 +1,7 @@
 # ClinicFlow · Review nền tảng, nguồn lực và quyền
 
+> [Cập nhật phân quyền ngày 18/12](../process/records.md#desk-roles-20261218) thay thế các lựa chọn phân quyền trước đây trong bản review này, kể cả 104A và 105A. Dùng [ma trận hiện hành](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) khi triển khai và kiểm thử.
+
 **17/12/2026 · trạng thái khi review trước phê duyệt.** Phạm vi là tài liệu cục bộ trên main tại HEAD `ed206f1`, gồm cả đầu vào chưa commit. [Quyết định 60–66](../process/records.md#arch-review-q60-q66-20261216) đã được cập nhật. Chủ dự án đã chọn [67A–74A](../process/records.md#arch-review-q67-q74-20261216). [Kết quả OC-03](09-review-oc03.md). Chưa thực hiện migration, kiểm thử ứng dụng, thiết kế màn hình hay cài đặt dịch vụ. Cập nhật 17/12 về [cấu hình không phụ thuộc bộ mẫu](../requirements/configurable-dispatch.md), CAT-09.
 
 Cập nhật sau review theo [ARCH-APPROVAL-OC01-20261217](../process/records.md#arch-approval-oc01-20261217). Kiến trúc đã duyệt, chỉ OC-01 được giao triển khai.
@@ -55,7 +57,7 @@ Một Use Case gọi các cổng công khai. Tầng Infrastructure ánh xạ cù
 
 | Câu | A | B | Đã chọn và lý do |
 |---|---|---|---|
-| 67 · Xác nhận tiếp tục Auto sau sự cố | Owner, Admin, Leader dùng quyền chọn chế độ hiện có | Thêm quyền xác nhận riêng có thể giao cho Lễ tân | **A** để người chịu trách nhiệm điều phối xác nhận. B giảm thời gian chờ khi chỉ có Lễ tân nhưng mở rộng quyền. |
+| 67 · Xác nhận tiếp tục Auto sau sự cố | Owner, Admin, Leader dùng quyền chọn chế độ hiện có | Thêm quyền xác nhận riêng có thể giao cho Điều phối viên | **A** để người chịu trách nhiệm điều phối xác nhận. B giảm thời gian chờ khi chỉ có Điều phối viên nhưng mở rộng quyền. |
 | 68 · Gia hạn chứng chỉ | Lưu từng khoảng hiệu lực, không chồng nhau trên cùng cặp nhân viên và thủ thuật | Giữ một dòng hiện tại, dựng lại quá khứ từ audit | **A** dễ kiểm tra tại ngày thực hiện và không cần thêm bảng. Cần thay khóa và kiểm khoảng. |
 | 69 · Kỹ năng thực hiện | Ghi riêng năng lực trực tiếp, thiết lập, giám sát và kết thúc theo bước áp dụng | Một quyền chung cho cả thủ thuật khi phòng khám luôn cấp trọn bộ | **A** tránh suy quyền giám sát từ quyền làm bước khác. Có thể cho chọn nhanh cả bộ. Trần cá nhân vẫn kiểm riêng. |
 | 70 · Sửa gói hoặc tên mã bệnh | Lưu từng phiên bản danh mục để bản nháp và bản hiện hành cùng tồn tại | Giữ bản hiện hành, lưu trước/sau trong audit và giữ snapshot bất biến trên lượt | **A** nếu cần xem lại và duyệt từng phiên bản. B ít thay đổi schema hơn nhưng khó xem bản nháp song song. Giữ một định danh ổn định xuyên phiên bản. |

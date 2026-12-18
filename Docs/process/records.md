@@ -1129,3 +1129,47 @@ Quyền thiết kế và thực hiện chỉ áp dụng cho [nhóm 7 của OC-01
 [Bằng chứng, lệnh và giới hạn](evidence/backend-layer-first-2026-12-18.md) · [Kiểm OpenSpec](evidence/backend-layer-first-checks-2026-12-18.json). Sửa thiếu kiểu datasetId khi tách bootstrap. Bổ sung chặn pg ở router, Express ở kho và kiểm tra alias thật. Đạt 189 bài ứng dụng, 49 bài PostgreSQL và hai luồng tại quầy thử. Kiểm riêng trình duyệt và Electron đạt. Giữ cảnh báo Vite trong báo cáo.
 
 [OC-04](../architecture/13-oc04-readiness.md) giữ 2/65 đầu việc đã có. Bước tiếp theo là 1.2–1.4 trên dữ liệu giả. Chưa triển khai thêm điều phối. Giữ nguyên phạm vi OC-02, OC-03, OC-05 và OC-06. Lần tự kiểm này không thay UAT, G5, bản cài Windows thật hoặc phê duyệt Git.
+
+## OC04-START-20261218
+
+**18/12/2026 · Chủ dự án chốt refactor, giao một commit local trên main rồi tiếp tục OC-04 và kiểm thử kỹ.** Thay giới hạn của [lần kiểm trước](#backend-layer-first-verify-20261218) trong phạm vi này. Đã lưu toàn bộ refactor năm tầng, tài liệu và OpenSpec ở `1697c44f66a5c9d0ca7399626ddf8f45f3be1768` trên main, 176 tệp. Kiểm cây làm việc sạch trước khi bắt đầu thay đổi OC-04. Không cấp quyền commit thêm, đẩy lên remote, triển khai thật, archive hoặc mở OC-05.
+
+[OC-04](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md) từ 2/65 lên 42/65 dòng có bằng chứng. [Kế hoạch và giới hạn](../architecture/13-oc04-readiness.md) · [DSP-01..18](../../openspec/changes/introduce-configurable-automatic-dispatch/specs/configurable-automatic-dispatch/spec.md) · [SIM-01..05](../../openspec/changes/introduce-configurable-automatic-dispatch/specs/dispatch-simulation-evaluation/spec.md). Đi theo năm tầng, giao dịch giữ chỗ nguyên tử và kiểm tra lại trước ghi. Đã có bộ tính theo giới hạn, Auto theo SYSTEM, duyệt gợi ý, xếp tay, chờ, xác minh thay người trước tiếp xúc, dự báo và mô phỏng. Các phần đã có một phần code nhưng chưa kiểm đủ giữ đầu việc mở.
+
+[Bằng chứng và lỗi đã sửa](evidence/oc04-dispatch-2026-12-18.md) · [Cặp mô phỏng](evidence/oc04-pair-2026-12-18.json) · [Kiểm OpenSpec](evidence/oc04-dispatch-checks-2026-12-18.json). Hồi quy cục bộ đạt 216 bài ứng dụng, 62 bài tích hợp, hai luồng quầy và kiểm riêng Chrome, Electron. [Prompt 44–49](../design/stitch/09-oc04-prompts.txt) chờ bản thiết kế trước khi code UI. Chưa phê duyệt hoàn thành OC-04, G5 hoặc UAT.
+
+## OC04-UI-20261218
+
+**18/12/2026 · Đang thực hiện.** Chủ dự án bàn giao ZIP Stitch (4) và yêu cầu review, tối ưu, tiếp tục OC-04. Thay trạng thái chờ thiết kế ở [mốc backend](#oc04-start-20261218). [Đối chiếu 34 khung mới và nguồn](../design/stitch/10-oc04-review.md). Giữ nguyên 97 HTML trước và hệ thống thiết kế. Tổ chức chức năng 44–48 tại /board, 49 tại /reports, giữ các bước xác nhận tại quầy theo quyền.
+
+[Tiến độ](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md) từ 42/65 lên 55/65. [DSP-05, DSP-06, DSP-10..18](../../openspec/changes/introduce-configurable-automatic-dispatch/specs/configurable-automatic-dispatch/spec.md) và [SIM-01..05](../../openspec/changes/introduce-configurable-automatic-dispatch/specs/dispatch-simulation-evaluation/spec.md). Chỉ ký đề xuất duyệt ở Gợi ý. Chặn kết quả lỗi thời khi đổi chế độ. Điều chỉnh cơ cấu dự báo trong cùng ngăn. Chỉ thay một nguồn lực hoặc riêng ưu tiên phụ theo SIM-05-S5. [Bằng chứng cho từng đầu việc và phần mở](evidence/oc04-ui-2026-12-18.md) · [Ảnh Chrome](evidence/oc04-ui/index.html). Chưa đóng OC-04, chưa mở OC-05 hoặc phần khác của OC-06, chưa nghiệm thu máy khách, không commit hoặc push.
+
+## OC04-FINAL-20261218
+
+**18/12/2026 · Hoàn tất triển khai cục bộ, chờ chủ dự án đánh giá.** Chủ dự án yêu cầu hoàn thiện mười đầu việc, kiểm lại các phần đã triển khai, chuẩn bị OC-05 và bổ sung một tệp hướng dẫn toàn bộ chức năng, màn hình, dữ liệu liên kết cùng bản chạy thử tại máy. Kế tiếp [mốc giao diện](#oc04-ui-20261218), [OC-04](../../openspec/changes/introduce-configurable-automatic-dispatch/tasks.md) từ 55/65 lên 65/65. Giữ nguyên phạm vi [DSP-01..18](../../openspec/changes/introduce-configurable-automatic-dispatch/specs/configurable-automatic-dispatch/spec.md) và [SIM-01..05](../../openspec/changes/introduce-configurable-automatic-dispatch/specs/dispatch-simulation-evaluation/spec.md).
+
+Đã kiểm tính lại phần chưa chạy, giao dịch đồng thời, nhân viên thực sự đang làm, chuyển máy, dọn giường, thay đổi phiên và chế độ, quá hạn, phục hồi, hủy tính và cập nhật bảng. Bổ sung ràng buộc cuối 040 cho cả schema mới và schema thử đã có 040. [Bằng chứng và giới hạn](evidence/oc04-final-2026-12-18.md) · [Hướng dẫn OC-01 đến OC-04 và 26 bảng](evidence/ClinicFlow-Review-OC01-OC04.html) · [Chạy thử trên dữ liệu giả](../../ClinicFlow-Demo.cmd). Chọn bản demo tách biệt trên PostgreSQL thử để chuyển sáu vai trò, giữ đường khởi động thông thường. Dữ liệu của lần demo được dọn khi xác nhận thoát.
+
+[OC-05](../architecture/14-oc05-readiness.md) mới chuẩn bị kế hoạch và prompt. Chưa triển khai các lệnh thực hiện thật của OC-05 hoặc mở thêm OC-06. Chưa nghiệm thu tại phòng khám, chưa đóng gói, chưa archive, commit hay push.
+
+## UX-CONFIRM-20261218
+
+**18/12/2026 · Đã ghi nhận để sửa, chưa triển khai.** Khi review demo OC-01 đến OC-04, chủ dự án gửi ảnh ngăn Thêm bệnh nhân và yêu cầu thống nhất mọi xác nhận thao tác trong phần mềm. [Hiện trạng OC-03](../../src/frontend/src/features/intake/IntakePanel.tsx) chèn câu hỏi “Chưa lưu thay đổi” và hai nút ngay trong ngăn, đẩy nội dung xuống. Thay bằng một hộp thoại xác nhận dùng chung, ưu tiên trường hợp bỏ dữ liệu chưa lưu. Rà lại các xác nhận khác khi sửa giao diện và dùng cùng quy ước cho màn hình mới. Giữ các bước kiểm quyền, kiểm dữ liệu và lý do nghiệp vụ hiện hành.
+
+[Quy ước và tiêu chí UI-09](../architecture/07-desktop-ui-review.md#hộp-thoại-xác-nhận-dùng-chung) · [Tiếp nhận INT-01](../../openspec/changes/implement-course-intake-and-initial-exam/specs/course-intake-and-initial-exam/spec.md) · [Luồng kiểm tại quầy cần bổ sung](../../tests/desktop/intake.test.ts). Kiểm thử hộp thoại mới **Not Run**. Yêu cầu này ghi nhận phản hồi sau mốc OC-04, chưa thay đổi bản demo.
+
+## UX-DISMISS-20261218
+
+**18/12/2026 · Đã ghi nhận để sửa, chưa triển khai.** Chủ dự án yêu cầu nhấp bên ngoài màn hình con để đóng, minh họa bằng chi tiết giường G07. [Ngăn điều phối OC-04](../../src/frontend/src/features/dispatch/Workspace.tsx) hiện có nút Đóng, dấu × và xử lý Escape, chưa xử lý nhấp vùng nền. Áp dụng nhất quán cho các ngăn và hộp thoại toàn ứng dụng, kể cả [tiếp nhận](../../src/frontend/src/features/intake/IntakePanel.tsx), [nguồn lực](../../src/frontend/src/features/resources/Editor.tsx) và [danh mục](../../src/frontend/src/features/resources/Panel.tsx).
+
+[Tiêu chí UI-10](../architecture/07-desktop-ui-review.md#nhấp-bên-ngoài-để-đóng-màn-hình-con) kết hợp [UI-09](#ux-confirm-20261218). Ngăn chỉ xem đóng ngay. Giữ phần chưa lưu cho tới khi người dùng chủ động chọn bỏ. Một lần nhấp chỉ tác động lớp trên cùng. Kiểm thử tương tác mới **Not Run**.
+
+## DESK-ROLES-20261218
+
+**18/12/2026 · Đã chốt và giao triển khai tại máy.** Sau khi thử bản OC-04, chủ dự án duyệt ma trận ba vai trò và các điều chỉnh giao diện. Thay thế các phần phân quyền cũ của 44A, 52, 57A, 67A–69A, 81A–82A, 103A–107A và các mốc trước nếu có khác biệt. Giữ nguyên lịch sử quyết định. [Ma trận chuẩn](../architecture/03-backend-lld.md#5-ma-tran-quyen-hanh-dong) · [SEC-02](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md).
+
+Từ sáu vai trò xuống OWNER, ADMIN và TEAM_LEAD. Hai vai trò quản lý tương đương về vận hành, cấu hình, tài khoản và nhật ký. Chỉ Owner giữ quyền phục hồi tài khoản Owner và khóa sao lưu. Cả ba hoàn thành quy trình tại quầy không cần đổi phiên. Ghi riêng tài khoản, nhân viên thực tế và căn cứ xác nhận. Chỉ Owner/Admin thay cấu hình thuật toán, các ngưỡng, danh mục và năng lực. Điều phối viên chọn chế độ và xử lý ngoại lệ. Thu hồi phiên khi nâng cấp, vô hiệu hóa tài khoản chỉ có vai trò bị bỏ để quản lý xét lại. Không cấp quyền tự động hoặc thay lịch sử.
+
+Dùng lại các mẫu Stitch quầy [OC-02](../design/stitch/06-oc02-review.md), [OC-03](../design/stitch/08-oc03-review.md) và [OC-04](../design/stitch/10-oc04-review.md) cùng ảnh phản hồi trực tiếp. CAT-04/07/09 cho thao tác tại dòng và lưu, áp dụng phiên bản sau đối chiếu. INT-01 tìm hồ sơ cũ ngay trong ngăn, đối chiếu trước khi chọn, giữ dữ liệu khi tạo mới. Áp dụng [UI-09 và UI-10](../architecture/07-desktop-ui-review.md) cho các ngăn. Phạm vi bản chạy gồm OC-01 đến OC-04 và IAM 020. OC-05 và phần còn lại của OC-06 chỉ đồng bộ kế hoạch. Không tự commit, archive hay triển khai lên dữ liệu thật.
+
+**Đã kiểm cục bộ ngày 18/12/2026.** Hoàn tất R3.1 cho OC-02, OC-03, OC-04 và IAM 020 của OC-06. Thay trạng thái chờ sửa UX-CONFIRM và UX-DISMISS phía trên ở các ngăn đã triển khai. Đối chiếu đủ 55 quyền, kiểm nâng cấp cô lập, 231 bài unit/HTTP/React và 81 bài tích hợp đạt, cùng ba luồng Chrome, OC-01 và demo Electron. [Kết quả, phạm vi và giới hạn](evidence/desk-three-roles-2026-12-18.md) · [Hướng dẫn 30 nhóm và 77 ảnh](evidence/ClinicFlow-Review-OC01-OC04.html). Chưa UAT, chưa chuyển dữ liệu thật, chưa commit.

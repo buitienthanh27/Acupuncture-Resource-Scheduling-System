@@ -1,5 +1,7 @@
 # Tasks — build-station-dashboard-and-execution-workflow
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 Revision 17/12/2026: **0/53 tasks implementation hoàn thành**. Owner: chủ dự án/Codex local theo scope; bản sửa chờ review, không tự apply/commit/push/archive.
 
 Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification nêu trong dòng; nếu lớn hơn tách trước khi thực hiện, không cộng thành cam kết tiến độ. Dependency/migration/authority xem design và DB manifest. Mỗi Use Case có unit tests qua fake port, DB-specific dùng PG18 thật. Chỉ đánh Done khi có actual evidence; fixture/AC còn ở kế hoạch là Not Run.
@@ -32,7 +34,7 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 - [ ] 2.11 Ghi tiếp xúc theo đoạn trước hoặc trong lần bắt đầu, giữ giờ cũ, kiểm chỉ định sửa và không cộng buổi khi chỉ dọn. EXE-02 EXE-03 EXE-04
 - [ ] 2.12 Kiểm thay người trước tiếp xúc, dữ liệu thay đổi, quyền xác nhận và phân biệt bàn giao thật. EXE-02 EXE-04 EXE-07
 - [ ] 2.13 Kiểm giờ muộn, tranh lịch, dừng và tiếp tục có xác nhận, bàn giao trực tiếp cùng lần và từ chối phiên bản cũ. EXE-09
-- [ ] 2.14 Kiểm mốc dọn riêng hoặc chung, hai lệnh xác nhận, ngoại lệ chỉ Leader và xung đột người thay. EXE-03 EXE-10
+- [ ] 2.14 Kiểm mốc dọn riêng hoặc chung, hai lệnh xác nhận, ngoại lệ người trực quầy và xung đột người thay. EXE-03 EXE-10
 - [ ] 2.15 Kiểm đính chính đúng phạm vi, lý do và căn cứ, hai bản cạnh tranh, hoàn tác giao dịch khi lỗi. EXE-11
 
 ## 3. Infrastructure và presentation
@@ -73,6 +75,6 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 
 - [ ] 5.6 Kiểm X, khay, nhắc việc không lộ thông tin, giữ phiên, hết hạn 30 phút hoặc 10 giờ, đồng bộ kết quả Auto, hủy và xác nhận Thoát. EXE-08
 - [ ] 5.7 Kiểm sau crash, tải lại, quyền xác nhận, lệnh đã ghi nhưng mất phản hồi và trạng thái Auto đang chờ, phân biệt thu nhỏ và phục hồi dữ liệu. EXE-08 EXE-06
-- [ ] 5.8 Kiểm tiếp tục Auto với ba vai trò có dispatch:mode, từ chối vai trò khác, xác nhận lại không tự bắt đầu. EXE-08
+- [ ] 5.8 Kiểm tiếp tục Auto với ba vai trò có dispatch:mode, từ chối phiên thu hồi, xác nhận lại không tự bắt đầu. EXE-08
 - [ ] 5.9 Kiểm bản cài khi thu nhỏ, đổi người, hết phiên, hai cảnh báo đồng thời, xác nhận từng việc và mở lại, không lộ dữ liệu. EXE-08 EXE-12
 - [ ] 5.10 Kiểm đổi người cùng ngày, qua nửa đêm, rollback đồng bộ dữ liệu và nhắc từng ngày, tệp cũ nguyên vẹn. EXE-11

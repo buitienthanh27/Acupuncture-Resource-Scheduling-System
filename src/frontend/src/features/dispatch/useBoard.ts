@@ -1,0 +1,185 @@
+import {useCallback,useEffect,useRef,useState} from 'react'
+import {ApiError,readWorkspace,save,session,writeIntent} from '../resources/api'
+import type {Session} from '../resources/resources'
+import {rights} from '../intake/desk'
+import {compute,problem,sameVersion,who,type Board,type Evaluation,type Forecast,type Intent,type Panel,type Profile} from './dispatch'
+
+export function useBoard(user:Session,expire:()=>void){
+  const [board,store]=useState<Board>()
+  const [now,tick]=useState(0)
+  const [evalResult,setResult]=useState<Evaluation>()
+  const [forecast,setForecast]=useState<Forecast>()
+  const [profile,setProfile]=useState<Profile|null>(null)
+  const [panel,show]=useState<Panel>()
+  const [selected,pick]=useState(''),[bed,selectBed]=useState('')
+  const [error,fail]=useState(''),[notice,tell]=useState(''),[stale,block]=useState(false)
+  const [loading,load]=useState(true),[busy,saveBusy]=useState(false),[evaluating,run]=useState(false)
+  const [forecasting,project]=useState(false),[forecastError,capacityError]=useState('')
+  const writing=useRef(false),generation=useRef(0)
+  const solver=useRef<AbortController|undefined>(undefined),predict=useRef<AbortController|undefined>(undefined)
+  const access=rights(user.roles)
+  const userRef=useRef(user)
+  userRef.current=user
+  const handle=useCallback((e:unknown)=>{
+    if(e instanceof ApiError && [401,403].includes(e.status))return expire()
+    if(e instanceof ApiError && e.code==='STALE_REVISION')block(true)
+    if(e instanceof ApiError && (e.code==='RECOVERY_REQUIRED'||e.code==='CATALOG_UNAVAILABLE')){store(undefined);show(undefined)}
+    fail(problem(e))
+  },[expire])
+  const evaluate=useCallback(async(b:Board)=>{
+    solver.current?.abort()
+    const op=new AbortController()
+    solver.current=op;run(true);setResult(undefined)
+    try{
+      const r=await compute<Evaluation>(userRef.current,'dispatch/evaluate',{},op.signal)
+      if(op.signal.aborted)return
+      if(!sameVersion(b,r))throw new ApiError(409,'STALE_REVISION')
+      setResult(r)
+    }catch(e){if(!op.signal.aborted)handle(e)}
+    finally{if(solver.current===op)run(false)}
+  },[handle])
+  const capacity=useCallback(async(b:Board,p:Profile|null)=>{
+    predict.current?.abort()
+    const op=new AbortController()
+    predict.current=op;project(true);setForecast(undefined);capacityError('')
+    try{
+      const r=await compute<Forecast>(userRef.current,'dispatch/shift-capacity/evaluate',{profile:p},op.signal)
+      if(op.signal.aborted)return
+      if(!sameVersion(b,r))throw new ApiError(409,'STALE_REVISION')
+      setForecast(r)
+    }catch(e){
+      if(!op.signal.aborted){
+        if(e instanceof ApiError && [401,403].includes(e.status))handle(e)
+        else capacityError(problem(e))
+      }
+    }finally{if(predict.current===op)project(false)}
+  },[handle])
+  const refresh=useCallback(async(message='',quiet=false)=>{
+    if(writing.current)return
+    const rev=++generation.current
+    solver.current?.abort();predict.current?.abort()
+    load(true)
+    fail('');block(false)
+    if(!quiet)tell('')
+    try{
+      const data=await readWorkspace<Board>('dispatch/board',userRef.current)
+      if(rev!==generation.current)return
+      store(data);tick(data.asOf);tell(message)
+      pick(id=>data.visits.some(v=>v.id===id&&v.state!=='ALLOCATED')?id:
+        data.visits.find(v=>v.state==='QUEUED_FOR_BED')?.id??'')
+      setResult(undefined);setForecast(undefined)
+      if(access.lead){
+        await evaluate(data)
+        if(rev===generation.current)await capacity(data,profile)
+      }
+    }catch(e){if(rev===generation.current){store(undefined);handle(e)}}
+    finally{if(rev===generation.current)load(false)}
+  },[access.lead,capacity,evaluate,handle,profile])
+  const [stream,setStream]=useState<{epoch:string;revision:string;resync:boolean}|null>(null)
+  const [offline,disconnect]=useState(false)
+  const [attempt,reconnect]=useState(0)
+  useEffect(()=>{
+    const events=new EventSource('/api/v1/events/station-board')
+    let live=true,last=performance.now()
+    let retry:ReturnType<typeof setTimeout>|undefined
+    function stale(){
+      if(!live||retry!==undefined)return
+      disconnect(true)
+      // A terminal HTTP response leaves EventSource CLOSED. Re-subscribe and
+      // wait for a fresh ready + snapshot, even when the revision is unchanged.
+      events.close()
+      retry=setTimeout(()=>reconnect(n=>n+1),1500)
+      void session().then(next=>{
+        if(live&&(next.id!==userRef.current.id||next.csrfToken!==userRef.current.csrfToken))expire()
+      }).catch(e=>{if(live&&e instanceof ApiError&&[401,403].includes(e.status))expire()})
+    }
+    events.onmessage=event=>{
+      const {type,recoveryEpoch:epoch,boardRevision:revision}=JSON.parse(event.data)
+      if(!live||retry!==undefined||typeof epoch!=='string'||typeof revision!=='string'||!/^\d+$/.test(revision))return
+      const resync=type==='ready'||type==='resync_required'||performance.now()-last>10000
+      last=performance.now()
+      disconnect(false)
+      setStream(prev=>prev&&prev.epoch===epoch&&!resync&&BigInt(revision)<=BigInt(prev.revision)?prev:
+        {epoch,revision,resync})
+    }
+    events.onerror=stale
+    const timer=setInterval(()=>{if(performance.now()-last>10000)stale()},1000)
+    return ()=>{live=false;events.close();clearInterval(timer);clearTimeout(retry)}
+  },[expire,attempt])
+  const initial=useRef(true)
+  const synced=useRef<typeof stream>(null)
+  useEffect(()=>{
+    if(!stream||offline||busy||loading&&!initial.current||synced.current===stream)return
+    initial.current=false
+    synced.current=stream
+    if(board&&stream.epoch!==board.recoveryEpoch){expire();return}
+    if(board&&!stream.resync&&BigInt(stream.revision)<=BigInt(board.revision))return
+    if(panel){block(true);fail('Dữ liệu đã thay đổi. Hãy tính lại trước khi xác nhận.');return}
+    void refresh('',true)
+  },[board,stream,offline,busy,loading,panel,expire,refresh])
+  const previousProfile=useRef(profile)
+  useEffect(()=>{
+    if(previousProfile.current===profile)return
+    previousProfile.current=profile
+    void refresh()
+  },[profile,refresh])
+  useEffect(()=>()=>{generation.current++;solver.current?.abort();predict.current?.abort()},[])
+  useEffect(()=>{
+    if(!board)return
+    const baseline=performance.now(),origin=board.asOf
+    const timer=setInterval(()=>{
+      const t=origin+performance.now()-baseline
+      tick(t)
+      if(t>=board.shiftEnd){block(true);fail('Ca đã kết thúc. Hãy tải lại bảng điều phối.')}
+    },1000)
+    return ()=>clearInterval(timer)
+  },[board])
+  useEffect(()=>{
+    if(!board||busy||loading||stale)return
+    let live=true
+    const check=async()=>{
+      if(!panel){void refresh('',true);return}
+      try{
+        const next=await readWorkspace<Board>('dispatch/board',userRef.current)
+        if(!live)return
+        if(next.recoveryEpoch!==board.recoveryEpoch)return expire()
+        if(next.revision!==board.revision||next.configVersion!==board.configVersion||next.windowKey!==board.windowKey){
+          block(true);fail('Dữ liệu đã thay đổi. Hãy tính lại trước khi xác nhận.')
+        }
+      }catch(e){if(live){block(true);handle(e)}}
+    }
+    const upcoming=board.visits.map(v=>v.waitUntil??0).filter(t=>t>now)
+    const delay=Math.min(20000,...upcoming.map(t=>Math.max(1000,t-now+100)))
+    const timer=setInterval(()=>void check(),delay)
+    return ()=>{live=false;clearInterval(timer)}
+  },[board,busy,loading,panel,refresh,handle,expire,stale])
+  function open(p?:Panel){
+    if(writing.current||(loading&&p))return
+    if(!stale)fail('')
+    show(p)
+  }
+  function reload(){open();void refresh()}
+  async function send(intent:Intent){
+    if(!board||writing.current||loading||stale||offline||!access.lead||!intent.reason.trim())return
+    writing.current=true;saveBusy(true);fail('')
+    const rev=++generation.current
+    solver.current?.abort();predict.current?.abort()
+    try{
+      const result=await save(writeIntent(board,intent.method??'POST',intent.path,intent.data,intent.reason),user)
+      if(rev!==generation.current)return
+      const value=result.value as {replacement?:string}
+      const message=value?.replacement?intent.message+' · '+who(board,value.replacement):intent.message
+      writing.current=false;show(undefined)
+      await refresh(message)
+    }catch(e){
+      if(rev!==generation.current)return
+      if(!(e instanceof ApiError)||e.status>=500||e.status===409)block(true)
+      handle(e)
+    }finally{writing.current=false;saveBusy(false)}
+  }
+  return {board,user,access,now,evalResult,forecast,profile,setProfile,panel,open,selected,pick,bed,selectBed,
+    busy,loading:loading&&!offline,stale:stale||offline,error:offline?'Mất kết nối cập nhật. Đang kết nối lại…':error,notice,reload,send,forecastError,evaluating,forecasting,handle,
+    cancelForecast:()=>{predict.current?.abort();capacityError('Đã hủy dự báo.')},
+    cancelEvaluate:()=>{solver.current?.abort();fail('Đã hủy tính phương án.')}}
+}
+export type BoardUI=ReturnType<typeof useBoard> & {board:Board}

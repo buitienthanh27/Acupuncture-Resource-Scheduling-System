@@ -7,6 +7,23 @@ import type { DiagnosisFact,Execution,UsageHistory } from '../../../domain/clini
 const ms=(column:string)=>'floor(extract(epoch FROM '+column+')*1000)::float8'
 export class PgOrders implements OrderStore {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
+  async recent(tx:Tx,patientId:string){
+    return (await this.resolve(tx).query<Awaited<ReturnType<OrderStore['recent']>>[number]>(`
+      SELECT t.id,${ms('t.actual_treatment_end_at')} AS at,t.treatment_outcome AS outcome,
+        t.primary_employee_id AS "primary",
+        ARRAY(SELECT DISTINCT coalesce(st.method_snapshot->>'name',st.method_snapshot->>'code')
+          FROM treatment_session_steps st WHERE st.session_id=t.id AND st.status='COMPLETED') AS methods,
+        ARRAY(SELECT DISTINCT emp FROM treatment_session_steps st CROSS JOIN LATERAL (
+          SELECT st.assigned_employee_id AS emp WHERE st.effective_segments='[]'::jsonb
+          UNION SELECT st.monitor_employee_id WHERE st.effective_segments='[]'::jsonb
+          UNION SELECT (segment->>'employeeId')::uuid FROM jsonb_array_elements(st.effective_segments) segment
+            WHERE segment->>'kind' IN ('DIRECT','MONITOR') AND segment->>'end' IS NOT NULL
+          UNION SELECT (p->>'employeeId')::uuid FROM jsonb_array_elements(st.historical_participants) p
+        ) actual WHERE st.session_id=t.id AND st.status='COMPLETED' AND emp IS NOT NULL ORDER BY emp) AS staff
+        FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id
+        WHERE v.patient_id=$1 AND t.status IN ('COMPLETED','INTERRUPTED') AND t.actual_treatment_end_at IS NOT NULL
+        ORDER BY t.actual_treatment_end_at DESC,t.id LIMIT 5`,[patientId])).rows
+  }
   async history(tx:Tx,patientId:string):Promise<UsageHistory>{
     const rows=await this.resolve(tx).query<Execution & {boundary:number|null;unclear:boolean}>(`
       SELECT v.patient_id AS "patientId",s.procedure_id AS "procedureId",s.order_item_id AS "orderItemId",
@@ -52,7 +69,7 @@ export class PgOrders implements OrderStore {
     return {history,current:live.rows[0]??null,diagnoses:diagnoses.rows}
   }
 
-  async readOrder(tx:Tx,visitId:string){
+  async readOrder(tx:Tx,visitId:string,lock=true){
     const row=await this.resolve(tx).query<CurrentOrder>(`SELECT o.id,o.version,o.ordered_items AS items,
       o.package_snapshot AS pkg,o.sequence_mode AS sequence,o.concurrent_pairs AS pairs,o.clinical_review AS evidence,
       v.diagnosis_snapshot AS code,v.patient_diagnosis_id AS "diagnosisId",v.diagnosis_review AS review,
@@ -60,7 +77,7 @@ export class PgOrders implements OrderStore {
         JOIN treatment_session_steps s ON s.session_id=t.id WHERE t.visit_id=v.id AND
         (s.actual_started_at IS NOT NULL OR s.status IN ('IN_PROGRESS','PAUSED','COMPLETED','INTERRUPTED'))
         ORDER BY s.order_item_id) AS started
-      FROM treatment_orders o JOIN visits v ON v.id=o.visit_id WHERE o.visit_id=$1 FOR UPDATE OF o`,[visitId])
+      FROM treatment_orders o JOIN visits v ON v.id=o.visit_id WHERE o.visit_id=$1 ${lock ? 'FOR UPDATE OF o' : ''}`,[visitId])
     return row.rows[0]??null
   }
   async revise(tx:Tx,c:Amendment){

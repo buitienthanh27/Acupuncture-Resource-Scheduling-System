@@ -1,5 +1,7 @@
 # Nguồn lực, Đi làm/Nghỉ, CRUD thủ thuật và mã bệnh (OC-02)
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 18/12/2026 · Đã chốt 48/48 đầu việc cục bộ. Giữ quyền ghi danh mục và nguồn lực sau khi chuyển tầng. Xem [specs](specs/), [thiết kế](design.md), [ADR](adr-index.md) và [tiến độ](tasks.md).
 
 [Checkpoint 02/12/2026](../../../Docs/process/records.md#doc-checkpoint-20261202) ghi mốc chốt tài liệu. [Duyệt kiến trúc ngày 17/12](../../../Docs/process/records.md#arch-approval-oc01-20261217) và [quyết định B](../../../Docs/process/records.md#backend-layer-first-20261217) là căn cứ hiện hành. Quyền thực hiện theo từng gói.
@@ -10,7 +12,7 @@ Nguồn lực, Đi làm/Nghỉ, CRUD thủ thuật và mã bệnh (OC-02) cần 
 
 ## What Changes
 
-- [Review 17/12/2026](../../../Docs/process/records.md#arch-review-q103-q108-20261217). 105A. Owner, Admin và Leader được đổi tiêu chí phụ trong ca. Lưu người, thời điểm, giá trị trước và sau. Tách khỏi duyệt chính sách chuyên môn.
+- [Review 17/12/2026](../../../Docs/process/records.md#arch-review-q103-q108-20261217). 105A. Chỉ Owner và Admin được đổi tiêu chí phụ trong ca. Lưu người, thời điểm, giá trị trước và sau. Tách khỏi duyệt chính sách chuyên môn.
 
 - [97A–102A](../../../Docs/process/records.md#arch-review-q97-q102-20261217). Quản lý cấu hình có phiên bản, khai báo thủ thuật bằng các bước và yêu cầu nguồn lực. Người dùng có quyền điều chỉnh định mức, các ngưỡng cả hai chiều, số buổi mặc định và quy mô phòng khám tại quầy. Không giới hạn theo dữ liệu mẫu.
 
@@ -22,7 +24,7 @@ Nguồn lực, Đi làm/Nghỉ, CRUD thủ thuật và mã bệnh (OC-02) cần 
 
 - 63A. Migration 010 lưu định danh bộ dữ liệu trong dòng trạng thái duy nhất. Cung cấp cổng đọc đối chiếu cấu hình Windows trước khi cho ghi.
 
-- Phụ trách chuyên môn duyệt trần giám sát riêng, giữ định mức ban đầu có phiên bản và mặc định FIXED.
+- Owner/Admin ghi quyết định chuyên môn về trần giám sát riêng, giữ định mức ban đầu có phiên bản và mặc định FIXED.
 
 - CRUD/retire giường, máy, nhân viên, chứng chỉ, thủ thuật/version, gói và mã bệnh; không xóa history đã dùng.
 - Đi làm/Nghỉ/Tạm nghỉ + pending handoff; employment/duty/availability là điều kiện trước continuity.

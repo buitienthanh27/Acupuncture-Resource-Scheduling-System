@@ -4,15 +4,22 @@ import { reviseCalendar, type Calendar } from '../../../domain/resources/calenda
 import type { Dependencies, Identity, Preference } from '../../ports/resources.js'
 import { command, first, version } from './command.js'
 
-export type Draft<K extends Kind> = { code: string; data: Content[K]; id?: string; rowVersion?: number }
-export interface Transition {
-  code: string; id: string; rowVersion: number
-  action: 'publish' | 'retire'; replaces: string | null
+export type Draft<K extends Kind> = {
+  code: string; data: Content[K]; id?: string; rowVersion?: number
+  apply?: { replaces:string|null; approver:string; affected:string[] }
+}
+export type Transition = {code:string; id:string; rowVersion:number; replaces:string|null} &
+  ({action:'publish'; approver:string; affected:string[]} | {action:'retire'})
+
+function verifyApproval(approval:{approver:string;affected:string[]}, affected:string[]){
+  check(approval.approver.trim(), 'INVALID_APPROVER')
+  check(affected.length===approval.affected.length && affected.every((id,i)=>id===approval.affected[i]),'STALE_REVISION')
 }
 
 function edit<K extends Kind>(d: Dependencies, user: Identity, kind: K, input: Draft<K> | Transition) {
-  const publishing = 'action' in input && input.action === 'publish'
-  const event = 'action' in input ? input.action : 'draft'
+  const applying = !('action' in input) && input.apply
+  const publishing = !!applying || ('action' in input && input.action === 'publish')
+  const event = 'action' in input ? input.action : applying ? 'apply' : 'draft'
   const requiresApproval = publishing || (kind === 'policies' && event === 'retire')
   return command(d, user, requiresApproval ? 'clinical:approve' : 'clinical:draft',
     kind + '.' + event, input, async (repo, tx) => {
@@ -21,6 +28,12 @@ function edit<K extends Kind>(d: Dependencies, user: Identity, kind: K, input: D
       const item = input.id ? first(rows.filter(r => r.id === input.id)) : null
       if (item) version(item.rowVersion, input.rowVersion ?? 0)
       const active = rows.find(r => r.status === 'ACTIVE') ?? null
+      async function checkDependencies(row:Revision){
+        if(row.kind!=='packages' && row.kind!=='policies') return
+        const procedures=await repo.revisions('procedures')
+        const ids=row.kind==='packages'?row.data.procedureIds:row.data.concurrentPairs.flat()
+        check(ids.every(id=>procedures.some(r=>r.procedureId===id&&r.status==='ACTIVE')),'INACTIVE_PROCEDURE')
+      }
       if (!('action' in input)) {
         check(!item || item.status === 'DRAFT', 'IMMUTABLE_VERSION')
         check(kind === 'policies' || !rows.some(r => r.status === 'RETIRED' && r.approvedAt !== null), 'RETIRED')
@@ -30,16 +43,24 @@ function edit<K extends Kind>(d: Dependencies, user: Identity, kind: K, input: D
           procedureId: kind === 'procedures' ? rows[0]?.procedureId ?? d.uid() : null,
           version: item?.version ?? rows.reduce((n, r) => Math.max(n, r.version), 0) + 1 } as Revision
         validateContent(draft)
+        if (applying) {
+          check((active?.id ?? null)===applying.replaces, 'STALE_REVISION')
+          return async state => {
+            const affected = await d.clinical.affectedOrders(tx,kind,code)
+            verifyApproval(applying,affected)
+            const saved = await repo.saveRevision(draft,item?'edit':'create',user.actor)
+            await checkDependencies(saved)
+            const {current,previous}=publish(saved,active,applying.replaces,state.now)
+            if(previous) await repo.saveRevision(previous,'transition',user.actor)
+            const row=await repo.saveRevision(current,'transition',user.actor)
+            return {before:active,after:{row,affected,approvedBy:applying.approver}}
+          }
+        }
         return async () => ({ before: item, config: false,
           after: await repo.saveRevision(draft, item ? 'edit' : 'create', user.actor) })
       }
       check(item, 'NOT_FOUND')
-      if (publishing && (item.kind === 'packages' || item.kind === 'policies')) {
-        const procedures = await repo.revisions('procedures')
-        const ids = item.kind === 'packages' ? item.data.procedureIds : item.data.concurrentPairs.flat()
-        check(ids.every(id => procedures.some(r => r.procedureId === id && r.status === 'ACTIVE')),
-          'INACTIVE_PROCEDURE')
-      }
+      if (publishing) await checkDependencies(item)
       const affected = await d.clinical.affectedOrders(tx, kind, code)
       return async state => {
         if (input.action === 'retire') {
@@ -47,10 +68,11 @@ function edit<K extends Kind>(d: Dependencies, user: Identity, kind: K, input: D
           return { before: item, after: { row, affected }, config: item.status === 'ACTIVE' }
         }
         check(kind === 'policies' || !rows.some(r => r.status === 'RETIRED' && r.approvedAt !== null), 'RETIRED')
+        verifyApproval(input,affected)
         const { current, previous } = publish(item, active, input.replaces, state.now)
         if (previous) await repo.saveRevision(previous, 'transition', user.actor)
         const row = await repo.saveRevision(current, 'transition', user.actor)
-        return { before: active, after: { row, affected } }
+        return { before: active, after: { row, affected, approvedBy:input.approver } }
       }
     })
 }

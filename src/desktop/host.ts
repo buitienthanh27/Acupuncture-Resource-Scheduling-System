@@ -33,11 +33,9 @@ export async function startChild(unclean: boolean, entry = fileURLToPath(new URL
       stop() {
         return closing ??= (async () => {
           if (child.connected) child.send('stop')
-          const force = setTimeout(() => child.kill(), 6000)
-          try {
-            const [code] = await stopped
-            if (code !== 0) throw new Error('Unclean shutdown')
-          } finally { clearTimeout(force) }
+          // A confirmed exit must not kill an in-flight PostgreSQL transaction.
+          const [code] = await stopped
+          if (code !== 0) throw new Error('Unclean shutdown')
         })()
       },
     }

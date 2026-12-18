@@ -52,7 +52,7 @@ it('CAT-04/05/07/09 separates draft and approval, preserves logical identity and
   const dx = api['diagnosis-codes']
   await dx.execute(who(), { code: 'DX-T', data: { name: 'Test' } })
   const id = revisions[0]!.id
-  const approval = { action: 'publish' as const, id, code: 'DX-T', rowVersion: 1, replaces: null }
+  const approval = { action: 'publish' as const, approver:'Mẫu',affected:['00000000-0000-4000-8000-000000000001'], id, code: 'DX-T', rowVersion: 1, replaces: null }
   await expect(dx.execute(who(), approval)).rejects.toThrow('FORBIDDEN')
   permissions.add('clinical:approve')
   await dx.execute(who(), approval)

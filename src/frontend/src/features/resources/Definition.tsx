@@ -85,7 +85,7 @@ function move<T>(list:T[],index:number,delta:number) {
   return result
 }
 function Position({i,n,change}:{i:number;n:number;change(v:number):void}) {
-  return <div className={s.inline}>
+  return <div className={s.inline} data-edit>
     {n>1 && <><button type="button" disabled={!i} aria-label={'Đưa lên '+(i+1)} onClick={()=>change(-1)}>↑</button>
       <button type="button" disabled={i===n-1} aria-label={'Đưa xuống '+(i+1)} onClick={()=>change(1)}>↓</button></>}
     <button type="button" aria-label={'Bỏ bước '+(i+1)} onClick={()=>change(0)}><Icon name="close"/></button>

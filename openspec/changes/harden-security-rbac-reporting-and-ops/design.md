@@ -1,5 +1,7 @@
 # Thiết kế Auth, truthful reporting, Excel ngày và PITR (OC-06)
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.
 
 ## Context
@@ -44,7 +46,7 @@ SEC-05 TTL24h theo12A; limited session không vượt temp expiry. Câu19A chố
 
 ### Điều phối ngày 16/12/2026
 
-Phân biệt TEAM_LEAD xác nhận hiện diện, ngoại lệ và bàn giao với MEDICAL_LEAD duyệt trần và chuyển trạm. Audit theo cặp lượt bị vượt hoặc đoạn tài nguyên. BKPI-02 tính theo từng giường và ca cho chu kỳ đồng nhất, BKPI-06 giữ mốc ban đầu và nêu thời gian vắng riêng. Gộp theo execution và nhân viên qua các lần chuyển trạm, không tính người chỉ xác nhận hoặc dọn vào Excel.
+Phân biệt TEAM_LEAD xác nhận hiện diện, ngoại lệ và bàn giao với OWNER/ADMIN duyệt trần và chuyển trạm. Audit theo cặp lượt bị vượt hoặc đoạn tài nguyên. BKPI-02 tính theo từng giường và ca cho chu kỳ đồng nhất, BKPI-06 giữ mốc ban đầu và nêu thời gian vắng riêng. Gộp theo execution và nhân viên qua các lần chuyển trạm, không tính người chỉ xác nhận hoặc dọn vào Excel.
 
 Xem [quy tắc và tình huống nghiệp vụ](../../../Docs/requirements/business-rules.md).
 
@@ -64,7 +66,7 @@ Sau dừng bất thường, phát hiện và chuyển trạng thái chờ xác n
 
 ### Quyết định ngày 16/12/2026 · Lượt 67–74
 
-Quyền dispatch:mode bao gồm xác nhận sau sự cố. MEDICAL_LEAD duyệt kỹ năng, phiên bản và Scenario B theo quyền hiện có. Không suy ra quyền chuyên môn từ người điều phối hoặc người nhập lịch sử. Dùng audit nguyên tử ghi nguồn, phạm vi và phiên bản. Báo cáo dùng snapshot cũ qua cổng đọc. Backfill kiểm cặp ID trong Application và FK của 040. Khi nhập sai, lỗi nằm ở đúng nhóm bệnh nhân.
+Quyền dispatch:mode bao gồm xác nhận sau sự cố. OWNER/ADMIN duyệt kỹ năng, phiên bản và Scenario B theo quyền hiện có. Không suy ra quyền chuyên môn từ người điều phối hoặc người nhập lịch sử. Dùng audit nguyên tử ghi nguồn, phạm vi và phiên bản. Báo cáo dùng snapshot cũ qua cổng đọc. Backfill kiểm cặp ID trong Application và FK của 040. Khi nhập sai, lỗi nằm ở đúng nhóm bệnh nhân.
 
 ### Quyết định ngày 16/12/2026 · Lượt 75–82
 

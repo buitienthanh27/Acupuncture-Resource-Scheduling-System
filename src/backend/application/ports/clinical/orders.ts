@@ -34,7 +34,8 @@ export interface Amendment {
   evidence:object;code:ClinicalOption;diagnosisId:string;review:ClinicalReview|null
 }
 export interface OrderStore extends UsageHistoryPort {
-  readOrder(tx:Tx,visitId:string):Promise<CurrentOrder|null>
+  recent(tx:Tx,patientId:string):Promise<{id:string;at:number;methods:string[];staff:string[];primary:string;outcome:string}[]>
+  readOrder(tx:Tx,visitId:string,lock?:boolean):Promise<CurrentOrder|null>
   revise(tx:Tx,change:Amendment):Promise<void>
   diagnoses(tx:Tx,patientId:string):Promise<DiagnosisRecord[]>
   recordDiagnosis(tx:Tx,fact:DiagnosisFact,prior:string|null):Promise<void>

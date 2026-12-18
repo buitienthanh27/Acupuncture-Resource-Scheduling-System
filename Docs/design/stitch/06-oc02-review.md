@@ -1,5 +1,7 @@
 # OC-02 · Rà soát bản Stitch 19:15 ngày 17/12/2026
 
+**Cập nhật ngày 18/12/2026.** Áp dụng [ba vai trò tại quầy](../../process/records.md#desk-roles-20261218) cho mọi ảnh và prompt đã nhận. Tên vai trò cũ trong ảnh chỉ phản ánh thời điểm thiết kế. Điều phối viên tiếp nhận và điều phối trong một phiên. Owner/Admin có thêm quyền quản lý. Áp dụng hộp thoại xác nhận chung và đóng lớp trên cùng theo [UI-09/10](../../architecture/07-desktop-ui-review.md).
+
 [Nguồn của chủ dự án](https://stitch.google.com/projects/5813312897090601705) · `stitch_clinicflow_desktop_connection_states (2).zip` · SHA-256 `BBFD472728E65D1205724297F39BF25F2C2F9EEFB36E9F098198BE867A028A79`. Bản xuất gồm hệ thống thiết kế và 55 tệp HTML. Đã đọc cấu trúc, nội dung và kiểu trình bày. Không chạy script hoặc tải tài nguyên bên ngoài của bản mẫu. [Kết nối](02-connection-review.md) và [Giường và máy](03-resources-review.md) có 19 khung trước đó, gồm cả bản thay thế. 36 khung còn lại được đối chiếu dưới đây.
 
 ## Điểm nên giữ

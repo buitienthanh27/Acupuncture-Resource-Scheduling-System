@@ -1,5 +1,7 @@
 # Intake, course, diagnosis và guard21/7 ngày (OC-03)
 
+[Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
+
 18/12/2026 · Đã chốt 65/65 đầu việc cục bộ. Nhóm hồ sơ, khám và điều trị vẫn dùng chung giao dịch lâm sàng. Xem [specs](specs/), [thiết kế](design.md), [ADR](adr-index.md) và [tiến độ](tasks.md).
 
 [Checkpoint 02/12/2026](../../../Docs/process/records.md#doc-checkpoint-20261202) ghi mốc chốt tài liệu. [Duyệt kiến trúc ngày 17/12](../../../Docs/process/records.md#arch-approval-oc01-20261217) và [quyết định B](../../../Docs/process/records.md#backend-layer-first-20261217) là căn cứ hiện hành. Quyền thực hiện theo từng gói.
@@ -10,7 +12,7 @@ Intake, course, diagnosis và guard21/7 ngày (OC-03) cần nhất quán với [
 
 ## What Changes
 
-- [Review 17/12/2026](../../../Docs/process/records.md#arch-review-q103-q108-20261217). 103A–104A. Owner/Admin/Leader xác nhận vượt từng lượt. Chỉ EXAMINER hoặc MEDICAL_LEAD được kết thúc đợt, giữ số thực và chặn đóng khi còn công việc chưa xong. Cấp dữ liệu liệu trình qua cổng đọc cho 106A.
+- [Review 17/12/2026](../../../Docs/process/records.md#arch-review-q103-q108-20261217). 103A–104A. Owner/Admin/Leader xác nhận vượt từng lượt. Chỉ người trực quầy được kết thúc đợt, giữ số thực và chặn đóng khi còn công việc chưa xong. Cấp dữ liệu liệu trình qua cổng đọc cho 106A.
 
 - [97A–102A](../../../Docs/process/records.md#arch-review-q97-q102-20261217). Phân biệt tổng buổi được duyệt của từng liệu trình và giới hạn theo từng thủ thuật. Lấy gợi ý từ gói và cho chỉnh riêng. Báo trước mỗi lượt vượt tổng, cho tiếp tục có xác nhận và lý do, lưu cả số vượt. Kiểm điều kiện hiện hành trước phần chưa chạy.
 

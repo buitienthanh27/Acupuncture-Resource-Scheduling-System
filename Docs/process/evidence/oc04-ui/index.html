@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClinicFlow · Kiểm tra điều phối tại quầy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f7f2;color:#123b36;font:15px/1.55 "Segoe UI",sans-serif}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{padding:16px 26px;background:#083e3b;color:white}header strong{font-size:20px}
+main{display:grid;grid-template-columns:265px minmax(0,1fr);gap:22px;padding:22px;max-width:1800px;margin:auto}
+nav{display:grid;gap:3px;align-content:start}button,a{font:inherit;color:inherit}
+button{background:none;border:0;padding:9px 13px;text-align:left;border-radius:8px;cursor:pointer}
+button:hover{background:#ecf1ec}button[aria-current=true]{color:white;background:#06534d}
+button:focus-visible,a:focus-visible{outline:3px solid #bb6806;outline-offset:2px}
+h1{font-size:24px;margin:0}p{margin:3px 0 14px;color:#496460}
+article{min-width:0}img{display:block;max-width:100%;max-height:calc(100vh - 243px);object-fit:contain;border:1px solid #bad1c8;border-radius:10px;margin:auto}
+footer{margin-top:14px;flex-wrap:wrap}footer button{border:1px solid #bad1c8;background:white}
+@media(max-width:850px){main{display:block}nav{display:flex;overflow:auto;margin-bottom:16px}nav button{white-space:nowrap}header{flex-wrap:wrap}img{max-height:none}}
+</style>
+<header><strong>ClinicFlow &nbsp; / &nbsp; Điều phối tại quầy</strong><span>18.12.2026 &nbsp; · &nbsp; Chrome &nbsp; · &nbsp; Dữ liệu thử</span></header>
+<main><nav aria-label="Chọn ảnh"></nav><article>
+<h1></h1><p aria-live="polite"></p><a id="zoom" title="Mở ảnh gốc"><img alt=""></a>
+<footer><button id="prev">← Trước</button><span></span><a href="../../../design/stitch/10-oc04-review.md">Đối chiếu 34 khung</a><button id="next">Sau →</button></footer>
+</article></main>
+<script>
+const shots=[
+  [
+    "44-board",
+    "44A · Trung tâm điều phối",
+    "1440 × 900",
+    "Chọn một lượt để thấy giường và người thực hiện. Lịch về sau được ghi riêng."
+  ],
+  [
+    "44-compact",
+    "44A · Bản quầy gọn",
+    "1024 × 768",
+    "Giữ hàng chờ và sơ đồ cạnh nhau. Các giường giữ vị trí theo khu."
+  ],
+  [
+    "44-review",
+    "44B · Chi tiết một lượt",
+    "1440 × 900",
+    "Xem các bước, người giám sát và khoảng vệ sinh trước khi duyệt."
+  ],
+  [
+    "44-group",
+    "44C · Duyệt hai giường",
+    "1440 × 900",
+    "Đối chiếu mã bệnh nhân, giường và từng bước của cả nhóm."
+  ],
+  [
+    "44-assigned",
+    "44C · Sau khi duyệt",
+    "1440 × 900",
+    "Hai giường chuyển sang Đã giữ. Cả hai lượt chưa bắt đầu điều trị."
+  ],
+  [
+    "45-manual",
+    "45A · Xếp tay",
+    "1024 × 768",
+    "Chỉ có thể xác nhận sau khi kiểm tra lịch và nhập lý do."
+  ],
+  [
+    "45-exception",
+    "45C · Ngoại lệ thứ tự",
+    "1024 × 768",
+    "Trưởng nhóm ghi lý do riêng cho từng cặp lượt."
+  ],
+  [
+    "46-wait",
+    "46A · Đặt chờ",
+    "1024 × 768",
+    "Giữ giờ vào hàng và số lần bị vượt. Mốc xét lại phải nằm trong ca."
+  ],
+  [
+    "47-mode",
+    "47B · Đổi chế độ",
+    "1024 × 768",
+    "Mở hộp thoại để kiểm tra. Chưa thay đổi chế độ trong ảnh này."
+  ],
+  [
+    "48-profile",
+    "48C · Cơ cấu khách mới",
+    "1024 × 768",
+    "Tỷ lệ gói cộng đủ 100%. Chi phí thời gian lấy từ chính sách."
+  ],
+  [
+    "48-forecast",
+    "48B · Dự báo có điều kiện",
+    "1024 × 768",
+    "Phân biệt chưa có kết quả với không còn khả năng nhận thêm."
+  ],
+  [
+    "49-results",
+    "49B · Lịch của A",
+    "1024 × 768",
+    "Một nhân viên, hai giường và hai lượt giả lập. Phần gạch chéo là thời gian dọn."
+  ],
+  [
+    "49-wide",
+    "49B · Lịch của B",
+    "1440 × 900",
+    "Thêm một nhân viên. Giữ nguyên hàng chờ, số giường và kỳ tính."
+  ],
+  [
+    "49-compare",
+    "49C · So sánh A và B",
+    "1024 × 768",
+    "Kết quả chỉ áp dụng cho bộ giả định này. Mô phỏng không ghi lịch thật."
+  ]
+]
+let index=0
+const find=q=>document.querySelector(q)
+const list=shots.map((x,i)=>{
+  const btn=document.createElement('button')
+  btn.textContent=x[1]
+  btn.onclick=()=>openShot(i)
+  find('nav').append(btn)
+  return btn
+})
+function openShot(i){
+  index=(i+shots.length)%shots.length
+  const [id,title,size,body]=shots[index]
+  list.forEach((b,j)=>b.setAttribute('aria-current',String(index===j)))
+  find('img').src=find('#zoom').href=id+'.png'
+  find('img').alt=find('h1').textContent=title
+  find('p').textContent=body
+  find('footer span').textContent=(index+1)+' / '+shots.length+' · '+size+' · Nhấp ảnh để xem cỡ gốc'
+  history.replaceState(null,'','#'+id)
+}
+find('#prev').onclick=()=>openShot(index-1)
+find('#next').onclick=()=>openShot(index+1)
+document.onkeydown=e=>{if(e.key==='ArrowLeft')openShot(index-1)
+  if(e.key==='ArrowRight')openShot(index+1)}
+openShot(Math.max(0,shots.findIndex(x=>x[0]===location.hash.slice(1))))
+</script></html>
