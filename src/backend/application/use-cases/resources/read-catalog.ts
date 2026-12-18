@@ -15,11 +15,18 @@ DiagnosisCatalogPort<Tx>, DispatchConfigurationPort<Tx>, IntakeWindowPort<Tx> {
 
   async datasetId(tx: Tx) { return (await this.repo(tx).operations(false)).datasetId }
 
+  async backupSettings(tx:Tx,lock:boolean) {
+    const state=await this.repo(tx).operations(lock)
+    verifyBinding(state.datasetId,this.d.datasetId)
+    return state
+  }
+  setBackupLimit(tx:Tx,gb:number,version:number){return this.repo(tx).backupLimit(gb,version)}
+
   async current(tx: Tx, lock: boolean) {
     const state = await this.repo(tx).operations(lock)
     verifyBinding(state.datasetId, this.d.datasetId)
     const { calendarVersion, configVersion, epoch, recovery, autoResumeRequired, now, snapshot } = state
-    return { calendarVersion, configVersion, epoch, recovery, autoResumeRequired, now, snapshot,
+    return { revision:state.revision, calendarVersion, configVersion, epoch, recovery, autoResumeRequired, now, snapshot,
       accepting: accepting(snapshot, state.gate, now, recovery),
       windowKey: snapshot && snapshot.start <= now && now < snapshot.end ? snapshot.key : null }
   }
@@ -77,6 +84,25 @@ DiagnosisCatalogPort<Tx>, DispatchConfigurationPort<Tx>, IntakeWindowPort<Tx> {
     verifyBinding(await this.datasetId(tx), this.d.datasetId)
     check(state !== 'RESERVED' || (bed.admin === 'ACTIVE' && bed.state === 'READY'), 'RESOURCE_CONFLICT')
     return repo.saveBed({ ...bed, state }, false)
+  }
+
+  async markFault(tx:Tx,kind:'beds'|'machines',id:string,expected:number){
+    const repo=this.repo(tx)
+    verifyBinding(await this.datasetId(tx),this.d.datasetId)
+    const row=first(await repo.list(kind,[id],true))
+    version(row.version,expected)
+    check(row.admin==='ACTIVE','RESOURCE_CONFLICT')
+    if('mobility' in row)await repo.saveMachine({...row,admin:'MAINTENANCE'},false)
+    else await repo.saveBed({...row,admin:'MAINTENANCE'},false)
+  }
+
+  async relocate(tx:Tx,id:string,expected:number,bed:string){
+    const repo=this.repo(tx)
+    verifyBinding(await this.datasetId(tx),this.d.datasetId)
+    const m=first(await repo.list('machines',[id],true))
+    version(m.version,expected)
+    check(m.mobility==='PORTABLE_POOL'&&m.admin==='ACTIVE','RESOURCE_CONFLICT')
+    await repo.saveMachine({...m,location:bed},false)
   }
 
   async readDuty(tx: Tx, id: string) {

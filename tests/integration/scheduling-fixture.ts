@@ -30,7 +30,7 @@ beforeAll(async () => {
   packageId = (await runtime.query("SELECT id FROM service_packages WHERE code='PKG_E'")).rows[0].id
 })
 
-async function prepare() {
+async function prepare(pkg = packageId) {
   const p = id()
   await runtime.query('INSERT INTO patients(id,internal_code,display_name) VALUES ($1,$2,$3)',[p,p.slice(0,16),'Test'])
   const config = (await runtime.query('SELECT config_version FROM clinic_operational_state')).rows[0].config_version
@@ -43,7 +43,7 @@ async function prepare() {
   const options = await medic(api.get('/api/v1'+path+'order-options').query({patientId:p})).expect(200)
   await medic(post(path+'confirm-order')).set('Idempotency-Key',id()).send({ ...envelope, data: {
     patientId:p,courseId,courseVersion:1,version:1,historyRevision:options.body.value.historyRevision,
-    employeeId:employee,diagnosisId:options.body.value.diagnoses[0].id,packageId,total:10,
+    employeeId:employee,diagnosisId:options.body.value.diagnoses[0].id,packageId:pkg,total:10,
     clinicalReason:'Test',source:'EXT-TEST',externalVerified:true,allowReorder:false,review:null,
   } }).expect(200)
   return visitId as string

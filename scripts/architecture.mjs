@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url'
 const owners = new Map()
 for (const [owner, groups] of Object.entries({
   'clinical-operations': [
-    'domain/clinical/', 'application/ports/clinical/', 'application/use-cases/patients/',
+    'application/contracts/reporting.ts', 'domain/clinical/', 'application/ports/clinical/', 'application/use-cases/patients/',
     'domain/scheduling/', 'application/use-cases/scheduling/', 'infrastructure/workers/scheduling/',
-    'presentation/routers/dispatch.ts', 'presentation/schemas/simulation.ts',
+    'presentation/routers/execution.ts', 'presentation/routers/dispatch.ts', 'presentation/schemas/simulation.ts',
     'application/use-cases/examinations/', 'application/use-cases/treatments/',
     'infrastructure/repositories/clinical/', 'infrastructure/excel/history-workbook.ts',
     'presentation/routers/patients.ts', 'presentation/routers/history-import.ts',
@@ -21,8 +21,10 @@ for (const [owner, groups] of Object.entries({
     'presentation/schemas/catalog.ts',
   ],
   'identity-audit-reporting': [
-    'domain/identity/', 'application/ports/identity.ts', 'application/use-cases/identity/',
-    'infrastructure/repositories/identity/', 'infrastructure/security/argon.ts', 'presentation/routers/identity.ts', 'presentation/routers/board-events.ts',
+    'domain/reporting/', 'application/ports/reporting.ts', 'application/use-cases/reporting/',
+    'infrastructure/excel/daily-workbook.ts', 'presentation/routers/reports.ts',
+    'domain/identity/', 'application/ports/identity.ts', 'application/ports/recovery.ts', 'application/use-cases/identity/',
+    'infrastructure/repositories/identity/', 'infrastructure/security/argon.ts', 'presentation/routers/identity.ts', 'presentation/routers/operations.ts', 'presentation/routers/board-events.ts',
   ],
   shared: [
     'domain/shared/', 'application/ports/repository-scope.ts', 'application/use-cases/system/',

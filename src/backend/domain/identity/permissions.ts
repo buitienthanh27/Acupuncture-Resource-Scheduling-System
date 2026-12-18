@@ -71,7 +71,7 @@ export function allowed(current: readonly Role[], permission: Permission) {
 
 export interface Principal {
   id: string; roles: Role[]; active: boolean; limited: boolean; temporaryUntil: number | null
-  revoked: boolean; expires: number; lastActivity: number; now: number; sessionId: string
+  displayName?:string; revoked: boolean; expires: number; lastActivity: number; now: number; sessionId: string
 }
 export const idleMs = 30 * 60000
 export const absoluteMs = 10 * 3600000

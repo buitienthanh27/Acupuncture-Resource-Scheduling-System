@@ -1,0 +1,23 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow · Kiểm tra màn hình 65–68</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f7f2;color:#123c38;font:15px/1.5 "Segoe UI",sans-serif}header{background:#093e39;color:white;padding:18px 3vw;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}h1{font-size:21px;margin:0}nav{display:flex;flex-direction:column;gap:3px}button{cursor:pointer;background:transparent;border:0;font:inherit;color:inherit;min-height:44px;text-align:left;padding:8px 12px;border-radius:7px}button:hover{background:#6b968950}button[aria-pressed=true]{background:#c8f0de;color:#123e34;font-weight:600}main{display:grid;grid-template-columns:235px 1fr;gap:24px;padding:24px 3vw}img{max-width:100%;max-height:calc(100vh - 164px);border:1px solid #d8e5de;border-radius:8px}figure{margin:0}figcaption{margin-bottom:12px;color:#44665f}a{color:inherit}@media(max-width:850px){main{display:block}nav{flex-direction:row;overflow-x:auto;white-space:nowrap;margin-bottom:12px}}
+</style>
+<header><div><h1>ClinicFlow · 65–68</h1>Ảnh kiểm thử Chrome · 18/12/2026 · Dữ liệu giả</div><div><button data-size="1440">1440 × 900</button><button data-size="1024">1024 × 768</button></div></header>
+<main><nav aria-label="Chọn ảnh"><button data-id="65A">65A · Tổng quan KPI</button><button data-id="65B">65B · Cách tính sử dụng giường</button><button data-id="65D">65D · Cơ cấu và mô phỏng</button><button data-id="65E">65E · Xuất KPI tổng hợp</button><button data-id="66A">66A · Nhật ký thao tác</button><button data-id="66B">66B · Chi tiết sự kiện</button><button data-id="66C">66C · Giới hạn quyền nhật ký</button><button data-id="67A">67A · Phiếu dự phòng A4</button><button data-id="68A">68A · Chọn đúng hồ sơ</button><button data-id="68B">68B · Nhập theo chứng từ</button><button data-id="68C">68C · Kiểm tra căn cứ</button><button data-id="68D">68D · Xác nhận nhập bù</button><button data-id="68E">68E · Kết quả ghi</button></nav>
+<figure><figcaption>Chọn ảnh để xem kích thước gốc. Các ảnh ghi lại thanh điều hướng hiện hành.</figcaption><a><img></a></figure></main>
+<script>
+let id='65A',size='1440'
+function display(){
+ const src=id+'-'+size+'.png'
+ document.querySelector('img').src=src
+ document.querySelector('a').href=src
+ document.querySelectorAll('button').forEach(b=>{
+ const same=b.dataset.id===id||b.dataset.size===size
+ b.setAttribute('aria-pressed',same)
+ if(b.dataset.id===id)document.querySelector('img').alt=b.innerText
+ })
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{id=b.dataset.id||id;size=b.dataset.size||size;display()})
+display()
+</script></html>

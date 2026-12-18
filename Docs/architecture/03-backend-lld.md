@@ -331,16 +331,21 @@ Prefix /api/v1 trừ /health/live, /health/ready và /openapi/v1.json. Chỉ Ope
 | POST /catalog/:kind/apply | clinical:approve, definition, draft, approver, affected, replaces và lý do. Cùng giao dịch tạo hoặc cập nhật nháp và công bố |
 | GET /patients/:id/diagnoses; GET /patients/:id/method-eligibility | patients:read; diagnosis history DTO và per-method count/blockedUntil/reason |
 | POST /patients/:id/diagnoses; POST /patient-diagnoses/:id/supersede | diagnosis:confirm; source/reason/clinical confirmation/history |
-| GET /reports/kpis | reports:read, thuộc phần báo cáo |
+| GET /reports/kpis | reports:read. Chọn date theo ngày Việt Nam hoặc from và to có múi giờ, gồm đầu và loại cuối. Dùng chung một ảnh chụp chỉ đọc, trả revision, generatedAt và các nguồn còn thiếu. Tách thực tế, nhập bù và mô phỏng |
+| GET /reports/kpis.xlsx | reports:read. Cùng bộ lọc với KPI. Chỉ xuất tổng hợp, đánh số thay thế cho nhóm gói và thủ thuật trong từng tệp. Kiểm lại phiên, epoch, quyền và revision trước khi cấp tệp. Ghi KPI_EXPORT_ISSUED cùng dấu SHA-256. Không xác nhận thay Excel ngày |
 | POST /simulations/run, /simulations/compare | simulations:run. Chỉ kịch bản SYNTHETIC theo [schema](../../src/backend/presentation/schemas/simulation.ts). Tính lại cả cặp, giữ cùng tập khách và kỳ. Chỉ thêm một nguồn lực hoặc chỉ đổi ưu tiên phụ với phiên bản cấu hình kế tiếp theo SIM-05-S5. |
-| GET /reports/daily-executions.xlsx?date=YYYY-MM-DD | reports:daily-execution:export, mục 8 |
-| GET /reports/course-overruns | reports:read. Lọc patientId, courseId, status và phân trang theo khóa ổn định. Một dòng mỗi courseId |
+| GET /reports/daily-executions?date=YYYY-MM-DD | Xem trước theo reports:daily-execution:export. Chung cách tính với Excel, lọc employeeId và procedureId, page từ 1, 50 dòng mỗi trang. Thống kê trên toàn bộ phạm vi lọc. Khi vượt trần, limited=true và chỉ giữ lựa chọn lọc cùng số đang làm. Không phát tệp hay ghi xác nhận lưu |
+| GET /reports/daily-executions.xlsx?date=YYYY-MM-DD | reports:daily-execution:export, mục 8. Lọc tùy chọn theo employeeId và procedureId. Bản lọc không gỡ nhắc |
+| GET /reports/course-overruns | reports:read. Lọc patientId, courseId, patient (tên hoặc mã), courseNo và status. Phân trang theo khóa ổn định after và limit. Một dòng mỗi courseId |
 | GET /reports/daily-executions/pending | reports:daily-execution:export. Trả ngày, mốc sửa và thời điểm, không trả hồ sơ |
 | POST /reports/daily-executions/:exportId/saved | Xác nhận nội bộ từ Electron Main, cùng quyền xuất, phiên, epoch và bằng chứng của bản đã lưu. Không nhận lời khai từ renderer |
-| POST /ops/retroactive-sessions; GET /ops/print-sheet | Clinical backfill/print, reason |
-| GET /audit-logs | audit:read, pagination và PII allowlist |
+| GET /ops/print-sheet | Trả mẫu A4 trống, không chấp nhận định danh bệnh nhân |
+| GET /ops/retroactive-sessions/options?patientId=… | Tra các liệu trình đã duyệt đang hoạt động hoặc đã hoàn thành của đúng bệnh nhân và dữ liệu gốc để nhập phiếu |
+| POST /ops/retroactive-sessions | Xem trước, xác minh, rồi xác nhận có lý do. Dùng bộ ghi lịch sử với căn cứ gốc, kiểm phiên bản, chống trùng cả khoảng giờ với phiếu đã nhập, ghi RETROACTIVE và nhật ký. Cập nhật ngày cần xuất lại khi đã xuất trước đó. Không chiếm nguồn lực |
+| GET /audit-logs | audit:read. from và to có múi giờ, tùy chọn actorId, action, entityType, after và limit 1–100. Sắp xếp giảm dần theo thời điểm rồi UUID. Trả trường được phép, không trả lý do tự do, nội dung căn cứ, địa chỉ máy và bản ghi JSON gốc |
 | GET /ops/recovery; POST /ops/recovery/reconcile, /release | ops:recovery:review; restricted recovery mode, expectedEpoch/version/reason/evidence, không sửa giả actual/history |
 | GET /ops/status | ops:status:read, OperationalStatusReader DTO; trạng thái giám sát độc lập, thiếu dữ liệu phải hiển thị unknown/stale |
+| POST /ops/acknowledge | ops:backup-configure, kiểm epoch, mã kênh và thời điểm bắt đầu sự cố, audit, chỉ dừng nhắc |
 | PATCH /ops/backup-space-threshold | ops:backup-configure, minimumFreeGB và expectedBackupConfigVersion. Kiểm quyền và ghi qua cổng catalog trong giao dịch có audit |
 
 Check-in ngoài dated window trả409 OPERATING_WINDOW_NOT_OPEN; PAUSED trả409 INTAKE_PAUSED; tại/sau hạn hiệu lực trả409 INTAKE_CUTOFF_REACHED kèm windowKey/cutoff/shiftEnd/serverTime. Gia hạn thiếu reason/until hoặc vượt shiftEnd trả422; không có quyền trả403. Gate đọc window snapshot/current date và start<=serverTime<effectiveCutoff, không cho chọn ca tương lai để né cutoff ca hiện tại.
@@ -368,7 +373,7 @@ Câu 7A đã chốt absolute10h/idle30m do server kiểm. Deadline là min(creat
 
 Thiết kế activity để review/kiểm chứng: các lệnh người dùng hợp lệ và POST /auth/activity từ thao tác thật có thể cập nhật last_seen_at bằng server time khi phiên còn hiệu lực; client không gửi thời gian đáng tin để quyết định hạn. UI coalesce/throttle activity; mọi lệnh vẫn kiểm idle/absolute trước khi gia hạn, không hồi sinh phiên đã hết. Hết phiên chỉ yêu cầu xác thực lại và đóng stream ngoài quyền, không kết thúc treatment_session/xóa dữ liệu/nhả tài nguyên.
 
-Câu 11A: Owner/Admin cấp/reset mật khẩu tạm cho tài khoản không có vai trò OWNER qua IAM Use Cases; bảng users giữ hash/must_change_password/temporary_password_expires_at, câu12A chốt TTL24 giờ từ issue/reset bằng server time; tại expiry từ chối cả login và change-password bằng phiên hạn chế, deadline phiên là min(absolute,idle,temp expiry). Reset/đổi password cập nhật user, thu hồi các phiên target và audit trong cùng IAM transaction, không gọi repository clinical. Phiên bắt đổi chỉ được auth/me tối thiểu, activity/heartbeat, change-password chính chủ và logout; mọi patient/board/report/SSE nghiệp vụ bị chặn PASSWORD_CHANGE_REQUIRED. Đổi xong thu hồi phiên cũ, xóa cờ/temp expiry và yêu cầu login bằng mật khẩu mới. Thiết kế chi tiết cần kiểm PG/HTTP/UI, chưa là code đang chạy.
+Câu 11A: Owner/Admin cấp/reset mật khẩu tạm cho tài khoản không có vai trò OWNER qua IAM Use Cases; bảng users giữ hash/must_change_password/temporary_password_expires_at, câu12A chốt TTL24 giờ từ issue/reset bằng server time; tại expiry từ chối cả login và change-password bằng phiên hạn chế, deadline phiên là min(absolute,idle,temp expiry). Reset/đổi password cập nhật user, thu hồi các phiên target và audit trong cùng IAM transaction, không gọi repository clinical. Phiên bắt đổi chỉ được auth/me tối thiểu, activity/heartbeat, change-password chính chủ và logout; mọi patient/board/report/SSE nghiệp vụ bị chặn PASSWORD_CHANGE_REQUIRED. Đổi xong thu hồi phiên cũ, xóa cờ/temp expiry và yêu cầu login bằng mật khẩu mới. Đổi mật khẩu chính chủ và thay mã khôi phục lấy khóa ghi trên tài khoản trước khi khóa phiên. Activity lấy khóa đọc trên tài khoản trước khi khóa phiên. Sau khi đổi mật khẩu thành công, request từ phiên cũ đang chờ kiểm lại và trả 401. [Kiểm đồng thời SEC-05](../process/evidence/oc06-acceptance-2026-12-18.md#hồi-quy-ứng-dụng).
 
 Secret chỉ trả một lần cho Owner/Admin tại issue/reset qua response no-store, không vào log/audit/request hash/idempotency cache hoặc browser persistence. Mất response credential không auto-retry như lệnh lâm sàng: Owner/Admin cấp lại credential mới hoặc người dùng xác thực lại bằng mật khẩu mới để đối chiếu trạng thái. Disable/current roles/revoked_at vẫn kiểm mỗi request; reset không thay đổi nhân viên/clinical roles hoặc trạng thái điều trị.
 
@@ -383,6 +388,8 @@ ConnectionRegistry giữ session/user/employee/channel/auth revision. Trước m
 Subscribe trước -> ready/currentEpoch+revision -> buffer invalidations -> fetch snapshot epoch E/revision R -> áp snapshot, bỏ events<=R chỉ trong cùng epoch, refetch khi revision mới. Epoch đổi sau restore làm clear query cache/pending intent và yêu cầu reauth/refetch; không so revision giữa hai epoch hoặc replay command cũ vào epoch mới. Server heartbeat mỗi 5s đọc revision durable từ DB sau auth; phục hồi commit chưa emit. Restart/reconnect luôn snapshot mới, không giả replay EventEmitter; Last-Event-ID là hint, không có replay thì resync_required. Coalesce refetch, không áp snapshot cũ hơn state. Mất 2 heartbeat -> stale, chặn lệnh cần snapshot mới. bounded queue/slow consumer disconnect. Không cần Redis/broker để phục hồi bằng durable revision.
 
 ## 8. Excel ngày, mã bệnh và giới hạn thủ thuật
+
+[Bằng chứng OC-06 ngày 18/12](../process/evidence/oc06-reporting-2026-12-18.md) · Bộ xuất dùng CLINICFLOW_EXPORT_MAX_ROWS, mặc định 50.000 dòng. Dữ liệu vượt ngưỡng trả EXPORT_LIMIT_EXCEEDED. Lần cấp bản có X-Export-Id và dấu SHA-256 trong audit. Electron Main dùng phiên riêng ghim chứng thư, kiểm lại tài khoản tại quầy và đọc lại tệp đã ghi trước khi xác nhận nội bộ. Máy chủ kiểm chứng bằng mã xác thực gắn với lần chạy ứng dụng, mã bản xuất và dấu tệp. Không trao khóa, đường dẫn hay quyền xác nhận cho React. Đã kiểm bằng demo tự động. Chờ giao diện chọn nơi lưu.
 
 ### Chuyển lịch sử Excel tùy chọn (54B và 55A–59A)
 
@@ -440,7 +447,7 @@ Business commands kiểm expectedRecoveryEpoch dưới singleton lock, sai ->409
 
 ## 9. Composition root và kiểm chứng
 
-Công cụ vận hành Windows ghi nhật ký ngoài CSDL nghiệp vụ và độc lập với giao diện. Cảnh báo tại máy là chính, email chỉ khi đã bật và có mạng. OperationalStatusReader chỉ trả metadata qua API có quyền. Tách thời gian bản tại máy, số thế hệ đã kiểm, trạng thái S3, WAL đã bảo vệ, mốc thử lại và lỗi dung lượng. Không đưa dữ liệu bệnh nhân, khóa, thông tin xác thực hoặc đường dẫn nhạy cảm lên giao diện, SSE hoặc email. Tắt máy không thể báo tức thời.
+Công cụ vận hành Windows ghi nhật ký ngoài CSDL nghiệp vụ và độc lập với giao diện. Cảnh báo tại máy là chính, email chỉ khi đã bật và có mạng. OperationalStatusReader chỉ trả metadata qua API có quyền. Tách thời gian bản tại máy, số thế hệ đã kiểm, trạng thái Cloudinary, WAL đã bảo vệ, mốc thử lại và lỗi dung lượng. Không đưa dữ liệu bệnh nhân, khóa, thông tin xác thực hoặc đường dẫn nhạy cảm lên giao diện, SSE hoặc email. Tắt máy không thể báo tức thời.
 
 Theo OPS-03/06, khi ứng dụng dự kiến hoạt động, kiểm tra mỗi 30 giây, báo Admin vận hành sau 3 phút lỗi liên tục. Nếu sự cố còn tiếp diễn và chưa ai nhận, nhắc sau 15 phút và báo người dự phòng sau 30 phút, tính từ cảnh báo đầu tiên trong thiết kế. Vẫn ghi nhận trong bảo trì, chỉ tạm ngưng thông báo gián đoạn dự kiến trong thời hạn đã thông báo. Hết hạn mà lỗi còn đủ ngưỡng thì báo ngay. Lỗi sao lưu hoặc mất dữ liệu vẫn được báo riêng. Nhân sự trực trong giờ vận hành. Xem [tiêu chí kiểm chứng](../requirements/verification-contracts.md#52-cảnh-báo-và-diễn-tập-phục-hồi).
 
@@ -449,3 +456,7 @@ container.ts tạo Pool/UoW, module-scoped ports, dispatcher/validator/worker, s
 ## Cập nhật quầy ngày 18/12/2026
 
 Cả ba dùng GET /api/v1/intake?q=… để tìm theo mã, tên hoặc điện thoại. GET /api/v1/patients/:id/recent kiểm patients:read, trạng thái đối chiếu và trả tối đa năm buổi gần nhất theo giờ kết thúc kèm thủ thuật và nhân viên. POST /api/v1/catalog/:kind/apply cho Owner/Admin kiểm phiên bản, danh sách chỉ định bị ảnh hưởng, người duyệt chuyên môn và lý do. Ghi bản mới, thay thế bản trước, nhật ký và chống lặp trong cùng giao dịch. Tách tài khoản thao tác và người duyệt. Sửa qua phiên bản và ngừng dùng giữ tham chiếu cũ.
+
+### OPS-05 · Phiên đối chiếu
+
+Dấu phục hồi ngoài PostgreSQL kích hoạt BeginRecovery trước khi phục vụ truy cập. Kiểm dataset, thời gian và epoch. Không tạo lượt phục hồi mới do khởi động lại. Vô hiệu mã khôi phục cũ, khóa tài khoản trước phiên, thu hồi phiên và tạm dừng vận hành trong cùng giao dịch. Chủ xác minh quyền theo từng người. Các vai trò đã được Chủ đối chiếu có thể hỗ trợ nghiệp vụ với ops:recovery:review. Chỉ Chủ xem và xác nhận nhóm tài khoản. Mỗi lần ghi kiểm phiên bản và căn cứ rồi lưu nhật ký. Từ chối hoàn tất khi còn mục chưa khớp. Sau hoàn tất giữ PAUSED và chờ xác nhận Auto. [Bằng chứng và phần còn mở](../process/evidence/oc06-v2-2026-12-18.md).

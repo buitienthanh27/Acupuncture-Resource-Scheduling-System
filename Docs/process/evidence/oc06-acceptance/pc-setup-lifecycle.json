@@ -1,0 +1,94 @@
+{
+  "action": "Lifecycle",
+  "began": "2026-12-18T14:34:56.5258504+00:00",
+  "machineBuild": 26300,
+  "installerSha256": "b2d7d63eb67aa465429754edd22c6a22983739f0b0dcd04ad83fa82ff376e6aa",
+  "manifestSha256": "e21f3c44a39344e93e7a833db2372cbe3a88bb6ec2c282ff8119fa9a9ae39628",
+  "result": "Passed",
+  "cleanWindows": false,
+  "verifiedArchivesBeforeCycle": 2,
+  "restartedFixtureService": true,
+  "scheduledCatchupIdempotent": true,
+  "installerExit": 0,
+  "executedInstallerSha256": "b2d7d63eb67aa465429754edd22c6a22983739f0b0dcd04ad83fa82ff376e6aa",
+  "uninstalledWithoutDataLoss": true,
+  "reattachedRegistrationAndArchives": true,
+  "service": {
+    "status": "Running",
+    "startMode": "Auto",
+    "localService": true
+  },
+  "tasks": [
+    {
+      "task": "ClinicFlow-Daily",
+      "localService": true,
+      "logonType": "ServiceAccount",
+      "triggers": [
+        "MSFT_TaskDailyTrigger",
+        "MSFT_TaskBootTrigger"
+      ],
+      "times": [
+        "2026-12-18T00:00:00+07:00",
+        null
+      ],
+      "state": "Ready",
+      "lastRun": "2026-12-18T14:36:24.0000000Z",
+      "lastResult": 0
+    },
+    {
+      "task": "ClinicFlow-Watch",
+      "localService": true,
+      "logonType": "ServiceAccount",
+      "triggers": [
+        "MSFT_TaskBootTrigger"
+      ],
+      "times": [
+        null
+      ],
+      "state": "Running",
+      "lastRun": "2026-12-18T14:36:24.0000000Z",
+      "lastResult": 267009
+    },
+    {
+      "task": "ClinicFlow-Replicate",
+      "localService": true,
+      "logonType": "ServiceAccount",
+      "triggers": [
+        "MSFT_TaskTimeTrigger"
+      ],
+      "times": [
+        "2026-12-18T21:37:23+07:00"
+      ],
+      "state": "Ready",
+      "lastRun": "1999-11-29T17:00:00.0000000Z",
+      "lastResult": 267011
+    }
+  ],
+  "listenerAddresses": [
+    "127.0.0.1"
+  ],
+  "startupRegistered": true,
+  "usedByAnotherPg": [],
+  "boot": "2026-12-12T12:06:11.9647150Z",
+  "defaultRoutes": 1,
+  "monitor": {
+    "asOf": 1797604587410,
+    "postgres": "UP",
+    "disk": {
+      "missing": false,
+      "requiredBytes": 35314924,
+      "freeBytes": 154107052032
+    }
+  },
+  "archives": {
+    "count": 2,
+    "failed": false,
+    "last": 1797604588960
+  },
+  "backupStart": {
+    "status": "BOUND",
+    "at": 1797604587404
+  },
+  "fixturePgDataPresent": true,
+  "finished": "2026-12-18T14:36:34.9279796+00:00"
+}

@@ -1,0 +1,86 @@
+CLINICFLOW DESKTOP · OC-06 · THIẾT KẾ TRỌN BỘ NHÓM 65–75
+
+Mở rộng dự án Stitch ClinicFlow hiện tại. Giữ nguyên mọi khung 01–64. Tạo toàn bộ khung dưới đây trong cùng dự án. Mỗi mã là một khung độc lập, kể cả trạng thái lỗi, ngăn chi tiết và hộp xác nhận. Đặt tên “65A · KPI vận hành · 1440×900”. Dựng bản chính 1440×900 và bản Compact 1024×768 cho từng mã giao diện. Phiếu 67B có thêm bản in A4 dọc 210×297 mm. Không ghép nhiều trạng thái lên một màn hình. Dùng tiếng Việt có dấu, dữ liệu giả, giờ Việt Nam 24h, ngày dd/mm/yyyy.
+
+PHONG CÁCH VÀ BỐ CỤC
+
+Bám khung 58–64, nhất là 61A, 62A, 62B, 62C và 64A. Phòng khám cao cấp, yên tĩnh, dễ đọc khi làm việc liên tục. Tham khảo SAP Fiori List Report và Object Page cho bảng, bộ lọc, chi tiết. Tham khảo Microsoft Fluent 2 và Windows 11 cho trình cài, tiêu điểm, hộp thoại, khay hệ thống.
+
+Giữ logo, font Be Vietnam Pro, thanh đầu xanh ngọc #083E3B, nền trắng ấm #F8F7F2, mặt bảng trắng, chữ #153936, nút chính #06534D, dòng chọn #E4F1EA, viền #DCE6DF. Hổ phách cho lưu ý, đỏ cho lỗi chặn. Luôn có chữ và biểu tượng đi kèm màu. Lưới 8 px, chữ nội dung 14–16 px, tiêu đề 24–28 px, hàng 48–56 px, nút cao 44–48 px. Tránh gradient, kính mờ, bóng dày và lưới thẻ trang trí. Chỉ dùng biểu đồ khi giúp so sánh số liệu.
+
+Trong ứng dụng giữ Điều phối, Tiếp nhận, Nguồn lực, Danh mục, Báo cáo, Mô phỏng, Tải lại và tài khoản người trực. Thêm tab KPI vận hành vào Báo cáo. Đặt Nhật ký và Tình trạng hệ thống trong menu người trực theo quyền. Dùng chung ngăn phải, chân ngăn cố định, một hành động chính. Compact ưu tiên cột quyết định, chuyển phần phụ vào chi tiết, tránh cuộn ngang toàn cửa sổ. Không thu nhỏ nguyên ảnh desktop.
+
+Mọi xác nhận dùng modal chung có tiêu đề, đối tượng, hệ quả và hai nút rõ nghĩa. Escape hoặc nhấp ngoài chỉ đóng lớp trên cùng khi an toàn. Nếu có dữ liệu chưa lưu, hiện “Tiếp tục nhập” và “Bỏ thay đổi”. Khi đang ghi, khóa thao tác lặp. Tab hợp lý, focus rõ, trả focus sau đóng. Lỗi cạnh trường. Hết phiên ẩn ngay dữ liệu và dùng lại 58C. Tái sử dụng các trạng thái đã có ở 01–64 bằng liên kết.
+
+Một máy Windows tại quầy. Chỉ Chủ phòng khám, Quản trị viên và Điều phối viên đăng nhập. Cả ba xem KPI, in phiếu, nhập bù, xem tình trạng và đối chiếu vận hành theo quyền. Chỉ Chủ và Quản trị xem Nhật ký, chỉnh ngưỡng ổ đĩa. Chỉ Chủ giữ khóa giải mã và xác minh lại quyền sau phục hồi. Kỹ thuật viên cài đặt dùng công cụ Windows riêng. Không thêm tài khoản nhân viên điều trị, điện thoại hoặc cổng cloud.
+
+65 · KPI VẬN HÀNH
+65A · Tổng quan. Chọn ngày, ca hoặc khoảng thời gian. Hiện phạm vi, giờ chụp, nguồn. Ví dụ ngày 18/12/2026 có 60 lượt hoàn tất bình thường, 2 lượt gián đoạn tính buổi, 1 bảo lưu, 3 lượt nhập bù tách riêng. Bảng chỉ số có giá trị, đơn vị, số mẫu, nguồn và nút xem cách tính.
+65B · Công suất và sử dụng. Cận trên theo giường, theo nhân viên, tỷ lệ sử dụng giường và thời gian trực tiếp gồm khám. Chi tiết tử số, mẫu số, từng ca, khoảng khả dụng, cơ cấu gói và đệm tính một lần. Phân biệt cận lý thuyết, phương án khả thi và thực tế. Thiếu lịch sử hoặc mẫu số 0 hiện “Chưa đủ dữ liệu” và lý do.
+65C · Chờ và gián đoạn. Chờ giường trung bình, người đang chờ, phút tạm vắng, phút giường sẵn sàng, chờ dọn và dọn thật. Phiên trễ tách khỏi xung đột. Rời hàng trước hoặc sau khám, lý do và hẹn lại. Ví dụ 08:00–08:35 chờ 35 phút, trong đó vắng 10 phút. Lượt hẹn lại tính riêng.
+65D · Cơ cấu và mô phỏng. Nhóm gói và thủ thuật theo phiên bản. Nhiều nhân viên cùng làm vẫn tính một lần thủ thuật. So sánh thêm đúng một nguồn lực với cùng giả định, chênh lệch lượt hoàn tất và chi phí chờ. Hiện đủ điều kiện so sánh, hết thời gian hoặc không khả thi. Liên kết nhóm 49, không cộng mô phỏng vào thực tế.
+65E · Xuất tổng hợp. Modal phạm vi, mốc dữ liệu, số mẫu và dữ liệu đã loại định danh. Tách khỏi Excel thực hiện ngày 62. Có trạng thái đang tạo, hủy, lỗi và thử lại. Không để lộ tên hoặc thông tin liên hệ.
+
+66 · NHẬT KÝ THAO TÁC
+66A · Bảng chỉ đọc. Lọc khoảng ngày, người thao tác, hành động, loại đối tượng. Cột thời gian, người hoặc Hệ thống, vai trò lúc thao tác, sự kiện, mã tham chiếu. Phân trang.
+66B · Ngăn chi tiết đính chính. So sánh trước và sau theo trường được phép, tách người ghi, người thực hiện và căn cứ. Nêu ngày liên quan cần xuất lại, liên kết 63 khi có quyền. Không hiển thị JSON thô, ghi chú bệnh án, bí mật hay nút sửa, xóa, hoàn tác.
+66C · Từ chối truy cập. Điều phối viên mở trực tiếp chỉ thấy thông báo quyền và nút Về điều phối. Khi mất quyền không giữ bảng cũ.
+
+67 · PHIẾU DỰ PHÒNG
+67A · Mục Phiếu dự phòng tại Tiếp nhận. Giải thích máy vẫn hoạt động khi mất Internet. In sẵn để dùng khi máy hoặc dữ liệu không dùng được. Chọn số bản, xem trước và In.
+67B · Phiếu A4 dọc đen trắng, chừa khoảng viết tay. Mã phiếu, ngày, ca, mã và tên bệnh nhân, đợt, buổi, mã bệnh, căn cứ, chỉ định. Bảng nhiều dòng cho thủ thuật, giờ thực tế, giường, máy, người thực hiện, vai trò, người chính khi cần, gián đoạn, kết quả. Cuối phiếu có người ghi, xác nhận và ô đối chiếu đã nhập. Không điền sẵn dữ liệu thật.
+67C · Máy in chưa sẵn sàng. Giữ lựa chọn, hướng dẫn kiểm tra và thử lại. Hủy in không tạo lượt.
+
+68 · NHẬP BÙ TỪ PHIẾU
+68A · Tìm bệnh nhân cũ, mở đúng hồ sơ và đợt. Nhập mã phiếu, nguồn, lý do, ngày giờ thật. Kiểm tra các lệnh đã ghi và cảnh báo trùng. Liên kết sang Nhập lịch sử 43 nếu chuyển dữ liệu hàng loạt.
+68B · Nhập chi tiết. Thêm nhiều thủ thuật và nhiều người trên một lần. Giờ bắt đầu, kết thúc, vai trò, người chính có căn cứ, mã bệnh, kết quả, tính buổi hoặc bảo lưu. Tách giờ thực hiện và giờ nhập, người thực hiện và tài khoản ghi.
+68C · Ngăn đối chiếu nguồn. Hiện người xác nhận gốc, người đối chiếu, người duyệt nhập. Đánh dấu danh mục đã ngừng, bản không khớp, thiếu người chính, thiếu căn cứ hoặc dữ liệu vừa đổi. Không tự chọn người đầu tiên hay kích hoạt lại danh mục.
+68D · Xem lại và xác nhận. So sánh tiến độ trước và sau, lần dùng thủ thuật, điều kiện quay lại, rà soát mã bệnh và ngày báo cáo bị ảnh hưởng. Dùng ngưỡng cấu hình hiện hành. Không tự thay mã bệnh. Modal “Xác nhận nhập bù” nêu rõ không giữ giường, máy hoặc đổi trạng thái đi làm hiện tại.
+68E · Đã ghi hoặc chưa xác nhận được kết quả. Hiện mã phiếu, nhãn Nhập bù và liên kết lịch sử. Nếu mất phản hồi, đối chiếu trước khi gửi lại, không cộng trùng.
+
+69 · TÌNH TRẠNG HỆ THỐNG VÀ CẢNH BÁO
+69A · Bảng gọn tại quầy. Dịch vụ ứng dụng, PostgreSQL, sao lưu ổ đĩa, S3, nhật ký phục hồi WAL và dung lượng. Mỗi dòng có trạng thái, nguồn, lần kiểm gần nhất, hành động phù hợp. Phân biệt bình thường, lỗi, dữ liệu cũ và chưa xác định.
+69B · Cảnh báo độc lập tại máy cho Quản trị vận hành. Lỗi từ 09:00, kiểm mỗi 30 giây, cảnh báo 09:03, nhắc 09:18, báo dự phòng 09:33 nếu chưa ai nhận. Nút “Nhận xử lý”. Thông báo Windows và mẫu email tùy chọn chỉ chứa thông tin kỹ thuật an toàn.
+69C · Đã nhận xử lý nhưng dịch vụ còn lỗi. Dừng nhắc và chuyển cấp, vẫn theo dõi đến khi phục hồi. Mất mạng ghi “Chưa gửi email”. Không hiển thị tên bệnh nhân, tài khoản bí mật hoặc khóa.
+69D · Dải bảo trì 18:00–18:10. Giám sát vẫn chạy. Chỉ tạm ngưng thông báo gián đoạn dự kiến. Lỗi sao lưu hoặc nguy cơ mất dữ liệu vẫn cảnh báo. Quá hạn còn lỗi đủ lâu thì báo ngay. Không tạo hệ thống quản lý sự cố riêng.
+
+70 · SAO LƯU VÀ DUNG LƯỢNG
+70A · Chi tiết trong Tình trạng hệ thống. Lịch 00:00 giờ Việt Nam chạy cả khi đóng ứng dụng. Tách mốc phục hồi trên ổ máy và trên một S3 riêng. Hiện độ trễ WAL, mục tiêu mất dữ liệu tối đa 15 phút, lần xác minh và lần diễn tập gần nhất.
+70B · Danh sách bản sao. Mã bản, giờ thật, dung lượng, mã hóa, kiểm toàn vẹn, trạng thái đĩa, trạng thái S3 và khả năng phục hồi đã kiểm. Giữ mọi bản đã tạo, tối thiểu hai bản tốt tại máy. Không có nút xóa hoặc dọn WAL.
+70C · Ngoại tuyến. Đĩa đã xác minh, S3 chờ gửi lại, WAL có nguy cơ trễ. Khi máy lỡ lịch, hiển thị một bản chạy bù theo thời gian thật và các ngày bị lỡ. Không hiển thị đã bảo vệ ngoài máy khi chưa xác minh.
+70D · Cảnh báo ổ đĩa. Phân biệt dưới ngưỡng nhưng đủ chỗ, không đủ cho bản kế tiếp dù trên ngưỡng, mất ổ và chưa đo được. Giữ các bản tốt. Không dự báo số ngày còn lại.
+70E · Ngăn chỉnh ngưỡng trống tối thiểu theo GB. Chủ hoặc Quản trị nhập số dương, xem giá trị cũ và mới, xác nhận lưu. Có lỗi dữ liệu đã đổi và tải lại. Điều phối viên chỉ xem.
+
+71 · ĐỐI CHIẾU SAU PHỤC HỒI
+71A · Chế độ hạn chế sau đăng nhập lại. Hiện thời điểm phục hồi, khoảng dữ liệu chưa rõ, đồng hồ từ lúc bắt đầu và danh sách việc cần đối chiếu. Khóa nhận, phân công, bắt đầu mới và tự động gán.
+71B · So sánh giường, máy, nhân viên giữa bản sao và thực tế. Ví dụ G07 trong bản sao trống nhưng đang có người. Ghi thực trạng, người xác minh, thời điểm, căn cứ. Chỉ cho xử lý an toàn việc đang chạy và vệ sinh theo quyền.
+71C · Lịch sử chưa rõ. Đối chiếu từng lượt, thủ thuật, mã bệnh, bộ đếm và phiếu giấy. Hồ sơ chưa xác minh bị chặn điều trị mới với lý do, không tự đặt số lần về 0.
+71D · Chủ phòng khám rà soát tài khoản và quyền sau mốc phục hồi. Tài khoản đã nghỉ hoặc chưa xác minh không dùng lại quyền cũ. Không khôi phục phiên cũ.
+71E · Đối chiếu báo cáo đã giao, đính chính và ngày cần xuất lại. Giữ riêng những phần chưa đủ bằng chứng.
+71F · Kiểm tra cuối và modal xác nhận vận hành an toàn. Nêu các mục chặn còn lại và các hồ sơ vẫn bị hạn chế. Chỉ bật xác nhận khi đủ điều kiện. Không tự mở ca. Ví dụ bắt đầu 09:00, an toàn 09:34, vượt mục tiêu 30 phút, gồm thời gian chờ Chủ mở khóa.
+
+72 · VÒNG ĐỜI WINDOWS
+72A · Khởi động bị chặn do sai bộ dữ liệu, mất cấu hình hoặc phiên bản không tương thích. Hướng dẫn kiểm tra tại máy. Không tạo bộ dữ liệu trắng, không tạo Chủ mới. Dùng lại 01 cho đợi kết nối, 47 cho dừng bất thường, 71 cho phục hồi.
+72B · Thu nhỏ xuống khay khi đang điều trị. Cửa sổ minh họa menu khay và thông báo chung “Có việc cần kiểm tra tại quầy”. Không có tên bệnh nhân. Mở lại kiểm phiên. Mở lần hai đưa cửa sổ hiện có lên trước.
+72C · Modal Thoát ClinicFlow. Nêu số việc đang chạy, nhắc tại quầy sẽ dừng khi thoát hẳn, sao lưu theo lịch vẫn chạy. Nút Ở lại và Thoát an toàn. Nếu đang ghi, chờ xử lý xong.
+
+73–75 · CÔNG CỤ WINDOWS RIÊNG
+Dùng cùng nhận diện, trình hướng dẫn theo bước kiểu Windows 11. Không có thanh điều hướng nghiệp vụ. Không hiển thị khóa, mật khẩu, đường dẫn chứa bí mật hay thông tin bệnh nhân.
+
+73A · Kiểm tra trước cài. Windows 11 x64, dung lượng, quyền ghi, dịch vụ hiện có và bộ cài ngoại tuyến.
+73B · Chọn riêng thư mục chương trình, dữ liệu và sao lưu. Chặn đường dẫn chồng lấn, mất ổ, thiếu quyền, thiếu chỗ hoặc nhận diện sai dữ liệu.
+73C · Tiến độ cài ứng dụng, PostgreSQL 18 dạng Windows Service riêng và tác vụ sao lưu 00:00. Không động tới cụm PostgreSQL khác.
+73D · Bàn giao. Kiểm dịch vụ và dữ liệu, một đích S3 do phòng khám sở hữu, trạng thái chưa cấu hình, tự mở đăng nhập cùng Windows. Chỉ khi đủ điều kiện mới chuyển sang 59A.
+
+74A · Nâng cấp thủ công ngoài giờ. So sánh phiên bản, kiểm ứng dụng còn dưới khay, giao dịch, dung lượng, bản sao đã xác minh và tính tương thích.
+74B · Nâng cấp bị gián đoạn. Chặn ghi khi chưa tương thích, hướng xử lý an toàn và chuyển công cụ phục hồi nếu cần.
+74C · Gỡ ứng dụng. Modal nêu rõ dữ liệu, lịch sử, quyền, dấu nhận diện và bản sao được giữ nguyên.
+74D · Cài lại. Nhận diện bộ dữ liệu cũ, xác minh đúng phòng khám. Không đặt lại mật khẩu Chủ hoặc tạo tài khoản mới.
+
+75A · Công cụ phục hồi hoặc chuyển máy. Chọn nguồn đĩa hoặc S3, bản nền và mốc thời gian. Tách diễn tập cô lập với phục hồi thật.
+75B · Chờ Chủ phòng khám trực tiếp mở khóa. Kỹ thuật không được xem hoặc giữ khóa. Thiếu khóa thì dừng, đồng hồ phục hồi vẫn tính.
+75C · Kiểm bản nền, tính toàn vẹn, chuỗi WAL, đúng phiên bản và đúng bộ dữ liệu. Thiếu thành phần phải nêu lý do và dừng.
+75D · Tiến độ phục hồi. Kiểm 26 bảng, ràng buộc, nhật ký và khả năng mở ứng dụng. Dịch vụ lên chỉ chuyển tiếp sang đối chiếu 71. Chỉ một máy được vận hành.
+75E · Kết quả diễn tập. Mốc dữ liệu thực phục hồi được, thời gian đến khi an toàn, mục tiêu 15/30 phút, bước đạt, lỗi, chưa kiểm. Nhắc diễn tập hằng quý và sau thay đổi lớn. Tách trạng thái giữ tệp, kiểm toàn vẹn và đã phục hồi thử.
+
+Trước khi kết thúc, kiểm lại đủ mã 65A–75E theo danh sách, đủ hai kích thước cho các giao diện và bản in A4. Loại mọi nút không có nghiệp vụ. Không sửa khung 01–64.

@@ -1,20 +1,15 @@
-import { BrowserWindow, session } from 'electron'
-import { randomUUID, X509Certificate } from 'node:crypto'
+import {fileURLToPath} from 'node:url'
+import {registerReports} from './report-dialog.js'
+import { BrowserWindow } from 'electron'
+import {isolatedSession} from './isolated.js'
 import type { Host } from './host.js'
 
 export function createWindow(host: Pick<Host, 'origin' | 'fingerprint' | 'key'>) {
-  const isolated = session.fromPartition('clinicflow-' + randomUUID(), { cache: false })
-  isolated.setPermissionRequestHandler((_web, _permission, callback) => callback(false))
-  isolated.setPermissionCheckHandler(() => false)
-  isolated.setCertificateVerifyProc((request, done) => {
-    try {
-      const pin = new X509Certificate(request.certificate.data).fingerprint256
-      done(request.hostname === '127.0.0.1' && pin === host.fingerprint ? 0 : -2)
-    } catch { done(-2) }
-  })
+  const isolated = isolatedSession(host)
   const window = new BrowserWindow({
     show: false, width: 1440, height: 900, autoHideMenuBar: true,
     webPreferences: {
+      preload:fileURLToPath(new URL('./preload.cjs',import.meta.url)),
       session: isolated, sandbox: true, contextIsolation: true, nodeIntegration: false,
       webSecurity: true, devTools: false,
     },
@@ -40,5 +35,6 @@ export function createWindow(host: Pick<Host, 'origin' | 'fingerprint' | 'key'>)
     }
     done({ requestHeaders: headers })
   })
+  registerReports(window,host)
   return window
 }

@@ -1,5 +1,6 @@
 import { readMigration } from '../migrations.js'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import express from 'express'
 import request from 'supertest'
 import { Pool } from 'pg'
@@ -115,6 +116,41 @@ it('SEC-01/03 uses non-owner privileges, forbids audit mutation and protects ori
   await authorize(post('/auth/logout'),other).expect(204)
   await get('/auth/me',other).expect(401)
   await get('/auth/me',owner).expect(200)
+})
+
+it('SEC-05 changes a temporary password while activity is waiting on the same session', async () => {
+  const username = 'desk-password-race'
+  const { temp } = await issue(username,['TEAM_LEAD'])
+  const limited = await login(username,temp)
+  const password = randomUUID()
+  const blocker = await db.pool.connect()
+  const waiting = async (pids: number[]) => {
+    for (let i = 0; i < 120; i++) {
+      const { rows } = await db.pool.query<{pid:number}>(`SELECT pid FROM pg_stat_activity
+        WHERE datname=current_database() AND pg_blocking_pids(pid) && $1::int[]`,[pids])
+      if (rows.length) return rows[0]!.pid
+      await delay(10)
+    }
+    throw Error('Expected the request to be waiting for a PostgreSQL lock')
+  }
+  let changeRequest: PromiseLike<request.Response> | undefined
+  let activityRequest: PromiseLike<request.Response> | undefined
+  try {
+    await blocker.query('BEGIN')
+    const { rows:[held] } = await blocker.query<{pid:number}>(`SELECT pg_backend_pid() AS pid FROM user_sessions s
+      JOIN users u ON u.id=s.user_id WHERE u.username=$1 FOR UPDATE OF s`,[username])
+    changeRequest = authorize(post('/auth/change-password'),limited).send({current:temp,password}).then(r=>r)
+    const changePid = await waiting([held!.pid])
+    activityRequest = authorize(post('/auth/activity'),limited).then(r=>r)
+    await waiting([changePid])
+  } finally {
+    await blocker.query('ROLLBACK')
+    blocker.release()
+  }
+  const [changed,activity] = await Promise.all([changeRequest,activityRequest])
+  expect([changed?.status,activity?.status]).toEqual([204,401])
+  await get('/auth/me',limited).expect(401)
+  await login(username,password)
 })
 
 it('SEC-02/03 and CAT-07 enforce admin approval and operator denial, roll back denial and replay one result', async () => {
@@ -417,4 +453,8 @@ it('SEC-06 rolls the recovery code once and rejects a restored code from another
   await db.pool.query('UPDATE clinic_operational_state SET recovery_epoch=uuidv4()')
   await recover(rotated.body.recoveryCode).expect(401)
   await get('/auth/me',newOwner).expect(401)
+  const persisted=JSON.stringify((await runtime.query('SELECT * FROM audit_logs')).rows)
+    +JSON.stringify((await runtime.query('SELECT * FROM idempotency_keys')).rows)
+  for(const secret of [password,recoveryCode,race.find(r=>r.status===200)!.body.recoveryCode,
+    rotated.body.recoveryCode,newOwner.csrf,newOwner.cookie])expect(persisted).not.toContain(secret)
 })

@@ -1,3 +1,8 @@
+import type { InvalidateDaily } from '../application/ports/clinical/execution.js'
+import { PgExecution } from '../infrastructure/repositories/clinical/execution.js'
+import { ExecuteTreatment } from '../application/use-cases/treatments/execution.js'
+import type { TransactionContext } from '../domain/shared/transaction-context.js'
+import type { ResourceActions } from '../application/contracts/resources.js'
 import { RunCapacitySimulation, ReadSimulationComparison } from '../application/use-cases/scheduling/simulate.js'
 import { ReadDispatchBoard } from '../application/use-cases/scheduling/board.js'
 import { AutoDispatch } from '../application/use-cases/scheduling/auto.js'
@@ -17,8 +22,8 @@ import { PgDispatchCatalog } from '../infrastructure/repositories/resources/sche
 import { SchedulingExecutor } from '../infrastructure/workers/scheduling/executor.js'
 import { dispatchRouter } from '../presentation/routers/dispatch.js'
 
-export function composeScheduling(uow: PgUnitOfWork, orders: OrderDependencies,
-  authenticate: () => Promise<string | null>, denied: (requestId: string) => Promise<void>) {
+export function composeScheduling(uow: PgUnitOfWork, orders: OrderDependencies, actions: ResourceActions<TransactionContext>,invalidateDaily:InvalidateDaily,
+  authenticate: (review?:boolean) => Promise<string | null>, denied: (requestId: string) => Promise<void>) {
   const runner = new PgReadSnapshotRunner(uow)
   const data = { orders, clinical: new PgClinicalReader(uow.resolve), catalog: new PgDispatchCatalog(uow.resolve) }
   const deps: SchedulingDeps = {
@@ -35,7 +40,9 @@ export function composeScheduling(uow: PgUnitOfWork, orders: OrderDependencies,
     audit: (tx, key, value, action) => audit.record(tx, key, value, action),
     advance: tx => data.catalog.advanceSystem(tx),
   })
-  const router = dispatchRouter({ board:new ReadDispatchBoard(deps,data,ctx=>runner.transaction(ctx)), evaluate: new EvaluateDispatch(deps), forecast: new ForecastRemainingShiftCapacity(deps),
+  const store = new PgExecution(uow.resolve)
+  const router = dispatchRouter({ execution:new ExecuteTreatment({...data,store,actions,invalidateDaily}),
+    board:new ReadDispatchBoard(deps,data,ctx=>runner.transaction(ctx),store), evaluate: new EvaluateDispatch(deps), forecast: new ForecastRemainingShiftCapacity(deps),
     simulate: new RunCapacitySimulation(deps), compare: new ReadSimulationComparison(), commit,
     sign: data => createHmac('sha256', signingKey).update(data).digest('hex') },
     authenticate, denied)

@@ -1,6 +1,8 @@
 import '@fontsource/be-vietnam-pro/400.css'
 import '@fontsource/be-vietnam-pro/600.css'
 import { useConnection } from '../shared/api/use-connection'
+import {useEffect,useState} from 'react'
+import {useNavigate} from 'react-router'
 import mark from './mark.svg'
 import styles from './App.module.css'
 
@@ -23,7 +25,45 @@ function Indicator({ status }: { status: keyof typeof messages }) {
   )
 }
 
-export function App() {
+function Startup(){
+  const navigate=useNavigate()
+  const [attempt,retry]=useState(0)
+  const [note,inform]=useState('')
+  const [manual,allow]=useState(false)
+  useEffect(()=>{
+    const signal=new AbortController()
+    let timer:number
+    function unavailable(){
+      inform('Chưa thể mở quầy. Kiểm tra dịch vụ trên máy rồi thử lại.')
+      allow(true)
+    }
+    async function inspect(restart=false){
+      try{
+        const result=await fetch('/api/v1/system/startup'+(restart?'?retry=manual':''),{
+          signal:AbortSignal.any([signal.signal,AbortSignal.timeout(6000)]),cache:'no-store'})
+        if(signal.signal.aborted)return
+        if(result.status===403)return
+        if(!result.ok)return unavailable()
+        const {status,retryAllowed}=await result.json()
+        if(signal.signal.aborted)return
+        if(status==='READY'||status==='SETUP_REQUIRED')navigate(status==='READY'?'/login':'/setup',{replace:true})
+        else if(status==='STARTING'&&!retryAllowed){
+          inform('Đang kiểm tra dữ liệu tại máy…')
+          timer=window.setTimeout(inspect,1000)
+        }else if(status==='BLOCKED')inform('Chưa xác minh được bộ dữ liệu của máy này. Liên hệ quản trị viên.')
+        else if(status==='RECOVERY_REQUIRED')navigate('/login',{replace:true,state:{recovery:true}})
+        else unavailable()
+      }catch{if(!signal.signal.aborted)unavailable()}
+    }
+    timer=window.setTimeout(()=>void inspect(attempt>0),attempt?0:500)
+    return ()=>{signal.abort();clearTimeout(timer)}
+  },[navigate,attempt])
+  if(!note)return null
+  return <><p role="status">{note}</p>{manual&&<button type="button" onClick={()=>{
+    allow(false);inform('Đang kiểm tra lại…');retry(n=>n+1)
+  }}>Thử lại</button>}</>
+}
+export function App({enter=false}:{enter?:boolean}={}) {
   const { status, retry } = useConnection()
   const [title, description] = messages[status]
   const retrying = status === 'retrying'
@@ -44,6 +84,7 @@ export function App() {
             <p>{description}</p>
           </div>
           <div className={styles.action}>
+            {enter&&status==='connected'&&<Startup/>}
             {(status === 'unavailable' || retrying) && (
               <button type="button" onClick={retry} aria-disabled={retrying} aria-busy={retrying}>
                 {retrying ? <span className={styles.spinner} aria-hidden="true" /> : (

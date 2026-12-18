@@ -33,7 +33,7 @@ flowchart LR
   PR[Nhân viên thực hiện] -->|Báo tiến độ cho người trực quầy| TL
   OW[Chủ phòng khám] -->|KPI và Excel ngày theo quyền| CF
   CF -->|Bản in A4| Paper[Giấy dự phòng]
-  CF -->|Qua tác vụ nền, bản sao mã hóa| Store[Ổ đĩa máy và S3]
+  CF -->|Qua tác vụ nền, bản sao mã hóa| Store[Ổ đĩa máy và Cloudinary]
   Mon[Giám sát tại máy] -->|Trạng thái dịch vụ và sao lưu| CF
   Mon -->|Cảnh báo tại máy, email tùy chọn| Operator[Admin vận hành và người dự phòng]
 ```
@@ -57,7 +57,7 @@ flowchart TD
     Backup -->|Trạng thái và mốc bảo vệ| Monitor
     Monitor -->|Thông báo tại máy| Main
   end
-  Disk -->|API HTTPS, kiểm checksum| Store[Một đích S3 riêng tư]
+  Disk -->|API HTTPS, kiểm checksum| Store[Một đích Cloudinary riêng tư]
   Monitor -->|Email tùy chọn khi có mạng| Recipient[Admin vận hành và người dự phòng]
 ```
 
@@ -71,7 +71,7 @@ flowchart TD
 - App đọc trạng thái qua port/adapter cho Dashboard khi truy cập được, payload chỉ gồm metadata vận hành; người trực trong giờ vận hành khác giám sát tự động.
 - Theo [quyết định 28–31](../process/records.md#arch-review-q28-q33-20261216), khi cần vận hành, kiểm tra dịch vụ mỗi 30 giây, báo Admin vận hành khi lỗi liên tục đủ 3 phút. Sự cố chưa ai nhận được nhắc sau 15 phút và chuyển cho người dự phòng sau 30 phút. Bảo trì có thời hạn chỉ tạm ngưng cảnh báo gián đoạn dự kiến. Giám sát và cảnh báo sao lưu, mất dữ liệu vẫn hoạt động. Nhà cung cấp và địa chỉ nhận cụ thể còn mở.
 
-Mất Internet vẫn dùng được mọi chức năng tại quầy. Đưa bản sao vào danh sách chờ S3 nếu mất mạng. Khi máy hoặc CSDL không khả dụng, dùng giấy và đối chiếu lệnh chưa rõ trước khi nhập bù. Xem [ADR-0012](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0012-windows-standalone.md) và [ADR-0013](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0013-local-backups-s3-and-alerts.md).
+Mất Internet vẫn dùng được mọi chức năng tại quầy. Đưa bản sao vào danh sách chờ Cloudinary nếu mất mạng. Khi máy hoặc CSDL không khả dụng, dùng giấy và đối chiếu lệnh chưa rõ trước khi nhập bù. Xem [ADR-0012](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0012-windows-standalone.md) và [ADR-0013](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0013-local-backups-s3-and-alerts.md).
 
 Các mục tiêu đã chốt ở [lượt 2–8](../process/records.md#arch-review-q02-q08-20261202): bảo trì/cập nhật khoảng 5–10 phút ngoài giờ, có kế hoạch/thông báo; mốc 20 thiết bị trước đây chỉ còn dùng làm tải thử tổng hợp cho bản một máy, RPO<=15 phút; RTO<=30 phút từ bắt đầu khôi phục tới đối chiếu xong và có thể vận hành an toàn theo27A. Đây là mục tiêu được chấp nhận, chưa có bằng chứng runtime. Cửa sổ bảo trì khác RTO sự cố; theo [34C](../requirements/verification-contracts.md#54-đo-hiệu-năng-trên-máy-đích) đo từng luồng trên máy đích trước khi chốt ngưỡng p95.
 
@@ -215,11 +215,11 @@ Theo [46A và 53A](../process/records.md#arch-review-q34c-q43-q54-20261216), ch�
 
 SSE chỉ invalidation và durable recoveryEpoch + revision string; subscribe-buffer-snapshot, bỏ event cũ, reconnect/restart refetch, heartbeat DB revision 5s phục hồi commit-publish gap. UI stale không báo resource rảnh. Chi tiết [Backend mục 7](03-backend-lld.md#7-sse-session-và-thu-hồi-quyền).
 
-Bản logic bổ sung pg_dump 12:00/17:45 chỉ là bản sao logic tiện phục hồi độc lập. Phương án19A đã chấp thuận cho mục tiêu RPO<=15 phút đã chốt: bản nền vật lý lúc 00:00 giờ Việt Nam và WAL liên tục mã hóa, giữ trên đĩa máy tối thiểu hai phiên bản và gửi qua API tới một đích S3 độc lập, archive_timeout seed 60s và giám sát lag/failed archive. Không replay WAL trên pg_dump. Theo ADR-0006 giữ mọi backup đã tạo cùng WAL/timeline/manifest cần thiết, tham chiếu khóa và thông tin tương thích; không age-delete sau30 ngày/12 tháng. Phải kiểm inventory, dung lượng và khả năng giải mã/restore. RTO<=30 phút chỉ được ghi đạt khi đo đúng profile, không là cam kết mọi bản nhiều năm trước phục hồi trong30 phút. Mất khóa, archive gap hoặc quá RPO là Failed. Người trực trong giờ vận hành và thời gian chờ phản hồi được phân biệt với RTO tính từ bắt đầu khôi phục.
+Bản logic bổ sung pg_dump 12:00/17:45 chỉ là bản sao logic tiện phục hồi độc lập. Phương án19A đã chấp thuận cho mục tiêu RPO<=15 phút đã chốt: bản nền vật lý lúc 00:00 giờ Việt Nam và WAL liên tục mã hóa, giữ trên đĩa máy tối thiểu hai phiên bản và gửi qua API tới một đích Cloudinary độc lập, archive_timeout seed 60s và giám sát lag/failed archive. Không replay WAL trên pg_dump. Theo ADR-0006 giữ mọi backup đã tạo cùng WAL/timeline/manifest cần thiết, tham chiếu khóa và thông tin tương thích; không age-delete sau30 ngày/12 tháng. Phải kiểm inventory, dung lượng và khả năng giải mã/restore. RTO<=30 phút chỉ được ghi đạt khi đo đúng profile, không là cam kết mọi bản nhiều năm trước phục hồi trong30 phút. Mất khóa, archive gap hoặc quá RPO là Failed. Người trực trong giờ vận hành và thời gian chờ phản hồi được phân biệt với RTO tính từ bắt đầu khôi phục.
 
 Theo câu 32B, chỉ Owner giữ khóa giải mã tách khỏi máy. Câu 33B quy định diễn tập trong môi trường tách biệt hằng quý và sau thay đổi lớn về cấu trúc CSDL hoặc sao lưu. Ghi thời gian chờ khóa và tính phần chờ sau khi bắt đầu khôi phục vào RTO. Xem [tiêu chí diễn tập](../requirements/verification-contracts.md#52-cảnh-báo-và-diễn-tập-phục-hồi).
 
-Phòng khám sở hữu và trả phí S3. Người phụ trách kỹ thuật kiểm gói và cập nhật thủ công ngoài giờ. Khi chuyển sang máy khác, dùng công cụ phục hồi riêng, Owner trực tiếp mở khóa. Chỉ một máy vận hành sau đối chiếu. Xem [quy trình tại máy](05-windows-standalone.md#phục-hồi-lên-máy-thay-thế).
+Phòng khám sở hữu và trả phí Cloudinary. Người phụ trách kỹ thuật kiểm gói và cập nhật thủ công ngoài giờ. Khi chuyển sang máy khác, dùng công cụ phục hồi riêng, Owner trực tiếp mở khóa. Chỉ một máy vận hành sau đối chiếu. Xem [quy trình tại máy](05-windows-standalone.md#phục-hồi-lên-máy-thay-thế).
 
 ### 5.1. Ca, dự báo và phục hồi an toàn
 

@@ -24,7 +24,7 @@ export function createApp(deps: HealthDependencies, options: {
   const assets = options.assets
   if (assets) {
     app.use(express.static(assets, { dotfiles: 'deny' }))
-    app.get(['/board','/reports','/resources','/catalog','/intake','/intake/history-import'], (_req, res) => res.sendFile('index.html', { root: assets }))
+    app.get(['/login','/setup','/recover','/change-password','/recovery-code','/users','/reports/daily','/reports/pending','/reports/overruns','/reports/kpis','/audit','/ops/status','/ops/backups','/ops/recovery','/intake/print-sheet','/intake/backfill','/board','/reports','/resources','/catalog','/intake','/intake/history-import'], (_req, res) => res.sendFile('index.html', { root: assets }))
   }
   app.use((_req, res) => { res.status(404).json({ code: 'NOT_FOUND' }) })
   const handleError: ErrorRequestHandler = (_error, _req, res, next) => {

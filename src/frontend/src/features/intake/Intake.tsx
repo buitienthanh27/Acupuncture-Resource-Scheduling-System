@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { TopBar } from '../resources/Navigation'
+import { Link,useOutletContext,useSearchParams } from 'react-router'
+import type {DeskSession} from '../account/Session'
+import { Sidebar } from '../resources/Navigation'
 import { Icon } from '../resources/Art'
 import base from '../resources/Resources.module.css'
 import { badge,clock,date,gateState,hour,progress,rights,states,waiting,type Desk,type Visit } from './desk'
@@ -9,15 +10,25 @@ import { IntakePanel } from './IntakePanel'
 import s from './Intake.module.css'
 
 export function Intake(){
-  const ui=useDesk()
+  const session=useOutletContext<DeskSession|undefined>()
+  const [target]=useState(()=>session?.profile?.current)
+  const ui=useDesk(target?.code)
   const {space,choice,query,setQuery,select,busy,blocked}=ui
-  const [tab,changeTab]=useState<'people'|'queue'>('people')
+  const [params,setParams]=useSearchParams()
+  const tab=params.get('tab')==='queue'?'queue':'people'
+  const changeTab=(next:string)=>setParams(next==='queue'?{tab:'queue'}:{})
   const [filter,setFilter]=useState('')
   const field=useRef<HTMLInputElement>(null)
   const data=space?.data
   const who=rights(space?.user.roles??[])
   const ready=!!space
   useEffect(()=>{if(ready && tab==='people') field.current?.focus()},[ready,tab])
+  useEffect(()=>{
+    if(!target||!session||session.profile.current!==target||!data||busy)return
+    session.profile.current=undefined
+    const person=data.people.find(p=>p.id===target.id&&p.internalCode===target.code)
+    if(person&&!blocked&&query===target.code)select({kind:'profile',person})
+  },[target,session,data,busy,blocked,query,select])
   const chosen=choice && 'person' in choice?choice.person.id:null
   const queue=data?.queue??[]
   const held=new Map(queue.map(v=>[v.patientId,v]))
@@ -26,7 +37,7 @@ export function Intake(){
   const gate=data && gateState(data,ui.now)
   const window=data?.window
   return <div className={base.shell}>
-    <TopBar intake user={space?.user} readOnly={!who.write&&!who.clinical} busy={busy||!!choice} refresh={ui.reload}/>
+    <Sidebar intake user={space?.user} readOnly={!who.write&&!who.clinical} busy={busy||!!choice} refresh={ui.reload}/>
     {!data||!space ? <main className={s.lock} aria-live="polite">
       <Icon name={ui.locked?'lock':'time'}/><h2>{ui.locked?'Cần đăng nhập lại':busy?'Đang tải quầy tiếp nhận…':'Chưa thể mở quầy'}</h2>
       <p>{ui.locked?'Phiên làm việc đã thay đổi hoặc hết hạn.':ui.error}</p>
@@ -39,6 +50,8 @@ export function Intake(){
             <button aria-pressed={tab==='queue'} onClick={()=>changeTab('queue')}>Lượt đang hoạt động
               <span>{queue.length}</span></button>
             {(who.write||who.clinical)&&<Link className={s.historyLink} to="/intake/history-import">Nhập lịch sử</Link>}
+            <Link className={s.historyLink} to="/intake/print-sheet">Phiếu dự phòng</Link>
+            <Link className={s.historyLink} to="/intake/backfill">Nhập bù</Link>
           </nav>
           <button className={s.gate} data-open={gate?.available} disabled={busy||blocked} onClick={()=>select({kind:'gate'})}>
             <Icon name={gate?.available?'ready':'time'}/>{gate?.label}

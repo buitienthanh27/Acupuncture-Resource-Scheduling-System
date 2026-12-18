@@ -1,0 +1,17 @@
+{
+  "mode": "threshold",
+  "manifest": "2a674b6af1c22f43449a8ead5cbf044d707f8c760e60fbaf208986d7ccbced77",
+  "at": "2026-12-18T14:22:37.099Z",
+  "isolatedFixture": true,
+  "firstHandover": true,
+  "readyAuthenticated": true,
+  "reinitializeRefused": true,
+  "schedulerDisk": {
+    "startVersion": 1,
+    "observedVersion": 2,
+    "space": "LOW",
+    "actualFreeBytes": 157612732416,
+    "requiredBytes": 34954476,
+    "observedAt": 1797603785404
+  }
+}

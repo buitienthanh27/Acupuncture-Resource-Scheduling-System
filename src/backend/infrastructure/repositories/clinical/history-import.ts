@@ -18,7 +18,7 @@ export class PgHistoryImport implements ImportHistoryPort {
       c.total_sessions AS total,c.completed_sessions AS completed,c.default_package_id AS "packageId",src.ref,src.source
       FROM treatment_courses c LEFT JOIN LATERAL (SELECT d.historical_evidence->>'course' AS ref,
         d.historical_evidence->>'source' AS source FROM visits v JOIN patient_diagnoses d ON d.id=v.patient_diagnosis_id
-        WHERE v.course_id=c.id AND v.history_source_key IS NOT NULL ORDER BY v.arrived_at,v.id LIMIT 1) src ON true
+        WHERE v.course_id=c.id AND v.history_source_key IS NOT NULL AND NOT (d.historical_evidence ? 'paper') ORDER BY v.arrived_at,v.id LIMIT 1) src ON true
       WHERE c.patient_id=$1 ORDER BY c.id`+(lock?' FOR UPDATE OF c':''),key)
     const loaded=await db.query<TargetHistory['loaded'][number]>(`SELECT v.history_source_key AS key,
       v.history_fingerprint AS hash,v.course_id AS "courseId",s.primary_employee_id AS "primaryId",
@@ -27,12 +27,17 @@ export class PgHistoryImport implements ImportHistoryPort {
       JOIN patient_diagnoses d ON d.id=v.patient_diagnosis_id JOIN treatment_orders o ON o.visit_id=v.id
       WHERE v.patient_id=$1 AND v.history_source_key IS NOT NULL ORDER BY v.id`,key)
     const visits=await db.query<TargetHistory['visits'][number]>(`SELECT v.id,v.version,v.status AS state,v.diagnosis_snapshot->>'code' AS code,
-      floor(extract(epoch FROM s.actual_treatment_end_at)*1000)::float8 AS "end"
+      coalesce(s.dispatch_explanation->>'paper'='true',false) AS paper,
+      floor(extract(epoch FROM s.actual_started_at)*1000)::float8 AS start,
+      coalesce((s.dispatch_explanation#>>'{execution,correctedEnd}')::float8,
+        floor(extract(epoch FROM s.actual_treatment_end_at)*1000)::float8) AS "end"
       FROM visits v LEFT JOIN treatment_sessions s ON s.visit_id=v.id AND s.status<>'CANCELLED'
       WHERE v.patient_id=$1 ORDER BY v.id`+(lock?' FOR UPDATE OF v':''),key)
     const methods=await db.query<TargetHistory['methods'][number]>(`SELECT id,count(*)::int AS count,
-      floor(extract(epoch FROM max(ended))*1000)::float8 AS last FROM (
-      SELECT m.procedure_id AS id,m.procedure_execution_id,max(m.actual_ended_at) AS ended
+      max(ended) AS last FROM (
+      SELECT m.procedure_id AS id,m.procedure_execution_id,
+        max(coalesce((s.dispatch_explanation->'execution'->'stepEnds'->>m.id::text)::float8,
+          floor(extract(epoch FROM m.actual_ended_at)*1000)::float8)) AS ended
       FROM visits v JOIN treatment_sessions s ON s.visit_id=v.id JOIN treatment_session_steps m ON m.session_id=s.id
       WHERE v.patient_id=$1 AND s.status<>'CANCELLED' GROUP BY m.procedure_id,m.procedure_execution_id
       HAVING bool_and(m.status='COMPLETED') AND bool_and(m.actual_ended_at IS NOT NULL)
@@ -67,7 +72,7 @@ export class PgHistoryImport implements ImportHistoryPort {
       for(const v of visits){
         const start=new Date(firstTime(v)),end=new Date(lastTime(v))
         const normal=v.outcome==='Hoàn tất',counted=counts(v)
-        const evidence={source,patient:batch.internalCode,course:v.course,visit:v.ref,originalReference:v.sourceRef,
+        const evidence={...(batch.paper?{paper:true,originalConfirmer:batch.paper.originalConfirmer}:{}),source,patient:batch.internalCode,course:v.course,visit:v.ref,originalReference:v.sourceRef,
           verifiedBy:verified.actor,verifiedAt:verified.at,approvedBy:actor,approvedAt:batch.now,primaryId:v.primaryId}
         const ids=(await db.query('SELECT uuidv4() AS d,uuidv4() AS v,uuidv4() AS o,uuidv4() AS s')).rows[0]
         await db.query(`INSERT INTO patient_diagnoses(id,patient_id,diagnosis_code_id,confirmed_by_employee_id,
@@ -88,14 +93,14 @@ export class PgHistoryImport implements ImportHistoryPort {
           clinical_review) VALUES($1,$2,$3,$4,$5,$6,$7)`,[ids.o,ids.v,course.pkg.id,course.pkg,JSON.stringify(items),verified.actor,evidence])
         await db.query(`INSERT INTO treatment_sessions(id,visit_id,order_id,primary_employee_id,dispatch_source,
           dispatch_explanation,actual_started_at,actual_treatment_end_at,status,treatment_outcome)
-          VALUES ($1,$2,$3,$4,'RETROACTIVE',$5,$6,$7,$8,$9)`,[ids.s,ids.v,ids.o,v.primaryId,evidence,start,end,
+          VALUES ($1,$2,$3,$4,'RETROACTIVE',$5,$6,$7,$8,$9)`,[batch.paper?.sessionId??ids.s,ids.v,ids.o,v.primaryId,evidence,start,end,
           normal?'COMPLETED':'INTERRUPTED',normal?'NORMAL':counted?'INTERRUPTED_COUNTED':'INTERRUPTED_PRESERVED'])
         for(const [i,item]of v.items.entries()){
           const m=v.mapped[i]!
           await db.query(`INSERT INTO treatment_session_steps(id,session_id,procedure_id,procedure_version_id,procedure_execution_id,
             order_item_id,method_snapshot,sequence_no,step_kind,historical_participants,status,actual_started_at,actual_ended_at,
             confirmed_by_user_id) VALUES(uuidv4(),$1,$2,$3,uuidv4(),$4,$5,$6,'HISTORICAL',$7,$8,$9,$10,$11)`,
-            [ids.s,m.procedureId,m.versionId,items[i]!.orderItemId,
+            [batch.paper?.sessionId??ids.s,m.procedureId,m.versionId,items[i]!.orderItemId,
               {code:item.method,version:m.version,name:m.name,sourceRef:item.ref},i+1,JSON.stringify(m.participants),
               item.outcome==='Hoàn tất'?'COMPLETED':'INTERRUPTED',new Date(item.start),new Date(item.end),verified.actor])
         }

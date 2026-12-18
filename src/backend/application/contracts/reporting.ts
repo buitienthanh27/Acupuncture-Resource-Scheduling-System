@@ -1,0 +1,42 @@
+// All rows in a read share the caller's opaque transaction.
+export interface DailyFilter { date:string; employeeId?:string|undefined; procedureId?:string|undefined }
+export interface ExecutionParticipant {
+  sessionId:string; procedureExecutionId:string; procedureId:string; versionId:string; employeeId:string
+  patientCode:string; patientName:string; diagnosisCode:string; diagnosisName:string
+  executionStatus:'INTERRUPTED'|'COMPLETED'; isBackfill:boolean
+  parts:{start:number;end:number;role:string;direct:boolean}[]
+}
+export interface OverrunFilter {
+  patient?:string|undefined; courseNo?:number|undefined
+  patientId?:string|undefined; courseId?:string|undefined; status?:string|undefined; after?:string|undefined; limit:number
+}
+export interface CourseOverrun {
+  patientId:string; patientCode:string; patientName:string; courseId:string; courseNo:number
+  status:string; completedSessions:number; totalSessions:number; excess:number
+}
+export interface TreatmentExecutionReader<Tx> {
+  ongoing(tx:Tx,filter:DailyFilter):Promise<number>
+  participants(tx:Tx,filter:DailyFilter,maxRows:number):Promise<ExecutionParticipant[]>
+  overruns(tx:Tx,filter:OverrunFilter):Promise<CourseOverrun[]>
+}
+
+export interface ReportPeriod {from:number;to:number;asOf:number}
+export interface WorkSpan {id:string;start:number;end:number|null}
+export interface SessionMetric {
+  id:string;end:number|null;outcome:'NORMAL'|'INTERRUPTED_COUNTED'|'INTERRUPTED_PRESERVED'|null
+  packageId:string;complete:boolean
+}
+export interface MethodMetric {execution:string;methodId:string;end:number|null;completed:boolean}
+export interface VolumeFacts {sessions:SessionMetric[];methods:MethodMetric[]}
+export interface VisitMetric {
+  visit:string;queued:number|null;started:number|null;examined:boolean;left:boolean;deferred:boolean
+}
+export interface ClinicalMetrics {
+  actual:VolumeFacts;history:VolumeFacts
+  steps:{session:string;end:number|null;due:number}[]
+  bedWork:WorkSpan[];direct:WorkSpan[];exams:WorkSpan[]
+  cleaning:WorkSpan[];waitingForCleaner:WorkSpan[];visits:VisitMetric[]
+}
+export interface ClinicalMetricsReader<Tx>{
+  read(tx:Tx,period:ReportPeriod):Promise<ClinicalMetrics>
+}

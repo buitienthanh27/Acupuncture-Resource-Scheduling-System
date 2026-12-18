@@ -48,6 +48,10 @@ export interface EmployeeDutyPort<Tx> {
   }[]>
   finalizePending(tx: Tx, employeeId: string, version: number, actor: string, reason: string): Promise<EmployeeInfo>
 }
+export interface ResourceActions<Tx> extends Pick<EmployeeDutyPort<Tx>,'finalizePending'> {
+  markFault(tx:Tx,kind:'beds'|'machines',id:string,version:number):Promise<void>
+  relocate(tx:Tx,id:string,version:number,bed:string):Promise<void>
+}
 export interface DiagnosisCatalogPort<Tx> {
   diagnosisAt(tx: Tx, code: string, when: number | null): Promise<{ id: string; version: number; name: string } | null>
   activeDiagnosis(tx: Tx, id: string): Promise<boolean>
@@ -100,7 +104,7 @@ export interface DispatchCatalog<Tx> {
     override: 'FIXED' | 'FLEXIBLE' | null
     qualifications: { employeeId: string; procedureId: string; start: number; end: number | null
       skills: ('DIRECT' | 'SETUP_DIRECT' | 'MACHINE_RUN' | 'CLOSEOUT')[] }[]
-    versions: { versionId: string; procedureId: string; device: string | null
+    versions: { versionId: string; name?:string; procedureId: string; device: string | null
       steps: { stepKind: 'DIRECT' | 'SETUP_DIRECT' | 'MACHINE_RUN' | 'CLOSEOUT'
         durationMinutes: number; allowCloseoutHandoff: boolean }[] }[]
   }>
@@ -109,4 +113,12 @@ export interface DispatchCatalog<Tx> {
 export interface DispatchControls<Tx> {
   setMode(tx: Tx, mode: 'RECOMMEND_ONLY' | 'AUTO_ASSIGN'): Promise<void>
   resume(tx: Tx): Promise<void>
+}
+
+export interface CapacityHistoryReader<Tx> {
+  // A current duty flag cannot prove availability for an earlier shift.
+  capacityHistory(tx:Tx,from:number,to:number):Promise<{
+    beds:string[];employees:string[]
+    qualified:{id:string;start:number;end:number|null}[]
+  }>
 }

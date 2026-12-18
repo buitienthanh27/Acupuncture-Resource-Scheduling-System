@@ -16,6 +16,8 @@
   font: 400 15px/1.5 'Be Vietnam Pro', 'Segoe UI', sans-serif;
   overflow-wrap: anywhere;
 }
+.shell:has(>aside) { grid-template: minmax(0,1fr) / auto minmax(0,1fr) }
+.shell:has(>aside)>:is(main,div,section) {min-width:0}
 .shell *, .shell *::before, .shell *::after { box-sizing: border-box }
 .shell :is(h1,h2,h3,p,fieldset) { margin: 0 }
 .shell :is(h1,h2,h3,strong,button,th) { font-weight: 600 }
@@ -274,8 +276,9 @@
 @media (max-width: 1200px) {
   .bar {padding-inline:14px;gap:14px}
   .bar strong {font-size:20px;white-space:nowrap}
-  .bar nav {gap:4px}
-  .bar nav a,.bar button {padding-inline:10px;font-size:14px;white-space:nowrap}
+  .bar nav {gap:2px}
+  .bar div>button:disabled svg {display:none}
+  .bar nav a,.bar button {padding-inline:7px;font-size:14px;white-space:nowrap}
   .bar div span {max-width:158px;line-height:1.3;font-size:13px}
 }
 

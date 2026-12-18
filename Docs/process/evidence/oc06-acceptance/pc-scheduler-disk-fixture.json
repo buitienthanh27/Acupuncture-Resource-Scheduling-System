@@ -1,0 +1,16 @@
+{
+  "mode": "disk-fixture",
+  "manifest": "2a674b6af1c22f43449a8ead5cbf044d707f8c760e60fbaf208986d7ccbced77",
+  "at": "2026-12-18T14:30:05.757Z",
+  "isolatedFixture": true,
+  "readyAuthenticated": true,
+  "reinitializeRefused": true,
+  "schedulerDiskFixture": {
+    "observedFreeBytes": 156645392384,
+    "syntheticRequiredBytes": 176646895616,
+    "aboveThreshold": true,
+    "insufficient": "NO_SPACE",
+    "missing": true,
+    "returned": true
+  }
+}

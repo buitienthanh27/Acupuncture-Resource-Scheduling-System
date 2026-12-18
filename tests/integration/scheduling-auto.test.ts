@@ -45,6 +45,14 @@ it('suspends Auto across role or mode changes after crash, enforces recovery, th
   expect(attempts.map(r=>r.status).sort()).toEqual([200,409])
   expect((await startup.inspect(new AbortController().signal)).autoResumeRequired).toBe(false)
   expect(await count()).toBe(0)
+  for(const role of ['ADMIN','TEAM_LEAD']){
+    const active=await sessionFor('desk'+role.toLowerCase().replace('_',''),role)
+    const restart=new ReadStartup(async()=>true,startup,true)
+    expect(await restart.read()).toEqual({status:'READY'})
+    restart.cancel()
+    expect((await command('resume-auto',{},active)).status).toBe(200)
+    expect(await count()).toBe(0)
+  }
   await db.pool.query('UPDATE user_sessions SET revoked_at=clock_timestamp()')
   await run()
   await run()
@@ -53,4 +61,4 @@ it('suspends Auto across role or mode changes after crash, enforces recovery, th
     .toEqual([{status:'RESERVED', dispatch_source:'AUTO_ASSIGN', actual_started_at:null}])
   expect((await runtime.query("SELECT actor_kind,actor_user_id FROM audit_logs WHERE action_code='DISPATCH_AUTO'")).rows)
     .toEqual([{actor_kind:'SYSTEM',actor_user_id:null}])
-},15000)
+},20000)

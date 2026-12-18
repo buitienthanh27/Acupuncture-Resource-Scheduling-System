@@ -4,7 +4,9 @@
 
 18/12/2026 · [Rà soát OC-04](../process/evidence/oc04-final-2026-12-18.md) · [Nghiệp vụ đã duyệt](11-review-oc05.md) · [12 yêu cầu, 59 kịch bản](../../openspec/changes/build-station-dashboard-and-execution-workflow/specs/station-dashboard-and-execution/spec.md) · [53 đầu việc](../../openspec/changes/build-station-dashboard-and-execution-workflow/tasks.md) · [Prompt Stitch 50–57](../design/stitch/11-oc05-prompts.txt)
 
-**Khuyến nghị bắt đầu bằng một lượt từ giữ giường đến xác nhận sạch.** Kế hoạch dưới đây chuẩn bị cho OC-05. Chưa triển khai hoặc đánh dấu bất kỳ đầu việc nào trong gói này. Mẫu 44–49 phục vụ điều phối. Nhóm 50–57 là số đề xuất cho phần thực hiện tại quầy, đang chờ thiết kế từ chủ dự án.
+[Đã kiểm 53/53 mục tại máy, gồm bản đóng gói thử và hồi quy OC-01 đến OC-05](../process/evidence/oc05-final-2026-12-18.md).
+
+**Đã bắt đầu OC-05 theo [quyết định 18/12](../process/records.md#oc04-accept-oc05-start-20261218).** Đã chạy một lượt từ giữ giường đến xác nhận sạch qua API với PostgreSQL thử. [Bằng chứng thực hiện và phần còn mở](../process/evidence/oc05-execution-2026-12-18.md). Mẫu 44–49 phục vụ điều phối. Đã nhận [43 khung 50–57](../design/stitch/12-oc05-review.md) và tích hợp thao tác trên bảng trung tâm. [Cách thử và kết quả ban đầu](../process/evidence/oc05-ui-2026-12-18.md).
 
 ## Kiểm tra đầu vào
 
@@ -24,7 +26,7 @@
 | 2 | 2.2–2.5, 2.11, 2.14, 3.4–3.5, 3.8–3.9 · một lượt trọn vẹn | Ghi tiếp xúc trước hoặc cùng lúc bắt đầu. Phân công → bắt đầu → kết thúc chuyên môn → rời giường → dọn → xác nhận sạch. Hai lệnh đồng thời chỉ có một kết quả, một lần tính buổi. Không nhả vì hết đồng hồ. |
 | 3 | 2.6–2.10, 2.12–2.13, 2.15, 3.10 · ngoại lệ | Đổi máy, mất giám sát, thay người, chuyển trạm, đổi chỉ định, gián đoạn và đính chính. Dọn trạm cũ không tăng buổi. Giữ chỉ định, lần thực hiện, thời gian từng đoạn và mọi ngày báo cáo bị ảnh hưởng. |
 | 4 | 3.2–3.3, 3.6–3.7 · đồng bộ | Mở rộng bộ quản lý kết nối hiện có. Không mở kênh thứ hai. Lệnh lỗi rollback đầy đủ. Lệnh đã ghi nhưng mất phản hồi được đối chiếu bằng biên nhận và dữ liệu mới. |
-| 5 | 4.1–4.11 · giao diện | Chờ nhận và review từng khung từ Stitch. Tận dụng /board, kiểm chuột, bàn phím, focus, quyền và dữ liệu cũ tại 1440×900 và 1024×768. |
+| 5 | 4.1–4.11 · giao diện | Đã rà từng nhóm Stitch. Tiếp tục trên /board, kiểm chuột, bàn phím, focus, quyền và dữ liệu cũ tại 1440×900 và 1024×768. |
 | 6 | 5.1–5.10 · hồi quy và bàn giao | Chạy trình duyệt, Electron và PG18. Tách bằng chứng bản cài, máy khách và UAT. Giữ Not Run cho phần thiếu môi trường hoặc quyền. |
 
 ## Ba phép thử nên viết trước

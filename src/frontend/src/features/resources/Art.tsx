@@ -3,6 +3,12 @@ import { usage, type Bed } from './resources'
 import s from './Resources.module.css'
 
 const paths = {
+  person:'M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 6 0 0 1 6-6h3q2 0 3 1m4 1v7m-3.5-3.5h7',
+  chart:'M3 3v18h18M8 16v-5m5 5V5m5 11V8',sim:'M3 17l6-7 5 4 7-10m-6 0h6v6M3 21h18',
+  users:'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M1 21v-2q0-4 5-4h4q5 0 5 4v2M16 4q6 3 0 8m2 3q4 1 4 6',
+  audit:'M7 4H5q-2 0-2 2v13q0 2 2 2h13q2 0 2-2V6q0-2-2-2h-2M8 2h7v5H8zM7 11h9m-9 5h6',
+  expand:'M3 4h18v16H3zM9 4v16m5-11 3 3-3 3',fold:'M3 4h18v16H3zM9 4v16m8-11-3 3 3 3',
+  reload:'M3 12a9 9 0 1 1 3 7m-3-13v6h6',
   grid:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   list:"M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5",search:"M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5",
   plus:"M5 12h14M12 5v14",close:"M6 6l12 12M18 6L6 18",check:"M5 12l4 4 10-10",ready:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 12l3 3 5-6",

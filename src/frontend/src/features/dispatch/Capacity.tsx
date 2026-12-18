@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react'
-import {Link} from 'react-router'
+import {Gate} from '../intake/IntakePanel'
 import {clock,hour} from '../intake/desk'
 import base from '../resources/Resources.module.css'
 import {Icon} from '../resources/Art'
@@ -18,6 +18,7 @@ export function CapacityStrip({ui}:{ui:BoardUI}){
   const {board:b,forecast:f,forecasting,forecastError}=ui
   const closed=ui.now>=b.cutoff||!b.accepting
   const warning=f?.additionalNew===0&&!closed
+  if(ui.stale)return <Note warn>Dự báo tạm ẩn · Dữ liệu lúc {clock(b.asOf)} cần được cập nhật.</Note>
   return <section className={s.forecast} aria-label="Dự báo cuối ca">
     <div><strong>Dự báo đến {hour(b.shiftEnd)}</strong><small>{forecasting?'Đang tính…':forecastError?'Chưa có kết quả':
       closed?'Đã ngừng nhận':!ui.profile?'Chưa chọn giả định':f?.conditional||timed(f?.termination)?'Có điều kiện':f?'Cập nhật '+clock(f.asOf):'Đang chờ'}</small></div>
@@ -43,7 +44,7 @@ export function CapacityPanel({ui,feedback}:{ui:BoardUI;feedback:ReactNode}){
       onClick={()=>{ui.open('capacity');ui.setProfile({mix,initialExamRatio:ratio/100})}}>Tính lại dự báo</button>:
       ui.loading?(ui.forecasting?<button onClick={ui.cancelForecast}>Hủy dự báo</button>:null):
       <button className={base.primary} onClick={()=>ui.open('profile')} disabled={ui.stale}>Điều chỉnh giả định</button>}>
-    {configure?<><h3>Cơ cấu gói của khách mới</h3>
+    {ui.stale?<Note warn>Dữ liệu đã thay đổi. Tải lại để xem dự báo.</Note>:configure?<><h3>Cơ cấu gói của khách mới</h3>
       {!mix.length&&<Note warn>Chưa có gói đủ dữ liệu. Kiểm tra danh mục đã duyệt.</Note>}
       {mix.map((x,i)=><div key={i} className={s.mix}>
         <label>Gói {i+1}<select value={x.packageId} onChange={e=>edit(mix.map((y,j)=>i===j?{...y,packageId:e.target.value}:y))}>
@@ -60,8 +61,14 @@ export function CapacityPanel({ui,feedback}:{ui:BoardUI;feedback:ReactNode}){
       <p>Số lượt khám làm tròn lên. Giả định khách mới đến ngay và đủ điều kiện sau khi xét người đang chờ.</p>
       <Note>Áp dụng cấu hình hiện hành · Khám {b.exam} phút · Chuyển {b.between} phút · Vệ sinh {b.cleanup} phút. Dự báo không tạo giữ chỗ.</Note></>:
     ui.loading?<Note>Đang tính lại dự báo theo giả định mới…</Note>:<>
+      {ui.access.lead&&<details className={s.gate} open={closed}>
+        <summary>Cửa tiếp nhận · {b.extended?'Gia hạn đến':'Ngừng nhận'} {hour(b.cutoff)}</summary>
+        <Gate user={ui.user} data={{opened:true,gate:b.gate==='OPEN'?'OPEN':'PAUSED',accepting:b.accepting,
+          window:{key:b.windowKey,start:b.start,end:b.shiftEnd,cutoff:b.baseCutoff??b.cutoff,until:b.extended?b.cutoff:null}}}
+          ui={{now:ui.now,busy:ui.busy,blocked:ui.stale||ui.loading,send:ui.send}}/>
+      </details>}
       {ui.forecastError&&<Note warn>{ui.forecastError} <button onClick={ui.reload}>Thử lại</button></Note>}
-      {!f&&ui.forecastError?null:closed?<Note warn>Đã ngừng nhận mới. Tiếp tục xử lý hàng chờ. <Link to="/intake">Xem cửa nhận và gia hạn</Link></Note>:
+      {!f&&ui.forecastError?null:closed?<Note warn>Đã ngừng nhận mới. Tiếp tục xử lý hàng chờ.</Note>:
        !profile?<Note>Chọn cơ cấu gói và tỷ lệ khám đầu để ước số khách mới có thể nhận thêm.</Note>:
        f?.additionalNew===0?<Note warn>Chưa tìm được suất nhận thêm. Đây là cảnh báo, cửa tiếp nhận vẫn mở.</Note>:
        f?.additionalNew==null?<Note warn>Chưa xác định số lượt nhận thêm. Kiểm tra hàng chờ và giả định.</Note>:
@@ -76,7 +83,7 @@ export function CapacityPanel({ui,feedback}:{ui:BoardUI;feedback:ReactNode}){
         <h3>Người đang chờ · {clock(f.asOf)}</h3>
         {f.details.map(x=>{
           const v=person(b,x.visit)
-          return <div className={s.between} key={x.visit}><span>{v?titleOf(v):'Lượt trong ca'}</span>
+          return <div className={s.between} key={x.visit}>{v?<button onClick={()=>{ui.pick(v.id);ui.open()}}>{titleOf(v)}</button>:<span>Lượt trong ca</span>}
             <strong>{x.start&&x.release?hour(x.start)+' – '+hour(x.release):x.status==='UNKNOWN'?'Chưa đủ dữ liệu':
               x.status==='UNCERTAIN'?'Chưa xác định':'Chưa xếp kịp'}</strong></div>
         })}

@@ -7,6 +7,7 @@ export type Mode='RECOMMEND_ONLY'|'AUTO_ASSIGN'
 export interface Patient {
   id:string;name:string;code:string;version:number;state:keyof typeof states;queued:number;arrived:number
   completed:number;total:number|null;bypasses:number;examDesk:string|null;examiner:string|null;due:number|null
+  patientId?:string;courseId?:string;courseVersion?:number;acknowledged?:boolean
   guard:string;waitUntil:number|null;prior:string[]
   items:{id:string;name:string;device:string|null;minutes:number}[]
 }
@@ -14,14 +15,30 @@ export interface Employee {
   id:string;name:string;code:string;canTreat:boolean;canExamine:boolean;employment:string;duty:string
   pending:string|null;busy:boolean;busyUntil:number|null;load:number;monitors:number;monitorLimit:number|null
 }
+export interface BedUse {
+  id:string;bed:string;held:number;contact:number|null;vacated:number|null;cleaning:number|null;cleaner:string|null
+  minimum:number|null;pausedMs:number;pausedAt:number|null;confirmed:number|null
+}
+export interface Step {
+  id:string;kind:string;name:string;execution:string;item?:string;procedure:string;device:string|null
+  status:string;employee:string|null;machine:string|null;start:number|null;end:number|null;due:number;planned:number
+  pauseId?:string;resumeApproved:boolean;acknowledged:boolean;recipients:string[]
+  segments:{kind:string;start:number;end:number|null;employeeId?:string;machineId?:string}[]
+}
 export interface Active {
+  actualStart?:number|null;actualEnd?:number|null;transferTarget?:string;transferVersion?:number;verified?:boolean
+  orderVersion?:number;orderChanged?:boolean;outcome?:string|null;counted?:boolean|null
+  steps?:Step[];beds?:BedUse[]
+  incidents?:{id:string;kind:string;at:number;resource:string}[]
+  moves?:{move:string;kind:string;resource:string;phase:string;start:number;end:number|null}[]
   id:string;visit:string;bed:string;version:number;source:string;status:string;start:number;finish:number
   primary:string;employees:string[];contact:boolean;review:boolean
 }
 export interface Board extends Version {
-  asOf:number;windowKey:string;start:number;shiftEnd:number;cutoff:number;extended:boolean
+  asOf:number;windowKey:string;start:number;shiftEnd:number;baseCutoff?:number;cutoff:number;extended:boolean
   mode:Mode;autoResumeRequired:boolean;accepting:boolean;gate:string
   employees:Employee[];visits:Patient[];active:Active[];beds:Bed[];machines:Machine[]
+  methods?:{id:string;procedureId:string;name:string;totalMinutes:number}[]
   preferences:Preferences;packages:{id:string;name:string;minutes:number}[]
   cleanup:number;between:number;exam:number
 }
@@ -40,8 +57,8 @@ export interface Forecast extends Stamp {
   details:{visit:string;start:number|null;release:number|null;status:string}[]
   profile:Profile|null;status:string;termination:string;allocation:{packageId:string;count:number;exams:number}[]
 }
-export type Panel='recommend'|'manual'|'wait'|'staff'|'settings'|'mode'|'resume'|'capacity'|'profile'|'bed'
-export type Intent={path:string;data:object;reason:string;method?:'PATCH';message:string}
+export type Panel='notices'|'correct'|'excess'|'replace'|'recommend'|'manual'|'wait'|'staff'|'settings'|'mode'|'resume'|'capacity'|'profile'|'bed'
+export type Intent={keepBed?:string;path:string;data:object;reason:string;method?:'PATCH'|'POST';message:string}
 export const modeName=(m:Mode)=>m==='AUTO_ASSIGN'?'Tự động':'Gợi ý'
 export const who=(b:Board,id:string)=>b.employees.find(e=>e.id===id)?.name??'Chưa rõ'
 export const bedName=(b:Board,id:string)=>b.beds.find(e=>e.id===id)?.code??'Giường'
@@ -85,6 +102,14 @@ export const problems:Record<string,string>={
   QUEUE_PRIORITY:'Có lượt trước đủ điều kiện. Cần xem xét và ghi lý do cho từng ngoại lệ.',
   NO_FEASIBLE_PLAN_WITHIN_BUDGET:'Chưa tìm được phương án trong thời gian cho phép. Hãy thử lại.',
   DISPATCH_BUSY:'Máy đang tính yêu cầu khác. Vui lòng thử lại.',
+  INVALID_ACTUAL_TIME:'Kiểm tra thứ tự, giờ thực tế, thời gian chuyển bước và các khoảng đã ghi.',
+  INVALID_CLEANUP:'Kiểm tra lúc rời giường, người dọn và thời gian vệ sinh thực tế.',
+  PROCEDURE_LIMIT:'Chỉ định vượt giới hạn thủ thuật. Kiểm tra lịch sử và điều kiện sử dụng lại.',
+  HISTORY_REVIEW:'Cần đối chiếu lịch sử trước khi tiếp tục.',
+  INVALID_STEP:'Bước này chưa thể thực hiện. Đối chiếu tiến trình và tải lại.',
+  INVALID_HANDOFF:'Không đủ điều kiện bàn giao. Kiểm tra người đang làm và người nhận.',
+  INCOMPLETE_ORDER:'Còn bước cần hoàn tất trước khi kết thúc buổi.',
+  BED_USE_UNVERIFIED:'Kiểm tra lại việc sử dụng giường trước khi xác nhận.',
   INVALID_DATA:'Dữ liệu chưa hợp lệ. Kiểm tra các trường và kích thước kịch bản.',
   INVALID_WAIT:'Giờ xét lại phải nằm trong ca và sau giờ hiện tại.',
   INVALID_PROFILE:'Kiểm tra lại cơ cấu gói và tỷ lệ khám đầu.',

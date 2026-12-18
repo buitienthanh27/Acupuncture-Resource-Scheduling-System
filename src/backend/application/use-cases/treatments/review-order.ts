@@ -59,7 +59,7 @@ export async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:S
 }
 
 // Caller keeps the transaction through allocation/start and binds the plan to this exact order version.
-export async function lockedOrderGuard(d:OrderDependencies,tx:Tx,patientId:string,visitId:string,orderVersion:number,phase:'COMMIT'|'START'){
+export async function lockedOrderGuard(d:OrderDependencies,tx:Tx,patientId:string,visitId:string,orderVersion:number,phase:'COMMIT'|'START',effectiveAt?:number){
   const patient=await d.patients.forTransaction(tx).get(patientId,true)
   requireFact(patient?.active&&!patient.historyReviewRequired,'HISTORY_REVIEW')
   const visits=d.visits.forTransaction(tx)
@@ -68,7 +68,7 @@ export async function lockedOrderGuard(d:OrderDependencies,tx:Tx,patientId:strin
   requireFact(phase==='COMMIT'?v.state==='QUEUED_FOR_BED':['ALLOCATED','IN_TREATMENT'].includes(v.state),'STALE_REVISION')
   const state=await d.windows.current(tx,true)
   requireFact(!state.recovery,'RECOVERY_REQUIRED')
-  const check=await inspect(d,tx,v,course,state)
+  const check=await inspect(d,tx,v,course,effectiveAt===undefined?state:{...state,now:effectiveAt})
   requireFact(check.order.version===orderVersion,'STALE_REVISION')
   requireFact(!check.overrun,'COURSE_OVERRUN')
   requireFact(!check.chart.history.reviewRequired&&!check.changed&&!check.affected.hold.length,'HISTORY_REVIEW')

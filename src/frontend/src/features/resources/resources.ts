@@ -32,6 +32,8 @@ export interface Snapshot {
   revision: string
 }
 export interface Session {
+  recovery?:boolean
+  displayName?:string
   id: string
   roles: string[]
   csrfToken: string

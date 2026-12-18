@@ -28,12 +28,13 @@ export interface Identity { actor:string; epoch:string; key:string; reason:strin
 export interface Action extends Identity { operation:string; payload:unknown }
 export interface Receipt { value:unknown; revision:string; configVersion:number; pending:boolean }
 export interface Authorization {
-  require(tx:Tx,actor:string,permission:'board:read'|'dispatch:evaluate'|'capacity:forecast'|'dispatch:commit'|'dispatch:mode'|'dispatch:approve-bypass'|'queue:wait'|'simulations:run'|'patients:read'|'intake:write'|'diagnosis:confirm'|'diagnosis:review'|'intake:extend'|'intake:gate'|'visits:cancel'|'exam:start'|'exam:complete'|'queue:presence'|'order:verify'|'course:ack-overrun'|'course:close'|'history:preview'|'history:verify'|'history:confirm'|'scenario-b:approve'|'course:confirm-total'):Promise<void>
+  require(tx:Tx,actor:string,permission:'board:read'|'dispatch:evaluate'|'capacity:forecast'|'dispatch:commit'|'dispatch:mode'|'dispatch:approve-bypass'|'queue:wait'|'simulations:run'|'patients:read'|'intake:write'|'diagnosis:confirm'|'diagnosis:review'|'intake:extend'|'intake:gate'|'visits:cancel'|'exam:start'|'exam:complete'|'queue:presence'|'order:verify'|'course:ack-overrun'|'course:close'|'print:operational'|'backfill:write'|'history:preview'|'history:verify'|'history:confirm'|'execution:any'|'execution:ack-overdue'|'execution:approve-resume'|'execution:correct'|
+    'cleanup:confirm'|'cleanup:reassign'|'incident:approve-transfer'|'incident:transfer'|'scenario-b:approve'|'course:confirm-total',closeout?:boolean):Promise<void>
 }
 export interface AuditPort extends Authorization {
   claim(tx:Tx,action:Action):Promise<Receipt|null>
   remember(tx:Tx,action:Action,result:Receipt):Promise<void>
-  record(tx:Tx,event:{actor:string;event:string;reason:string;at:number;entityType:'dispatch'|'patient'|'intake'|'visit'|'course';entity:string;before:unknown;after:unknown}):Promise<void>
+  record(tx:Tx,event:{actor:string;event:string;reason:string;at:number;entityType:'session'|'dispatch'|'patient'|'intake'|'visit'|'course';entity:string;before:unknown;after:unknown},closeout?:boolean):Promise<void>
 }
 export interface ClinicalScope {
   uow:UnitOfWork

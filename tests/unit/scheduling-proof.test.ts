@@ -59,7 +59,7 @@ it('replays a tight candidate budget without bypassing the first patient or inve
   expect(forecast(s,{mix:[{packageId:'pkg',weight:1}],initialExamRatio:0},s.queue).additionalNew).toBeNull()
 })
 
-it('DSP-17-S3 an exhausted queue audit cannot certify a placement for the later patient',()=>{
+it('DSP-17-Cloudinary an exhausted queue audit cannot certify a placement for the later patient',()=>{
   const later=demand('P2')
   const s=fixture([demand('P1'),later])
   const schedule=solve({...s,queue:[later]}).schedule

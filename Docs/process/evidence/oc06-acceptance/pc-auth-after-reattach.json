@@ -1,0 +1,8 @@
+{
+  "mode": "smoke",
+  "manifest": "e21f3c44a39344e93e7a833db2372cbe3a88bb6ec2c282ff8119fa9a9ae39628",
+  "at": "2026-12-18T14:34:21.930Z",
+  "isolatedFixture": true,
+  "readyAuthenticated": true,
+  "reinitializeRefused": true
+}

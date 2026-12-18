@@ -26,7 +26,8 @@ export class PgClinicalReader implements ClinicalReader {
       WHERE st.monitor_employee_id=$1 AND st.step_kind='MACHINE_RUN' AND t.status IN ('RESERVED','IN_PROGRESS')
         AND (st.status IN ('IN_PROGRESS','PAUSED') OR (st.status='PLANNED' AND upper(st.planned_range)>statement_timestamp()))
       ORDER BY start,owner,kind`,[employee])
-    const actual=rows.filter(r=>r.actual)
+    // A finite transition buffer blocks scheduling but has no work to hand over.
+    const actual=rows.filter(r=>r.actual&&r.end===null)
     return {actual:new Set(actual.map(r=>r.owner)).size,monitors:actual.filter(r=>r.kind==='MONITOR').length,
       plannedIds:[...new Set(rows.filter(r=>!r.actual).map(r=>r.owner))],
       busy:rows.map(({kind,start,end,plannedExamId})=>({kind,start,end,plannedExamId}))}
@@ -69,6 +70,8 @@ export class PgClinicalReader implements ClinicalReader {
         ) AS employees,EXISTS(SELECT FROM resource_reservations r WHERE r.session_id=t.id
           AND r.resource_kind='BED' AND r.bed_contact_at IS NOT NULL) AS contact
       FROM treatment_sessions t WHERE t.status IN ('RESERVED','IN_PROGRESS','AWAITING_CLEANUP')
+        OR EXISTS(SELECT FROM resource_reservations r WHERE r.session_id=t.id AND r.resource_kind='BED'
+          AND r.status='ACTIVE' AND r.reservation_phase='ACTUAL' AND r.bed_contact_at IS NOT NULL)
       ORDER BY t.id`)).rows
   }
   async holds(tx: Tx, asOf: number, omitSession?: string) {
@@ -76,10 +79,12 @@ export class PgClinicalReader implements ClinicalReader {
       SELECT resource_kind AS kind, resource_id AS id, reservation_phase AS phase,
         COALESCE(session_step_id, initial_exam_id, id)::text AS "stepId",
         ${ms('lower(occupied_range)')} AS start, ${ms('upper(occupied_range)')} AS "end"
-      FROM resource_reservations WHERE session_id IS DISTINCT FROM $2::uuid AND status='ACTIVE' AND occupied_range && tstzrange($1,NULL,'[)')
+      FROM resource_reservations WHERE ($2::uuid IS NULL OR session_id IS DISTINCT FROM $2::uuid) AND status='ACTIVE' AND occupied_range && tstzrange($1,NULL,'[)')
       UNION ALL
       SELECT 'MONITOR', monitor_employee_id, CASE WHEN status='PLANNED' THEN 'PLANNED' ELSE 'ACTUAL' END, id::text,
-        CASE WHEN status='PLANNED' THEN ${ms('lower(planned_range)')} ELSE ${ms('actual_started_at')} END,
+        CASE WHEN status='PLANNED' THEN ${ms('lower(planned_range)')}
+          ELSE coalesce((SELECT (seg->>'start')::float8 FROM jsonb_array_elements(effective_segments) seg
+            WHERE seg->>'kind'='MONITOR' AND seg->>'end' IS NULL LIMIT 1),${ms('actual_started_at')}) END,
         CASE WHEN status='PLANNED' THEN ${ms('upper(planned_range)')} ELSE NULL END
       FROM treatment_session_steps WHERE session_id IS DISTINCT FROM $2::uuid AND step_kind='MACHINE_RUN' AND monitor_employee_id IS NOT NULL AND
         (status IN ('IN_PROGRESS','PAUSED') OR (status='PLANNED' AND upper(planned_range)>$1 AND EXISTS (
@@ -99,9 +104,10 @@ export class PgClinicalReader implements ClinicalReader {
         previous.primary_id AS "previousPrimary", history.staff AS prior
       FROM visits v JOIN treatment_courses c ON c.id=v.course_id JOIN patients p ON p.id=v.patient_id
       LEFT JOIN LATERAL (
-        SELECT t.primary_employee_id AS primary_id FROM treatment_sessions t JOIN visits old ON old.id=t.visit_id
+        SELECT COALESCE((t.dispatch_explanation->'execution'->>'correctedPrimary')::uuid,t.primary_employee_id) AS primary_id FROM treatment_sessions t JOIN visits old ON old.id=t.visit_id
         WHERE old.patient_id=v.patient_id AND t.status='COMPLETED' AND t.actual_treatment_end_at IS NOT NULL
-        ORDER BY t.actual_treatment_end_at DESC,t.id LIMIT 1
+        ORDER BY COALESCE((t.dispatch_explanation->'execution'->>'correctedEnd')::float8,
+          extract(epoch FROM t.actual_treatment_end_at)*1000) DESC,t.id LIMIT 1
       ) previous ON true
       LEFT JOIN LATERAL (
         SELECT ARRAY(SELECT DISTINCT emp FROM treatment_sessions t JOIN visits old ON old.id=t.visit_id
@@ -109,7 +115,8 @@ export class PgClinicalReader implements ClinicalReader {
           CROSS JOIN LATERAL (
             SELECT st.assigned_employee_id AS emp WHERE st.effective_segments='[]'::jsonb
             UNION SELECT st.monitor_employee_id WHERE st.effective_segments='[]'::jsonb
-            UNION SELECT (segment->>'employeeId')::uuid FROM jsonb_array_elements(st.effective_segments) segment
+            UNION SELECT COALESCE(t.dispatch_explanation->'execution'->'effective'->(segment->>'id')->>'employeeId',
+              segment->>'employeeId')::uuid FROM jsonb_array_elements(st.effective_segments) segment
               WHERE segment->>'kind' IN ('DIRECT','MONITOR') AND segment->>'end' IS NOT NULL
             UNION SELECT (participant->>'employeeId')::uuid
               FROM jsonb_array_elements(st.historical_participants) participant

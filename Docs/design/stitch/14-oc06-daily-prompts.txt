@@ -1,0 +1,23 @@
+CLINICFLOW DESKTOP · OC-06 · 62–64 · BÁO CÁO TẠI QUẦY
+
+Thêm khung vào dự án Stitch ClinicFlow hiện tại. Giữ nguyên các khung trước. Kế thừa mẫu 08B và bảng dữ liệu Tiếp nhận, dùng dải thông tin gọn của 48A và cách hiển thị giả định của 49B. Nền trắng ngà, xanh ngọc đậm, màu bạc hà cho dòng được chọn, viền đá mảnh, Be Vietnam Pro. Theo SAP Fiori về mật độ thông tin, Microsoft Fluent cho menu, focus và hộp thoại Windows. Dùng tiếng Việt, dữ liệu giả, giờ 24h theo Việt Nam, ba vai trò Chủ phòng khám, Quản trị viên, Điều phối viên. Giữ mục Mô phỏng hiện có. Không tạo ứng dụng di động.
+
+Mỗi khung dưới đây cần bản riêng 1440×900, thêm 1024×768 cho 62A, 62C, 63A, 64A. Ở bản gọn, ưu tiên cột chính, mở chi tiết bằng ngăn thay vì cuộn ngang cả cửa sổ. Cỡ chữ dễ đọc, tương phản từ 4,5 trên 1, trạng thái luôn có chữ. Tập trung vào công việc, không vẽ biểu đồ minh họa, không lạm dụng thẻ số liệu.
+
+62 · Thực hiện trong ngày
+62A · Báo cáo ngày 18/12/2026, chọn ngày, lọc nhân viên, thủ thuật, Xóa lọc, Xem trước và Lưu Excel. Dải nhỏ tách 1 bệnh nhân, 2 lần thủ thuật, 3 dòng nhân viên và số đang làm chưa xuất. Bảng chính có bệnh nhân, nhân viên, thủ thuật, giờ tham gia, vai trò, phút trực tiếp và trạng thái. Dữ liệu giả BN-014 An Mẫu. Điện châm do Lan Mẫu chuẩn bị và giám sát, Mai Mẫu kết thúc. Xoa bóp do Lan Mẫu. Có ba dòng, hai dòng đầu cùng một lần điện châm. Giữ thứ tự khi lọc, mã có số 0 đầu.
+62B · Chi tiết dòng hiển thị mã bệnh đúng hồ sơ, mã lượt, mã lần thực hiện, nguồn và mốc dữ liệu. Ghi rõ giờ đầu và cuối có thể bao gồm gián đoạn. Giám sát thuần là 0 phút trực tiếp. Lịch sử thiếu phút riêng để trống kèm giải thích. Phân biệt hoàn tất, gián đoạn, lịch sử nhập, đang thực hiện. Không đưa số điện thoại, năm sinh, ghi chú hay tài khoản bấm hộ vào bảng.
+62C · Lưu tệp. Hiển thị phạm vi toàn ngày hoặc đang lọc và tên ClinicFlow-Daily-2026-12-18.xlsx. Hộp chọn vị trí lưu do Windows đảm nhiệm. Hiển thị đang tạo, hủy và xác nhận thành công sau khi đã ghi trọn tệp. Tệp lọc vẫn giữ nhắc xuất lại. Không có nút “Đã lưu” tự khai.
+62D · Không có dòng vẫn cho lưu tệp có tiêu đề. Vượt giới hạn yêu cầu lọc hoặc xử lý giới hạn khi cần xuất đủ. Lỗi đĩa, hủy, phiên đổi hoặc đính chính trong lúc tạo tệp đều có hướng xử lý, không tự lưu lại và không ghi đè tệp cũ.
+
+63 · Ngày cần xuất lại
+63A · Cạnh mục Báo cáo ngày có nhắc 2 ngày. Danh sách 17 và 18/12/2026, lần sửa gần nhất, nút Xem ngày và Xuất đủ ngày từng dòng. Cùng ngày sửa nhiều lần chỉ nhắc một lần. Không hiển thị bệnh nhân trong dải nhắc.
+63B · Ngày cũ đã chuyển hết dữ liệu sang ngày mới. Cho lưu bản đầy đủ rỗng, giải thích chỉ gỡ nhắc của ngày vừa lưu. Bản cũ đến muộn thì yêu cầu tạo lại. Không mất nhắc khi đổi ca.
+63C · Đã lưu đủ, cập nhật danh sách và thông báo nhẹ. Nếu còn ngày khác thì giữ ngày đó trên màn hình. Nếu không còn ngày nào, có đường về báo cáo ngày.
+
+64 · Liệu trình vượt số buổi
+64A · Lọc theo bệnh nhân, liệu trình và trạng thái. Bảng hiển thị tên, mã, đợt, trạng thái, thực hiện, được duyệt, vượt. Ví dụ cùng một người có đợt 1 đã kết thúc 12/10 vượt 2 và đợt 2 đang điều trị 9/8 vượt 1. Mỗi đợt một dòng kể cả khi nhiều người phục vụ. Không đưa lượt mới dự kiến, 10/10 hay tổng chưa duyệt vào bảng. Có phân trang.
+64B · Chi tiết giữ đợt được chọn, giải thích số đã tính và liên kết hồ sơ đúng người. Không sửa tổng, can thiệp chỉ định hay tự đổi mã bệnh từ báo cáo.
+64C · Chưa phát sinh vượt, không có kết quả theo bộ lọc, bị thu hồi phiên, tải lại sau lỗi. Khi mất quyền, ẩn ngay dữ liệu trước đó.
+
+Mọi xác nhận dùng modal chung. Escape hoặc nhấp nền chỉ đóng lớp trên cùng khi an toàn. Giữ focus, không gửi lặp và không đóng khi đang ghi. Hiển thị rõ trạng thái bằng bàn phím. Các con số là ví dụ, không phải giới hạn vận hành.

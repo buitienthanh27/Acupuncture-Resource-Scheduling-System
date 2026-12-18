@@ -1,5 +1,7 @@
 // Clinical commands supply identifiers, progress and window metadata only.
 const fields = new Set([
+  'minimumFreeGB','from','to','exportId','epoch','correctionRevision','rowCount','sha256',
+  'dates','day','revision','segmentId','evidence','previous','corrected','stepId','executionId','reservationId','outcome','counted','alarmId','recordedAt','moveId','pauseId','recipientId',
   'id','code','version','rowVersion','employeeId','employee','roles','active','kind','name','displayName',
   'admin','zone','sortOrder','state','employment','duty','pending','canTreat','canExamine','jobTitle',
   'monitorLimit','effectiveAt','skills','procedureId','procedureIds','targetStatus','limit','overloaded',

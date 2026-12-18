@@ -7,10 +7,10 @@ function denied(error:unknown){
   return error instanceof ApiError && ([401,403].includes(error.status)||['RECOVERY_REQUIRED','DATASET_MISMATCH'].includes(error.code))
 }
 function same(a:Session,b:Session){return a.id===b.id && a.csrfToken===b.csrfToken && a.roles.join()===b.roles.join()}
-export function useDesk(){
+export function useDesk(initial=''){
   const [space,setSpace]=useState<{user:Session;data:Desk;at:number;term:string}>()
   const [choice,select]=useState<Choice>()
-  const [query,setQuery]=useState('')
+  const [query,setQuery]=useState(initial)
   const [error,report]=useState(''),[notice,notify]=useState(''),[blocked,block]=useState(false)
   const [busy,setBusy]=useState(true),[locked,lock]=useState(false)
   const [now,tick]=useState(0)

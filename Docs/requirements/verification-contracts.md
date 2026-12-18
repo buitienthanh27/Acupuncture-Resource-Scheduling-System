@@ -5,7 +5,7 @@
 | ID / phiên bản | VERIFY-CONTRACT-001 / v1.9, 17/12/2026 |
 | Scope | Bổ sung thiết kế/AC cho MVP hiện hành và các yêu cầu mới DEC-PRODUCT-036..050 |
 | Trạng thái | Review từng phần; targets tải/recovery, bảo trì, nhiều phiên, timeout, mật khẩu tạm, lưu hồ sơ/backup và monitoring đã chốt theo từng lượt; không tự phê duyệt toàn bộ profile/G2/G3/G4 |
-| Execution | Toàn bộ functional/PG/Excel/performance/security/restore tests: Not Run |
+| Execution | [OC-05 tại máy](../process/evidence/oc05-final-2026-12-18.md) · [Kiểm thử Excel, phiên và phép tính KPI OC-06](../process/evidence/oc06-reporting-2026-12-18.md). Phạm vi ngoài bằng chứng, bao gồm toàn bộ profile tải và phục hồi máy khách, vẫn Not Run |
 
 ## 1. Cửa sổ và nguồn dữ liệu
 
@@ -39,13 +39,13 @@ Các ca sau là tiêu chí nghiệm thu, trạng thái **Not Run**. Không thay 
 
 | Tình huống | Kết quả cần kiểm | Spec |
 |---|---|---|
-| Một người làm hai thủ thuật tuần tự từ 08:00, Điện châm rồi Cứu, không chờ | 27 + 1 + 15 + 2 = 45 phút. Giữ người dọn và giường tới xác nhận từ 08:45. Không cộng thêm đệm cuối. | CAT-04-S3, DSP-04-S2/S3, EXE-03-S4 |
+| Một người làm hai thủ thuật tuần tự từ 08:00, Điện châm rồi Cứu, không chờ | 27 + 1 + 15 + 2 = 45 phút. Giữ người dọn và giường tới xác nhận từ 08:45. Không cộng thêm đệm cuối. | CAT-04-S3, DSP-04-S2/Cloudinary, EXE-03-S4 |
 | 9 giường, hai ca 240 và 210 phút, không nghỉ hay thiếu nguồn lực | 30 phút chưa dọn và 2 phút dọn cho cận 9 × (7 + 6) = 117. Nếu 30 phút gồm dọn thì 9 × (8 + 7) = 135. Không ghép phút dư qua ca hoặc giường. | SIM-03-S2 |
-| A đang 1/1, B đang 1/3, C chưa duyệt. Hạ trần trong khi có việc | Chỉ B còn tải trước khi thay đổi. Không tự nhả việc thực tế, cảnh báo nếu quá tải và kiểm lại lịch chưa chạy. | CAT-03-S2/S3, DSP-09-S3 |
+| A đang 1/1, B đang 1/3, C chưa duyệt. Hạ trần trong khi có việc | Chỉ B còn tải trước khi thay đổi. Không tự nhả việc thực tế, cảnh báo nếu quá tải và kiểm lại lịch chưa chạy. | CAT-03-S2/Cloudinary, DSP-09-S3 |
 | Còn 45 phút và một giường, ba nhu cầu 45/22/22 phút, đủ điều kiện | Chọn người đầu trong Auto, Recommend, gán tay không ngoại lệ, dự báo và mô phỏng. | DSP-13-S1, SIM-05-S3 |
 | Hai lượt sau đi trước có lý do, thử lại lệnh hoặc xem dự báo | Cảnh báo đúng lúc lần thứ hai hoặc phút 30, tùy điều kiện đến trước. Không đếm lặp, không phụ thuộc SSE. | DSP-13-S2..S4, DSP-14-S1/S2 |
 | Chờ 08:00, tạm vắng 08:10–08:20, bắt đầu 08:35 | Cùng visit, 35 phút chờ theo mốc gốc, nêu riêng 10 phút vắng, không cộng rời hàng hoặc khôi phục giữ chỗ cũ. | INT-09, RPT-01-S3 |
-| Máy đang bận, y lệnh không cho đổi thứ tự | FIXED dù gói cho phép đảo. Cần duyệt riêng nếu có làm đồng thời. | INT-03-S4, DSP-03-S2/S3 |
+| Máy đang bận, y lệnh không cho đổi thứ tự | FIXED dù gói cho phép đảo. Cần duyệt riêng nếu có làm đồng thời. | INT-03-S4, DSP-03-S2/Cloudinary |
 | Máy hỏng hết máy thay, giường hỏng hoặc nhân viên giám sát vắng đột xuất | Báo hai vai trò. Không tự giả có người thay. Chuyển đã duyệt giữ lịch sử giường, cùng session/execution, không nhân đôi Excel, usage hoặc buổi. Đích đổi trạng thái thì không chuyển. | EXE-07, SEC-02-S3, RPT-02-S3 |
 
 ## 3. Excel thực hiện hằng ngày
@@ -193,9 +193,9 @@ Chạy trên bản cài đã phát hành cho kiểm thử, dữ liệu tổng h�
 | Gỡ rồi cài lại | Kiểm cùng định danh, người dùng, lịch sử điều trị, lịch giường, số lần 21/7 ngày và rà soát 42, audit, số dòng Excel và khả năng đọc bản sao cũ. | OPS-04, OPS-08 |
 | Khởi động lại máy có cụm PostgreSQL khác, mở rồi thoát Electron | Windows Service PostgreSQL 18 của ClinicFlow hoạt động độc lập. Không thay đổi cụm có sẵn. | OPS-07-S4 |
 | Windows Task Scheduler chạy bù trước khi dịch vụ dữ liệu sẵn sàng | Ghi chờ và thử lại đúng cụm, chỉ một bản hợp lệ. Không cần đăng nhập Windows hoặc mở Electron. | OPS-09-S6 |
-| 00:00 hai ngày liên tiếp, đã thoát Electron và không có người đăng nhập | Có hai bản nền mã hóa trên ổ đĩa và hai thế hệ đã xác minh qua API cùng đích S3. Bản thứ ba lỗi không làm mất hai bản trước. | OPS-04, OPS-09 |
-| Tắt máy lúc 00:00, mất mạng, mất phản hồi S3, hết chỗ hoặc sai checksum | Một bản chạy bù có giờ thật, cảnh báo ngay tại máy khi thích hợp, thử lại không nhân đôi. Không nhận là S3 thành công khi chưa xác minh. | OPS-03, OPS-09 |
-| Đối chiếu đĩa và S3 | Phục hồi thử độc lập cả hai nguồn, ghi mốc cuối tin cậy và cảnh báo S3 chậm quá 15 phút. Kiểm khóa do Owner giữ, đối chiếu trước mở lại. | OPS-02, OPS-05, OPS-09 |
+| 00:00 hai ngày liên tiếp, đã thoát Electron và không có người đăng nhập | Có hai bản nền mã hóa trên ổ đĩa và hai thế hệ đã xác minh qua API cùng đích Cloudinary. Bản thứ ba lỗi không làm mất hai bản trước. | OPS-04, OPS-09 |
+| Tắt máy lúc 00:00, mất mạng, mất phản hồi Cloudinary, hết chỗ hoặc sai checksum | Một bản chạy bù có giờ thật, cảnh báo ngay tại máy khi thích hợp, thử lại không nhân đôi. Không nhận là Cloudinary thành công khi chưa xác minh. | OPS-03, OPS-09 |
+| Đối chiếu đĩa và Cloudinary | Phục hồi thử độc lập cả hai nguồn, ghi mốc cuối tin cậy và cảnh báo Cloudinary chậm quá 15 phút. Kiểm khóa do Owner giữ, đối chiếu trước mở lại. | OPS-02, OPS-05, OPS-09 |
 | Mất phản hồi sau ghi và khởi động lại | Đối chiếu mã lệnh và trạng thái đã commit. Không tăng buổi, số lần làm thủ thuật hay số lượt bị vượt hai lần. | DSP-06, EXE-06 |
 | Máy ngoài Windows 11 x64, hoặc đăng nhập Windows sau bàn giao | Sai nền tảng dừng trước ghi. Máy đã bàn giao tự mở đúng một cửa sổ đăng nhập. Không tự đăng nhập, mở ca hoặc bật Đi làm. | OPS-07-S5/S6 |
 | Bấm X khi đang điều trị, mở lại, đổi người, hủy và xác nhận Thoát | Nhắc việc chung, không lộ thông tin. Phiên còn hạn dùng tiếp. 30 phút không hoạt động hoặc 10 giờ tuyệt đối phải đăng nhập lại. Đổi người xóa dữ liệu và stream cũ. Thoát không nhả giường. | SEC-01-S5, EXE-08 |
@@ -209,7 +209,7 @@ Chạy trên bản cài đã phát hành cho kiểm thử, dữ liệu tổng h�
 | Kiểm Electron tối thiểu, sau đó lặp trên bản cài | Chỉ một backend, React cùng nguồn HTTPS, từ chối chứng thư và cửa sổ không hợp lệ, thoát sạch không dừng PostgreSQL. Ghi bằng chứng riêng từng giai đoạn. | FND-13, OPS-07 |
 | Hai yêu cầu tạo Owner hoặc dùng cùng mã, Admin thử reset Owner, phục hồi bản cũ | Chỉ một yêu cầu hợp lệ thành công. Không reset qua Admin, cài lại hoặc dùng lại mã cũ. Đổi mã và thu hồi phiên. Không dùng khóa sao lưu để đăng nhập. | SEC-06 |
 | Kỹ thuật cập nhật thủ công ngoài giờ và chuyển máy | Chặn khi còn chạy ẩn, gói sai hoặc thiếu bản sao đã kiểm. Công cụ phục hồi riêng, Owner trực tiếp mở khóa. RTO gồm chờ khóa và đối chiếu. Chỉ một máy phục vụ. | OPS-08-S4, OPS-05-S5 |
-| Đích S3 của phòng khám | Xác minh đúng đích trong môi trường thử, không có quyền xóa, cấu hình ngoài gói, sai đích phải báo. | OPS-09-S7 |
+| Đích Cloudinary của phòng khám | Xác minh đúng đích trong môi trường thử, không có quyền xóa, cấu hình ngoài gói, sai đích phải báo. | OPS-09-S7 |
 | Nhập lịch sử tổng hợp, gồm 3/10 buổi, hai nhân viên cùng lần, nhóm lỗi, mốc 21/7 và 42 | Xem trước không ghi. Chặn sai quyền và dữ liệu thay đổi. Nhập lại giữ 3/10, một lần thủ thuật và hai dòng Excel. Không tự gán, sửa mã bệnh hoặc suy số lần từ tổng buổi. | INT-10, OPS-01, RPT-02 |
 | Cài mới không có dữ liệu cũ. Bỏ qua, hủy hoặc dùng mẫu Excel trắng | Không yêu cầu tệp hoặc cờ hoàn thành nhập. Dùng được quy trình thông thường. Bổ sung sau không ghi đè lượt có sẵn. | INT-10-S6/S8/S9 |
 | [Mẫu Excel v1](templates/ClinicFlow-History-v1.xlsx) gồm cả liệu trình đã kết thúc, mã có số 0 đầu, nhiều dòng cùng người | Chỉ đọc trang Lịch sử từ dòng 7, ngày giờ Việt Nam, bỏ trang ví dụ và dòng trống. Công thức hoặc mẫu sai được báo lỗi. | INT-10-S10 |

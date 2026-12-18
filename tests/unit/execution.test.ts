@@ -1,0 +1,76 @@
+import {affectedDays} from '../../src/backend/application/use-cases/treatments/correct-execution.js'
+import {expect,it} from 'vitest'
+import {actual,alarm,completeStep,confirmCleanup,contact,effectiveTime,finish,occupied,startCleanup,
+  startStep,stop,vacate,type Treatment,type Step} from '../../src/backend/domain/clinical/execution.js'
+
+let serial=0
+const clock=(at:number)=>({at,now:at+10,actor:'operator',uid:()=>String(++serial)})
+function sample():Treatment{
+  const step:Step={id:'direct',execution:'execution',procedure:'method',item:'item',name:'Test',
+    kind:'DIRECT',planned:100,due:200,employee:'staff',machine:null,device:null,versionId:'method-version',
+    status:'PLANNED',start:null,end:null,confirmer:null,cycleStart:null,allowHandoff:false,segments:[]}
+  return {id:'session',version:1,visit:'visit',patient:'patient',course:'course',bed:'A',primary:'staff',
+    order:'order',orderVersion:1,window:'shift',review:false,status:'RESERVED',outcome:null,start:null,end:null,
+    counted:null,countedAt:null,notes:{},steps:[step],beds:[{id:'reservation',bed:'A',held:100,contact:null,
+      vacated:null,cleaning:null,cleaner:null,minimum:null,pausedMs:0,pausedAt:null,confirmed:null}]}
+}
+it('EXE-02/03 contact stays early. No automatic release, exact cleaning threshold, one final count',()=>{
+  const t=sample(),s=t.steps[0]!,b=occupied(t)
+  contact(t,b,110)
+  startStep(t,s,clock(130),1)
+  expect(b.contact).toBe(110)
+  expect(s.segments[0]).toMatchObject({actorId:'operator',employeeId:'staff',start:130,recordedAt:140})
+  expect(alarm(s,229)).toBeNull()
+  expect(alarm(s,230)?.lateMs).toBe(0)
+  expect(()=>finish(t,clock(240))).toThrow()
+  completeStep(t,s,clock(260))
+  finish(t,clock(270))
+  expect(t).toMatchObject({outcome:'NORMAL',status:'AWAITING_CLEANUP',countedAt:null})
+  expect(()=>startCleanup(b,'staff',280,2)).toThrow()
+  vacate(t,b,281)
+  startCleanup(b,'staff',301,2)
+  b.pausedMs=1000
+  expect(()=>confirmCleanup(t,b,121300,true)).toThrow()
+  expect(confirmCleanup(t,b,121301,true)).toBe(true)
+  expect(()=>confirmCleanup(t,b,121302,true)).toThrow()
+})
+it.each(['COUNT','PRESERVE'] as const)('EXE-04/09 real direct handoff, interrupt %s and clean once',decision=>{
+  const t=sample(),s=t.steps[0]!,b=occupied(t)
+  startStep(t,s,clock(100),1)
+  stop(s,150,'DIRECT')
+  actual(s,'DIRECT',clock(150),'second')
+  s.employee='second'
+  finish(t,clock(190),decision)
+  expect(s.segments.map(r=>[r.employeeId,r.start,r.end])).toEqual([['staff',100,150],['second',150,190]])
+  expect(s.execution).toBe('execution')
+  vacate(t,b,200)
+  startCleanup(b,'second',200,1)
+  expect(confirmCleanup(t,b,60200,true)).toBe(decision==='COUNT')
+  expect(t.status).toBe('INTERRUPTED')
+  expect(t.countedAt).toBe(decision==='COUNT'?60200:null)
+})
+it('EXE-02/09 no late overlap, no closeout without matching setup and run',()=>{
+  const t=sample(),s=t.steps[0]!
+  expect(()=>effectiveTime(112,111,'late')).toThrow()
+  expect(()=>effectiveTime(100,111,' ')).toThrow()
+  expect(()=>startStep(t,s,clock(99),1)).toThrow()
+  expect(effectiveTime(100,111,'late')).toBe(100)
+  s.kind='CLOSEOUT'
+  expect(()=>startStep(t,s,clock(101),1)).toThrow()
+})
+it('EXE-03/07 cleaning the prior bed never counts and cannot close the active bed',()=>{
+  const t=sample(),old=occupied(t)
+  contact(t,old,110)
+  t.notes.priorBeds={[old.id]:{end:140,employee:'staff'}}
+  t.bed='B'
+  vacate(t,old,150)
+  startCleanup(old,'staff',160,1)
+  expect(()=>confirmCleanup(t,old,60160,true)).toThrow()
+  expect(confirmCleanup(t,old,60160,false)).toBe(false)
+  expect(t.countedAt).toBeNull()
+})
+
+it('EXE-11 merges repeated affected dates and keeps both sides of local midnight',()=>{
+  const midnight=Date.parse('2026-12-18T00:00:00+07:00')
+  expect(affectedDays(midnight-1,midnight,midnight+1)).toEqual(['2026-12-17','2026-12-18'])
+})

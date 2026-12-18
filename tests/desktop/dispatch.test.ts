@@ -2,7 +2,7 @@ import { readMigration } from '../migrations.js'
 import { createServer } from 'node:https'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Pool } from 'pg'
 import { chromium } from 'playwright-core'
@@ -11,6 +11,7 @@ import { it, expect, vi } from 'vitest'
 import { fixture } from '../integration/catalog-fixture.js'
 import { testDatabase } from '../integration/provider.js'
 import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
+import { ResourcePorts } from '../../src/backend/application/use-cases/resources/read-catalog.js'
 import { protectedApi } from '../../src/backend/bootstrap/container.js'
 import { createApp } from '../../src/backend/bootstrap/app.js'
 
@@ -41,6 +42,7 @@ it('DSP-05/06/10/11 and SIM-03, six dispatch groups on local HTTPS', async () =>
     let initial = true, origin = ''
     const token = randomUUID()
     const failures: string[] = []
+    let revoke=false
     const { router, events } = protectedApi(new PgUnitOfWork(runtime), {
       async inspect() { return { binding: initial ? 'handover' as const : 'established' as const, recovery: false, autoResumeRequired: false } },
       async requireAutoConfirmation() {}, enableAutoEvaluation() {},
@@ -59,9 +61,11 @@ it('DSP-05/06/10/11 and SIM-03, six dispatch groups on local HTTPS', async () =>
     origin = 'https://127.0.0.1:' + address.port
     const page = await chrome.newPage({ ignoreHTTPSErrors: true })
     page.setDefaultTimeout(8500)
-    page.on('response',async r=>{if(r.status()>=400)failures.push(r.url()+' '+(await r.text()).slice(0,300))})
+    page.on('response',async r=>{if(revoke&&[401,403].includes(r.status())&&/\/(auth\/me|events\/station-board)$/.test(r.url()))return;if(r.status()>=400)failures.push(r.url()+' '+(await r.text()).slice(0,300))})
     page.on('pageerror', e => failures.push(e.message))
-    page.on('console', msg => { if (msg.type() === 'error') failures.push(msg.location().url + ' ' + msg.text()) })
+    page.on('console', msg => { if(msg.location().url.endsWith('/contact')&&msg.text().includes('ERR_FAILED'))return
+      if(revoke&&/\/(auth\/me|events\/station-board)$/.test(msg.location().url)&&/40[13]/.test(msg.text()))return
+      if (msg.type() === 'error') failures.push(msg.location().url + ' ' + msg.text()) })
     page.on('request', req => { if (new URL(req.url()).origin !== origin) failures.push('Non-local request') })
     const login = { username:'owner', password:randomUUID() }
     const api = origin + '/api/v1/auth/'
@@ -137,7 +141,14 @@ it('DSP-05/06/10/11 and SIM-03, six dispatch groups on local HTTPS', async () =>
       expect(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,dialog,form,section,footer,header,nav')]
         .filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.tagName))).toEqual([])
     }
-    const press=(name:string|RegExp)=>button(name).click()
+    const press=async(name:string|RegExp)=>{
+      try{await button(name).click()}
+      catch(error){
+        await screenshot('failure')
+        console.error('Desk state',await page.locator('body').innerText(),failures)
+        throw error
+      }
+    }
 
     const close=async()=>{await page.keyboard.press('Escape');if(await button('Bỏ thay đổi').count())await press('Bỏ thay đổi');await drawer.waitFor({state:'hidden'})}
     await page.setViewportSize({width:1440,height:900})
@@ -148,7 +159,9 @@ it('DSP-05/06/10/11 and SIM-03, six dispatch groups on local HTTPS', async () =>
     const review=/Xem và duyệt/
     await button(review).waitFor()
     await button('Chi tiết').waitFor()
+    const audit=async()=>expect(await page.evaluate(readFileSync('scripts/demo/board-audit.js','utf8'))).toEqual([])
     await fit('44-board')
+    await audit()
     await press(review)
     await drawer.getByText(/Vì sao chọn/).waitFor()
     await fit('44-review')
@@ -156,6 +169,7 @@ it('DSP-05/06/10/11 and SIM-03, six dispatch groups on local HTTPS', async () =>
     expect(await button(review).evaluate(el=>el===document.activeElement)).toBe(true)
     await page.setViewportSize({width:1024,height:768})
     await fit('44-compact')
+    await audit()
     await press(/^G01/)
     await drawer.waitFor()
     const rect=await drawer.boundingBox()
@@ -243,8 +257,212 @@ it('DSP-05/06/10/11 and SIM-03, six dispatch groups on local HTTPS', async () =>
     await button('Tải lại').waitFor()
     expect(await page.getByText('Đã giữ',{exact:true}).count()).toBe(2)
     await fit('44-assigned')
+    await fit('50-board')
+    await press('Đã giữ 2')
+    expect(await button(/Đã giữ.*BN-00/).count()).toBe(2)
+    await press(/^Tất cả \d+$/)
+    // EXE-01..03/06/09/10/11/12. Advance only the fixture's operating clock.
+    let offset=0
+    const actual=ResourcePorts.prototype.current
+    vi.spyOn(ResourcePorts.prototype,'current').mockImplementation(async function(this:ResourcePorts,tx,lock){
+      const state=await actual.call(this,tx,lock)
+      return {...state,now:state.now+offset}
+    })
+    const station=button(/Đã giữ.*BN-001/)
+    // Retain the logical station when the server changes display order.
+    await station.focus()
+    const beforeFocus=await station.innerText()
+    const latest=page.waitForResponse(r=>r.url()===root+'dispatch/board')
+    await db.pool.query("UPDATE beds SET sort_order=sort_order+100 WHERE id IN (SELECT bed_id FROM treatment_sessions)")
+    await db.pool.query("UPDATE clinic_operational_state SET board_revision=board_revision+1")
+    events.publish()
+    await latest
+    await button('Tải lại').waitFor()
+    expect(await station.evaluate(e=>e===document.activeElement)).toBe(true)
+    expect(await station.innerText()).toBe(beforeFocus)
+    await page.keyboard.press('Enter')
+    await drawer.getByText(/Chưa xác minh tiếp xúc/).waitFor()
+    await fit('51-first')
+    await page.setViewportSize({width:1024,height:768})
+    await drawer.getByText('Cập nhật chỉ định',{exact:true}).click()
+    await drawer.getByLabel(/Thủ thuật bổ sung/).selectOption({index:1})
+    await drawer.getByText(/Đã dùng .*Chính sách/).waitFor()
+    await drawer.getByText('Cập nhật chỉ định',{exact:true}).evaluate(e=>e.scrollIntoView({block:'start'}))
+    await fit('54-guard')
+    await close()
+    await page.setViewportSize({width:1440,height:900})
+    await station.click()
+    const confirm=async(label:string,advance=0)=>{
+      offset+=advance*60000
+      await drawer.getByRole('button',{name:label,exact:true}).click()
+      const popup=page.getByRole('alertdialog')
+      await popup.getByRole('button',{name:'Hủy'}).waitFor()
+      expect(await popup.getByRole('button',{name:'Hủy'}).evaluate(e=>document.activeElement===e)).toBe(true)
+      const response=page.waitForResponse(r=>r.url().includes('/sessions/')&&r.request().method()==='POST')
+      await popup.getByRole('button',{name:label,exact:true}).click()
+      const saved=await response
+      expect(saved.status(),await saved.text()).toBe(200)
+      await button('Tải lại').waitFor()
+    }
+    // Lose the response after commit. A replay uses exactly the captured key and payload.
+    const contact=page.waitForRequest(r=>r.url().endsWith('/contact'))
+    const committed=Promise.withResolvers<number>()
+    await page.route('**/contact',async route=>{
+      const response=await route.fetch()
+      committed.resolve(response.status())
+      await route.abort('failed')
+    },{times:1})
+    await press('Ghi nhận tiếp xúc')
+    await page.getByRole('alertdialog').getByRole('button',{name:'Ghi nhận tiếp xúc'}).click()
+    expect(await committed.promise).toBe(200)
+    await button('Tính lại phương án').waitFor()
+    const sent=await contact
+    const replay=await page.request.post(sent.url(),{headers:{origin,
+      'Idempotency-Key':sent.headers()['idempotency-key']!,'X-CSRF-Token':sent.headers()['x-csrf-token']!},data:sent.postDataJSON()})
+    expect(replay.status()).toBe(200)
+    expect((await runtime.query("SELECT count(*) AS n FROM audit_logs WHERE action_code='EXECUTION_CONTACT'")).rows[0].n).toBe('1')
+    await db.pool.query("UPDATE employees SET max_concurrent_monitored_beds=2")
+    await db.pool.query("UPDATE clinic_operational_state SET auto_resume_required=true,dispatch_mode='AUTO_ASSIGN',board_revision=board_revision+1")
+    await page.reload()
+    await press('Xem lại phân công')
+    await drawer.getByText(/Kiểm tra tình trạng thực tế/).waitFor()
+    expect(await button('Tiếp tục tự động').isDisabled()).toBe(true)
+    await drawer.getByRole('checkbox').check()
+    await drawer.getByLabel(/Lý do/).fill('Đã đối chiếu tại quầy')
+    await press('Tiếp tục tự động')
+    await page.getByText(/Đã mở lại việc xét tự động/).waitFor()
+    await station.click()
+    await drawer.getByText(/Đã tiếp xúc lúc/).waitFor()
+    await confirm('Bắt đầu bước')
+    await button('Hoàn tất bước').waitFor()
+    await fit('52-setup')
+    await confirm('Hoàn tất bước',3)
+    await confirm('Bắt đầu bước')
+    await button('Tạm dừng máy').waitFor()
+    await page.setViewportSize({width:1024,height:768})
+    await fit('52-machine-compact')
+    await drawer.getByText('Bàn giao giám sát',{exact:true}).click()
+    await drawer.getByLabel(/Người nhận/).selectOption({index:1})
+    await drawer.getByLabel(/Lý do/).first().fill('Đổi người giám sát mẫu')
+    await confirm('Xác nhận bàn giao',1)
+    await button('Tạm dừng máy').waitFor()
+    expect((await runtime.query("SELECT jsonb_array_length(effective_segments) AS n FROM treatment_session_steps WHERE status='IN_PROGRESS'")).rows[0].n).toBe(3)
+    await drawer.getByLabel(/Lý do/).first().fill('Tạm dừng theo chỉ định mẫu')
+    await confirm('Tạm dừng máy',21)
+    await button('Đã thấy').waitFor()
+    await fit('53-pause')
+    await confirm('Đã thấy')
+    await drawer.getByRole('combobox',{name:/Người xác nhận chuyên môn/}).selectOption(employee)
+    await drawer.getByRole('textbox',{name:/Căn cứ xác nhận/}).fill('Phiếu mẫu')
+    await confirm('Xác nhận đủ điều kiện tiếp tục')
+    await confirm('Tiếp tục chạy máy',1)
+    await close()
+    // Only a few minutes remain. Forecast zero must not close the open intake gate.
+    const shorten=async(cutoff:number)=>{
+      await db.pool.query("UPDATE clinic_operational_state SET board_revision=board_revision+1,active_window_snapshot=active_window_snapshot||$1::jsonb",
+        [{cutoff,end:now+35*60000}])
+      events.publish()
+    }
+    const shortRead=page.waitForResponse(r=>r.url()===root+'dispatch/board')
+    await shorten(now+30*60000)
+    await shortRead
+    await button('Tải lại').waitFor()
+    await press('Chi tiết')
+    await press('Điều chỉnh giả định')
+    await press('Tính lại dự báo')
+    await drawer.getByText(/cửa tiếp nhận vẫn mở/).waitFor()
+    await fit('50-advisory')
+    await close()
+    const expiredRead=page.waitForResponse(r=>r.url()===root+'dispatch/board')
+    await shorten(now+23*60000)
+    await expiredRead
+    await page.getByText('Đã hết giờ nhận',{exact:true}).waitFor()
+    const forecast=page.getByRole('region',{name:'Dự báo cuối ca'})
+    await forecast.getByText('Đã ngừng nhận',{exact:true}).waitFor()
+    await forecast.getByRole('button',{name:'Chi tiết'}).click()
+    await drawer.getByLabel('Thao tác').selectOption('extend')
+    const until=new Date(now+33*60000+7*3600000).toISOString().slice(11,16)
+    await drawer.getByLabel('Gia hạn đến',{exact:true}).fill(until)
+    await drawer.getByLabel('Lý do xác nhận').fill('Đã kiểm tra năng lực còn lại')
+    await button('Xác nhận gia hạn').scrollIntoViewIfNeeded()
+    await fit('50-extension')
+    await press('Xác nhận gia hạn')
+    await page.getByText(/Đã cập nhật cửa nhận/).waitFor()
+    await page.getByText('Đang nhận bệnh',{exact:true}).waitFor()
+    expect((await runtime.query("SELECT intake_gate_status FROM clinic_operational_state")).rows[0].intake_gate_status).toBe('OPEN')
+    await button(/BN-001/).first().click()
+    await button('Hoàn tất bước').waitFor()
+    await confirm('Hoàn tất bước',1)
+    await confirm('Bắt đầu tháo máy')
+    await confirm('Hoàn tất tháo máy',3)
+    await confirm('Kết thúc điều trị')
+    await confirm('Ghi nhận rời giường')
+    await confirm('Bắt đầu vệ sinh')
+    const clean='Xác nhận sạch và chốt lượt'
+    await button(clean).waitFor()
+    expect(await button(clean).isDisabled()).toBe(true)
+    await fit('55-cleaning')
+    offset+=40*60000
+    await page.reload()
+    await page.getByText(/Đã hết ca/).waitFor()
+    await fit('50-after-shift')
+    await button(/Đang vệ sinh|Chờ xác nhận sạch/).first().click()
+    await confirm(clean)
+    await drawer.waitFor({state:'hidden'})
+    expect(Number((await runtime.query('SELECT sum(completed_sessions) AS n FROM treatment_courses')).rows[0].n)).toBe(1)
+    await page.getByText(/Đã tính 1\/10/).waitFor()
+    await press('Đính chính buổi')
+    await drawer.getByRole('button',{name:/BN-001/}).first().click()
+    await drawer.getByText('Thông tin đúng').waitFor()
+    await fit('56-compare')
+    await close()
+    await press(/Nhắc việc/)
+    await drawer.getByText(/Không có bước quá giờ/).waitFor()
+    await fit('57-notices')
+    await close()
+    expect(failures).toEqual([])
+    // The operator can trace a real multi-employee execution through the daily preview.
+    const finished=await runtime.query("SELECT (max(actual_ended_at) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS day FROM treatment_session_steps")
+    await page.goto(origin+'/reports/daily?date='+finished.rows[0].day)
+    await button('An Mẫu').first().waitFor()
+    expect(await button('An Mẫu').count()).toBeGreaterThanOrEqual(2)
+    for(const width of [1440,1024]){
+      await page.setViewportSize({width,height:width===1440?900:768})
+      await fit('62A-execution-'+width)
+      await button('An Mẫu').first().click()
+      await drawer.getByText('Mã lần thực hiện').waitFor()
+      await fit('62B-detail-'+width)
+      await close()
+      expect(await button('An Mẫu').first().evaluate(el=>document.activeElement===el)).toBe(true)
+    }
+    await page.setViewportSize({width:1440,height:900})
+    await page.goto(origin+'/board')
+    // Revoking one operator while a drawer is open removes its patient data.
+    await press('Đính chính buổi')
+    await drawer.getByRole('button',{name:/BN-001/}).first().click()
+    await drawer.getByText('Thông tin đúng').waitFor()
+    revoke=true
+    await db.pool.query("UPDATE users SET is_active=false WHERE username='leader'")
+    events.publish()
+    await page.getByText(/Cần đăng nhập lại/).waitFor()
+    expect(await page.getByText(/BN-001/).count()).toBe(0)
+    expect(await drawer.count()).toBe(0)
+    expect((await page.request.post(api+'login',{headers:{origin},data:login})).status()).toBe(200)
+    await page.reload()
+    await press('Đính chính buổi')
+    await drawer.getByRole('button',{name:/BN-001/}).first().click()
+    await drawer.getByText('Thông tin đúng').waitFor()
+    await drawer.getByLabel(/Lý do/).first().fill('Đề nghị đang nhập')
+    const after=randomUUID()
+    await db.pool.query("UPDATE clinic_operational_state SET recovery_epoch=$1,board_revision=1",[after])
+    events.publish()
+    await page.getByText(/Cần đăng nhập lại/).waitFor()
+    expect(await page.getByText(/BN-001/).count()).toBe(0)
+    expect(await drawer.count()).toBe(0)
+    expect((await runtime.query("SELECT count(*) AS n FROM audit_logs WHERE action_code='EXECUTION_CORRECT'")).rows[0].n).toBe('0')
     expect(failures).toEqual([])
   } finally {
+    vi.restoreAllMocks()
     await chrome.close()
     server.close()
     await runtime.end()
@@ -252,4 +470,4 @@ it('DSP-05/06/10/11 and SIM-03, six dispatch groups on local HTTPS', async () =>
     const admin = new Pool(testDatabase(process.env))
     try { await admin.query('DROP ROLE IF EXISTS '+role) } finally { await admin.end() }
   }
-},90000)
+},120000)

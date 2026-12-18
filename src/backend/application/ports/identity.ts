@@ -14,7 +14,7 @@ export interface Command {
 export interface Receipt { value: unknown; revision: string; configVersion: number; pending: boolean }
 export interface Audit {
   actor: string; event: string; reason: string; at: number; before: unknown; after: unknown
-  entity?: string; entityType?: 'dispatch' | 'patient' | 'intake' | 'visit' | 'course'; requestId?: string
+  entity?: string; entityType?: 'KPI_EXPORT' | 'DAILY_EXPORT' | 'session' | 'dispatch' | 'patient' | 'intake' | 'visit' | 'course'; requestId?: string
 }
 export interface PasswordHasher {
   hash(password: string): Promise<string>
@@ -22,11 +22,13 @@ export interface PasswordHasher {
   random(): string
   digest(value: string): string
 }
+export type SessionLock = 'none' | 'share' | 'update-account'
 export interface SessionAuthenticator {
-  session(digest: string, lock: boolean): Promise<Principal | null>
+  session(digest: string, lock: SessionLock): Promise<Principal | null>
 }
 export interface AuditWriter {
   audit(event: Audit, roles: Role[]): Promise<void>
+  hasDailyExport(days:string[]):Promise<boolean>
   historyProof(key:string):Promise<{actor:string;at:number;after:unknown}|null>
 }
 export interface IdempotencyStore {
@@ -35,6 +37,7 @@ export interface IdempotencyStore {
 }
 
 export interface Store extends SessionAuthenticator, AuditWriter, IdempotencyStore {
+  approvedReviewer(epoch:string,id:string):Promise<boolean>
   account(by: 'id' | 'username', value: string): Promise<Account | null>
   list(): Promise<(UserData & { id: string; active: boolean; version: number })[]>
   binding(lock: boolean): Promise<{ id: string; epoch: string; recovery: boolean }>
@@ -57,4 +60,4 @@ export interface Dependencies {
   cooldownMs: number
   revokeStreams(userId: string, sessionId?: string): void
 }
-export interface Authorization { permission?: Permission; limited?: boolean }
+export interface Authorization { permission?: Permission; limited?: boolean; updateAccount?: boolean }

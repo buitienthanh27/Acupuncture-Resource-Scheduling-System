@@ -1,0 +1,22 @@
+{
+  "provider": "Cloudinary loopback",
+  "datasetId": "bc9fb6c9-4e51-419b-9fb0-f4fbfb79a9b4",
+  "epoch": "5e805159-cf1a-413c-b062-aac3436690bb",
+  "startedAt": 1797603440120,
+  "phase": "READY_AFTER_RECONCILIATION",
+  "downloadStartedAt": 1797603442741,
+  "partsOrUploadRequests": 74,
+  "recoverySources": 9,
+  "downloadedBytes": 190485156,
+  "walAt": 1797603439499,
+  "elapsedMs": 3925,
+  "manifestReadbackAt": 1797603444045,
+  "selectedPoint": 1797603420538,
+  "selectedPointAgeMs": 22203,
+  "simulatedOwnerKeyWaitMs": 255,
+  "readyAfterReviewMs": 21843,
+  "oldPostgresCredentialRejected": true,
+  "newEpochBackupMs": 3896,
+  "verifiedTables": 26,
+  "packageManifestSha256": "d44729e57a0911a3365724957c4b8102403a46e227706014b3a6f6c6851057f0"
+}

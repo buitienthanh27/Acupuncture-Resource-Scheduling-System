@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { DomainError } from '../../../domain/shared/domain-error.js'
-import type { Account, Audit, Command, Receipt, Store, UserData } from '../../../application/ports/identity.js'
+import type { Account, Audit, Command, Receipt, SessionLock, Store, UserData } from '../../../application/ports/identity.js'
 import type { RepositoryScope } from '../../../application/ports/repository-scope.js'
 import type { Principal, Role } from '../../../domain/identity/permissions.js'
 import { secrets } from '../../security/argon.js'
@@ -32,6 +32,15 @@ export class PgIdentityScope implements RepositoryScope<Store> {
 class Identity implements Store {
   constructor(private readonly db: () => PoolClient, readonly binding: Store['binding']) {}
 
+  async approvedReviewer(epoch:string,id:string){
+    const current=await this.db().query<{name:string;roles:string[];proof:{match:boolean;digest:string}}>(
+      `SELECT u.display_name AS name,${roleList} AS roles,a.after_state AS proof FROM users u
+       JOIN audit_logs a ON a.entity_type='recovery' AND a.entity_id=$1 AND a.action_code='RECOVERY_CHECKED'
+         AND a.after_state->>'key'=$2 AND 'OWNER'=ANY(a.actor_roles)
+       WHERE u.id=$3 AND u.is_active ORDER BY a.occurred_at DESC,a.id DESC LIMIT 1`,[epoch,'USER-'+id,id])
+    const u=current.rows[0]
+    return !!u&&u.proof.match===true&&u.proof.digest===secrets.digest(JSON.stringify([epoch,'USER-'+id,u.roles.join(' · '),u.name]))
+  }
   async account(by: 'id' | 'username', value: string) {
     const result = await this.db().query<Account>(`SELECT ${basic},u.password_hash AS hash,u.must_change_password AS limited,
       ${milliseconds('temporary_password_expires_at')} AS until, ${milliseconds('clock_timestamp()')} AS now,
@@ -44,14 +53,15 @@ class Identity implements Store {
     return (await this.db().query<UserData & {id: string; active: boolean; version: number}>(
       `SELECT ${basic} FROM users u ORDER BY u.username`)).rows
   }
-  async session(hash: string, lock: boolean) {
-    // Lock the account before the session, then read roles and deadlines in a fresh statement.
-    if (lock) {
-      await this.db().query('SELECT id FROM users WHERE id=(SELECT user_id FROM user_sessions WHERE token_sha256=$1) FOR SHARE',[hash])
+  async session(hash: string, lock: SessionLock) {
+    // Credential changes need the write lock before the session lock. Upgrading later can deadlock with activity.
+    if (lock !== 'none') {
+      const accountLock = lock === 'update-account' ? 'UPDATE' : 'SHARE'
+      await this.db().query(`SELECT id FROM users WHERE id=(SELECT user_id FROM user_sessions WHERE token_sha256=$1) FOR ${accountLock}`,[hash])
       await this.db().query('SELECT id FROM user_sessions WHERE token_sha256=$1 FOR UPDATE',[hash])
     }
     const state = await this.binding(false)
-    const result = await this.db().query<Principal>(`SELECT u.id,u.is_active AS active,${roleList} AS roles,
+    const result = await this.db().query<Principal>(`SELECT u.id,u.display_name AS "displayName",u.is_active AS active,${roleList} AS roles,
       u.must_change_password AS limited,${milliseconds('u.temporary_password_expires_at')} AS "temporaryUntil",
       s.revoked_at IS NOT NULL AS revoked,s.id AS "sessionId",${milliseconds('s.expires_at')} AS expires,
       ${milliseconds('s.last_seen_at')} AS "lastActivity",${milliseconds('clock_timestamp()')} AS now
@@ -107,6 +117,11 @@ class Identity implements Store {
     await this.db().query('UPDATE users SET owner_recovery_code_hash=$2,owner_recovery_epoch=$3 WHERE id=$1',[id,digest,epoch])
   }
 
+  async hasDailyExport(days:string[]){
+    const r=await this.db().query(`SELECT 1 FROM audit_logs WHERE entity_type='DAILY_EXPORT'
+      AND entity_id=ANY($1::text[]) AND action_code IN ('DAILY_EXPORT_ISSUED','DAILY_EXPORT_SAVED','DAILY_EXPORT_INVALIDATED') LIMIT 1`,[days])
+    return !!r.rowCount
+  }
   async historyProof(key:string){
     const r=await this.db().query<{actor:string;at:number;after:unknown}>(`
       SELECT actor_user_id AS actor,${milliseconds('occurred_at')} AS at,after_state AS after

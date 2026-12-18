@@ -40,7 +40,7 @@ export const date=formatter({day:'2-digit',month:'2-digit',year:'numeric'}).form
 export const hour=formatter({hour:'2-digit',minute:'2-digit'}).format
 export const clock=formatter({hour:'2-digit',minute:'2-digit',second:'2-digit'}).format
 export function localDay(at:number){return new Date(at+7*3600000).toISOString().slice(0,10)}
-export function gateState(d:Desk,now:number){
+export function gateState(d:Pick<Desk,'window'|'accepting'|'gate'|'opened'>,now:number){
   const w=d.window
   const cutoff=w?.until??w?.cutoff
   const available=!!w && d.accepting && now<w.end && now<(cutoff??0)

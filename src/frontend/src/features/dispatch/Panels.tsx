@@ -8,6 +8,9 @@ import {Drawer,Note,Reason} from './Workspace'
 import type {BoardUI} from './useBoard'
 import {Manual,Recommendation,Roster} from './Assignments'
 import {CapacityPanel} from './Capacity'
+import {Care} from './Care'
+import {forBed,usageOf} from './careState'
+import {Correction,Notices,Overrun} from './ReviewCare'
 import s from './Board.module.css'
 
 type Props={ui:BoardUI;feedback:ReactNode}
@@ -20,11 +23,19 @@ export function BoardPanels({ui}:{ui:BoardUI}){
     case 'recommend':return <Recommendation {...props}/>
     case 'manual':return v&&<Manual {...props} v={v}/>
     case 'wait':return v&&<Wait {...props} v={v}/>
-    case 'bed':return <StationDetails {...props}/>
+    case 'notices':return ui.access.lead&&<Notices {...props}/>
+    case 'correct':return ui.access.lead&&<Correction {...props}/>
+    case 'excess':return v&&ui.access.lead&&<Overrun {...props} v={v}/>
+    case 'replace':return <StationDetails {...props}/>
+    case 'bed':{
+      const a=forBed(ui.board,ui.bed),use=a&&usageOf(a,ui.bed)
+      if(a?.steps&&use&&ui.access.lead)return <Care {...props} a={a} use={use}/>
+      return ui.board.beds.some(x=>x.id===ui.bed)&&<StationDetails {...props}/>
+    }
     case 'staff':return <Drawer title="Nhân viên trong ca" sub="Số phút bận trực tiếp trong phần còn lại của ca"
       close={()=>ui.open()} feedback={feedback}><Roster board={ui.board}/><Link to="/resources?tab=staff">Mở quản lý nhân viên</Link></Drawer>
     case 'settings':case 'mode':case 'resume':return <Settings {...props}/>
-    case 'capacity':case 'profile':return <CapacityPanel {...props}/>
+    case 'capacity':case 'profile':return ui.access.lead&&<CapacityPanel {...props}/>
   }
 }
 function Wait({ui,v,feedback}:Props&{v:Patient}){

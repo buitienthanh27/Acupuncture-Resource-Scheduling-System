@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { TopBar, ResourceLinks } from './Navigation'
+import { Sidebar, ResourceLinks } from './Navigation'
 import { canManage, draft, management, mounted, station, machineStatus, usage, type Bed, type Machine, type Snapshot } from './resources'
 import { Equipment, Icon, Status } from './Art'
 import { Editor } from './Editor'
@@ -109,7 +109,7 @@ export function ResourcesPage() {
   </div> : notice && <p role="status" className={s.notice}>{notice}</p>
 
   return <div className={s.shell}>
-    <TopBar user={user} readOnly={!manage} busy={busy} refresh={refresh} />
+    <Sidebar user={user} readOnly={!manage} busy={busy} refresh={refresh} />
     <div className={s.office}>
     <nav aria-label="Chức năng" className={s.tabs}><ResourceLinks current="stations" /></nav>
     <div className={s.layout}>

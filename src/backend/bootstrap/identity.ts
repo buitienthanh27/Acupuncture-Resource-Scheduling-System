@@ -48,10 +48,10 @@ export function composeIdentity(uow: PgUnitOfWork, installation: StartupPorts, l
       return (await inspect()).binding === 'handover' ? local.handover(req) : null
     },
   }, { digest: secrets.digest, denied: security.denied.bind(security), enter: (hash,next) => hashes.run(hash,next) })
-  const authenticate = async () => {
+  const authenticate = async (review=false) => {
     if (!current()) return null
     if ((await inspect()).binding !== 'established') throw new DomainError('CATALOG_UNAVAILABLE')
-    const principal = await validate.execute(current())
+    const principal = await validate.execute(current(),false,review)
     if (principal.limited) throw new DomainError('FORBIDDEN')
     return principal.id
   }

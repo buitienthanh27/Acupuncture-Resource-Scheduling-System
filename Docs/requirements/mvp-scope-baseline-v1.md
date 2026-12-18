@@ -98,13 +98,13 @@ Xem [bảng quy tắc, ví dụ và việc cần xác minh tại phòng khám](b
 
 Áp dụng [quyết định triển khai](../process/records.md#local-windows-20261216) thay phần Mobile của DEC-PRODUCT-035 và đích VPS. Electron mở React, Node.js và Express chạy nội bộ, PostgreSQL 18 cục bộ làm nguồn dữ liệu duy nhất. Máy khác không truy cập được. Phân quyền, lịch sử, nghiệp vụ điều phối và cách tính Excel giữ nguyên.
 
-Mỗi 00:00 giờ Việt Nam tạo bản sao trên ổ đĩa máy, duy trì ít nhất hai phiên bản thành công, tự gửi bản mã hóa lên một đích S3 qua API. Mất Internet vẫn làm việc và sao lưu tại máy. Cảnh báo tại máy là chính, email tùy chọn khi có mạng. Xem [cài đặt và phục hồi](../architecture/05-windows-standalone.md).
+Mỗi 00:00 giờ Việt Nam tạo bản sao trên ổ đĩa máy, duy trì ít nhất hai phiên bản thành công, tự gửi bản mã hóa lên một đích Cloudinary qua API. Mất Internet vẫn làm việc và sao lưu tại máy. Cảnh báo tại máy là chính, email tùy chọn khi có mạng. Xem [cài đặt và phục hồi](../architecture/05-windows-standalone.md).
 
 [Các câu 34C và 43–54](../process/records.md#arch-review-q34c-q43-q54-20261216) bổ sung các điều kiện bàn giao sau.
 
 - Chỉ hỗ trợ Windows 11 x64. Đăng nhập Windows chung tự mở trang đăng nhập riêng của ClinicFlow. Không tự mở ca. Khi đang điều trị, X thu nhỏ và tiếp tục nhắc. Mở lại giữ phiên hợp lệ trong giới hạn 30 phút không hoạt động và 10 giờ tuyệt đối. Thoát hẳn phải xác nhận.
 - Owner tự đặt mật khẩu khi bàn giao và giữ mã khôi phục dùng một lần, riêng với khóa giải mã bản sao. Admin không cấp lại mật khẩu Owner.
-- Phòng khám sở hữu và thanh toán S3. Kỹ thuật giao gói cập nhật thủ công ngoài giờ và dùng công cụ phục hồi riêng khi thay máy. Owner trực tiếp mở khóa. Chốt ngưỡng hiệu năng sau khi đo trên máy thật.
+- Phòng khám sở hữu và thanh toán Cloudinary. Kỹ thuật giao gói cập nhật thủ công ngoài giờ và dùng công cụ phục hồi riêng khi thay máy. Owner trực tiếp mở khóa. Chốt ngưỡng hiệu năng sau khi đo trên máy thật.
 - **Câu 52 đã chốt**. Không thêm công tắc. Trong ca hợp lệ khi ứng dụng còn chạy, Auto đã bật cho phép hệ thống gán khách chờ kể cả khi người trực đăng xuất hoặc hết phiên. Gợi ý luôn chờ duyệt. Mọi bước điều trị vẫn cần xác nhận theo quyền.
 - **[60A–65A](../process/records.md#arch-review-q60-q66-20261216)**. Trạng thái khởi động tách khỏi health. Chờ PostgreSQL tối đa 30 giây tự động, tối đa 3 giây mỗi lần, sau đó thử lại thủ công. Đối chiếu định danh trong cấu hình máy và bộ dữ liệu trước khi ghi. Khởi tạo Owner một lần trong phiên bàn giao được phép. Lỗi dữ liệu không mở lại thiết lập.
 - **66B**. Sau mất điện hoặc ứng dụng dừng bất thường, giữ dữ liệu, chế độ và ca đã ghi. Tạm dừng Auto gán mới đến khi người trực có quyền xác nhận, sau đó xét lại điều kiện thực tế. Không tự mở ca hoặc dừng điều trị. Phục hồi backup vẫn cần đối chiếu riêng.

@@ -6,7 +6,16 @@ import { groupSheet,counts,participants,firstTime,lastTime,type PastGroup,type S
 import type { Identity } from '../../ports/clinical/intake.js'
 import type { ImportDependencies,HistoryContext,TargetHistory,VerifiedMapping,MappedVisit,Evidence,WriteHistory } from '../../ports/clinical/history-import.js'
 
-export interface ImportFile {rows:SheetRow[];digest:string}
+interface PaperSource {code:string;patientId:string;courseId:string;originalConfirmer:string}
+export interface ImportFile {rows:SheetRow[];digest:string;paper?:PaperSource}
+function grouped(file:ImportFile,now:number){
+  const rows=groupSheet(file.rows,now)
+  if(file.paper){
+    requireFact(rows.length===1&&rows[0]!.visits.length===1,'INVALID_GROUP')
+    rows[0]!.code=file.paper.code
+  }
+  return rows
+}
 export interface Decision {group:string;token:string;mapping?:VerifiedMapping|undefined;acknowledgeOverrun:boolean}
 function resolve(options:HistoricalOption[],code:string,at:number){
   const versions=options.filter(o=>o.code===code)
@@ -27,7 +36,7 @@ async function resources(d:ImportDependencies,tx:Tx){
   return {...await d.resources.historyOptions(tx),employees,policy,version}
 }
 type Options=Awaited<ReturnType<typeof resources>>
-function mapGroup(d:ImportDependencies,g:PastGroup,ctx:HistoryContext,target:TargetHistory){
+function mapGroup(d:ImportDependencies,g:PastGroup,ctx:HistoryContext,target:TargetHistory,paper?:PaperSource){
   const mapped:MappedVisit[]=[]
   const issues=g.problems.slice()
   const person=target.person
@@ -36,7 +45,7 @@ function mapGroup(d:ImportDependencies,g:PastGroup,ctx:HistoryContext,target:Tar
   for(const v of g.visits){
     const problem=(field:string,code:string)=>issues.push({line:v.line,field,code})
     const key=d.digest(JSON.stringify([g.source,g.code,v.ref]))
-    const fingerprint=d.digest(JSON.stringify([g.source,g.code,v.course,v.total,v.ref,v.outcome,v.items,v.diagnosis,v.sourceRef]))
+    const fingerprint=d.digest(JSON.stringify([g.source,g.code,v.course,v.total,v.ref,v.outcome,v.items,v.diagnosis,v.sourceRef,...paper?[paper.originalConfirmer]:[]]))
     const old=target.loaded.find(r=>r.key===key)
     if(old&&old.hash!==fingerprint)problem('Mã buổi','SOURCE_CONFLICT')
     if(g.visits.some(other=>other.course===v.course&&other.total!==v.total))problem('Tổng buổi','COURSE_CONFLICT')
@@ -59,10 +68,22 @@ function mapGroup(d:ImportDependencies,g:PastGroup,ctx:HistoryContext,target:Tar
   }
   return {mapped,issues}
 }
-async function evaluate(d:ImportDependencies,tx:Tx,g:PastGroup,ctx:Options,digest:string,epoch:string,lock:boolean){
+async function evaluate(d:ImportDependencies,tx:Tx,g:PastGroup,ctx:Options,digest:string,epoch:string,lock:boolean,paper?:PaperSource){
   const target=await d.history.inspect(tx,g.code,lock)
   const group=d.digest(JSON.stringify([g.source,g.code]))
-  const {mapped,issues}=mapGroup(d,g,ctx,target)
+  const {mapped,issues}=mapGroup(d,g,ctx,target,paper)
+  if(paper){
+    requireFact(target.person?.id===paper.patientId&&mapped.length<=1,'PATIENT_UNAVAILABLE')
+    const course=target.courses.find(c=>c.id===paper.courseId)
+    requireFact(course&&['ACTIVE','COMPLETED'].includes(course.status)&&course.packageId,'COURSE_CONFLICT')
+  }
+  // The same real visit may arrive with a different source and reference in an Excel import.
+  for(const entry of mapped){
+    if(entry.duplicate)continue
+    const start=firstTime(entry),end=lastTime(entry)
+    if(target.visits.some(v=>(paper||v.paper)&&v.start!==null&&v.start<end&&(v.end===null||v.end>start)))
+      issues.push({line:entry.line,field:'Thời gian',code:'DUPLICATE_INTERVAL'})
+  }
   const verificationKey=d.digest(JSON.stringify([epoch,digest,group,ctx.version,target,mapped]))
   const proof=await d.proof(tx,verificationKey) as Evidence|null
   // The importer must see the exact evidence that will be used, even if the file did not change.
@@ -70,7 +91,7 @@ async function evaluate(d:ImportDependencies,tx:Tx,g:PastGroup,ctx:Options,diges
   const pending=mapped.filter(v=>!v.duplicate)
   const courses=[...new Set(mapped.map(v=>v.course))].map((ref,row)=>{
     const visits=mapped.filter(v=>v.course===ref)
-    const prior=target.courses.find(c=>c.ref===ref&&c.source===g.source)
+    const prior=target.courses.find(c=>paper?c.id===paper.courseId:c.ref===ref&&c.source===g.source)
     const after=(prior?.completed??0)+visits.filter(v=>!v.duplicate&&counts(v)).length
     const total=visits[0]!.total
     if(prior&&prior.total!==total)issues.push({line:visits[0]!.line,field:'Tổng buổi',code:'COURSE_CONFLICT'})
@@ -85,7 +106,7 @@ async function evaluate(d:ImportDependencies,tx:Tx,g:PastGroup,ctx:Options,diges
     items:v.items.map((i,j)=>({method:i.method,version:v.mapped[j]?.version,ref:i.ref,start:i.start,end:i.end,outcome:i.outcome}))}))
   const done=target.visits.filter(v=>v.state==='COMPLETED')
   const after=done.concat(pending.filter(v=>v.outcome==='Hoàn tất').map(v=>({
-    code:v.diagnosis,end:lastTime(v),state:'COMPLETED',id:v.key,version:1})))
+    code:v.diagnosis,start:firstTime(v),end:lastTime(v),paper:!!paper,state:'COMPLETED',id:v.key,version:1})))
   const additions=pending.flatMap(v=>v.mapped.flatMap((m,i)=>v.items[i]?.outcome==='Hoàn tất'?
     [{id:m.procedureId,end:v.items[i]!.end}]:[]))
   const methods=Array.from(new Set([...target.methods.map(m=>m.id),...additions.map(m=>m.id)]),id=>{
@@ -96,7 +117,7 @@ async function evaluate(d:ImportDependencies,tx:Tx,g:PastGroup,ctx:Options,diges
     return {code:ctx.methods.find(m=>m.procedureId===id)?.code,before:prior?.count??0,after:(prior?.count??0)+added.length,
       last,alternative:other>last?other:null}
   })
-  return {target,mapped,proof,verificationKey,summary:{group,token,code:g.code,name:g.name,source:g.source,rows:g.rows,existing:!!target.person,
+  return {target,mapped,proof,verificationKey,paper,summary:{group,token,code:g.code,name:g.name,source:g.source,rows:g.rows,existing:!!target.person,
     unresolved:target.person?.review??false,problems:issues,visits,courses,available,methods,pending:pending.length,
     consecutiveBefore:streak(done),consecutiveAfter:streak(after),verified:proof?.after??null}}
 }
@@ -114,7 +135,7 @@ function decide(d:ImportDependencies,g:PastGroup,ctx:Options,result:Awaited<Retu
     requireFact(choice&&pkg,'PACKAGE_REQUIRED')
     const original=target.courses.find(o=>o.id===choice.courseId)
     requireFact(!choice.courseId||original&&original.total===c.total&&original.status===choice.status&&
-      original.packageId===pkg.id&&(!original.ref||original.ref===c.ref&&original.source===g.source),'COURSE_CONFLICT')
+      original.packageId===pkg.id&&(!original.ref||result.paper?.courseId===original.id||original.ref===c.ref&&original.source===g.source),'COURSE_CONFLICT')
     requireFact(!c.linked||original?.id===c.linked,'COURSE_CONFLICT')
     requireFact(!original||!courses.some(a=>a.id===original.id),'COURSE_CONFLICT')
     const prior=original?.completed??0
@@ -141,15 +162,17 @@ export class PreviewTreatmentHistory {
     return d.uow.run(async tx=>{
       const permission=clinical?'history:verify':'history:preview'
       await d.security.require(tx,actor,permission)
+      if(file.paper)await d.security.require(tx,actor,'backfill:write')
       const state=await d.windows.current(tx,false)
       requireFact(!state.recovery,'RECOVERY_REQUIRED')
       const ctx=await resources(d,tx),groups=[]
-      for(const g of groupSheet(file.rows,state.now)){
-        groups.push((await evaluate(d,tx,g,ctx,file.digest,state.epoch,false)).summary)
+      for(const g of grouped(file,state.now)){
+        groups.push((await evaluate(d,tx,g,ctx,file.digest,state.epoch,false,file.paper)).summary)
       }
       const last=await d.windows.current(tx,false)
       requireFact(last.configVersion===state.configVersion&&state.epoch===last.epoch&&!last.recovery,'STALE_PREVIEW')
       await d.security.require(tx,actor,permission)
+      if(file.paper)await d.security.require(tx,actor,'backfill:write')
       return {actorId:actor,file:file.digest,epoch:state.epoch,configVersion:ctx.version,groups,
         policy:{uses:ctx.policy.uses,days:ctx.policy.returnDays,reviewAfter:ctx.policy.reviewAfter},
         packages:ctx.packages.map(({id,code,name,version})=>({id,code,name,version})),
@@ -165,12 +188,13 @@ export class ConfirmTreatmentHistory {
     const permission=verify?'history:verify':'history:confirm'
     const now=await d.uow.run(async tx=>{
       await d.security.require(tx,user.actor,permission)
+      if(file.paper)await d.security.require(tx,user.actor,'backfill:write')
       const s=await d.windows.current(tx,false)
       requireFact(!s.recovery&&s.epoch===user.epoch,'RECOVERY_REQUIRED')
       requireFact(s.configVersion===user.expectedConfigVersion,'STALE_PREVIEW')
       return s.now
     })
-    const groups=new Map(groupSheet(file.rows,now).map(g=>[d.digest(JSON.stringify([g.source,g.code])),g]))
+    const groups=new Map(grouped(file,now).map(g=>[d.digest(JSON.stringify([g.source,g.code])),g]))
     const results=[]
     requireFact(new Set(decisions.map(r=>r.group)).size===decisions.length,'INVALID_DATA')
     for(const decision of decisions){
@@ -179,15 +203,16 @@ export class ConfirmTreatmentHistory {
       try{
         const saved=await d.uow.run(async tx=>{
           await d.security.require(tx,user.actor,permission)
+          if(file.paper)await d.security.require(tx,user.actor,'backfill:write')
           const session=await d.windows.current(tx,false)
           requireFact(!session.recovery&&session.epoch===user.epoch,'RECOVERY_REQUIRED')
-          const operation=verify?'HISTORY_VERIFIED':'HISTORY_IMPORTED'
+          const operation=verify?'HISTORY_VERIFIED':file.paper?'PAPER_IMPORTED':'HISTORY_IMPORTED'
           const action={...user,operation,key:d.digest(JSON.stringify([user.key,decision.group])),
             payload:{file:file.digest,decision}}
           const replay=await d.security.claim(tx,action)
           if(replay)return {value:replay.value as {status:string},revision:replay.revision,changed:false}
           const ctx=await resources(d,tx)
-          const result=await evaluate(d,tx,g,ctx,file.digest,user.epoch,true)
+          const result=await evaluate(d,tx,g,ctx,file.digest,user.epoch,true,file.paper)
           const {summary,target,mapped,proof}=result
           const state=await d.windows.current(tx,true)
           requireFact(state.epoch===user.epoch&&!state.recovery,'RECOVERY_REQUIRED')
@@ -200,19 +225,23 @@ export class ConfirmTreatmentHistory {
           requireFact(mapping,'VERIFICATION_REQUIRED')
           const courses=decide(d,g,ctx,result,mapping,decision.acknowledgeOverrun)
           await d.security.require(tx,user.actor,permission)
+          if(file.paper)await d.security.require(tx,user.actor,'backfill:write')
           for(const v of mapped)for(const item of v.mapped)
             requireFact(await d.resources.procedurePair(tx,item.procedureId,item.versionId,true),'HISTORY_MISMATCH')
           const patientId=target.person?.id??d.uid()
-          if(!verify&&proof)await d.history.save(tx,{patientId,newPerson:!target.person,internalCode:g.code,name:g.name,
+          const paper=file.paper&&!verify?{sessionId:d.uid(),originalConfirmer:file.paper.originalConfirmer}:null
+          if(!verify&&proof)await d.history.save(tx,{...(paper?{paper}:{}),patientId,newPerson:!target.person,internalCode:g.code,name:g.name,
             source:g.source,visits:mapped,courses,verified:proof,actor:user.actor,now:state.now})
           const value={status:verify?'VERIFIED':'IMPORTED',total:summary.pending}
-          await d.security.record(tx,{event:operation,actor:user.actor,at:state.now,entityType:verify?'intake':'patient',
-            entity:verify?result.verificationKey:patientId,reason:user.reason,before:null,after:verify?mapping:value})
           const receipt={value,pending:false,...await d.revisions.advance(tx,user.actor)}
+          const dates=paper?[...new Set(mapped.flatMap(v=>v.items.map(i=>new Date(i.end+7*3600000).toISOString().slice(0,10))))]:[]
+          if(paper)await d.invalidateDaily(tx,user.actor,dates,receipt.revision,paper.sessionId,state.now)
+          await d.security.record(tx,{event:operation,actor:user.actor,at:state.now,entityType:verify?'intake':'patient',
+            entity:verify?result.verificationKey:patientId,reason:user.reason,before:null,after:verify?mapping:paper?{...value,dates,revision:receipt.revision,sessionId:paper.sessionId}:value})
           await d.security.remember(tx,action,receipt)
           return {value,revision:receipt.revision,changed:true}
         })
-        if(saved.changed)try{d.publish({operation:verify?'HISTORY_VERIFIED':'HISTORY_IMPORTED',epoch:user.epoch,revision:saved.revision})}
+        if(saved.changed)try{d.publish({operation:verify?'HISTORY_VERIFIED':file.paper?'PAPER_IMPORTED':'HISTORY_IMPORTED',epoch:user.epoch,revision:saved.revision})}
         catch{d.notifyFailure()}
         results.push({group:decision.group,...saved.value})
       }catch(e){

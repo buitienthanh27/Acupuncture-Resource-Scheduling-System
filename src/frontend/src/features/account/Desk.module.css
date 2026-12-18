@@ -1,0 +1,93 @@
+.center {display:grid;place-items:center;overflow:auto;padding:24px;background:#f8f7f2}
+.card,.once,.field,.form,.card fieldset,.form fieldset,.card footer {display:grid;gap:16px;min-width:0}
+.card {width:min(420px,100%);background:#fff;border:1px solid var(--line);border-radius:16px;padding:32px;box-shadow:0 6px 24px #213d3310}
+.card[data-wide=true]{width:min(492px,100%)}
+.card h1 {font-size:26px;line-height:1.3}
+.card p,.form p {color:var(--muted);font-size:14px}
+.card fieldset,.form fieldset {border:none;padding:0;gap:14px}
+.card label,.form label,.filters label,.field {display:grid;gap:6px;font-weight:600;font-size:14px}
+.card input,.form input,.form select,.filters :is(input,select){font-weight:400;width:100%}
+.password {position:relative}
+.password input {padding-right:70px}
+.password button,.card footer button {border:0;color:var(--teal);background:none}
+.password button {position:absolute;right:3px;top:3px;min-height:42px}
+.card footer {border-top:1px solid var(--line);padding-top:12px;gap:6px}
+.card a,.page a,.form a {color:var(--teal);font-weight:600;text-underline-offset:4px}
+.card a.action {background:var(--teal);color:white;border-radius:10px;text-align:center;text-decoration:none;padding:13px}
+.card a:focus-visible,.page a:focus-visible,.account summary:focus-visible {outline:3px solid #ce9134;outline-offset:2px}
+.card [role=alert],.alert,.page .alert {color:#982d22}
+.alert {background:#fff3e7;padding:12px;border-radius:8px}
+.code {background:#edf5f0;border-radius:10px;padding:16px;display:grid;gap:12px;min-width:0}
+.code code {font:600 17px/1.6 Consolas,monospace;overflow-wrap:anywhere;user-select:text}
+.card .check,.form .check,.once .check {display:flex;gap:10px;align-items:center;cursor:pointer}
+.check input {accent-color:#06534d;min-height:22px;width:20px;flex:none}
+.once {margin-top:16px}
+.once p {margin:0}
+.once button:disabled {opacity:.6;cursor:default}
+.account {position:relative}
+.account summary {display:flex;cursor:pointer;gap:10px;align-items:center;min-height:44px;line-height:1.35}
+.account summary b,.account summary small {display:block;max-width:160px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.account summary small {color:#d5e6df}
+.account section,.account p {position:absolute;right:0;top:calc(100% + 6px);min-width:245px;z-index:30;display:grid;background:white;color:var(--ink);
+  border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 10px 36px #113b3829}
+.account p {font-size:14px;color:#952f26}
+.account section small {color:var(--muted);padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.account section :is(a,button) {font-size:14px;justify-content:start;color:var(--teal);padding:10px;border-radius:8px}
+.account section :is(a:hover,button:hover:enabled) {color:var(--ink);background:#edf5f0}
+.page {min-width:0;min-height:0;padding:22px 30px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+.page>header,.filters,.actions,.page>footer,.summary,.links {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.page>header,.page>footer {justify-content:space-between}
+.page>header h1 {font-size:26px}
+.page>header small {display:block;margin-top:3px}
+.links {border-bottom:1px solid var(--stroke);gap:22px}
+.links a {padding:10px 0 12px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}
+.links a[aria-current] {color:var(--teal);border-color:currentColor}
+.filters {align-items:end}
+.filters label {min-width:135px;flex:1;max-width:360px}
+.filters select {text-overflow:ellipsis}
+.filters :is(select,input,button) {font-size:14px}
+.summary {font-variant-numeric:tabular-nums;border:1px solid var(--line);background:#eef5ef;padding:11px 16px;border-radius:10px;font-size:14px}
+.summary span+span {border-left:1px solid var(--stroke);padding-left:14px}
+.actions {gap:6px}
+.actions button {font-size:14px;padding:7px 11px;min-height:42px}
+.table {overflow:auto;min-height:150px;background:white;border:1px solid var(--line);border-radius:12px}
+.table table {width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:14px;text-align:left}
+.table :is(th,td) {padding:12px 16px;border-bottom:1px solid var(--line)}
+.table th {position:sticky;top:0;background:#e8f1ec;color:#385a55;z-index:1}
+.table td small {display:block;margin-top:3px}
+.table td:not(.number),.table button.link {overflow-wrap:anywhere}
+.table tbody tr:last-child td {border:0}
+.table tr:is(:hover,:focus-within) td {background:#f0f7f4}
+.table>p {padding:32px;text-align:center;color:var(--muted)}
+.table button.link {border:0;padding:4px 0;text-align:left;background:transparent;color:var(--teal);text-decoration:underline;text-underline-offset:4px}
+.table .number {white-space:nowrap}
+.detail {display:grid;grid-template-columns:1fr 1.4fr;margin:0}
+.detail :is(dt,dd){margin:0;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.detail dt {color:var(--muted)}
+.detail dd {font-weight:600;user-select:text}
+.note {background:#fff4e1;color:var(--amber);padding:10px 14px;border-radius:8px}
+@media(max-width:1200px){
+  .page {padding:12px 16px;gap:12px}
+  .page>header h1 {font-size:23px}
+  .table :is(th,td) {padding:10px}
+  .filters {gap:8px}
+  .account summary b {max-width:126px}
+  .account summary small {font-size:12px;max-width:158px}
+  .account summary {gap:4px}
+  .card {padding:22px;gap:12px}
+  .center {padding:14px}
+  .card fieldset {gap:10px}
+  .optional {display:none}
+}
+
+.account summary {min-height:74px;border-radius:8px;padding:4px;gap:8px}
+.account summary:hover,.account[data-active=true] summary {background:#205a54}
+.account summary span:nth-child(2){min-width:0;flex:1}
+.account summary b {font-size:14px}
+.account summary small {font-size:12px;margin-top:3px}
+.account .avatar {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#d7ede4;color:#143e37;font-weight:600;font-size:13px}
+.account section {right:auto;left:0;top:auto;bottom:calc(100% + 4px);width:260px;max-height:calc(100dvh - 92px);overflow:auto}
+.account section :is(a,button) {display:flex;align-items:center;min-height:44px;text-decoration:none}
+.account[data-small=true] summary {justify-content:center;min-height:62px}
+.account[data-small=true] summary span:not(.avatar) {display:none}
+@media(max-width:1239px){.account section {width:200px;left:-7px;padding:9px}}

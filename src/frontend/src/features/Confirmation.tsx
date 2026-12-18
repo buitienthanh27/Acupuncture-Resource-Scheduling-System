@@ -6,7 +6,7 @@ export type Ask = (decision:Decision)=>void
 type Decision = {title:string; message:string; action:string; run:()=>void; danger?:boolean; cancel?:string}
 
 // Native modal backdrops target the dialog itself. A drag starting in content must never dismiss it.
-function useOutside(ref:RefObject<HTMLDialogElement|null>, dismiss:()=>void){
+export function useOutside(ref:RefObject<HTMLDialogElement|null>, dismiss:()=>void){
   const start=useRef(false)
   function outside(e:React.MouseEvent<HTMLDialogElement>){
     const box=ref.current!.getBoundingClientRect()
@@ -24,7 +24,7 @@ function useOutside(ref:RefObject<HTMLDialogElement|null>, dismiss:()=>void){
   }
 }
 
-function Confirmation({value,cancel,accept,blocked}:{value:Decision;cancel:()=>void;accept:()=>void;blocked:boolean}){
+export function Confirmation({value,cancel,accept,blocked}:{value:Decision;cancel:()=>void;accept:()=>void;blocked:boolean}){
   const ref=useRef<HTMLDialogElement>(null)
   const label=useId(),description=useId()
   const handlers=useOutside(ref,cancel)
@@ -88,4 +88,19 @@ export function useDrawer(ref:RefObject<HTMLDialogElement|null>,busy:boolean,clo
       if(e.target instanceof Element&&e.target.closest('[data-edit]'))mark(true)
     },
   }}
+}
+
+export function DeskModal({title,children,dismiss}:{title:string;children:React.ReactNode;dismiss?:()=>void}){
+  const ref=useRef<HTMLDialogElement>(null),label=useId()
+  const outside=useOutside(ref,()=>dismiss?.())
+  useEffect(()=>{
+    const node=ref.current!,source=document.activeElement
+    if(node.showModal)node.showModal()
+    else node.open=true
+    node.querySelector('button')?.focus()
+    return ()=>{node.close?.();if(source instanceof HTMLElement&&source.isConnected)source.focus()}
+  },[])
+  return createPortal(<dialog ref={ref} {...outside} className={s.confirm} aria-labelledby={label}>
+    <h2 id={label}>{title}</h2>{children}
+  </dialog>,document.body)
 }

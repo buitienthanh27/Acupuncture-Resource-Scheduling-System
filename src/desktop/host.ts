@@ -9,18 +9,23 @@ const announcement = z.object({
   fingerprint: z.string().regex(/^(?:[A-F0-9]{2}:){31}[A-F0-9]{2}$/),
 })
 
-export async function startChild(unclean: boolean, entry = fileURLToPath(new URL('../backend/main.js', import.meta.url))) {
-  const execPath = process.env.CLINICFLOW_NODE_BINARY
-  if (!execPath) throw new Error('Use the ClinicFlow launcher')
+export async function startChild(unclean:boolean,entry?:string,packaged=false) {
+  const execPath=packaged?fileURLToPath(new URL('../../runtime/node/node.exe',import.meta.url)):process.env.CLINICFLOW_NODE_BINARY
+  const source=packaged?'../../scripts/windows/host.mjs':'../backend/main.js'
+  if (!execPath||packaged&&entry) throw new Error('Use the ClinicFlow launcher')
+  const env:NodeJS.ProcessEnv=packaged?{}:{...process.env}
+  if(packaged)for(const key of ['SystemRoot','WINDIR','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA']){
+    if(process.env[key])env[key]=process.env[key]
+  }
   const key = randomBytes(32).toString('hex')
-  const child = fork(entry, [], {
-    execPath, execArgv: ['--env-file-if-exists=.env'], windowsHide: true,
-    env: { ...process.env, CLINICFLOW_LAUNCH_KEY: key, CLINICFLOW_UNCLEAN: unclean ? '1' : '0' },
+  const child = fork(entry??fileURLToPath(new URL(source,import.meta.url)), [], {
+    execPath, execArgv: packaged?[]:['--env-file-if-exists=.env'], windowsHide: true,
+    env: { ...env, CLINICFLOW_LAUNCH_KEY: key, CLINICFLOW_UNCLEAN: unclean ? '1' : '0' },
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   })
   const stopped = once(child, 'exit')
   const startup = new AbortController()
-  const timer = setTimeout(() => startup.abort(), 12_000)
+  const timer = setTimeout(() => startup.abort(), packaged?30_000:12_000)
   try {
     const [message] = await Promise.race([
       once(child, 'message', { signal: startup.signal }),

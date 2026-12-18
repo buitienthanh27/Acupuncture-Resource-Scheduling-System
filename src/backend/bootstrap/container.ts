@@ -1,4 +1,14 @@
+import {BeginRecovery,GetRecoveryReview,ReconcileRecovery} from '../application/use-cases/identity/recovery.js'
+import {PgRecoveryState} from '../infrastructure/repositories/resources/recovery.js'
+import {ClinicalRecoveryReader} from '../infrastructure/repositories/clinical/recovery.js'
+import {PgRecoveryLedger,pendingRestore} from '../infrastructure/repositories/identity/recovery.js'
+import {AcknowledgeIncident,ReadOperationalStatus,SetBackupThreshold} from '../application/use-cases/identity/operations.js'
+import {IncidentLog,OperationalStatusReader} from '../infrastructure/repositories/identity/status.js'
+import {operationsRouter} from '../presentation/routers/operations.js'
+import { composeReports } from './reporting.js'
 import { PgClinicalReader } from '../infrastructure/repositories/clinical/scheduling.js'
+import { PgExecution } from '../infrastructure/repositories/clinical/execution.js'
+import { ReminderLoop } from './reminders.js'
 import { AutoLoop } from './auto.js'
 import type { Settings } from '../config/settings.js'
 import { composeIdentity, type IdentityBindings } from './identity.js'
@@ -13,9 +23,9 @@ import { createPool, PROBE_MS } from '../infrastructure/database/pg-pool.js'
 import { PgUnitOfWork } from '../infrastructure/database/pg-unit-of-work.js'
 import { pgReadiness } from '../infrastructure/database/pg-readiness.js'
 
-export type LocalBindings = Omit<CatalogBindings, 'security'|'clinical'> & IdentityBindings
+export type LocalBindings = Omit<CatalogBindings, 'security'|'clinical'> & IdentityBindings & {remind?:()=>void;exportMaxRows?:number;opsDirectory?:string}
 
-export function protectedApi(uow: PgUnitOfWork, installation: StartupPorts, local: LocalBindings & Partial<Pick<CatalogBindings,'clinical'>>) {
+export function protectedApi(uow: PgUnitOfWork, installation: StartupPorts, local: LocalBindings & Partial<Pick<CatalogBindings,'clinical'>>, launchKey?:string,afterRelease:()=>Promise<void>=async()=>{}) {
   const catalog = new PgCatalogScope(uow.resolve)
   const { router, security, authenticate, denied, digest, events } = composeIdentity(uow, installation, local, async (tx, lock) => {
     const state = await catalog.forTransaction(tx).operations(lock)
@@ -23,17 +33,28 @@ export function protectedApi(uow: PgUnitOfWork, installation: StartupPorts, loca
   }, tx=>catalog.forTransaction(tx).operations(false))
   const publish: LocalBindings['publish'] = event => {
     events.publish()
+    reminders.refresh()
     try { local.publish(event) } finally { if (event.operation !== 'DISPATCH_REVIEW') loop.changed() }
   }
   const resources = composeCatalog(uow, { ...local, clinical:local.clinical??new PgClinicalReader(uow.resolve), security, publish }, catalog)
-  router.use(catalogRouter(resources.handlers, authenticate, denied))
+  router.use(catalogRouter(resources.handlers, () => authenticate(), denied))
   const clinical = composeClinical(uow, {
     resources: resources.ports, windows: resources.ports, security, digest,
-    proof: security.historyProof.bind(security),
+    proof: security.historyProof.bind(security),invalidateDaily:security.invalidateDaily.bind(security),
     revisions: { advance: (tx, actor, config = false) => catalog.forTransaction(tx).advance(actor, config) },
     publish: event => publish({ operation: event.operation, revision: event.revision, value: { epoch: event.epoch } }),
     notifyFailure: local.notifyFailure,
   }, authenticate, denied)
+  const log=new IncidentLog(uow.resolve)
+  const ops={uow,security,state:resources.ports.backupSettings.bind(resources.ports),
+    acknowledged:async(tx:Parameters<typeof uow.resolve>[0],epoch:string,channel:string,since:number)=>
+      log.acknowledged(tx,epoch,channel,since),
+    threshold:resources.ports.setBackupLimit.bind(resources.ports),reader:new OperationalStatusReader(local.opsDirectory)}
+  const recovery={uow,digest,verify:security.recoveryActor.bind(security),state:ops.state,resources:new PgRecoveryState(uow.resolve),
+    ledger:new PgRecoveryLedger(uow.resolve),clinical:new ClinicalRecoveryReader(uow.resolve)}
+  router.use(operationsRouter(new ReadOperationalStatus(ops),new SetBackupThreshold(ops),new AcknowledgeIncident(ops),
+    new GetRecoveryReview(recovery),new ReconcileRecovery(recovery),authenticate,denied,afterRelease))
+  router.use(composeReports(uow,resources.ports,security,authenticate,denied,local.exportMaxRows,launchKey))
   router.use(clinical.router)
   // A clean exit after a crash cannot erase a pending confirmation. Keep the
   // durable flag in the bound dataset even when the host only tracks exit state.
@@ -52,7 +73,13 @@ export function protectedApi(uow: PgUnitOfWork, installation: StartupPorts, loca
     enableAutoEvaluation: () => installation.enableAutoEvaluation(),
   }
   const loop = new AutoLoop(clinical.auto, startup, local.notifyFailure)
-  return { router, ports: resources.ports, loop, auto: clinical.auto, startup, events }
+  const store=new PgExecution(uow.resolve)
+  const reminders=new ReminderLoop(()=>uow.run(async tx=>{
+    const state=await resources.ports.current(tx,false)
+    const {preferences}=await resources.ports.configuration(tx)
+    return {now:state.now,minutes:preferences.overdueReminderMinutes,pending:state.recovery?[]:await store.deadlines(tx)}
+  }),()=>local.remind?.(),local.notifyFailure)
+  return { router, beginRecovery:new BeginRecovery(recovery), ports: resources.ports, reminders, loop, auto: clinical.auto, startup, events }
 }
 
 // Only the technical health check is available until 010/020 can verify a binding.
@@ -69,10 +96,26 @@ export function createAppContainer(config: Settings, launch?: { key: string; unc
   const database = pool ? pgReadiness(pool) : async () => false
   const transactions = pool ? new PgUnitOfWork(pool) : undefined
   // Leave authenticated routes unmounted until installation, IAM and clinical readers are present.
-  const resources = transactions && installation && catalog ? protectedApi(transactions, installation, catalog) : undefined
+  const resources = transactions && installation && catalog ? protectedApi(transactions, installation,
+    {...catalog,...(config.exportMaxRows?{exportMaxRows:config.exportMaxRows}:{}),...(config.opsDirectory?{opsDirectory:config.opsDirectory}:{})}, launch?.key,afterRelease) : undefined
   const startup = new ReadStartup(database, resources?.startup ?? installation ?? foundationOnly, launch?.unclean ?? true)
+  async function afterRelease(){
+    try{
+      const result=await startup.afterRecovery()
+      if(result.status==='READY'){resources?.loop.start();resources?.reminders.start()}
+    }catch{logger.warn('Recheck required after recovery')}
+  }
   return {
     logger, transactions,
+    async restoreGuard(){
+      if(!resources||!config.opsDirectory)return
+      const m=await pendingRestore(config.opsDirectory)
+      if(m){
+        const status=await installation!.inspect(AbortSignal.timeout(3000))
+        if(status.binding!=='established')throw new Error('Restore requires established binding')
+        await resources.beginRecovery.execute(m)
+      }
+    },
     resources: resources?.ports,
     catalog: resources?.router,
     health: {
@@ -81,15 +124,15 @@ export function createAppContainer(config: Settings, launch?: { key: string; unc
       startup: {
         async read(retry = false) {
           const state = await startup.read(retry)
-          if (state.status === 'READY') resources?.loop.start()
+          if (state.status === 'READY') {resources?.loop.start();resources?.reminders.start()}
           return state
         },
-        cancel() { startup.cancel(); resources?.events.close(); void resources?.loop.stop() },
+        cancel() { startup.cancel(); resources?.events.close(); void resources?.loop.stop();void resources?.reminders.stop() },
       },
       ready: () => withinBudget(async signal => {
         if (!await database(signal) || signal.aborted) return false
         if (!installation) return config.mode !== 'production'
-        const state = await installation.inspect(signal)
+        const state = await (resources?.startup??installation).inspect(signal)
         return !state.recovery && state.binding === 'established'
       }, PROBE_MS),
     },
@@ -97,6 +140,7 @@ export function createAppContainer(config: Settings, launch?: { key: string; unc
       startup.cancel()
       resources?.events.close()
       await resources?.loop.stop()
+      await resources?.reminders.stop()
       await pool?.end()
     },
   }

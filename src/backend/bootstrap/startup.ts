@@ -1,3 +1,5 @@
+import {join} from 'node:path'
+import {writeSnapshot} from '../infrastructure/repositories/identity/monitor.js'
 import { createServer } from 'node:http'
 import { createServer as https } from 'node:https'
 import { once } from 'node:events'
@@ -13,7 +15,9 @@ export async function startHost(config: Settings, launch?: { key: string; unclea
   if (verified && !launch) throw new Error('Authenticated routes require the local HTTPS launcher')
   let origin = ''
   const container = createAppContainer(config, launch, verified?.installation,
-    verified ? { ...verified.bindings, origin: () => origin } : undefined)
+    verified ? { ...verified.bindings, origin: () => origin,
+      remind:()=>{if(process.connected)process.send?.('station-reminder')} } : undefined)
+  try{await container.restoreGuard()}catch(e){await container.close();throw e}
   const app = createApp(container.health, {
     spaOrigin: config.spaOrigin,
     catalog: container.catalog,
@@ -41,6 +45,10 @@ export async function startHost(config: Settings, launch?: { key: string; unclea
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Missing listener')
   if (launch) origin = 'https://127.0.0.1:' + address.port
+  if(verified&&config.opsDirectory&&fingerprint){
+    await writeSnapshot(join(config.opsDirectory,'listener.json'),{port:address.port,fingerprint})
+      .catch(()=>container.logger.warn('Monitoring listener unavailable'))
+  }
   let closing: Promise<void> | undefined
   return {
     port: address.port, fingerprint,

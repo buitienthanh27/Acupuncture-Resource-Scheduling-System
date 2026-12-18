@@ -29,7 +29,7 @@ Các giá trị thiết kế dưới đây là điểm bắt đầu để xem tr
 
 | Vùng | Nội dung và ưu tiên |
 |---|---|
-| Thanh trên | Ca và giờ ngừng nhận, trạng thái nhận khách, Auto hay Gợi ý, đồng bộ dữ liệu tại máy, tài khoản hiện hành. Tách lỗi gửi S3 khỏi lỗi kết nối Express. |
+| Thanh trên | Ca và giờ ngừng nhận, trạng thái nhận khách, Auto hay Gợi ý, đồng bộ dữ liệu tại máy, tài khoản hiện hành. Tách lỗi gửi Cloudinary khỏi lỗi kết nối Express. |
 | Dải điều phối | Đang chờ, kịp ca, không kịp, nhận thêm. Luôn thấy giả định và thời điểm ước tính. “Chưa đủ dữ liệu” khác số 0. |
 | Hàng chờ | Tách chờ khám, chờ giường và tạm vắng. Nhãn nhận diện tối thiểu, giờ gốc, phút chờ và số lượt bị vượt. Nêu lý do và người cần xử lý. |
 | Trạm | Ba nhóm Đang điều trị, Sẵn sàng và Vệ sinh. Trong nhóm đầu, “Đã giữ giường” phân biệt với “Đang thực hiện”. Hiện mã giường, lượt, thủ thuật, người trực tiếp, người giám sát, thời gian và bước hợp lệ tiếp theo. |
@@ -71,7 +71,7 @@ Các giá trị thiết kế dưới đây là điểm bắt đầu để xem tr
 | UI-01 | Dùng Tab, Shift+Tab, Enter và Escape khi bộ lọc đổi, hộp thoại mở và SSE đến | Không mất focus, không ghi nhầm đích, không phát lệnh hai lần | ARC-08, EXE-01-S4 |
 | UI-02 | Hai bệnh nhân trùng tên, một người vắng, một người đã dùng giường | Thấy mã phân biệt, không nhả nhầm giường, không đảo thứ tự ngoài quy tắc | INT-09, DSP-13 |
 | UI-03 | Hết giờ máy, mất âm thanh, hết ca khi còn đang làm | Có chữ, thời gian không làm nhảy nút, không tự chốt hay nhả giường | DSP-07, EXE-02/03 |
-| UI-04 | Tắt Internet rồi làm gián đoạn API nội bộ trong môi trường thử | Lỗi S3 không ngăn thao tác tại máy. Khi mất dữ liệu mới, không cho xác nhận dựa vào màn hình cũ | EXE-06, OPS-01/09 |
+| UI-04 | Tắt Internet rồi làm gián đoạn API nội bộ trong môi trường thử | Lỗi Cloudinary không ngăn thao tác tại máy. Khi mất dữ liệu mới, không cho xác nhận dựa vào màn hình cũ | EXE-06, OPS-01/09 |
 | UI-05 | Đổi người, khóa, hết phiên, thu nhỏ, thoát | Không hiện dữ liệu người trước. Nhắc chung không có tên bệnh nhân. Auto và Gợi ý hành xử đúng theo ca. Dừng bất thường thì Auto chờ xác nhận sau khi mở lại | SEC-01/04, EXE-08, DSP-05 |
 | UI-06 | Bắt đầu mới, tệp trống, tệp lỗi, xác nhận sai quyền và nhập lại | Không khóa vận hành vì thiếu tệp. Tổng buổi và lần sử dụng giữ đúng. Nêu dòng và lỗi có thể sửa | INT-10, SEC-02-S4 |
 | UI-07 | Đổi nhân viên, đổi giường do sự cố rồi xuất Excel | Phân biệt người xác nhận và người thực hiện, không tăng buổi do chuyển giường | EXE-07, RPT-02 |

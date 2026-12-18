@@ -9,11 +9,14 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(12000), ...init,
   })
   if (!response.ok) {
+    if(response.status===401&&!['auth/login','auth/owner/recover','auth/change-password','auth/owner/recovery-code','auth/me'].includes(path))
+      window.dispatchEvent(new Event('clinicflow-expired'))
     const payload = await response.json().catch(() => null)
     const details = payload?.error?.details
     const fields = Array.isArray(details) ? details.flatMap(item => typeof item?.field === 'string' ? [item.field] : []) : []
     throw new ApiError(response.status, payload?.error?.code ?? 'UNAVAILABLE', fields)
   }
+  if(response.status===204)return undefined as T
   return response.json()
 }
 

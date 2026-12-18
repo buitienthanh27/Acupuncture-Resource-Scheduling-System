@@ -187,3 +187,10 @@ it('INT-06 shows the frozen code and source without choosing a diagnosis or reus
     expect(previous.catalogVersion).toBe(1)
   }finally{vi.unstubAllGlobals()}
 })
+
+it.each(['TEAM_LEAD','OWNER','ADMIN'])('EXE-01 %s sees the blocker rather than closing an active course',role=>{
+  const send=open({kind:'course',person:{...person,course}},role,{queue:[visit]})
+  expect(screen.getByText(/Chưa thể kết thúc khi còn lượt hoạt động/)).toBeTruthy()
+  expect(screen.queryByText('Xác nhận kết thúc liệu trình')).toBeNull()
+  expect(send).not.toHaveBeenCalled()
+})

@@ -35,7 +35,7 @@ Không triển khai code/database hoặc giả runtime evidence trong lần sử
 
 ### Giao dịch, API và UI
 
-Session treatment_outcome + visits.counted_in_course/course_counted_at; ACTUAL phase và participant segments, monitor handoff audit. Backend permissions/rest/SSE là nguồn chuẩn; tests actual PG/browser chưa chạy.
+Session treatment_outcome + visits.counted_in_course/course_counted_at; ACTUAL phase và participant segments, monitor handoff audit. Backend kiểm quyền, ghi trạng thái qua REST và phát tín hiệu SSE sau commit. [Bằng chứng PostgreSQL và phạm vi giao diện còn mở](../../../Docs/process/evidence/oc05-execution-2026-12-18.md).
 
 C4 nhẹ và dynamic flows dùng chung [HLD](../../../Docs/architecture/01-system-hld.md#2-c4-nhẹ-và-các-luồng); [Backend](../../../Docs/architecture/03-backend-lld.md) định nghĩa tx/lock order/permissions/HTTP/SSE; [Frontend](../../../Docs/architecture/04-frontend-lld.md) mô tả UI theo cùng permission. Không vẽ module thành deployable service hoặc lộ PG/HTTP vào core.
 
@@ -87,9 +87,15 @@ OC-01..04 + SEC slice OC-06. Không có migration bảng mới; thêm flag/index
 
 DB manifest là thứ tự thực thi, không chạy các SQL snippet nhóm theo owner từ đầu đến cuối. Kiểm PG18 thật theo AC, giữ baseline data/history khi upgrade. Chưa có Production để thực hiện migration/rollback; release recovery phải kiểm tra riêng theo rủi ro.
 
+## Áp dụng Stitch 50–57 tại quầy
+
+[43 khung đã rà](../../../Docs/design/stitch/12-oc05-review.md) dùng chung /board. Giữ mốc thực tế và phiên bản theo buổi. Chỉ gửi người thực hiện, mã đoạn và dữ liệu cần cho từng thao tác. Tên người ghi lấy từ phiên xác thực. Duyệt chuyển gắn với sự cố, giường đích và phiên bản trạm. Khi trạng thái đích thay đổi, xác nhận lại trước khi chuyển. Cập nhật chỉ định yêu cầu căn cứ, không bỏ phần đã bắt đầu, đang được tham chiếu hoặc có ghép cặp chưa đối chiếu.
+
+GET /api/v1/dispatch/completed kiểm quyền đọc bảng và đính chính. Dữ liệu đối chiếu là các đoạn trực tiếp và giám sát đã chốt, dùng bản hiệu lực và giữ bản gốc. Tra cứu theo tên hoặc mã, tối đa 60 đoạn gần nhất. Kiểm phiên bản lần nữa trong giao dịch ghi. Nhắc việc dựa trên thời hạn đang mở và xác nhận bền vững theo bước. Node chỉ báo tín hiệu chung cho Electron khi đến mốc. X ẩn cửa sổ vào khay. Mở lại nạp mới tuyến được bảo vệ, nội dung đang nhập không được tự lưu. Thoát cần xác nhận riêng.
+
 ## Open Questions
 
-[Review OC-05](../../../Docs/architecture/11-review-oc05.md) đã chốt 90A–96A. Đối chiếu cấu hình với CAT-09, INT-14 và DSP-18. Xem [review OC-06](../../../Docs/architecture/12-review-oc06.md). Thử nghiệm thực thi và [tasks](tasks.md) chưa chạy.
+[Review OC-05](../../../Docs/architecture/11-review-oc05.md) đã chốt 90A–96A. Đối chiếu cấu hình với CAT-09, INT-14 và DSP-18. Xem [review OC-06](../../../Docs/architecture/12-review-oc06.md). Theo dõi kiểm thử thực thi theo [từng đầu việc](tasks.md).
 
 ## Vị trí backend theo phương án B
 

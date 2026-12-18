@@ -9,27 +9,29 @@ export class PgOrders implements OrderStore {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
   async recent(tx:Tx,patientId:string){
     return (await this.resolve(tx).query<Awaited<ReturnType<OrderStore['recent']>>[number]>(`
-      SELECT t.id,${ms('t.actual_treatment_end_at')} AS at,t.treatment_outcome AS outcome,
-        t.primary_employee_id AS "primary",
+      SELECT t.id,COALESCE((t.dispatch_explanation->'execution'->>'correctedEnd')::float8,${ms('t.actual_treatment_end_at')}) AS at,t.treatment_outcome AS outcome,
+        COALESCE((t.dispatch_explanation->'execution'->>'correctedPrimary')::uuid,t.primary_employee_id) AS "primary",
         ARRAY(SELECT DISTINCT coalesce(st.method_snapshot->>'name',st.method_snapshot->>'code')
           FROM treatment_session_steps st WHERE st.session_id=t.id AND st.status='COMPLETED') AS methods,
         ARRAY(SELECT DISTINCT emp FROM treatment_session_steps st CROSS JOIN LATERAL (
           SELECT st.assigned_employee_id AS emp WHERE st.effective_segments='[]'::jsonb
           UNION SELECT st.monitor_employee_id WHERE st.effective_segments='[]'::jsonb
-          UNION SELECT (segment->>'employeeId')::uuid FROM jsonb_array_elements(st.effective_segments) segment
+          UNION SELECT COALESCE(t.dispatch_explanation->'execution'->'effective'->(segment->>'id')->>'employeeId',
+              segment->>'employeeId')::uuid FROM jsonb_array_elements(st.effective_segments) segment
             WHERE segment->>'kind' IN ('DIRECT','MONITOR') AND segment->>'end' IS NOT NULL
           UNION SELECT (p->>'employeeId')::uuid FROM jsonb_array_elements(st.historical_participants) p
         ) actual WHERE st.session_id=t.id AND st.status='COMPLETED' AND emp IS NOT NULL ORDER BY emp) AS staff
         FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id
         WHERE v.patient_id=$1 AND t.status IN ('COMPLETED','INTERRUPTED') AND t.actual_treatment_end_at IS NOT NULL
-        ORDER BY t.actual_treatment_end_at DESC,t.id LIMIT 5`,[patientId])).rows
+        ORDER BY COALESCE((t.dispatch_explanation->'execution'->>'correctedEnd')::float8,
+          extract(epoch FROM t.actual_treatment_end_at)*1000) DESC,t.id LIMIT 5`,[patientId])).rows
   }
   async history(tx:Tx,patientId:string):Promise<UsageHistory>{
     const rows=await this.resolve(tx).query<Execution & {boundary:number|null;unclear:boolean}>(`
       SELECT v.patient_id AS "patientId",s.procedure_id AS "procedureId",s.order_item_id AS "orderItemId",
         s.procedure_execution_id AS "executionId",
         CASE WHEN bool_and(s.status='COMPLETED') THEN 'COMPLETED' ELSE 'IN_PROGRESS' END AS status,
-        CASE WHEN bool_and(s.status='COMPLETED') THEN ${ms('max(s.actual_ended_at)')} END AS "completedAt",
+        CASE WHEN bool_and(s.status='COMPLETED') THEN max(COALESCE((t.dispatch_explanation->'execution'->'stepEnds'->>s.id::text)::float8,${ms('s.actual_ended_at')})) END AS "completedAt",
         bool_or(s.status='COMPLETED' AND s.actual_ended_at IS NULL)
           OR count(DISTINCT s.method_snapshot->>'cycleStartedAt')>1 AS unclear,
         max((s.method_snapshot->>'cycleStartedAt')::float8) FILTER (WHERE s.status='COMPLETED') AS boundary

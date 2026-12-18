@@ -18,6 +18,7 @@ export function useBoard(user:Session,expire:()=>void){
   const writing=useRef(false),generation=useRef(0)
   const solver=useRef<AbortController|undefined>(undefined),predict=useRef<AbortController|undefined>(undefined)
   const access=rights(user.roles)
+  const currentEpoch=useRef('')
   const userRef=useRef(user)
   userRef.current=user
   const handle=useCallback((e:unknown)=>{
@@ -64,17 +65,21 @@ export function useBoard(user:Session,expire:()=>void){
     try{
       const data=await readWorkspace<Board>('dispatch/board',userRef.current)
       if(rev!==generation.current)return
+      if(currentEpoch.current&&currentEpoch.current!==data.recoveryEpoch){
+        store(undefined);show(undefined);setResult(undefined);setForecast(undefined);expire();return
+      }
+      currentEpoch.current=data.recoveryEpoch
       store(data);tick(data.asOf);tell(message)
       pick(id=>data.visits.some(v=>v.id===id&&v.state!=='ALLOCATED')?id:
         data.visits.find(v=>v.state==='QUEUED_FOR_BED')?.id??'')
       setResult(undefined);setForecast(undefined)
-      if(access.lead){
+      if(access.lead&&data.asOf<data.shiftEnd){
         await evaluate(data)
         if(rev===generation.current)await capacity(data,profile)
       }
     }catch(e){if(rev===generation.current){store(undefined);handle(e)}}
     finally{if(rev===generation.current)load(false)}
-  },[access.lead,capacity,evaluate,handle,profile])
+  },[access.lead,capacity,evaluate,expire,handle,profile])
   const [stream,setStream]=useState<{epoch:string;revision:string;resync:boolean}|null>(null)
   const [offline,disconnect]=useState(false)
   const [attempt,reconnect]=useState(0)
@@ -94,8 +99,12 @@ export function useBoard(user:Session,expire:()=>void){
       }).catch(e=>{if(live&&e instanceof ApiError&&[401,403].includes(e.status))expire()})
     }
     events.onmessage=event=>{
-      const {type,recoveryEpoch:epoch,boardRevision:revision}=JSON.parse(event.data)
-      if(!live||retry!==undefined||typeof epoch!=='string'||typeof revision!=='string'||!/^\d+$/.test(revision))return
+      if(!live||retry!==undefined)return
+      let message
+      try{message=JSON.parse(event.data)}catch{return stale()}
+      const {type,recoveryEpoch:epoch,boardRevision:revision}=message??{}
+      if(!['ready','resync_required','heartbeat','invalidate'].includes(type)||!epoch||typeof epoch!=='string'||
+        typeof revision!=='string'||!/^\d+$/.test(revision))return stale()
       const resync=type==='ready'||type==='resync_required'||performance.now()-last>10000
       last=performance.now()
       disconnect(false)
@@ -112,7 +121,7 @@ export function useBoard(user:Session,expire:()=>void){
     if(!stream||offline||busy||loading&&!initial.current||synced.current===stream)return
     initial.current=false
     synced.current=stream
-    if(board&&stream.epoch!==board.recoveryEpoch){expire();return}
+    if(board&&stream.epoch!==board.recoveryEpoch){store(undefined);show(undefined);setResult(undefined);setForecast(undefined);expire();return}
     if(board&&!stream.resync&&BigInt(stream.revision)<=BigInt(board.revision))return
     if(panel){block(true);fail('Dữ liệu đã thay đổi. Hãy tính lại trước khi xác nhận.');return}
     void refresh('',true)
@@ -130,7 +139,7 @@ export function useBoard(user:Session,expire:()=>void){
     const timer=setInterval(()=>{
       const t=origin+performance.now()-baseline
       tick(t)
-      if(t>=board.shiftEnd){block(true);fail('Ca đã kết thúc. Hãy tải lại bảng điều phối.')}
+      if(t>=board.shiftEnd){setForecast(undefined);setResult(undefined)}
     },1000)
     return ()=>clearInterval(timer)
   },[board])
@@ -167,10 +176,15 @@ export function useBoard(user:Session,expire:()=>void){
     try{
       const result=await save(writeIntent(board,intent.method??'POST',intent.path,intent.data,intent.reason),user)
       if(rev!==generation.current)return
-      const value=result.value as {replacement?:string}
-      const message=value?.replacement?intent.message+' · '+who(board,value.replacement):intent.message
-      writing.current=false;show(undefined)
-      await refresh(message)
+      const value=result.value as {replacement?:string;dates?:string[]}
+      const a=board.active.find(x=>'sessions/'+x.id+'/confirm-cleanup'===intent.path)
+      const v=a&&board.visits.find(x=>x.id===a.visit)
+      const message=a&&v?intent.message+' · '+v.code+' · '+(a.counted?'Đã tính '+(v.completed+1)+'/'+(v.total??'—')+' buổi':'Bảo lưu, không cộng buổi'):
+        value?.replacement?intent.message+' · '+who(board,value.replacement):intent.message
+      writing.current=false
+      show(undefined)
+      await refresh(value?.dates?.length?message+' · Cần xuất lại báo cáo ngày '+value.dates.join(', '):message)
+      if(intent.keepBed){selectBed(intent.keepBed);show('bed')}
     }catch(e){
       if(rev!==generation.current)return
       if(!(e instanceof ApiError)||e.status>=500||e.status===409)block(true)

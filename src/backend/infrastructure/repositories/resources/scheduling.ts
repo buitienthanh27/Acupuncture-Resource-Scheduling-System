@@ -29,7 +29,7 @@ export class PgDispatchCatalog implements DispatchCatalog<Tx>, DispatchControls<
         CASE WHEN can_monitor THEN 'MACHINE_RUN' END,CASE WHEN can_perform_closeout THEN 'CLOSEOUT' END],NULL) AS skills
       FROM employee_qualifications ORDER BY employee_id,procedure_id,valid_from`)).rows
     const versions = (await db.query<Data['versions'][number]>(`
-      SELECT v.id AS "versionId",v.procedure_id AS "procedureId",v.required_device_type AS device,v.steps_definition AS steps
+      SELECT v.id AS "versionId",v.display_name AS name,v.procedure_id AS "procedureId",v.required_device_type AS device,v.steps_definition AS steps
       FROM procedure_versions v JOIN procedures p ON p.id=v.procedure_id
       WHERE p.status='ACTIVE' AND v.approved_at IS NOT NULL AND v.status IN ('ACTIVE','SUPERSEDED')
       ORDER BY v.id`)).rows

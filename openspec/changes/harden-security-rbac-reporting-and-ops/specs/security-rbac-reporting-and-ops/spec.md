@@ -456,19 +456,19 @@ Bộ cài SHALL kiểm phiên bản, định danh, dung lượng, quyền ghi, t
 - **WHEN** kiểm nguồn gói, phiên bản, mã kiểm tra và tiến trình trước nâng cấp
 - **THEN** chưa ghi khi còn hoạt động hoặc xác minh lỗi, chỉ nâng cấp sau khi thoát an toàn và có bản sao đã kiểm tra
 
-### Requirement: OPS-09 Sao lưu ổ đĩa lúc 00 giờ và một đích S3
+### Requirement: OPS-09 Sao lưu ổ đĩa lúc 00 giờ và một đích Cloudinary
 
-Lúc 00:00 Asia/Ho_Chi_Minh, Windows Task Scheduler SHALL kiểm cụm và định danh kép, tạo, kiểm và mã hóa bản nền PostgreSQL 18 nhất quán trên ổ máy, giữ ít nhất hai bản thành công và tự gửi qua API đến một kho S3 riêng do phòng khám sở hữu và trả phí. MUST chạy khi đã thoát hoặc chưa đăng nhập, bù lịch lỡ, thử lại khi có mạng, kiểm nguồn và toàn vẹn trước khi xác nhận S3, không có quyền xóa. Giữ OPS-02/04 và theo dõi mốc phục hồi từng nơi.
+Windows Task Scheduler SHALL tạo và kiểm bản nền mã hóa lúc 00:00 giờ Việt Nam, giữ ít nhất hai bản hợp lệ trên đĩa và chuyển bản mã cùng WAL tới một thư mục Cloudinary của phòng khám. MUST kiểm định danh, chạy khi Electron đóng hoặc chưa đăng nhập, bù lịch lỡ và thử lại khi có mạng. Tác vụ chỉ có quyền thêm và đọc, không có quyền xóa. Giữ OPS-02/04 và theo dõi mốc phục hồi từng nơi.
 
 #### Scenario: OPS-09-S1 Đóng ứng dụng trước nửa đêm
-- **GIVEN** máy bật, đã cấu hình ổ đĩa và S3, Electron đóng, không có người đăng nhập
+- **GIVEN** máy bật, đã cấu hình ổ đĩa và Cloudinary, Electron đóng, không có người đăng nhập
 - **WHEN** đến 00:00 hai đêm liên tiếp
-- **THEN** có hai thế hệ đã kiểm trên đĩa, xác minh bản mã và manifest tương ứng tại cùng một đích S3
+- **THEN** có hai thế hệ đã kiểm trên đĩa, xác minh bản mã và manifest tương ứng tại cùng một đích Cloudinary
 
 #### Scenario: OPS-09-S2 Mất mạng hoặc mất phản hồi sau upload
-- **GIVEN** bản tại máy đã xác minh nhưng chưa biết kết quả S3
+- **GIVEN** bản tại máy đã xác minh nhưng chưa biết kết quả Cloudinary
 - **WHEN** khởi động lại rồi có mạng
-- **THEN** đối chiếu ID và checksum, chỉ gửi lại phần thiếu, không mất hoặc ghi đè bản khác, vận hành tại máy vẫn tiếp tục
+- **THEN** dùng asset raw/authenticated, đối chiếu ID và SHA-256 từng phần, công bố mục lục sau khi xác minh đủ, giữ nguyên bản đã tạo và tiếp tục vận hành tại máy
 
 #### Scenario: OPS-09-S3 Máy tắt qua giờ chạy
 - **GIVEN** máy tắt lúc 00:00 và hai tín hiệu chạy bù cùng đến khi máy bật
@@ -478,19 +478,19 @@ Lúc 00:00 Asia/Ho_Chi_Minh, Windows Task Scheduler SHALL kiểm cụm và đị
 #### Scenario: OPS-09-S4 Lần tiếp theo lỗi
 - **GIVEN** có hai bản tốt, ổ đầy hoặc lần kiểm bản mới thất bại
 - **WHEN** tác vụ chạy lại
-- **THEN** giữ nguyên hai bản tốt và lịch sử, cảnh báo tại máy, không tính tệp dở hoặc báo S3 thành công
+- **THEN** giữ nguyên hai bản tốt và lịch sử, cảnh báo tại máy, không tính tệp dở hoặc báo Cloudinary thành công
 
 #### Scenario: OPS-09-S5 Sao lưu đêm không đủ chứng minh RPO
-- **GIVEN** WAL ở S3 thiếu quá 15 phút trong khi vẫn có ghi tại máy
+- **GIVEN** WAL ở Cloudinary thiếu quá 15 phút trong khi vẫn có ghi tại máy
 - **WHEN** đọc tình trạng bảo vệ dữ liệu
-- **THEN** hiện mốc phục hồi tại đĩa và S3 riêng biệt, báo nguy cơ mất dữ liệu ngoài máy và không xác nhận đã đạt RPO
+- **THEN** hiện mốc phục hồi tại đĩa và Cloudinary riêng biệt, báo nguy cơ mất dữ liệu ngoài máy và không xác nhận đã đạt RPO
 
 #### Scenario: OPS-09-S6 Dịch vụ dữ liệu khởi động chậm
 - **GIVEN** Windows Task Scheduler gọi tác vụ bù sau khi bật máy, dịch vụ PostgreSQL của ClinicFlow chưa sẵn sàng
 - **WHEN** công cụ kiểm tra lần đầu rồi thử lại khi dịch vụ sẵn sàng
 - **THEN** ghi nhận chờ, không báo thành công sớm hoặc dùng cụm khác, chỉ tạo một bản hợp lệ sau khi xác minh đúng định danh
 
-#### Scenario: OPS-09-S7 Kho S3 của phòng khám
+#### Scenario: OPS-09-S7 Kho Cloudinary của phòng khám
 - **GIVEN** phòng khám cấp quyền gửi và kiểm bản sao tại đúng đích
 - **WHEN** kiểm quyền tác vụ và thử gửi trong môi trường kiểm thử
 - **THEN** gửi và kiểm được đúng đích, không có quyền xóa, không đưa khóa vào bộ cài hoặc giao diện, sai đích không đánh dấu thành công

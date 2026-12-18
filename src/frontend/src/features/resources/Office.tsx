@@ -2,7 +2,7 @@ import { useLocation } from 'react-router'
 import { access } from './administration'
 import { Calendar, Preferences } from './Calendar'
 import { CatalogPage } from './CatalogPage'
-import { CatalogLinks, ResourceLinks, TopBar, type Section } from './Navigation'
+import { CatalogLinks, ResourceLinks, Sidebar, type Section } from './Navigation'
 import { Staff } from './Staff'
 import { ResourcesPage } from './ResourcesPage'
 import { useAdministration } from './useAdministration'
@@ -16,7 +16,7 @@ function Administration({tab}:{tab:Exclude<Section,'stations'>}) {
   const readOnly=tab==='calendar'?!rights?.manage:tab==='preferences'?!rights?.manage:
     tab==='staff'?!rights?.operate && !rights?.clinical:!rights?.draft
   return <div className={s.shell}>
-    <TopBar user={ui?.user} readOnly={readOnly} busy={busy} refresh={reload} catalog={catalog}/>
+    <Sidebar user={ui?.user} readOnly={readOnly} busy={busy} refresh={reload} catalog={catalog}/>
     {ui && data ? <div className={s.office}>
       <nav aria-label="Chức năng" className={s.tabs}>{catalog?<CatalogLinks current={tab}/>:<ResourceLinks current={tab}/>}</nav>
       {notice && <p className={s.notice} role="status">{notice}</p>}

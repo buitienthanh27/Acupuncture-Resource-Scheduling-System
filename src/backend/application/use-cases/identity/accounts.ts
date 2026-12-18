@@ -6,9 +6,9 @@ function ensure(ok: unknown, code = 'UNAUTHENTICATED'): asserts ok {
   if (!ok) throw new DomainError(code)
 }
 
-export async function binding(d: Dependencies, store: Store, lock = false) {
+export async function binding(d: Dependencies, store: Store, lock = false, review=false) {
   const state = await store.binding(lock)
-  ensure(state.id === d.datasetId && !state.recovery, 'CATALOG_UNAVAILABLE')
+  ensure(state.id === d.datasetId && (review||!state.recovery), 'CATALOG_UNAVAILABLE')
   return state
 }
 
@@ -18,7 +18,7 @@ function transaction<T>(d: Dependencies, work: (store: Store) => Promise<T>) {
 
 export async function authenticated(d: Dependencies, store: Store, digest: string, options: Authorization = {}) {
   await binding(d, store)
-  return validate(await store.session(digest,true), options.permission, options.limited)
+  return validate(await store.session(digest,options.updateAccount ? 'update-account' : 'share'), options.permission, options.limited)
 }
 
 function log(store: Store, user: Pick<Principal,'id'|'roles'>, event: string, entity = user.id,
@@ -40,10 +40,11 @@ export class Login {
   async execute(username: string, password: string) {
     const d = this.d
     const result = await transaction(d, async store => {
-      const state = await binding(d, store)
+      const state = await binding(d, store,false,true)
       const user = await store.account('username',username)
       const matches = await d.secrets.verify(password,user?.hash ?? '')
       if (!user || !user.active || user.locked) return null
+      if(state.recovery&&(user.limited||!user.roles.includes('OWNER')&&!await store.approvedReviewer(state.epoch,user.id)))return null
       const authorized = matches && (!user.limited || (user.until !== null && user.now < user.until))
       await store.loginAttempt(user.id, authorized, d.failureLimit, d.cooldownMs)
       if (!authorized) return null
@@ -51,7 +52,7 @@ export class Login {
       const expires = Math.min(user.now + absoluteMs, user.limited ? user.until! : Infinity)
       await store.issue(user.id,d.secrets.digest(token),expires,state.epoch)
       await log(store,user,'LOGIN')
-      return { token, expires, requiresPasswordChange: user.limited }
+      return { token, expires, requiresPasswordChange: user.limited,...(state.recovery?{recovery:true}:{}) }
     })
     ensure(result)
     return result
@@ -60,14 +61,14 @@ export class Login {
 
 export class ValidateSession {
   constructor(private readonly d: Dependencies) {}
-  execute(digest: string, activity = false) {
+  execute(digest: string, activity = false, review=false) {
     return transaction(this.d, async store => {
-      const session = await authenticated(this.d,store,digest,{ limited: true })
-      if (activity) {
-        await store.touch(session.sessionId)
-        return authenticated(this.d,store,digest,{ limited: true })
-      }
-      return session
+      const state=await binding(this.d,store,false,review)
+      const validateCurrent=async()=>validate(await store.session(digest,'share'),undefined,true)
+      const session=await validateCurrent()
+      if(state.recovery)ensure(!session.limited&&(session.roles.includes('OWNER')||await store.approvedReviewer(state.epoch,session.id)))
+      if(activity)await store.touch(session.sessionId)
+      return {...(activity?await validateCurrent():session),...(state.recovery?{recovery:true}:{})}
     })
   }
 }
@@ -76,7 +77,8 @@ export class Logout {
   constructor(private readonly d: Dependencies) {}
   async execute(digest: string) {
     const session = await transaction(this.d, async store => {
-      const who = await authenticated(this.d,store,digest,{ limited: true })
+      await binding(this.d,store,false,true)
+      const who=validate(await store.session(digest,'share'),undefined,true)
       await store.revoke(who.id,who.sessionId)
       await log(store,who,'LOGOUT')
       return who
@@ -149,11 +151,11 @@ export class ChangeOwnPassword {
     validPassword(password)
     ensure(password !== current,'INVALID_PASSWORD')
     const id = await transaction(this.d, async store => {
-      const who = await authenticated(this.d,store,digest,{ permission: 'auth:password:change' })
+      const who = await authenticated(this.d,store,digest,{ permission: 'auth:password:change', updateAccount: true })
       const account = await store.account('id',who.id)
       ensure(account && await this.d.secrets.verify(current,account.hash))
       const hash = await this.d.secrets.hash(password)
-      await authenticated(this.d,store,digest,{ permission: 'auth:password:change' })
+      await authenticated(this.d,store,digest,{ permission: 'auth:password:change', updateAccount: true })
       await store.password(who.id,hash,false)
       await store.revoke(who.id)
       await log(store,who,'PASSWORD_CHANGED')
@@ -206,7 +208,7 @@ export class ReplaceOwnerCode {
   constructor(private readonly d: Dependencies) {}
   execute(digest: string, password: string) {
     return transaction(this.d, async store => {
-      const who = await authenticated(this.d,store,digest)
+      const who = await authenticated(this.d,store,digest,{ updateAccount: true })
       ensure(who.roles.includes('OWNER'),'FORBIDDEN')
       const account = await store.account('id',who.id)
       ensure(account && await this.d.secrets.verify(password,account.hash))

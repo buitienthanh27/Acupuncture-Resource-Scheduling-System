@@ -32,6 +32,16 @@ export class ReadStartup {
     private readonly now: () => number = () => performance.now(),
   ) {}
 
+  async afterRecovery() {
+    // Only a committed release may invalidate the cached decision. Still verify installation and DB.
+    if (this.pending) await this.pending
+    if (this.terminal?.status === 'RECOVERY_REQUIRED') {
+      this.terminal = undefined
+      this.deadline = 0
+    }
+    return this.read()
+  }
+
   cancel() {
     clearTimeout(this.retryTimer)
     this.cancelled.abort()

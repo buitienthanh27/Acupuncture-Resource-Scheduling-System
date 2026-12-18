@@ -127,9 +127,10 @@ class PgCatalog implements CatalogStore {
     if (create) return this.one<MachineInfo>(`INSERT INTO machines (id,code,display_name,device_type,mobility_mode,storage_zone)
       VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${fields.machines}`, [m.id,m.code,m.name,m.device,m.mobility,m.storageZone ?? null])
     await this.one(`UPDATE machines SET display_name=$3,admin_status=$4,device_type=$5,mobility_mode=$6,storage_zone=$7,
+      current_bed_id=CASE WHEN $6::varchar='PORTABLE_POOL' THEN $8::uuid ELSE NULL END,
       retired_at=CASE WHEN $4::varchar='RETIRED' THEN clock_timestamp() ELSE retired_at END,
       version=version+1,updated_at=clock_timestamp() WHERE id=$1 AND version=$2 RETURNING id`,
-    [m.id,m.version,m.name,m.admin,m.device,m.mobility,m.storageZone ?? null])
+    [m.id,m.version,m.name,m.admin,m.device,m.mobility,m.storageZone ?? null,m.location])
     return (await this.list('machines', [m.id]))[0]!
   }
 

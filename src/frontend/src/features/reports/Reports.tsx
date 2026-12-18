@@ -1,0 +1,101 @@
+import {useEffect,useRef,useState} from 'react'
+import {Link,NavLink,useOutletContext,useSearchParams} from 'react-router'
+import {DeskModal} from '../Confirmation'
+import {Sidebar} from '../resources/Navigation'
+import {request} from '../resources/api'
+import type {Session} from '../resources/resources'
+import base from '../resources/Resources.module.css'
+import s from '../account/Desk.module.css'
+import {Daily,Overruns,type Filter,day,time} from './Tables'
+
+import {Kpis,type KpiFilter} from './Kpis'
+
+type Tab='daily'|'pending'|'overruns'|'kpis'
+type Pending={items:{date:string;at:number}[]}
+declare global {
+  interface Window {clinicReports?:{save(filter:Filter|KpiFilter):Promise<string>;cancel():void}}
+}
+const messages:Record<string,string>={
+  saved:'Đã lưu đủ ngày. Đang đối chiếu lại danh sách nhắc.',
+  filtered:'Đã lưu theo bộ lọc. Nhắc xuất đủ ngày vẫn được giữ.',
+  cancelled:'Đã hủy yêu cầu lưu. Kiểm tra thư mục nếu quá trình ghi đã bắt đầu.',
+  exists:'Tên tệp đã tồn tại. Hãy chọn tên khác để giữ nguyên bản cũ.',
+  denied:'Không thể lưu ở phiên hoặc vị trí này. Kiểm tra quyền và chọn tệp .xlsx.',
+  stale:'Đã có đính chính. Tải lại dữ liệu và tạo bản mới với tên khác.',
+  busy:'Đang xử lý một yêu cầu lưu khác.',
+  limit:'Vượt giới hạn xuất. Mở ngày để lọc dữ liệu hoặc liên hệ quản trị khi cần xuất đủ.',
+  failed:'Chưa xác nhận được tệp đã lưu. Kiểm tra dung lượng, thư mục và danh sách nhắc trước khi thử lại.',
+}
+function Save({filter,close,done}:{filter:Filter;close():void;done(result:string):void}){
+  const [busy,set]=useState(false)
+  const running=useRef(false)
+  const main=window.clinicReports
+  useEffect(()=>()=>{if(running.current)main?.cancel()},[main])
+  async function save(){
+    if(!main||running.current)return
+    running.current=true
+    set(true)
+    let result='failed'
+    try{result=await main.save(filter)}catch{/* the host could not confirm this request */}
+    running.current=false
+    done(result)
+  }
+  return <DeskModal title="Lưu tệp Excel" {...busy?{}:{dismiss:close}}>
+    <div className={s.once}>
+      <p>{filter.employeeId||filter.procedureId?'Theo bộ lọc · không gỡ nhắc xuất đủ ngày':'Toàn ngày · gồm cả ngày trống chỉ có tiêu đề'} · {day(filter.date)}</p>
+      <strong>ClinicFlow-Daily-{filter.date}.xlsx</strong>
+      {!main?<p role="alert">Mở ClinicFlow Desktop để chọn nơi lưu trên máy.</p>:
+        <p role="status">{busy?'Đang chờ chọn vị trí hoặc ghi tệp…':'Dữ liệu được đọc lại khi tạo tệp. Chọn tên mới nếu đã có tệp cũ.'}</p>}
+      <div className={s.actions}>
+        <button onClick={()=>busy?main?.cancel():close()}>{busy?'Hủy yêu cầu':'Đóng'}</button>
+        {main&&<button disabled={busy} onClick={()=>void save()}>Chọn nơi lưu</button>}
+      </div>
+    </div>
+  </DeskModal>
+}
+
+export function Reports({tab}:{tab:Tab}){
+  const user=useOutletContext<Session>()
+  const [params]=useSearchParams()
+  const [revision,reload]=useState(0)
+  const [pending,set]=useState<Pending>()
+  const [failed,fail]=useState(false)
+  const [filter,choose]=useState<Filter>()
+  const [result,show]=useState('')
+  function refresh(){reload(n=>n+1)}
+  useEffect(()=>{
+    let live=true
+    set(undefined);fail(false)
+    void request<Pending>('reports/daily-executions/pending').then(data=>{if(live)set(data)})
+      .catch(()=>{if(live)fail(true)})
+    return ()=>{live=false}
+  },[revision])
+  const ok=['saved','filtered','cancelled'].includes(result)
+  return <div className={base.shell}>
+    <Sidebar daily user={user} readOnly={false} busy={!!filter} refresh={()=>{show('');refresh()}}/>
+    <main className={s.page}>
+      <nav className={s.links} aria-label="Báo cáo tại quầy">
+        <NavLink to="/reports/daily">Thực hiện trong ngày</NavLink>
+        <NavLink to="/reports/pending">Ngày cần xuất lại{pending?.items.length?' · '+pending.items.length:''}</NavLink>
+        <NavLink to="/reports/overruns">Liệu trình vượt số buổi</NavLink>
+        <NavLink to="/reports/kpis">KPI vận hành</NavLink>
+      </nav>
+      {result&&<div className={ok?s.summary:s.alert} role={ok?'status':'alert'}>{result==='saved'&&pending?'Đã lưu đủ ngày. Danh sách nhắc đã cập nhật.':messages[result]??messages.failed}</div>}
+      {failed&&<p role="alert" className={s.alert}>Chưa tải được danh sách ngày cần xuất lại. Hãy tải lại để kiểm tra.</p>}
+      {tab==='kpis'?<Kpis revision={revision} reload={refresh}/>:tab==='daily'?<Daily revision={revision} initial={params.get('date')} save={choose}/>:
+        tab==='overruns'?<Overruns revision={revision}/>:<>
+          <header><div><h1>Ngày cần xuất lại</h1><small>Đính chính có thể thay đổi cả ngày cũ và ngày mới. Lưu đủ từng ngày để cập nhật danh sách.</small></div></header>
+          <p className={s.note}>Nếu đã chuyển hết các lượt sang ngày khác, vẫn lưu tệp đủ ngày cũ chỉ có tiêu đề.</p>
+          <div className={s.table}>
+            {pending?.items.length?<table><thead><tr><th>Ngày báo cáo</th><th>Đính chính gần nhất</th><th>Đối chiếu</th><th>Lưu Excel</th></tr></thead>
+              <tbody>{pending.items.map(item=><tr key={item.date}><td><strong>{day(item.date)}</strong></td><td>{time(item.at)}</td>
+                <td><Link to={'/reports/daily?date='+item.date}>Xem ngày</Link></td>
+                <td><button onClick={()=>choose({date:item.date})}>Xuất đủ ngày</button></td></tr>)}</tbody></table>:
+              pending?<p>Không còn ngày cần xuất lại. <Link to="/reports/daily">Về báo cáo ngày</Link></p>:
+                !failed&&<p role="status">Đang đối chiếu các ngày…</p>}
+          </div>
+        </>}
+    </main>
+    {filter&&<Save filter={filter} close={()=>choose(undefined)} done={status=>{choose(undefined);show(status);refresh()}}/>}
+  </div>
+}

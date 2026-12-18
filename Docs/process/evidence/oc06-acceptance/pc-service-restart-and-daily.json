@@ -1,0 +1,92 @@
+{
+  "action": "Lifecycle",
+  "began": "2026-12-18T14:27:39.0023485+00:00",
+  "machineBuild": 26300,
+  "installerSha256": "275100527ac8ec0676dcbbf2ad1d6705c2e404dea795ebf82a7afc2e571fdfbe",
+  "manifestSha256": "2a674b6af1c22f43449a8ead5cbf044d707f8c760e60fbaf208986d7ccbced77",
+  "result": "Failed",
+  "cleanWindows": false,
+  "restartedFixtureService": true,
+  "scheduledCatchupIdempotent": true,
+  "installerExit": 2,
+  "executedInstallerSha256": "be22549d78eadec9a9aa5f66c7efeb39f5b6988393b3a47683d45ff12ab58201",
+  "error": "Installer returned an error",
+  "service": {
+    "status": "Running",
+    "startMode": "Auto",
+    "localService": true
+  },
+  "tasks": [
+    {
+      "task": "ClinicFlow-Daily",
+      "localService": true,
+      "logonType": "ServiceAccount",
+      "triggers": [
+        "MSFT_TaskDailyTrigger",
+        "MSFT_TaskBootTrigger"
+      ],
+      "times": [
+        "2026-12-18T00:00:00+07:00",
+        null
+      ],
+      "state": "Ready",
+      "lastRun": "2026-12-18T14:27:44.0000000Z",
+      "lastResult": 0
+    },
+    {
+      "task": "ClinicFlow-Watch",
+      "localService": true,
+      "logonType": "ServiceAccount",
+      "triggers": [
+        "MSFT_TaskBootTrigger"
+      ],
+      "times": [
+        null
+      ],
+      "state": "Running",
+      "lastRun": "2026-12-18T14:22:02.0000000Z",
+      "lastResult": 267009
+    },
+    {
+      "task": "ClinicFlow-Replicate",
+      "localService": true,
+      "logonType": "ServiceAccount",
+      "triggers": [
+        "MSFT_TaskTimeTrigger"
+      ],
+      "times": [
+        "2026-12-18T21:23:02+07:00"
+      ],
+      "state": "Ready",
+      "lastRun": "2026-12-18T14:28:03.0000000Z",
+      "lastResult": 0
+    }
+  ],
+  "listenerAddresses": [
+    "127.0.0.1"
+  ],
+  "startupRegistered": true,
+  "usedByAnotherPg": [],
+  "boot": "2026-12-12T12:06:11.9647150Z",
+  "defaultRoutes": 1,
+  "monitor": {
+    "asOf": 1797604085452,
+    "postgres": "UP",
+    "disk": {
+      "missing": false,
+      "requiredBytes": 35314924,
+      "freeBytes": 157305790464
+    }
+  },
+  "archives": {
+    "count": 1,
+    "failed": false,
+    "last": 1797604065653
+  },
+  "backupStart": {
+    "status": "BOUND",
+    "at": 1797604065002
+  },
+  "fixturePgDataPresent": true,
+  "finished": "2026-12-18T14:28:16.0244738+00:00"
+}

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import {afterEach,expect,it,vi} from 'vitest'
-import {cleanup,fireEvent,render,screen} from '@testing-library/react'
+import {act,cleanup,fireEvent,render,renderHook,screen} from '@testing-library/react'
 import {MemoryRouter} from 'react-router'
+import {BoardBody} from '../../src/frontend/src/features/dispatch/Board'
+import {rights} from '../../src/frontend/src/features/intake/desk'
 import {BoardPanels} from '../../src/frontend/src/features/dispatch/Panels'
 import {CapacityStrip} from '../../src/frontend/src/features/dispatch/Capacity'
-import type {BoardUI} from '../../src/frontend/src/features/dispatch/useBoard'
+import {useBoard,type BoardUI} from '../../src/frontend/src/features/dispatch/useBoard'
 import type {Panel} from '../../src/frontend/src/features/dispatch/dispatch'
 import {SimulationPage} from '../../src/frontend/src/features/dispatch/SimulationPage'
 import {defaults,pair,start} from '../../src/frontend/src/features/dispatch/simulation'
@@ -18,12 +20,12 @@ const first={name:'An Mẫu',code:'BN-01',id:'p',state:'QUEUED_FOR_BED',queued:s
 const free={employment:'ACTIVE',duty:'ON_DUTY',canTreat:true,id:'new',name:'Người trống',monitorLimit:2,monitors:0}
 const plan={visit:'p',bed:'g',start,treatmentEnd:start+15*minute,release:start+17*minute,
   parts:[{kind:'DIRECT',employee:'new',start,end:start+15*minute,item:'i'}]}
-const evalResult={...version,schedule:[plan],proposal:{schedule:[plan]},earlier:[],signature:'signed',termination:'BEST_FOUND'}
+const evalResult={...version,skipped:[],schedule:[plan],proposal:{schedule:[plan]},earlier:[],signature:'signed',termination:'BEST_FOUND'}
 const profile={mix:[{packageId:'pk',weight:100}],initialExamRatio:.2}
 const forecast={...version,waiting:10,feasible:5,unserved:2,unknown:3,additionalNew:0,conditional:true,
   termination:'BEST_FOUND_TIME_LIMIT',details:[],allocation:[],profile}
 function model(panel:Panel){
-  return {panel,user,board:{...version,recoveryEpoch:'ep',actorId:'u',accepting:true,cutoff:start+40*minute,
+  return {panel,user,pick:vi.fn(),selectBed:vi.fn(),board:{...version,start,gate:'OPEN',recoveryEpoch:'ep',actorId:'u',accepting:true,cutoff:start+40*minute,
     shiftEnd:start+60*minute,mode:'RECOMMEND_ONLY',preferences:{tieBreakMode:'CONTINUITY',waitAlertMinutes:30,waitAlertBypasses:2},
     visits:[first],active:[],employees:[free,{...free,id:'old',name:'Người cũ',busy:true,busyUntil:start+10*minute}],
     beds:[{id:'g',code:'G1',kind:'TREATMENT_BED',admin:'ACTIVE',state:'READY'}],machines:[],
@@ -172,4 +174,272 @@ it('SIM-04 cancels work without posting another command',async()=>{
   await screen.findByRole('button',{name:'Chạy mô phỏng'})
   expect(fetch.mock.calls[1]![1].signal.aborted).toBe(true)
   expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+function careModel(){
+  const ui=model('bed')
+  const step={id:'step',execution:'x',name:'Điện châm',procedure:'e',device:'m',machine:'m',
+    status:'IN_PROGRESS',kind:'MACHINE_RUN',planned:start,due:start+minute,start,end:null,employee:'old',
+    acknowledged:false,resumeApproved:false,segments:[],recipients:['new']}
+  const use={id:'portion',bed:'g',held:start,contact:start,vacated:null,cleaning:null,minimum:null,cleaner:null,
+    pausedMs:0,pausedAt:null,confirmed:null}
+  const a={id:'s',bed:'g',visit:'p',version:6,source:'AUTO_ASSIGN',status:'IN_PROGRESS',primary:'old',employees:['old'],
+    start,finish:start+minute,actualStart:start,contact:true,review:false,beds:[use],steps:[step]}
+  ui.board.active.push(a)
+  ui.now=start+2*minute
+  return {ui,a,step,use}
+}
+function acceptAction(name:string){
+  fireEvent.click(button(name))
+  expect(screen.getByRole('alertdialog').textContent).toContain('BN-01')
+  fireEvent.click(screen.getByRole('alertdialog').querySelectorAll('button')[1]!)
+}
+it('EXE-02/12 the countdown never releases a bed, acknowledging targets exactly one deadline',()=>{
+  const {ui}=careModel()
+  draw(ui)
+  expect(screen.getAllByText('Quá 01:00').length).toBeGreaterThan(0)
+  expect(ui.send).not.toHaveBeenCalled()
+  acceptAction('Đã thấy')
+  expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'sessions/s/steps/step/ack-overdue',
+    data:{visitId:'p',expectedSessionVersion:6,bedId:'g',alarmId:'step/'+(start+minute)}}))
+})
+it('EXE-04/05/09 preserves outgoing staff and the server-approved recipient, never the desk actor',()=>{
+  const {ui}=careModel()
+  draw(ui)
+  fireEvent.click(screen.getByText('Bàn giao giám sát'))
+  fill(/Người nhận/,'new')
+  expect(button('Xác nhận bàn giao').disabled).toBe(true)
+  fill(/Lý do · cần/,'Bàn giao tại phòng')
+  acceptAction('Xác nhận bàn giao')
+  expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'sessions/s/steps/step/handoff',
+    data:{visitId:'p',bedId:'g',expectedSessionVersion:6,employeeId:'old',recipientId:'new'}}))
+})
+it.each(['COUNT','PRESERVE'])('EXE-03 interruption requires an explicit choice %s and reason',decision=>{
+  const {ui}=careModel()
+  draw(ui)
+  fireEvent.click(screen.getByText('Dừng buổi điều trị'))
+  expect(button('Dừng buổi').disabled).toBe(true)
+  fill(/Lý do · cần/,'Đã đối chiếu')
+  expect(button('Dừng buổi').disabled).toBe(true)
+  fireEvent.click(screen.getByLabelText(decision==='COUNT'?/Tính một buổi/:/Bảo lưu, không/))
+  acceptAction('Dừng buổi')
+  expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'sessions/s/interrupt',
+    data:expect.objectContaining({decision})}))
+})
+it('EXE-07/10 cleanup of an old bed excludes paused time and uses a separate command',()=>{
+  const {ui,a,use}=careModel()
+  a.bed='other'
+  Object.assign(use,{vacated:start,cleaning:start,cleaner:'new',minimum:2,pausedMs:minute})
+  const view=draw(ui)
+  expect(button('Xác nhận sạch giường cũ').disabled).toBe(true)
+  ui.now+=minute
+  view.rerender(<MemoryRouter><BoardPanels ui={ui}/></MemoryRouter>)
+  expect(ui.send).not.toHaveBeenCalled()
+  acceptAction('Xác nhận sạch giường cũ')
+  expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'sessions/s/bed-segments/portion/confirm-cleanup',
+    data:expect.objectContaining({bedId:'other'})}))
+})
+it('EXE-07 never substitutes another bed for a newly occupied approved target',()=>{
+  const {ui,a}=careModel()
+  Object.assign(a,{incidents:[{id:'fault',kind:'BED',resource:'g',at:start}],transferTarget:'g2'})
+  ui.board.beds.push({...ui.board.beds[0]!,id:'g2',code:'G2',state:'RESERVED'},{...ui.board.beds[0]!,id:'g3',code:'G3'})
+  draw(ui)
+  expect(screen.getByText(/Giường đã duyệt không còn trống/)).toBeTruthy()
+  expect((screen.getByLabelText(/Chuyển từ/) as HTMLSelectElement).value).toBe('')
+  expect(screen.queryByText('Ghi nhận chuyển giường')).toBeNull()
+})
+it('EXE-01/INT-14 displays the true ratio without approving the following visits or closing a course',()=>{
+  const ui=model('excess')
+  ui.board.visits=[{...ui.board.visits[0]!,completed:10,courseId:'course',patientId:'user',courseVersion:4,guard:'OVER_LIMIT'}]
+  draw(ui)
+  expect(screen.getByText(/11\/10/)).toBeTruthy()
+  expect(button('Xác nhận cho lượt này').disabled).toBe(true)
+  fill(/Lý do/,'Đã kiểm')
+  fireEvent.click(button('Xác nhận cho lượt này'))
+  fireEvent.click(button('Xác nhận vượt'))
+  expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'visits/p/ack-course-overrun',
+    data:expect.objectContaining({courseVersion:4,total:10,completed:10})}))
+})
+
+it('EXE-09 ignores a nonexistent date and binds a valid late time and its reason to the same command',()=>{
+  const {ui}=careModel()
+  draw(ui)
+  fireEvent.click(screen.getByLabelText('Ghi muộn'))
+  fill(/Lý do · bắt buộc/,'Ghi bổ sung')
+  fill(/Giờ thực tế/,'31/02/2025 10:00:00')
+  expect(button('Hoàn tất bước').disabled).toBe(true)
+  fill(/Giờ thực tế/,'18/02/2025 10:00:00')
+  acceptAction('Hoàn tất bước')
+  expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({reason:'Ghi bổ sung',
+    data:expect.objectContaining({effectiveAt:Date.parse('2025-02-18T03:00:00Z')})}))
+})
+it('EXE-02 implicit bed contact remains distinct from the explicit contact command, stale submissions stop',()=>{
+  const {ui,a,step,use}=careModel()
+  Object.assign(step,{start:null,status:'PLANNED',kind:'SETUP_DIRECT'})
+  Object.assign(a,{actualStart:null,contact:false,status:'RESERVED'})
+  Object.assign(use,{contact:null})
+  const view=draw(ui)
+  expect(button('Ghi nhận tiếp xúc').disabled).toBe(false)
+  fireEvent.click(button('Bắt đầu bước'))
+  expect(screen.getByRole('alertdialog').textContent).toMatch(/Ghi tiếp xúc cùng lúc/)
+  ui.stale=true
+  view.rerender(<MemoryRouter><BoardPanels ui={ui}/></MemoryRouter>)
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(button('Bắt đầu bước').disabled).toBe(true)
+  expect(ui.send).not.toHaveBeenCalled()
+})
+
+it('EXE-06 buffers revisions during an in-flight read, rejects reordered signals and clears a new epoch',async()=>{
+  const {board:b,user:session}=model('bed')
+  const expire=vi.fn()
+  let push!:(type:string,boardRevision:string,recoveryEpoch?:string)=>void
+  class Stream {
+    onmessage?:(event:{data:string})=>void
+    constructor(){
+      push=(type,boardRevision,recoveryEpoch='ep')=>this.onmessage?.({data:JSON.stringify({type,boardRevision,recoveryEpoch})})
+    }
+    close(){}
+  }
+  vi.stubGlobal('EventSource',Stream)
+  const pending=Promise.withResolvers<Response>()
+  let reads=0
+  const fetch=vi.fn(async(path:string)=>{
+    if(path.endsWith('/dispatch/board')){
+      reads++
+      if(reads===1)return pending.promise
+      return Response.json({value:{...b,revision:'4'}})
+    }
+    return Response.json({value:{...version,revision:reads===1?'1':'4'}})
+  })
+  vi.stubGlobal('fetch',fetch)
+  const hook=renderHook(()=>useBoard(session,expire))
+  await act(async()=>{push('ready','1')})
+  await act(async()=>{push('invalidate','2');push('invalidate','4');push('invalidate','3')})
+  expect(reads).toBe(1)
+  await act(async()=>{pending.resolve(Response.json({value:b}))})
+  await vi.waitFor(()=>expect(hook.result.current.board?.revision).toBe('4'))
+  expect(reads).toBe(2)
+  await act(async()=>{push('heartbeat','2')})
+  expect(reads).toBe(2)
+  await act(async()=>hook.result.current.open('correct'))
+  await act(async()=>{push('invalidate','5')})
+  expect(hook.result.current.stale).toBe(true)
+  await act(async()=>{push('ready','1','restored')})
+  expect(expire).toHaveBeenCalledOnce()
+  expect(hook.result.current.board).toBeUndefined()
+  expect(hook.result.current.panel).toBeUndefined()
+})
+
+const renderBoard=(ui:BoardUI)=><MemoryRouter><BoardBody ui={ui}/></MemoryRouter>
+it('EXE-01 displays the three queue groups, local wait escalation, duty, pending and stale states',()=>{
+  const ui=model('staff')
+  Object.assign(ui,{panel:undefined})
+  const v=ui.board.visits[0]!
+  Object.assign(v,{bypasses:0,arrived:v.queued})
+  Object.assign(ui.board.employees[1]!,{pending:'OFF_DUTY'})
+  const view=render(renderBoard(ui))
+  expect(button('Chờ giường 1')).toBeTruthy()
+  expect(button('Chờ khám 0')).toBeTruthy()
+  expect(button('Tạm vắng 0')).toBeTruthy()
+  expect(button(/Đi làm 1.*Chờ bàn giao 1/)).toBeTruthy()
+  expect(screen.queryByText(/Chờ lâu/)).toBeNull()
+  ui.now=start+29*minute
+  view.rerender(renderBoard(ui))
+  expect(screen.getByText(/Chờ lâu/)).toBeTruthy()
+  ui.now=start
+  Object.assign(v,{bypasses:2})
+  view.rerender(renderBoard(ui))
+  expect(screen.getByText(/Đã bị vượt 2/)).toBeTruthy()
+  acceptAction('Tạm vắng')
+  expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'visits/p/temporary-absence'}))
+  Object.assign(v,{state:'TEMPORARILY_ABSENT',version:2})
+  view.rerender(renderBoard(ui))
+  acceptAction('Đã trở lại')
+  expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'visits/p/return',data:expect.objectContaining({version:2})}))
+  ui.stale=true
+  view.rerender(renderBoard(ui))
+  expect(screen.getByText(/Dự báo tạm ẩn/)).toBeTruthy()
+  expect(button('Đã trở lại').disabled).toBe(true)
+  expect(button(/^G1/).getAttribute('aria-disabled')).toBe('true')
+})
+it('EXE-04/07 shows unresolved incidents only, linking to the right bed for every desk role',()=>{
+  const {ui,a,step}=careModel()
+  Object.assign(a,{incidents:['BED','MACHINE','MONITOR'].map((kind,i)=>({kind,id:kind,at:start,resource:['g','m','old'][i]}))})
+  Object.assign(step,{employee:null,status:'PAUSED'})
+  ui.panel='notices'
+  const view=draw(ui)
+  for(const role of ['OWNER','ADMIN','TEAM_LEAD']){
+    ui.user={...ui.user,roles:[role]}
+    view.rerender(<MemoryRouter><BoardPanels ui={ui}/></MemoryRouter>)
+    expect(button(/Giường hỏng/)).toBeTruthy()
+    expect(button(/Máy hỏng/)).toBeTruthy()
+    fireEvent.click(button(/Thiếu người giám sát/))
+    expect(ui.selectBed).toHaveBeenCalledWith('g')
+    expect(ui.open).toHaveBeenCalledWith('bed')
+  }
+  Object.assign(step,{employee:'new',machine:'replacement'})
+  view.rerender(<MemoryRouter><BoardPanels ui={ui}/></MemoryRouter>)
+  expect(screen.queryByText(/Máy hỏng|Thiếu người/)).toBeNull()
+  expect(button(/Giường hỏng/)).toBeTruthy()
+})
+it('EXE-04 replacement requires matching equipment at this bed and records the selected id',()=>{
+  const {ui}=careModel()
+  const m={admin:'ACTIVE',location:'g',device:'m',occupied:false}
+  Object.assign(ui.board,{machines:[{...m,id:'m',code:'M1'},{...m,id:'remote',location:'elsewhere',code:'M2'},
+    {...m,id:'ok',code:'M3'},{...m,id:'busy',occupied:true,code:'M4'}]})
+  draw(ui)
+  fireEvent.click(screen.getByText(/Sự cố máy/))
+  const select=screen.getByLabelText(/Máy cùng loại/) as HTMLSelectElement
+  expect([...select.options].map(o=>o.value)).toEqual(['','ok'])
+  fill(/Máy cùng loại/,'ok')
+  fill(/Lý do · cần/,'Đổi máy tại giường')
+  acceptAction('Thay máy hỏng')
+  expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'sessions/s/swap-machine',
+    data:expect.objectContaining({machineId:'m',replacementId:'ok',stepId:'step'})}))
+})
+it('EXE-01 capacity links back to the waiting patient, shows the gate and masks stale data',()=>{
+  const ui=model('capacity')
+  ui.forecast={...ui.forecast!,details:[{visit:'p',status:'UNKNOWN',start:null,release:null}]}
+  const view=draw(ui)
+  expect(screen.getByText(/cửa tiếp nhận vẫn mở/)).toBeTruthy()
+  expect(screen.getByText(/Cửa tiếp nhận/)).toBeTruthy()
+  fireEvent.click(button(/BN-01/))
+  expect(ui.pick).toHaveBeenCalledWith('p')
+  ui.stale=true
+  view.rerender(<MemoryRouter><BoardPanels ui={ui}/></MemoryRouter>)
+  expect(screen.queryByText(/cửa tiếp nhận vẫn mở/)).toBeNull()
+  expect(button('Điều chỉnh giả định').disabled).toBe(true)
+})
+
+it.each(['TEAM_LEAD','OWNER','ADMIN'])('EXE-01 %s may review availability but preference controls follow management rights',role=>{
+  const ui=model('settings')
+  ui.access=rights([role])
+  ui.user={...ui.user,roles:[role]}
+  draw(ui)
+  expect(!!screen.queryByText('Lưu tùy chỉnh')).toBe(role!=='TEAM_LEAD')
+  expect(!!screen.queryByText('Cân bằng thời gian bận')).toBe(role!=='TEAM_LEAD')
+  expect(button('Chuyển sang Tự động')).toBeTruthy()
+})
+it('EXE-04 pending employee cannot be considered free and a blocked amendment cannot be saved',async()=>{
+  const {ui,a,step}=careModel()
+  ui.panel='staff'
+  Object.assign(ui.board.employees[1]!,{pending:'ON_BREAK'})
+  draw(ui)
+  expect(screen.getByText('Chờ bàn giao')).toBeTruthy()
+  expect(screen.getAllByText('Trống trực tiếp')).toHaveLength(1)
+  cleanup()
+  ui.panel='bed'
+  Object.assign(a,{orderVersion:2})
+  Object.assign(step,{item:'in-use'})
+  Object.assign(ui.board.visits[0]!,{patientId:'patient'})
+  ui.board.methods=[{id:'add',procedureId:'m',name:'Mẫu',totalMinutes:10}]
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({value:[{procedureId:'m',limit:15,methodCount:15,
+    allowed:false,policyVersion:2,reason:'ALTERNATIVE_REQUIRED'}]})))
+  draw(ui)
+  fireEvent.click(screen.getByText('Cập nhật chỉ định'))
+  expect(screen.queryByLabelText(/Bỏ mục chưa bắt đầu/)).toBeNull()
+  fill(/Thủ thuật bổ sung/,'add')
+  await screen.findByText(/Đã dùng 15\/15/)
+  expect(button('Cập nhật phần chưa làm').disabled).toBe(true)
+  expect(ui.send).not.toHaveBeenCalled()
 })

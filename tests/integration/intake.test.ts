@@ -1,3 +1,4 @@
+import {daily,report} from './report-fixture.js'
 import { readFile } from 'node:fs/promises'
 import type request from 'supertest'
 import { expect, it } from 'vitest'
@@ -144,6 +145,13 @@ it('INT-02/03/12 concurrent check-ins create one open course, defer and relink o
   expect(newVisit.body.value.courseId).toBe(saved.courseId)
   const rows=(await runtime.query('SELECT deferred_from_visit_id,bypass_count FROM visits WHERE id=$1',[newVisit.body.value.visitId])).rows
   expect(rows[0]).toEqual({deferred_from_visit_id:saved.visitId,bypass_count:0})
+  const kpi=await auth(api.get(report+'kpis').query({from:new Date(Date.now()-86400000).toISOString(),
+    to:new Date(Date.now()+86400000).toISOString()})).expect(200)
+  expect(kpi.body.departures['BEFORE_EXAM:SHIFT_CAPACITY_DEFERRED']).toBe(1)
+  expect(kpi.body.wait.sample).toBe(0)
+  expect(kpi.body.actual.normal).toBe(0)
+  const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10)
+  expect((await daily(day)).rows).toHaveLength(0)
   const ext=await action('/intake/check-in',v,{...checkIn(await patient()),windowKey:next,external:true}).expect(200)
   expect(ext.body.value.status).toBe('PENDING_EXTERNAL')
   expect((await runtime.query('SELECT id FROM initial_examinations WHERE visit_id=$1',[ext.body.value.visitId])).rowCount).toBe(0)
@@ -441,7 +449,7 @@ it('INT-10/13/14 Excel, grouped transactions, clinical evidence, 95/100 and retr
   const before=(await runtime.query('SELECT count(*) AS n FROM resource_reservations')).rows[0].n
   expect((await send(auth,'confirm',file,[decision(first)]).expect(200)).body.results[0].status).toBe('STALE_PREVIEW')
   const ready=(await preview(file)).groups.filter((g:Group)=>!g.problems.length) as Group[]
-  const key=id(),apply=()=>send(auth,'confirm',file,ready.map(decision),key).expect(200)
+  const key=id(),apply=()=>send(front,'confirm',file,ready.map(decision),key).expect(200)
   const imported=await apply()
   expect(imported.body.results[0].status).toBe('IMPORTED')
   expect(imported.body.results.filter((r:{status:string})=>r.status==='IMPORTED')).toHaveLength(95)
@@ -498,6 +506,16 @@ it('INT-10/13/14 Excel, grouped transactions, clinical evidence, 95/100 and retr
   expect(facts.rows[2]).toMatchObject({primary_employee_id:primary,completed_sessions:3,planned_range:null,
     historical_evidence:{approvedBy:operator,originalReference:'CT-01'}})
   expect(facts.rows[2].historical_participants).toHaveLength(2)
+  const historical=(await front(api.get('/api/v1/reports/kpis').query({date:'2025-12-03'})).expect(200)).body
+  expect(historical).toMatchObject({actual:{normal:0},history:{normal:1},directUse:{numerator:0},wait:{sample:0}})
+  expect(Object.values(historical.history.methods)).toEqual([1])
+  const archived=await daily('2025-12-03')
+  const importedRows=archived.rows.filter(x=>x.includes(old))
+  expect(importedRows).toHaveLength(2)
+  for(const row of importedRows){
+    expect(row).toMatch(/r="M\d+"\/>/)
+    expect(row).toMatch(/r="Q\d+" t="b"><v>1<\/v>/)
+  }
   expect(facts.rows[2].confirmed_by_user_id).not.toBe(operator)
   expect((await runtime.query('SELECT count(*) AS n FROM resource_reservations')).rows[0].n).toBe(before)
   await db.pool.query(`INSERT INTO diagnosis_codes(id,code,display_name,status,approved_by_user_id,approved_at,ended_at)
@@ -524,6 +542,9 @@ it('INT-10/13/14 Excel, grouped transactions, clinical evidence, 95/100 and retr
   await doctor(post('/courses/'+prior.id+'/close')).set('Idempotency-Key',id()).send({
     data:closeData,expectedConfigVersion:ver,expectedRecoveryEpoch:db.epoch,reason:'Test'}).expect(200)
   expect(await progress()).toMatchObject([{status:'COMPLETED',completed:11,total:10}])
+  const closed=await front(api.get(report+'course-overruns').query({patientId:person,status:'COMPLETED'})).expect(200)
+  expect(closed.body.items).toMatchObject([{courseId:prior.id,completedSessions:11,totalSessions:10,excess:1}])
+  expect((await daily('2025-12-11')).sheet).toContain('Mã cũ')
   expect((await runtime.query("SELECT status FROM diagnosis_codes WHERE code='D-OLD'")).rows[0].status).toBe('RETIRED')
   const extra=historyLine(old,'B04')
   extra[3]='course2'
@@ -562,6 +583,28 @@ it('INT-10/13/14 Excel, grouped transactions, clinical evidence, 95/100 and retr
     WHERE p.internal_code='XL42' AND r.code='MASSAGE'`)).rows[0]
   const method=await front(api.get('/api/v1/patients/'+check42.id+'/method-eligibility')).query({procedureId:check42.method}).expect(200)
   expect(method.body.value[0]).toMatchObject({allowed:false,limit:21,methodCount:42,reason:'ALTERNATIVE_REQUIRED'})
+
+  // RPT-02. Published replacements do not rewrite the history or duplicate participant rows.
+  const original=(await runtime.query(`SELECT id FROM procedure_versions
+    WHERE procedure_id=$1 AND status='ACTIVE'`,[check42.method])).rows[0].id
+  const replacement=id()
+  await db.tx.run(async tx=>{
+    const client=db.tx.resolve(tx)
+    await client.query("UPDATE procedure_versions SET status='SUPERSEDED',ended_at=now() WHERE id=$1",[original])
+    await client.query(`INSERT INTO procedure_versions(id,procedure_id,version_no,display_name,required_device_type,
+      steps_definition,total_minutes,approved_by_user_id,approved_at,status)
+      SELECT $1,procedure_id,version_no+1,'NEW_NAME_ONLY',required_device_type,steps_definition,total_minutes,$2,now(),'ACTIVE'
+      FROM procedure_versions WHERE id=$3`,[replacement,operator,original])
+    await client.query('UPDATE procedures SET active_version_id=$1 WHERE id=$2',[replacement,check42.method])
+  })
+  await expect(db.pool.query(`UPDATE treatment_session_steps SET procedure_version_id=(
+      SELECT id FROM procedure_versions WHERE procedure_id<>$1 LIMIT 1)
+    WHERE id=(SELECT id FROM treatment_session_steps WHERE procedure_version_id=$2 LIMIT 1)`,
+    [check42.method,original])).rejects.toMatchObject({code:'23503',constraint:'fk_step_procedure_version'})
+  const afterRevision=await daily('2025-12-03')
+  const stable=(rows:string[])=>rows.filter(x=>x.includes(old)).map(x=>x.replace(/\d+(?=")/g,'#')).sort()
+  expect(stable(afterRevision.rows)).toEqual(stable(importedRows))
+  expect(afterRevision.sheet).not.toContain('NEW_NAME_ONLY')
 },120000)
 
 it('INT-09/12 releases only verified unused reservations atomically and rejects all releases after contact',async()=>{

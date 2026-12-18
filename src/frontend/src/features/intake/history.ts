@@ -20,6 +20,7 @@ export interface ImportPreview{
 }
 export interface ImportDecision{group:string;token:string;acknowledgeOverrun:boolean;mapping?:Mapping}
 export const problems:Record<string,string>={
+  DUPLICATE_INTERVAL:'Đã có điều trị trùng giờ. Đối chiếu lượt đã ghi trước khi tiếp tục.',
   INVALID_WORKBOOK:'Tệp không đúng mẫu Excel v1 hoặc có liên kết ngoài. Hãy dùng mẫu tại quầy.',
   STALE_PREVIEW:'Dữ liệu đã thay đổi. Đối chiếu lại trước khi ghi.',VERIFICATION_REQUIRED:'Chưa có xác minh chuyên môn cho dữ liệu này.',
   INVALID_CELL:'Thiếu hoặc quá dài',UNKNOWN_CODE:'Chưa khớp mã hoặc phiên bản danh mục',TEXT_ID:'Nhập mã ở dạng văn bản để giữ số 0',

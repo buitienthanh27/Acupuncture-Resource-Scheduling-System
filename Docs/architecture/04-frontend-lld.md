@@ -22,8 +22,9 @@ Mỗi màn hình và chức năng hiển thị đi qua [Google Stitch](../design
 | Route | Quyền / chức năng |
 | --- | --- |
 | /login | Auth; requiresPasswordChange dẫn sang đổi mật khẩu; chỉ user không bị hạn chế mới vào workspace theo permissions |
-| Thiết lập ngay tại máy | Chỉ mở trên bộ dữ liệu mới đã xác minh, Owner tự nhập mật khẩu và nhận mã khôi phục một lần |
-| /login · Quên mật khẩu Owner | Nhập mã khôi phục tài khoản, đặt mật khẩu mới, nhận mã thay thế một lần và đăng nhập lại. Không yêu cầu khóa sao lưu |
+| /setup · Thiết lập ngay tại máy | Chỉ mở trên bộ dữ liệu mới đã xác minh, Owner tự nhập mật khẩu và nhận mã khôi phục một lần |
+| /recover · Trợ giúp từ /login | Nhập mã khôi phục tài khoản, đặt mật khẩu mới, nhận mã thay thế một lần và đăng nhập lại. Không yêu cầu khóa sao lưu |
+| /recovery-code | Chỉ Owner xác thực lại để thay mã tài khoản. Mã hiện một lần, tách khỏi khóa sao lưu |
 | /change-password | Phiên còn hiệu lực, đổi mật khẩu chính chủ; cờ bắt đổi chặn patient/board/report/SSE nghiệp vụ, đổi xong yêu cầu login lại |
 | /users | Owner/Admin quản lý tài khoản và issue/reset mật khẩu tạm cho tài khoản không có vai trò Owner, secret chỉ hiển thị lúc trả về |
 | /board | Board read của ba vai trò điều hành; điều phối/tiến độ mọi trạm theo execution:any; đủ chức năng không phụ thuộc điện thoại |
@@ -31,11 +32,16 @@ Mỗi màn hình và chức năng hiển thị đi qua [Google Stitch](../design
 | /intake/history-import | Tùy chọn. Cả ba có thể tải mẫu Excel, xem trước, lưu lỗi, ghi nhận đối chiếu chuyên môn và xác nhận nhóm hợp lệ. Phân biệt với nhập thông tin bệnh nhân cơ bản |
 | /resources | Xem trạm và máy theo resources:read. Quản lý và lịch sử gắn/tháo cần resources:manage. [Giường và máy](../design/stitch/03-resources-review.md) tách trạng thái quản lý khỏi sử dụng. [Nhân viên và lịch](../design/stitch/06-oc02-review.md) dùng `?tab=staff` và `?tab=calendar`. Trạng thái trực theo employees:duty |
 | /catalog | Thủ thuật, gói, chính sách và mã bệnh theo phiên bản. Công bố cần Owner/Admin. `?tab=preferences` tách ưu tiên và cảnh báo vận hành khỏi duyệt chuyên môn |
-| /reports | KPI/simulation, Excel thực hiện theo ngày và backfill theo permission riêng |
+| /reports | Mô phỏng công suất hiện có. KPI vận hành và nhập bổ sung theo quyền là phần riêng đang chờ |
+| /reports/daily | Báo cáo theo ngày tại Việt Nam. Lọc nhân viên và thủ thuật, chi tiết từng người tham gia, xem trước theo trang và lưu Excel |
+| /reports/pending | Ngày cần xuất lại, xem ngày hoặc xuất đủ ngày. Danh sách đọc lại từ máy chủ kể cả khi tệp không có dòng |
+| /reports/overruns | Liệu trình vượt đã tính, lọc theo bệnh nhân, đợt và trạng thái. Mở đúng hồ sơ bằng mã và ID trong bộ nhớ phiên |
 | /audit | Owner/Admin, allowlist fields |
 | /ops/recovery | Restricted recovery workspace theo ops:recovery:review; đối chiếu physical/history, không cho dùng normal board để nhận/phân bổ mới trước release |
 
-Backend mục 5 là nguồn chuẩn; frontend nhận permissions từ /auth/me. 100% chức năng nằm trên workspace trung tâm không đồng nghĩa TEAM_LEAD được approve clinical. Không có quyền thì ẩn thao tác hoặc giải thích quyền cần thiết, không gửi lệnh giả được chấp nhận.
+Backend mục 5 là nguồn chuẩn. Giao diện đọc vai trò và giới hạn phiên từ /auth/me. Máy chủ kiểm lại quyền cho từng thao tác. 100% chức năng nằm trên workspace trung tâm không đồng nghĩa TEAM_LEAD được approve clinical. Không có quyền thì ẩn thao tác hoặc giải thích quyền cần thiết, không gửi lệnh giả được chấp nhận.
+
+[Giao diện 58–64](../design/stitch/15-oc06-review.md) · Giữ phiên trong bộ nhớ. Khi hết hạn hoặc đổi quyền, tháo nội dung, ngăn và modal. Khi nhận lại focus, kiểm tra phiên cả khi yêu cầu trước đang xử lý. Không lưu mã khôi phục, mật khẩu hay token vào Web Storage. Hai trang daily và pending chỉ chuyển ngày, mã nhân viên hoặc thủ thuật qua preload. Electron Main kiểm cửa sổ, khung chính, nguồn và trang, mở hộp lưu của hệ điều hành, ghi độc quyền và kiểm lại hàm băm. Chỉ bản đầy đủ được xác nhận với máy chủ. Không giao quyền chọn đường dẫn tùy ý cho React.
 
 Read-only catalog/roster và patient search/history dùng quyền đọc riêng cho các vai trò điều hành; Điều phối viên không cần quyền sửa catalog mới xem được gói ACTIVE, trạng thái nhân viên hoặc eligibility. Chỉ drafters xem dữ liệu clinical chưa duyệt.
 
@@ -152,7 +158,7 @@ Cache/SSE mang recoveryEpoch+boardRevision. Epoch đổi thì bỏ cache và pen
 
 ## 8. Kiểm chứng
 
-OperationalHealthPanel tại quầy dành cho ops:status:read. Hiện thời gian và số bản tại đĩa, S3 đang chờ, lần sao lưu ngoài máy thành công gần nhất, mốc WAL, thiếu dung lượng và lỗi cần xử lý. Giữ cảnh báo tại máy khi email tắt hoặc ngoại tuyến. Hiển thị chưa đủ dữ liệu nếu không có nguồn, phân biệt đã nhận với đã khắc phục. Không hiển thị dữ liệu bệnh nhân hoặc khóa. Bộ chọn tệp Excel qua preload, không trao quyền tệp tùy ý.
+OperationalHealthPanel tại quầy dành cho ops:status:read. Hiện thời gian và số bản tại đĩa, Cloudinary đang chờ, lần sao lưu ngoài máy thành công gần nhất, mốc WAL, thiếu dung lượng và lỗi cần xử lý. Giữ cảnh báo tại máy khi email tắt hoặc ngoại tuyến. Hiển thị chưa đủ dữ liệu nếu không có nguồn, phân biệt đã nhận với đã khắc phục. Không hiển thị dữ liệu bệnh nhân hoặc khóa. Bộ chọn tệp Excel qua preload, không trao quyền tệp tùy ý.
 
 RTL/Playwright bổ sung cutoff exact boundary/lock wait, manual next-window open, extension role/expiry/PAUSED, forecast3total−1waiting=2additional/unknown/timeout/0advisory, safe overrun và restored epoch/review gate. RTL/Playwright cho duty ON/OFF/pending handoff, trống lịch-before-continuity, gián đoạn/bảo lưu qua cleanup, method 21/7-day boundary, diagnosis review, Excel nhiều participant, mất mạng/reconnect/restart, revoke stream, bàn giao scope và bấm trùng cùng bước. Bàn phím và cửa sổ Windows theo verification contracts. Đây là kế hoạch, tất cả runtime/UI tests Not Run.
 
@@ -172,3 +178,13 @@ Kiểm trên bản đóng gói theo [mục 5.3](../requirements/verification-con
 ## Cập nhật quầy ngày 18/12/2026
 
 Tại Tiếp nhận → Thêm bệnh nhân, tra cứu có trì hoãn theo mã, tên hoặc số điện thoại. Không tự chọn theo bốn số cuối. Đối chiếu mã, năm sinh, liên hệ đã che, năm buổi gần nhất và tiến độ trước khi nhận. Có thể chuyển từ khóa sang trường trống của hồ sơ mới. Giữ cảnh báo khi trùng đuôi số. Tại Danh mục, hiển thị Xem, Sửa, Ngừng dùng theo quyền và trạng thái. Lưu và áp dụng cần xác nhận tác động và người duyệt. Dùng [Confirmation](../../src/frontend/src/features/Confirmation.tsx) cho quyết định, chỉ đóng lớp trên cùng, trả focus và giữ nguyên biểu mẫu khi hủy. Xem [UI-09/10](07-desktop-ui-review.md).
+
+## OC-06 · KPI, nhật ký và phiếu tại quầy
+
+[Đợt 65–68](../process/evidence/oc06-desk-65-68-2026-12-18.md) dùng `/reports/kpis` cho ca, ngày và khoảng giờ, tách tệp tổng hợp khỏi Excel ngày. `/audit` chỉ đọc cho OWNER/ADMIN. `/intake/print-sheet` dùng mẫu A4 trống qua lệnh in giới hạn đúng trang. `/intake/backfill` kiểm đúng hồ sơ, liệu trình, chứng từ và người chính trước xác nhận. Giữ bản nháp khi hủy, đối chiếu lại sau khi mất phản hồi. Các đường dẫn này tải lại được từ Express. [Sidebar A V2](../design/stitch/18-sidebar-v2-review.md) thay điều hướng ngang trong vùng làm việc đã đăng nhập.
+
+### Điều hướng V2 và vận hành sau phục hồi
+
+[Sidebar](../../src/frontend/src/features/resources/Navigation.tsx) tách tab nội dung khỏi ba nhóm chức năng. Màn hình chuẩn dùng cột 212 px hoặc gọn 96 px. Máy gọn giữ 96 px và dùng dialog phủ khi mở rộng. Đóng lớp trên bằng Escape hoặc nhấp nền đúng lớp. Chặn chuyển trang khi có bản nháp, dùng Confirmation chung, khóa khi ghi. In A4 ẩn điều hướng. Kết nối và xác thực giữ bố cục độc lập.
+
+Từ menu người trực đến `/ops/status` và `/ops/backups`. Làm mới mỗi 30 giây. Phân biệt trạng thái chưa xác định, đã cũ và sự cố đang được xử lý. Khôi phục bắt buộc chuyển tới `/ops/recovery`, chỉ có các liên kết đối chiếu. Chủ xác minh quyền từng tài khoản trước khi người khác hỗ trợ. Kết thúc phải đăng nhập lại. Bộ kiểm tra trước cài, bảo trì và phục hồi mở trong cửa sổ kỹ thuật riêng. [Giới hạn và mức kiểm](../process/evidence/oc06-v2-2026-12-18.md).

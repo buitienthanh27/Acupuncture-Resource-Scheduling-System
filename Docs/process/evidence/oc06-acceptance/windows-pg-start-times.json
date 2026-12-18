@@ -1,0 +1,14 @@
+{
+  "isolatedFixture": true,
+  "oldResult": "WRONG_BACKUP_SOURCE",
+  "samples": [
+    {
+      "sample": 1,
+      "differenceSeconds": 0
+    },
+    {
+      "sample": 2,
+      "differenceSeconds": 1
+    }
+  ]
+}

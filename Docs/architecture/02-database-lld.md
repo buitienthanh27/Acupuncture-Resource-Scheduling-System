@@ -843,7 +843,7 @@ Chỉ lịch sử RETROACTIVE đã kết thúc được thiếu kế hoạch, ch
 
 Cụm PostgreSQL 18 cục bộ chạy dưới dạng Windows Service riêng của ClinicFlow, giữ 26 bảng và các ràng buộc lịch. Cả ứng dụng và công cụ sao lưu do Windows Task Scheduler gọi đều phải kiểm tra đúng định danh cụm và so dataset_id bằng truy vấn chỉ đọc trước ghi hoặc sao lưu. Mỗi hồ sơ nhân viên có thể tồn tại không cần tài khoản. ba vai trò tại quầy vẫn tách khỏi người thực sự thực hiện, kể cả khi Owner/Admin/Leader ghi nhận thay. Chưa có migration sản xuất cần chuyển đổi. Nếu gặp dữ liệu từ mô hình quyền khác thì dừng và đối chiếu trước khi nâng cấp, không tự gán quyền thay thế.
 
-Cài đặt, lịch sao lưu, trạng thái gửi lên S3 và dấu phục hồi thuộc công cụ vận hành ngoài CSDL nghiệp vụ. Kiểm đúng định danh cụm, phiên bản PostgreSQL, extension, schema và mốc phục hồi trước khi mở ghi. Xem [bộ cài Windows](05-windows-standalone.md).
+Cài đặt, lịch sao lưu, trạng thái gửi lên Cloudinary và dấu phục hồi thuộc công cụ vận hành ngoài CSDL nghiệp vụ. Kiểm đúng định danh cụm, phiên bản PostgreSQL, extension, schema và mốc phục hồi trước khi mở ghi. Xem [bộ cài Windows](05-windows-standalone.md).
 
 ## Cập nhật quầy ngày 18/12/2026
 

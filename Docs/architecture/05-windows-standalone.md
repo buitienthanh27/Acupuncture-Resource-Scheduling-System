@@ -4,7 +4,7 @@
 
 Phòng khám cài **một ứng dụng trên một máy Windows 11 x64**. Quầy dùng chung một tài khoản Windows. Mỗi người vận hành đăng nhập ClinicFlow bằng tài khoản riêng. Người có quyền ghi nhận thay nhân viên thực hiện phải chọn đúng người đã phục vụ để giữ chính xác lịch sử và báo cáo. Toàn bộ công việc tại quầy tiếp tục khi mất Internet. Không cho máy khác hoặc điện thoại truy cập.
 
-**Đã chốt** Electron + React, Node.js + Express nội bộ, PostgreSQL 18 chạy dưới dạng **Windows Service** riêng, **Windows Task Scheduler** gọi công cụ sao lưu lúc 00:00 giờ Việt Nam. Chỉ dùng màn hình trung tâm. Không có `/my-tasks`, API cá nhân, tài khoản đăng nhập riêng cho KTV hay công tắc Mobile. KTV vẫn là nhân viên thực hiện. ba vai trò điều hành dùng chung giao diện theo quyền. Mất Internet chỉ ảnh hưởng các tác vụ cần mạng như gửi bản sao lên S3 hoặc email tùy chọn.
+**Đã chốt** Electron + React, Node.js + Express nội bộ, PostgreSQL 18 chạy dưới dạng **Windows Service** riêng, **Windows Task Scheduler** gọi công cụ sao lưu lúc 00:00 giờ Việt Nam. Chỉ dùng màn hình trung tâm. Không có `/my-tasks`, API cá nhân, tài khoản đăng nhập riêng cho KTV hay công tắc Mobile. KTV vẫn là nhân viên thực hiện. ba vai trò điều hành dùng chung giao diện theo quyền. Mất Internet chỉ ảnh hưởng các tác vụ cần mạng như gửi bản sao lên Cloudinary hoặc email tùy chọn.
 
 Bảng dưới đây ghi các câu đã trả lời. Chủ dự án đã xác nhận [quyết định 60A–66B](../process/records.md#arch-review-q60-q66-20261216) và cách vận hành ở câu 52. Chưa tạo bộ cài, chuyển dữ liệu hoặc đo hiệu năng thực tế.
 
@@ -14,7 +14,7 @@ Bảng dưới đây ghi các câu đã trả lời. Chủ dự án đã xác nh
 | 44A | Một tài khoản Windows tại quầy. Tài khoản ClinicFlow riêng xác định quyền, người thao tác và nhật ký. |
 | 45A | Khi đang điều trị, bấm X thu nhỏ xuống khay hệ thống và tiếp tục nhắc việc. Thoát hẳn là lệnh riêng có xác nhận. |
 | 46A | Khi bàn giao bản cài mới, chủ phòng khám tự đặt mật khẩu Owner lần đầu. |
-| 47A | Phòng khám sở hữu tài khoản, kho S3 và thanh toán phí lưu trữ. |
+| 47A | Phòng khám sở hữu tài khoản, kho Cloudinary và thanh toán phí lưu trữ. |
 | 48A | Người phụ trách kỹ thuật dùng công cụ phục hồi riêng trên máy thay thế. Owner trực tiếp mở khóa. |
 | 49A | Người phụ trách kỹ thuật giao bộ cài mới và cập nhật thủ công ngoài giờ. |
 | 50A | Đăng nhập Windows tự mở ClinicFlow tới màn hình đăng nhập sau bàn giao. |
@@ -47,7 +47,7 @@ flowchart TD
     PG -->|WAL liên tục| Disk
     API --> Jobs["Worker · dự báo và xuất báo cáo"]
   end
-  Disk -->|API qua HTTPS, tự gửi lại| Copy["Kho S3 của phòng khám"]
+  Disk -->|API qua HTTPS, tự gửi lại| Copy["Kho Cloudinary của phòng khám"]
 ```
 
 - **Electron Main** giữ khóa ứng dụng, kiểm tra bộ dữ liệu và phiên bản, khởi động các thành phần chỉ thuộc ClinicFlow. Cửa sổ chờ trạng thái sẵn sàng hoặc mở chế độ xử lý sự cố. Dùng trình chọn tệp Windows qua các lệnh giới hạn, kiểm cửa sổ gửi, dữ liệu đầu vào và quyền. Không cho trang gọi tùy ý IPC, đọc tệp, khởi chạy tiến trình hoặc truy cập CSDL.
@@ -78,7 +78,7 @@ Electron Main giữ một phiên khởi chạy, kiểm đích HTTPS và cửa s�
 | SETUP_REQUIRED | Chỉ cho dữ liệu mới đã xác minh trong phiên bàn giao được cấp quyền một lần. Không mở khi thiếu dữ liệu, phục hồi, cài lại hay vì bảng users trống. |
 | READY | Dữ liệu đã bàn giao và có thể đăng nhập bình thường. Vẫn cần đúng quyền, ca và điều kiện vận hành. Không tự bật Auto sau sự cố. |
 
-**Định danh kép.** Khi tạo mới đã xác minh, ghi cùng định danh vào cấu hình cài đặt Windows và clinic_operational_state.dataset_id ở migration 010. Kiểm đúng cụm, phiên bản và định danh qua kết nối chỉ đọc trước khi ghi. Khi cài đặt bị ngắt, không suy chỉ dấu thiếu là bộ mới. Công cụ sao lưu kiểm nguồn trước khi tạo và gửi. Công cụ phục hồi đối chiếu nguồn đã chọn với bản khai và dữ liệu phục hồi trên đích tách biệt. Chuyển máy giữ định danh dữ liệu, chỉ ghi liên kết máy mới sau xác minh và vẫn qua OPS-05.
+**Định danh kép.** Khi tạo mới đã xác minh, ghi cùng định danh vào cấu hình cài đặt Windows và clinic_operational_state.dataset_id ở migration 010. Kiểm đúng cụm, phiên bản và định danh qua kết nối chỉ đọc trước khi ghi. Trên Windows, đối chiếu PID của tiến trình giữ cổng PostgreSQL loopback với `postmaster.pid` trong thư mục dữ liệu đã gắn. Khi cài đặt bị ngắt, không suy chỉ dấu thiếu là bộ mới. Công cụ sao lưu kiểm nguồn trước khi tạo và gửi. Công cụ phục hồi đối chiếu nguồn đã chọn với bản khai và dữ liệu phục hồi trên đích tách biệt. Chuyển máy giữ định danh dữ liệu, chỉ ghi liên kết máy mới sau xác minh và vẫn qua OPS-05.
 
 **Phân biệt ba trường hợp.** Thu nhỏ hoặc hết phiên khi tiến trình còn chạy giữ quy tắc 52. Sau dừng bất thường, giữ dữ liệu và ca, đọc lại trạng thái đã commit rồi chờ người trực có quyền xác nhận trước khi Auto gán mới. Mở lại, đăng nhập hay đổi chế độ không tự xóa yêu cầu này. Nếu thực sự phục hồi từ backup thì OPS-05 ưu tiên. Không xoay epoch do mất điện thông thường.
 
@@ -95,7 +95,7 @@ Lệnh **Thoát ClinicFlow** yêu cầu xác nhận riêng, nêu rõ việc đan
 | `src/desktop/` | Electron Main, preload, vòng đời, chọn tệp, đối chiếu định danh, điều phối tiến trình. Không nhân bản logic điều phối hoặc xác thực nghiệp vụ. |
 | `src/frontend/` | SPA, màn hình trung tâm và điều khiển theo quyền. Dùng chung hợp đồng API. |
 | `src/backend/` | [Năm tầng tập trung](03-backend-lld.md#1-cấu-trúc-và-dependency). Bootstrap lắp application ports và adapters. Infrastructure quản lý kết nối, migration, khóa và worker. |
-| `packaging/windows/` | Cấu hình NSIS, manifest phát hành, kiểm tra cài, nâng cấp và gỡ. Chỉ mô tả vị trí dự kiến, chưa tạo mã. |
+| `packaging/windows/` | Cấu hình NSIS, lệnh tạo tệp cài ngoại tuyến và ca kiểm tệp Setup. Mã cài, nâng và gỡ gọi công cụ đã kiểm ở scripts/windows. |
 
 `docker-compose.yml` của OC-01 chỉ phục vụ phát triển hoặc diễn tập độc lập. Gói Windows không yêu cầu Docker, Caddy hoặc dịch vụ VPS. Không đóng gói song song hai CSDL.
 
@@ -129,7 +129,7 @@ Theo 62A, bộ cài cấp quyền cho đúng phiên bàn giao và đúng bộ m�
 
 **Bắt đầu sử dụng**. Cho phép bỏ qua nhập lịch sử, mở ca theo quyền và dùng mới ngay. Khi có dữ liệu, [mẫu Excel](../requirements/templates/ClinicFlow-History-v1.xlsx) hỗ trợ nhập bổ sung bất cứ lúc nào. Tệp lỗi hoặc không có dữ liệu không ngăn bàn giao. Việc nạp Excel khác với phục hồi một CSDL đã có. Không dùng “Bắt đầu mới” để ghi đè bộ dữ liệu cũ không đọc được.
 
-**Bàn giao S3.** Phòng khám quản lý tài khoản và chi trả dung lượng cùng chi phí sử dụng S3. Cấu hình một đích riêng của phòng khám tại chỗ và kiểm thử bằng bản mã hóa được phép. Không dùng tài khoản của đơn vị triển khai. Khi thiếu cấu hình, hiển thị chưa có bản ngoài máy. Vẫn làm việc và lưu bản tại đĩa, không báo đã bảo vệ trên S3.
+**Bàn giao Cloudinary.** Phòng khám quản lý tài khoản và chi trả dung lượng cùng chi phí sử dụng Cloudinary. Cấu hình một đích riêng của phòng khám tại chỗ và kiểm thử bằng bản mã hóa được phép. Không dùng tài khoản của đơn vị triển khai. Khi thiếu cấu hình, hiển thị chưa có bản ngoài máy. Vẫn làm việc và lưu bản tại đĩa, không báo đã bảo vệ trên Cloudinary.
 
 | Vị trí | Nội dung và nguyên tắc |
 |---|---|
@@ -148,7 +148,7 @@ Theo 62A, bộ cài cấp quyền cho đúng phiên bàn giao và đúng bộ m�
 
 ### Phục hồi lên máy thay thế
 
-1. Người phụ trách kỹ thuật tiếp nhận máy Windows 11 x64 thay thế và chạy công cụ phục hồi riêng. Kiểm đúng phòng khám, phiên bản phần mềm, bản sao từ ổ đĩa hoặc S3 và chuỗi WAL cần thiết. Không chạy trình khởi tạo Owner mới.
+1. Người phụ trách kỹ thuật tiếp nhận máy Windows 11 x64 thay thế và chạy công cụ phục hồi riêng. Kiểm đúng phòng khám, phiên bản phần mềm, bản sao từ ổ đĩa hoặc Cloudinary và chuỗi WAL cần thiết. Không chạy trình khởi tạo Owner mới.
 2. Owner trực tiếp mở khóa trên công cụ. Không giao khóa cho người hỗ trợ, lưu khóa vào cấu hình hoặc đưa vào nhật ký. Tách thao tác mở khóa bản sao khỏi việc đăng nhập ClinicFlow. Nếu thiếu khóa hoặc sai bộ dữ liệu thì dừng, không ghi đè.
 3. Phục hồi vào môi trường tách biệt. Giữ tài khoản và lịch sử đã lưu, thu hồi phiên cũ, đổi recoveryEpoch và vô hiệu mã khôi phục tài khoản trong bản sao. Owner đăng nhập và xác thực lại để nhận mã mới. Người được phân quyền đối chiếu tình trạng giường, máy, nhân viên và lịch sử theo OPS-05. Chỉ một máy được vận hành sau khi chuyển. Ghi thời gian chờ Owner trong RTO tính từ khi bắt đầu phục hồi.
 
@@ -161,30 +161,56 @@ Theo 62A, bộ cài cấp quyền cho đúng phiên bàn giao và đúng bộ m�
 | Máy hoặc dữ liệu không dùng được | Dùng biểu mẫu dự phòng. Khi có thể mở lại, đối chiếu thực tế và lệnh đã ghi trước khi nhập bù theo quyền. Không phát lại thao tác hàng loạt. |
 | Phục hồi từ bản sao | Đổi mốc phục hồi, bỏ phiên và dữ liệu giao diện cũ. Kiểm lịch sử chưa chắc chắn, giường, máy, nhân viên và công việc dang dở trước khi cho nhận và xếp mới theo OPS-05. |
 
-## Sao lưu lúc 00:00 và gửi lên S3
+## Sao lưu lúc 00:00 và gửi lên Cloudinary
 
-**Yêu cầu của khách** là sao lưu tự động mỗi ngày lúc 00:00 theo giờ Việt Nam, có ít nhất hai phiên bản trên ổ đĩa máy và một nơi lưu trữ trên S3 qua API. S3 chỉ lưu bản sao, không tham gia giao dịch khám chữa bệnh. [ADR-0013](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0013-local-backups-s3-and-alerts.md) ghi thay đổi so với phương án VPS.
+**Yêu cầu của khách** là sao lưu tự động mỗi ngày lúc 00:00 theo giờ Việt Nam, có ít nhất hai phiên bản trên ổ đĩa máy và một nơi lưu trữ trên Cloudinary qua API. Cloudinary chỉ lưu bản sao, không tham gia giao dịch khám chữa bệnh. [ADR-0013](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0013-local-backups-s3-and-alerts.md) ghi thay đổi so với phương án VPS.
 
 1. **Đến lịch.** Windows Task Scheduler gọi công cụ sao lưu đã đóng gói dù đã thoát Electron và không có người đăng nhập. Đặt múi giờ nghiệp vụ `Asia/Ho_Chi_Minh`, kiểm cấu hình đồng hồ. Bật [chạy sau thời điểm bị lỡ](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-startwhenavailable) và đối chiếu nhật ký khi máy hoạt động lại. Khóa theo bộ dữ liệu và ngày lịch. Nếu máy tắt qua nhiều đêm, tạo một bản bù hiện tại và ghi các ngày thiếu. Không gán thời điểm giả, chạy trùng hoặc phục hồi lùi dữ liệu để dựng cho đủ ngày.
    - Trước khi sao lưu, công cụ kiểm tra dịch vụ PostgreSQL của ClinicFlow và xác minh đúng cụm và khớp dataset_id với cấu hình máy. Nếu dịch vụ chưa sẵn sàng, giữ lịch chờ, ghi lý do và thử lại. Nếu sai định danh, dừng và cảnh báo. Không chuyển sang cụm khác hoặc khởi tạo CSDL trống. Chỉ đánh dấu bản tại máy hoàn thành sau khi đã xác minh.
 2. **Ghi tại máy trước.** Tạo bản nền vật lý PostgreSQL 18 nhất quán có WAL cần thiết bằng công cụ cùng phiên bản. Không sao chép trực tiếp thư mục dữ liệu đang chạy. Dùng thư mục tạm được bảo vệ, kiểm [pg_verifybackup](https://www.postgresql.org/docs/18/app-pgverifybackup.html), mã hóa bằng khóa công khai của Owner và kiểm mã băm bản mã. Ghi manifest gồm ID bản sao, ID bộ dữ liệu, thời điểm thực, phiên bản, timeline, phạm vi WAL, mã băm và tham chiếu khóa. Chỉ công bố thành công sau kiểm tra. Không coi kiểm tra tệp là bằng chứng phục hồi thành công.
 3. **Giữ phiên bản.** Mỗi bản có mã riêng. Giữ tối thiểu **hai thế hệ hoàn chỉnh gần nhất** tại máy, kể cả khi lần thứ ba lỗi. Trước khi có đủ hai bản, hiển thị đúng số đã có. Nên chọn ổ vật lý khác nếu có. Không tự xóa bản đã tạo theo tuổi hay vì đủ hai bản. Giữ cả bản chờ gửi và WAL cần khôi phục. Khi thiếu dung lượng, báo và yêu cầu xử lý, không xóa bản tốt để thay bằng bản chưa kiểm.
-4. **Gửi lên một đích S3.** Công cụ nền dùng API S3 qua HTTPS đến bucket và prefix dành riêng. Quyền ghi và kiểm tra tối thiểu, không cấp xóa cho bộ gửi. Bảo vệ thông tin xác thực trong cấu hình hệ điều hành, tách khỏi trình cài và giao diện. Không gửi khóa giải mã, hồ sơ thô, tên bệnh nhân hoặc báo cáo rời. Dùng ID không định danh bệnh nhân, khóa đối tượng duy nhất theo thế hệ, [kiểm checksum của S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity-upload.html) và công bố manifest cuối. Không suy ra thành công chỉ từ việc đã gọi API.
-5. **Mất mạng hoặc mất phản hồi.** Nhật ký bền ngoài CSDL nghiệp vụ tách trạng thái “đã lưu tại máy”, “chờ S3”, “S3 đã xác minh” và “lỗi”. Khi có mạng, kiểm bản đã có và checksum trước khi thử lại theo cùng ID, không ghi đè nội dung khác. Không cần mở ứng dụng để gửi bù. Sự cố S3 không khóa điều phối hoặc làm mất bản tại máy.
-6. **Phục hồi trong ngày.** Giữ mục tiêu RPO 15 phút, RTO 30 phút đã chốt. Bản nền lúc 00:00 thay bản nền ban đêm chưa quy định giờ. Duy trì [WAL liên tục để phục hồi theo thời điểm](https://www.postgresql.org/docs/18/continuous-archiving.html), lưu bền cục bộ rồi đẩy bản mã lên cùng đích S3 trong ngày. Bản `pg_dump` 12:00 và 17:45 trước đây là bản logic bổ sung theo thiết kế hiện hành, không thay thế bản nền. Theo dõi riêng mốc cuối có thể phục hồi từ máy và từ S3. Mất mạng kéo dài có thể khiến mốc S3 tụt quá 15 phút, phải hiện rủi ro mất máy, không ghi đạt RPO khi chưa chứng minh được. Chỉ Owner giữ khóa giải mã ngoài máy.
+4. **Gửi lên một đích Cloudinary.** Công cụ nền dùng API Cloudinary qua HTTPS đến thư mục dành riêng trong product environment đã chọn. Quyền ghi và kiểm tra tối thiểu, không cấp xóa cho bộ gửi. Bảo vệ thông tin xác thực trong cấu hình hệ điều hành, tách khỏi trình cài và giao diện. Không gửi khóa giải mã, hồ sơ thô, tên bệnh nhân hoặc báo cáo rời. Dùng ID không định danh bệnh nhân, khóa đối tượng duy nhất theo thế hệ, kiểm SHA-256 bằng cách tải lại qua API có xác thực sau khi gửi và công bố manifest cuối. Không suy ra thành công chỉ từ việc đã gọi API.
+5. **Mất mạng hoặc mất phản hồi.** Nhật ký bền ngoài CSDL nghiệp vụ tách trạng thái “đã lưu tại máy”, “chờ Cloudinary”, “Cloudinary đã xác minh” và “lỗi”. Khi có mạng, kiểm bản đã có và checksum trước khi thử lại theo cùng ID, không ghi đè nội dung khác. Không cần mở ứng dụng để gửi bù. Sự cố Cloudinary không khóa điều phối hoặc làm mất bản tại máy.
+6. **Phục hồi trong ngày.** Giữ mục tiêu RPO 15 phút, RTO 30 phút đã chốt. Bản nền lúc 00:00 thay bản nền ban đêm chưa quy định giờ. Duy trì [WAL liên tục để phục hồi theo thời điểm](https://www.postgresql.org/docs/18/continuous-archiving.html), lưu bền cục bộ rồi đẩy bản mã lên cùng đích Cloudinary trong ngày. Bản `pg_dump` 12:00 và 17:45 trước đây là bản logic bổ sung theo thiết kế hiện hành, không thay thế bản nền. Theo dõi riêng mốc cuối có thể phục hồi từ máy và từ Cloudinary. Mất mạng kéo dài có thể khiến mốc Cloudinary tụt quá 15 phút, phải hiện rủi ro mất máy, không ghi đạt RPO khi chưa chứng minh được. Chỉ Owner giữ khóa giải mã ngoài máy.
 
 ### Cảnh báo và nghiệm thu
 
-Tại quầy hiển thị thời điểm sao lưu thành công gần nhất, số bản hợp lệ, dung lượng còn lại, trạng thái S3, mốc WAL đã bảo vệ và lần thử tiếp theo. Kiểm mỗi 30 giây khi ứng dụng dự kiến chạy, báo Admin vận hành tại máy sau 3 phút lỗi liên tiếp. Nhắc sau 15 phút và chuyển cấp sau 30 phút chưa nhận xử lý. Khi đóng ứng dụng có chủ đích, không báo nhầm ứng dụng hỏng. Tác vụ sao lưu, dung lượng và lỗi dữ liệu được theo dõi độc lập. Lưu cảnh báo để xem khi mở lại nếu không có người đăng nhập. Không thể cảnh báo tức thời từ máy đã mất điện.
+Tại quầy hiển thị thời điểm sao lưu thành công gần nhất, số bản hợp lệ, dung lượng còn lại, trạng thái Cloudinary, mốc WAL đã bảo vệ và lần thử tiếp theo. Kiểm mỗi 30 giây khi ứng dụng dự kiến chạy, báo Admin vận hành tại máy sau 3 phút lỗi liên tiếp. Nhắc sau 15 phút và chuyển cấp sau 30 phút chưa nhận xử lý. Khi đóng ứng dụng có chủ đích, không báo nhầm ứng dụng hỏng. Tác vụ sao lưu, dung lượng và lỗi dữ liệu được theo dõi độc lập. Lưu cảnh báo để xem khi mở lại nếu không có người đăng nhập. Không thể cảnh báo tức thời từ máy đã mất điện.
 
-**108B.** Tác vụ đọc ngưỡng cấu hình của đúng dataset qua quyền chỉ đọc giới hạn, đo dung lượng dùng được trên ổ đích thực. So theo byte trước làm tròn, 1 GB = 1.000.000.000 byte. Cảnh báo khi còn dưới ngưỡng hoặc không đủ cho đỉnh dung lượng cần trong lần sao lưu kế, kể cả phần tạm và bản mã cùng tồn tại. Dưới ngưỡng nhưng đủ chỗ vẫn chạy. Thiếu chỗ thì báo thất bại hoặc hoãn có lý do, giữ bản tốt, WAL và hàng chờ S3. Không đo được thì nêu rõ phần chưa biết. Giữ nhật ký ngoài CSDL khi Electron tắt, đọc lại lúc mở. Không cần dự báo ngày đầy đĩa.
+**108B.** Tác vụ đọc ngưỡng cấu hình của đúng dataset qua quyền chỉ đọc giới hạn, đo dung lượng dùng được trên ổ đích thực. So theo byte trước làm tròn, 1 GB = 1.000.000.000 byte. Cảnh báo khi còn dưới ngưỡng hoặc không đủ cho đỉnh dung lượng cần trong lần sao lưu kế, kể cả phần tạm và bản mã cùng tồn tại. Dưới ngưỡng nhưng đủ chỗ vẫn chạy. Thiếu chỗ thì báo thất bại hoặc hoãn có lý do, giữ bản tốt, WAL và hàng chờ Cloudinary. Không đo được thì nêu rõ phần chưa biết. Giữ nhật ký ngoài CSDL khi Electron tắt, đọc lại lúc mở. Không cần dự báo ngày đầy đĩa.
 
 Email chỉ dùng khi được bật và có mạng. Khi tắt email, vẫn ghi nhận và hiển thị tại máy, không nhận là đã gửi. Không chứa dữ liệu bệnh nhân, bí mật hoặc khóa trong email hay log. Xem [tiêu chí Windows](../requirements/verification-contracts.md#53-nghiệm-thu-bộ-cài-windows-một-máy).
 
-**Còn phải kiểm chứng** trên máy đích gồm quyền cài dịch vụ, khả năng chạy tác vụ khi không đăng nhập, dung lượng, quyền S3, diễn tập phục hồi cả từ ổ đĩa và S3. Chưa có bucket, thông tin xác thực hoặc địa chỉ email nào được đưa vào dự án. Trước mở lại, Owner đối chiếu tài khoản và quyền với thay đổi từ mốc đã khôi phục. Người chưa xác minh không dùng lại quyền cũ. Đối chiếu cả ngày báo cáo cần xuất lại và báo cáo đã giao sau mốc phục hồi.
+**Còn phải kiểm chứng** trên máy đích gồm quyền cài dịch vụ, khả năng chạy tác vụ khi không đăng nhập, dung lượng, quyền Cloudinary, diễn tập phục hồi cả từ ổ đĩa và Cloudinary. Chưa có thư mục Cloudinary, thông tin xác thực hoặc địa chỉ email nào được đưa vào dự án. Trước mở lại, Owner đối chiếu tài khoản và quyền với thay đổi từ mốc đã khôi phục. Người chưa xác minh không dùng lại quyền cũ. Đối chiếu cả ngày báo cáo cần xuất lại và báo cáo đã giao sau mốc phục hồi.
 
 Theo 34C, lưu thông số phần cứng, phiên bản bản cài, quy mô bộ dữ liệu thử, số lần đo, lỗi và p95 của từng thao tác trên chính máy đích. Chốt ngưỡng sau khi xem số liệu. Kế hoạch chi tiết ở [mục kiểm chứng hiệu năng](../requirements/verification-contracts.md#54-đo-hiệu-năng-trên-máy-đích).
 
 ## Nhắc việc quá hạn tại quầy theo [96A](../process/records.md#arch-review-q90-q96-20261217)
 
 Khi ứng dụng chạy, nhắc ngay rồi gộp theo chu kỳ vận hành (khởi tạo hai phút). Electron Main chỉ nhận tín hiệu chung, không có thông tin bệnh nhân. Mở lại cần kiểm phiên và tải lại theo quyền. Xác nhận đã thấy gắn từng lần quá hạn, không tự hoàn tất hoặc gia hạn đăng nhập. Khi đã thoát hẳn thì không có nhắc việc tại quầy. Khởi động lại đối chiếu việc thật và xác nhận đã lưu, không phát lại toàn bộ các kỳ nhắc đã lỡ. Tách khỏi OPS-03/06 và tác vụ sao lưu Windows.
+
+## Mã được lấy từ Smart Weighbridge
+
+Tại revision 4b2c2e4, `apps/scale-agent/desktop/maintenance/pairs.mjs` cung cấp hàm nhận dạng thư mục theo hệ thống tệp, kiểm thư mục tách nhau và thử ghi. Hàm SHA-256 theo luồng lấy từ `maintenance/index.mjs`. ClinicFlow dùng chúng trong tiền kiểm bộ cài, xác minh gói và bảo vệ đường dẫn lưu WAL. `standalone-installer.nsh` và OpenSpec `guard-standalone-update` cung cấp mẫu khóa bộ cài, kiểm bản sao trước nâng cấp và cách ghi bằng chứng cài sạch. [Đối chiếu mã và kết quả thử](../process/evidence/oc06-windows-2026-12-18.md).
+
+### Chạy thử gói Windows
+
+- `npm run package:windows` tạo gói kỹ thuật và manifest SHA-256. Dùng bộ nhị phân đã khóa trong `scripts/windows/package.mjs`. Gói thử chưa ký. `test:release` tạo bản sao riêng để thử, gói đầu ra vẫn sạch khi phép thử thành công.
+- Kỹ thuật chuẩn bị ba thư mục trống tách nhau cho cấu hình, PostgreSQL và sao lưu. Đặt các đường dẫn vào `directory`, `data`, `target`, chọn cổng loopback `port`, dung lượng dự trù `requiredBytes`, hồ sơ giờ giám sát `expected` theo phút của ngày, cùng giới hạn xác thực `attemptsPerMinute`, `failureLimit`, `cooldownMs`. `publicKeyFile` trỏ tới khóa công khai RSA của Owner. Owner giữ khóa riêng trong thiết bị hoặc kho của mình.
+- Chạy Node đi kèm gói với `scripts/windows/install.mjs check <profile.json> <SHA-256-manifest>` để tiền kiểm. Lệnh `initialize` với cùng tham số chuẩn bị cụm mới và từ chối thư mục đã có dữ liệu. Tệp cấu hình chỉ dùng trong khâu chuẩn bị, không chứa mật khẩu hoặc khóa riêng.
+- `scripts/windows/integrate.ps1` kiểm liên kết. Tham số `-Register` đòi quyền Windows quản trị để đăng ký dịch vụ và lịch. Chỉ thực hiện trên máy đã được giao để cài. Bằng chứng chạy tiến trình PostgreSQL bằng tài khoản thử không thay thế ca kiểm Service và Task Scheduler.
+- `scripts/windows/daily-task.mjs before-update` kiểm tiến trình quầy và tạo một thế hệ mới khi không còn kết nối của tài khoản ứng dụng. Sau khi có bản sao đã kiểm vẫn phải xác nhận khả năng quay lui, giữ phiên bản tương thích và đối chiếu theo OPS-08. Chưa dùng gói thử để tự nâng cấp, gỡ cài hoặc thay máy thật.
+- Khi diễn tập, ghi mốc bắt đầu trước khi chờ Owner đến mở khóa. Không có khóa hoặc tệp không khớp thì dừng. Chỉ Owner giữ khóa riêng. Admin nhận tình trạng, không nhận khóa. Ghi thời điểm chọn phục hồi, lúc giải mã, lúc đối chiếu xong và lúc quầy sẵn sàng. Tệp đã mã hóa, được kiểm SHA-256, đã lên Cloudinary và đã phục hồi là bốn bằng chứng riêng.
+
+### Cài và bảo trì gói hiện hành
+
+- Công cụ Windows 73–75 để chọn và kiểm thư mục. Cấu hình đã đối chiếu đưa vào hồ sơ `profile.json`. Kỹ thuật dùng `setup.ps1 -Action Check -ProfileFile ... -ManifestHash ...` từ gói offline để tiền kiểm. Sau khi xác minh đúng máy 11 x64, dùng `-Action Install` bằng tài khoản Windows chạy quầy và được cấp quyền quản trị lúc cài. Giữ đúng danh tính Windows khi thiết lập DPAPI và bàn giao. Service và Task Scheduler chạy riêng bằng LocalService.
+- `manage.ps1` nằm trong một bản gói giải nén riêng đã xác minh, bên ngoài thư mục chương trình đang chạy. Truyền `-Program`, `-Profile` và SHA-256 của manifest từ bản gói đang gọi. `-Action upgrade` yêu cầu kết thúc ca, thoát từ khay, không giữ giường đang dùng và có bản sao mới. Chỉ nâng khi danh sách và checksum migration giống bản cũ. Migration mới cần kịch bản tương thích riêng trước khi hỗ trợ nâng.
+- Nếu ngắt khi đổi chương trình, giữ dấu trên hồ sơ và dùng `-Action repair` trên gói kỹ thuật để đưa về bản trước đã kiểm. Không chỉnh dấu bằng tay. `-Action uninstall` gỡ đăng ký thuộc đúng bản cài và cất bản chương trình ngoài đường dẫn đã chạy, giữ dữ liệu và hồ sơ. `-Action reattach` dùng đúng gói đã ghi trong hồ sơ, so định danh trước khi gắn lại. Không chạy cài mới lên dữ liệu đã có.
+- `restore-stage.mjs` đọc các manifest và SHA-256 đã tin cậy, khóa riêng do Owner trực tiếp mở, và thư mục đích trống tách riêng. Tạo bản PostgreSQL cùng WAL đã xác minh để diễn tập. Công cụ không tự chuyển điểm phục vụ, không thay Owner và không đụng cụm đang chạy. Kỹ thuật diễn tập ít nhất hằng quý và sau thay đổi lớn về schema hoặc backup, ghi thời gian chờ khóa và đối chiếu.
+### Cloudinary ngoài máy
+
+- Dùng một product environment dạng thư mục động của phòng khám. API key mang vai trò Media Library User cùng Contributor tại đúng thư mục. Kiểm quyền thêm, đọc và từ chối xóa bằng dữ liệu thử. Không dùng khóa Master Admin cho tác vụ nền. [Quyền thư mục Cloudinary](https://cloudinary.com/documentation/dam_admin_system_roles_permissions).
+- `configure-cloudinary.mjs` nhận JSON từ hệ quản lý bí mật qua stdin, với `folderRole` là `Contributor`. `config` gồm `cloudName`, `assetFolder`, `apiKey`, `apiSecret`. Bí mật được DPAPI bảo vệ ở thư mục riêng của máy. Tác vụ chỉ gửi phần đã mã hóa dạng raw/authenticated, từng phần tối đa 5.000.000 byte. Kiểm bằng tải lại qua API có xác thực, giữ manifest khai báo các phần ở cuối.
+- `fetch-cloudinary.mjs` nhận cấu hình đích trống, `datasetId`, `epoch` và danh sách ID bản từ biên nhận. Lấy khóa Cloudinary từ stdin. Công cụ tải và ghép lại bản mã trong thư mục độc lập để tiếp tục với `restore-stage.mjs`. Khóa Cloudinary và khóa Owner giải mã PostgreSQL là hai khóa riêng.
+- Cần thử kích thước bản nền và WAL với tài khoản thật, dung lượng tổng, độ trễ và chính sách giữ lâu dài trước khi nghiệm thu ngoài máy. [Giới hạn Cloudinary](https://cloudinary.com/pricing/compare-plans).

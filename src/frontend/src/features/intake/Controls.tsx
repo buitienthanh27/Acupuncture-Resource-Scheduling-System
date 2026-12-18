@@ -10,6 +10,6 @@ export function Reason({value,set}:{value:string;set(v:string):void}){
   return <label className={b.field}>Lý do xác nhận<textarea value={value} required maxLength={255} rows={2}
     onChange={e=>set(e.target.value)}/></label>
 }
-export function Commit({ui,disabled=false,children}:{ui:Controller;disabled?:boolean;children:ReactNode}){
+export function Commit({ui,disabled=false,children}:{ui:Pick<Controller,'busy'|'blocked'>;disabled?:boolean;children:ReactNode}){
   return <button type="submit" className={b.primary} disabled={ui.busy||ui.blocked||disabled}><Icon name="check"/>{children}</button>
 }

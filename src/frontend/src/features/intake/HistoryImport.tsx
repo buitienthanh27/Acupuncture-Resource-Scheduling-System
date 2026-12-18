@@ -2,7 +2,9 @@ import {useRef,useState} from 'react'
 import {useConfirmation} from '../Confirmation'
 import {Link} from 'react-router'
 import {ApiError} from '../resources/api'
-import {TopBar} from '../resources/Navigation'
+import {useDraft} from '../DraftGuard'
+import {IntakeTabs} from './IntakeTabs'
+import {Sidebar} from '../resources/Navigation'
 import type {Session} from '../resources/resources'
 import base from '../resources/Resources.module.css'
 import {useDesk} from './useDesk'
@@ -10,17 +12,17 @@ import {date,hour,rights} from './desk'
 import {canMap,totals,errorsCsv,encodeFile,requestHistory,problems,type Group,type Mapping,type ImportPreview} from './history'
 import s from './HistoryImport.module.css'
 
-function initial(g:Group):Mapping{
+export function initial(g:Group):Mapping{
   return g.verified??{employeeId:'',steps:[],data:g.courses.filter(c=>c.linked).map(c=>({
     row:c.row,id:c.packageId!,courseId:c.linked,status:c.status==='ACTIVE'?'ACTIVE':'COMPLETED'}))}
 }
 const stamp=(n:number)=>date(n)+' '+hour(n)
-export function HistoryDetail({g,preview:p,mapping:m,edit,update}:{g:Group;preview:ImportPreview;mapping:Mapping;edit:boolean;update(m:Mapping):void}){
+export function HistoryDetail({g,preview:p,mapping:m,edit,update,courseNumber}:{courseNumber?:number;g:Group;preview:ImportPreview;mapping:Mapping;edit:boolean;update(m:Mapping):void}){
   const numbers=totals(g,m)
   return <article className={s.detail}>
     <div><small>{g.code} · {g.source} · {g.rows} dòng</small><h2>{g.name||'Chưa rõ tên'}</h2>
       <p>{g.existing?'Hồ sơ đã có':'Hồ sơ mới'} · {g.pending} buổi mới · {g.visits.filter(v=>v.duplicate).length} buổi đã có</p></div>
-    {g.unresolved&&<p className={s.alert}>Hồ sơ còn thiếu căn cứ. Nhập tệp không tự bỏ yêu cầu đối chiếu.</p>}
+    {g.unresolved&&<p className={s.alert}>Hồ sơ còn thiếu căn cứ. Nhập lịch sử không tự bỏ yêu cầu đối chiếu.</p>}
     {g.problems.map((issue,i)=><p className={s.alert} key={i}>Dòng {issue.line} · {issue.field} · {problems[issue.code]}</p>)}
     {edit&&<label>Người đối chiếu chuyên môn<select value={m.employeeId} onChange={e=>update({...m,employeeId:e.target.value})}>
       <option value="">Chọn người đối chiếu</option>{p.reviewers.map(e=><option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}</select></label>}
@@ -30,7 +32,7 @@ export function HistoryDetail({g,preview:p,mapping:m,edit,update}:{g:Group;previ
       const change=(id:string,courseId:string|null,status:Mapping['data'][number]['status'])=>update({...m,
         data:[...m.data.filter(x=>x.row!==c.row),{id,row:c.row,courseId,status}]})
       return <div className={s.course} key={c.row}>
-        <strong>Liệu trình {c.ref} · {c.prior}/{c.total} → {c.after}/{c.total} buổi</strong>
+        <strong>Liệu trình {courseNumber??c.ref} · {c.prior}/{c.total} → {c.after}/{c.total} buổi</strong>
         {!!c.over&&<p className={s.alert}>Vượt {c.over} buổi theo chứng từ. Giữ tổng đã duyệt.</p>}
         {edit&&!c.linked&&!!g.available.length&&<label>Đối chiếu với liệu trình tại quầy<select value={a?.courseId??''} onChange={e=>{
           const existing=g.available.find(x=>x.id===e.target.value)
@@ -82,6 +84,7 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
   const [busy,run]=useState(false),[results,report]=useState<Record<string,string>>({})
   const [bulkPkg,pkg]=useState(''),[bulkStatus,status]=useState(''),[bulkEmployee,staff]=useState('')
   const input=useRef<HTMLInputElement>(null)
+  useDraft(!!file&&(!preview||marked.length>0||!!reason||!Object.keys(results).length),busy)
   const lock=useRef(false)
   const groups=preview?.groups??[]
   const ready=groups.filter(g=>!g.problems.length&&g.pending&&
@@ -124,6 +127,7 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
   }
   const confirmation=useConfirmation(busy)
   return <main className={s.page}>
+    <IntakeTabs current="history-import"/>
     {confirmation.modal}
     <div className={s.title}><div><h1>Nhập lịch sử điều trị</h1>
       <p>{clinical?'Đối chiếu chuyên môn':role.lead?'Xem trước và duyệt ghi':'Xem trước tại quầy'} · Tệp Excel v1</p></div>
@@ -214,7 +218,7 @@ export function HistoryImport(){
   const ui=useDesk()
   const user=ui.space?.user
   return <div className={base.shell}>
-    <TopBar intake user={user} busy={ui.busy} readOnly={false} refresh={ui.reload}/>
+    <Sidebar intake user={user} busy={ui.busy} readOnly={false} refresh={ui.reload}/>
     {user?<ImportForm key={user.id} user={user} expire={ui.expire}/>:<main className={s.page}>
       <p role="status">{ui.busy?'Đang mở…':'Cần phiên đăng nhập hợp lệ để nhập lịch sử.'}</p>
       <Link to="/intake">Trở về quầy</Link></main>}

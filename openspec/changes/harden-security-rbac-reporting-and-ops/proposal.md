@@ -25,7 +25,7 @@ Auth, truthful reporting, Excel ngày và PITR (OC-06) cần nhất quán với 
 - Phát hành [bộ cài Windows 11 x64 một máy](../../../Docs/architecture/05-windows-standalone.md) dùng ngoại tuyến. Kiểm định danh dữ liệu, nâng cấp, gỡ và phục hồi theo OPS-01/07/08. Không mở dịch vụ cho điện thoại hoặc máy khác.
 - Tự mở màn hình đăng nhập sau khi vào Windows. Tách người dùng tại quầy, khởi tạo và khôi phục Owner bằng quy trình riêng. Admin không thể cấp lại mật khẩu Owner.
 - Tích hợp FND-12/13 với bộ cài. Kiểm đúng cụm, phiên bản và định danh kép, thử lại hữu hạn, bàn giao Owner trong phiên được phép một lần. Truyền dấu dừng bất thường cho bộ điều phối theo 66B, tách khỏi phục hồi OPS-05.
-- Phòng khám sở hữu và trả phí S3. Kỹ thuật cập nhật thủ công ngoài giờ và dùng công cụ riêng để phục hồi máy thay thế, Owner trực tiếp mở khóa.
+- Phòng khám sở hữu và trả phí Cloudinary. Kỹ thuật cập nhật thủ công ngoài giờ và dùng công cụ riêng để phục hồi máy thay thế, Owner trực tiếp mở khóa.
 
 - Kiểm quyền duyệt trần và chuyển giường, giữ mốc chờ gốc, không nhân đôi năng suất hay dữ liệu Excel do dọn hoặc đổi trạm.
 
@@ -60,4 +60,4 @@ SEC-05 TTL24h theo12A; limited session không vượt temp expiry. Câu19A chố
 
 Theo [câu 28–33](../../../Docs/process/records.md#arch-review-q28-q33-20261216), Admin vận hành nhận cảnh báo ban đầu. Kiểm tra mỗi 30 giây khi ứng dụng dự kiến hoạt động, cảnh báo sau 3 phút lỗi liên tục và xử lý nhắc sau 15 phút, chuyển cấp sau 30 phút khi chưa ai nhận việc. Cảnh báo chính tại máy, email tùy chọn khi có mạng. OPS-06 xử lý bảo trì. Chỉ Owner giữ khóa giải mã tách khỏi máy. Diễn tập phục hồi hằng quý và sau thay đổi lớn về cấu trúc dữ liệu hoặc sao lưu theo [tiêu chí kiểm chứng](../../../Docs/requirements/verification-contracts.md#52-cảnh-báo-và-diễn-tập-phục-hồi). Theo 34C, đo riêng thời gian tìm bệnh nhân, gợi ý xếp lịch và dự báo trên máy đích trước khi chốt ngưỡng p95.
 
-Theo [ADR-0013](adr/0013-local-backups-s3-and-alerts.md), PostgreSQL 18 chạy dưới dạng Windows Service riêng cho ClinicFlow. Windows Task Scheduler gọi công cụ sao lưu OPS-09 lúc 00:00 giờ Việt Nam, lưu ít nhất hai phiên bản hợp lệ trên đĩa và gửi bản mã lên một đích S3 qua API. Giữ toàn bộ lịch sử và WAL. Khi mất mạng ghi trạng thái chờ và gửi lại, máy tắt thì chạy bù. Kiểm riêng mốc phục hồi trên máy và trên S3.
+Theo [ADR-0013](adr/0013-local-backups-s3-and-alerts.md), PostgreSQL 18 chạy dưới dạng Windows Service riêng cho ClinicFlow. Windows Task Scheduler gọi công cụ sao lưu OPS-09 lúc 00:00 giờ Việt Nam, lưu ít nhất hai phiên bản hợp lệ trên đĩa và gửi bản mã lên một đích Cloudinary qua API. Giữ toàn bộ lịch sử và WAL. Khi mất mạng ghi trạng thái chờ và gửi lại, máy tắt thì chạy bù. Kiểm riêng mốc phục hồi trên máy và trên Cloudinary.

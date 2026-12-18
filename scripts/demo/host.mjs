@@ -125,6 +125,10 @@ function stop(){
 }
 try{
   const sessions=await seed()
+  if(process.env.CLINICFLOW_STATION_CHECK==='1'){
+    const {stationFixture}=await import('./station-fixture.mjs')
+    stationFixture(pool)
+  }
   host=await startHost(restricted,{key,unclean:false},{installation,bindings})
   process.once('disconnect',stop)
   process.once('SIGTERM',stop)

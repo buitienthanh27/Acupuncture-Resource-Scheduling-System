@@ -12,16 +12,17 @@ export interface ReadDependencies {
 
 // Caller owns the snapshot or the entire locked write transaction.
 export async function readInputs(d: ReadDependencies, tx: Tx,
-  recheck?: { visit:string; session:string; start:number }): Promise<Inputs> {
+  recheck?: { visit:string; session:string; start:number }, boardOnly=false): Promise<Inputs> {
   const { resources, windows } = d.orders
   const state = await windows.current(tx, false)
   if (state.recovery) throw new DomainError('RECOVERY_REQUIRED')
   const shift = state.snapshot
-  if (!shift || state.windowKey !== shift.key) throw new DomainError('OUTSIDE_WINDOW')
+  const afterShift=boardOnly&&!!shift&&state.now>=shift.end
+  if (!shift || (!afterShift&&state.windowKey !== shift.key)) throw new DomainError('OUTSIDE_WINDOW')
   const desk = await resources.desk(tx, shift.openedBy)
   const config = await resources.configuration(tx)
   if (!config.policy || config.version !== state.configVersion || desk.configVersion !== config.version ||
-      desk.epoch !== state.epoch || !desk.opened) throw new DomainError('STALE_REVISION')
+      desk.epoch !== state.epoch || (!afterShift&&!desk.opened)) throw new DomainError('STALE_REVISION')
   const catalog = await d.catalog.scheduling(tx)
   const roster = await resources.roster(tx)
   const options = await resources.treatmentOptions(tx)

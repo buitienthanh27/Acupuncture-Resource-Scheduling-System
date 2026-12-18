@@ -1,3 +1,5 @@
+import type { ExecuteTreatment } from '../../application/use-cases/treatments/execution.js'
+import { registerExecution } from './execution.js'
 import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express'
 import { z } from 'zod'
 import { scenario } from '../schemas/simulation.js'
@@ -42,13 +44,14 @@ const envelope = z.strictObject({ reason:z.string().trim().min(1).max(500), expe
   expectedRecoveryEpoch:z.uuid(), data:z.record(z.string(),z.unknown()) })
 
 interface Handlers {
+  execution:ExecuteTreatment
   board:ReadDispatchBoard
   evaluate: EvaluateDispatch; forecast: ForecastRemainingShiftCapacity; commit: CommitDispatch
   simulate: RunCapacitySimulation; compare: ReadSimulationComparison
   sign(input: string): string
 }
 
-export function dispatchRouter(api: Handlers, authenticate: () => Promise<string | null>,
+export function dispatchRouter(api: Handlers, authenticate: (review?:boolean) => Promise<string | null>,
   denied: (id: string) => Promise<void>) {
   const router = express.Router()
   const auth: RequestHandler = async (_req, res, next) => {
@@ -58,6 +61,12 @@ export function dispatchRouter(api: Handlers, authenticate: () => Promise<string
     next()
   }
   const json = express.json({ limit: '64kb' })
+  registerExecution(router,async(_req,res,next)=>{
+    const actor=await authenticate(true)
+    if(!actor)throw new DomainError('UNAUTHENTICATED')
+    res.locals.actor=actor
+    next()
+  },json,api.execution)
   const syntheticJson = express.json({ limit:'512kb' })
   router.post('/simulations/run', auth, syntheticJson, async (req, res) => {
     res.json({ value: await api.simulate.execute(res.locals.actor, scenario.parse(req.body), cancellation(res)) })
@@ -68,6 +77,9 @@ export function dispatchRouter(api: Handlers, authenticate: () => Promise<string
     const a = await api.simulate.execute(res.locals.actor, before, signal)
     const b = await api.simulate.execute(res.locals.actor, after, signal)
     res.json({ value: { before:a, after:b, comparison:api.compare.execute(a,b) } })
+  })
+  router.get('/dispatch/completed',auth,async(req,res)=>{
+    res.json({value:await api.board.closed(res.locals.actor,z.string().trim().max(100).default('').parse(req.query.q))})
   })
   router.get('/dispatch/board',auth,async (_req,res)=>{
     res.json({value:await api.board.execute(res.locals.actor)})
@@ -119,9 +131,10 @@ export function dispatchRouter(api: Handlers, authenticate: () => Promise<string
     const code = invalid ? 'INVALID_DATA' : err.code
     if (code === 'FORBIDDEN') await denied(res.locals.requestId)
     const statuses: Record<string,number> = { UNAUTHENTICATED: 401, FORBIDDEN: 403, RECOVERY_REQUIRED: 409,
-      OUTSIDE_WINDOW: 409, NOT_FOUND: 409, RETRY_REQUIRED: 409, QUEUE_PRIORITY: 409, EMPLOYEE_UNAVAILABLE: 409,
+      INVALID_STEP:409, BED_USE_UNVERIFIED:409, INVALID_ACTUAL_TIME:409, INVALID_CLEANUP:409, NO_TREATMENT:409,
+      INVALID_HANDOFF:409, INCOMPLETE_ORDER:409, HISTORY_REVIEW:409, COURSE_OVERRUN:409, OUTSIDE_WINDOW: 409, NOT_FOUND: 409, RETRY_REQUIRED: 409, QUEUE_PRIORITY: 409, EMPLOYEE_UNAVAILABLE: 409,
       NOT_ELIGIBLE: 409, BED_NOT_READY: 409, BED_AWAITING_CLEANUP: 409, STALE_REVISION: 409, RESOURCE_CONFLICT: 409, RECHECK_REQUIRED: 409, IDEMPOTENCY_KEY_REUSED: 409,
-      DISPATCH_BUSY: 503, NO_FEASIBLE_PLAN_WITHIN_BUDGET: 503, WORKER_ERROR: 503, WORKER_EXITED: 503 }
+      CATALOG_UNAVAILABLE: 503, DISPATCH_BUSY: 503, NO_FEASIBLE_PLAN_WITHIN_BUDGET: 503, WORKER_ERROR: 503, WORKER_EXITED: 503 }
     res.status(statuses[code] ?? 422).json({ error: { code, message: 'Chưa thể điều phối. Kiểm tra lại dữ liệu ca.',
       details: [] }, requestId: res.locals.requestId })
   }

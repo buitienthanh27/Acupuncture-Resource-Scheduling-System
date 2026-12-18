@@ -114,7 +114,10 @@ function Profile({person:p,ui,user,data,stage,next,edit,ask}:Props & {ask:Ask;pe
   </section>
 }
 
-function Gate({data,ui,user}:Props){
+export function Gate({data,ui,user}:{
+  data:Pick<Props['data'],'window'|'accepting'|'gate'|'opened'>
+  ui:Pick<Props['ui'],'now'|'busy'|'blocked'|'send'>;user:Props['user']
+}){
   const [reason,why]=useState('')
   const [until,change]=useState('')
   const [mode,set]=useState<'gate'|'extend'|'revoke'>('gate')

@@ -97,3 +97,14 @@
 .lookup>div button {text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;white-space:normal;padding:10px}
 .lookup>div button span {overflow-wrap:anywhere}
 .lookup>div button small {display:block;font-weight:400;margin-top:4px}
+
+.intakeTabs {display:flex;align-items:center;gap:22px;flex-wrap:wrap;border-bottom:1px solid var(--stroke);margin-bottom:12px}
+nav.intakeTabs a,.subnav .historyLink {display:flex;align-items:center;min-height:48px;color:var(--muted);font-weight:600;text-decoration:none;border-bottom:3px solid transparent}
+nav.intakeTabs a:hover,nav.intakeTabs a[aria-current=page] {border-color:var(--teal);color:var(--teal)}
+@media(max-width:1370px){
+  nav.intakeTabs,.subnav nav {font-size:13px;gap:12px}
+  .workspace .subnav {gap:6px;flex-wrap:wrap}
+  .subnav nav button {font-size:13px}
+  .subnav .gate {font-size:13px;padding:7px;gap:5px}
+  .gate small {display:none}
+}

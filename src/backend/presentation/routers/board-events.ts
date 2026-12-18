@@ -1,7 +1,8 @@
 import type {RequestHandler} from 'express'
 import {DomainError} from '../../domain/shared/domain-error.js'
 
-type State={user:string;session:string;boardRevision:string;recoveryEpoch:string;serverTime:number}
+export type BoardSignal={type:'ready'|'invalidate'|'heartbeat'|'resync_required';boardRevision:string;recoveryEpoch:string;serverTime:number}
+export type State={user:string;session:string;boardRevision:string;recoveryEpoch:string;serverTime:number}
 type Connection={state:State;invalidate():void;close():void}
 
 // One pending signal per connection. The database revision is authoritative even
@@ -9,11 +10,13 @@ type Connection={state:State;invalidate():void;close():void}
 export class BoardEvents {
   private clients=new Set<Connection>()
   private stopping=false
+  private generation=0
 
   subscribe(read:(hash:string)=>Promise<State>):RequestHandler {
     return async (req,res)=>{
       const hash:string=res.locals.hash
       if(!hash){res.sendStatus(401);return}
+      const generation=this.generation
       let first:State
       try{first=await read(hash)}catch(e){
         res.sendStatus(e instanceof DomainError?e.code==='FORBIDDEN'?403:401:503)
@@ -30,10 +33,11 @@ export class BoardEvents {
         this.clients.delete(client)
         if(!res.destroyed)res.end()
       }
-      function write(type:string,{recoveryEpoch,boardRevision,serverTime}:State){
+      function write(type:BoardSignal['type'],{recoveryEpoch,boardRevision,serverTime}:State){
         if(closed)return
-        const data=JSON.stringify({type,recoveryEpoch,boardRevision,serverTime})
-        if(!res.write('id: '+boardRevision+'\ndata: '+data+'\n\n'))res.destroy()
+        if(!/^\d+$/.test(boardRevision)||!recoveryEpoch||!Number.isSafeInteger(serverTime))return close()
+        const data=JSON.stringify({type,recoveryEpoch,boardRevision,serverTime} satisfies BoardSignal)
+        if(!res.write('id: '+boardRevision+'\ndata: '+data+'\n\n')){res.destroy();close()}
       }
       const check=async(heartbeat=false)=>{
         if(closed||reading)return
@@ -53,10 +57,12 @@ export class BoardEvents {
       this.clients.add(client)
       res.once('close',close)
       write(req.get('Last-Event-ID')?'resync_required':'ready',first)
+      if(generation!==this.generation)client.invalidate()
     }
   }
-  publish(){for(const client of this.clients)client.invalidate()}
+  publish(){this.generation++;for(const client of this.clients)client.invalidate()}
   revoke(user:string,session?:string){
+    this.generation++
     for(const c of this.clients)if(c.state.user===user&&(!session||session===c.state.session))c.close()
   }
   close(){this.stopping=true;for(const c of this.clients)c.close()}

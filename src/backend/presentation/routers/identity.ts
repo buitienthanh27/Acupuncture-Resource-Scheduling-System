@@ -88,8 +88,8 @@ export function identityRouter(api: Handlers, options: IdentityOptions, context:
     res.clearCookie(cookie,flags).sendStatus(204)
   })
   const me: RequestHandler = async (req,res) => {
-    const s = await api.validate.execute(res.locals.hash,req.path === '/auth/activity')
-    res.json({ id: s.id, roles: s.limited ? [] : s.roles, requiresPasswordChange: s.limited, expires: s.expires,
+    const s = await api.validate.execute(res.locals.hash,req.path === '/auth/activity',true)
+    res.json({ id: s.id, displayName:s.displayName,...(s.recovery?{recovery:true}:{}), roles: s.limited ? [] : s.roles, requiresPasswordChange: s.limited, expires: s.expires,
       idleUntil: Math.min(s.expires, s.lastActivity+idleMs), csrfToken: res.locals.csrf })
   }
   router.get('/auth/me',me)

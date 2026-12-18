@@ -1,7 +1,7 @@
 import {useDrawer} from '../Confirmation'
 import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react'
 import {Link} from 'react-router'
-import {TopBar} from '../resources/Navigation'
+import {Sidebar} from '../resources/Navigation'
 import {session} from '../resources/api'
 import type {Session} from '../resources/resources'
 import {Icon} from '../resources/Art'
@@ -43,7 +43,7 @@ export function Workspace({reports=false,children}:{reports?:boolean;children:(u
       window.removeEventListener('pointerdown',activity);window.removeEventListener('keydown',activity)}
   },[user,expire])
   if(user&&(!reports||rights(user.roles).lead))return children(user,expire)
-  return <div className={base.shell}><TopBar user={user} board={!reports} reports={reports} readOnly busy={false}
+  return <div className={base.shell}><Sidebar user={user} board={!reports} reports={reports} readOnly busy={false}
     refresh={()=>retry(n=>n+1)}/><main className={s.empty} role="status"><Icon name="lock"/>
     <h2>{user?'Tài khoản không có quyền mô phỏng':error||'Đang kiểm tra phiên…'}</h2>
     {user?<Link to="/board">Về điều phối</Link>:error&&<button onClick={()=>retry(n=>n+1)}>Thử lại</button>}</main></div>

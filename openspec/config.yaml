@@ -193,9 +193,9 @@ context: |
     Local alerts first, email opt-in with network. Windows Task Scheduler runs the
     backup tool at 00:00 Asia/Ho_Chi_Minh without Electron or an interactive login.
     Verify and encrypt the local physical backup. Keep at least two successful local
-    versions. Archive to one private S3 target by API, retry after offline periods.
+    versions. Archive to one private Cloudinary target by API, retry after offline periods.
     Keep continuous WAL/PITR for the 15-minute RPO target and flag remote recovery gaps.
-    The clinic owns and pays for its private S3 account and bucket. No live database sync.
+    The clinic owns and pays for its Cloudinary account and private backup folder. No live database sync.
     The owner sets the initial password directly at handover, once on a fresh install.
     Only the Owner can recover that account using a separate one-time recovery code.
     No admin resets or role changes to bypass this. Invalidate prior codes on restore.

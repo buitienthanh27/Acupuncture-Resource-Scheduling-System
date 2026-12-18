@@ -1,3 +1,6 @@
+import type { InvalidateDaily } from '../application/ports/clinical/execution.js'
+import type { TransactionContext } from '../domain/shared/transaction-context.js'
+import type { ResourceActions } from '../application/contracts/resources.js'
 import { composeScheduling } from './scheduling.js'
 import { randomUUID } from 'node:crypto'
 import { PgPatientScope } from '../infrastructure/repositories/clinical/patients.js'
@@ -21,24 +24,26 @@ import { ReadIntakeDesk } from '../application/use-cases/patients/read-desk.js'
 import { ConfirmPresence, ReleaseWaitingBed } from '../application/use-cases/patients/desk-actions.js'
 import { StartInitialExam, FinishExamPendingDetails, RequireInitialExam } from '../application/use-cases/examinations/initial-exams.js'
 import { AcknowledgeCourseOverrun, CloseCourse } from '../application/use-cases/treatments/courses.js'
+import { RecordRetroactiveSession } from '../application/use-cases/patients/record-retroactive-session.js'
 import type { ImportDependencies } from '../application/ports/clinical/history-import.js'
 import type { PgUnitOfWork } from '../infrastructure/database/pg-unit-of-work.js'
 
 type ClinicalBindings = Pick<ImportDependencies,
-  'security' | 'proof' | 'resources' | 'windows' | 'digest' | 'revisions' | 'publish' | 'notifyFailure'>
+  'security' | 'proof' | 'resources' | 'windows' | 'digest' | 'revisions' | 'publish' | 'notifyFailure'> & { resources: ResourceActions<TransactionContext>;invalidateDaily:InvalidateDaily }
 
 export function composeClinical(uow: PgUnitOfWork, bindings: ClinicalBindings,
-  authenticate: () => Promise<string | null>, denied: (requestId: string) => Promise<void>) {
-  const { proof, ...deps } = bindings
+  authenticate: (review?:boolean) => Promise<string | null>, denied: (requestId: string) => Promise<void>) {
+  const { proof, invalidateDaily, ...deps } = bindings
   const { security, digest } = deps
   const patients: OrderDependencies = {
     ...deps, uow, uid: randomUUID,
     orders: new PgOrders(uow.resolve), desk: new PgDeskScope(uow.resolve),
     visits: new PgVisitScope(uow.resolve), patients: new PgPatientScope(uow.resolve),
   }
-  const history = { ...patients, history: new PgHistoryImport(uow.resolve), proof }
+  const history = { ...patients, invalidateDaily, history: new PgHistoryImport(uow.resolve), proof }
   const router = patientRouter({
     history: {
+      paper: new RecordRetroactiveSession(history),
       preview: new PreviewTreatmentHistory(history), confirm: new ConfirmTreatmentHistory(history),
       read: readHistoryWorkbook, digest,
       authorize: (actor, permission) => uow.run(tx => security.require(tx, actor, permission)),
@@ -62,7 +67,7 @@ export function composeClinical(uow: PgUnitOfWork, bindings: ClinicalBindings,
     create: new CreatePatient(patients), update: new UpdatePatient(patients),
     search: new SearchPatient(patients), read: new ReadPatient(patients),
   }, authenticate, denied)
-  const scheduling = composeScheduling(uow, patients, authenticate, denied)
+  const scheduling = composeScheduling(uow, patients, bindings.resources, invalidateDaily, authenticate, denied)
   router.use(scheduling.router)
   return { router, auto: scheduling.auto }
 }

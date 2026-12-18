@@ -2,7 +2,8 @@ import {useEffect,useRef,useState} from 'react'
 import {hour} from '../intake/desk'
 import {ApiError} from '../resources/api'
 import type {Session} from '../resources/resources'
-import {TopBar} from '../resources/Navigation'
+import {useDraft} from '../DraftGuard'
+import {Sidebar} from '../resources/Navigation'
 import base from '../resources/Resources.module.css'
 import {Workspace,Note} from './Workspace'
 import {compute,minutes,problem,timed,phase,reasons} from './dispatch'
@@ -17,6 +18,7 @@ function Simulator({user,expire}:{user:Session;expire():void}){
   const [setup,set]=useState(defaults),[extra,change]=useState<Addition>('staff')
   const [result,update]=useState<Comparison>(),[tab,select]=useState(0),[second,show]=useState(false)
   const [busy,working]=useState(false),[error,fail]=useState('')
+  useDraft(!result&&(setup!==defaults||extra!=='staff'),busy)
   const advanced=useRef<HTMLDetailsElement>(null)
   const ref=useRef<AbortController|undefined>(undefined)
   useEffect(()=>()=>ref.current?.abort(),[])
@@ -43,7 +45,7 @@ function Simulator({user,expire}:{user:Session;expire():void}){
   }
   const selected=second?result?.after:result?.before
   const title=additions[extra]
-  return <div className={base.shell}><TopBar reports user={user} readOnly={false} busy={busy} refresh={()=>{clear();set(defaults);change('staff')}}/>
+  return <div className={base.shell}><Sidebar reports user={user} readOnly={false} busy={busy} refresh={()=>{clear();set(defaults);change('staff')}}/>
     <main className={s.report}>
       <div className={s.title}><div><h1>Mô phỏng công suất</h1><p>Giữ nguyên hàng chờ và kỳ tính, chỉ đổi một điều kiện.</p></div>
         <Note>Dữ liệu giả lập · Không ghi vào lịch thật</Note></div>

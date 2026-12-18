@@ -1,0 +1,143 @@
+import {useState} from 'react'
+import {useNavigate,useOutletContext} from 'react-router'
+import type {DeskSession} from '../account/Session'
+import {Drawer} from '../dispatch/Workspace'
+import base from '../resources/Resources.module.css'
+import s from '../account/Desk.module.css'
+import {useReport} from './useReport'
+
+const zone='Asia/Ho_Chi_Minh'
+const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:zone})
+const full=new Intl.DateTimeFormat('vi-VN',{timeZone:zone,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
+export const day=(date:string)=>date.split('-').reverse().join('/')
+export const time=(ms:number)=>full.format(ms)
+const clock=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone})
+export type Filter={date:string;employeeId?:string;procedureId?:string}
+type Row={patientName:string;patientCode:string;employeeName:string;employeeCode:string;methodName:string;methodCode:string;
+  actualStartedAt:number;actualEndedAt:number;rolesPerformed:string;actualDirectMinutes:number|null;executionStatus:string;
+  isBackfill:boolean;diagnosisCode:string;diagnosisName:string;sessionId:string;procedureExecutionId:string}
+type Option={label:string;id:string}
+type Preview={employees:Option[];procedures:Option[];generatedAt:number;ongoing:number;page:number;pageSize:number}&(
+  {limited:true}|{limited:false;patients:number;rowCount:number;distinctExecutions:number;rows:Row[]})
+const jobs:Record<string,string>={MONITOR:'Giám sát',SETUP_DIRECT:'Chuẩn bị',DIRECT:'Trực tiếp',CLOSEOUT:'Kết thúc'}
+function roles(r:Row){return r.rolesPerformed.split(', ').map(x=>jobs[x]??x).join(', ')}
+function minutes(r:Row){return r.actualDirectMinutes===null?'—':r.actualDirectMinutes.toLocaleString('vi-VN',{maximumFractionDigits:2})}
+const state=(r:Row)=>r.executionStatus==='COMPLETED'?'Hoàn tất':'Gián đoạn'
+function RowDetail({row:r,at,close}:{row:Row;at:number;close():void}){
+  return <Drawer title="Chi tiết dòng báo cáo" sub={r.patientName+' · '+r.patientCode} close={close}>
+    <dl className={s.detail}>
+      <dt>Nhân viên</dt><dd>{r.employeeName} · {r.employeeCode}</dd>
+      <dt>Thủ thuật</dt><dd>{r.methodName} · {r.methodCode}</dd>
+      <dt>Mã bệnh</dt><dd>{r.diagnosisCode} · {r.diagnosisName}</dd>
+      <dt>Vai trò</dt><dd>{roles(r)}</dd>
+      <dt>Bắt đầu</dt><dd>{time(r.actualStartedAt)}</dd><dt>Kết thúc</dt><dd>{time(r.actualEndedAt)}</dd>
+      <dt>Phút trực tiếp</dt><dd>{minutes(r)}{r.actualDirectMinutes===null&&' Lịch sử thiếu thời lượng riêng'}</dd>
+      <dt>Kết quả</dt><dd>{state(r)}</dd><dt>Nguồn</dt><dd>{r.isBackfill?'Lịch sử nhập':'Ghi nhận tại quầy'}</dd>
+      <dt>Mã lượt</dt><dd>{r.sessionId}</dd><dt>Mã lần thực hiện</dt><dd>{r.procedureExecutionId}</dd>
+      <dt>Dữ liệu lúc</dt><dd>{time(at)}</dd>
+    </dl>
+    <p>Khoảng tham gia có thể gồm thời gian gián đoạn. Giám sát thuần có 0 phút trực tiếp.</p>
+  </Drawer>
+}
+function filters(date:string,employeeId:string,procedureId:string):Filter{
+  return {date,...employeeId?{employeeId}:{},...procedureId?{procedureId}:{}}
+}
+export function Daily({revision,initial,save}:{revision:number;initial:string|null;save(f:Filter):void}){
+  const [date,change]=useState(()=>initial&&/^\d{4}-\d{2}-\d{2}$/.test(initial)?initial:dateFormat.format(Date.now()))
+  const [emp,select]=useState(''),[method,pick]=useState('')
+  const [current,apply]=useState({filter:filters(date,emp,method),page:1,version:0})
+  const [row,open]=useState<Row>()
+  const {filter,page,version}=current
+  const {data,feedback}=useReport<Preview>('daily-executions?'+new URLSearchParams({...filter,page:String(page)}),revision+version)
+  const dirty=date!==filter.date||emp!==(filter.employeeId??'')||method!==(filter.procedureId??'')
+  function preview(filter:Filter,page=1){open(undefined);apply({filter,page,version:version+1})}
+  const ready=data&&!dirty&&!data.limited?data:null
+  return <>
+    <header><div><h1>Thực hiện trong ngày{ready?' · '+day(filter.date):''}</h1><small>Mỗi dòng ghi một nhân viên tham gia một lần thủ thuật của bệnh nhân.</small></div>
+      <button className={base.primary} disabled={!ready} onClick={()=>save(filter)}>Lưu Excel</button></header>
+    <form className={s.filters} onSubmit={e=>{e.preventDefault();preview(filters(date,emp,method))}}>
+      <label>Ngày thực hiện<input lang="vi" required type="date" value={date} onChange={e=>change(e.target.value)}/></label>
+      <label>Nhân viên<select value={emp} onChange={e=>select(e.target.value)}><option value="">Tất cả nhân viên</option>
+        {data?.employees.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select></label>
+      <label>Thủ thuật<select value={method} onChange={e=>pick(e.target.value)}><option value="">Tất cả thủ thuật</option>
+        {data?.procedures.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select></label>
+      <button type="button" disabled={!date} onClick={()=>{select('');pick('');preview({date})}}>Xóa lọc</button>
+      <button type="submit">Xem trước</button>
+    </form>
+    {feedback}
+    {dirty?<p className={s.note}>Chọn Xem trước để áp dụng bộ lọc mới.</p>:data?.limited&&<p role="alert" className={s.alert}>{'Vượt giới hạn xuất. Lọc theo nhân viên hoặc thủ thuật. Liên hệ quản trị nếu cần xuất đủ ngày.'}</p>}
+    {ready&&<>
+      <div className={s.summary}><span><b>{ready.patients}</b> bệnh nhân</span><span><b>{ready.distinctExecutions}</b> lần thủ thuật</span>
+        <span><b>{ready.rowCount}</b> dòng nhân viên</span><span><b>{ready.ongoing}</b> đang làm, chưa xuất</span></div>
+      <div className={s.table}>{ready.rows.length?<table>
+        <thead><tr><th>Bệnh nhân</th><th>Nhân viên</th><th>Thủ thuật</th><th>Giờ tham gia</th><th className={s.optional}>Vai trò</th><th>Phút trực tiếp</th><th>Trạng thái</th></tr></thead>
+        <tbody>{ready.rows.map(r=><tr key={r.procedureExecutionId+':'+r.employeeCode}>
+          <td><button className={s.link} onClick={()=>open(r)}>{r.patientName}</button><small>{r.patientCode}</small></td>
+          <td>{r.employeeName}<small>{r.employeeCode}</small></td><td>{r.methodName}<small>{r.methodCode}</small></td>
+          <td className={s.number}>{clock.format(r.actualStartedAt)} – {clock.format(r.actualEndedAt)}</td>
+          <td className={s.optional}>{roles(r)}</td><td>{minutes(r)}</td>
+          <td>{state(r)}{r.isBackfill&&<small>Lịch sử nhập</small>}</td>
+        </tr>)}</tbody></table>:<p>Không có dòng trong phạm vi này. Vẫn có thể lưu tệp chỉ có tiêu đề.</p>}</div>
+      <footer><small>Dữ liệu lúc {time(ready.generatedAt)} · {emp||method?'Theo bộ lọc':'Toàn ngày'} · Giờ Việt Nam</small>
+        {(page>1||ready.rowCount>ready.pageSize)&&<div className={s.actions}>
+          <button disabled={page===1} onClick={()=>preview(filter,page-1)}>Trước</button>Trang {page}
+          <button disabled={page*ready.pageSize>=ready.rowCount} onClick={()=>preview(filter,page+1)}>Sau</button>
+        </div>}</footer>
+      {row&&<RowDetail row={row} at={ready.generatedAt} close={()=>open(undefined)}/>}
+    </>}
+  </>
+}
+
+type Course={courseId:string;patientId:string;patientName:string;patientCode:string;courseNo:number;status:string;
+  completedSessions:number;totalSessions:number;excess:number}
+const labels:Record<string,string>={ACTIVE:'Đang điều trị',COMPLETED:'Đã kết thúc',CANCELLED:'Đã hủy',PENDING_INITIAL_EXAM:'Chờ khám đầu'}
+export function Overruns({revision}:{revision:number}){
+  const [filter,set]=useState(''),[pages,go]=useState<string[]>([])
+  const [version,update]=useState(0)
+  const [course,select]=useState<Course>()
+  const navigate=useNavigate()
+  const user=useOutletContext<DeskSession>()
+  const after=pages.at(-1)
+  const query=new URLSearchParams(filter)
+  if(after)query.set('after',after)
+  const {data,feedback}=useReport<{items:Course[];next:string|null}>('course-overruns?'+query,revision+version)
+  function search(query:string){set(query);update(n=>n+1);go([])}
+  function profile(c:Course){
+    user.profile.current={id:c.patientId,code:c.patientCode}
+    navigate('/intake')
+  }
+  return <>
+    <header><div><h1>Liệu trình vượt số buổi</h1><small>Mỗi đợt một dòng. Chỉ tính buổi đã ghi nhận vượt số được duyệt.</small></div></header>
+    <form className={s.filters} onSubmit={e=>{
+      e.preventDefault()
+      const q=new URLSearchParams()
+      new FormData(e.currentTarget).forEach((v,k)=>{if(String(v).trim())q.set(k,String(v).trim())})
+      search(q.toString())
+    }} onReset={()=>search('')}>
+      <label>Bệnh nhân<input name="patient" maxLength={120} placeholder="Tên hoặc mã bệnh nhân"/></label>
+      <label>Đợt liệu trình<input name="courseNo" type="number" min="1" max="2147483647" placeholder="Số đợt"/></label>
+      <label>Trạng thái<select name="status"><option value="">Tất cả trạng thái</option>
+        {Object.entries(labels).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+      <button type="reset">Xóa lọc</button><button className={base.primary} type="submit">Lọc kết quả</button>
+    </form>
+    {feedback}
+    {data&&<>
+      <div className={s.table}>{data.items.length?<table>
+        <thead><tr><th>Bệnh nhân</th><th>Đợt</th><th>Trạng thái</th><th>Thực hiện</th><th>Được duyệt</th><th>Vượt</th></tr></thead>
+        <tbody>{data.items.map(c=><tr key={c.courseId}>
+          <td><button className={s.link} onClick={()=>select(c)}>{c.patientName}</button><small>{c.patientCode}</small></td>
+          <td>{c.courseNo}</td><td>{labels[c.status]}</td><td>{c.completedSessions}</td>
+          <td>{c.totalSessions}</td><td><b className={s.note}>+{c.excess} buổi</b></td>
+        </tr>)}</tbody></table>:<p>{filter||after?'Không có đợt khớp với điều kiện lọc.':'Chưa có liệu trình vượt số buổi.'}</p>}</div>
+      <footer><small>{data.items.length} đợt trên trang này</small><div className={s.actions}>
+        <button disabled={!after} onClick={()=>go(pages.slice(0,-1))}>Trước</button>Trang {pages.length+1}
+        <button disabled={!data.next} onClick={()=>data.next&&go([...pages,data.next])}>Sau</button></div></footer>
+      {course&&<Drawer title={'Liệu trình · Đợt '+course.courseNo} sub={course.patientName+' · '+course.patientCode}
+        close={()=>select(undefined)} footer={<button className={base.primary} onClick={()=>profile(course)}>Mở hồ sơ bệnh nhân</button>}>
+        <dl className={s.detail}><dt>Trạng thái</dt><dd>{labels[course.status]}</dd><dt>Số buổi đã tính</dt>
+          <dd>{course.completedSessions}/{course.totalSessions} buổi</dd><dt>Vượt</dt><dd>{course.excess} buổi</dd></dl>
+        <p>Mỗi buổi chỉ tính một lần dù có nhiều nhân viên tham gia. Số buổi dự kiến chưa được tính.</p>
+      </Drawer>}
+    </>}
+  </>
+}

@@ -12,7 +12,7 @@
 
 ClinicFlow quản lý hành trình bệnh nhân đã có mặt tại phòng khám: tiếp nhận, xác định liệu trình, khám và chỉ định khi cần, chờ nguồn lực, điều trị, vệ sinh và ghi nhận kết quả. Dữ liệu thực hiện sau đó cung cấp lịch sử phục vụ, điều kiện cho lần điều trị tiếp theo và báo cáo.
 
-**Bản Windows dùng tại một máy Windows 11 x64.** [Cài đặt, vận hành và sao lưu](../architecture/05-windows-standalone.md) theo Smart Weighbridge. Quầy vẫn làm việc khi mất Internet. Mỗi 00:00 sao lưu tại máy, giữ tối thiểu hai phiên bản thành công và tự chuyển bản mã hóa lên S3. Cảnh báo tại máy, tùy chọn gửi email khi có mạng.
+**Bản Windows dùng tại một máy Windows 11 x64.** [Cài đặt, vận hành và sao lưu](../architecture/05-windows-standalone.md) theo Smart Weighbridge. Quầy vẫn làm việc khi mất Internet. Mỗi 00:00 sao lưu tại máy, giữ tối thiểu hai phiên bản thành công và tự chuyển bản mã hóa lên Cloudinary. Cảnh báo tại máy, tùy chọn gửi email khi có mạng.
 
 **Đổi người trực**. Khi vào Windows, ClinicFlow mở đến đăng nhập. Mỗi người dùng tài khoản riêng. X lúc đang điều trị thu nhỏ xuống khay, vẫn nhắc việc và giữ phiên còn hạn. Đổi người thì đăng xuất. Mở lại sau 30 phút không hoạt động hoặc 10 giờ từ đăng nhập cần xác thực lại. Thoát hẳn cần xác nhận.
 
@@ -37,7 +37,7 @@ Chỉ ba vai trò đầu trong bảng đăng nhập. Tài khoản đăng nhập,
 | Điều phối viên — TEAM_LEAD | Tiếp nhận, ghi nhận khám, xác nhận chỉ định theo chứng từ, nhập lịch sử, xử lý liệu trình, điều phối, dự báo, mô phỏng, báo cáo | Đổi được Gợi ý/Tự động, Đi làm/Nghỉ và xử lý ngoại lệ có lý do. Chỉ xem danh mục. Không sửa chính sách, năng lực, cấu hình, tài khoản hoặc xem nhật ký quản trị |
 | Người khám và người phụ trách chuyên môn | Cung cấp kết quả, chỉ định và quyết định chuyên môn thực tế | Người trực ghi đúng người thực hiện, người xác nhận và căn cứ. Không tạo thêm vai trò đăng nhập |
 | Kỹ thuật viên (nhân viên thực hiện) | Làm công việc được phân, thông báo tiến độ để người có quyền xác nhận tại quầy | Không có tài khoản KTV riêng trong bản Windows. Vẫn ghi đúng người thực hiện trong dữ liệu và Excel |
-| Người phụ trách kỹ thuật máy tính | Giao bản cập nhật thủ công ngoài giờ, hỗ trợ phục hồi máy khác bằng công cụ riêng | Không phải vai trò điều trị. Owner trực tiếp mở khóa, phòng khám sở hữu và trả phí kho S3 |
+| Người phụ trách kỹ thuật máy tính | Giao bản cập nhật thủ công ngoài giờ, hỗ trợ phục hồi máy khác bằng công cụ riêng | Không phải vai trò điều trị. Owner trực tiếp mở khóa, phòng khám sở hữu và trả phí kho Cloudinary |
 
 **[103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217).** Owner, Admin hoặc Leader xác nhận từng lượt dự kiến vượt cùng lý do và thay tiêu chí phụ có lưu vết trong ca. Chuyên môn kết thúc đợt sau khi chốt hết việc. Quyền được kiểm theo từng hành động khi một người kiêm nhiều vai trò. Phòng khám cấu hình số GB trống để cảnh báo lưu bản sao, vẫn báo nếu bản kế không đủ chỗ.
 
@@ -381,7 +381,7 @@ Bảng này gom chức năng đã có trong phạm vi MVP để review. Một nh
 | Nhập bù và in vận hành | Dữ liệu thực từ giấy, thời điểm/lý do/người nhập, nhãn nhập bù và mẫu in vận hành dự phòng | OPS-01 |
 | Nhập lịch sử Excel tùy chọn | Bỏ qua để dùng mới hoặc tải mẫu, xem lỗi từng dòng, đối chiếu người chính theo buổi, so số buổi và lần thực hiện, xác nhận theo người, xem kết quả nhập lại | INT-10/13, OPS-01 |
 | Tài khoản, quyền và lịch sử thao tác | Đăng nhập, cấp hoặc thu hồi quyền, chuyển người vận hành và xem lịch sử theo quyền | SEC-01..07, EXE-05/08 |
-| Tình trạng sao lưu | Dung lượng trống trên ổ đích, ngưỡng GB đã thiết lập, cảnh báo thiếu chỗ và tình trạng gửi S3 | OPS-04/09/10 |
+| Tình trạng sao lưu | Dung lượng trống trên ổ đích, ngưỡng GB đã thiết lập, cảnh báo thiếu chỗ và tình trạng gửi Cloudinary | OPS-04/09/10 |
 
 Mọi chức năng ở màn hình trung tâm theo quyền. Khi đổi người vận hành phải đăng nhập đúng tài khoản. Không dùng chung danh tính để xác nhận nghiệp vụ chuyên môn.
 
@@ -389,7 +389,7 @@ Mọi chức năng ở màn hình trung tâm theo quyền. Khi đổi người v
 
 | Tình huống minh họa | Kết quả mong đợi theo đặc tả | Nơi đối chiếu |
 | --- | --- | --- |
-| P1 tới lần đầu, chưa biết gói/số buổi | Có hồ sơ/lượt đến, liệu trình chờ khám chưa điền tổng giả; khám/xác nhận xong và đủ điều kiện mới vào hàng đợi giường | INT-03-S1..S3 |
+| P1 tới lần đầu, chưa biết gói/số buổi | Có hồ sơ/lượt đến, liệu trình chờ khám chưa điền tổng giả; khám/xác nhận xong và đủ điều kiện mới vào hàng đợi giường | INT-03-S1..Cloudinary |
 | P1 đang 2/10, người cũ A bận, B rảnh/đủ kỹ năng | Đề xuất B; sau hoàn tất và vệ sinh, liệu trình thành 3/10 đúng một lần | DSP-10-S1, INT-02-S2 |
 | Điện châm X1 do A đặt kim/giám sát, B rút kim; Xoa bóp X2 do A | Lưu đúng người và công đoạn; Excel có 3 dòng, số lần thủ thuật là 2, không lấy Leader bấm hộ làm người phục vụ | RPT-02-S1, XLSX-D01 |
 | P1 đạt Điện châm 21 lần, sau đó hoàn tất Xoa bóp lúc 10:00 ngày 01/12/2026 | Điện châm bị khóa đến 10:00 ngày 08/12/2026; trước mốc còn lý do chặn, đúng mốc được quay lại với bộ đếm mới | INT-05-S1..S4, FIX-METHOD-01 |

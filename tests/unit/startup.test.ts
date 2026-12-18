@@ -93,3 +93,13 @@ it.each([{ ...established, recovery: true }, { ...established, binding: 'invalid
     expect(p.enableAutoEvaluation).not.toHaveBeenCalled()
   },
 )
+
+it('OPS-05 rechecks an earlier recovery result after release without restarting Auto',async()=>{
+  const p=ports({...established,recovery:true})
+  const startup=new ReadStartup(async()=>true,p,false)
+  expect((await startup.read()).status).toBe('RECOVERY_REQUIRED')
+  p.inspect.mockResolvedValue({...established,autoResumeRequired:true})
+  expect((await startup.read(true)).status).toBe('RECOVERY_REQUIRED')
+  expect((await startup.afterRecovery()).status).toBe('READY')
+  expect(p.enableAutoEvaluation).not.toHaveBeenCalled()
+})

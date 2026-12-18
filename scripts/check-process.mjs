@@ -233,7 +233,8 @@ check('Requirement scenario identifiers and task traceability', () => {
     const changeDir = path.join(root, 'openspec/changes', dir.name);
     const specs = walk(path.join(changeDir, 'specs')).filter(file => path.basename(file) === 'spec.md');
     const tasks = fs.readFileSync(path.join(changeDir, 'tasks.md'), 'utf8');
-    const taskRows = [...tasks.matchAll(/^- \[([ xX])\] (\d+\.\d+) (.+)$/gm)];
+    const taskRows = [...tasks.matchAll(/^- \[([ xX])\] (R?\d+\.\d+) (.+)$/gm)];
+    requireThat(taskRows.length === (tasks.match(/^- \[[ xX]\] /gm) ?? []).length, dir.name + ': unrecognized task ID');
     requireThat(taskRows.length > 0 && new Set(taskRows.map(row => row[2])).size === taskRows.length, `${dir.name}: missing or duplicate task IDs`);
     const header = tasks.match(/\*\*(\d+)\/(\d+) tasks/);
     const completed = taskRows.filter(row => row[1].toLowerCase() === 'x').length;

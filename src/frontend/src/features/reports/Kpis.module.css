@@ -1,0 +1,19 @@
+.volume,.sim {display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);background:white;border-radius:12px;overflow:hidden;flex:none}
+.volume div {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px;color:var(--muted);font-size:14px}
+.volume div+div {border-left:1px solid var(--line)}
+.volume div:last-child {background:#eaf2ee}
+.volume b {font-size:24px;color:var(--teal);font-variant-numeric:tabular-nums}
+.views {display:flex;gap:8px}
+.views button {font-size:14px;min-height:44px;padding:8px 15px}
+.views button[aria-pressed=true] {background:var(--sage);color:var(--teal);border-color:var(--teal)}
+.metrics td {padding-block:6px}
+.metrics meter {display:block;width:100px;height:10px;accent-color:var(--teal)}
+.metrics meter::-webkit-meter-optimum-value {background:var(--teal)}
+.sim {display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 22px}
+.sim a {color:var(--teal);white-space:nowrap}
+.sim h2 {margin-bottom:6px}
+@media (max-width:1200px) {
+  .volume div {padding:9px 12px;font-size:13px}
+  .volume b {font-size:21px}
+  .metrics td {font-size:13px}
+}

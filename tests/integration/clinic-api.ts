@@ -9,6 +9,7 @@ import { afterAll, beforeAll } from 'vitest'
 import { testDatabase } from './provider.js'
 import { fixture } from './catalog-fixture.js'
 
+export const testLaunchKey=randomUUID()
 const db = fixture()
 const role = 'runtime_' + db.schema
 const runtime = new Pool({ ...testDatabase(process.env), options: '-c search_path=' + db.schema + ',public -c role=' + role,
@@ -16,14 +17,14 @@ const runtime = new Pool({ ...testDatabase(process.env), options: '-c search_pat
 let operator:string
 const origin='https://127.0.0.1:4100'
 let setup=true
-const {router,auto,loop,startup}=protectedApi(new PgUnitOfWork(runtime),{
+const {router,auto,loop,startup,events,beginRecovery}=protectedApi(new PgUnitOfWork(runtime),{
   async inspect(){return {binding:setup?'handover':'established',recovery:false,autoResumeRequired:false}},
   async requireAutoConfirmation(){},enableAutoEvaluation(){}
 },{
   datasetId:db.dataset,origin,attemptsPerMinute:80,failureLimit:4,cooldownMs:60000,
   async handover(){return setup?db.dataset:null},
   publish(){},notifyFailure(){},revokeStreams(){}
-})
+},testLaunchKey)
 const testError:express.ErrorRequestHandler=(error,_req,res,next)=>{
   if(error.constraint!=='test_rollback') return next(error)
   res.status(500).json({code:'INTERNAL_ERROR'})
@@ -69,4 +70,4 @@ async function sessionFor(username:string,role:string,password=id()){
   return login(password)
 }
 
-export { api, router, auto, loop, startup, auth, cookie, db, id, operator, post, runtime, sessionFor }
+export { api, router, beginRecovery, auto, loop, startup, events, auth, cookie, db, id, operator, post, runtime, sessionFor }

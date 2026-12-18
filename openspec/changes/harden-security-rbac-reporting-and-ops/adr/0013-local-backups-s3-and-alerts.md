@@ -1,4 +1,4 @@
-# ADR-0013 · Sao lưu tại máy và S3, cảnh báo tại chỗ
+# ADR-0013 · Sao lưu tại máy và Cloudinary, cảnh báo tại chỗ
 
 ## Status
 
@@ -33,3 +33,11 @@ Phòng khám sở hữu và thanh toán tài khoản và kho S3. Tác vụ có q
 ### Đối chiếu [ngày 17/12/2026](../../../../Docs/process/records.md#arch-review-q103-q108-20261217)
 
 108B. Cảnh báo khi dung lượng khả dụng trên ổ đích thấp hơn số GB phòng khám đặt hoặc khi không đủ chỗ cho lần kế tiếp. Còn đủ chỗ thì tiếp tục sao lưu dù đã cảnh báo thấp. Không tự xóa, không dự báo số ngày. Kiểm OPS-10 khi mất mạng và không có người đăng nhập.
+
+### Quyết định thay đích ngoài máy ngày 18/12/2026
+
+Chủ dự án chuyển đích ngoài máy sang Cloudinary. Các đoạn trên lưu lịch sử chốt S3 trước đây. Bản Windows hiện dùng một thư mục chuyên dụng trong product environment của phòng khám. Không dùng AWS API, AWS SDK hoặc cấu hình S3.
+
+Chỉ gửi dữ liệu đã mã hóa dưới dạng asset raw/authenticated. Cấu hình tác vụ bằng API key Media Library User có Contributor tại đúng thư mục, không cấp vai trò quản trị hoặc quyền xóa. Kiểm quyền thật trên tài khoản được cấp trước khi nghiệm thu. Quyền tự khai trong cấu hình không chứng minh cấu hình trên Cloudinary. [Vai trò và quyền thư mục](https://cloudinary.com/documentation/dam_admin_system_roles_permissions).
+
+Chia bản mã hóa thành phần tối đa 5.000.000 byte, dùng ID theo bộ dữ liệu, epoch và thế hệ, tắt ghi đè. Tải riêng tư kiểm SHA-256 từng phần, công bố mục lục cuối, kiểm SHA-256 cả tệp khi ghép. Giữ mốc WAL theo thời điểm ghi nguồn. Tách dấu đã lưu tại máy khỏi dấu đã xác minh ngoài máy. Kiểm tải thật, tổng hạn mức và thời gian tải lại theo gói trước khi kết luận RPO/RTO. [Cloudinary Upload API](https://cloudinary.com/documentation/image_upload_api_reference) · [Giới hạn theo gói](https://cloudinary.com/pricing/compare-plans).

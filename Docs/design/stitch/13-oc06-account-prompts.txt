@@ -1,0 +1,32 @@
+CLINICFLOW DESKTOP · OC-06 · 58–61 · TÀI KHOẢN TẠI QUẦY
+
+Thiết kế tiếp trong dự án Stitch ClinicFlow hiện có. Giữ nguyên các khung 01–57. Trả từng khung A/B/C/D riêng ở 1440×900, thêm bản gọn 1024×768 cho từng khung A và cho 58C, 59B, 60C, 61C. Dùng tiếng Việt và dữ liệu hoàn toàn giả. Một máy Windows dùng chung tại quầy. Chỉ ba vai trò đăng nhập là Chủ phòng khám, Quản trị viên và Điều phối viên. Nhân viên thực hiện thủ thuật là danh mục riêng.
+
+Hướng hình ảnh
+Dùng mẫu 08B, màu và kiểu chữ của 44A, nhịp biểu mẫu của 45A và cách trình bày sự cố ở 47C. Nền trắng ngà, xanh ngọc đậm, chữ Be Vietnam Pro, đường phân cách mảnh. Tham khảo SAP Fiori cho danh sách và ngăn chi tiết, Microsoft Fluent cho biểu mẫu và focus bàn phím. Biểu mẫu đăng nhập rộng khoảng 400–440 px, chỉ có logo nhỏ, tiêu đề, hướng dẫn đúng lúc, trường nhập có nhãn và một nút chính. Tránh ảnh minh họa, slogan, gradient và thẻ số liệu. Bản gọn giữ cỡ chữ dễ đọc, không cuộn ngang, nút chính luôn thấy được. Tương phản chữ thường ít nhất 4,5 trên 1, trạng thái có nhãn ngoài màu.
+
+58 · Đăng nhập và đổi người
+58A · Mở máy tới màn hình Đăng nhập ClinicFlow. Tên đăng nhập, mật khẩu có nút hiện/ẩn, nút Đăng nhập và liên kết Trợ giúp đăng nhập. Không chọn vai trò, không ghi nhớ mật khẩu, không tự mở ca.
+58B · Đang xác thực, từ chối hoặc tạm giới hạn lượt thử. Giữ tên đăng nhập, xóa mật khẩu khi lỗi. Thông báo chung, không tiết lộ tài khoản nào tồn tại. Tách lỗi dịch vụ local khỏi sai thông tin. Không tự gửi lại mật khẩu.
+58C · Phiên đã hết hạn hoặc quyền đã đổi. Ẩn toàn bộ dữ liệu quầy, kể cả nền và thông báo. Đăng nhập lại bằng tài khoản riêng. Thu nhỏ cửa sổ khi còn phiên không làm mất phiên. Không hiển thị tên bệnh nhân.
+58D · Menu người trực đã đăng nhập, tên giả Lan Mẫu, vai trò, Đổi mật khẩu và Đăng xuất. Xác nhận đăng xuất bằng modal chung, giữ nguyên ca và việc thực tế. Sau đăng xuất trở về 58A, không mang dữ liệu người trước sang.
+
+59 · Thiết lập và khôi phục Chủ phòng khám
+59A · Chỉ trong lần bàn giao hợp lệ. Tên đăng nhập, họ tên hiển thị, mật khẩu tự đặt từ 12 đến 256 ký tự, nhập lại. Tạo Chủ phòng khám. Không hiển thị liên kết đăng ký công khai.
+59B · Hiện mã khôi phục tài khoản đúng một lần. Dùng ký tự giả, nút hiện/ẩn, hướng dẫn cất riêng, xác nhận “Tôi đã lưu mã” trước khi tới đăng nhập. Phân biệt mã tài khoản với khóa phục hồi bản sao lưu. Không gửi mã qua email hoặc hiện lại mã đã cấp.
+59C · Quên mật khẩu. Chủ phòng khám nhập tên đăng nhập, mã dùng một lần, mật khẩu mới, nhập lại. Khi thành công chuyển 59B với mã thay thế rồi đăng nhập lại. Mã cũ hoặc sai có lỗi chung. Người khác được hướng dẫn liên hệ người quản lý.
+59D · Chủ phòng khám đang đăng nhập có thể thay mã sau khi xác thực mật khẩu hiện tại. Cảnh báo mã cũ sẽ hết hiệu lực. Nếu mất phản hồi lúc tạo tài khoản, hướng dẫn thử đăng nhập và thay mã. Không tạo thêm Chủ phòng khám.
+
+60 · Đổi mật khẩu
+60A · Lần đầu dùng mật khẩu tạm. Chỉ có đổi mật khẩu hoặc đăng xuất. Mật khẩu hiện tại, mật khẩu mới, nhập lại, nút Lưu và đăng nhập lại. Không lộ dashboard, báo cáo hoặc menu nghiệp vụ.
+60B · Đổi mật khẩu cá nhân trong phiên bình thường. Cho hủy. Thiếu độ dài hoặc nhập lại sai thì chỉ lỗi cạnh trường và focus trường đầu tiên cần sửa.
+60C · Mật khẩu tạm đã hết hạn sau 24 giờ, hướng dẫn xin cấp lại. Trạng thái thành công yêu cầu đăng nhập lại. Nếu mất kết nối khi đổi, không tự động gửi lại. Đề nghị kiểm tra bằng đăng nhập.
+
+61 · Quản lý tài khoản
+61A · Chỉ Chủ phòng khám và Quản trị viên. Danh sách tên đăng nhập, tên hiển thị, vai trò, nhân viên liên kết nếu có, trạng thái và hành động. Tìm nhanh, lọc trạng thái, thêm tài khoản. Điều phối viên không có menu này. Thiết kế thêm trạng thái bị từ chối khi truy cập trực tiếp.
+61B · Ngăn tạo hoặc sửa. Tên đăng nhập, họ tên hiển thị, chọn một hoặc cả hai quyền Quản trị viên và Điều phối viên, nhân viên liên kết tùy chọn, trạng thái hoạt động. Không tạo hay cấp thêm Chủ phòng khám, không tự sửa quyền của mình. Không dùng công tắc Đi làm/Nghỉ cho trạng thái tài khoản.
+61C · Sau tạo hoặc cấp lại, mật khẩu tạm chỉ hiện một lần trong modal chung, hướng dẫn bàn giao riêng và bắt buộc đổi. Không lưu trong danh sách. Với Chủ phòng khám không cho cấp lại mật khẩu tạm.
+61D · Xác nhận khóa, đổi quyền hoặc cấp lại mật khẩu cho đúng tài khoản. Nêu rõ thu hồi phiên. Dữ liệu bị thay đổi thì tải lại và kiểm tra, không ghi đè tự động. Có nút hủy an toàn.
+
+Tương tác xuyên suốt
+Tab và Shift+Tab theo thứ tự đọc. Hiển thị focus. Escape hoặc nhấp nền chỉ tác động lớp trên cùng. Có dữ liệu chưa lưu thì mở modal chung “Tiếp tục nhập” và “Bỏ thay đổi”, ưu tiên giữ dữ liệu. Khóa gửi lặp và đóng khi đang ghi. Đóng hộp thoại trả focus đúng chỗ. Không đặt xác nhận chen giữa biểu mẫu. Mọi mã, mật khẩu, thông tin tài khoản trong thiết kế chỉ là ký hiệu minh họa.

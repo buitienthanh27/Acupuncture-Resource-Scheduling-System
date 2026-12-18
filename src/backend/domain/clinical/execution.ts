@@ -1,0 +1,161 @@
+import {requireFact as check} from './intake.js'
+import {minute,type Skill} from '../scheduling/model.js'
+
+export type SegmentKind='DIRECT'|'MACHINE_RUN'|'MONITOR'|'PAUSE'|'MONITOR_GAP'
+export interface Segment {
+  id:string; kind:SegmentKind; actorId:string; source:string; start:number; end:number|null
+  employeeId?:string; machineId?:string; recordedAt:number
+}
+export interface Step {
+  id:string; item:string; execution:string; procedure:string; versionId:string; name:string
+  kind:Skill; employee:string|null; machine:string|null; planned:number; due:number; device:string|null
+  status:'PLANNED'|'IN_PROGRESS'|'PAUSED'|'COMPLETED'|'SKIPPED'|'INTERRUPTED'
+  start:number|null; end:number|null; segments:Segment[]; confirmer:string|null
+  cycleStart:number|null; allowHandoff:boolean
+}
+export interface BedSegment {
+  id:string; bed:string; held:number; contact:number|null; vacated:number|null
+  cleaning:number|null; cleaner:string|null; minimum:number|null; pausedMs:number; pausedAt:number|null
+  confirmed:number|null
+}
+export interface Approval {id:string; actor:string; employee:string; source:string; at:number}
+export interface Correction {
+  segmentId:string;employeeId:string;start:number;end:number
+}
+export interface Notices {
+  amendment?:{at:number;actor:string;employee:string;source:string;version:number}
+  effective?:Record<string,Correction>
+  correctedPrimary?:string
+  correctedEnd?:number
+  stepEnds?:Record<string,number>
+  verified?:{id:string;at:number;actor:string;version:number}
+  acknowledged?:string[]; resume?:Approval; transfer?:Approval & {target:string;version:number}
+  incidents?:{id:string;kind:string;at:number;resource:string}[]
+  review?:{at:number;actor:string}
+  cleanupHolds?:Record<string,string>
+  priorBeds?:Record<string,{end:number;employee:string|null}>
+}
+export interface Treatment {
+  id:string; visit:string; patient:string; course:string; version:number; bed:string; primary:string
+  order:string; orderVersion:number; window:string; review:boolean
+  status:'RESERVED'|'IN_PROGRESS'|'AWAITING_CLEANUP'|'COMPLETED'|'INTERRUPTED'
+  outcome:'NORMAL'|'INTERRUPTED_COUNTED'|'INTERRUPTED_PRESERVED'|null
+  start:number|null; end:number|null; counted:boolean|null; countedAt:number|null
+  steps:Step[]; beds:BedSegment[]; notes:Notices
+}
+export interface Tick {
+  at:number; now:number; actor:string; uid():string
+}
+export function effectiveTime(at:number|undefined,now:number,reason:string){
+  check(Number.isSafeInteger(now)&&now>0&&(at===undefined||
+    (Number.isSafeInteger(at)&&at>0&&at<=now&&reason.trim())),'INVALID_ACTUAL_TIME')
+  return at??now
+}
+export function occupied(t:Treatment,id?:string){
+  const bed=t.beds.find(b=>id?b.id===id:b.bed===t.bed&&b.confirmed===null)
+  check(bed&&bed.confirmed===null,'STALE_REVISION')
+  return bed
+}
+export function contact(t:Treatment,b:BedSegment,at:number){
+  check(t.status==='RESERVED'&&b.bed===t.bed&&b.contact===null&&at>=b.held,'BED_USE_UNVERIFIED')
+  b.contact=at
+}
+export function running(s:Step){return s.status==='IN_PROGRESS'||s.status==='PAUSED'}
+export function actual(s:Step,k:SegmentKind,clock:Tick,employee?:string){
+  const entry:Segment={kind:k,id:clock.uid(),start:clock.at,end:null,actorId:clock.actor,
+    recordedAt:clock.now,source:'DESK'}
+  if(employee)entry.employeeId=employee
+  if(s.machine)entry.machineId=s.machine
+  s.segments.push(entry)
+  return entry
+}
+export function stop(s:Step,at:number,...kinds:SegmentKind[]){
+  const open=s.segments.filter(r=>r.end===null&&(!kinds.length||kinds.includes(r.kind)))
+  check(open.length&&open.every(r=>at>r.start),'INVALID_ACTUAL_TIME')
+  for(const r of open)r.end=at
+}
+export function startStep(t:Treatment,s:Step,c:Tick,between:number){
+  const previous=t.steps.slice(0,t.steps.indexOf(s)).filter(x=>x.status!=='SKIPPED')
+  check(t.steps.includes(s)&&s.status==='PLANNED'&&s.employee&&
+    (t.status==='RESERVED'||t.status==='IN_PROGRESS')&&previous.every(p=>p.status==='COMPLETED'),'INVALID_STEP')
+  const last=previous.at(-1)
+  check(!last||last.end!==null&&c.at>=last.end+(last.execution===s.execution?0:between*minute),'INVALID_ACTUAL_TIME')
+  const bed=occupied(t)
+  if(bed.contact===null)contact(t,bed,c.at)
+  delete t.notes.verified
+  check(bed.contact!==null&&bed.contact<=c.at&&bed.vacated===null,'BED_USE_UNVERIFIED')
+  if(s.kind==='CLOSEOUT'||s.kind==='MACHINE_RUN'){
+    check(last?.kind===(s.kind==='CLOSEOUT'?'MACHINE_RUN':'SETUP_DIRECT')&&
+      last.execution===s.execution&&last.machine===s.machine,'INVALID_STEP')
+    if(s.kind==='CLOSEOUT'&&!s.allowHandoff)
+      check(t.steps.find(p=>p.execution===s.execution&&p.kind==='SETUP_DIRECT')?.employee===s.employee,'INVALID_HANDOFF')
+  }
+  t.start??=c.at
+  t.status='IN_PROGRESS'
+  s.start=c.at
+  s.status='IN_PROGRESS'
+  s.confirmer=c.actor
+  if(s.kind==='MACHINE_RUN'){
+    actual(s,'MACHINE_RUN',c)
+    actual(s,'MONITOR',c,s.employee)
+  }else actual(s,'DIRECT',c,s.employee)
+}
+export function completeStep(t:Treatment,s:Step,c:Tick){
+  check(t.status==='IN_PROGRESS'&&s.status==='IN_PROGRESS'&&s.start!==null&&s.employee,'INVALID_STEP')
+  stop(s,c.at)
+  s.status='COMPLETED'
+  s.end=c.at
+  s.confirmer=c.actor
+}
+export function finish(t:Treatment,c:Tick,interrupted?:'COUNT'|'PRESERVE'){
+  const used=occupied(t)
+  check(used.contact!==null&&c.at>=used.contact&&
+    (t.status==='IN_PROGRESS'||t.status==='RESERVED')&&t.end===null,'BED_USE_UNVERIFIED')
+  check(t.steps.every(s=>s.end===null||s.end<=c.at),'INVALID_ACTUAL_TIME')
+  if(interrupted){
+    check(interrupted==='PRESERVE'||t.start!==null,'NO_TREATMENT')
+    for(const s of t.steps){
+      if(s.status==='PLANNED')s.status='SKIPPED'
+      else if(running(s)){
+        stop(s,c.at)
+        s.status='INTERRUPTED'
+        s.end=c.at
+        s.confirmer=c.actor
+      }
+    }
+  }else check(t.start!==null&&t.steps.length&&t.steps.every(s=>s.status==='COMPLETED'||s.status==='SKIPPED')&&
+    t.steps.some(s=>s.status==='COMPLETED'),'INCOMPLETE_ORDER')
+  t.outcome=!interrupted?'NORMAL':interrupted==='COUNT'?'INTERRUPTED_COUNTED':'INTERRUPTED_PRESERVED'
+  t.status='AWAITING_CLEANUP'
+  t.end=c.at
+  t.counted=interrupted!=='PRESERVE'
+}
+export function vacate(t:Treatment,b:BedSegment,at:number){
+  const end=b.bed===t.bed?t.end:t.notes.priorBeds?.[b.id]?.end
+  check(b.contact!==null&&end!=null&&b.vacated===null&&at>=end&&at>=b.contact,'INVALID_ACTUAL_TIME')
+  b.vacated=at
+}
+export function startCleanup(b:BedSegment,employee:string,at:number,min:number){
+  check(b.vacated!==null&&at>=b.vacated&&b.cleaning===null&&min>0,'INVALID_CLEANUP')
+  b.cleaning=at
+  b.cleaner=employee
+  b.minimum=min
+}
+// Only the final bed segment closes the visit. The count is guarded again in SQL.
+export function confirmCleanup(t:Treatment,b:BedSegment,at:number,final:boolean){
+  check(b.confirmed===null&&b.cleaning!==null&&b.minimum!==null&&b.cleaner&&b.pausedAt===null&&
+    at-b.cleaning-b.pausedMs>=b.minimum*minute,'BED_AWAITING_CLEANUP')
+  check(final?b.bed===t.bed&&t.status==='AWAITING_CLEANUP'&&t.outcome&&t.countedAt===null:
+    b.bed!==t.bed&&t.notes.priorBeds?.[b.id],'INVALID_CLEANUP')
+  b.confirmed=at
+  if(!final)return false
+  t.status=t.outcome==='NORMAL'?'COMPLETED':'INTERRUPTED'
+  if(t.counted)t.countedAt=at
+  return !!t.counted
+}
+export function alarm(s:Step,now:number){
+  if(!running(s)||s.start===null)return null
+  const deadline=s.start+s.due-s.planned
+  return now<deadline?null:{id:s.id+'/'+deadline,deadline,
+    kind:s.kind==='MACHINE_RUN'?'OVERDUE_CLOSEOUT':'OVERDUE_STEP',lateMs:now-deadline}
+}

@@ -1,0 +1,91 @@
+{
+  "action": "Upgrade",
+  "began": "2026-12-18T14:46:00.5323877+00:00",
+  "machineBuild": 26300,
+  "installerSha256": "e6eed4c5f86c4e1c843af452f48fe070b1c7c9538e72a9e0f8470c986b9279a2",
+  "manifestSha256": "4ceba666fd6c8876b86992d52745ba4e06b13589e463ac24b70c750f094622b0",
+  "result": "Passed",
+  "cleanWindows": false,
+  "installerExit": 0,
+  "executedInstallerSha256": "e6eed4c5f86c4e1c843af452f48fe070b1c7c9538e72a9e0f8470c986b9279a2",
+  "priorManifestSha256": "e21f3c44a39344e93e7a833db2372cbe3a88bb6ec2c282ff8119fa9a9ae39628",
+  "datasetPreserved": true,
+  "service": {
+    "status": "Running",
+    "startMode": "Auto",
+    "localService": true
+  },
+  "tasks": [
+    {
+      "task": "ClinicFlow-Daily",
+      "localService": true,
+      "logonType": "ServiceAccount",
+      "triggers": [
+        "MSFT_TaskDailyTrigger",
+        "MSFT_TaskBootTrigger"
+      ],
+      "times": [
+        "2026-12-18T00:00:00+07:00",
+        null
+      ],
+      "state": "Ready",
+      "lastRun": "2026-12-18T14:47:06.0000000Z",
+      "lastResult": 0
+    },
+    {
+      "task": "ClinicFlow-Watch",
+      "localService": true,
+      "logonType": "ServiceAccount",
+      "triggers": [
+        "MSFT_TaskBootTrigger"
+      ],
+      "times": [
+        null
+      ],
+      "state": "Running",
+      "lastRun": "2026-12-18T14:47:06.0000000Z",
+      "lastResult": 267009
+    },
+    {
+      "task": "ClinicFlow-Replicate",
+      "localService": true,
+      "logonType": "ServiceAccount",
+      "triggers": [
+        "MSFT_TaskTimeTrigger"
+      ],
+      "times": [
+        "2026-12-18T21:37:23+07:00"
+      ],
+      "state": "Ready",
+      "lastRun": "2026-12-18T14:46:24.0000000Z",
+      "lastResult": 0
+    }
+  ],
+  "listenerAddresses": [
+    "127.0.0.1"
+  ],
+  "startupRegistered": true,
+  "usedByAnotherPg": [],
+  "boot": "2026-12-12T12:06:11.9647150Z",
+  "defaultRoutes": 1,
+  "monitor": {
+    "asOf": 1797605227237,
+    "postgres": "UP",
+    "disk": {
+      "missing": false,
+      "requiredBytes": 35636812,
+      "freeBytes": 149240057856
+    }
+  },
+  "archives": {
+    "count": 2,
+    "failed": false,
+    "last": 1797605228109
+  },
+  "backupStart": {
+    "status": "BOUND",
+    "at": 1797605227212
+  },
+  "fixturePgDataPresent": true,
+  "finished": "2026-12-18T14:47:14.1252442+00:00"
+}

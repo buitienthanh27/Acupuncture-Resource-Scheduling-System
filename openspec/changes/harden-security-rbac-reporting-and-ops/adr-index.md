@@ -21,7 +21,7 @@
 | [ADR-0010](adr/0010-review-state-before-resuming-after-restore.md) | Accepted | Câu20A/27A: đối chiếu thực tế/history trước nhận/phân bổ mới, RTO tới safe readiness |
 | [ADR-0011](adr/0011-owner-only-backup-key-custody.md) | Accepted | Chỉ Owner giữ khóa giải mã tách khỏi máy theo câu 32B. Kiểm chứng qua diễn tập theo câu 33B |
 | [ADR-0012](adr/0012-windows-standalone.md) | Accepted | Một máy Windows 11 x64, PostgreSQL 18 chạy dưới dạng Windows Service, dùng được khi mất Internet. Thay ADR-0002. Câu 43–46 và 49–51 bổ sung cách bàn giao. |
-| [ADR-0013](adr/0013-local-backups-s3-and-alerts.md) | Accepted | Windows Task Scheduler gọi sao lưu 00:00 trên ổ máy, tối thiểu hai phiên bản và một đích S3 thuộc phòng khám. Kỹ thuật phục hồi, Owner mở khóa. Cảnh báo tại máy, email tùy chọn. |
+| [ADR-0013](adr/0013-local-backups-s3-and-alerts.md) | Accepted | Windows Task Scheduler gọi sao lưu 00:00 trên ổ máy, tối thiểu hai phiên bản và một đích Cloudinary thuộc phòng khám. Kỹ thuật phục hồi, Owner mở khóa. Cảnh báo tại máy, email tùy chọn. |
 | [ADR-0014](adr/0014-daily-export-reconciliation.md) | Accepted | 107A. Nhắc lại theo từng ngày sau đính chính đến khi lưu đủ bản mới nhất. |
 
 Accepted ghi lựa chọn kiến trúc đúng phạm vi, không tự Approved toàn bộ G3/G4 hoặc chứng minh runtime.

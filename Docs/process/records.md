@@ -1173,3 +1173,101 @@ Từ sáu vai trò xuống OWNER, ADMIN và TEAM_LEAD. Hai vai trò quản lý t
 Dùng lại các mẫu Stitch quầy [OC-02](../design/stitch/06-oc02-review.md), [OC-03](../design/stitch/08-oc03-review.md) và [OC-04](../design/stitch/10-oc04-review.md) cùng ảnh phản hồi trực tiếp. CAT-04/07/09 cho thao tác tại dòng và lưu, áp dụng phiên bản sau đối chiếu. INT-01 tìm hồ sơ cũ ngay trong ngăn, đối chiếu trước khi chọn, giữ dữ liệu khi tạo mới. Áp dụng [UI-09 và UI-10](../architecture/07-desktop-ui-review.md) cho các ngăn. Phạm vi bản chạy gồm OC-01 đến OC-04 và IAM 020. OC-05 và phần còn lại của OC-06 chỉ đồng bộ kế hoạch. Không tự commit, archive hay triển khai lên dữ liệu thật.
 
 **Đã kiểm cục bộ ngày 18/12/2026.** Hoàn tất R3.1 cho OC-02, OC-03, OC-04 và IAM 020 của OC-06. Thay trạng thái chờ sửa UX-CONFIRM và UX-DISMISS phía trên ở các ngăn đã triển khai. Đối chiếu đủ 55 quyền, kiểm nâng cấp cô lập, 231 bài unit/HTTP/React và 81 bài tích hợp đạt, cùng ba luồng Chrome, OC-01 và demo Electron. [Kết quả, phạm vi và giới hạn](evidence/desk-three-roles-2026-12-18.md) · [Hướng dẫn 30 nhóm và 77 ảnh](evidence/ClinicFlow-Review-OC01-OC04.html). Chưa UAT, chưa chuyển dữ liệu thật, chưa commit.
+
+## OC04-ACCEPT-OC05-START-20261218
+
+**Ngày 18/12/2026 · Đã chốt OC-04 và mở triển khai OC-05 tại máy.** Chủ dự án xác nhận sau [đợt sửa ba vai trò và thao tác tại quầy](#desk-roles-20261218), yêu cầu một commit cục bộ trên main rồi tiếp tục theo kế hoạch. Đã ghi OC-04 cùng các thay đổi đã duyệt ở `0c3befbb95ae66d6d814c375e69d01100e892f41`. Cây làm việc sạch trước khi bắt đầu OC-05. [Kiểm thử OC-04](evidence/oc04-final-2026-12-18.md) · [Kiểm thử ba vai trò](evidence/desk-three-roles-2026-12-18.md).
+
+OC-05 chuyển từ chuẩn bị sang triển khai theo [thứ tự bàn giao](../architecture/14-oc05-readiness.md) và [EXE-01 đến EXE-12](../../openspec/changes/build-station-dashboard-and-execution-workflow/specs/station-dashboard-and-execution/spec.md). Giữ ranh giới ba vai trò và phân biệt người thao tác, người thực hiện, người xác nhận chuyên môn. Tận dụng migration 040 và luồng cập nhật tại quầy. Bắt đầu với một phiên thật trên dữ liệu giả trong PostgreSQL cô lập. [Kết quả và giới hạn](evidence/oc05-execution-2026-12-18.md) · [Đầu việc](../../openspec/changes/build-station-dashboard-and-execution-workflow/tasks.md).
+
+Chờ nhận và review [Stitch 50–57](../design/stitch/11-oc05-prompts.txt) trước khi làm giao diện tương ứng. Phạm vi này không bao gồm commit OC-05, đẩy mã, lưu trữ gói, triển khai OC-06, cài máy khách hoặc nghiệm thu thay phòng khám.
+
+## OC05-UI-20261218
+
+18/12/2026 · Chủ dự án đã hoàn thành Stitch 50–57 và yêu cầu review, tối ưu, tiếp tục OC-05 tại máy. Từ chờ mẫu sang đã nhận và rà [43 khung](../design/stitch/12-oc05-review.md). [Kết quả và giới hạn](evidence/oc05-ui-2026-12-18.md). Triển khai trên bảng trung tâm với ba vai trò, giữ xác nhận chung, phân biệt người thao tác và người thực hiện, kiểm phiên khi mở lại. Phạm vi [EXE-01…12 và các ca kiểm](../../openspec/changes/build-station-dashboard-and-execution-workflow/tasks.md). Không mở OC-06, không phê duyệt UAT hay commit.
+
+## OC05-FINAL-20261218
+
+18/12/2026 · Chủ dự án yêu cầu hoàn thành 20 mục còn lại của OC-05, rà soát và chạy lại OC-01 đến OC-05 rồi mở demo tại máy. Từ [33/53 ở mốc giao diện](#oc05-ui-20261218) sang [53/53 đầu việc có bằng chứng cục bộ](../../openspec/changes/build-station-dashboard-and-execution-workflow/tasks.md). Đã kiểm lại ba vai trò tại quầy. Không thay đổi quyền, các ngưỡng do người dùng cấu hình hay quy tắc tính buổi.
+
+[Đối chiếu đầu việc, mã nguồn, lệnh kiểm và giới hạn](evidence/oc05-final-2026-12-18.md) · [EXE-01 đến EXE-12](../../openspec/changes/build-station-dashboard-and-execution-workflow/specs/station-dashboard-and-execution/spec.md) · [Ảnh 50–57](evidence/oc05-ui/index.html). Tách kết quả bản QA đóng gói trên máy phát triển khỏi cài đặt tại phòng khám. Trạng thái chờ chủ dự án dùng thử. Chưa phê duyệt UAT, chưa commit OC-05, chưa mở phần tiếp theo của OC-06 hay triển khai máy khách.
+
+## OC06-REPORTING-20261218
+
+18/12/2026 · Sau [mốc OC-05 tại máy](#oc05-final-20261218), chủ dự án yêu cầu tiếp tục triển khai. Theo thứ tự phụ thuộc, tiếp tục phần cục bộ của [OC-06](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md). Từ IAM 020 và R3.1 đã có 21/88 sang 34/88 với kiểm thử thu hồi phiên, khôi phục mã tài khoản, tính KPI, xuất Excel theo người thực hiện, theo dõi ngày bị đính chính và danh sách liệu trình vượt. Giữ nguyên ba vai trò. Sửa việc nhắc dư ngày bằng cách xét giờ kết thúc của toàn bộ thủ thuật trước và sau đính chính.
+
+[SEC-01, SEC-04, SEC-06, SEC-07 và RPT-01…04](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md) · [ADR-0014](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0014-daily-export-reconciliation.md) · [Đối chiếu tác vụ, kiểm thử và việc còn mở](evidence/oc06-reporting-2026-12-18.md). Sửa bộ đếm bỏ sót R3.1 và cập nhật tiến độ hiện tại của OC-02, OC-03, OC-04 và OC-06 theo các ô đã đánh dấu. Đã thử luồng lưu tệp qua Electron Main bằng dữ liệu giả. KPI đang ở phần tính toán. [Stitch 58–61](../design/stitch/13-oc06-account-prompts.txt) và [62–64](../design/stitch/14-oc06-daily-prompts.txt) chờ thiết kế. Không thay đổi dữ liệu thật, vận hành sao lưu, cấp quyền triển khai tại phòng khám, tự nghiệm thu hoặc commit.
+
+## OC06-DESK-UI-20261218
+
+18/12/2026 · Chủ dự án đã báo hoàn tất Stitch 58–64 và yêu cầu tiếp tục. Sau [mốc báo cáo](#oc06-reporting-20261218), đã nhận và [rà soát 37 khung trong bản xuất (6)](../design/stitch/15-oc06-review.md), giữ 175 khung cũ. Chuyển từ chờ thiết kế sang triển khai tại máy với ba vai trò đã chốt. Nối giao diện tài khoản, mật khẩu tạm, mã riêng của Owner, báo cáo ngày, nhắc xuất lại và liệu trình vượt. Dùng chung hộp xác nhận và ngăn chi tiết. Giữ tên tệp theo ngày, chọn nơi lưu qua Electron Main, dùng lại bộ đọc lịch sử và cập nhật nhắc bằng xác nhận của máy chủ. Giữ Mô phỏng ở đường dẫn hiện có.
+
+[SEC-01…06 và RPT-02…04](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md) · [Đầu việc 3.7, 3.10 và phần giao diện ngày của 5.6](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md) · [Bằng chứng, cách dùng và giới hạn](evidence/oc06-ui-2026-12-18.md). Tiến độ kiểm tại máy từ 34 lên 36/88. Vẫn mở 3.13 và 5.6, gồm xác minh bàn giao từ bộ cài và KPI vận hành. Không mở thêm giao diện chưa có mẫu, không sửa dữ liệu thật, không tự duyệt UAT, commit, đẩy mã hay triển khai tại phòng khám.
+
+## OC06-KPIS-20261218
+
+18/12/2026 · Chủ dự án yêu cầu tiếp tục OC-06 theo kế hoạch và gửi một lượt tất cả prompt còn lại trong chat. Sau [mốc 58–64](#oc06-desk-ui-20261218), tách các phần có thể triển khai ở máy chủ khỏi giao diện cần Stitch. Có [47 mã 65–75](../design/stitch/16-oc06-remaining-prompts.txt), hai kích thước và một bản in A4 cho phiếu 67B. Giữ 01–64. Chưa nhận thiết kế mới, chưa thêm các màn hình này vào demo.
+
+[Đầu việc 4.3, 4.4, 5.1, 5.5 và 5.8](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md) · Từ 36 lên 41/88 đầu việc kiểm tại máy. Đã nối báo cáo KPI, xuất tổng hợp Excel riêng và đọc nhật ký có phân quyền theo [RPT-01, RPT-02 và SEC-03](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md). Dùng lịch sử có mốc hiệu lực. Khi thiếu căn cứ, trả rõ dữ liệu còn thiếu. Tách báo cáo cũ khỏi thay đổi phiên bản danh mục. [Bằng chứng và giới hạn](evidence/oc06-kpis-2026-12-18.md). Không tự nghiệm thu, commit, triển khai thật hay thao tác dữ liệu của phòng khám.
+
+## OC06-DESK-65-68-20261218
+
+18/12/2026 · Sau [mốc KPI](#oc06-kpis-20261218), chủ dự án gửi bản xuất Stitch (7), yêu cầu rà soát toàn bộ và tiếp tục OC-06. Đã [kiểm 95 khung 65–75](../design/stitch/17-oc06-review.md) và triển khai 65–68 tại máy. Giữ đúng người thực hiện, mã bệnh và thủ thuật lịch sử. Chặn trùng khoảng giờ của cùng bệnh nhân giữa phiếu và Excel, không tự thay người đã nghỉ. Tách tệp tổng hợp khỏi xác nhận tệp ngày, nhật ký chỉ đọc cho OWNER/ADMIN.
+
+[SEC-02/03, RPT-01/02 và OPS-01](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md) · [Đầu việc 5.6, 5.7, 6.1–6.3, 6.33, 6.37, 6.38](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md) · [Kiểm thử và giới hạn](evidence/oc06-desk-65-68-2026-12-18.md). Từ 41 lên 49/88. Chưa nghiệm thu, cài lên máy khách, commit hay triển khai.
+
+Theo yêu cầu xem các mẫu điều hướng dọc, đã tách ba phương án so sánh tại hai cỡ ngoài ứng dụng. Trạng thái đề xuất, chưa chốt thay thế thanh ngang. Phân quyền và quy trình Stitch giữ nguyên.
+
+## NAV-A · Chốt hướng thiết kế sidebar dọc
+
+Chủ dự án chọn mẫu A sau khi xem ba phương án và yêu cầu gửi prompt trực tiếp để thiết kế lại các khung 01–75 trên Stitch. Quyết định này thay trạng thái đề xuất ở [mốc 65–68](#oc06-desk-65-68-20261218). Thay hàng phân hệ ngang trong vùng làm việc đã đăng nhập bằng sidebar xanh ngọc trái 212 px ở 1440×900, 96 px có nhãn ở 1024×768. Bản gọn mở phủ 212 px. Giữ tab nội dung, Tình trạng hệ thống trong menu người trực và các trạng thái độc lập như đăng nhập, in A4, khay và công cụ Windows. Đưa Tài khoản và Nhật ký lên sidebar theo [quyền hiện hành](../architecture/03-backend-lld.md#5-ma-tran-quyen-hanh-dong).
+
+Đối chiếu [danh sách khung](../design/stitch/README.md), [luồng 65–75](../design/stitch/17-oc06-review.md) và [thanh điều hướng hiện tại](../../src/frontend/src/features/resources/Navigation.tsx). Khi nhận bản Stitch, kiểm đổi phân hệ, vai trò, mở phủ, Escape, bản nháp và focus theo [UI-09/10](../architecture/07-desktop-ui-review.md). Đã chốt phương án thiết kế. Chưa thay đổi mã ứng dụng. Kiểm thử sidebar trong ứng dụng vẫn là Not Run.
+
+## OC06-SIDEBAR-V2-20261218
+
+18/12/2026 · Chủ dự án gửi ZIP Stitch (8), yêu cầu rà soát, tối ưu và triển khai Sidebar A cho ứng dụng, tiếp tục nhóm 65–75. Quyết định này thay trạng thái chờ thiết kế tại NAV-A. Áp dụng thanh điều hướng dọc 212/96 px sau đăng nhập. Giữ màn hình độc lập, menu người trực và tab cấp hai. Khi đang đối chiếu chỉ mở các nhóm phục hồi. Giữ quyền ba vai trò. Chủ đối chiếu quyền trước khi các tài khoản khác hỗ trợ.
+
+Đã kiểm [thiết kế](../design/stitch/18-sidebar-v2-review.md), [giao diện tại máy](evidence/oc06-v2/index.html), giám sát, phiên hạn chế, bản sao logic, bản nền vật lý và WAL trong môi trường thử tách biệt. [SEC-03, OPS-01–10 và kịch bản OPS-05](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md) · [Đầu việc](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md) từ 49 lên 56/88 · [Bằng chứng và giới hạn](evidence/oc06-v2-2026-12-18.md).
+
+73–75 mới có công cụ kiểm tra điều kiện. Các phần Windows Service, Task Scheduler, WAL ngoài máy, S3 và diễn tập tới khi vận hành an toàn còn mở. Chưa nghiệm thu OC-06, chưa triển khai máy khách, commit, push hoặc archive.
+
+## OC06-WINDOWS-20261218
+
+Ngày 18/12/2026, chủ dự án giao tiếp 32 đầu việc OC-06, kiểm lại OC-01–06, mở demo và yêu cầu đối chiếu trực tiếp mã Smart Weighbridge. Phạm vi local, dữ liệu giả, không có quyền cài lên máy khách hoặc gửi dữ liệu ra ngoài. Mốc trước là 56/88 trên nền main 0c3befb. Trạng thái đang triển khai.
+
+Sau khi kiểm tra lại mẫu tại 4b2c2e4, áp dụng nhận dạng thư mục, thử ghi và kiểm tệp trước khi dùng, giữ khóa phục hồi riêng của Owner. Tách kiểm thử chương trình cục bộ với nghiệm thu cài thật như guard-standalone-update. Giữ PostgreSQL 18, WAL và toàn bộ thế hệ sao lưu. Lần đầu kiểm bản sao trên Windows không đọc được manifest. Giữ mục phục hồi mở đến khi kiểm được dữ liệu và độ sẵn sàng sau đối chiếu.
+
+[SEC-06, RPT-01/02 và OPS-02/04/05/07–10](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md) · [Đầu việc](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md) · [Đối chiếu và kết quả](evidence/oc06-windows-2026-12-18.md).
+
+Rà soát mã và kiểm hồi quy OC-01–06 đã qua. Checklist hiện ghi 75/88 việc đạt bằng chứng, hoàn thành thêm 19/32 việc của đợt này. Đã chạy diễn tập PITR trong cụm PostgreSQL 18 Windows tách biệt và mở bản demo dữ liệu giả. Mười ba mục có điều kiện nghiệm thu còn mở trong [hồ sơ kiểm chứng](evidence/oc06-windows-2026-12-18.md). Chưa áp dụng lên máy phòng khám.
+
+## OC06-INSTALLER-20261218
+
+Ngày 18/12/2026, chủ dự án giao tiếp 13 mục OC-06, yêu cầu dùng mã Smart Weighbridge cho cài, nâng cấp và gỡ cài rồi cập nhật bằng chứng. Áp dụng trên main 0c3befb với baseline 75/88 đã ghi ở đợt trước. Thử với chương trình và PostgreSQL giả lập riêng. Môi trường thực thi không có token quản trị Windows. Không có thông tin kho S3 của phòng khám.
+
+Dùng lại mô hình khóa từ `standalone-installer.nsh`, kiểm lại biên nhận từ `standalone-storage.mjs` và phục hồi đổi thư mục từ `maintenance/index.mjs` tại revision 4b2c2e4. Bản cài trạng thái hiện tại có 26 bảng tới migration 040. Bộ bảo trì chỉ đổi giữa các gói dùng cùng chuỗi SQL đã kiểm. Bản có thay đổi SQL bị chặn trước khi ghi vì chưa có migration kế tiếp đã duyệt. Gỡ ứng dụng đưa thư mục chương trình ra khỏi đường dẫn chạy, giữ thư mục dữ liệu, cấu hình, WAL và sao lưu tại vị trí cũ. Cài lại cùng gói gắn lại hồ sơ cũ.
+
+[OPS-02/05/07–10](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md) · [Bằng chứng đợt cài và bảo trì](evidence/oc06-installer-2026-12-18.md).
+
+## OC06-CLOUDINARY-20261218
+
+Chủ dự án xác nhận dùng Cloudinary và không dùng AWS. Quyết định thay đích S3 ở ADR-0013 trước đây. Phía Windows giữ định danh cụm, hai phiên bản tối thiểu tại máy, mã hóa trước khi gửi, lịch 00:00, bảo vệ WAL và quy tắc Owner giữ khóa. Tách bản mã thành asset raw/authenticated nhỏ để phù hợp giới hạn mỗi tệp. Yêu cầu API key chỉ thêm và đọc trong thư mục dành riêng. Giữ bằng chứng S3 cũ là lịch sử, không dùng để chấm nghiệm thu Cloudinary.
+
+[ADR-0013 cập nhật](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0013-local-backups-s3-and-alerts.md) · [OPS-02/04/09](../../openspec/changes/harden-security-rbac-reporting-and-ops/specs/security-rbac-reporting-and-ops/spec.md) · [Kết quả kiểm thử](evidence/oc06-installer-2026-12-18.md).
+
+Kết quả đợt thử cài là 79/88. Chốt bằng chứng 6.19 và 6.24–6.26 ở mức đã chạy tại máy. Bản NSIS Check chạy thành công ở chế độ ngoại tuyến. Còn 9 mục liên quan quyền dịch vụ và lịch trên Windows sạch, đo PC đích, quyền Cloudinary thật và chuyển máy. [Ma trận chứng cứ](evidence/oc06-installer-2026-12-18.md).
+
+## OC06-PC-ACCEPTANCE-20261218
+
+Chủ dự án giao tiếp 9 mục của OC-06 theo mốc 79/88. Chủ dự án xác nhận dùng PC hiện có cho thử cài và gỡ bản ClinicFlow thử, không yêu cầu VM. PC được kiểm Windows 11 x64 build 26300, tài khoản có thể xin quyền quản trị qua UAC, không có dịch vụ ClinicFlow trước khi thử. Phiên này dùng thư mục và dữ liệu giả riêng. Kiểm PC hiện có không thay bằng chứng Windows sạch hoặc quyền Cloudinary thật. Chủ dự án sẽ chuẩn bị thư mục và khóa thử có quyền giới hạn.
+
+Nâng cấp, gỡ và gắn lại đã chạy với bộ dữ liệu giả trên PC. Sau khi gắn lại, Owner thử đăng nhập được và các bản sao lưu giữ đúng SHA-256. Bài HTTPS tại quầy phát hiện đổi mật khẩu đồng thời với ghi nhận hoạt động phiên có thể trả HTTP 500. SEC-05 đã tái hiện trước khi sửa thứ tự khóa và xác nhận phiên cũ bị thu hồi sau sửa. Bài sao lưu chạy bù cũng tái hiện hai mốc PostgreSQL lệch một giây ở biên đồng hồ trên đúng cụm. Phép kiểm nguồn chuyển sang đối chiếu PID của listener với PID đã ghi tại thư mục dữ liệu. Chốt 6.23, 6.35 và 6.39, tổng 82/88. Giữ các mục phụ thuộc Windows sạch, cold boot, Cloudinary thật, chuyển máy và tải đại diện ở trạng thái mở.
+
+[Tiêu chí và bằng chứng từng đợt](evidence/oc06-acceptance-2026-12-18.md) · [Checklist OpenSpec](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md).
+
+## OC05-OC06-LOCAL-CHECKPOINT-20261218
+
+Ngày 18/12/2026, chủ dự án cho phép tạo một commit Git cục bộ trên main cho phần đã triển khai OC-05 và OC-06, cùng cập nhật OpenSpec về Cloudinary và bằng chứng kiểm thử. Checkpoint tập hợp mã, tài liệu và bằng chứng đã kiểm trên nền `0c3befb`. OC-05 có 53/53 mục đã kiểm tại máy. OC-06 có 82/88 mục, giữ nguyên sáu mục 6.27, 6.28, 6.30, 6.31, 6.32 và 7.1. Cloudinary thật và nghiệm thu tại phòng khám vẫn chờ xác minh. Phạm vi được giao là Git cục bộ, chưa push hoặc archive. Trước khi lưu, chạy lại OpenSpec validate strict, schema intent-driven, doctor, kiểm quy trình và npm run check. Toàn bộ đạt, gồm 306 bài unit, HTTP và frontend cùng 115 bài tích hợp PostgreSQL trên dữ liệu thử.
+
+[OC-05 và bằng chứng hồi quy](evidence/oc05-final-2026-12-18.md) · [OC-06 và bằng chứng kiểm Windows](evidence/oc06-acceptance-2026-12-18.md) · [Quyết định Cloudinary](#oc06-cloudinary-20261218) · [Checklist OC-06](../../openspec/changes/harden-security-rbac-reporting-and-ops/tasks.md).
