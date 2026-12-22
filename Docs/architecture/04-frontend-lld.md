@@ -1,5 +1,7 @@
 # 04. Frontend LLD — React 19/Vite 8 trên một màn hình trung tâm Windows
 
+> **OC-07 · đề xuất 22/12/2026**. [Hợp đồng vị trí](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) dùng chung shell theo quyền, sáu danh sách công việc theo vị trí, một biểu mẫu khám theo lượt, nháp có đối chiếu. Gắn đích thao tác với ID và phiên bản, giữ nháp trong phiên hợp lệ, che khi mất Internet, xóa khi đổi người. Dashboard vận hành và báo cáo tiền kiểm riêng. Bản Stitch bổ sung đang chờ. Với website, kiểm trình duyệt được duyệt, mở lại tab, tập trung vào việc đang giao trên điện thoại và tránh lộ dữ liệu giữa phiên.
+
 [Quyết định 18/12/2026 · ba vai trò](../process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn. Chỉ Owner/Admin chỉnh tham số và ưu tiên thuật toán. Cả ba chọn chế độ, điều phối hàng chờ, đổi trạng thái đi làm, xác nhận vượt và dùng báo cáo theo phạm vi đã triển khai.
 
 | Thuộc tính | Chi tiết |

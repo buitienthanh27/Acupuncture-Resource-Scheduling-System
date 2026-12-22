@@ -1,5 +1,7 @@
 # Giờ nhận bệnh nhân và dự báo khả năng phục vụ cuối ca
 
+> **OC-07 · đề xuất 22/12/2026**. [POS-07, 09, 13, 19, 23 và 24](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) giữ giờ mở, cutoff và đệm. Tách tổng năm nhóm đang chờ trên báo cáo khỏi tập có thể phân ngay và số nhận thêm có điều kiện. Chưa xác nhận đo hoặc thiếu phê duyệt thì chưa được giữ giường. Không coi chưa biết là 0. Dự báo thật vẫn dùng các tham số lịch hiện hành khi tắt mô phỏng. POS-28–29 tách tải hướng dẫn, dồn kế hoạch trong buổi và kiểm chồng pha chỉ khi được duyệt. Đối chiếu ngày nghỉ, lễ và mở bù trước khi xếp lịch mới, giữ nguyên việc thật.
+
 | Thuộc tính | Giá trị |
 | --- | --- |
 | ID / phiên bản | SHIFT-CAPACITY-001 / v1.1, 16/12/2026, Asia/Bangkok |

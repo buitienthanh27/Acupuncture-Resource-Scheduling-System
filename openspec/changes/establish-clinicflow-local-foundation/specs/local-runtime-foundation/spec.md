@@ -22,6 +22,8 @@ Workspace SHALL pin Node.js 24 LTS, Express, Zod, strict TypeScript và các pac
 
 Backend SHALL có một host Express/Node.js, endpoint `GET /health/live` trả HTTP 200 và JSON `{"status":"healthy"}` khi tiến trình phục vụ được request. OpenAPI Development SHALL mô tả endpoint này tại `/openapi/v1.json`; health là liveness tiến trình, không chứng nhận database, đăng nhập, lịch hoặc MVP hoàn thành. Response MUST không chứa cấu hình nhạy cảm hoặc dữ liệu nghiệp vụ.
 
+> Bản một máy. Vòng đời host độc lập với trạm trong dự thảo OC-07 LAN-01.
+
 #### Scenario: FND-02-S1 Host phục vụ liveness
 - **GIVEN** host local đã khởi động
 - **WHEN** client gọi GET /health/live

@@ -50,3 +50,14 @@ Các định nghĩa theo baseline hiện hành và DEC-PRODUCT-022..050, DEC-TEC
 | Đính chính sau chốt | Bản điều chỉnh giờ hoặc người có lý do, chứng cứ và liên kết bản gốc. | Dùng bản hiệu lực cho lịch sử, KPI và xuất lại. | Sửa audit, thay kết quả hay cấp quyền chuyên môn. |
 | Kết thúc liệu trình | Chuyên môn xác nhận một đợt đã kết thúc sau khi chốt hết việc. | Đóng ở 9/10 hoặc 11/10 và giữ số thực. | Tự đóng ở 10/10 hoặc xóa lịch sử. |
 | Ngày cần xuất lại | Ngày của báo cáo bị ảnh hưởng bởi đính chính, còn chờ lưu bản đầy đủ hiện hành. | Sửa qua ngày giữ hai nhắc độc lập. | Tự hết khi xem trước, hủy lưu hoặc xuất một nhân viên. |
+
+## OC-07 · thuật ngữ bổ sung đang review
+
+| Term | Definition | Use When | Avoid |
+|---|---|---|---|
+| Suất điều trị trong ngày | Một buổi đã bắt đầu thực tế tiêu một đơn vị của giới hạn chung theo bệnh nhân và ngày Việt Nam. | Q39, Q45–46, kể cả bảo lưu. | Đếm theo lượt đến, bước hoặc số mã. |
+| Loại bệnh và mẫu | Nhóm do cơ sở quản lý, có một mẫu chi tiết hiện hành để bác sĩ xem và chỉnh trước ký. | POS-25, có mã chính và mã kèm riêng. | Dùng tên vùng thay cho chẩn đoán. |
+| Mốc rà loại bệnh | Ngày theo dõi của người trong đợt và loại chính, cảnh báo ngày 21. | POS-11, W3. | Khóa hoặc đổi mã theo lịch. |
+| Kỳ xuất hồ sơ | Kỳ cấu hình theo ngày lịch hoặc ngày điều trị thực, khởi tạo 7 ngày để lập hồ sơ đối chiếu, lưu phiên bản và xác nhận xuất. | POS-26, W2. | Tự ra viện, tự ghi đã nhận bên ngoài. |
+| Hoàn thiện hồ sơ và ghi nhận ra viện | Xác nhận hành chính cuối đợt sau khi đã kết thúc điều trị và xử lý đủ sai lệch. | Hướng Q17, Q19 và POS-15. | Dùng để tự đóng liệu trình hoặc trả giường. |
+| Giá trị dịch vụ đã xác định | Tổng phần công khám và lần thực hiện hoàn tất có căn cứ giá theo phiên bản. | POS-20–22, gồm cả phần chưa phân bổ. | Gọi là tiền đã thu, lương hoặc xem thiếu giá như 0. |

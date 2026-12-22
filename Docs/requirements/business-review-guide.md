@@ -1,5 +1,7 @@
 # Hướng dẫn review nghiệp vụ ClinicFlow
 
+> **OC-07 · đề xuất 22/12/2026**. Đọc [review OC-07](oc07-web-review.md) trước khi đánh giá quy trình nhiều máy. Đọc năm nhóm và W1–W9 rồi tra [câu gốc và ca thử](oc07-decisions.md). Những hướng dẫn bên dưới mô tả bản một máy.
+
 | Thuộc tính | Nội dung |
 | --- | --- |
 | Mã / phiên bản | BUSINESS-REVIEW-001 / v1.5, ngày 17/12/2026, Asia/Bangkok |

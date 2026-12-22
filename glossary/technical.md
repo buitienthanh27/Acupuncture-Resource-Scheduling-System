@@ -31,3 +31,10 @@
 | Trạng thái khởi động (Startup status) | STARTING, SETUP_REQUIRED, READY, RECOVERY_REQUIRED hoặc BLOCKED cho phiên khởi chạy hợp lệ. | Quyết định quy trình khởi động, đăng nhập hoặc đối chiếu. | Đồng nhất health 200 với quyền nhận bệnh nhân hoặc quyền thiết lập Owner. |
 | Point-in-Time Recovery (PITR) | Khôi phục PostgreSQL từ physical base backup và chuỗi WAL đầy đủ tới mốc xác định. | RPO/RTO được đo qua isolated recovery drill. | Replay WAL trên logical pg_dump hoặc công bố RPO15m từ hai dumps mỗi ngày. |
 | Phiên đăng nhập (UserSession) | Khoảng truy cập đã xác thực của một lần đăng nhập trên thiết bị, có hạn tuyệt đối, hạn không hoạt động và khả năng thu hồi riêng. | Mỗi tài khoản có nhiều phiên; chốt absolute10h/idle30m theo ARCH-REVIEW-Q07-Q11-20261202. | Đồng nhất hết phiên với kết thúc buổi điều trị hoặc xóa dữ liệu bệnh nhân. |
+
+## OC-07 · phạm vi đề xuất
+
+| Term | Definition | Use When | Avoid |
+|---|---|---|---|
+| Trạm web | Thiết bị dùng trình duyệt được duyệt, đã đăng ký kết nối dịch vụ từ xa theo LAN-02. | Xác minh máy độc lập với tài khoản. | Nhầm với giường hoặc bàn khám. |
+| Vị trí làm việc | Ngữ cảnh thao tác được cấp cho tài khoản để thực hiện công việc trong phạm vi cụ thể. | POS-01, một người có thể kiêm nhiệm. | Suy ra quyền từ nơi đặt máy. |

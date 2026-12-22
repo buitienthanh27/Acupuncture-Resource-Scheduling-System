@@ -1,0 +1,43 @@
+# OC-07 · Một tên miền và một VPS cho phòng khám
+
+**22/12/2026 · Phương án mua và vận hành để review.** Chủ dự án dự kiến dùng một tên miền, một VPS và cron lúc 00:00 mỗi ngày, giữ hai phiên bản gần nhất. [Quyết định W1–W9](../requirements/oc07-web-review.md) xác định website có truy cập từ xa. Chưa chọn nhà cung cấp, mua dịch vụ, đổi DNS, cài cron hoặc sao chép hồ sơ thật.
+
+## Chọn cấu hình
+
+Đề xuất khởi điểm **4 vCPU, RAM 16 GB, 200 GB NVMe có thể mở rộng**. Nếu phải mua đĩa cố định và muốn dự trù kịch bản cao bên dưới, xét 320 GB. Ưu tiên gói cho tăng đĩa và RAM tại chỗ, xuất dữ liệu để chuyển máy, có quyền quản trị, theo dõi tài nguyên và kênh phục hồi khi không truy cập được máy. Chưa có số đo sản xuất để bảo đảm cấu hình cố định trong 10 năm. Không cần thêm tên miền riêng cho API.
+
+| Thành phần | Cách vận hành đề nghị |
+|---|---|
+| Một tên miền | Dùng một địa chỉ HTTPS cho React, API và SSE. Quản lý gia hạn tên miền và chứng thư. Không đưa thông tin người bệnh vào URL. |
+| Một VPS Linux | Điểm kết thúc HTTPS kiểm máy theo ADR-0004, chuyển tới Express trên giao diện riêng. Một tiến trình sở hữu điều phối và nhắc việc. Trình duyệt đóng không dừng dịch vụ. Linux là đề xuất để chạy cron. |
+| PostgreSQL 18 | Cùng VPS, chỉ kết nối riêng. Quyền ứng dụng, sao lưu, quản trị và khôi phục tách biệt. Không công khai cổng DB hoặc công cụ khôi phục. |
+| Thiết bị mất Internet | Chặn ghi, giữ nháp trong phiên hợp lệ, đối chiếu lệnh cũ trước gửi lại. Dùng phiếu dự phòng và nhập bù có kiểm tra khi nối lại. |
+| Mất cả VPS | Một miền lỗi cho dịch vụ, dữ liệu và bản sao cùng đĩa. Muốn phục hồi khi mất máy cần bản mã hóa độc lập và khóa do Chủ giữ ngoài máy. Cloudinary thật vẫn hoãn. |
+
+### Kịch bản dung lượng 5 và 10 năm
+
+Giả định để thử, 120 lượt/ngày × 300 ngày/năm = 36.000 lượt/năm. Dùng một trong hai tốc độ tăng **50 hoặc 100 kB mỗi lượt**, bao gồm dữ liệu có cấu trúc, chỉ mục, nhật ký. Tính GB thập phân. Đây là biến đầu vào để thay bằng số đo, không phải kết quả benchmark. Chưa có ảnh, video, bộ hồ sơ cũ và kho WAL dài hạn.
+
+| Tăng mỗi lượt | Sau 5 năm, 180.000 lượt | Sau 10 năm, 360.000 lượt | Đĩa 5 năm | Đĩa 10 năm |
+|---|---:|---:|---:|---:|
+| 50 kB | 9 GB | 18 GB | 102 GB | 150 GB |
+| 100 kB | 18 GB | 36 GB | 150 GB | 246 GB |
+
+Cách ước lượng bảo thủ cho lúc tạo bản mới là làm tròn lên `(4 × D + 40 GB) / 0,75`. D là dữ liệu đang chạy. Hệ số 4 gồm một bản đang chạy, hai bản tốt và một bản đang tạo, chưa giả định nén. Dự phòng 40 GB cho hệ điều hành, dịch vụ, WAL ngắn hạn, log và vùng tạm, giữ 25% trống. Nếu công cụ tạo thêm một bản trung gian đầy đủ trước mã hóa, phải cộng thêm chính dung lượng đó trước khi chia. Phục hồi thử trên máy tách biệt. Ảnh tùy chọn, dữ liệu có sẵn và tốc độ tạo WAL có thể làm kết quả khác đáng kể.
+
+Đo kích thước cơ sở dữ liệu, thư mục tệp và mức đỉnh khi sao lưu trong 30 ngày đầu. Lấy mẫu ngày cao điểm, đo độ trễ tìm kiếm và điều phối khi sao lưu, thử 20 phiên giả lập theo NFR-05 trước khi chốt tải. Dự báo lại theo quý hoặc khi thay đổi lượng ảnh, người dùng và thủ thuật. Dùng mốc 75% như ngưỡng xem xét nâng đĩa đề xuất, đồng thời kiểm đủ chỗ tạo bản kế tiếp. Không xóa lịch sử người bệnh để đạt mục tiêu dung lượng.
+
+**Vòng đời công nghệ.** Lập lịch bảo trì, thử nâng phiên bản chính trên bản sao và kiểm khả năng quay lui. PostgreSQL công bố ngày kết thúc hỗ trợ 18 là 14/11/2030 theo [chính sách phiên bản](https://www.postgresql.org/support/versioning/). Cần có kế hoạch nâng trước đó kể cả khi VPS còn dư tải.
+
+## Cron và hai bản sao
+
+1. Chọn đúng **một** lịch theo múi giờ bộ lập lịch. Với cron dùng Asia/Ho_Chi_Minh chạy `0 0 * * *`. Nếu cron dùng UTC, chạy `0 17 * * *` của ngày UTC liền trước. Xác định kỳ theo giờ Việt Nam, kể cả ngày nghỉ và ngày lễ. Kiểm thực tế giờ chạy theo [cú pháp crontab](https://manpages.debian.org/trixie/cron/crontab.5.en.html) trên hệ điều hành đã chọn. Đây là biểu thức lịch, chưa phải lệnh đã cài.
+2. Khóa theo bộ dữ liệu. Mỗi ngày nghiệp vụ chỉ công bố một bản định kỳ thành công. Nếu máy tắt lúc 00:00, kiểm tra và chạy bù khi dịch vụ sẵn sàng. Ghi thời điểm thực, không tạo giả nhiều điểm phục hồi cho những ngày máy không chạy.
+3. Kiểm dung lượng, quyền và khóa. Tạo bản vật lý vào vị trí tạm riêng, kiểm manifest bằng [pg_verifybackup](https://www.postgresql.org/docs/18/app-pgverifybackup.html), bảo vệ tệp đi kèm cùng phiên bản, mã hóa, kiểm khả năng giải mã và toàn vẹn trước công bố. Xác định nguồn cấu hình cần khôi phục. Không đưa mật khẩu vào cron, log hoặc thư mục sao lưu.
+4. Chỉ sau công bố thành công mới xét loại thế hệ cũ thuộc cùng bộ dữ liệu, đúng loại bản định kỳ, đủ tuổi theo thứ tự thời điểm phục hồi. Giữ **hai bản thành công mới nhất trên VPS**. Không xóa bản ghim phục vụ nâng cấp, bản của cơ sở khác, khóa, WAL còn phụ thuộc hoặc kho độc lập theo quy tắc này. Bản đầu tiên chưa đủ hai phải hiển thị trạng thái thiếu thế hệ.
+5. Lỗi hết chỗ, mất khóa, checksum, gián đoạn hoặc chạy trùng phải giữ bản tốt và cảnh báo người quản lý. Nếu dọn dẹp lỗi, chấp nhận tạm có hơn hai bản và báo lỗi dọn dẹp. Không xóa trước để lấy chỗ.
+6. Thử khôi phục từng thế hệ trên môi trường tách biệt, kiểm dữ kiện, lịch, quyền, tệp đính kèm và đối chiếu an toàn theo OPS-05. Thử theo quý và sau thay đổi lớn. [Kiểm manifest](https://www.postgresql.org/docs/18/app-pgverifybackup.html) không thay được thử phục hồi.
+
+**Ví dụ luân phiên**. Đêm 01 và 02 tốt, đêm 03 lỗi thì giữ 01 và 02. Chạy bù thành công ngày 03 thì giữ 02 và 03. Cron gọi lại không sinh bản trùng. Đêm 04 thành công mới chuyển sang 03 và 04.
+
+**Giới hạn cần thấy khi nghiệm thu.** Chỉ dựa vào một bản mỗi 24 giờ thì sự cố ngay trước lần kế tiếp có thể thiếu gần một ngày dữ liệu, lâu hơn nếu lần trước lỗi. Giữ mục tiêu NFR-07 là RPO 15 phút và RTO 30 phút ở trạng thái chưa chứng minh. Cần [lưu WAL liên tục và phục hồi theo thời điểm](https://www.postgresql.org/docs/18/continuous-archiving.html) với bản nền và đích tách khỏi VPS nếu cần chịu mất máy. Kiểm độ trễ lưu WAL, thử mất máy thật trên hệ thống thử được cấp quyền, tính cả đối chiếu trước mở lại. Quy tắc hai phiên bản chỉ điều chỉnh phần định kỳ tại VPS của OC-07. Chính sách lưu lịch sử và bản lưu độc lập vẫn tách riêng.

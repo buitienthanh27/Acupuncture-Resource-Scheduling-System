@@ -117,6 +117,8 @@ Người có quyền SHALL mở thủ công từng ca theo ngày; OPEN vẫn ch�
 
 Hệ thống SHALL đếm DISTINCT lần hoàn tất theo bệnh nhân và thủ thuật. Từ L lần, chặn lần tiếp cho tới khi hoàn tất một thủ thuật khác sau đó và đủ D × 24 giờ từ lần đổi. L và D theo bản duyệt, khởi tạo 21 và 7. MUST không reset bởi đổi tên, phiên bản, người, liệu trình, kế hoạch hoặc chờ đơn thuần. Khóa bệnh nhân, kiểm lại cả chỉ định khi duyệt và sửa, yêu cầu sửa nếu vượt.
 
+> Bản một máy. OC-07 chỉ áp dụng chặn này ở chế độ thủ thuật hoặc kết hợp (POS-11).
+
 #### Scenario: INT-05-S1 Đạt 21 bị chặn với lý do
 - **GIVEN** P1 đã hoàn tất 21 lần E, chưa thực hiện method khác sau lần 21
 - **WHEN** chọn hoặc yêu cầu bắt đầu E lần tiếp theo

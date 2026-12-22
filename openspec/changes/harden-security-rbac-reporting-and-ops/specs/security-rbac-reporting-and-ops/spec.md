@@ -35,6 +35,8 @@ Hệ thống SHALL dùng Argon2id/Pg session cookie HttpOnly/Secure/SameSite=Lax
 
 API và Use Case SHALL giới hạn đăng nhập ở OWNER, ADMIN, TEAM_LEAD. Cả ba vận hành trọn lượt, ghi đúng người thực hiện, căn cứ và quyết định chuyên môn. Chỉ OWNER/ADMIN quản lý danh mục, cấu hình, năng lực, tài khoản, audit và sao lưu. Riêng OWNER giữ quyền phục hồi. MUST thu hồi phiên cũ khi nâng cấp, không tự nâng quyền và ghi audit từ chối sau rollback.
 
+> Bản một máy. OC-07 đề xuất thay giới hạn ba vai trò bằng phạm vi theo vị trí và nhiệm vụ (POS-01).
+
 #### Scenario: SEC-02-S1 Từ chối chỉnh chuyên môn vượt quyền
 - **GIVEN** user chỉ TEAM_LEAD
 - **WHEN** gọi approve policy/procedure/diagnosis code

@@ -67,6 +67,8 @@ Domain SHALL duyệt ổn định với max_candidate_evaluations, seed/solverVe
 
 Validator SHALL loại lịch vượt sai DSP-13 trước khi so completedWithinH, waitingCost gồm người chưa phục vụ, nhóm lịch sử và tải theo phiên bản DSP-18 rồi canonical IDs. Continuity tính theo patient trong tập người có lịch trống. MUST giữ cùng cohort, horizon và các quyền ngoại lệ thực có, không tự giả lập duyệt vượt để tăng điểm. Bảo vệ mốc bắt đầu người trước, xét đồng thời nhiều giường trước ưu tiên người cũ.
 
+> Bản một máy. OC-07 đồng bộ thứ tự so với POS-19 khi mô phỏng.
+
 #### Scenario: SIM-05-S1 Continuity chỉ trong nhóm cùng availability
 - **GIVEN** đang ưu tiên người từng phục vụ (CONTINUITY), hai phương án có cùng mốc sớm nhất, throughput và wait; A khớp previous primary còn B không
 - **WHEN** ranking

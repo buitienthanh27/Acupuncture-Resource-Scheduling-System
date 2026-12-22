@@ -1,0 +1,37 @@
+# OC-07 · Website nhiều vị trí trong một phòng khám
+
+**Proposed · v0.4 · 22/12/2026** · [Yêu cầu và W1–W9](../../../Docs/requirements/oc07-web-review.md) · [Tám bản ghi](../../../Docs/requirements/oc07-trao-doi-2026-12-22.md) · [112 mục gốc](../../../Docs/requirements/oc07-decisions.md) · [Nhật ký thay đổi](../../../Docs/process/records.md#cr-oc07-web-20261222). Chủ dự án đã quyết định W1–W9. Phạm vi duyệt kỹ thuật và triển khai thực tế theo từng mốc.
+
+## Why
+
+[Phạm vi một máy](../../../Docs/requirements/mvp-scope-baseline-v1.md#6-bản-cài-windows-một-máy-ngày-16122026) và [ba vai trò](../../../Docs/process/records.md#desk-roles-20261218) buộc quầy ghi nhận thay các vị trí khác. Phòng khám cần quầy, bác sĩ, kỹ thuật viên và người hoàn thiện hồ sơ cùng xử lý đúng một lượt qua trình duyệt trên các thiết bị được phép.
+
+## What Changes
+
+- **BREAKING** Đặt một dịch vụ ứng dụng trên máy chủ ngoài phòng khám, dùng chung một nguồn dữ liệu. Máy tính và điện thoại được duyệt dùng trình duyệt qua HTTPS. Truy cập từ xa theo W1B. Khi mất Internet, dừng ghi trên thiết bị mất kết nối và đối chiếu sau khi kết nối lại. Việc đóng một máy trạm không dừng quầy khác, điều phối hay nhắc việc. PostgreSQL chỉ nhận kết nối tại máy chủ. Dự kiến một tên miền và một VPS. [Phương án dung lượng và sao lưu](../../../Docs/architecture/08-web-vps.md) gồm cron lúc 00:00 giờ Việt Nam, giữ hai thế hệ định kỳ đã kiểm gần nhất trên VPS.
+- **BREAKING** Cấp tài khoản cá nhân theo công việc. Duy trì quyền quản trị, bảo vệ Owner và truy vết riêng người ghi, người làm, căn cứ chuyên môn. Bác sĩ làm việc trên ca được giao, kỹ thuật viên tự xác nhận phần việc được giao, người phụ trách hồ sơ có danh sách riêng. Không tự cấp vai trò mới cho tài khoản cũ.
+- Giữ đúng lượt khi tiếp nhận, chuyển khám và chuyển thủ thuật. Đối chiếu sổ đã ký và kiểm lại chỉ định trước khi đưa vào hàng chờ. [Rà soát quầy](../../../Docs/process/records.md#desk-workflow-review-20261220) là đầu vào về vấn đề thao tác. Không dùng số buổi đã làm để suy ra hiệu lực chỉ định.
+- **BREAKING** Tách Tiếp nhận và Điều phối. Ghép bàn và bác sĩ tự động, duy trì lựa chọn nhận việc. Bác sĩ có thể nhờ hồ sơ nhập nháp theo sổ ký. Cho quay lại đúng lượt, xác nhận đã đo bắt buộc cho cả người mới và cũ, số đo tùy ghi, xử lý chỉ định ngoài và các phê duyệt riêng. Tách hạn mức ngày, tiến độ đợt và giá trị thực hiện.
+- **BREAKING** Phiên bản chính sách theo cơ sở chọn mặt bệnh, thủ thuật hoặc kết hợp. Giữ rà soát chuỗi mã riêng. Chỉ so tính liên tục của nhân viên sau lịch trống, ưu tiên hàng chờ và kết quả phục vụ. Tách xác nhận điều trị, trả giường, yêu cầu bổ sung và hoàn thiện cuối đợt.
+- **BREAKING** Thay khóa mã sau 7 ngày của bản dự thảo bằng kỳ xuất cấu hình theo ngày lịch hoặc ngày điều trị thực (khởi tạo 7 ngày), trang lịch nghỉ lễ và cảnh báo rà loại bệnh ngày 21. Mỗi loại có mẫu riêng, tách mã chính, bệnh kèm và chỉ định thật. Không tự đổi mã, chốt ra viện hoặc ghi việc ngày vắng.
+- Bổ sung tra cứu lịch sử tại dòng, tải người hướng dẫn và quyền ghi thay riêng có căn cứ, chọn phòng, lấp khoảng trống, điều kiện chồng pha, kiểm cuối ngày và kiêm nhiệm Hồ sơ. Tách phần giá máy khỏi giá đã gồm máy. Chưa có cơ sở kết luận nhập ngược được vào phần mềm ngoài.
+- Thêm tìm bằng QR hoặc nhập tay, ảnh căn cước tùy chọn với quyền riêng. Cho phép hai thứ tự tạo hồ sơ. Thay bảng Excel theo dõi bằng danh sách để sao chép từng trường vào phần mềm cũ, có xác nhận đã nhập riêng. Giữ quy trình nhập lịch sử hiện có với quyền tách riêng.
+- Bổ sung sáu tùy chọn quy trình, tổng quan vận hành, bảng giá có phiên bản, công khám và giá trị thủ thuật, phân bổ A/C, tệp Excel giá trị riêng và nhắc xuất lại theo kỳ. Excel thực hiện ngày giữ nguyên đơn vị dòng.
+- Kiểm tra đồng thời, mất phản hồi, mất mạng, thu hồi phiên, cập nhật đồng bộ và phục hồi trên các máy tách biệt. Cài đặt, dữ liệu và quyền cũ phải có đường phục hồi đã diễn tập.
+
+## Capabilities
+
+### New Capabilities
+
+- `clinic-lan-runtime` (mã lịch sử cho web từ xa) — máy chủ và máy trạm, danh tính thiết bị, phiên, tính nhất quán, vận hành và phục hồi.
+- `position-based-visit-workflow` — phân quyền theo vị trí và đối tượng, bàn giao một lượt từ quầy đến hồ sơ, sửa sai có truy vết, cấu hình và báo cáo từ lần thực hiện. Các nhóm POS-07–31 bổ sung vào cùng luồng.
+
+### Modified Capabilities
+
+Không có delta cho năm đặc tả quy trình trong `openspec/specs/`. Sáu năng lực sản phẩm thuộc các change chưa archive. [Thiết kế](design.md) và [kế hoạch](tasks.md) liệt kê các hợp đồng OC-01–06 cần đối chiếu trước Apply. Không nhân đôi ID yêu cầu của gói cũ.
+
+## Impact
+
+- `identity-audit-reporting` sở hữu tài khoản, thiết bị, phiên, phân quyền, nhật ký và báo cáo. `clinical-operations` sở hữu lượt, khám, chỉ định, phân công, thực hiện và hoàn thiện hồ sơ. `resources-catalog` sở hữu nhân viên, năng lực, nguồn lực, chính sách, công tắc và đơn giá.
+- Tách máy chủ khỏi Electron, rà Express, REST/SSE, chứng thư, bộ cài, lược đồ, phiên bản máy trạm, xuất Excel và sao lưu trên máy chủ. Phải rà soát G2–G4 cho phần thay đổi, G5–G7 theo bản phát hành. [ADR-0012](../harden-security-rbac-reporting-and-ops/adr/0012-windows-standalone.md) mô tả bản một máy hiện hành đến khi quyết định thay thế được duyệt.
+- Phạm vi v0.4 thay phần tương ứng của v0.3. Chưa có cơ sở cam kết 15 ngày. Chưa bao gồm API liên thông, tự đồng bộ bệnh án, OCR, thu ngân, công nợ, lương, ứng dụng di động riêng hay nhiều cơ sở. Không dùng các mốc ví dụ làm chính sách cố định. Không tự đổi mã bệnh, ký thay hoặc bỏ kiểm tra bằng công tắc.

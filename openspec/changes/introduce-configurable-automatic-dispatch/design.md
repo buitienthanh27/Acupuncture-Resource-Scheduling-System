@@ -1,5 +1,7 @@
 # Thiết kế Dispatch nguyên tử, availability trước continuity và simulation (OC-04)
 
+> **Phạm vi kiến trúc**. Thiết kế này áp dụng cho bản một máy. [OC-07 v0.4](../enable-multi-workstation-clinic-workflow/design.md) đề xuất thay đổi đối với DSP-02, 05, 08–11, 13 và 18 và SIM-05. Kiểm chờ đo, duyệt và lựa chọn nhận việc trên cả ba đường gán. Bảo vệ hàng chờ, thời điểm, số lượt kịp và thời gian chờ trước khi so trọn buổi, số lần đổi rồi mới dùng ưu tiên cấu hình. Không chuyển việc đang chạy vì người quen vừa rảnh. Thực hiện và kiểm thử phần web theo [checklist riêng](../enable-multi-workstation-clinic-workflow/tasks.md) sau khi duyệt G2–G4. POS-29 bổ sung khoảng trống và điều kiện chồng pha trong lượt.
+
 [Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
 
 18/12/2026 · [Bố cục năm tầng](#vị-trí-backend-theo-phương-án-b) áp dụng theo [ADR-0007](../establish-clinicflow-local-foundation/adr/0007-layer-first-backend.md). Đối chiếu [tiến độ và phạm vi kiểm chứng](tasks.md) cho từng phần.

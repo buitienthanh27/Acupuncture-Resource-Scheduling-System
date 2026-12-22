@@ -1,5 +1,7 @@
 # ClinicFlow trên một máy Windows
 
+> **OC-07 · đề xuất 22/12/2026**. [ADR-0001 và 0004 đề xuất](../../openspec/changes/enable-multi-workstation-clinic-workflow/adr-index.md) tách máy chủ và trạm. Trạm không khởi tạo dữ liệu, chạy vòng gán, giữ khóa sao lưu hay có kết nối pg. Kiểm đóng trạm, ghép/thu hồi, cập nhật lệch phiên bản, máy chủ lỗi, cô lập nguồn cũ và đổi kỳ phục hồi. Áp dụng tiêu chí LAN-05 trên dữ liệu giả, không coi kết quả bản đơn là bằng chứng cho web. Cloudinary thật còn hoãn. Website triển khai tập trung, không cài Electron ở máy sử dụng. Xem [máy chủ ngoài và cron theo giờ Việt Nam](08-web-vps.md) cho OC-07.
+
 **Mô hình đã chốt ngày 16/12/2026** · [Câu 34C và 43–54](../process/records.md#arch-review-q34c-q43-q54-20261216) · [Quyết định triển khai](../../openspec/changes/harden-security-rbac-reporting-and-ops/adr/0012-windows-standalone.md) · [Tiêu chí nghiệm thu](../requirements/verification-contracts.md#53-nghiệm-thu-bộ-cài-windows-một-máy)
 
 Phòng khám cài **một ứng dụng trên một máy Windows 11 x64**. Quầy dùng chung một tài khoản Windows. Mỗi người vận hành đăng nhập ClinicFlow bằng tài khoản riêng. Người có quyền ghi nhận thay nhân viên thực hiện phải chọn đúng người đã phục vụ để giữ chính xác lịch sử và báo cáo. Toàn bộ công việc tại quầy tiếp tục khi mất Internet. Không cho máy khác hoặc điện thoại truy cập.

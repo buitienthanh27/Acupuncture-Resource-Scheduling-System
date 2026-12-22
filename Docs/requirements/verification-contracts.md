@@ -1,5 +1,7 @@
 # Verification Contracts — Business KPI, Excel và NFR
 
+> **OC-07 · đề xuất 22/12/2026**. [Bộ ca bổ sung](oc07-decisions.md) dùng BKPI-01, 04, 06 cũ và thêm kiểm tra theo POS-19–31. Kiểm cùng mốc cập nhật, 55 lượt / 50 người / 45 buổi, 10 chờ / 4 sẵn sàng, 15 phút trung bình / 38 phút còn chờ và 82% trong ngày / 7 trên 9 tức thời. Đối soát tổng đã xác định bằng đã phân bổ cộng chưa phân bổ, thống kê thiếu giá riêng. Bản xuất vận hành và bản giá trị khác đơn vị dòng. LAN-01–06 yêu cầu máy tách biệt, đo commit tới hiển thị, thu hồi, mất mạng, gửi lặp và phục hồi trên tải được duyệt. Đặt ngưỡng trước chạy. NFR, UAT và release của web từ xa đều Not Run. Riêng OC-07, [LAN-05-S6/S7](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/clinic-lan-runtime/spec.md) thay phạm vi lưu định kỳ tại VPS bằng hai bản gần nhất đã kiểm. Thử mất cả VPS tách biệt, chưa xác minh RPO/RTO từ cron hằng ngày.
+
 | Thuộc tính | Giá trị |
 | --- | --- |
 | ID / phiên bản | VERIFY-CONTRACT-001 / v1.9, 17/12/2026 |

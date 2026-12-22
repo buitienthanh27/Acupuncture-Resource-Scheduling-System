@@ -320,6 +320,8 @@ Commit/start/handoff hoặc sửa trần SHALL khóa employee, đọc lại tr�
 
 Hệ thống SHALL lọc trạng thái trực, kỹ năng, toàn bộ lịch và đệm, CLOSEOUT và tải giám sát trước khi so lịch nhiều giường. Giữ thứ tự DSP-13 và mốc sớm nhất của người trước. So số lượt kịp và chi phí chờ trước tiêu chí phụ theo DSP-18, mặc định người từng phục vụ thực tế đã hoàn tất, người chính gần nhất, độ liên tục, tải và ID. MUST không đợi người cũ bận hoặc đẩy người trước muộn hơn để tăng số lượt.
 
+> Bản một máy. Thứ tự phụ của bản web đề xuất ở OC-07 POS-19.
+
 #### Scenario: DSP-10-S1 Người cũ bận người mới rảnh
 - **GIVEN** A là previous staff nhưng bận tới 09:20, B đủ kỹ năng/trống lịch từ 09:00
 - **WHEN** gợi ý lúc 09:00

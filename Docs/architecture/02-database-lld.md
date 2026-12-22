@@ -1,5 +1,7 @@
 # 02. Database Low-Level Design (LLD) — Thiết Kế Chi Tiết Cơ Sở Dữ Liệu PostgreSQL 18
 
+> **OC-07 · đề xuất 22/12/2026**. [Thiết kế dữ liệu v0.4](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) giữ manifest 26 bảng bên dưới làm mốc nguồn. Đề xuất 060 thiết bị và quyền, 061 cấu hình và giá, 062 định danh, chu kỳ, lượt và hồ sơ, 063 căn cứ báo cáo. Tách kỳ xuất theo đợt và rà theo bệnh nhân + đợt + loại, hạn ngày theo bệnh nhân + ngày, yêu cầu hồ sơ theo đợt, giá trị theo loại + ID lần. Không dùng ID phiên bản mã bệnh làm khóa chu kỳ. Chưa duyệt DDL hoặc số bảng đích, bỏ giả định 28 bảng. Thử mới, nâng cấp, quay lui và phục hồi trước khi cập nhật manifest thật.
+
 | Thuộc tính | Chi tiết |
 | --- | --- |
 | **Mã tài liệu** | `ARCH-LLD-DB-001` (`v1.10`, 18/12/2026, đã kiểm migration trên PostgreSQL 18 thử) |

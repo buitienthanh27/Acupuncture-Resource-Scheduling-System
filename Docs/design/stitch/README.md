@@ -1,5 +1,7 @@
 # ClinicFlow · Thiết kế từng chức năng qua Google Stitch
 
+**OC-07 · Chờ đến đầu việc UI.** [Nhóm 7](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) bao gồm máy trạm, tài khoản, Tiếp nhận, Điều phối, Khám, Thực hiện và Hồ sơ. Các mục 7.22–7.27 bổ sung trạng thái đo, nháp theo sổ, duyệt, định danh, lịch sử, bảng giá, tệp và sáu tùy chọn. Ghi phiên bản cho từng chức năng và hai cỡ màn hình. Chưa nhận mẫu xác minh cho phạm vi mới. Không dùng thiết kế bản một máy để suy ra sự chấp thuận. Bản web bổ sung 7.41–7.49, luồng hướng dẫn và thao tác điện thoại, mẫu loại, khoảng trống và kỳ hồ sơ. Chờ đúng đầu việc trước thiết kế. Trang lịch nghỉ và danh sách sao chép theo W2, W9 chờ mẫu riêng.
+
 **Cập nhật ngày 18/12/2026.** Áp dụng [ba vai trò tại quầy](../../process/records.md#desk-roles-20261218) cho mọi ảnh và prompt đã nhận. Tên vai trò cũ trong ảnh chỉ phản ánh thời điểm thiết kế. Điều phối viên tiếp nhận và điều phối trong một phiên. Owner/Admin có thêm quyền quản lý. Áp dụng hộp thoại xác nhận chung và đóng lớp trên cùng theo [UI-09/10](../../architecture/07-desktop-ui-review.md).
 
 **OC-04 · Đã nhận và [review 34 khung 44–49](10-oc04-review.md).** [14 ảnh kiểm thử](../../process/evidence/oc04-ui/index.html) · [Prompt dùng chung](09-oc04-prompts.txt) · [Mẫu 08](03-resources-review.md) · [Mẫu bảng trên Chrome](../../process/evidence/oc02-resources/table.png) · [Đối chiếu quầy OC-03](08-oc03-review.md).

@@ -1,5 +1,7 @@
 # ClinicFlow · Cấu hình và điều phối tại phòng khám
 
+> **OC-07 · đề xuất 22/12/2026**. [Q04–05, Q47, Q83–88 và Q104–109](oc07-decisions.md) mở rộng cấu hình theo phiên bản. Lọc lịch từng pha kể cả đệm và tải trước. Khi bằng nhau về quyền ưu tiên, giờ bắt đầu, số lượt kịp và thời gian chờ, xét trọn buổi rồi ít lần đổi giữa thủ thuật, sau đó mới xét người từng phục vụ hoặc tải. Cùng hai người vẫn có thể có số lần đổi khác nhau. Kiểm cả phương án tự động, gợi ý và mô phỏng theo POS-19. Tắt mô phỏng không tắt dự báo. POS-28–29 tách tải hướng dẫn, dồn kế hoạch trong buổi và kiểm chồng pha chỉ khi được duyệt.
+
 **17/12/2026 · Đã chốt quy tắc nghiệp vụ [90A–96A](../process/records.md#arch-review-q90-q96-20261217) và [97A–102A](../process/records.md#arch-review-q97-q102-20261217) và [103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217).** Các ví dụ dùng dữ liệu giả. Thiết kế cần kiểm chứng khi triển khai.
 
 ## 1. Những gì phòng khám tự thay đổi được

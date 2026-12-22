@@ -1,0 +1,252 @@
+# OC-07 · Thiết kế website dùng chung tại phòng khám
+
+**Proposed** · [Phạm vi](proposal.md) · [Máy và phiên](specs/clinic-lan-runtime/spec.md) · [Công việc theo vị trí](specs/position-based-visit-workflow/spec.md) · [Quyết định](adr-index.md) · [Kế hoạch](tasks.md)
+
+## Context
+
+**v0.4 · 22/12/2026**. [W1–W9](../../../Docs/requirements/oc07-web-review.md) thay các giả định của v0.3. Một website trên máy chủ ngoài phục vụ một cơ sở. Giữ mã LAN để tra cứu. Cách vận hành máy chủ và thiết bị còn cần kiểm chứng trước phát hành.
+
+Hiện `src/desktop/main.ts`, `lifecycle.ts`, `window.ts` và `scripts/windows/host.mjs` gắn vòng đời host với Electron tại máy đơn. `src/backend/presentation/routers/identity.ts` và cơ chế `X-ClinicFlow-Launch` có giả định cục bộ. `020_identity_audit.sql` ràng buộc ba mã vai trò. Trong `src/backend/domain/identity/permissions.ts` nhiều quyền dùng chung danh sách `roles`. Chỉ mở cổng mạng và nối thêm mã vai trò sẽ làm sai ranh giới tin cậy và có thể cấp cả quyền quầy cho kỹ thuật viên.
+
+## Goals / Non-Goals
+
+**Goals**
+
+- Một lượt, một nguồn ghi. Quầy chuyển đúng người, bác sĩ và kỹ thuật viên xác nhận việc được giao, hồ sơ nhận kết quả đủ căn cứ. Đổi máy hay gửi lại lệnh vẫn truy ra từng người thực hiện.
+- Có thể đóng một trạm mà công việc tại trạm khác vẫn tiếp tục. Khi không biết lệnh đã thành công hay chưa, người dùng đối chiếu được trước khi làm tiếp.
+- Đo bằng các kịch bản LAN-01–06 và POS-01–31 trên máy tách biệt. Bảo toàn các điều kiện cứng, lịch sử, Excel vận hành, sao lưu và phục hồi. Kiểm tiêu chí so lịch theo POS-19.
+
+**Non-Goals**
+
+Loại trừ ghi ngoại tuyến, đồng bộ nhiều CSDL, API truyền hồ sơ sang phần mềm cũ, lưu QR thô, tự ký, thu phí và lương. Trình duyệt điện thoại có phạm vi theo quyền.
+
+## Decisions
+
+### 1. Ranh giới triển khai và kết nối · LAN-01–03
+
+C4 mức container, theo quy ước [HLD](../../../Docs/architecture/01-system-hld.md). Mỗi vị trí là một ngữ cảnh làm việc trên ứng dụng chung. Một máy có thể đổi người, một người có thể đổi vị trí đã được cấp.
+
+```mermaid
+flowchart LR
+  staff["Quầy · Bác sĩ · Hướng dẫn · Kỹ thuật viên · Hồ sơ"]
+  owner["Chủ phòng khám và kỹ thuật viên cài đặt"]
+  subgraph clients["Trình duyệt trên máy tính hoặc điện thoại được duyệt"]
+    app["Website React 19 / Vite 8<br/>Hiển thị công việc theo phiên"]
+  end
+  subgraph server["Một VPS ngoài phòng khám"]
+    local["Quản trị và phục hồi tách biệt"]
+    api["Dịch vụ ClinicFlow<br/>Node 24 / Express / REST và SSE<br/>Điều phối và nhắc việc"]
+    db[("PostgreSQL 18 riêng")]
+    job["Cron 00:00 giờ Việt Nam, hai bản tốt và WAL"]
+  end
+  cloud["Kho độc lập Cloudinary · thử thật đang hoãn"]
+  staff -->|Tài khoản cá nhân| app
+  app <-->|HTTPS từ xa, xác minh thiết bị| api
+  owner -->|Kênh quản trị riêng| local
+  local -->|Kênh cục bộ giới hạn| api
+  api -->|pg qua loopback| db
+  db -->|Bản vật lý và WAL| job
+  job -->|Bản mã hóa, thử lại khi có mạng| cloud
+```
+
+- [ADR-0001](adr/0001-clinic-server.md) đề nghị dịch vụ độc lập trình duyệt trên máy chủ ngoài. Một tiến trình giữ khóa theo dataset qua kết nối PostgreSQL riêng cho AutoLoop và ReminderLoop. Mất khóa thì dừng vòng, kiểm lại trước ghi. UI và API cùng origin HTTPS. PostgreSQL chỉ nhận kết nối riêng tại máy chủ. Không công khai cổng DB, bootstrap, công cụ quản trị, sao lưu hoặc phục hồi.
+- [ADR-0004](adr/0004-workstation-trust.md) đề nghị thử chứng thư riêng từng thiết bị, kết hợp tài khoản cá nhân. Cần chứng minh cấp, thu hồi, xoay, hết hạn trên máy tính và điện thoại. Xác minh danh tính thiết bị tại điểm kết thúc TLS. Không tin header do trình duyệt tự khai. Chưa chọn nhà cung cấp, hệ điều hành máy chủ hoặc tên miền.
+- Giữ riêng luồng cục bộ có kiểm tra nguồn gọi cho bàn giao ban đầu, Owner recovery, quản trị đăng ký máy và phục hồi. Không dùng địa chỉ IP, mã khởi chạy của máy đơn hoặc header do trạm gửi làm căn cứ xác thực LAN. Không cung cấp bí mật, truy cập tệp tùy ý, SQL hoặc lệnh hệ điều hành qua trình duyệt. Kiểm origin và chống giả mạo yêu cầu khi dùng cookie, giới hạn thử đăng nhập theo SEC-01/05.
+- Kết nối ban đầu chỉ hiển thị kết quả tối thiểu về chứng thư, cơ sở, phiên bản và sẵn sàng. Giữ health riêng với `GET /api/v1/system/startup` và giới hạn kiểm PostgreSQL của FND-12 tại host. Kiểm đúng liên kết máy chủ, `dataset_id`, phiên bản giao thức và kỳ phục hồi trước hoạt động. Sai đích, sai phiên bản hay chưa đối chiếu thì khóa chức năng tương ứng, không tự tạo dataset thay thế.
+- Phiên gắn với máy đã xác thực, người, vai trò được chọn, phiên bản quyền và kỳ phục hồi. Giữ hạn 30 phút không thao tác và 10 giờ tuyệt đối ở máy chủ. Không kéo dài vì SSE. Thu hồi máy chặn mọi phiên của máy. Đổi quyền hoặc khóa người dùng thu hồi trên mọi máy. Cắt luồng khi mất quyền, kiểm cả trước phát sự kiện kế tiếp. Không ghi nháp hay hồ sơ xuống đĩa trạm. Xóa cache, lịch sử màn hình và nháp khi đổi người, vai trò, hết hạn hoặc thu hồi.
+
+**Trình duyệt**. Phục vụ tài nguyên giao diện từ host, không phụ thuộc CDN. Phiên máy chủ qua cookie Secure, HttpOnly, SameSite cùng kiểm origin và CSRF cho lệnh ghi. Không đưa token, số căn cước hay tên người vào URL. Màn hình nhạy cảm phải kiểm lại khi khôi phục trang, tab nền hoặc chuyển người. API, file và HTML chứa dữ liệu dùng no-store. Không hứa xóa file người dùng đã tải. Báo kết quả tạo, phát file và người dùng xác nhận lưu riêng. In qua trình duyệt, nhận QR bằng đầu đọc hoặc nhập tay, không dùng IPC hoặc đường dẫn ổ đĩa trạm. Nhắc việc lưu phía máy chủ, hiển thị lại khi mở web. Chưa cam kết hiện thông báo khi đã đóng mọi tab.
+
+### 2. Ai được làm gì · POS-01–18 và POS-20–31
+
+Đề xuất [ADR-0002](adr/0002-position-scope.md). Năm vị trí nghiệp vụ, hai vai trò quản lý và các quyền hẹp. Tên kỹ thuật dưới đây là đề xuất. Một tài khoản có thể kiêm nhiệm. Người hỗ trợ dùng cùng biểu mẫu khám trên lượt được chuyển. Mọi dòng còn chịu giới hạn hành động và đối tượng, kể cả OWNER/ADMIN.
+
+| Vai trò hoặc vị trí | Danh sách được thấy và lệnh được phép | Giới hạn và chứng cứ |
+|---|---|---|
+| OWNER | Quyền quầy, quản trị hiện có, duyệt thiết bị qua kênh quản trị riêng | Độc quyền khôi phục Owner và giữ khóa. Không tự thành bác sĩ hoặc người duyệt hồ sơ |
+| ADMIN | Quầy, danh mục, tham số, tài khoản và gán quyền trong mức SEC-02 | Không cấp hoặc đặt lại Owner, không duyệt máy, không giữ khóa |
+| Tiếp nhận | Tìm, tạo, đối chiếu, bổ sung số lần đầu, chuyển khám, xác minh qua bác sĩ hoặc vào hàng khi đủ điều kiện | Không đổi phân công, sửa số đã có hay tự xác nhận chuyên môn |
+| Điều phối | Hàng chờ, nhiệm vụ nhận việc, can thiệp ghép bàn và phân giường | TEAM_LEAD là mã cũ, không mặc định ánh xạ thêm quyền khi nâng cấp. Ghi thay, tính/bảo lưu, vượt buổi, đóng theo giấy, đính chính giấy là các quyền riêng. Không tự cấp Tiếp nhận |
+| DOCTOR | Lượt khám được giao hoặc yêu cầu chung đúng quyền, thông tin cần để khám, bắt đầu, lưu kết quả, bổ sung và xác nhận trong thẩm quyền | Bắt buộc liên kết nhân viên phù hợp. Không nhận lượt của người khác, sửa lịch sử hay xuất toàn phòng |
+| Hướng dẫn | Nhận người đúng lượt, xem phần cần hướng dẫn, cập nhật và bàn giao | W6B cho ghi thay khi được cấp riêng, có căn cứ và đúng nhiệm vụ. Lưu riêng người làm và người ghi. Không nhận công vì ghi thay. |
+| TECHNICIAN | Đúng bước, người bệnh và tài nguyên được giao, bắt đầu, xác nhận thực hiện, báo sự cố và nhận nhắc việc | Liên kết nhân viên, có năng lực tại từng pha. Không tự gán, xác nhận thay, duyệt tiếp tục chuyên môn hay chỉnh thời gian đã chốt |
+| RECORDS | Nháp được bác sĩ chuyển, hàng bổ sung chung và rà cuối đợt theo POS-15 | Không sửa chỉ định đã ký hoặc kết quả, trả tài nguyên, duyệt vượt hay tính tiền. Quyền ghi ra viện chờ G2 |
+
+Tách tập ba vai trò quầy khỏi tập mọi vai trò trước khi mở rộng mã. Rà từng dòng [55 quyền hiện hành](../../../Docs/architecture/03-backend-lld.md#5-ma-tran-quyen-hanh-dong) trên API, UI, danh sách, chi tiết, báo cáo, tệp tải và SSE. Bổ sung quyền hẹp theo hành động trong bảng. Mặc định từ chối cả khi biết ID. Vai trò chọn cho phiên phải thuộc tài khoản. Đổi vị trí cấp lại phiên, không cộng dồn quyền. Các quyền cùng ngữ cảnh được cấp tường minh có thể dùng trong một phiên như POS-18. Phân hệ tài khoản không được sửa liên kết để nhận việc thay. Đổi liên kết qua quản trị có kiểm tra và thu hồi phiên. Giữ kiểm tra năng lực, trạng thái đi làm và bàn giao riêng với đăng nhập.
+
+**Quyền chi tiết đề nghị**. Dùng mã tách riêng cho các hành động sau tại máy chủ. G3 cần duyệt ánh xạ từng quyền hiện hành và danh sách tài khoản ngoại lệ trước nâng cấp. Quyền nghiệp vụ hẹp lấy theo giao giữa vị trí hiện tại, hành động được cấp, đối tượng và điều kiện. Từ chối khi thiếu dữ kiện. Không gán hàng loạt từ vai trò quầy cũ. Dấu phẩy tách quyền. UI chỉ phản ánh quyền đã kiểm. Không dùng quyền đọc danh sách để suy quyền xuất hoặc mở nội dung ẩn.
+
+| Phạm vi | Lệnh tách riêng và điều kiện |
+|---|---|
+| Bác sĩ | Xác nhận kết quả, xác minh ngoài, đánh giá loại, rà chuỗi, duyệt chạy tiếp, kết thúc đợt. Kiểm nhân viên thật, việc hiện hành hoặc loại yêu cầu được phép. Duyệt chạy tiếp loại chính người thực hiện. Một lần bấm hai quyết định kiểm cả hai hoặc chỉ gửi riêng mục đã chọn |
+| Y tế và Hồ sơ | Đo, hỗ trợ nháp, gửi yêu cầu bổ sung, kiểm lại, hoàn thiện và ghi ra viện. Không biến quyền đo thành quyền phân giường. Yêu cầu chung giới hạn theo loại, đợt và cơ sở, không mở toàn bộ bệnh án |
+| Tiếp nhận và Điều phối | Theo dõi đợt mở, kết thúc lượt không điều trị, ghi thay, tính/bảo lưu, vượt tổng, ghi kết thúc theo giấy và sửa sai theo giấy. Căn cứ giấy ở bước đóng đợt do Điều phối ghi, ở bước ra viện do Hồ sơ ghi |
+| Định danh và lịch sử | Đính chính số, xem đủ số, thêm ảnh, xem ảnh kèm xem đủ số, thay, xóa, xem lịch sử. Tải mẫu, xem trước, xử lý lỗi trong quyền nguồn, ghi nhóm nhập, xác minh chuyên môn độc lập. Kiểm cả tệp và hình thu nhỏ |
+| Quản lý | Chỉ OWNER/ADMIN cấu hình, cấp quyền nghiệp vụ theo SEC-02, xem và xuất tiền khi bật. Không lộ giá, phần chia hoặc chênh lệch qua SSE, lỗi, báo cáo thường hoặc nhật ký ngoài quyền. Bảo vệ Owner như cũ |
+
+| Quyền cũ cần tách khi chuyển đổi | Kiểm tra hồi quy tối thiểu |
+|---|---|
+| `exam:start`, `exam:complete`, `order:verify`, `diagnosis:review` | Chặn tài khoản chỉ có quyền quầy tự ký. Bác sĩ đang khám vẫn cần quyền riêng cho phiếu ngoài, rà chuỗi hoặc mở lại |
+| `execution:any`, `execution:approve-resume`, `course:close`, `course:ack-overrun` | Kiểm thao tác cá nhân, ghi thay, người duyệt khác người làm, nguồn kết thúc và vượt tổng độc lập. OWNER/ADMIN không tự có thẩm quyền chuyên môn |
+| `history:preview`, `history:confirm`, `history:verify`, `reports:read`, `reports:daily-execution:export` | Tách nhập và xác minh. Chặn đọc giá và ảnh qua các quyền này. Kiểm cả tải lại tệp khi đổi vai trò |
+| `employees:duty`, `dispatch:commit`, `dispatch:preferences` | Tách thay nhận việc khỏi sửa năng lực, tham số và thứ tự ưu tiên. Tiếp nhận không mặc nhiên được sửa nhiệm vụ |
+
+### 3. Bàn giao một lượt và truy vết
+
+```mermaid
+sequenceDiagram
+    actor Q as Quầy
+    actor D as Bác sĩ
+    participant S as Máy chủ ClinicFlow
+    actor T as Kỹ thuật viên
+    actor H as Hồ sơ
+    actor Y as Nhân viên y tế có quyền
+    Q->>S: Xác nhận người và lượt, chọn căn cứ
+    alt Cần khám tại phòng khám
+      Q->>S: Chuyển chờ khám và phân công
+      S-->>D: Việc được giao sau commit
+      D->>S: Bắt đầu khi khám thật
+      opt Cần trợ giúp
+        D->>S: Chuyển đúng lượt
+        H->>S: Nháp theo sổ ký
+        D->>S: Kiểm chênh lệch và ký phiên bản hiện hành
+      end
+      D->>S: Kết thúc và lưu kết quả, bổ sung nếu thiếu
+    else Sổ ký khớp chỉ định hiện hành
+      Q->>S: Đối chiếu chỉ định theo đúng liệu trình
+    end
+    S-->>Q: Chờ xác minh hoặc vào hàng một lần
+    opt Lượt mới hoặc quay lại chưa đo
+      Y->>S: Ghi huyết áp cho đúng lượt trước phân giường
+    end
+    opt Đủ điều kiện và đã phân công
+      S-->>T: Phần việc được giao
+      T->>S: Xác nhận từng phần thực tế
+      S-->>Q: Giữ tài nguyên đến khi trả và vệ sinh đúng quy tắc
+      S-->>H: Chuyển sai lệch để yêu cầu bổ sung nếu có
+    end
+    opt Đã kết thúc liệu trình đúng thẩm quyền
+      H->>S: Rà đợt và giấy, xác nhận hoàn thiện và ra viện khi đủ
+      S-->>Q: Kết quả hoặc mục còn thiếu
+    end
+```
+
+1. **Quầy** chọn đúng người theo mã và dữ kiện đối chiếu, tra liệu trình và lượt đang mở. Trùng tên không gộp. Chuyển sang bước kế trên đúng lượt. Với sổ ký khớp cùng liệu trình, tạo căn cứ riêng cho lượt mới theo phiên bản đã đối chiếu, kiểm gói, thủ thuật, mã bệnh, tổng, lần vượt, giới hạn và phê duyệt hiện hành. Khác gói thì gợi ý bản gần nhất làm nháp để chỉnh và kiểm lại, giữ bản cũ. Không dùng tiến độ hoặc mô tả gói làm phê duyệt.
+2. **Khám** tách giao việc và thực sự bắt đầu. Đề xuất dùng `initial_examinations.examiner_employee_id` cho người được giao khi chờ, giữ vết bàn giao và người thực hiện thực tế. Chỉ bắt đầu sau khi kiểm lại bàn và người. Hết khám nhưng thiếu thông tin thì giải phóng đúng đệm và chờ bổ sung trên kết quả đó. Không tạo lượt khám khác để sửa.
+3. **Điều phối và thực hiện** giữ hàng chờ, ưu tiên, ràng buộc năng lực và thời gian. Auto chỉ gán. Bắt đầu cần người xác nhận. Lấy người làm từ liên kết tài khoản trong lệnh cá nhân. Phân biệt người thao tác, người thực hiện theo đoạn, người xác nhận chuyên môn, nguồn, thời gian thực và thời điểm ghi. Xử lý theo EXE-05/11 khi ghi thay hoặc đính chính. Không đếm hai lần một thủ thuật nhiều người.
+4. **Hồ sơ** theo [ADR-0003](adr/0003-record-completion.md). Kiểm các mục thiếu tự động, bỏ cảnh báo khi dữ liệu đã hợp lệ. Sai lệch chủ động qua yêu cầu trên đợt có thể chỉ đến lượt, theo vòng yêu cầu → bổ sung → kiểm lại → giải quyết hoặc trả tiếp. Chỉ người có quyền nguồn sửa. Phòng hồ sơ kiểm chung và giữ mốc ra viện ban đầu nếu sửa sau chốt. Không tạo một lượt duyệt cho mỗi buổi, không tác động ACTUAL, tiến độ hay tính giá. Đợt nhập đã đóng chỉ lưu lịch sử.
+
+### 4. Lớp, dữ liệu và giao dịch
+
+Giữ ba module trong một ứng dụng. `domain` chứa quy tắc theo nghiệp vụ. `application/use-cases` có một class cho mỗi lệnh, ports riêng trong `application/ports` và hợp đồng TS thuần tại `application/contracts`. `infrastructure` triển khai pg, quản lý chứng thư và adapter. `presentation` kiểm Express/Zod, ánh xạ DTO, quyền và SSE. `bootstrap/container.ts` truyền phụ thuộc qua constructor, nối host, phiên, điều phối, nhắc việc và các use case. Đối chiếu nhóm mới với `scripts/architecture.mjs` và `tests/unit/architecture.test.mjs`. Không nhân bản cây tầng hoặc chia dịch vụ theo vị trí.
+
+Đề xuất cho G3, tên quan hệ minh họa để kiểm trách nhiệm. Giữ dữ kiện trên bảng gốc nếu có cùng vòng đời. Tách dữ liệu có nhiều phiên bản, phạm vi đọc khác hoặc phải khóa độc lập. Số bảng mới chỉ kết luận sau khi duyệt DDL.
+
+| Chủ ghi | Mô hình và ràng buộc cần chứng minh | Cổng dùng chung dự kiến |
+|---|---|---|
+| resources-catalog | employees lưu hai lựa chọn nhận việc tách trạng thái, không thay chứng chỉ. Chính sách phiên bản có mode, số ngày kỳ xuất và ngày rà loại riêng, ngưỡng thủ thuật, khoảng thay thế, ngưỡng rà và phiên bản sáu tùy chọn. procedure_versions chỉ rõ công đoạn chính hợp lệ | EmployeeDutyPort, ResourceCommitPort, IntakeDeskPort, DiagnosisCatalogPort và cổng đọc phiên bản chính sách |
+| resources-catalog | service_prices có loại khám, máy tính riêng theo W8 hoặc ID thủ thuật logic, phiên bản, khoảng hiệu lực nửa mở không chồng trong cùng loại và đối tượng, VND nguyên không âm, lý do khi sửa. Phân biệt không có bản và giá 0 | PriceVersionPort đọc đúng thời điểm và khóa khi ghi nhóm |
+| identity-audit-reporting | workstations có dấu vân tay duy nhất, hạn và thu hồi. user_sessions gắn máy, vị trí và kỳ phục hồi. user_roles tách khỏi quyền riêng theo tài khoản, tránh cấp mặc định. Duy trì một Owner, ràng buộc liên kết nhân viên. Audit thêm ngữ cảnh máy và người | WorkstationAccessPort kiểm phiên, quyền, phạm vi trước đọc và trong giao dịch. AuditWriterPort, IdempotencyStorePort dùng chung theo lệnh |
+| clinical-operations | patients giữ mã nội bộ và số tùy có, không tự gộp khi trùng. Ảnh tùy chọn tách đường đọc riêng theo patient_id và version, đề xuất lưu nội bộ PostgreSQL có giới hạn dung lượng và loại tệp đã kiểm. Không lưu QR thô trong log, key, sự kiện hay bản xem trước. Nhật ký xóa chỉ giữ thông tin thao tác | PatientIdentityPort giới hạn trường. Đánh giá thời hạn, xóa, khôi phục, quyền ảnh và chi phí WAL trước chốt cách lưu |
+| clinical-operations | visits giữ giờ, người xác nhận đo, hai số nullable. Chỉ định theo đợt có phiên bản và phạm vi, tạo snapshot đúng lượt trong treatment_orders. Hạn ngày có khóa bệnh nhân + ngày, phê duyệt và tổng dương. Suy số đã dùng từ lần bắt đầu thật duy nhất trên mỗi buổi, kể cả bảo lưu | OrderEligibilityPort kiểm lại trước nhận, phân công và bắt đầu. Không đếm từ số thủ thuật hay trừ từ tiến độ đợt |
+| clinical-operations | Một mốc có căn cứ theo người + đợt + loại chính. Lưu nguồn và ngày gốc, phiên bản chính sách, các lần đánh giá, hiệu lực mới. Một mã chính, nhiều mã kèm theo bản ký. Tách chỉ định, nháp và quyết định chuyên môn theo lượt + loại yêu cầu + phiên bản nguồn | ClinicalReviewPort kiểm đúng mốc loại và lịch sử mã riêng. Xung đột yêu cầu cùng phiên bản chỉ một người được chốt |
+| clinical-operations | Hồ sơ cuối đợt ở treatment_courses, mốc bác sĩ ký, nguồn, người ghi và thời điểm. Yêu cầu bổ sung có ID, course_id, visit_id nếu có, FK đúng đợt, mục, lý do, nơi xử lý, trạng thái, version, lịch sử. Đính chính sau ra viện giữ mốc gốc | CourseRecordPort kiểm các mục mở và phiên bản trong cùng giao dịch. Không dùng một cờ duyệt cho mỗi lượt |
+| clinical-operations → identity-audit-reporting | clinical giữ đoạn thực hiện, lần khám thật, người khám cuối, phiên bản cấu hình áp dụng. reporting giữ căn cứ giá theo loại + ID lần thực hiện và phiên bản, phân bổ theo nhân viên, lịch sử sửa và kỳ xuất theo loại + từ ngày + đến ngày + revision | ServiceFactsPort chỉ đọc từ clinical, ServiceValuePort ghi qua chủ báo cáo, PriceVersionPort từ catalog. Không lấy dòng Excel sau lọc làm nguồn tính |
+
+**Điểm chặn dữ liệu cần xử lý trước G3**. Migration 030 có `ux_course_effective_initial_exam` giữ một khám đầu cho đợt, `ux_current_patient_diagnosis` giữ một chẩn đoán hiện hành mỗi người, `treatment_orders.visit_id` duy nhất. Giữ các bất biến này cho khám đầu, chẩn đoán hiện tại và snapshot lượt. Không dùng chúng làm lịch sử độc lập nhiều mã, bản nháp hay chu kỳ. Nếu có khám mới thật cho mã thứ hai trong cùng đợt phải duyệt cách ghi sự kiện khám có nguồn riêng và phạm vi công khám, không chèn khám đầu giả. Migration 040 nhóm các pha theo `procedure_execution_id`. Không dùng `primary_employee_id` của buổi để phân bổ theo thủ thuật.
+
+**Thứ tự migration dự kiến**. Sau 001 → 010 → 020 → 030 → 031 → 040, đề xuất 060 trạm và quyền → 061 cấu hình và giá → 062 nhận diện, lượt, chu kỳ, hồ sơ → 063 căn cứ báo cáo. Không phụ thuộc seed 050. Giữ 26 bảng làm mốc so trước nâng cấp. Dự kiến 28 bảng ở v0.1 đã hết hiệu lực. Kiểm trên bản sao cả đường mới và nâng cấp, số dòng, FK, phiên bản, dữ liệu thiếu nguồn, quyền SQL, manifest cài và phục hồi. Hủy phiên cũ, không chạy lại thu hẹp vai trò 020. Không tự cấp quyền hoặc tự bật định mức mới cho dữ liệu cũ chưa đối chiếu.
+
+**Hợp đồng dự kiến** theo [Backend LLD](../../../Docs/architecture/03-backend-lld.md). Dùng lại API hiện có cho đăng nhập, tiếp nhận, khám, điều phối, thực hiện, đính chính, báo cáo. Dưới `/api/v1` bổ sung nếu còn thiếu sau đối chiếu OpenAPI tại G3.
+
+| Đường dẫn đề xuất | Điều kiện và kết quả quan sát |
+|---|---|
+| `POST /auth/active-role` | Chỉ vai trò đã cấp, cấp phiên mới, vô hiệu phiên cũ và đóng stream cũ |
+| `GET /worklist` | Máy chủ tự xác định phạm vi theo phiên. Trả các ID được phép, nhãn đối chiếu, trạng thái, version, bước tiếp theo và lý do đang chờ |
+| `POST /visits/:id/assign-examiner`, `POST /visits/:id/confirm-order` | Máy chủ tự ghép khi chuyển khám, can thiệp phân công cần quyền Điều phối. Bác sĩ ký bản hiện hành, Tiếp nhận chỉ đối chiếu bản còn hiệu lực. Trả đúng ID lượt và trạng thái kế tiếp |
+| `POST /courses/:id/issues`, `.../issues/:issueId/resubmit`, `.../issues/:issueId/verify` | Người kiểm hồ sơ trả hoặc duyệt. Người có quyền với nghiệp vụ nguồn bổ sung rồi gửi lại. Trả trạng thái và version mới |
+| `POST /courses/:id/discharge` | Hồ sơ xác nhận hoàn thiện và ra viện sau khi đợt đã đóng và kiểm tra giấy, không gọi đóng chuyên môn. Từ chối phải cho biết mục còn thiếu trong phạm vi xem |
+| `POST /visits/:id/measurement`, `.../drafts`, `.../reviews/:requestId/decide` | Người đo, hỗ trợ nháp hoặc bác sĩ đúng quyền. Trả nhóm chờ và điều kiện chưa đạt, kiểm cùng lượt, căn cứ và phiên bản |
+| `POST /patients/lookup`, `/patients/:id/identity`, `/patients/:id/image` | Tránh đưa số vào URL. Giới hạn dữ liệu trả theo hành động gồm ảnh nhỏ, không cache, không tự mở lượt. Xóa dùng lệnh có lý do |
+| `GET /courses/follow-up`, `POST /courses/:id/close` | Tách quyền xem danh sách khỏi kết thúc theo bác sĩ hoặc ghi nhận giấy. Trả trạng thái theo đợt |
+| `POST /settings/workflow`, `/prices/preview`, `/prices/confirm` | Chỉ quản lý, phiên bản và phạm vi xem trước phải còn khớp khi ghi. Tách điền giá và đính chính |
+| `GET /reports/overview`, `/reports/services`, `POST /reports/services/export`, `.../saved` | Một snapshot kèm giờ chốt. Xác minh quyền cả khi tải và xác nhận lưu theo kỳ và revision. Không lẫn với luồng Excel vận hành |
+| SSE hiện có | Chỉ báo cần cập nhật cho phiên được phép, không kèm dữ liệu bệnh nhân. Tải lại danh sách và chi tiết theo quyền, đồng bộ toàn phần sau đứt luồng, không phụ thuộc đã nhận đủ mọi sự kiện |
+
+- Use case của module ghi sở hữu một `PgUnitOfWork.run`. Truyền cùng `TransactionContext` qua các port, mỗi kho có `RepositoryScope<T>` riêng. Xác minh máy, phiên và quyền hiện tại, khóa và kiểm lại liên kết người với công việc, kỳ phục hồi và phiên bản. Tuân thủ thứ tự khóa của LLD. Cùng khóa liệu trình trước khi sửa hồ sơ hoặc ghi ra viện để ngăn cạnh tranh giữa trả và duyệt. Kiểm tải monitor trên dòng nhân viên, chống chồng bằng EXCLUDE tại `resource_reservations`. Ghi nghiệp vụ, audit và kết quả chống lặp cùng giao dịch, phát thay đổi sau commit.
+- Ghi nghiệp vụ dùng `Idempotency-Key`, `expectedRecoveryEpoch`, `expectedVersion` và `configVersion` khi áp dụng. Cùng kỳ, người, key, endpoint và nội dung thì trả kết quả cũ sau khi kiểm lại phạm vi, kể cả khi phiên bản đối tượng đã tăng vì chính lệnh đó. Cấm lộ kết quả sau bàn giao. Khác nội dung trả 409. Tranh chấp dùng khóa duy nhất và đọc lại sau rollback. Giữ quy tắc retry toàn giao dịch ở LLD. Đổi người, login, mật khẩu và bí mật không lưu vào kho chống lặp.
+- 401 yêu cầu đăng nhập lại, 403 xóa dữ liệu ngoài quyền, 409 hiển thị bản mới và phần cần đối chiếu, 422 chỉ rõ trường sai, 503 khóa ghi và cho thử kết nối. Khi mất Internet, che nội dung và giữ nháp trong bộ nhớ cho đúng phiên. Kết nối lại kiểm danh tính và kỳ, tải lại lượt rồi mới cho thao tác. Nếu chưa rõ kết quả thì đối chiếu trên máy chủ, chỉ người có quyền mới được gửi lại đúng mã cũ. Không xếp lệnh ngoại tuyến. Khi mất cả nháp, đối chiếu lịch sử trước khi lập lệnh khác.
+
+**Bốn luồng cần thử cạnh tranh**
+
+- Ghép bàn dùng cùng cơ chế giữ chỗ hữu hạn cho bàn và nhân viên. Rà lại quyền nhận khám, lịch và đệm trước khi chuyển sang ACTUAL. Không có cặp thì giữ chờ. Khi phân giường, kiểm cả lượt đang chờ đo và trạng thái hiện tại tại commit. Đổi chính sách làm mất hiệu lực kế hoạch cũ. Tại bước đầu khóa theo bệnh nhân và ngày địa phương để hai ca hoặc mã khác nhau không cùng tiêu suất cuối.
+- Khóa phiên bản yêu cầu khi bác sĩ quyết định. Với một lần gửi hai kết quả, kiểm từng quyền và ghi nguyên tử. Một quyền chỉ gửi riêng phần cho phép. Bác sĩ xử lý đồng thời phải tải lại sau xung đột. Khóa chung đợt khi sửa, trả và xác nhận ra viện. Kỹ thuật viên xác nhận kèm đăng xuất chỉ đóng phiên máy đó sau kết quả đã ghi, khi mất phản hồi che ngay và đối chiếu sau xác thực lại.
+- Khi hoàn tất, use case lâm sàng chuyển dữ kiện duy nhất qua cổng báo cáo trong cùng giao dịch. Thiếu giá ghi trạng thái thiếu, không cản điều trị. Cấu hình chọn theo giờ bắt đầu thật, kỳ báo cáo thủ thuật theo hoàn thành. Giá trị dùng số nguyên đồng, chia trước lọc. Khi điền hoặc sửa giá, so lại tập ID, phiên bản và số tiền với bản xem trước, khác trả 409. Ghi lịch sử và tăng revision từng kỳ giao nhau có thay đổi trong cùng lệnh, không sửa tệp đã giao. Xem [quy tắc tính](specs/position-based-visit-workflow/spec.md).
+- Khi tắt tính năng, kiểm trên máy chủ lúc nhận công việc mới và trước trả dữ liệu. Chỉ cho hoàn tất đối tượng có bằng chứng đã mở trước mốc tắt và còn quyền. Giữ căn cứ toàn thời gian. Thu hồi quyền ưu tiên hơn hoàn tất việc cũ. Phiên chỉ mở màn hình chưa tạo việc. Lệnh đã commit trước khi tắt vẫn được đối chiếu khi mất phản hồi. Trường hợp tệp đang sinh đúng lúc tắt, đề xuất hủy giao tệp và giữ nhắc, chờ duyệt G2.
+
+**Mở rộng theo luồng web · POS-25–31**
+
+- resources-catalog quản lý mã loại bền, một bản mẫu đang dùng theo loại, tham chiếu mã, gói, pha được phép, giới hạn số kỹ thuật, cấu hình phân việc cuối đợt. clinical-operations chụp lại nội dung bác sĩ ký, ngày gốc và kết quả đánh giá từng mốc. Không suy mã sang loại bằng so khớp tên. Dữ liệu cũ thiếu ánh xạ phải được đối chiếu. Không sửa migration đã chạy.
+- W2. resources-catalog quản lý lịch làm việc theo tuần và ngoại lệ ngày nghỉ, lễ, mở bù theo ngày Việt Nam. Ngày đóng không nhận kế hoạch mới, không hủy việc thật. Xem trước ảnh hưởng, kiểm phiên bản và quyền khi lưu. clinical-operations giữ chính sách từng kỳ theo đợt. Chọn ngày lịch liên tiếp hoặc ngày có điều trị thực riêng biệt, khởi tạo 7. Xử lý phần lẻ khi đóng sớm, chạy bù khi mất mạng. Ngày vắng không tạo dịch vụ. Phân biệt giờ máy chủ với ngày nghiệp vụ Asia/Ho_Chi_Minh.
+- W3A. Tính ngày hiện tại trừ ngày xác nhận loại chính cộng một. Nhắc vào ngày 21 kể cả lễ, độc lập với kỳ. Dùng khóa duy nhất cho đợt, loại và mốc. Không suy đổi mã hoặc dừng việc thật.
+- W4B. Lưu riêng xác nhận đã đo, người, thời gian và hai trị số có thể trống. W6B kiểm quyền ghi thay, liên kết và bằng chứng tại commit, chống ghi hai lần khi nhân viên thật đồng thời xác nhận.
+- W9. Trả các trường nguồn theo quyền, ID người, lượt, ngày và revision cho quầy. Chỉ ghi clipboard khi người dùng bấm, dự phòng chọn văn bản thủ công. Tách lệnh xác nhận đã nhập sau đối chiếu, kiểm phiên bản và lưu người, giờ, ID. Không ghi nội dung đã chép vào log hoặc gửi trực tiếp sang hệ thống khác. Đính chính tạo nhắc đối chiếu lại.
+- clinical-operations quản lý lịch sử ngày, lượt hướng dẫn và trạng thái, đợt, điều kiện xuất. identity-audit-reporting lập phiên bản xuất theo đợt + từ ngày + đến ngày + phiên bản dữ liệu qua port đọc phạm vi được phép. Kiểm quyền khi tạo và khi tải. Sửa nguồn đánh dấu cả kỳ cũ và mới, xác nhận bản cũ không được xóa nhắc. Phân biệt kỳ này với Excel giá trị và Excel thực hiện. Không ghi trạng thái nhận ngoài nếu chỉ có tệp.
+- Lệnh dự kiến gồm cập nhật mẫu, ghi đánh giá, giao và hoàn thành hướng dẫn, xem khoảng trống, tạo và xác nhận bản xuất. Dùng hợp đồng lệnh, quyền, kiểm tra phiên bản và chống ghi lặp ở trên. Đổi phòng riêng kiểm người thay đủ quyền, giao việc còn mở cùng giao dịch. Việc nhìn thấy một hồ sơ không cấp quyền ký.
+- Với W7A chỉ cho phép kết hợp khi cấu hình đúng cặp pha và bác sĩ cho phép theo chỉ định. Mặc định tuần tự. Một khoảng giữ giường cho mỗi đoạn chiếm liên tục của cùng lượt, từng pha giữ người và máy thật. Không nới EXCLUDE. Nếu đổi giường, kiểm đủ chuyển giao và vệ sinh trên giường cũ. Lưu giờ thực riêng, không dịch chuyển khi dồn lịch. Kiểm bảng giá máy theo lần dùng thật. Bản đã gồm giá máy không cộng lần hai. Làm rõ quyền nhận phân bổ máy ở G2 trước khi tính.
+
+### 5. React và bàn giao từng chức năng · POS-06
+
+Theo [Frontend LLD](../../../Docs/architecture/04-frontend-lld.md), [UI-09/10](../../../Docs/architecture/07-desktop-ui-review.md) và [Stitch](../../../Docs/design/stitch/README.md). Chưa có bản Stitch được xác minh cho phần mới của OC-07. Chỉ vào đầu việc tương ứng mới gửi prompt với dữ liệu giả. Chủ dự án gửi mẫu từng chức năng, ghi nguồn và phiên bản, review nghiệp vụ và trạng thái trước code. Phần độc lập đủ điều kiện vẫn chạy tiếp.
+
+| Nhóm màn hình React | Bước chính và trường hợp phải có bản thiết kế |
+|---|---|
+| Mở web, đăng nhập và tài khoản | Nhận diện cơ sở, chứng thư sai, cập nhật, thu hồi, chọn công việc, liên kết sai, đổi người |
+| Quầy | Tìm đúng mã, chuyển tiếp trên cùng lượt, sổ khớp, đổi gói, thiếu căn cứ, đồng thời hai quầy, theo dõi việc chờ |
+| Khám | Nhận, bắt đầu, hoàn tất hoặc bổ sung sau trả bàn, bàn giao khi đang nhập |
+| Kỹ thuật viên | Việc kế tiếp, đúng giường và bước, nhân sự đổi, đang dừng, trễ, xác nhận thành công hoặc mất phản hồi |
+| Hồ sơ | Chờ, trả có lý do, gửi lại, xác nhận, thiếu điều kiện ra viện và đính chính |
+| Tiếp nhận nâng cao | QR lỗi, trùng và thiếu số, ảnh bị hạn chế, xác nhận thay/xóa, lịch sử nhập từng nhóm, theo dõi chưa bắt đầu |
+| Bác sĩ và Hồ sơ | So sánh nháp với sổ, phạm vi chỉ định, duyệt kép hoặc từng phần, trả bổ sung, căn cứ giấy và sau ra viện |
+| Điều phối và nhân viên y tế | Hai lựa chọn nhận việc, chờ đo, vượt tổng, cảnh báo theo loại, xác nhận thay, tiếp tục sau dừng và bảo lưu |
+| Báo cáo và quản lý | Số liệu kỳ và tức thời, thiếu giá, xem trước chênh lệch, xuất lại nhiều kỳ, mất quyền, sáu công tắc và việc còn dở |
+| Dùng chung | Danh sách trống, tải chậm, cảnh báo, hết quyền, mất kết nối, đối chiếu nháp, hộp xác nhận và ngăn chi tiết |
+
+Thử riêng luồng hướng dẫn và kỹ thuật viên ở 360×800 và 390×844 theo thiết bị được duyệt, mạng mất khi bấm, đổi tab và khóa máy. Giữ CSS Modules và tokens, một hành động chính theo trạng thái. Khóa đích theo ID và version khi danh sách đổi. Dùng `Confirmation`, Escape và nhấp ngoài chỉ đóng lớp trên, trả focus, giữ nháp đúng quyền, chặn đóng và gửi hai lần khi đang ghi. Kiểm 1024×768 và 1440×900, bàn phím, nhận diện đúng người và trạm, thông báo không chỉ dựa vào màu. Tách bằng chứng component, browser, bản cài thật.
+
+### 6. Phạm vi cần cập nhật ở sáu change
+
+[Bảng review gốc v0.2](../../../Docs/requirements/oc07-review.md) và chú thích trong sáu gói phân định bản đang chạy với phần sẽ thay. Giữ nguyên lịch sử, đối chiếu bản sửa này tại G2–G4. Không mang phê duyệt một máy sang LAN.
+
+| Change hiện có | Giữ và tái sử dụng | Cần đổi và chứng minh |
+|---|---|---|
+| [OC-01](../establish-clinicflow-local-foundation/tasks.md) | FND-04/06/11, pg và kiến trúc | FND-02/03/05/08/12/13 tách host, startup, trust và Electron. Thử đóng trạm, sai đích, máy chủ dừng |
+| [OC-02](../define-core-clinical-resources-and-catalog/tasks.md) | CAT-03/04/06/08, năng lực, đi làm, phiên bản | Tách hai lựa chọn nhận việc, chính sách, công đoạn và giá. Đổi ca, nghỉ, mất năng lực giữa hai yêu cầu phải kiểm lại |
+| [OC-03](../implement-course-intake-and-initial-exam/tasks.md) | INT-01–16 gồm giới hạn, nhập sử, thời điểm, một lượt mở | Chế độ POS-11 thay áp dụng INT-05 vô điều kiện. Bàn giao trực tiếp, sổ ký, giao khám, bổ sung, hồ sơ độc lập với INT-16. Kiểm tranh chấp và đếm một lần |
+| [OC-04](../introduce-configurable-automatic-dispatch/tasks.md) | DSP-01–12, SIM, ưu tiên, khóa, Auto và Recommend | Một chủ vòng điều phối, thay thứ tự so ở DSP-10/18 và SIM-05 theo POS-19. Đổi gán, quá giờ, khởi động lại không gán trùng, không giải phóng ACTUAL theo đồng hồ |
+| [OC-05](../build-station-dashboard-and-execution-workflow/tasks.md) | EXE-05/11, đoạn thực hiện, đệm và vệ sinh | Tách tự xác nhận và ghi thay, giới hạn SSE, đính chính kích hoạt kiểm hồ sơ và xuất lại |
+| [OC-06](../harden-security-rbac-reporting-and-ops/tasks.md) | SEC-01–07, RPT-01–04, OPS-01–10 còn áp dụng | Bảo vệ giá trị dịch vụ và xuất theo kỳ, rà ADR-0012/0013, thay phần một máy của OPS-07, thiết bị, phiên, phân quyền, cài hai loại, restore và bổ sung các ca LAN vào 5 việc còn mở |
+
+**Một tên miền và một VPS**. [Cấu hình dự kiến và kịch bản 5–10 năm](../../../Docs/architecture/08-web-vps.md). Cron phía máy chủ độc lập với phiên người dùng, ngày nghỉ và lịch khám. Khóa một tác vụ, kiểm dung lượng, tạo bản tạm, kiểm toàn vẹn và khả năng giải mã, công bố nguyên tử rồi mới luân phiên hai bản định kỳ. Rà ngày bỏ lỡ khi khởi động. OC-06 chạy Windows Task Scheduler chỉ làm căn cứ so sánh. Không chạy hai bộ lập lịch cho cùng tập dữ liệu. Mất VPS cần nguồn phục hồi độc lập.
+
+## Risks / Trade-offs
+
+| Rủi ro → biện pháp | Chủ trì và tín hiệu dừng |
+|---|---|
+| Máy chủ hoặc Internet hỏng → dừng ghi, quy trình thủ công được thống nhất trước, đối chiếu khi phục hồi | Kỹ thuật và quầy. Có hai nguồn ghi hoặc không đối chiếu được thì dừng |
+| Trạm dùng chung, vai trò gộp hoặc chứng thư bị thay → kiểm máy và người riêng, khóa theo việc, thu hồi trực tiếp | Chủ dự án. Lộ dữ liệu, xem sai việc hoặc vượt quyền thì dừng |
+| Hồ sơ được hiểu khác nhau → diễn lại ca thường, ca trả và sửa sau chốt trước khi duyệt G2 | Phụ trách hồ sơ và đại diện chuyên môn. Chưa rõ người ký thì chưa mở chức năng |
+| Chưa có máy đích, bản Stitch, đích sao lưu hoặc lịch UAT → ghi phụ thuộc và đổi dự báo theo giờ còn lại | Chủ dự án. Thiếu bằng chứng bắt buộc thì giữ G6 mở |
+
+## Migration Plan
+
+1. Xác minh bản nguồn, đối chiếu manifest, thời điểm dừng, máy trạm, chủ sở hữu và đường quay lui. Diễn tập dữ liệu giả trên môi trường tách biệt. Giữ bản cài cũ, bản sao đã kiểm và WAL. Chỉ cắt chuyển theo quyền riêng cho đúng cơ sở.
+2. Ngừng ghi và vòng cũ, giữ an toàn công việc thật, kiểm đếm trước và sau migration, bảo toàn dataset, tài khoản và lịch sử. Lập danh sách hồ sơ cũ cần xử lý theo quyết định G2. Cài dịch vụ, xác minh chỉ một nguồn ghi rồi duyệt từng máy, kiểm giao thức và tài khoản trước mở ca.
+3. Khởi động bất thường giữ ca, mode và tài nguyên, chặn Auto tới khi người có `dispatch:mode` xác nhận và kiểm lại. Restore cần cô lập nguồn cũ, Owner mở khóa, đổi kỳ phục hồi, loại phiên và đăng ký không còn tin cậy. Đối chiếu OPS-05 trên toàn cơ sở trước mở ghi. Thử lúc 00:00 giờ Việt Nam khi chưa đăng nhập, hai thế hệ tốt tại máy, kho riêng, WAL/PITR và thử lại sau mất Internet. Mục tiêu RPO ≤15 phút và RTO ≤30 phút tính đến sẵn sàng an toàn còn **Not Run** cho web từ xa.
+4. Dừng khi sai dữ liệu, quyền, đồng bộ hoặc không bảo vệ được bản sao. Trước ghi mới có thể phục hồi bản cũ đồng bộ ứng dụng và CSDL đã thử. Sau khi có ghi mới, khóa toàn bộ trạm, bảo toàn nguồn và WAL, đối chiếu từng chênh lệch, ưu tiên sửa tiến trên bản tương thích. Không hạ lược đồ hoặc phục hồi mù làm mất lượt. Chỉ mở lại sau xác nhận một nguồn ghi và bàn giao. Quay về một máy là xử lý sự cố, không đạt yêu cầu ra mắt.
+
+## Open Questions
+
+- **G1–G2**. Đối chiếu [các ca chưa đủ bằng chứng](../../../Docs/requirements/oc07-review.md) với đại diện từng vị trí. Không hỏi lại lựa chọn đã được thay thế. Mốc nguồn ngoài, ảnh, quyền ngoại lệ và các tình huống chưa có quy tắc phải có kết luận trước khi áp dụng phần liên quan.
+- **G2–G3**. Xác định máy thực, số phiên đồng thời cực đại, đường truyền, quản trị chứng thư, SLA hiển thị thay đổi, phát hiện mất kết nối và thu hồi. Dùng [hợp đồng kiểm chứng](../../../Docs/requirements/verification-contracts.md) làm gốc. Đo thêm độ trễ từ commit tới màn hình theo vị trí, chốt ngưỡng và tải trước thử, không suy từ máy phát triển.
+- **G4–G7**. Xác nhận năng lực thực, lịch nhận Stitch, quyền thử trên máy tách biệt, kho riêng, người nghiệm thu và thời điểm bảo trì. Không đặt lịch triển khai khi còn chờ các điều kiện phát hành.

@@ -157,6 +157,8 @@ Owner/Admin/Leader có execution:any SHALL xử lý thay máy, bàn giao, sửa 
 
 Bản Windows SHALL chỉ dùng màn hình trung tâm trên một máy. Người có quyền xác nhận công việc cho đúng nhân viên đã thực hiện. MUST lưu actor riêng performer, kiểm lại quyền khi đổi người vận hành và không có /my-tasks, API việc cá nhân, preview KTV, công tắc Mobile hoặc đăng nhập riêng của KTV. Người chỉ chuyển máy không tự thành người thực hiện.
 
+> Bản một máy. OC-07 dự kiến KTV tự ghi. Điều phối hoặc Hướng dẫn chỉ ghi thay khi có quyền riêng và căn cứ theo POS-14, POS-28 và W6B.
+
 #### Scenario: EXE-05-S1 Xác nhận thay nhân viên
 - **GIVEN** KTV A thực hiện CLOSEOUT tại G02, Leader đăng nhập ở quầy
 - **WHEN** Leader xác nhận A đã hoàn thành

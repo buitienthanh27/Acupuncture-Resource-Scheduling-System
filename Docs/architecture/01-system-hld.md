@@ -1,5 +1,7 @@
 # 01. System HLD — ClinicFlow
 
+> **OC-07 · đề xuất 22/12/2026**. [C4 và trình tự nhiều trạm](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) giữ ba bounded context, một dịch vụ Express độc lập tại máy chủ ngoài, nhiều trình duyệt truy cập từ xa. PostgreSQL 18 riêng, WAL và tác vụ sao lưu ở phía máy chủ. Đóng trạm không dừng điều phối. G3 cần kiểm chứng danh tính máy và một nguồn ghi trước thay mô hình đơn máy. Xem [máy chủ ngoài và cron theo giờ Việt Nam](08-web-vps.md) cho OC-07.
+
 [Quyết định 18/12/2026 · ba vai trò](../process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn. Chỉ Owner/Admin chỉnh tham số và ưu tiên thuật toán. Cả ba chọn chế độ, điều phối hàng chờ, đổi trạng thái đi làm, xác nhận vượt và dùng báo cáo theo phạm vi đã triển khai.
 
 | Thuộc tính | Giá trị |

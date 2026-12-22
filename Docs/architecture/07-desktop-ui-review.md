@@ -1,5 +1,7 @@
 # ClinicFlow · Thiết kế và kiểm tra giao diện tại quầy
 
+> **OC-07 · đề xuất 22/12/2026**. [Kịch bản vị trí và quyền](../requirements/oc07-web-review.md) bổ sung kiểm hai trạm đang xem cùng lượt, thay hàng đợi khi focus, thao tác nhanh không mất nháp, thu hồi khi đang xuất và nhầm tài khoản trên máy dùng chung. Trên cả hai cỡ màn hình cần kiểm số bước từ tra cứu đến hàng chờ, phân biệt số liệu tức thời, thiếu giá và số 0. Dùng Confirmation chung và giữ UI-09/10. Với website, kiểm trình duyệt được duyệt, mở lại tab, tập trung vào việc đang giao trên điện thoại và tránh lộ dữ liệu giữa phiên.
+
 **Đối tượng** — Người trực một máy Windows 11 x64. Mục tiêu là nhận đúng người, chọn đúng lượt, biết việc sắp đến hạn và phục hồi được khi thao tác gián đoạn. [Frontend LLD](04-frontend-lld.md) quy định màn hình. [Backend LLD](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) quy định quyền. [NFR-08](../requirements/verification-contracts.md) quy định kích thước kiểm tra. Trạng thái kiểm thử ứng dụng hiện là **Not Run**.
 
 **Trước từng màn hình hoặc chức năng UI**. Theo [quy trình Stitch](../design/stitch/README.md), cung cấp prompt, hướng phong cách và mẫu cho chủ dự án thiết kế trước. Chờ nhận bản của chủ dự án. Bản mẫu không thay thiết kế đã chọn. Ưu tiên hướng B đã chốt cho Dashboard, sau đó mới dùng gợi ý chung từ skill.

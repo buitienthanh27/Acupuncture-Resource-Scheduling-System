@@ -1,5 +1,7 @@
 # MVP Scope Baseline v1.11 — Phạm Vi & Quy Tắc Đã Chốt
 
+> **OC-07 · đề xuất 22/12/2026**. [Yêu cầu thay đổi](../process/records.md#cr-oc07-web-20261222) đưa website một cơ sở, sáu vị trí gồm hướng dẫn, các quyền hẹp, quy trình và báo cáo vào [v0.4 để review](oc07-web-review.md). Những điều khoản một máy, ba vai trò, giới hạn, thuật toán và báo cáo bên dưới vẫn là mốc OC-01–06. Chưa thay hiệu lực bằng dự thảo web. Không mang quyền cũ hoặc kết quả nghiệm thu sang OC-07.
+
 [Quyết định 18/12/2026 · ba vai trò](../process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn. Chỉ Owner/Admin chỉnh tham số và ưu tiên thuật toán. Cả ba chọn chế độ, điều phối hàng chờ, đổi trạng thái đi làm, xác nhận vượt và dùng báo cáo theo phạm vi đã triển khai.
 
 | Thuộc tính | Giá trị |

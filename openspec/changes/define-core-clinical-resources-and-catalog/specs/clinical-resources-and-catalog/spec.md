@@ -155,6 +155,8 @@ SchedulingPolicy SHALL có buffers, mặc định FIXED, Scenario B, horizon/bud
 
 Admin/Owner/Team Lead SHALL đổi từng nhân viên Đi làm ON_DUTY, Nghỉ OFF_DUTY hoặc Tạm nghỉ ON_BREAK. Yêu cầu nghỉ MUST chặn nhận mới ngay, giữ trách nhiệm đang mở tới hoàn tất/handoff hợp lệ rồi mới xác nhận nghỉ; ghi effectiveAt/actor/reason/version và đồng bộ Dashboard. Khi nghỉ đột xuất, báo OC-04 xét lại việc chưa bắt đầu theo DSP-15. Không tự nhả việc đang thực hiện.
 
+> Bản một máy. OC-07 tách nhận khám, nhận điều trị khỏi trạng thái đi làm theo POS-07.
+
 #### Scenario: CAT-06-S1 Nhân viên nghỉ không được gợi ý
 - **GIVEN** A là người cũ của P1 nhưng OFF_DUTY, B đủ kỹ năng đang đi làm và rảnh
 - **WHEN** tìm người nhận P1

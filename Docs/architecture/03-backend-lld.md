@@ -1,5 +1,7 @@
 # 03. Backend LLD — Express, giao dịch và điều phối
 
+> **OC-07 · đề xuất 22/12/2026**. [Ma trận đích, cổng và hợp đồng đề xuất](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) bổ sung kiểm máy, người, vị trí, quyền thao tác và đối tượng trên từng đường đọc, ghi, SSE và tệp. Ma trận 55 quyền hiện hành chỉ dùng so hồi quy. Tách quyền rộng của roles trước mở rộng. Ghép bàn và phân giường kiểm cùng nguồn lực. Lệnh duyệt, sửa giá và hoàn thiện hồ sơ kiểm phiên bản trong Unit of Work, chỉ phát sau commit. W6B bổ sung ghi thay cho Hướng dẫn theo quyền, W9 tách sao chép khỏi xác nhận. Xem POS-07–31 và LAN-03/04.
+
 | Thuộc tính | Chi tiết |
 | --- | --- |
 | Mã / phiên bản | ARCH-LLD-BE-001 / v1.12, 18/12/2026 · Năm tầng tập trung |
