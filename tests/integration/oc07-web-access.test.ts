@@ -9,6 +9,7 @@ import { call, certificates, hostConfig } from '../web-certificates.js'
 import { composeWebAccess } from '../../src/backend/bootstrap/web-access.js'
 import { PgFlow } from '../../src/backend/infrastructure/repositories/clinical/flow.js'
 import { startWebHost } from '../../src/backend/bootstrap/web-host.js'
+import { PgDispatchLease } from '../../src/backend/infrastructure/database/pg-dispatch-lease.js'
 import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
 import { secrets } from '../../src/backend/infrastructure/security/argon.js'
 import { fixture } from './catalog-fixture.js'
@@ -57,7 +58,7 @@ beforeAll(async () => {
     await client.query(`UPDATE scheduling_policies SET concurrent_pairs=${pair}`)
 
     await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
-    for(const name of ['065_condition_catalog','066_details_rooms','067_condition_phase_rules'] as const)
+    for(const name of ['065_condition_catalog','066_details_rooms','067_condition_phase_rules','068_dispatch_permissions'] as const)
       await client.query(await readMigration(name))
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
       (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
@@ -564,6 +565,83 @@ async function workflowClient(){
   return {ok,flow,desk,state,stamp,send}
 }
 
+it('LAN-01-S2 LAN-05-S2 one dispatcher per dataset and no revival of an owner after connection loss',async()=>{
+  const dedicated=new Pool(testDatabase(process.env))
+  const lost=vi.fn()
+  const lease=new PgDispatchLease(dedicated,db.dataset,lost)
+  const second=new PgDispatchLease(db.pool,db.dataset,vi.fn())
+  const replacement=new PgDispatchLease(db.pool,db.dataset,vi.fn())
+  const client=once(dedicated,'connect')
+  try{
+    await lease.acquire()
+    await lease.verify()
+    await expect(second.acquire()).rejects.toThrow(/already running/)
+    const [own]=await client
+    await own.end()
+    await vi.waitFor(()=>expect(lost).toHaveBeenCalledTimes(1))
+    await expect(lease.verify()).rejects.toThrow()
+    await replacement.acquire()
+    await replacement.verify()
+    expect(()=>lease.acquire()).toThrow()
+  }finally{
+    await Promise.all([lease.close(),second.close(),replacement.close()])
+    await dedicated.end()
+  }
+})
+
+it('POS-01-S4 LAN-04-S7 two stations, revoked dispatch grant, recovery, audit and replay',async()=>{
+  const permission=async (user:string,on:boolean)=>db.pool.query(`UPDATE user_positions
+    SET permissions=CASE WHEN $2 THEN array_append(permissions,'DISPATCH_MODE') ELSE array_remove(permissions,'DISPATCH_MODE') END
+    WHERE user_id=(SELECT id FROM users WHERE username=$1) AND position='DISPATCH'`,[user,on])
+  const {flow,desk,send}=await workflowClient()
+  const before=(await db.pool.query('SELECT dispatch_mode,auto_resume_required FROM clinic_operational_state')).rows[0]
+  await expect(db.pool.query(`UPDATE user_positions SET permissions=ARRAY['DISPATCH_MODE'] WHERE position='GUIDE'`))
+    .rejects.toMatchObject({code:'23514'})
+  try{
+    await db.pool.query("UPDATE clinic_operational_state SET dispatch_mode='RECOMMEND_ONLY',auto_resume_required=true")
+    await send(desk,{action:'DISPATCH_MODE',mode:'AUTO_ASSIGN',revision:'1'},403)
+    let a=await asUser('proxy','DISPATCH')
+    expect((await flow(a)).mayChangeMode).toBe(false)
+    await permission('proxy',true)
+    await permission('dispatch',true)
+    await approveB()
+    const b=cookies(await api(tls.b,'login',{}, {username:'dispatch',password,position:'DISPATCH'}))
+    a=await asUser('proxy','DISPATCH')
+    const first=await flow(a)
+    expect(first.mayChangeMode).toBe(true)
+    const change={action:'DISPATCH_MODE',mode:'AUTO_ASSIGN',revision:first.plan.revision}
+    await permission('proxy',false)
+    await send(a,change,401)
+    a=await asUser('proxy','DISPATCH')
+    await send(a,change,403)
+    const key=randomUUID()
+    const commit=()=>call(host.port,tls.b,'/api/v1/flow',{...base,...b,'Idempotency-Key':key},
+      {expectedRecoveryEpoch:first.epoch,expectedConfigVersion:first.configVersion,command:change})
+    const done=await commit()
+    expect(done.status,done.text).toBe(200)
+    expect(JSON.parse((await commit()).text)).toEqual(JSON.parse(done.text))
+    const latest=await flow(a)
+    expect(latest.plan).toMatchObject({mode:'AUTO_ASSIGN',autoPaused:true})
+    await permission('proxy',true)
+    a=await asUser('proxy','DISPATCH')
+    await send(a,{...change,mode:'RECOMMEND_ONLY'},409)
+    await send(a,{action:'RESUME_AUTO',revision:latest.plan.revision},403)
+    const audit=await db.pool.query(`SELECT before_state,after_state FROM audit_logs WHERE action_code='WEB_DISPATCH_MODE'`)
+    expect(audit.rows).toMatchObject([{before_state:{mode:'RECOMMEND_ONLY'},after_state:{mode:'AUTO_ASSIGN',autoPaused:true}}])
+    await db.pool.query(`UPDATE user_positions SET permissions=array_append(permissions,'RESUME_AUTO')
+      WHERE position='DISPATCH' AND user_id=(SELECT id FROM users WHERE username='proxy')`)
+    a=await asUser('proxy','DISPATCH')
+    await send(a,{action:'RESUME_AUTO',revision:latest.plan.revision})
+    expect((await flow(a)).plan.autoPaused).toBe(false)
+  }finally{
+    await permission('proxy',false)
+    await permission('dispatch',false)
+    await db.pool.query("UPDATE user_positions SET permissions=array_remove(permissions,'RESUME_AUTO') WHERE position='DISPATCH'")
+    await db.pool.query('UPDATE clinic_operational_state SET dispatch_mode=$1,auto_resume_required=$2',
+      [before.dispatch_mode,before.auto_resume_required])
+  }
+})
+
 it('POS-05 the record issue belongs to the same visit and course, discharge follows verification',async()=>{
   const rows=(await db.pool.query('SELECT id,course_id FROM visits ORDER BY id LIMIT 2')).rows
   await expect(runtime.query(`INSERT INTO course_record_queries(id,course_id,visit_id,requested_by,reason,signer_id)
@@ -707,15 +785,29 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const dispatch=await asUser('dispatch','DISPATCH')
   const before=(await flow(dispatch)).plan
   expect(before.immediate.some((p:{visit:string})=>p.visit===visitId)).toBe(false)
-  const nurse=await asUser('nurse','RECEPTION')
-  const version=(await flow(nurse,id)).visitVersion
-  ok(await measure(nurse,visitId,{...stamp,version,confirmed:true}))
+  const request={...stamp,visitVersion:(await flow(dispatch,id)).visitVersion}
+  const targets=ok(await referrals(dispatch)).targets
+  const personId=(name:string)=>targets.find((t:{name:string})=>t.name===name).id
+  const assigned=ok(await sendReferral(dispatch,visitId,{...request,action:'ASSIGN_GUIDE',current:null,recipientId:personId('Hướng dẫn')}))
+  const former=await asUser('guide','GUIDE')
+  const received=ok(await sendReferral(former,visitId,{...request,action:'START_GUIDE',current:current(assigned.value)}))
+  ok(await measure(former,visitId,{...stamp,version:request.visitVersion,confirmed:true}))
   const desk2=await asUser('dispatch','DISPATCH')
-  const request={...stamp,visitVersion:(await flow(desk2,id)).visitVersion}
-  const guideId=ok(await referrals(desk2)).targets.find((t:{name:string})=>t.name==='Hướng dẫn B').id
-  const assigned=ok(await sendReferral(desk2,visitId,{...request,action:'ASSIGN_GUIDE',current:null,recipientId:guideId}))
+  const held=await flow(desk2)
+  expect(held.plan.options.some((p:{visit:string})=>p.visit===visitId)).toBe(false)
+  expect(held.plan.immediate.some((p:{visit:string})=>p.visit===visitId)).toBe(false)
+  const queueItem=held.visits.find((p:{visitId:string})=>p.visitId===visitId)
+  expect(queueItem).toMatchObject({measured:true,guiding:true,bed:null})
+  const choice={visit:visitId,bed:held.beds[0].id,employee:null,monitor:null,machine:null,closer:null,mover:null}
+  const blocked=await call(host.port,tls.a,'/api/v1/flow/manual-preview',{...base,...desk2},{revision:held.plan.revision,choice})
+  expect(ok(blocked,409).error.code).toBe('NOT_ELIGIBLE')
+  request.visitVersion=queueItem.version
+  const transferred=ok(await sendReferral(desk2,visitId,{...request,action:'ASSIGN_GUIDE',current:current(received.value),
+    recipientId:personId('Hướng dẫn B')}))
+  const old=await asUser('guide','GUIDE')
+  expect((await sendReferral(old,visitId,{...request,action:'FINISH_GUIDE',current:current(received.value)})).status).toBe(404)
   const guide=await asUser('guide2','GUIDE')
-  const started=ok(await sendReferral(guide,visitId,{...request,action:'START_GUIDE',current:current(assigned.value)}))
+  const started=ok(await sendReferral(guide,visitId,{...request,action:'START_GUIDE',current:current(transferred.value)}))
   ok(await sendReferral(guide,visitId,{...request,action:'FINISH_GUIDE',current:current(started.value)}))
   const coordinator=await asUser('dispatch','DISPATCH')
   const plan=(await flow(coordinator)).plan
@@ -733,6 +825,16 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const session=async()=>({visitId,sessionVersion:(await flow(tech,id)).sessionVersion})
   const startStep={action:'START_STEP',stepId,...await session()}
   await send(tech,{...startStep,employeeId:employee},422)
+  // Simulate another desk inserting a new guidance request after allocation, while the KTV still has the old screen.
+  const late=randomUUID()
+  await db.pool.query(`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by)
+    VALUES($1,$2,'GUIDE',$3,$4)`,[late,visitId,personId('Hướng dẫn B'),owner])
+  const awaitingGuide=await flow(tech,id)
+  expect(awaitingGuide.guiding).toBe(true)
+  expect(awaitingGuide.steps[0].canStart).toBe(false)
+  expect((await send(tech,startStep,409)).error.code).toBe('GUIDANCE_REQUIRED')
+  expect((await flow(tech,id)).sessionStatus).toBe('RESERVED')
+  await db.pool.query("UPDATE visit_work_assignments SET status='DONE',ended_at=clock_timestamp() WHERE id=$1",[late])
   const startOnce=()=>call(host.port,tls.a,'/api/v1/flow',{...base,...tech,'Idempotency-Key':randomUUID()},
     {...stamp,command:startStep})
   const startRace=await Promise.all([startOnce(),startOnce()])

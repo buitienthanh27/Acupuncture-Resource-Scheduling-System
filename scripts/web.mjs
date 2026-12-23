@@ -21,7 +21,7 @@ const links = new Map([
 ])
 const desktopOnly = /^\/(?:setup|recover|recovery-code|ops|api\/v1\/(?:auth\/owner|ops\/(?:status|backup-space-threshold|acknowledge|recovery)|system\/startup))(?:\/|$)/i
 
-export async function startLocalWeb({ port = 5173, team = false, dispatch = false, password = randomUUID() } = {}) {
+export async function startLocalWeb({ port = 5173, team = false, dispatch = false, createDb = sandbox, onReminder, password = randomUUID() } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid web port')
   const assets = resolve('dist/web')
   await access(resolve(assets, 'index.html'))
@@ -57,11 +57,11 @@ export async function startLocalWeb({ port = 5173, team = false, dispatch = fals
     await once(server, 'listening')
     host = 'localhost:' + server.address().port
     const origin = 'http://' + host
-    db = await sandbox()
+    db = await createDb()
     const { installation, bindings, seed } = demoFixture(db)
     await seed(password)
     await seedPositions(db,team,dispatch)
-    container = createAppContainer(db.restricted, undefined, installation, { ...bindings, origin, loopbackDemo: true })
+    container = createAppContainer(db.restricted, undefined, installation, { ...bindings, origin, loopbackDemo: true, remind:onReminder??bindings.remind })
     let state = await container.health.startup.read()
     while (state.status === 'STARTING' && !state.retryAllowed) {
       await delay(500)
@@ -100,7 +100,7 @@ if (import.meta.main) {
     console.info(local.origin + '/login')
     console.info('Tài khoản thử   owner (Chủ phòng khám) · admin (Quản trị viên) · leader (Điều phối viên)')
     console.info('Vị trí thử     reception · dispatch · doctor · guide · tech · tech2 · records')
-    if(dispatch) console.info('Thử 7.51       dispatch · 10 lượt, 4 chờ giường · doctor2 chọn Thực hiện thủ thuật · tech3 và tech4')
+    if(dispatch) console.info('Thử điều phối  dispatch (Phân thủ công, Gợi ý, Tự động) · proxy (không đổi chế độ) · 10 lượt, 4 chờ giường · doctor2 chọn Thực hiện thủ thuật')
     else if(team) console.info('Thử theo nhóm  tech bàn giao CF7-04 qua dispatch cho tech2 · CF7-06 đến 10 chờ phân · thêm tech3 và tech4')
     else console.info('Thử chồng pha  dispatch giao CF7-01 → doctor chọn Vai gáy và PKG_EC → dispatch phân → tech2 thực hiện')
     console.info('Mật khẩu chung cho lần chạy này   ' + local.password)

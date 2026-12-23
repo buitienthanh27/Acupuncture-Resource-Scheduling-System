@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 type Migration = '001_extensions' | '010_resources_catalog' | '020_identity_audit'
   | '030_intake_diagnoses' | '031_exam_reservations' | '040_treatment_execution' | '060_workstations'
   | '061_web_configuration' | '062_visit_assignments' | '063_browser_access'
-  | '065_condition_catalog' | '066_details_rooms' | '067_condition_phase_rules'
+  | '065_condition_catalog' | '066_details_rooms' | '067_condition_phase_rules' | '068_dispatch_permissions'
 
 export function readMigration(name: Migration) {
   return readFile(`src/backend/infrastructure/database/migrations/${name}.sql`, 'utf8')

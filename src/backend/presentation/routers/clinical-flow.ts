@@ -12,6 +12,11 @@ const exam={...visit,examVersion:version}
 const record={...visit,courseId:id}
 const session={visitId:id,sessionVersion:version}
 const phase={...session,stepId:id}
+const manual={
+  revision:z.string().regex(/^\d+$/),
+  choice:z.strictObject({visit:id,bed:id,employee:id.nullable(),machine:id.nullable(),
+    monitor:id.nullable(),closer:id.nullable(),mover:id.nullable()}),
+}
 const command=z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('CREATE_PATIENT'),internalCode:text.max(32),displayName:text.max(120),
     birthYear:version.optional(),phone:text.max(30).optional()}),
@@ -32,6 +37,9 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({...session,action:z.literal('INTERRUPT'),decision:z.enum(['COUNT','PRESERVE']),reason:text.max(500)}),
   z.strictObject({...phase,action:z.literal('HANDOFF'),recipientId:id,reason:text.max(500)}),
   z.strictObject({...visit,action:z.literal('REUSE_ORDER'),matchedBook:z.literal(true),sourceOrderId:id,sourceVersion:version}),
+  z.strictObject({action:z.literal('DISPATCH_MODE'),revision:manual.revision,mode:z.enum(['RECOMMEND_ONLY','AUTO_ASSIGN'])}),
+  z.strictObject({action:z.literal('RESUME_AUTO'),revision:manual.revision}),
+  z.strictObject({action:z.literal('MANUAL'),...manual,proposal:text.max(128),reason:text.max(500)}),
   z.strictObject({action:z.literal('ALLOCATE'),revision:z.string().regex(/^\d+$/),proposal:text.max(128)}),
   z.strictObject({...phase,action:z.enum(['START_STEP','PAUSE_STEP'])}),
   z.strictObject({...phase,action:z.literal('COMPLETE_STEP'),earlyReason:text.max(300).optional()}),
@@ -65,6 +73,11 @@ function endpoint(c:z.infer<typeof command>) {
 export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:BoardEvents){
   const router=express.Router({strict:true,caseSensitive:true})
   const json=express.json({limit:'12kb'})
+  router.post('/flow/manual-preview',json,async(req,res)=>{
+    const input=z.strictObject(manual).parse(req.body)
+    res.json(await sessions.execute({...res.locals.credential,action:'ALLOCATE'},true,(tx,actor,s)=>
+      flow.manual(tx,{...actor,stationId:s.stationId},input)))
+  })
   router.post('/patients/lookup',json,async(req,res)=>{
     const {term}=z.strictObject({term:text.max(120)}).parse(req.body)
     res.json(await sessions.execute({...res.locals.credential,action:'LOOKUP'},true,(tx,actor,s)=>
@@ -87,7 +100,7 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
     const key=id.parse(req.get('Idempotency-Key'))
     const {command,...stamp}=body.parse(req.body)
     if(req.path!==endpoint(command))throw new DomainError('INVALID_DATA')
-    const result=await sessions.execute({...res.locals.credential,action:command.action},true,(tx,actor,s)=>
+    const result=await sessions.execute({...res.locals.credential,action:command.action==='MANUAL'?'ALLOCATE':command.action},true,(tx,actor,s)=>
       flow.change(tx,{...actor,stationId:s.stationId},{...command,...stamp,key}))
     if(result.changed)events.publish()
     res.json(result.receipt)

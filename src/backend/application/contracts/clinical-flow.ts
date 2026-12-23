@@ -8,6 +8,8 @@ export interface FlowActor extends WorkViewer {
   mayRecordDischarge:boolean
   mayCloseCourse:boolean
   mayApproveResume:boolean
+  mayChangeMode?:boolean
+  mayResumeAuto?:boolean
   mayInterrupt?:boolean
   mayAckOverrun?:boolean
   mayReviewCategory:boolean
@@ -18,6 +20,10 @@ type Visit={visitId:string;visitVersion:number}
 type RecordVisit=Visit & {courseId:string}
 type Exam=Visit & {examVersion:number}
 type Session={visitId:string;sessionVersion:number}
+export type ManualRequest={
+  revision:string;choice:{visit:string;bed:string;employee:string|null;machine:string|null;
+    monitor:string|null;closer:string|null;mover:string|null}
+}
 export type WorkflowChange=Stamp & (
   | {action:'CREATE_PATIENT';internalCode:string;displayName:string;birthYear?:number|undefined;phone?:string|undefined}
   | {action:'CHECK_IN';patientId:string;patientVersion:number;courseId:string|null;courseVersion:number|null;
@@ -30,6 +36,9 @@ export type WorkflowChange=Stamp & (
       diagnosisId:string;total:number;source:string;primaryGroupId?:string|undefined;overlapRuleId?:string|undefined;runWithDirect?:[string,string]|undefined;procedures?:string[]|undefined})
   | (Visit & {action:'DEFER'})
   | (Visit & {action:'REUSE_ORDER';matchedBook:true;sourceOrderId:string;sourceVersion:number})
+  | {action:'DISPATCH_MODE';revision:string;mode:'AUTO_ASSIGN'|'RECOMMEND_ONLY'}
+  | {action:'RESUME_AUTO';revision:string}
+  | (ManualRequest & {action:'MANUAL';proposal:string;reason:string})
   | {action:'ALLOCATE';revision:string;proposal:string}
   | (Visit & {action:'APPROVE_DAY';day:string;total:number;reason:string})
   | (Visit & {action:'ACK_OVERRUN';courseVersion:number;completed:number;total:number;reason:string})
@@ -51,6 +60,7 @@ export type WorkflowChange=Stamp & (
 )
 export interface FlowApi<Tx> {
   read(tx:Tx,actor:FlowActor,visitId?:string):Promise<unknown>
+  manual(tx:Tx,actor:FlowActor,input:ManualRequest):Promise<unknown>
   search(tx:Tx,actor:FlowActor,term:string):Promise<unknown>
   change(tx:Tx,actor:FlowActor,input:WorkflowChange):Promise<{receipt:unknown;changed:boolean}>
 }

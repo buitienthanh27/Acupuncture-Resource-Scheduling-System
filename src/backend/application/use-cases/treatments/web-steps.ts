@@ -101,6 +101,7 @@ export class PerformWebStep {
     if(input.action==='PAUSE_STEP')return perform('PAUSE',{stepId})
     if(input.action==='START_STEP'){
       check(v.measured,'MEASUREMENT_REQUIRED')
+      check(!(await this.web.store.awaitingGuidance(tx,[v.visitId])).length,'GUIDANCE_REQUIRED')
       if(!t.start)check(!await this.web.store.usedToday(tx,v.patientId,now),'DAY_LIMIT_REVIEW')
       const hours=await this.web.availability(tx,v.windowKey)
       const {policy}=await orders.resources.configuration(tx)

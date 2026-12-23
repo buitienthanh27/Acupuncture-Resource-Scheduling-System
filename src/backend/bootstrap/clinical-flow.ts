@@ -21,18 +21,26 @@ import { PgFlow } from '../infrastructure/repositories/clinical/flow.js'
 import { requireFact as check } from '../domain/clinical/intake.js'
 import { ResourcePorts } from '../application/use-cases/resources/read-catalog.js'
 import {PgConditions} from '../infrastructure/repositories/resources/pg-conditions.js'
+import { WebPlan } from '../application/use-cases/scheduling/web-plan.js'
 import { VisitWorkflow, requireFlowAction } from '../application/use-cases/patients/visit-workflow.js'
+
+export function webEligibility(uow:PgUnitOfWork):Pick<WebClinic,'store'|'availability'|'clinicians'>{
+  const db=uow.resolve
+  const hours=new PgWorkingTime(db)
+  return {store:new PgFlow(db),availability:(tx,key)=>hours.availability(tx,key),
+    clinicians:(tx,position)=>new PgRecipients(db(tx)).linked(position)}
+}
 
 export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCatalogScope,
   referrals:ReferralDependencies):FlowApi<Tx>{
   const db=uow.resolve
   const clinical=new PgClinicalReader(db)
   const dispatch=new PgDispatchCatalog(db)
-  const hours=new PgWorkingTime(db)
+  const eligibility=webEligibility(uow)
   const web:WebClinic={
-    store:new PgFlow(db),availability:(tx,key)=>hours.availability(tx,key),
+    ...eligibility,
     records:(tx,id)=>referrals.candidates(tx,'RECORDS',id),
-    clinicians:(tx,position)=>new PgRecipients(db(tx)).linked(position),
+
   }
   // Inner commands join the authenticated transaction. Their audit writes persist
   // with it. Only the outer command notifies listeners, after WithWebSession commits.
@@ -68,10 +76,15 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       revisions:{advance:(ctx,id,config=false)=>catalog.forTransaction(ctx).advance(id,config)},
       orders:new PgOrders(db),visits:new PgVisitScope(db),patients:new PgPatientScope(db),desk:new PgDeskScope(db)}
     const deps={orders,clinical,catalog:dispatch,controls:dispatch,allocations:new PgAllocation(db)}
-    return {flow:new VisitWorkflow(deps,web,new PgExecution(db),resources),store}
+    return {plan:new WebPlan(deps,web),flow:new VisitWorkflow(deps,web,new PgExecution(db),resources),store}
   }
   return {
     read:(tx,actor,id)=>bind(tx,actor).flow.read(tx,actor,id),
+    async manual(tx,actor,input){
+      check(actor.position==='DISPATCH'&&(!actor.actions||actor.actions.includes('READ_DETAIL')),'FORBIDDEN')
+      const {summary}=await bind(tx,actor).plan.preview(tx,input)
+      return {proposal:summary.proposal,plan:summary.immediate[0]}
+    },
     search:(tx,actor,term)=>bind(tx,actor).flow.search(actor,term),
     async change(tx,actor,input){
       requireFlowAction(actor,input)
@@ -94,11 +107,15 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       const revision=state.revision===current.revision?await resources.advance(actor.accountId,false):
         {revision:current.revision,configVersion:current.configVersion}
       const receipt={...revision,pending:false,value}
-      const entity=visit?.visitId??('patientId' in input?input.patientId:state.snapshot?.key??input.key)
-      await store.audit({actor:actor.accountId,entity,entityType:visit?'visit':'intake',event:'WEB_'+input.action,
-        at:current.now,reason:'reason' in input?input.reason:input.action==='COMPLETE_STEP'&&input.earlyReason?input.earlyReason:input.action,before:visit?{version:visit.version,status:visit.state}:null,
+      const changedMode=input.action==='DISPATCH_MODE'||input.action==='RESUME_AUTO'
+      const modeData=changedMode?value as {before:unknown;mode:string;autoPaused:boolean}:null
+      const entity=input.action==='MANUAL'?input.choice.visit:visit?.visitId??('patientId' in input?input.patientId:state.snapshot?.key??input.key)
+      await store.audit({actor:actor.accountId,entity,entityType:changedMode?'dispatch':visit||input.action==='MANUAL'?'visit':'intake',event:'WEB_'+input.action,
+        at:current.now,reason:'reason' in input?input.reason:input.action==='COMPLETE_STEP'&&input.earlyReason?input.earlyReason:input.action,before:visit?{version:visit.version,status:visit.state}:modeData?.before??null,
         after:{position:actor.position,station:actor.stationId,revision:receipt.revision,
-          ...input.action==='COMPLETE_STEP'?{employeeId:actor.employeeId,stepId:input.stepId,early:(value as {early:boolean}).early}:
+          ...modeData?{mode:modeData.mode,autoPaused:modeData.autoPaused}:
+          input.action==='MANUAL'?{assigned:(value as {assigned:unknown}).assigned,source:'MANUAL_OVERRIDE'}:
+          input.action==='COMPLETE_STEP'?{employeeId:actor.employeeId,stepId:input.stepId,early:(value as {early:boolean}).early}:
           input.action==='HANDOFF'?{stepId:input.stepId,recipientId:input.recipientId}:
           input.action==='PROXY_COMPLETE'?{employeeId:input.employeeId,stepId:input.stepId,source:input.source,
             effectiveAt:input.effectiveAt,recordedAt:current.now}:{employeeId:actor.employeeId}}},[])

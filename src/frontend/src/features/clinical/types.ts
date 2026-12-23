@@ -4,7 +4,10 @@ export type Stamp={windowKey?:string|null;start?:number|null;originalEnd?:number
   personal?:{start:number;end:number}|null;epoch:string;configVersion:number;now:number;position:string;canMeasure:boolean;actions:string[]|null}
 export type Action={action:string;visitId?:string;[key:string]:unknown}
 export type Send=(source:Stamp,command:Action,message:string)=>Promise<boolean>
+export type ManualChoice={visit:string;bed:string;employee:string|null;machine:string|null;monitor:string|null;closer:string|null;mover:string|null}
+export type ManualPreview={proposal:string;plan:Placement}
 export interface Control {busy:boolean;send:Send;refresh:()=>void}
+export type Preview=(revision:string,choice:ManualChoice,signal:AbortSignal)=>Promise<ManualPreview>
 export type Named={id:string;name:string;code:string}
 export type Pair={primaryGroupId:string;overlapRuleId:string;runWithDirect:[string,string];allowSameEmployee:boolean}
 export type Method=Named & {procedureId:string;totalMinutes:number;steps:{stepKind:string;durationMinutes:number}[]}
@@ -17,7 +20,7 @@ export type Issue={id:string;stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'
 export const issueNames={REFUSED:'Từ chối thủ thuật',DEVICE:'Sự cố thiết bị',HANDOFF:'Cần bàn giao',STOP:'Cần dừng điều trị',TIME:'Thời gian khác dự kiến'}
 export type Phase={plannedStart:number;plannedEnd:number;actualStart:number|null;actualEnd:number|null;id:string;kind:string;status:string;method:string;employee:string;equipment:string|null;start:number;end:number}
 export type Step=Pick<Phase,'kind'|'method'|'status'> & {id:string;started:number|null;finished:number|null;early?:boolean;deadline:number|null;planned:number;minutes:number;pauseId:string|null;resumeApproved:boolean;latest:number|null;canStart:boolean;canFinish:boolean;earliest:number|null}
-export type Detail=Stamp & {visitId:string;visitVersion:number;examVersion:number;deskCode?:string;deskId:string|null;state:string;
+export type Detail=Stamp & {guiding?:boolean;visitId:string;visitVersion:number;examVersion:number;deskCode?:string;deskId:string|null;state:string;
   pressure?:{systolic:number|null;diastolic:number|null;at:number|null};returning?:boolean;total:number|null;completed:number;measured:boolean;options?:Options;sessionVersion:number;sessionStatus:string;steps?:Step[];issues?:Issue[];
   bedCode?:string;cleanAfter:number|null}
 export type BoardVisit={visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean;desk:string|null;
@@ -26,12 +29,13 @@ export type Bed={id:string;code:string;zone:string;admin:string;state:'READY'|'R
 export type Part={kind:string;item:string;employee:string;equipment:string|null;start:number;end:number;busyUntil:number}
 export type Placement={visit:string;bed:string;start:number;release:number;parts:Part[]}
 export type Slot={start:number;end:number;employee:string;bed:string;machine:string|null;packageId:string;requiredMinutes:number}
-export type Plan={revision:string;proposal:string;asOf:number;immediate:Placement[];future:Placement[];
+export type ManualOption={visit:string;doctor:boolean;monitor:boolean;closer:boolean;machines:string[];machineRequired:boolean}
+export type Plan={mode:'RECOMMEND_ONLY'|'AUTO_ASSIGN';autoPaused:boolean;options:ManualOption[];revision:string;proposal:string;asOf:number;immediate:Placement[];future:Placement[];
   skipped:{visit:string;reason:string}[];shortfalls:{visit:string;minimumMissingMinutes:number}[];
   gap:{slot:Slot|null;durationMinutes:number;targetMinutes:number;targetReached:boolean;intakeOpen:boolean;slots:Slot[]}|null;
   termination:string}
 export type Board=Stamp & {outstanding:{visitId:string;sessionVersion:number;bedCode:string;issues:Issue[]}[];start:number|null;end:number|null;cutoff:number|null;accepting:boolean;visits:BoardVisit[];
-  plan:Plan|null;mayInterrupt:boolean;technicians:{id:string;name:string}[];doctors:{id:string;name:string}[];desks:{id:string;code:string}[];beds:Bed[];
+  plan:Plan|null;mayChangeMode:boolean;mayResumeAuto:boolean;mayInterrupt:boolean;technicians:{id:string;name:string}[];doctors:{id:string;name:string}[];desks:{id:string;code:string}[];beds:Bed[];
   staff:{id:string;name:string}[];machines:(Named&{location:string|null;admin:string})[];programs:{id:string;name:string}[]}
 export type Follow={visitId:string;patientCode:string;status:string}
 export type Timer={visitId:string;stepId:string;method:string;bed:string;end:number;paused:boolean}

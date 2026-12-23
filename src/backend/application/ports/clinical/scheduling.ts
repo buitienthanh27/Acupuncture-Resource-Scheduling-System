@@ -12,7 +12,7 @@ export interface Reader {
   read(context: ReadSnapshotContext): Promise<Inputs>
 }
 export type Job =
-  | { type: 'evaluate'; snapshot: Snapshot; manual?: ManualChoice }
+  | { type: 'evaluate'; snapshot: Snapshot; manual?: ManualChoice; programs?:readonly Program[] }
   | { type: 'forecast'; snapshot: Snapshot; profile: Profile | null; programs: readonly Program[] }
   | { type: 'simulate'; snapshot: Snapshot; horizon: number }
 export type Output =

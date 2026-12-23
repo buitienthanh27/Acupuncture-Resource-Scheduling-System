@@ -60,7 +60,13 @@ export class BoardEvents {
       if(generation!==this.generation)client.invalidate()
     }
   }
-  publish(){this.generation++;for(const client of this.clients)client.invalidate()}
+  private notify?:()=>void
+  onCommit(callback:()=>void){this.notify=callback}
+  publish(wake=true){
+    this.generation++
+    for(const client of this.clients)client.invalidate()
+    if(wake&&!this.stopping)this.notify?.()
+  }
   revoke(user:string,session?:string){
     this.generation++
     for(const c of this.clients)if(c.state.user===user&&(!session||session===c.state.session))c.close()

@@ -30,6 +30,16 @@ Chạy `npm.cmd run web:dispatch` thay cho `npm.cmd run web`. Dùng mật khẩu
 
 Chạy `npm.cmd run test:web-dispatch` để kiểm tự động. [Kết quả và phạm vi đã thử](Docs/process/evidence/oc07-dispatch-751.md).
 
+### Phân thủ công và tự động
+
+Dùng bộ 10 lượt ở trên. Mỗi cách dưới đây bắt đầu với một bộ dữ liệu mới.
+
+- **Chọn một lượt**. Đăng nhập `dispatch`, vào **Chờ phân giường → CF7-06 → Phân thủ công**. Chọn G03 và Bác sĩ mẫu B, kiểm tra từng bước và thời điểm trả giường. Ghi lý do, chọn **Xem lại phân công → Xác nhận phân công**. CF7-07 vẫn ở hàng chờ. Nếu một trạm khác vừa phân, chọn **Tính lại** và kiểm tra lại lịch.
+- **Phân tự động**. Chọn **Tự động → Bật tự động**. Máy chủ giữ giường cho CF7-06 và CF7-07. CF7-08 thiếu máy, CF7-09 chờ hướng dẫn. Các bước đã phân vẫn chờ người thực hiện bắt đầu. Chọn **Gợi ý** để dừng tự phân lượt mới, giữ nguyên việc đã giao.
+- **Kiểm quyền**. Mở cửa sổ riêng tư với `proxy` để xem chế độ chung. Tài khoản thử này có thể duyệt phân công nhưng không được đổi chế độ. Nếu Auto đang tạm ngưng sau sự cố, người có quyền tiếp tục phải đối chiếu trước khi xác nhận.
+
+Chạy `npm.cmd run test:dispatch-actions` để kiểm cả hai cách phân và tác vụ nền trên dữ liệu giả riêng. [Bằng chứng kiểm thử](Docs/process/evidence/oc07-dispatch-actions.md).
+
 ## Thử bàn giao và phân nhóm
 
 Chạy `npm.cmd run web:team` thay cho `npm.cmd run web` trên cùng cổng 5173. Bản này thêm KTV mẫu C (`tech3`), D (`tech4`) và năm lượt thử đã có chỉ định. Vào các phiên trình duyệt riêng hoặc đăng xuất để đổi người. Tất cả dùng mật khẩu thử in ở cửa sổ chạy web.

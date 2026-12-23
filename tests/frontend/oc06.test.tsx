@@ -245,7 +245,7 @@ it('OPS-01 printing a blank form keeps copies on failure and creates no visits',
   await screen.findByLabelText('Số bản in')
   fill('Số bản in','3');click('In phiếu A4')
   await screen.findByText('Chưa in được phiếu')
-  click('Thử in lại')
+  fireEvent.click(await screen.findByRole('button',{name:'Thử in lại'}))
   await screen.findByText(/Đã gửi lệnh in/)
   expect(printBlank.mock.calls).toEqual([[3],[3]])
   expect(fetch.mock.calls.some(([,init])=>init.method==='POST')).toBe(false)

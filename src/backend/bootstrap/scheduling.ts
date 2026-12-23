@@ -5,6 +5,8 @@ import type { TransactionContext } from '../domain/shared/transaction-context.js
 import type { ResourceActions } from '../application/contracts/resources.js'
 import { RunCapacitySimulation, ReadSimulationComparison } from '../application/use-cases/scheduling/simulate.js'
 import { ReadDispatchBoard } from '../application/use-cases/scheduling/board.js'
+import { webInputs } from '../application/use-cases/scheduling/web-plan.js'
+import { webEligibility } from './clinical-flow.js'
 import { AutoDispatch } from '../application/use-cases/scheduling/auto.js'
 import { PgSystemAudit } from '../infrastructure/repositories/identity/system-audit.js'
 import { createHmac, randomBytes } from 'node:crypto'
@@ -23,7 +25,7 @@ import { SchedulingExecutor } from '../infrastructure/workers/scheduling/executo
 import { dispatchRouter } from '../presentation/routers/dispatch.js'
 
 export function composeScheduling(uow: PgUnitOfWork, orders: OrderDependencies, actions: ResourceActions<TransactionContext>,invalidateDaily:InvalidateDaily,
-  authenticate: (review?:boolean) => Promise<string | null>, denied: (requestId: string) => Promise<void>) {
+  authenticate: (review?:boolean) => Promise<string | null>, denied: (requestId: string) => Promise<void>,verify?:()=>Promise<void>) {
   const runner = new PgReadSnapshotRunner(uow)
   const data = { orders, clinical: new PgClinicalReader(uow.resolve), catalog: new PgDispatchCatalog(uow.resolve) }
   const deps: SchedulingDeps = {
@@ -36,7 +38,11 @@ export function composeScheduling(uow: PgUnitOfWork, orders: OrderDependencies, 
   const writes = { ...data, controls: data.catalog, allocations: new PgAllocation(uow.resolve) }
   const commit = new CommitDispatch(writes)
   const audit = new PgSystemAudit(uow.resolve)
-  const auto = new AutoDispatch(writes, deps, {
+  const web=verify?webEligibility(uow):null
+  const project=web?async (tx:TransactionContext,inputs:Awaited<ReturnType<typeof readInputs>>)=>webInputs(web,tx,inputs):undefined
+  const auto = new AutoDispatch(writes, project?{executor:deps.executor,reader:{runner,
+    read:async ctx=>project(runner.transaction(ctx),await deps.reader.read(ctx))}}:deps, {
+    ...project&&verify?{project,verify}:{},
     audit: (tx, key, value, action) => audit.record(tx, key, value, action),
     advance: tx => data.catalog.advanceSystem(tx),
   })

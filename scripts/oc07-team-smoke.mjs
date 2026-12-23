@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright-core'
+import { sandbox } from './demo/database.mjs'
 import { startLocalWeb } from './web.mjs'
 
 const executablePath = [
@@ -10,8 +11,15 @@ const executablePath = [
 ].find(file => file && existsSync(file))
 if (!executablePath) throw new Error('Cần Chrome hoặc Edge, có thể đặt CLINICFLOW_BROWSER')
 const examining=process.argv.includes('--examining')
-const dispatch=process.argv.includes('--dispatch')||examining
-const demo = await startLocalWeb({team:!dispatch,dispatch,port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
+const manual=process.argv.includes('--manual')
+const automatic=process.argv.includes('--automatic')
+const background=process.argv.includes('--background')
+let fixture
+let reminders=0
+const dispatch=background||process.argv.includes('--dispatch')||examining||manual||automatic
+const demo = await startLocalWeb({team:!dispatch,dispatch,
+  ...(background?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
+  port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
 let browser
 try {
   browser = await chromium.launch({executablePath,headless:true})
@@ -75,7 +83,13 @@ try {
   const board=await get(desk)
   const {plan}=board
   console.info('Đề xuất',plan?.immediate.length,'xếp sau',plan?.future.length,plan?.termination)
-  if(examining){
+  if(background){
+    const {testBackground}=await import('./oc07-dispatch-actions.mjs')
+    await testBackground({pool:fixture.pool,notified:()=>reminders,desk,other,first,second,get,write,button})
+  }else if(manual||automatic){
+    const {testDispatchActions}=await import('./oc07-dispatch-actions.mjs')
+    await testDispatchActions({desk,first,second,other,get,write,shot,button,board,jobs,manual})
+  }else if(examining){
     const id=code=>jobs.find(j=>j.patientCode==='CF7-'+code).visitId
     await button(desk,/^Chờ khám/).click()
     await button(desk,/CF7-02/).first().click()
@@ -112,7 +126,25 @@ try {
     await button(desk,/^Chờ phân giường/).click()
     await desk.page.getByText(/Cần bác sĩ trực tiếp/).first().waitFor()
     await shot(desk,'examining')
-    console.info('OK · Bác sĩ đang khám, KTV trống không được làm thay Kéo. Phương án cũ bị từ chối.')
+    const auth=await (await desk.get('auth/me')).json()
+    const blocked=await desk.request.post(desk.origin+'/api/v1/flow/manual-preview',{
+      headers:{Origin:desk.origin,'X-CSRF-Token':auth.csrfToken},
+      data:{revision:taken.plan.revision,choice:{visit:id('06'),bed:board.beds.find(b=>b.code==='G03').id,
+        employee:null,machine:null,monitor:null,closer:null,mover:null}}
+    })
+    assert.equal(blocked.status(),409)
+    assert.equal((await blocked.json()).error.code,'RESOURCE_CONFLICT')
+    const enable=await write(desk,taken,{action:'DISPATCH_MODE',mode:'AUTO_ASSIGN',revision:taken.plan.revision})
+    assert.equal(enable.status(),200,await enable.text())
+    let current
+    for(let i=0;i<40;i++){
+      current=await get(other)
+      if(current.visits.find(v=>v.visitId===id('07')).state==='ALLOCATED')break
+      await new Promise(resolve=>setTimeout(resolve,250))
+    }
+    assert.equal(current.visits.find(v=>v.visitId===id('07')).state,'ALLOCATED')
+    assert.equal(current.visits.find(v=>v.visitId===id('06')).bed,null)
+    console.info('OK · Bác sĩ đang khám, cả gợi ý, phân tay và Auto chặn Kéo. Auto phân lượt khác đủ điều kiện. Phương án cũ bị từ chối.')
   }else if(dispatch){
     const id=code=>jobs.find(j=>j.patientCode==='CF7-'+code&&j.kind==='VISIT').visitId
     assert.equal(plan.immediate.length,2)

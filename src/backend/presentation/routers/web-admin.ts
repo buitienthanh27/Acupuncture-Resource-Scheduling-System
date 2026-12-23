@@ -8,7 +8,7 @@ const version=z.int32().positive()
 const grant=z.strictObject({
   position:z.enum(positions),templateId:z.uuid().nullable(),templateVersion:version.nullable(),medicalStaff:z.boolean(),
   permissions:z.array(z.enum(['MEASURE','REVIEW_CATEGORY','COMPLETE_RECORD','CONFIRM_FOR_OTHER','RECORD_DISCHARGE',
-    'CLOSE_COURSE','APPROVE_RESUME','INTERRUPT','ACK_OVERRUN'])).max(9),
+    'CLOSE_COURSE','APPROVE_RESUME','INTERRUPT','ACK_OVERRUN','DISPATCH_MODE','RESUME_AUTO'])).max(11),
 })
 const account=z.strictObject({
   username:z.string().trim().min(1).max(64),displayName:z.string().trim().min(1).max(120),

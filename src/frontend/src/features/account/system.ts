@@ -8,6 +8,7 @@ export const labels:Record<string,string>={
   READ_DETAIL:'Xem chi tiết được giao',READ_SHIFT:'Xem ca làm việc',LOOKUP:'Tìm hồ sơ',CREATE_PATIENT:'Tạo hồ sơ bệnh nhân',
   CHECK_IN:'Tiếp nhận',DEFER:'Hẹn lại',MEASURE:'Xác nhận đo huyết áp',REUSE_ORDER:'Dùng lại chỉ định',MY_HOURS:'Chỉnh giờ làm cá nhân',
   REFERRAL_TARGETS:'Xem người có thể nhận việc',INTAKE_GATE:'Mở và ngừng tiếp nhận',ASSIGN_EXAM:'Phân khám',
+  DISPATCH_MODE:'Đổi chế độ phân công',RESUME_AUTO:'Cho phép tiếp tục tự động sau sự cố',
   ASSIGN_GUIDE:'Phân hướng dẫn',ALLOCATE:'Phân giường',ACK_OVERRUN:'Xác nhận vượt số buổi',INTERRUPT:'Xử lý gián đoạn',
   HANDOFF:'Bàn giao',PROXY_COMPLETE:'Ghi nhận thay',CONFIRM_FOR_OTHER:'Ghi nhận thay',OVERTIME:'Chỉnh tăng ca',
   START_EXAM:'Bắt đầu khám',SIGN_ORDER:'Ký chỉ định',FINISH_PENDING:'Bổ sung kết quả',APPROVE_DAY:'Duyệt ngoại lệ trong ngày',

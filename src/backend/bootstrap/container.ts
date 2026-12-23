@@ -9,6 +9,7 @@ import { composeReports } from './reporting.js'
 import { PgClinicalReader } from '../infrastructure/repositories/clinical/scheduling.js'
 import { PgExecution } from '../infrastructure/repositories/clinical/execution.js'
 import { ReminderLoop } from './reminders.js'
+import { PgDispatchLease } from '../infrastructure/database/pg-dispatch-lease.js'
 import { AutoLoop } from './auto.js'
 import type { Settings } from '../config/settings.js'
 import { composeIdentity, type IdentityBindings } from './identity.js'
@@ -25,14 +26,14 @@ import { pgReadiness } from '../infrastructure/database/pg-readiness.js'
 
 export type LocalBindings = Omit<CatalogBindings, 'security'|'clinical'> & IdentityBindings & {remind?:()=>void;exportMaxRows?:number;opsDirectory?:string}
 
-export function protectedApi(uow: PgUnitOfWork, installation: StartupPorts, local: LocalBindings & Partial<Pick<CatalogBindings,'clinical'>>, launchKey?:string,afterRelease:()=>Promise<void>=async()=>{}) {
+export function protectedApi(uow: PgUnitOfWork, installation: StartupPorts, local: LocalBindings & Partial<Pick<CatalogBindings,'clinical'>>, launchKey?:string,afterRelease:()=>Promise<void>=async()=>{},verify?:()=>Promise<void>) {
   const catalog = new PgCatalogScope(uow.resolve)
   const { router, security, authenticate, denied, digest, events } = composeIdentity(uow, installation, local, async (tx, lock) => {
     const state = await catalog.forTransaction(tx).operations(lock)
     return { id: state.datasetId, recovery: state.recovery, epoch: state.epoch }
   }, tx=>catalog.forTransaction(tx).operations(false))
   const publish: LocalBindings['publish'] = event => {
-    events.publish()
+    events.publish(false)
     reminders.refresh()
     try { local.publish(event) } finally { if (event.operation !== 'DISPATCH_REVIEW') loop.changed() }
   }
@@ -44,7 +45,7 @@ export function protectedApi(uow: PgUnitOfWork, installation: StartupPorts, loca
     revisions: { advance: (tx, actor, config = false) => catalog.forTransaction(tx).advance(actor, config) },
     publish: event => publish({ operation: event.operation, revision: event.revision, value: { epoch: event.epoch } }),
     notifyFailure: local.notifyFailure,
-  }, authenticate, denied)
+  }, authenticate, denied,verify)
   const log=new IncidentLog(uow.resolve)
   const ops={uow,security,state:resources.ports.backupSettings.bind(resources.ports),
     acknowledged:async(tx:Parameters<typeof uow.resolve>[0],epoch:string,channel:string,since:number)=>
@@ -78,7 +79,11 @@ export function protectedApi(uow: PgUnitOfWork, installation: StartupPorts, loca
     const state=await resources.ports.current(tx,false)
     const {preferences}=await resources.ports.configuration(tx)
     return {now:state.now,minutes:preferences.overdueReminderMinutes,pending:state.recovery?[]:await store.deadlines(tx)}
-  }),()=>local.remind?.(),local.notifyFailure)
+  }),()=>{
+    if(verify)events.publish(false)
+    local.remind?.()
+  },local.notifyFailure)
+  events.onCommit(()=>{loop.changed();reminders.refresh()})
   return { router, beginRecovery:new BeginRecovery(recovery), ports: resources.ports, reminders, loop, auto: clinical.auto, startup, events }
 }
 
@@ -99,9 +104,15 @@ export function createAppContainer(config: Settings, launch?: { key: string; unc
   const pool = config.db ? createPool(config.db, () => logger.warn('Database connection lost')) : undefined
   const database = pool ? pgReadiness(pool) : async () => false
   const transactions = pool ? new PgUnitOfWork(pool) : undefined
+  const lease:PgDispatchLease|undefined=pool&&catalog?.loopbackDemo?new PgDispatchLease(pool,catalog.datasetId,()=>{
+    void resources?.loop.stop()
+    void resources?.reminders.stop()
+    void resources?.startup.requireAutoConfirmation().then(()=>resources.events.publish(false))
+      .catch(()=>logger.warn('Could not persist dispatch suspension'))
+  }):undefined
   // Leave authenticated routes unmounted until installation, IAM and clinical readers are present.
   const resources = transactions && installation && catalog ? protectedApi(transactions, installation,
-    {...catalog,...(config.exportMaxRows?{exportMaxRows:config.exportMaxRows}:{}),...(config.opsDirectory?{opsDirectory:config.opsDirectory}:{})}, launch?.key,afterRelease) : undefined
+    {...catalog,...(config.exportMaxRows?{exportMaxRows:config.exportMaxRows}:{}),...(config.opsDirectory?{opsDirectory:config.opsDirectory}:{})}, launch?.key,afterRelease,lease?()=>lease.verify():undefined) : undefined
   // Only the disposable browser fixture is new on every launch.
   const startup = new ReadStartup(database, resources?.startup ?? installation ?? foundationOnly, launch?.unclean ?? !catalog?.loopbackDemo)
   async function afterRelease(){
@@ -129,6 +140,7 @@ export function createAppContainer(config: Settings, launch?: { key: string; unc
       launchKey: launch?.key,
       startup: {
         async read(retry = false) {
+          await lease?.acquire()
           const state = await startup.read(retry)
           if (state.status === 'READY') {resources?.loop.start();resources?.reminders.start()}
           return state
@@ -147,6 +159,7 @@ export function createAppContainer(config: Settings, launch?: { key: string; unc
       resources?.events.close()
       await resources?.loop.stop()
       await resources?.reminders.stop()
+      await lease?.close()
       await pool?.end()
     },
   }

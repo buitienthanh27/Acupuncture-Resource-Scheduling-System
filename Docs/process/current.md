@@ -39,6 +39,8 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 
 **OC-07 · Điều phối 7.51.** Bảng và Phòng thủ thuật dùng chung hình giường, máy và nhãn trạng thái với Danh mục. Thu nhỏ hình khi hiển thị lượt, giữ riêng đề xuất và thực tế. Giữ mốc cuối ca gốc qua nhiều lần tăng ca, chỉ xét người khai đủ giờ cho phần kéo dài. Cấu hình bác sĩ trực tiếp theo bước. [Kiểm 7.51](evidence/oc07-dispatch-751.md) · [Thử 10 lượt](../../README.md#thử-điều-phối-10-lượt).
 
+**OC-07 · Phân công trên web.** Điều phối chọn tay một lượt hoặc duyệt toàn nhóm có thể làm ngay. Đổi chế độ toàn cơ sở và tiếp tục tự động sau sự cố là hai quyền riêng. Máy chủ đối chiếu lại trước khi giữ nguồn lực, chặn cả lúc bắt đầu nếu chưa hoàn tất hướng dẫn. [Thử tại quầy](../../README.md#phân-thủ-công-và-tự-động) · [Bằng chứng](evidence/oc07-dispatch-actions.md).
+
 ## OC07-PATIENTS
 
 **23/12/2026 · Chủ dự án chốt BN01A–BN08A trong trao đổi OC-07.** Tám phương án trong [review Bệnh nhân](../requirements/oc07-patient-review.md) chuyển thành yêu cầu web. Tiếp nhận mở ở ô tìm hoặc quét, phân biệt người trùng sau đối chiếu, cho ghi rõ chưa biết năm sinh. Mã mới tự tăng qua năm. Quầy tạo và nhận khách mới có mặt hoặc xác nhận sổ khớp trong một thao tác. Trả kết quả từng bước khi gián đoạn. Danh sách lưu hồ sơ riêng và mở ba ngày hoạt động gần nhất. Lượt hôm nay ưu tiên lượt chưa xong.

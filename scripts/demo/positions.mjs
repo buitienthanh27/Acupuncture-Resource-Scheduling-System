@@ -11,13 +11,15 @@ export async function seedPositions(db,team=false,dispatch=false) {
   try {
     await client.query('BEGIN')
     await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[db.role])
-    for (const migration of ['060_workstations','061_web_configuration','062_visit_assignments','063_browser_access','064_system_admin','065_condition_catalog','066_details_rooms','067_condition_phase_rules']) {
+    for (const migration of ['060_workstations','061_web_configuration','062_visit_assignments','063_browser_access','064_system_admin','065_condition_catalog','066_details_rooms','067_condition_phase_rules','068_dispatch_permissions']) {
       await client.query(await readFile('src/backend/infrastructure/database/migrations/'+migration+'.sql','utf8'))
     }
     await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
     await client.query(await readFile('tests/integration/fixtures/oc07-conditions.sql','utf8'))
     // Only the isolated local dataset gets this illustrative approval and synthetic technician.
     await client.query(`
+      UPDATE user_positions SET permissions=permissions||ARRAY['DISPATCH_MODE','RESUME_AUTO']
+        WHERE position='DISPATCH' AND user_id=(SELECT id FROM users WHERE username='dispatch');
       INSERT INTO condition_phase_rules(id,group_id,machine_version_id,direct_version_id,allow_same_employee,version,approved_by)
         SELECT uuidv4(),g.id,ma.id,di.id,true,1,u.id FROM condition_groups g CROSS JOIN users u
         JOIN procedures a ON a.code='ELECTRO_ACUPUNCTURE' JOIN procedures b ON b.code='MOXIBUSTION'

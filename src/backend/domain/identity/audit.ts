@@ -11,7 +11,7 @@ const fields = new Set([
   'durationMinutes','allowCloseoutHandoff','totalMinutes','defaultSessions','sequence','concurrentPairs',
   'uses','returnDays','reviewAfter','exam','between','cleanup','transition','move','budgetMs','horizon','candidates',
   'calendar','timezone','cutoffBeforeEndMinutes','windows','tieBreakMode','waitAlertBypasses','waitAlertMinutes',
-  'overdueReminderMinutes','departed','replacement','verifiedUnused','mode','resume','sessionId','assigned','source','bypasses','earlier','later','gate','windowKey','cutoff','until','approvedBy','patientId','courseId','visitId','completed','total','examDeskId','examinerId','at','policyVersion','next',
+  'overdueReminderMinutes','departed','replacement','verifiedUnused','mode','autoPaused','resume','sessionId','assigned','source','bypasses','earlier','later','gate','windowKey','cutoff','until','approvedBy','patientId','courseId','visitId','completed','total','examDeskId','examinerId','at','policyVersion','next',
 ])
 
 export function auditSnapshot(value: unknown): unknown {

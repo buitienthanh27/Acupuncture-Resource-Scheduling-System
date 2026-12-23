@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
+import {useEditorState} from '../account/EditorMemory'
 import {useConfirmation} from '../Confirmation'
 import w from './Work.module.css'
 import {IssuePanel} from './IssuePanel'
@@ -6,6 +7,8 @@ import {Action,duration,Sheet,useClock} from './Workspace'
 import {Equipment,Status} from '../resources/Art'
 import b from '../resources/Resources.module.css'
 import {can,issueNames,keyText,label,time,type Board,type BoardVisit,type Control,type Job,type Placement} from './types'
+import {DispatchMode,ManualAssignment} from './DispatchActions'
+import type {Preview} from './types'
 import {Timeline} from './Timeline'
 import s from './Clinical.module.css'
 
@@ -64,11 +67,12 @@ function TimeLeft({server,end}:{server:number;end:number}){
   return <b data-due={end<=now}>{end<=now?'Quá dự kiến '+duration(now-end)+' · Kiểm tra bước':'Còn '+duration(end-now)}</b>
 }
 
-export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Control}){
+export function Dispatch({data,jobs,control,preview,draft}:{data:Board;jobs:Job[];control:Control;preview:Preview;draft:(v:boolean)=>void}){
   const [screen,tab]=useState(0),[filter,group]=useState(3),[query,search]=useState(''),[room,zone]=useState('')
   const [program,filterProgram]=useState('')
   const [selection,choose]=useState(''),[axis,scale]=useState('bed')
   const stage=useRef<HTMLDivElement>(null)
+  const [manual,setManual]=useEditorState('dispatch-manual-visit','')
   const [drawer,open]=useState<'visit'|'gaps'|'alerts'|'absent'|'due'|null>(null)
   function inspect(id:string){choose(id);open('visit')}
   useEffect(()=>{
@@ -103,7 +107,7 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
   })
   const hasOverlap=(p:Placement)=>p.parts.some(d=>d.kind==='DIRECT'&&p.parts.some(r=>r.kind==='MACHINE_RUN'&&d.start<r.end&&d.end<=r.end))
   const location=(id:string|null)=>[bed(id)?.zone,bed(id)?.code].filter(Boolean).join(' / ')
-  const summary=(p:Placement)=>[caption(p.visit),location(p.bed),...new Set(p.parts.map(x=>name(x.employee)))].join(' · ')
+  const summary=(p:Placement)=>[caption(p.visit),location(p.bed),team(p.parts)].join(' · ')
   const resource=(id:string|null)=>data.machines.find(m=>m.id===id)?.code
   const phaseName=(p:{kind:string;equipment:string|null})=>[label[p.kind]??p.kind,resource(p.equipment)].filter(Boolean).join(' · ')
   function allocate(){
@@ -138,6 +142,9 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
   const alerts=all.filter(v=>v.issues.some(i=>!i.ackAt))
   const alertCount=alerts.length+archived.length
   const selectedPlan=current??(!active?immediate[0]:undefined)
+  const team=(items:{employee:string}[])=>[...new Set(items.map(x=>x.employee))].map(name).join(', ')
+  const automatic=plan?.mode==='AUTO_ASSIGN'&&!plan.autoPaused
+  const target=active?.visitId??selectedPlan?.visit
   const details=current?.parts.map(p=>({...p,method:active?.itemNames[p.item]}))??active?.phases??[]
   const employees=new Set(details.map(x=>x.employee))
   const tail=current&&details.length?Math.round((current.release-Math.max(...details.map(x=>x.end)))/60000):0
@@ -148,6 +155,7 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
         {screens.map((t,i)=><button key={t} aria-pressed={screen===i} onClick={()=>tab(i)}>{t}</button>)}
         <i aria-hidden="true" style={{transform:'translateX('+screen*100+'%)'}}/>
       </div>
+      {plan&&<DispatchMode plan={plan} data={data} control={control}/>}
       {!!absent.length&&<button onClick={()=>open('absent')}>Tạm vắng · {absent.length}</button>}
       {!!alertCount&&<button className={w.alerts} onClick={()=>open('alerts')}>Cần nhận · {alertCount} lượt</button>}
       <span>{time(data.start)} – {time(data.end)} · Ngừng nhận {time(data.cutoff)}</span>
@@ -209,7 +217,10 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
                   {due&&<b data-due>Chờ nhận báo cáo KTV</b>}
                   {id&&<strong>{suggestion?(immediate.includes(suggestion)?'Đề xuất · ':'Dự kiến · '):''}{caption(id)}</strong>}
                   {occupied&&!live.length&&<small>{next(occupied,data)}</small>}
-                  {suggestion&&<small>{name(suggestion.parts[0]?.employee??'')} · {time(suggestion.start)} – {time(suggestion.release)}</small>}
+                  {occupied?.state==='ALLOCATED'&&occupied.phases[0]&&<small>
+                    {team(occupied.phases)} · {time(Math.min(...occupied.phases.map(p=>p.plannedStart)))} – {time(Math.max(...occupied.phases.map(p=>p.plannedEnd)))}
+                  </small>}
+                  {suggestion&&<small>{team(suggestion.parts)} · {time(suggestion.start)} – {time(suggestion.release)}</small>}
                   {live.map(p=><span key={p.id}><small>{p.method}{screen===2?' · '+name(p.employee):''}</small>
                     {p.status==='PAUSED'?<b>Đã dừng</b>:<TimeLeft server={data.now} end={p.end}/>}</span>)}
                   {id&&(screen===2||machine&&machine.admin!=='ACTIVE')&&<small data-off={machine&&machine.admin!=='ACTIVE'}>{x.zone} · {machineLabel}</small>}
@@ -225,13 +236,17 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
               <div><strong>{active?caption(selection):plan?'Chưa có lượt phân ngay':'Kiểm tra ca và chính sách'}</strong>
                 <small>{active?next(active,data):plan?'Tính lúc '+time(plan.asOf)+' · '+plan.future.length+' lượt xếp sau':''}</small></div>}
             {(active||selectedPlan)&&<button onClick={()=>inspect(active?.visitId??selectedPlan!.visit)}>Xem chi tiết</button>}
-            {can(data,'ALLOCATE')&&immediate.length>0&&(!active||current&&immediate.includes(current))&&
+            {can(data,'ALLOCATE')&&target&&plan?.options.some(o=>o.visit===target)&&
+              <button disabled={control.busy} onClick={()=>setManual(target)}>Phân thủ công</button>}
+            {!automatic&&can(data,'ALLOCATE')&&immediate.length>0&&(!active||current&&immediate.includes(current))&&
               <Action busy={control.busy} disabled={!ready} onClick={allocate}>{immediate.length===1?'Phân giường '+bed(immediate[0]!.bed)?.code:
                 'Phân '+immediate.length+' lượt'}</Action>}
           </>}
         </footer>
       </section>
     </div>
+    {manual&&<ManualAssignment key={manual} data={data} visit={manual} caption={caption(manual)} control={control}
+      preview={preview} draft={draft} close={()=>setManual('')}/>}
     {(drawer==='due'||drawer==='absent')&&<Sheet title={drawer==='due'?'Đến hạn kiểm tra':'Tạm vắng'} dismiss={()=>open(null)}>
       {(drawer==='due'?all.filter(v=>reminders.has(v.visitId)):absent).map(v=><button key={v.visitId}
         onClick={()=>inspect(v.visitId)}>{caption(v.visitId)} {location(v.bed)}</button>)}

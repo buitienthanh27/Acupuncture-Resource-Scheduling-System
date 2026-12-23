@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react'
 import {Link} from 'react-router'
 import mark from '../../app/mark.svg'
 import {useSaveNotice} from '../../shared/ui/Feedback'
@@ -15,7 +15,7 @@ import {Running} from './Workspace'
 import {ShiftHours} from './ShiftHours'
 import w from './Work.module.css'
 import {Technician} from './Technician'
-import type {Board,Control,Detail,Job,Send,Stamp,Station} from './types'
+import type {Board,Control,Detail,Job,ManualPreview,Preview,Send,Stamp,Station} from './types'
 import s from './Clinical.module.css'
 
 const messages:Record<string,string>={
@@ -31,7 +31,12 @@ const messages:Record<string,string>={
   OUTSIDE_WINDOW:'Không đủ thời gian trong ca. Kiểm tra lại lịch làm việc.',
   PROCEDURE_LIMIT:'Có thủ thuật đã đạt giới hạn. Cần bác sĩ rà lại chỉ định.',
   HISTORY_REVIEW:'Cần rà lại lịch sử điều trị trước khi tiếp tục.',
+  GUIDANCE_REQUIRED:'Lượt đang chờ hoàn tất hướng dẫn.',
   MEASUREMENT_REQUIRED:'Cần xác nhận đã đo huyết áp trước khi phân giường.',
+  PRIORITY_CONFLICT:'Còn lượt đến trước có thể xếp ngay. Kiểm tra lại thứ tự phục vụ.',
+  QUEUE_PRIORITY:'Thứ tự hàng chờ vừa thay đổi. Vui lòng chọn lại lượt.',
+  NOT_ELIGIBLE:'Lượt chưa đủ điều kiện phân giường.',
+  AUTO_SUSPENDED:'Chờ người được cấp quyền xác nhận tiếp tục sau sự cố.',
   RESOURCE_CONFLICT:'Giường, máy hoặc nhân viên vừa bận. Kiểm tra lại lịch.',
   BED_AWAITING_CLEANUP:'Chưa hết thời gian vệ sinh giường.',
   FORBIDDEN:'Vị trí hiện tại không có quyền thực hiện thao tác này.'
@@ -88,6 +93,10 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   useEffect(()=>{
     if(missing)edit(false)
   },[missing,edit])
+  const preview=useCallback<Preview>((revision,choice,signal)=>request<ManualPreview>('flow/manual-preview',{
+    method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id},
+    body:JSON.stringify({revision,choice}),signal:AbortSignal.any([signal,AbortSignal.timeout(12000)]),
+  }),[user.csrfToken,user.id])
   const refreshAll=()=>{reload(n=>n+1);refresh()}
   const send:Send=async(source,command,message)=>{
     if(busy||inFlight.current)return false
@@ -121,7 +130,8 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   function leave(next:()=>void){
     if(busy)return
     if(!draft||missing)return next()
-    ask({title:'Bỏ chỉ định đang nhập?',message:'Các thay đổi chưa ký sẽ mất khi chuyển khỏi lượt này.',
+    ask({title:board?'Bỏ phân công đang chọn?':'Bỏ chỉ định đang nhập?',
+      message:board?'Các lựa chọn và lý do chưa được lưu.':'Các thay đổi chưa ký sẽ mất khi chuyển khỏi lượt này.',
       action:'Bỏ thay đổi',cancel:'Tiếp tục nhập',danger:true,run:()=>{edit(false);next()}})
   }
   function pick(id:string){
@@ -150,7 +160,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
       {other.length>0&&station&&<Running timers={other} server={station.now} select={pick} disabled={busy}/>}
       {warning&&<div className={s.warning} role="alert">{warning}<button onClick={()=>{report('');refreshAll()}}>Tải lại</button></div>}
       {!items?(!failed&&<p role="status">Đang cập nhật…</p>):board?
-        root?.data&&'plan' in root.data?<Dispatch data={root.data} jobs={items} control={stationControl}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
+        root?.data&&'plan' in root.data?<Dispatch data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
         :<div className={s.split+' '+w.columns} data-selected={!!target}>
           <section className={s.list} aria-label="Danh sách công việc">
             <div className={s.head}><h2>{doctor?'Lượt khám':'Được phân công'}</h2><b>{jobs.length}</b></div>

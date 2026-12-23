@@ -22,7 +22,7 @@ import { PerformWebStep } from '../treatments/web-steps.js'
 
 const roleFor={
   RECEPTION:['CREATE_PATIENT','CHECK_IN','REUSE_ORDER','DEFER'],
-  DISPATCH:['ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','INTAKE_GATE','DEFER'],
+  DISPATCH:['ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','MANUAL','DISPATCH_MODE','RESUME_AUTO','INTAKE_GATE','DEFER'],
   DOCTOR:['APPROVE_DAY','START_EXAM','SIGN_ORDER','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','APPROVE_RESUME'],
   TECHNICIAN:['REPORT_ISSUE','BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN'],
   RECORDS:['REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE'],
@@ -32,6 +32,9 @@ const roleFor={
 export function requireFlowAction(actor:FlowActor,input:WorkflowChange) {
   const actions:readonly string[]=roleFor[actor.position]
   check(actions.includes(input.action),'FORBIDDEN')
+  if(input.action==='DISPATCH_MODE')check(actor.mayChangeMode,'FORBIDDEN')
+  if(input.action==='RESUME_AUTO')check(actor.mayResumeAuto,'FORBIDDEN')
+  if(input.action==='MANUAL')check(!actor.actions||(actor.actions.includes('ALLOCATE')&&actor.actions.includes('READ_DETAIL')),'FORBIDDEN')
   if(input.action==='INTERRUPT')check(actor.mayInterrupt,'FORBIDDEN')
   if(input.action==='ACK_OVERRUN')check(actor.mayAckOverrun,'FORBIDDEN')
   if('reason' in input)check(input.reason.trim(),'INVALID_DATA')
@@ -97,6 +100,7 @@ export class VisitWorkflow {
         const options=await o.resources.treatmentOptions(tx)
         return {...shared,windowKey:desk.snapshot?.key??null,plan,
           outstanding:await this.web.store.outstanding(tx),
+          mayChangeMode:!!actor.mayChangeMode,mayResumeAuto:!!actor.mayResumeAuto,
           visits,technicians,mayInterrupt:!!actor.mayInterrupt,start:desk.snapshot?.start??null,
           beds:roster.beds.filter(b=>b.kind==='TREATMENT_BED'&&b.admin!=='RETIRED')
             .map(({id,code,zone,admin,state})=>({id,code,zone,admin,state})),
@@ -179,6 +183,7 @@ export class VisitWorkflow {
           approval=result.overlap
       }
     }
+    const guiding=(await this.web.store.awaitingGuidance(tx,[v.visitId])).length>0
     const steps=t.steps.filter(s=>actor.position==='TECHNICIAN'?s.employee===actor.employeeId:s.status==='PAUSED').map(s=>{
       const previous=t.steps.slice(0,t.steps.indexOf(s)).findLast(x=>x.status!=='SKIPPED')
       const between=previous?.end && previous.execution!==s.execution ? previous.end+(policy?.between??0)*60000 : 0
@@ -187,7 +192,7 @@ export class VisitWorkflow {
       const at=Math.max(state.now,buffer)
       const pause=s.segments.find(e=>e.kind==='PAUSE'&&e.end===null)
       let canStart=false
-      if(policy && s.status==='PLANNED' && v.measured && !t.review){
+      if(policy && s.status==='PLANNED' && v.measured && !guiding && !t.review){
         try{
           checkStepSequence(t,s,{at,now:at},policy.between,approval,policy.transition)
           canStart=true
@@ -202,7 +207,7 @@ export class VisitWorkflow {
     })
     const bed=t.beds.find(b=>b.bed===t.bed && !b.confirmed)
     const bedCode=(await o.resources.roster(tx)).beds.find(b=>b.id===t.bed)?.code
-    return {...info,sessionVersion:t.version,sessionStatus:t.status,bedId:t.bed,bedCode,steps,
+    return {...info,sessionVersion:t.version,sessionStatus:t.status,guiding,bedId:t.bed,bedCode,steps,
       issues:actor.position==='TECHNICIAN'?(await this.web.store.issues(tx,t.id)).filter(i=>i.employee===actor.employeeId):[],
       bedContact:bed?.contact??null,
       cleanAfter:bed?.cleaning && bed.minimum?bed.cleaning+bed.minimum*60000+bed.pausedMs:null}
@@ -234,6 +239,9 @@ export class VisitWorkflow {
         const assigned=await match.execute(tx,row,{})
         return {...value,assigned:!!assigned}
       }
+      case 'DISPATCH_MODE':return new WebPlan(this.d,web).mode(tx,i.revision,i.mode)
+      case 'RESUME_AUTO':return new WebPlan(this.d,web).mode(tx,i.revision)
+      case 'MANUAL':return new WebPlan(this.d,web).commit(tx,actor.accountId,i.revision,i.proposal,i)
       case 'ALLOCATE':return new WebPlan(this.d,web).commit(tx,actor.accountId,i.revision,i.proposal)
     }
     check(v && i.visitId===v.visitId,'WORK_NOT_FOUND')

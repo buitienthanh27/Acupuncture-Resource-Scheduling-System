@@ -28,7 +28,7 @@ for (const [owner, groups] of Object.entries({
   ],
   shared: [
     'domain/shared/', 'application/ports/repository-scope.ts', 'application/use-cases/system/',
-    'infrastructure/database/pg-pool.ts', 'infrastructure/database/pg-readiness.ts',
+    'infrastructure/database/pg-dispatch-lease.ts', 'infrastructure/database/pg-pool.ts', 'infrastructure/database/pg-readiness.ts',
     'infrastructure/database/pg-unit-of-work.ts', 'infrastructure/database/pg-read-snapshot.ts', 'presentation/routers/health.ts',
   ],
   startup: ['bootstrap/', 'config/settings.ts', 'config/web.ts', 'common/logging.ts', 'main.ts'],

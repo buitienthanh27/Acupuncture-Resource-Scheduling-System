@@ -109,6 +109,7 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
       {run&&direct&&<p className={s.info}>{ready(direct,now)?'Tiếp tục giám sát '+run.method+' khi làm '+direct.method+'.':
         'Chưa thể chèn '+direct.method+'. Kiểm tra lại sau khi thu máy.'}</p>}
       {cleaning?<h2>{cleanAfter?'Đang vệ sinh · '+duration(cleanAfter-now):'Chờ người bệnh rời giường'}</h2>:
+        data.guiding?<p className={s.info}>Chờ hoàn tất hướng dẫn trước khi bắt đầu công đoạn tiếp theo.</p>:
         !pending.length||(!next&&!live.length&&!paused)?<p className={s.info}>Chờ công đoạn trước hoặc kiểm tra lại phân công.</p>:null}
       <h3>Tiến độ · {steps.filter(x=>x.status==='COMPLETED').length}/{steps.length}</h3>
       <ol className={w.progress}>{steps.toSorted((a,b)=>a.planned-b.planned).map(step=>

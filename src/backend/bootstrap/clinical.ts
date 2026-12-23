@@ -32,7 +32,7 @@ type ClinicalBindings = Pick<ImportDependencies,
   'security' | 'proof' | 'resources' | 'windows' | 'digest' | 'revisions' | 'publish' | 'notifyFailure'> & { resources: ResourceActions<TransactionContext>;invalidateDaily:InvalidateDaily }
 
 export function composeClinical(uow: PgUnitOfWork, bindings: ClinicalBindings,
-  authenticate: (review?:boolean) => Promise<string | null>, denied: (requestId: string) => Promise<void>) {
+  authenticate: (review?:boolean) => Promise<string | null>, denied: (requestId: string) => Promise<void>,verify?:()=>Promise<void>) {
   const { proof, invalidateDaily, ...deps } = bindings
   const { security, digest } = deps
   const patients: OrderDependencies = {
@@ -67,7 +67,7 @@ export function composeClinical(uow: PgUnitOfWork, bindings: ClinicalBindings,
     create: new CreatePatient(patients), update: new UpdatePatient(patients),
     search: new SearchPatient(patients), read: new ReadPatient(patients),
   }, authenticate, denied)
-  const scheduling = composeScheduling(uow, patients, bindings.resources, invalidateDaily, authenticate, denied)
+  const scheduling = composeScheduling(uow, patients, bindings.resources, invalidateDaily, authenticate, denied,verify)
   router.use(scheduling.router)
   return { router, auto: scheduling.auto }
 }
