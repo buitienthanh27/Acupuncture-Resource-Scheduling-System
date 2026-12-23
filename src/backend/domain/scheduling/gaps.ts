@@ -1,4 +1,4 @@
-import { claims, qualified } from './availability.js'
+import { claims, qualified, staffWindow } from './availability.js'
 import { byId, minute, type Program, type Schedule, type Snapshot, type Hold } from './model.js'
 
 type Window = { start:number; end:number; employee:string; bed:string; machine:string|null;
@@ -36,17 +36,19 @@ export function gapFinder(s:Snapshot, programs:readonly Program[], targetMinutes
     for(const e of [...s.employees].sort(byId)) {
       if(!e.canTreat||e.employment!=='ACTIVE'||e.duty!=='ON_DUTY'||e.pending||
         (devices.size&&!(e.monitorLimit && e.monitorLimit>0)))continue
-      const boundaries=new Set([s.asOf,s.shiftEnd])
+      const window=staffWindow(s,e)
+      if(window.end-window.start<needed*minute)continue
+      const boundaries=new Set([window.start,window.end])
       for(const q of e.qualifications)for(const at of [q.start,q.end])
-        if(at!==null&&at>s.asOf&&at<s.shiftEnd)boundaries.add(at)
+        if(at!==null&&at>window.start&&at<window.end)boundaries.add(at)
       const points=[...boundaries].sort((x,y)=>x-y)
       let from:number|undefined
       for(let i=1;i<points.length;i++) {
         const start=points[i-1]!,end=points[i]!
         const valid=program.items.every(item=>item.steps.length&&item.steps.every(step=>
-          qualified(e,item.procedureId,step.stepKind,{start,end})))
+          (!step.requiresDoctor||e.canExamine)&&qualified(e,item.procedureId,step.stepKind,{start,end})))
         if(valid)from??=start
-        if(from===undefined||(valid&&end!==s.shiftEnd))continue
+        if(from===undefined||(valid&&end!==window.end))continue
         for(const bed of beds) {
           const options=devices.size?machines.filter(m=>m.location===bed.id&&devices.has(m.device)):[null]
           for(const m of options)windows.push(...free({start:from,end:valid?end:start,employee:e.id,bed:bed.id,

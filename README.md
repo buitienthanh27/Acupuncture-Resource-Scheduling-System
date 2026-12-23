@@ -19,6 +19,17 @@ Mở [localhost:5173/login](http://localhost:5173/login). Dùng mật khẩu th�
 
 Để thử hai người đồng thời, mở một cửa sổ thường và một cửa sổ riêng tư. Các tab cùng hồ sơ dùng chung phiên. Tài khoản `doctor` có thể chuyển sang Hồ sơ ngay tại danh sách công việc. [Phạm vi đã kiểm và API mẫu vai trò](Docs/process/evidence/oc07-system-web-2026-12-23.md).
 
+## Thử điều phối 10 lượt
+
+Chạy `npm.cmd run web:dispatch` thay cho `npm.cmd run web`. Dùng mật khẩu thử in trong cửa sổ chạy web. Mỗi lần khởi động tạo dữ liệu giả riêng. Để thử tăng ca, chọn lúc ca mẫu và phần kéo dài còn nằm trong ngày.
+
+1. Đăng nhập `dispatch`. Trong 10 lượt có mặt, **Chờ phân giường** hiển thị 4 lượt. CF7-06 (Kéo) và CF7-07 (Xoa bóp) có thể phân ngay. CF7-08 thiếu máy phù hợp, CF7-09 chờ hướng dẫn. G01 đang điều trị quá giờ dự kiến. Giường có chữ **Đề xuất** vẫn chưa được giữ.
+2. Vào **Lịch tài nguyên → Khoảng trống → Lọc theo gói → Cứu**. Tìm khe 22 phút của KTV mẫu D. Gói cần 17 phút gồm đệm nên xếp được dù chưa đạt mục tiêu 30 phút. Quay lại **Phòng thủ thuật** để xem giường, máy và người phụ trách.
+3. Trước khi phân, thử **Tăng ca** thêm 5 phút hai lần. Mở phiên riêng tư với `tech2`, vào **Giờ của tôi** và khai làm đến cuối ca mới. Kiểm tra lại khoảng trống ở phiên Điều phối.
+4. Chọn CF7-06 → **Phân 2 lượt** và kiểm tra cả hai lượt trước khi xác nhận. Dùng `doctor2` → **Thực hiện thủ thuật** để làm bước Kéo được giao. Muốn thử khi bác sĩ bận, khởi động lại bộ dữ liệu mẫu. Trước khi phân giường, giao khám CF7-02 cho Bác sĩ mẫu B, vào `doctor2` → **Bàn khám**, xác nhận đo trên dữ liệu giả và bắt đầu khám. CF7-06 phải chờ bác sĩ.
+
+Chạy `npm.cmd run test:web-dispatch` để kiểm tự động. [Kết quả và phạm vi đã thử](Docs/process/evidence/oc07-dispatch-751.md).
+
 ## Thử bàn giao và phân nhóm
 
 Chạy `npm.cmd run web:team` thay cho `npm.cmd run web` trên cùng cổng 5173. Bản này thêm KTV mẫu C (`tech3`), D (`tech4`) và năm lượt thử đã có chỉ định. Vào các phiên trình duyệt riêng hoặc đăng xuất để đổi người. Tất cả dùng mật khẩu thử in ở cửa sổ chạy web.

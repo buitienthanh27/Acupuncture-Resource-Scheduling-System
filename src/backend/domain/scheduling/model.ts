@@ -6,6 +6,7 @@ export interface Qualification extends Interval { procedureId: string; skills: r
 export interface Employee {
   id: string; version: number; employment: 'ACTIVE' | 'INACTIVE'; duty: 'ON_DUTY' | 'OFF_DUTY' | 'ON_BREAK'
   pending: 'OFF_DUTY' | 'ON_BREAK' | null; monitorLimit: number | null; canTreat: boolean; canExamine: boolean
+  hours?: {start:number;end:number}
   qualifications: readonly Qualification[]
 }
 export interface Bed {
@@ -22,7 +23,7 @@ export interface Hold extends Interval {
 }
 export interface OrderItem {
   id: string; procedureId: string; versionId: string; device: string | null; dependsOn: readonly string[]
-  steps: readonly { stepKind: Skill; durationMinutes: number; allowCloseoutHandoff: boolean }[]
+  steps: readonly { stepKind: Skill; durationMinutes: number; allowCloseoutHandoff: boolean; requiresDoctor?: boolean | undefined }[]
 }
 export interface Program {
   packageId: string; packageVersion: number; items: readonly OrderItem[]
@@ -53,7 +54,7 @@ export interface Stamp {
   epoch: string; revision: string; configVersion: number; windowKey: string
 }
 export interface Snapshot extends Stamp {
-  asOf: number; shiftEnd: number; effectiveCutoff: number; accepting: boolean; recovery: boolean
+  asOf: number; shiftEnd: number; originalEnd?:number; effectiveCutoff: number; accepting: boolean; recovery: boolean
   mode: 'RECOMMEND_ONLY' | 'AUTO_ASSIGN'; autoResumeRequired: boolean
   policy: Policy; employees: readonly Employee[]; beds: readonly Bed[]; machines: readonly Machine[]
   holds: readonly Hold[]; queue: readonly Demand[]

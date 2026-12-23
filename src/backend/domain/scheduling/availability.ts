@@ -30,6 +30,15 @@ export function monitorPeak(holds: readonly Hold[], employee: string, interval: 
   return max
 }
 
+// Personal hours cover the whole busy interval. Without them overtime is never implied.
+export function staffWindow(s:Snapshot,e:Employee) {
+  return {start:Math.max(s.asOf,e.hours?.start??s.asOf),end:Math.min(s.shiftEnd,e.hours?.end??s.originalEnd??s.shiftEnd)}
+}
+export function withinHours(s:Snapshot,e:Employee,p:Part) {
+  const w=staffWindow(s,e)
+  return p.start>=w.start && p.busyUntil<=w.end
+}
+
 export function available(e: Employee, part: Part, procedure: string, holds: readonly Hold[]) {
   if (e.employment !== 'ACTIVE' || e.duty !== 'ON_DUTY' || e.pending !== null) return false
   if (part.kind === 'EXAM') {

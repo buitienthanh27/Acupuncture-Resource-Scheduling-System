@@ -79,8 +79,11 @@ export class VisitWorkflow {
     check(!state.recovery,'RECOVERY_REQUIRED')
     const shared={now:state.now,position:actor.position,epoch:state.epoch,configVersion:state.configVersion,windowKey:state.windowKey,
       canMeasure:!!actor.canMeasure,actions:actor.actions??null,
-      accepting:state.accepting,cutoff:state.snapshot?.cutoff??null,end:state.snapshot?.end??null}
+      accepting:state.accepting,originalEnd:state.snapshot?.originalEnd??state.snapshot?.end??null,cutoff:state.snapshot?.cutoff??null,end:state.snapshot?.end??null}
     if(!id){
+      const hours=actor.employeeId&&state.windowKey?
+        (await this.web.availability(tx,state.windowKey)).find(w=>w.id===actor.employeeId):null
+      const personal=hours&&hours.start!==null?{start:hours.start,end:hours.end}:null
       if(actor.position==='DISPATCH'){
         const desk=await o.resources.desk(tx,actor.accountId)
         const roster=await o.resources.roster(tx)
@@ -104,7 +107,7 @@ export class VisitWorkflow {
           desks:roster.beds.filter(b=>b.kind==='EXAM_DESK').map(b=>({id:b.id,code:b.code}))}
       }
       if(actor.position==='DOCTOR'||actor.position==='TECHNICIAN'){
-        return {...shared,followUp:await this.web.store.followUp(tx,actor),
+        return {...shared,personal,start:state.snapshot?.start??null,followUp:await this.web.store.followUp(tx,actor),
           ...(actor.position==='TECHNICIAN'&&actor.employeeId?{timers:await this.web.store.timers(tx,actor.employeeId)}:{})}
       }
       return shared

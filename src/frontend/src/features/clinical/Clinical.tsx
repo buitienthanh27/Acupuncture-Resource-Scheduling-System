@@ -12,6 +12,7 @@ import base from '../resources/Resources.module.css'
 import {Doctor} from './Doctor'
 import {Dispatch} from './Dispatch'
 import {Running} from './Workspace'
+import {ShiftHours} from './ShiftHours'
 import w from './Work.module.css'
 import {Technician} from './Technician'
 import type {Board,Control,Detail,Job,Send,Stamp,Station} from './types'
@@ -26,6 +27,7 @@ const messages:Record<string,string>={
   RECHECK_REQUIRED:'Điều kiện đã thay đổi. Cần kiểm tra lại chỉ định và phân công.',
   EMPLOYEE_UNAVAILABLE:'Nhân viên chưa rảnh hoặc không còn đủ năng lực cho toàn bộ pha.',
   INVALID_DATA:'Kiểm tra dữ liệu, nhóm bệnh chính và cặp thủ thuật được phép.',
+  INVALID_WINDOW:'Giờ mới phải còn trong ngày và không trùng ca kế tiếp.',
   OUTSIDE_WINDOW:'Không đủ thời gian trong ca. Kiểm tra lại lịch làm việc.',
   PROCEDURE_LIMIT:'Có thủ thuật đã đạt giới hạn. Cần bác sĩ rà lại chỉ định.',
   HISTORY_REVIEW:'Cần rà lại lịch sử điều trị trước khi tiếp tục.',
@@ -35,19 +37,19 @@ const messages:Record<string,string>={
   FORBIDDEN:'Vị trí hiện tại không có quyền thực hiện thao tác này.'
 }
 function useRead<T extends Stamp>(user:Session,url:string,revision:Job[]|undefined,tick:number){
-  const [snap,set]=useState<{url:string;data?:T;error?:string}>()
+  const [snap,set]=useState<{url:string;revision:Job[];tick:number;data?:T;error?:string}>()
   useEffect(()=>{
     if(!url||!revision)return
     let valid=true
     void request<T>(url,{headers:{'X-ClinicFlow-Viewer':user.id}}).then(data=>{
       if(data.position!==user.position)throw new Error()
-      if(valid)set({url,data})
+      if(valid)set({url,revision,tick,data})
     }).catch(e=>{
-      if(valid)set({url,error:messages[e.code]??'Chưa tải được dữ liệu. Kiểm tra kết nối và thử lại.'})
+      if(valid)set({url,revision,tick,error:messages[e.code]??'Chưa tải được dữ liệu. Kiểm tra kết nối và thử lại.'})
     })
     return ()=>{valid=false}
   },[user.id,user.position,url,revision,tick])
-  return url && revision && snap?.url===url?snap:undefined
+  return url && revision && snap?.url===url?{...snap,refreshing:snap.revision!==revision||snap.tick!==tick}:undefined
 }
 
 export function Clinical({user,items,failed,refresh,locking,logout,account,error,changeRole,names}:{
@@ -93,14 +95,15 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
     writing(true)
     report('')
     const {action,visitId,...params}=command
+    const shift=action==='OVERTIME'||action==='MY_HOURS'
     const measure=action==='MEASURE'
-    const path=action==='SIGN_ORDER'?'visits/'+visitId+'/confirm-order':measure?'visits/'+visitId+'/measurement':
+    const path=shift?'shift/current':action==='SIGN_ORDER'?'visits/'+visitId+'/confirm-order':measure?'visits/'+visitId+'/measurement':
       action==='ASSIGN_EXAM'?'visits/'+visitId+'/assign-examiner':'flow'
     const stamp={expectedRecoveryEpoch:source.epoch,expectedConfigVersion:source.configVersion}
     try{
       await request(path,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),
         'X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id},
-        body:JSON.stringify(measure?{...stamp,...params}:{...stamp,command})})
+        body:JSON.stringify(shift?{...stamp,...command}:measure?{...stamp,...params}:{...stamp,command})})
       if(['SIGN_ORDER','CLEAN','APPROVE_RESUME'].includes(action)){select('');edit(false)}
       if(action==='FINISH_PENDING')edit(false)
       report(message,true)
@@ -125,7 +128,10 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
     if(id!==selection)leave(()=>{select(id);report('');edit(false)})
   }
   const other=station?.timers?.filter(t=>t.visitId!==selection&&jobs.some(j=>j.visitId===t.visitId))??[]
-  const controls:Control={busy,send,refresh:refreshAll}
+  const stationControl:Control={busy:busy||!!root?.refreshing,send,refresh:refreshAll}
+  // A roster refresh for another visit must not disable a tap on the current one.
+  const staleVisit=!!detail && (detail.tick!==tick || (!!target && !!source && target.visitVersion>source.visitVersion))
+  const controls:Control={busy:busy||staleVisit,send,refresh:refreshAll}
   const warning=error||notice||(failed?'Đã ngắt kết nối. Tải lại danh sách để đối chiếu.':root?.error||detail?.error)
   const title=board?'Điều phối điều trị':names[position]
   return <div className={base.shell+' '+s.shell}>
@@ -138,12 +144,13 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
     <main data-clinical-workspace className={s.main}>
       <div className={s.toolbar}><h1>{title}</h1>
         {board && root?.data && 'plan' in root.data && <span className={s.chip}>{root.data.accepting?'Đang nhận bệnh':'Ngừng nhận'}</span>}
+        {root?.data&&<ShiftHours data={root.data} control={stationControl}/>}
         <button aria-label="Cập nhật danh sách" disabled={busy} onClick={refreshAll}><Icon name="reload"/></button>
       </div>
       {other.length>0&&station&&<Running timers={other} server={station.now} select={pick} disabled={busy}/>}
       {warning&&<div className={s.warning} role="alert">{warning}<button onClick={()=>{report('');refreshAll()}}>Tải lại</button></div>}
       {!items?(!failed&&<p role="status">Đang cập nhật…</p>):board?
-        root?.data&&'plan' in root.data?<Dispatch data={root.data} jobs={items} control={controls}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
+        root?.data&&'plan' in root.data?<Dispatch data={root.data} jobs={items} control={stationControl}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
         :<div className={s.split+' '+w.columns} data-selected={!!target}>
           <section className={s.list} aria-label="Danh sách công việc">
             <div className={s.head}><h2>{doctor?'Lượt khám':'Được phân công'}</h2><b>{jobs.length}</b></div>

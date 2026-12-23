@@ -31,11 +31,13 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 
 ## OC07-CLINICAL-UI
 
-**23/12/2026 · Bàn khám và Điều phối.** Theo yêu cầu tiếp theo của chủ dự án, thay danh sách chỉ đọc tại ba vị trí bằng thao tác theo lượt. Bác sĩ duyệt cặp trên chính lượt, điều phối xác nhận nhóm đã kiểm tra và kỹ thuật viên xác nhận từng pha. Khôi phục nháp trong RAM chỉ khi phiên và phân công còn hợp lệ, luôn yêu cầu chọn lại kết hợp sau mất mạng. [Phạm vi và bằng chứng](evidence/oc07-clinical-ui.md) · [Chạy thử](../../README.md#thử-chỉ-định-kết-hợp). Chưa nghiệm thu toàn bộ 7.51.
+**23/12/2026 · Bàn khám và Điều phối.** Theo yêu cầu tiếp theo của chủ dự án, thay danh sách chỉ đọc tại ba vị trí bằng thao tác theo lượt. Bác sĩ duyệt cặp trên chính lượt, điều phối xác nhận nhóm đã kiểm tra và kỹ thuật viên xác nhận từng pha. Khôi phục nháp trong RAM chỉ khi phiên và phân công còn hợp lệ, luôn yêu cầu chọn lại kết hợp sau mất mạng. [Phạm vi và bằng chứng](evidence/oc07-clinical-ui.md) · [Chạy thử](../../README.md#thử-chỉ-định-kết-hợp). Kết quả bổ sung của 7.51 được ghi riêng bên dưới.
 
 **OC-07 · Bốn màn hình web.** Mẫu chỉ hỗ trợ nhập, bác sĩ chọn mã bệnh và ký. Bảng và lịch cùng dùng phương án đã tính. KTV báo trên web, Điều phối nhận và xử lý bằng lệnh riêng. Báo, nhận và đến hạn đều giữ nguyên phân công và giường. [Kiểm tra 7.13–7.16 và 7.51](evidence/oc07-four-workspaces.md).
 
 **OC-07 · Bàn giao, duyệt nhóm và giờ thực.** Điều phối bàn giao công đoạn đang chạy, giữ mốc thật, kiểm lại năng lực và quyền. Phân cả nhóm đủ điều kiện bằng một lệnh. Tách kế hoạch, thời gian làm và trường hợp hoàn tất sớm có lý do. [Bằng chứng 7.15 và phần phân nhóm 7.51](evidence/oc07-team-review.md) · [Thử trên web](../../README.md#thử-bàn-giao-và-phân-nhóm).
+
+**OC-07 · Điều phối 7.51.** Bảng và Phòng thủ thuật dùng chung hình giường, máy và nhãn trạng thái với Danh mục. Thu nhỏ hình khi hiển thị lượt, giữ riêng đề xuất và thực tế. Giữ mốc cuối ca gốc qua nhiều lần tăng ca, chỉ xét người khai đủ giờ cho phần kéo dài. Cấu hình bác sĩ trực tiếp theo bước. [Kiểm 7.51](evidence/oc07-dispatch-751.md) · [Thử 10 lượt](../../README.md#thử-điều-phối-10-lượt).
 
 ## OC07-PATIENTS
 

@@ -8,13 +8,16 @@ export class PgWorkingTime implements WorkingTimeStore {
   async availability(tx:Tx,key:string){
     return (await this.resolve(tx).query<{id:string;exam:boolean;treat:boolean;start:number|null;end:number|null}>(`
       SELECT e.id,e.accepts_exam AS exam,e.accepts_treatment AS treat,
-        (extract(epoch FROM h.starts_at)*1000)::float8 AS start,(extract(epoch FROM h.ends_at)*1000)::float8 AS end
-      FROM employees e LEFT JOIN employee_work_windows h ON h.employee_id=e.id AND h.window_key=$1`,[key])).rows
+        (extract(epoch FROM h.starts_at)*1000)::float8 AS start,coalesce((extract(epoch FROM h.ends_at)*1000)::float8,
+          (c.active_window_snapshot->>'originalEnd')::float8) AS end
+      FROM employees e LEFT JOIN employee_work_windows h ON h.employee_id=e.id AND h.window_key=$1
+      LEFT JOIN clinic_operational_state c ON c.id=1 AND c.active_window_key=$1`,[key])).rows
   }
-  async outsideHours(tx:Tx,employees:string[],window:string,now:number) {
-    const rows=await this.resolve(tx).query<{employee_id:string}>(`SELECT employee_id FROM employee_work_windows
-      WHERE employee_id=ANY($1::uuid[]) AND window_key=$2 AND (starts_at>$3 OR ends_at<=$3)`,
-      [employees,window,new Date(now)])
+  async outsideHours(tx:Tx,employees:string[],window:string,now:number,originalEnd?:number) {
+    const rows=await this.resolve(tx).query<{employee_id:string}>(`SELECT e.id AS employee_id FROM employees e
+      LEFT JOIN employee_work_windows h ON h.employee_id=e.id AND h.window_key=$2
+      WHERE e.id=ANY($1::uuid[]) AND (h.starts_at>$3 OR coalesce(h.ends_at,$4::timestamptz)<=$3)`,
+      [employees,window,new Date(now),originalEnd?new Date(originalEnd):null])
     return new Set(rows.rows.map(r=>r.employee_id))
   }
   async read(tx:Tx,employee:string,window:string) {

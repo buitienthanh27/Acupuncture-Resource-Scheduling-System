@@ -23,7 +23,7 @@ DECLARE
   pv uuid:=(SELECT id FROM procedure_versions WHERE procedure_id=method AND status='ACTIVE');
   at_time timestamptz;
 BEGIN
-  FOR n IN 6..10 LOOP
+  FOR n IN 6..(CASE WHEN current_setting('clinicflow.demo_ten',true)='on' THEN 13 ELSE 10 END) LOOP
     patient:=uuidv4(); course:=uuidv4(); visit:=uuidv4(); fact:=uuidv4(); item:=uuidv4();
     at_time:=now()-(15-n)*interval '1 minute';
     INSERT INTO patients(id,internal_code,display_name) VALUES(patient,'CF7-'||lpad(n::text,2,'0'),'Người bệnh mẫu '||n);

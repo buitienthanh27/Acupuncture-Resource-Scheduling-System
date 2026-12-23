@@ -101,7 +101,7 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
       if(desk==='GUIDE') {
         const {snapshot,now}=await resources.forTransaction(tx).operations(false)
         if(!snapshot || snapshot.start>now || now>=snapshot.end) return []
-        outside=await hours.outsideHours(tx,ids,snapshot.key,now)
+        outside=await hours.outsideHours(tx,ids,snapshot.key,now,snapshot.originalEnd)
       }
       return accounts.filter(a=>!a.employeeId ? desk==='RECORDS' : !outside.has(a.employeeId) && staff.some(s=>s.id===a.employeeId &&
         s.employment==='ACTIVE' && (desk==='RECORDS'|| (s.duty==='ON_DUTY'&&!s.pending))))

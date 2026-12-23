@@ -13,7 +13,7 @@ import { CorrectExecution } from './correct-execution.js'
 import { AmendSessionOrder } from './amend-execution.js'
 import { lockedOrder } from './review-order.js'
 
-type Deps=ReadDependencies & {store:ExecutionStore;invalidateDaily:InvalidateDaily;actions:ResourceActions<Tx>}
+type Deps=ReadDependencies & {doctorIds?:(tx:Tx)=>Promise<string[]>;store:ExecutionStore;invalidateDaily:InvalidateDaily;actions:ResourceActions<Tx>}
 type Policy=NonNullable<Awaited<ReturnType<DispatchConfigurationPort<Tx>['configuration']>>['policy']>
 export interface Command {
   sessionId:string; visitId:string; bedId:string; expectedSessionVersion:number; effectiveAt?:number
@@ -65,6 +65,13 @@ async function eligible(c:Context,s:Step,employee:string,end:number,buffer=c.pol
   // A retired procedure must still allow safe closeout of one already underway.
   if(c.input.kind==='START'&&!c.t.steps.some(x=>x.execution===s.execution&&x.start!==null))
     check(catalog.versions.some(v=>v.procedureId===s.procedure&&v.versionId===s.versionId),'HISTORY_REVIEW')
+  if(s.kind==='DIRECT'){
+    const definition=catalog.versions.find(v=>v.procedureId===s.procedure && v.versionId===s.versionId)
+    const index=c.t.steps.filter(x=>x.execution===s.execution).indexOf(s)
+    if(definition?.steps[index]?.requiresDoctor){
+      check(e.canExamine&&(!c.d.doctorIds||(await c.d.doctorIds(c.tx)).includes(employee)),'EMPLOYEE_UNAVAILABLE')
+    }
+  }
   const qualifications=catalog.qualifications.filter(q=>q.employeeId===e.id)
   const part={item:s.item,employee,kind:s.kind,equipment:s.machine,start,end,
     busyUntil:end+buffer*minute}

@@ -85,7 +85,7 @@ export async function readInputs(d: ReadDependencies, tx: Tx,
   const { override, mode } = catalog
   return { programs, reviewAt:await d.clinical.reviewAt(tx), snapshot: {
     mode, epoch: state.epoch, revision: desk.revision, configVersion: state.configVersion,
-    asOf: state.now, shiftEnd: shift.end, effectiveCutoff: shift.extension?.until ?? shift.cutoff,
+    asOf: state.now, shiftEnd: shift.end, originalEnd:shift.originalEnd??shift.end, effectiveCutoff: shift.extension?.until ?? shift.cutoff,
     windowKey: shift.key, accepting: state.accepting, recovery: state.recovery,
     autoResumeRequired: state.autoResumeRequired,
     policy: { ...config.policy, ...config.preferences, sequence: override === 'FIXED' ? 'FIXED' : config.policy.sequence ?? 'FIXED' },

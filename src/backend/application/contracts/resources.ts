@@ -61,7 +61,7 @@ export interface ResourceMetricsPort<Tx> {
   roster(tx: Tx): Promise<ResourceSnapshot>
 }
 export interface IntakeSnapshot {
-  key:string; start:number; end:number; cutoff:number; openedAt:number; openedBy:string; calendarVersion:number
+  key:string; start:number; end:number; originalEnd?:number; cutoff:number; openedAt:number; openedBy:string; calendarVersion:number
   extension?:{until:number; approvedBy:string; approvedAt:number; reason:string}
 }
 export interface IntakeDeskPort<Tx> {
@@ -112,7 +112,7 @@ export interface DispatchCatalog<Tx> {
       skills: ('DIRECT' | 'SETUP_DIRECT' | 'MACHINE_RUN' | 'CLOSEOUT')[] }[]
     versions: { versionId: string; name?:string; procedureId: string; device: string | null
       steps: { stepKind: 'DIRECT' | 'SETUP_DIRECT' | 'MACHINE_RUN' | 'CLOSEOUT'
-        durationMinutes: number; allowCloseoutHandoff: boolean }[] }[]
+        durationMinutes: number; allowCloseoutHandoff: boolean; requiresDoctor?: boolean | undefined }[] }[]
   }>
 }
 

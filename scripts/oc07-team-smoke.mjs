@@ -9,7 +9,9 @@ const executablePath = [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
 ].find(file => file && existsSync(file))
 if (!executablePath) throw new Error('Cần Chrome hoặc Edge, có thể đặt CLINICFLOW_BROWSER')
-const demo = await startLocalWeb({team:true,port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
+const examining=process.argv.includes('--examining')
+const dispatch=process.argv.includes('--dispatch')||examining
+const demo = await startLocalWeb({team:!dispatch,dispatch,port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
 let browser
 try {
   browser = await chromium.launch({executablePath,headless:true})
@@ -32,6 +34,7 @@ try {
       const [response]=await Promise.all([
         page.waitForResponse(r=>r.url()===origin+'/api/v1/worklist'),
         page.getByRole('button',{name:'Đăng nhập',exact:true}).click().then(async()=>{
+          if(dispatch&&username==='doctor2')await page.getByRole('button',{name:examining?'Chọn Bàn khám':'Chọn Thực hiện thủ thuật'}).tap()
           if(username==='doctor')await page.getByRole('button',{name:'Chọn Bàn khám'}).click()
         }),
       ])
@@ -52,10 +55,10 @@ try {
   const errors=[]
   for(const x of [desk,other,first,second])x.page.on('pageerror',e=>errors.push(e.message))
   const [jobs,,mine]=await Promise.all([desk.login('dispatch','DISPATCH'),other.login('proxy','DISPATCH'),
-    first.login('tech','TECHNICIAN'),second.login('tech2','TECHNICIAN')])
+    first.login(dispatch?'doctor2':'tech',examining?'DOCTOR':'TECHNICIAN'),second.login('tech2','TECHNICIAN')])
   const button=(x,name)=>x.page.getByRole('button',{name,exact:typeof name==='string'})
   const shot=async(x,name)=>{
-    if(process.env.CLINICFLOW_SHOTS)await x.page.screenshot({path:process.env.CLINICFLOW_SHOTS+'/'+name+'.png'})
+    if(process.env.CLINICFLOW_SHOTS)await x.page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SHOTS+'/'+name+'.png'})
   }
   const get=async(x,id='')=>{
     const response=await x.get('flow'+(id?'/'+id:''))
@@ -72,7 +75,196 @@ try {
   const board=await get(desk)
   const {plan}=board
   console.info('Đề xuất',plan?.immediate.length,'xếp sau',plan?.future.length,plan?.termination)
-  if(process.argv.includes('--handoff')){
+  if(examining){
+    const id=code=>jobs.find(j=>j.patientCode==='CF7-'+code).visitId
+    await button(desk,/^Chờ khám/).click()
+    await button(desk,/CF7-02/).first().click()
+    await desk.page.getByLabel('Bác sĩ khám').selectOption({label:'Bác sĩ mẫu B'})
+    const station=first.page.waitForResponse(r=>r.url().endsWith('/api/v1/flow')&&r.request().method()==='GET')
+    await button(desk,'Giao khám').click()
+    assert.equal((await station).status(),200)
+    await button(first,/CF7-02/).first().tap()
+    await button(first,'Xác nhận đã đo').tap()
+    const confirm=first.page.getByRole('alertdialog',{name:'Xác nhận đã đo huyết áp?'})
+    await confirm.getByText(/CF7-02/).waitFor()
+    // The selected visit can be ready before the station summary. Keep the latter pending.
+    const refresh=Promise.withResolvers()
+    const slowSummary=async route=>{
+      if(route.request().method()==='GET')await refresh.promise
+      await route.continue()
+    }
+    await first.page.route('**/api/v1/flow',slowSummary)
+    const measured=first.page.waitForResponse(r=>r.url().endsWith('/measurement')&&r.request().method()==='POST')
+    try{
+      await confirm.getByRole('button',{name:'Đã đo',exact:true}).tap()
+      assert.equal((await measured).status(),200)
+      await first.page.getByText(/Đã xác nhận đo huyết áp/).waitFor()
+      await button(first,'Bắt đầu khám').tap()
+    }finally{
+      refresh.resolve()
+      await first.page.unrouteAll({behavior:'wait'})
+    }
+    await first.page.getByLabel('Nhận định của bác sĩ').waitFor()
+    const taken=await get(desk)
+    assert.ok(![...taken.plan.immediate,...taken.plan.future].some(p=>p.visit===id('06')))
+    assert.ok(taken.plan.skipped.some(p=>p.visit===id('06')&&p.reason==='DOCTOR_NEEDED'))
+    assert.equal((await write(desk,board,{action:'ALLOCATE',revision:plan.revision,proposal:plan.proposal})).status(),409)
+    await button(desk,/^Chờ phân giường/).click()
+    await desk.page.getByText(/Cần bác sĩ trực tiếp/).first().waitFor()
+    await shot(desk,'examining')
+    console.info('OK · Bác sĩ đang khám, KTV trống không được làm thay Kéo. Phương án cũ bị từ chối.')
+  }else if(dispatch){
+    const id=code=>jobs.find(j=>j.patientCode==='CF7-'+code&&j.kind==='VISIT').visitId
+    assert.equal(plan.immediate.length,2)
+    assert.equal(plan.future.length,0)
+    const pull=plan.immediate.find(p=>p.visit===id('06'))
+    const doc=board.doctors.find(d=>d.name==='Bác sĩ mẫu B')
+    assert.equal(pull.parts[0].employee,doc.id)
+    assert.ok(plan.skipped.some(x=>x.visit===id('08')&&x.reason==='MISSING_DEVICE'))
+    assert.ok(board.visits.find(x=>x.visitId===id('09')).guiding)
+    const name=slot=>board.programs.find(p=>p.id===slot.packageId).name
+    const short=plan.gap.slots.find(x=>name(x)==='Cứu'&&x.employee===board.staff.find(s=>s.name==='Kỹ thuật viên mẫu D').id)
+    assert.equal(short.end-short.start,22*60000)
+    assert.equal(short.requiredMinutes,17)
+    assert.ok(!plan.gap.slots.some(x=>name(x)==='Bài tập mẫu'))
+    const scope=x=>x.page.getByRole('region',{name:'Hàng chờ'})
+    for(const x of [desk,other]){
+      const page=x.page
+      const width=page.viewportSize().width
+      const queue=scope(x)
+      await queue.getByText('Đang xem 4/10').waitFor()
+      await queue.getByText('Thiếu máy phù hợp').waitFor()
+      await queue.getByText('Chờ hướng dẫn xong').waitFor()
+      const drawings=page.locator('button[data-state] svg use[href*="#cot"]')
+      assert.equal(await drawings.count(),9)
+      const maintenance=button(x,/G08.*M08.*Bảo trì/)
+      assert.equal(await maintenance.locator('svg use[href$="#cart"]').count(),1)
+      const art=await drawings.evaluateAll(icons=>icons.map(i=>({
+        state:i.closest('button').dataset.state,width:i.closest('svg').getBoundingClientRect().width,
+      })))
+      const free=art.filter(a=>a.state==='empty')
+      assert.ok(free.length&&art.some(a=>a.state==='live')&&art.some(a=>a.state==='plan'))
+      assert.ok(art.every(a=>a.width>0&&(a.state==='empty'||a.width<Math.min(...free.map(f=>f.width)))))
+      const fits=()=>page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,main section,button[data-state],main button[aria-pressed]')]
+        .filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>[e.tagName,e.clientWidth,e.scrollWidth]))
+      assert.deepEqual(await fits(),[])
+      await shot(x,'ten'+width)
+      if(width===1024){
+        for(const [w,h] of [[768,1024],[390,844],[320,680]]){
+          await page.setViewportSize({width:w,height:h})
+          assert.deepEqual(await fits(),[])
+          await shot(x,'ten'+w)
+        }
+        await page.setViewportSize({width,height:768})
+      }
+      for(const [label,n] of [['Chờ khám',2],['Chờ xác minh',1],['Chờ đo',2],['Đã phân',1],['Chờ phân giường',4]]){
+        const filter=button(x,new RegExp('^'+label+'\\s*'+n+'$'))
+        await filter.click()
+        assert.equal(await queue.getByRole('button',{name:/CF7-/}).count(),n)
+      }
+      await button(x,'Tạm vắng · 1').click()
+      await page.getByRole('dialog').getByText(/CF7-13/).waitFor()
+      await page.keyboard.press('Escape')
+      await button(x,'1 đến hạn').click()
+      await page.getByRole('dialog').getByText(/CF7-04/).waitFor()
+      await button(x,'Đóng chi tiết').click()
+      await queue.getByRole('button',{name:/CF7-06/}).click()
+      const zone=board.beds.find(b=>b.id===pull.bed).zone
+      const room=page.getByLabel('Lọc phòng')
+      await room.selectOption(zone)
+      await button(x,'Lịch tài nguyên').click()
+      for(const [axis,n] of [['machine',5],['staff',30],['bed',15]]){
+        await page.getByLabel('Trục thời gian').selectOption(axis)
+        await button(x,n+' phút').click()
+        if(axis!=='machine')assert.equal(await page.getByLabel('Lịch trong ca').getByRole('button',{name:/CF7-06/}).getAttribute('aria-current'),'true')
+      }
+      await button(x,/^Khoảng trống/).click()
+      await page.getByLabel('Lọc theo gói').selectOption({label:'Cứu'})
+      await page.getByRole('dialog').getByText(/22 phút · Cứu · Cần 17 phút/).first().waitFor()
+      await page.getByRole('dialog').getByText(/Chưa đạt 30 phút/).first().waitFor()
+      await shot(x,'short-gap'+width)
+      await page.keyboard.press('Escape')
+      await button(x,'Phòng thủ thuật').click()
+      assert.equal(await drawings.count(),board.beds.filter(b=>b.zone===zone).length)
+      assert.deepEqual(await fits(),[])
+      await shot(x,'room'+width)
+      await button(x,'Bảng điều phối').click()
+      assert.equal(await room.inputValue(),zone)
+      assert.equal(await queue.getByRole('button',{name:/CF7-06/}).getAttribute('aria-current'),'true')
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+      assert.equal((await get(x)).visits.filter(v=>v.state==='ALLOCATED').length,1)
+      await room.selectOption('')
+    }
+    console.log('OK · 10 lượt có mặt, 2/1/2/4/1, 2 xếp ngay, 1 thiếu máy, 1 chờ hướng dẫn, tạm vắng và quá hạn riêng. Khe 22 phút và ba trục ở hai kích thước.')
+    const clock=ms=>new Date(ms+7*3600000).toISOString().slice(11,16)
+    const shift=async (x,extra)=>{
+      const before=await get(x)
+      await button(x,'Tăng ca').click()
+      const field=x.page.getByLabel('Kết thúc ca lúc')
+      await field.fill(clock(before.end+extra*60000))
+      await button(x,'Xem lại thay đổi').click()
+      const response=x.page.waitForResponse(r=>r.url().endsWith('/shift/current')&&r.request().method()==='POST')
+      await button(x,'Xác nhận tăng ca').click()
+      const outcome=await response
+      assert.equal(outcome.status(),200)
+      const after=await get(x)
+      assert.equal(after.end,before.end+extra*60000)
+      assert.equal(after.originalEnd,board.end)
+      assert.equal(after.cutoff,after.end-20*60000)
+      assert.equal(after.visits.find(v=>v.visitId===id('04')).state,'IN_TREATMENT')
+      await field.waitFor({state:'detached'})
+      await x.page.getByText(new RegExp('Ngừng nhận '+clock(after.cutoff))).first().waitFor()
+      return after
+    }
+    await shift(desk,5)
+    const extended=await shift(desk,5)
+    assert.ok(extended.plan.gap.slots.every(g=>g.end<=board.end))
+    assert.equal((await write(desk,board,{action:'ALLOCATE',revision:plan.revision,proposal:plan.proposal})).status(),409)
+    await button(second,'Giờ của tôi').tap()
+    await second.page.getByLabel('Làm đến').fill(clock(extended.end))
+    const hoursResult=second.page.waitForResponse(r=>r.url().endsWith('/shift/current')&&r.request().method()==='POST')
+    await button(second,'Lưu giờ làm').tap()
+    assert.equal((await hoursResult).status(),200)
+    await button(second,'Lưu giờ làm').waitFor({state:'detached'})
+    const current=await get(desk)
+    const tech=current.staff.find(t=>t.name==='Kỹ thuật viên mẫu B')
+    const overtimeSlots=current.plan.gap.slots.filter(x=>x.end>board.end)
+    assert.ok(overtimeSlots.length&&overtimeSlots.every(x=>x.employee===tech.id))
+    console.info('OK · Tăng hai lần giữ cuối ca gốc, ngừng nhận dịch theo ca, chỉ có nhân viên khai đủ giờ được xét trong phần tăng.')
+    // Wait for the rendered SSE revision, not just the first HTTP response.
+    await desk.page.locator('footer[data-revision="'+current.plan.revision+'"][aria-busy=false]').waitFor()
+    await button(desk,'Phân 2 lượt').click()
+    const dialog=desk.page.getByRole('alertdialog')
+    await dialog.getByText(/Bác sĩ mẫu B/).first().waitFor()
+    const allocation=desk.page.waitForResponse(r=>r.url().endsWith('/flow')&&r.request().method()==='POST')
+    await button(desk,'Xác nhận phân giường').click()
+    const result=await allocation
+    const sent=result.request().postDataJSON()
+    assert.equal(result.status(),200,JSON.stringify({code:result.ok()?null:(await result.json()).error.code,
+      config:sent.expectedConfigVersion===current.configVersion,revision:sent.command.revision===current.plan.revision,
+      proposal:sent.command.proposal===current.plan.proposal}))
+    assert.equal((await second.get('flow/'+pull.visit)).status(),404)
+    await button(first,/CF7-06/).first().tap()
+    await button(first,'Bắt đầu Trực tiếp').tap()
+    await button(first,'Hoàn tất Trực tiếp').waitFor()
+    const live=(await get(desk)).visits.find(v=>v.visitId===pull.visit)
+    assert.equal(live.phases[0].employee,doc.id)
+    assert.ok(live.phases[0].actualStart)
+    assert.equal(live.examVersion,null)
+    await shot(first,'physician390')
+    const attempt=await write(desk,current,{action:'HANDOFF',visitId:pull.visit,sessionVersion:live.sessionVersion,
+      stepId:live.phases[0].id,recipientId:tech.id,reason:'Kiểm tra giới hạn người nhận'})
+    assert.equal((await attempt.json()).error.code,'EMPLOYEE_UNAVAILABLE')
+    await button(first,'Hoàn tất Trực tiếp').tap()
+    await first.page.getByLabel('Lý do hoàn tất sớm').fill('Thử xác nhận với dữ liệu mẫu')
+    await button(first,'Xác nhận hoàn tất').tap()
+    await button(first,'Đã rời giường · Bắt đầu vệ sinh').waitFor()
+    const done=(await get(desk)).visits.find(v=>v.visitId===pull.visit)
+    assert.equal(done.phases[0].employee,doc.id)
+    assert.ok(done.phases[0].actualEnd>=live.phases[0].actualStart)
+    assert.equal(done.examVersion,null)
+    console.info('OK · Kéo do bác sĩ được phân thực hiện, không tạo khám, chặn KTV xem và nhận thay.')
+  }else if(process.argv.includes('--handoff')){
     const id=mine.find(j=>j.patientCode==='CF7-04').visitId
     const before=await get(first,id)
     const step=before.steps.find(s=>s.status==='IN_PROGRESS')

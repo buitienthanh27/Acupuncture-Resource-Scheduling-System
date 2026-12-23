@@ -1,6 +1,7 @@
 export type Job={id:string;visitId:string;visitVersion:number;version:number;status:string;kind:string;
   patientCode:string;patientName:string;services:string[];measured:boolean;reminder:boolean;next:string}
-export type Stamp={epoch:string;configVersion:number;now:number;position:string;canMeasure:boolean;actions:string[]|null}
+export type Stamp={windowKey?:string|null;start?:number|null;originalEnd?:number|null;end?:number|null;cutoff?:number|null;
+  personal?:{start:number;end:number}|null;epoch:string;configVersion:number;now:number;position:string;canMeasure:boolean;actions:string[]|null}
 export type Action={action:string;visitId?:string;[key:string]:unknown}
 export type Send=(source:Stamp,command:Action,message:string)=>Promise<boolean>
 export interface Control {busy:boolean;send:Send;refresh:()=>void}

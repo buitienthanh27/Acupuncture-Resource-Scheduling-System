@@ -3,7 +3,7 @@ import {useConfirmation} from '../Confirmation'
 import w from './Work.module.css'
 import {IssuePanel} from './IssuePanel'
 import {Action,duration,Sheet,useClock} from './Workspace'
-import {Icon} from '../resources/Art'
+import {Equipment,Status} from '../resources/Art'
 import b from '../resources/Resources.module.css'
 import {can,issueNames,keyText,label,time,type Board,type BoardVisit,type Control,type Job,type Placement} from './types'
 import {Timeline} from './Timeline'
@@ -11,7 +11,8 @@ import s from './Clinical.module.css'
 
 const groups=['Chờ khám','Chờ xác minh','Chờ đo','Chờ phân giường','Đã phân']
 const screens=['Bảng điều phối','Lịch tài nguyên','Phòng thủ thuật']
-const reasons:Record<string,string>={CLINICAL_HOLD:'Cần kiểm tra chỉ định',NO_SLOT:'Chưa có lịch phù hợp',
+const reasons:Record<string,string>={MISSING_DEVICE:'Thiếu máy phù hợp',DOCTOR_NEEDED:'Chưa xếp được · Cần bác sĩ trực tiếp',
+  CLINICAL_HOLD:'Cần kiểm tra chỉ định',NO_SLOT:'Chưa có lịch phù hợp',
   MISSING:'Thiếu dữ kiện',OVER_LIMIT:'Vượt số buổi',WAIT_REVIEW:'Chờ xét lại'}
 export function bucket(v:BoardVisit){
   switch(v.state){
@@ -23,6 +24,7 @@ export function bucket(v:BoardVisit){
   }
 }
 function next(v:BoardVisit,board:Board){
+  if(v.state==='TEMPORARILY_ABSENT')return 'Tạm vắng'
   if(v.state==='WAITING_INITIAL_EXAM')return v.desk?'Đã có bàn':'Chưa có bàn'
   if(v.state==='PENDING_ORDER_DETAILS')return 'Chờ bổ sung chỉ định'
   if(v.state==='PENDING_EXTERNAL')return 'Chờ xác minh'
@@ -59,14 +61,15 @@ function Assignment({v,data,control}:{v:BoardVisit;data:Board;control:Control}){
 
 function TimeLeft({server,end}:{server:number;end:number}){
   const now=useClock(server)
-  return <b data-due={end<=now}>{end<=now?'Quá dự kiến '+duration(now-end)+' · Kiểm tra công đoạn':'Còn '+duration(end-now)}</b>
+  return <b data-due={end<=now}>{end<=now?'Quá dự kiến '+duration(now-end)+' · Kiểm tra bước':'Còn '+duration(end-now)}</b>
 }
 
 export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Control}){
   const [screen,tab]=useState(0),[filter,group]=useState(3),[query,search]=useState(''),[room,zone]=useState('')
+  const [program,filterProgram]=useState('')
   const [selection,choose]=useState(''),[axis,scale]=useState('bed')
   const stage=useRef<HTMLDivElement>(null)
-  const [drawer,open]=useState<'visit'|'gaps'|'alerts'|null>(null)
+  const [drawer,open]=useState<'visit'|'gaps'|'alerts'|'absent'|'due'|null>(null)
   function inspect(id:string){choose(id);open('visit')}
   useEffect(()=>{
     if(screen!==1&&selection)stage.current?.querySelector('button[aria-current=true]')?.scrollIntoView({block:'nearest'})
@@ -82,6 +85,7 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
   const byId=new Map(jobs.filter(j=>j.kind==='VISIT').map(j=>[j.visitId,j]))
   const reminders=new Set(jobs.filter(j=>j.reminder).map(j=>j.visitId))
   const all=data.visits.filter(v=>byId.has(v.visitId))
+  const absent=all.filter(v=>v.state==='TEMPORARILY_ABSENT')
   const waiting=all.filter(v=>bucket(v)>=0)
   const plans=[...plan?.immediate??[],...plan?.future??[]]
   const proposal=(v:BoardVisit)=>plans.find(p=>p.visit===v.visitId)
@@ -119,7 +123,7 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
         'Đã phân '+immediate.length+' lượt. Chờ nhân viên bắt đầu.')})
   }
   const slots=plan?.gap?.slots??[]
-  const blocked=waiting.filter(v=>[1,2].includes(bucket(v))||v.guiding||bucket(v)===3&&!proposal(v)).length
+  const blocked=queue.filter(v=>[1,2].includes(bucket(v))||v.guiding||bucket(v)===3&&!proposal(v)).length
   const current=active&&proposal(active)
   const seen=new Set<string>()
   const offers=slots.filter(x=>{
@@ -127,6 +131,8 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
     if(seen.has(key)||!beds.some(b=>b.id===x.bed))return false
     seen.add(key);return true
   }).sort((a,b)=>a.start-b.start)
+  const packageIds=new Set(offers.map(x=>x.packageId))
+  const visibleOffers=program&&packageIds.has(program)?offers.filter(x=>x.packageId===program):offers
   const [showQueue,toggleQueue]=useState(false)
   const archived=data.outstanding.filter(v=>!all.some(a=>a.visitId===v.visitId))
   const alerts=all.filter(v=>v.issues.some(i=>!i.ackAt))
@@ -142,6 +148,7 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
         {screens.map((t,i)=><button key={t} aria-pressed={screen===i} onClick={()=>tab(i)}>{t}</button>)}
         <i aria-hidden="true" style={{transform:'translateX('+screen*100+'%)'}}/>
       </div>
+      {!!absent.length&&<button onClick={()=>open('absent')}>Tạm vắng · {absent.length}</button>}
       {!!alertCount&&<button className={w.alerts} onClick={()=>open('alerts')}>Cần nhận · {alertCount} lượt</button>}
       <span>{time(data.start)} – {time(data.end)} · Ngừng nhận {time(data.cutoff)}</span>
     </div>
@@ -154,7 +161,8 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
     </div>
     <div className={s.board+' '+w.dispatch}>
       <section className={s.list+(screen===1&&!showQueue?' '+w.fold:'')} aria-label="Hàng chờ">
-        <div className={s.head}><h2>Đang xem {queue.length}/{waiting.length}</h2><small>{blocked} cần xử lý · {reminders.size} đến hạn</small></div>
+        <div className={s.head}><div><h2>Đang xem {queue.length}/{waiting.length}</h2>{filter===3&&<small>{queue.filter(v=>immediate.some(p=>p.visit===v.visitId)).length} xếp ngay · {blocked} vướng</small>}</div>
+          {!!reminders.size&&<button onClick={()=>open('due')}>{reminders.size} đến hạn</button>}</div>
         <input className={s.search} type="search" aria-label="Tìm trong hàng chờ" value={query} placeholder="Tên, mã hoặc thủ thuật" onChange={e=>search(e.target.value)}/>
         <div className={s.scroll}>
           {queue.map(v=><button key={v.visitId} className={s.row} aria-current={v===active} onClick={()=>select(v.visitId)}>
@@ -175,7 +183,7 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
           {screen===1&&<select aria-label="Trục thời gian" value={axis} onChange={e=>scale(e.target.value)}>
             <option value="bed">Giường</option><option value="staff">Nhân viên</option><option value="machine">Máy</option>
           </select>}
-          {screen===1&&<button onClick={()=>open('gaps')}>Khoảng trống{best?' · '+Math.floor((best.end-best.start)/60000)+' phút':''}</button>}
+          {screen===1&&<button onClick={()=>{filterProgram('');open('gaps')}}>Khoảng trống{best?' · '+Math.floor((best.end-best.start)/60000)+' phút':''}</button>}
         </div>
         <div className={w.stage} ref={stage}>
           {screen===1?<Timeline data={data} beds={beds} all={all} plans={plans} caption={caption} axis={axis} select={inspect} selection={selection}/>:
@@ -186,25 +194,31 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
                 const id=occupied?.visitId||(suggestion?suggestion.visit:'')
                 const live=occupied?.phases.filter(p=>['IN_PROGRESS','PAUSED'].includes(p.status))??[]
                 const due=occupied?.issues.some(i=>!i.ackAt)
-                const status=occupied?next(occupied,data):
-                  x.admin!=='ACTIVE'?'Tạm ngừng':({READY:'Sẵn sàng',CLEANING:'Vệ sinh',RESERVED:'Đã giữ',IN_TREATMENT:'Đang điều trị'})[x.state]
                 const machine=data.machines.find(m=>m.location===x.id)
+                const machineLabel=machine?machine.code+(machine.admin==='ACTIVE'?'':' · '+(machine.admin==='MAINTENANCE'?'Bảo trì':'Tạm ngừng')):'Không gắn máy'
+                const art=<Equipment bed={{kind:'TREATMENT_BED',state:x.state}} machine={!!machine}/>
                 return <button key={x.id} className={w.tile} aria-current={!!id&&id===selection} disabled={!id}
                   data-state={due||reminders.has(id)?'alert':occupied?'live':suggestion?'plan':'empty'} onClick={()=>inspect(id)}>
-                  <span><strong><Icon name="bed"/>{x.code}</strong><b>{status}</b></span>
+                  <span className={w.bedTop}>
+                    {id&&art}<strong>{x.code}</strong>
+                    {x.admin!=='ACTIVE'&&!occupied?<b>Tạm ngừng</b>:<Status bed={x}/>}
+                  </span>
+                  {!id&&<span className={w.bedArt}>{art}
+                    <small data-off={!!machine&&machine.admin!=='ACTIVE'}>{x.zone} · {machineLabel}</small>
+                  </span>}
                   {due&&<b data-due>Chờ nhận báo cáo KTV</b>}
                   {id&&<strong>{suggestion?(immediate.includes(suggestion)?'Đề xuất · ':'Dự kiến · '):''}{caption(id)}</strong>}
-                  {!id&&<small>{x.zone} · {machine?.code??'Không gắn máy'}</small>}
+                  {occupied&&!live.length&&<small>{next(occupied,data)}</small>}
                   {suggestion&&<small>{name(suggestion.parts[0]?.employee??'')} · {time(suggestion.start)} – {time(suggestion.release)}</small>}
                   {live.map(p=><span key={p.id}><small>{p.method}{screen===2?' · '+name(p.employee):''}</small>
                     {p.status==='PAUSED'?<b>Đã dừng</b>:<TimeLeft server={data.now} end={p.end}/>}</span>)}
-                  {screen===2&&id&&<small>{x.zone} · {machine?.code??'Không gắn máy'} · {status}</small>}
+                  {id&&(screen===2||machine&&machine.admin!=='ACTIVE')&&<small data-off={machine&&machine.admin!=='ACTIVE'}>{x.zone} · {machineLabel}</small>}
                 </button>
               })}
               {!beds.length&&<p className={s.empty}>Chưa có giường trong phòng này.</p>}
             </div>}
         </div>
-        <footer className={w.reviewBar}>
+        <footer className={w.reviewBar} data-revision={plan?.revision} aria-busy={control.busy}>
           {active?.state==='WAITING_INITIAL_EXAM'?<><strong>{caption(active.visitId)}</strong><Assignment key={selection+active.examVersion} v={active} data={data} control={control}/></>:<>
             {selectedPlan?<div><strong>{summary(selectedPlan)}</strong>
               <small>{time(selectedPlan.start)} – {time(selectedPlan.release)} · {immediate.includes(selectedPlan)?'Đề xuất ngay':'Xếp sau'}{plan?.termination==='CANDIDATE_LIMIT'?' · Đã giới hạn tìm kiếm':''}{hasOverlap(selectedPlan)?' · Kết hợp':''}</small></div>:
@@ -218,6 +232,10 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
         </footer>
       </section>
     </div>
+    {(drawer==='due'||drawer==='absent')&&<Sheet title={drawer==='due'?'Đến hạn kiểm tra':'Tạm vắng'} dismiss={()=>open(null)}>
+      {(drawer==='due'?all.filter(v=>reminders.has(v.visitId)):absent).map(v=><button key={v.visitId}
+        onClick={()=>inspect(v.visitId)}>{caption(v.visitId)} {location(v.bed)}</button>)}
+    </Sheet>}
     {drawer==='alerts'&&<Sheet title="Báo cáo từ kỹ thuật viên" busy={control.busy} dismiss={()=>open(null)}>
       {alerts.map(v=><button key={v.visitId} onClick={()=>inspect(v.visitId)}>{location(v.bed)} · {caption(v.visitId)} · {v.issues.filter(i=>!i.ackAt).length} báo cáo</button>)}
       {archived.map(v=><section className={w.issue} key={v.visitId}>
@@ -233,11 +251,17 @@ export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Cont
     </Sheet>}
     {drawer==='gaps'&&<Sheet title="Khoảng có thể xếp" dismiss={()=>open(null)}>
       {plan?.gap&&!plan.gap.intakeOpen&&<p className={s.warning}>Đã ngừng nhận mới. Chỉ xem xét các lượt trong ca.</p>}
+      {!!offers.length&&<label className={s.fields}>Lọc theo gói
+        <select value={packageIds.has(program)?program:''} onChange={e=>filterProgram(e.target.value)}>
+          <option value="">Tất cả gói phù hợp</option>
+          {data.programs.filter(p=>packageIds.has(p.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>}
       {!offers.length&&<p>Chưa xác định được khoảng đủ nguồn lực.</p>}
-      {offers.map(x=><div className={w.slot} key={[x.bed,x.start,x.end,x.packageId].join('/')}>
+      {visibleOffers.map(x=><div className={w.slot} key={[x.bed,x.start,x.end,x.packageId].join('/')}>
         <strong>{location(x.bed)} · {time(x.start)} – {time(x.end)}</strong>
-        <span>{data.programs.find(p=>p.id===x.packageId)?.name} · Cần {x.requiredMinutes} phút</span>
-        <small>{name(x.employee)} {resource(x.machine)} · {x.end-x.start>=(plan?.gap?.targetMinutes??Infinity)*60000?'Đạt mục tiêu':'Vừa gói'}</small>
+        <span>Trống {Math.floor((x.end-x.start)/60000)} phút · {data.programs.find(p=>p.id===x.packageId)?.name} · Cần {x.requiredMinutes} phút</span>
+        <small>{name(x.employee)} {resource(x.machine)} · {x.end-x.start>=(plan?.gap?.targetMinutes??Infinity)*60000?'Đạt mục tiêu':'Đủ gói · Chưa đạt '+plan?.gap?.targetMinutes+' phút'}</small>
       </div>)}
     </Sheet>}
     {drawer==='visit'&&<Sheet title={active?caption(selection):'Lượt đã thay đổi'} dismiss={()=>open(null)} busy={control.busy}>

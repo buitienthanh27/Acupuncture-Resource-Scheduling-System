@@ -2,7 +2,7 @@ import { read, readWorkspace, writeIntent, type Version } from './api'
 import { access, type Skill } from './administration'
 import type { Session } from './resources'
 
-export interface Step { stepOrder: number; stepKind: Skill; durationMinutes: number; allowCloseoutHandoff: boolean }
+export interface Step { stepOrder: number; stepKind: Skill; durationMinutes: number; allowCloseoutHandoff: boolean; requiresDoctor?: boolean }
 export interface Procedure { name: string; requiredDeviceType: string | null; steps: Step[]; totalMinutes: number }
 interface Sequence { sequence: 'FIXED' | 'FLEXIBLE'; concurrentPairs: [string, string][] }
 export interface Package extends Sequence { name: string; procedureIds: string[]; defaultSessions: number | null }

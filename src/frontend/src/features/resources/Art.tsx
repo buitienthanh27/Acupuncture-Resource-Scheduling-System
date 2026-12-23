@@ -33,7 +33,7 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 }
 
 const symbols = { READY: 'ready', RESERVED: 'time', CLEANING: 'clean', IN_TREATMENT: 'work' } as const
-export function Status({ bed }: { bed: Bed }) {
+export function Status({ bed }: { bed: Pick<Bed,'state'> }) {
   return <span className={s.badge} data-state={bed.state}><Icon name={symbols[bed.state]} />{usage[bed.state]}</span>
 }
 

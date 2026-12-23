@@ -1,4 +1,4 @@
-import { available, claims, overlaps, selectable } from './availability.js'
+import { available, claims, overlaps, selectable, withinHours } from './availability.js'
 import { cohort, minute, type Demand, type Hold, type Placement, type Schedule, type Snapshot } from './model.js'
 import { placements, type SearchBudget } from './generate.js'
 
@@ -61,6 +61,7 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
       if (!part || part.kind !== step.stepKind || part.item !== item.id || part.start !== cursor ||
           !Number.isSafeInteger(step.durationMinutes) || step.durationMinutes <= 0 ||
           part.end !== cursor + step.durationMinutes * minute) return 'INCOMPLETE_ORDER'
+      if (step.requiresDoctor && !s.employees.some(e=>e.id===part.employee && e.canExamine)) return 'EMPLOYEE_UNAVAILABLE'
       if (step.stepKind !== 'DIRECT' && (!machine || part.equipment !== machine.id)) return 'MACHINE_REQUIRED'
       if (step.stepKind === 'DIRECT' && part.equipment !== null) return 'INVALID_DEVICE'
       if (part.kind === 'SETUP_DIRECT' && (item.steps[i+1]?.stepKind !== 'MACHINE_RUN' ||
@@ -89,7 +90,7 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
     const e = s.employees.find(e => e.id === part.employee)
     const procedure = v.items.find(item => item.id === part.item)?.procedureId ?? ''
     const other = held.filter(h => h.stepId !== plan.visit + '/' + i)
-    if (!e || !available(e, part, procedure, other)) return 'EMPLOYEE_UNAVAILABLE'
+    if (!e || !withinHours(s,e,part) || !available(e, part, procedure, other)) return 'EMPLOYEE_UNAVAILABLE'
   }
   return null
 }

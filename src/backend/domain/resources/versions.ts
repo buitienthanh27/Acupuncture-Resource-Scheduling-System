@@ -5,6 +5,7 @@ export interface Step {
   stepKind: Skill
   durationMinutes: number
   allowCloseoutHandoff: boolean
+  requiresDoctor?: boolean | undefined
 }
 export interface Procedure {
   name: string
@@ -62,6 +63,7 @@ export function validateProcedure(p: Procedure) {
   check(p.steps.length > 0, 'MISSING_STEPS')
   for (const [i, step] of p.steps.entries()) {
     check(step.stepOrder === i + 1 && positive(step.durationMinutes), 'INVALID_STEP')
+    check(!step.requiresDoctor || step.stepKind==='DIRECT','INVALID_STEP')
     check(!step.allowCloseoutHandoff || step.stepKind === 'CLOSEOUT', 'INVALID_HANDOFF')
     const previous = p.steps[i - 1]?.stepKind
     const next = p.steps[i + 1]?.stepKind

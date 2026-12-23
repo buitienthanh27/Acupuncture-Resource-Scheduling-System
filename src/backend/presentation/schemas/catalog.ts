@@ -61,7 +61,7 @@ export const calendar = z.strictObject({ ...patch, calendar: z.strictObject({
 
 const procedure = z.strictObject({ name: string(120), requiredDeviceType: string(32).nullable(),
   steps: z.array(z.strictObject({ stepOrder: positive, stepKind: skill, durationMinutes: positive,
-    allowCloseoutHandoff: z.boolean() })).min(1), totalMinutes: positive })
+    allowCloseoutHandoff: z.boolean(), requiresDoctor:z.boolean().optional() })).min(1), totalMinutes: positive })
 const service = z.strictObject({ name: string(150), procedureIds: z.array(id).min(1),
   defaultSessions: positive.nullable(), ...concurrency })
 const policy = z.strictObject({ exam: positive, between: positive, cleanup: positive, transition: z.int32().nonnegative(),

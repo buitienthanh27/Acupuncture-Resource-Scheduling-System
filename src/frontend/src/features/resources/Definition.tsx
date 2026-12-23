@@ -35,7 +35,7 @@ export function values(f:Form,data:Catalog):Record<string,string> {
     entries['Thiết bị']=f.data.requiredDeviceType??'Không cần máy'
     entries['Thời lượng']=f.data.totalMinutes+' phút'
     for(const st of f.data.steps) entries['Bước '+st.stepOrder]=steps[st.stepKind]+' · '+st.durationMinutes+' phút'+
-      (st.allowCloseoutHandoff?' · Cho bàn giao':'')
+      (st.requiresDoctor?' · Bác sĩ trực tiếp':'')+(st.allowCloseoutHandoff?' · Cho bàn giao':'')
   }
   if(f.kind==='packages'){
     entries['Thủ thuật']=f.data.procedureIds.map(id=>title(data,id)).join(' → ')
@@ -103,7 +103,7 @@ function Timeline({parts}:{parts:[string,number][]}) {
 }
 function ProcedureForm({p,set,data}:{p:Procedure;set(p:Procedure):void;data:Catalog}) {
   function update(list:Step[]) {
-    const items=list.map((step,i)=>({...step,stepOrder:i+1,allowCloseoutHandoff:step.stepKind==='CLOSEOUT' && step.allowCloseoutHandoff}))
+    const items=list.map((step,i)=>({...step,stepOrder:i+1,requiresDoctor:step.stepKind==='DIRECT'&&!!step.requiresDoctor,allowCloseoutHandoff:step.stepKind==='CLOSEOUT' && step.allowCloseoutHandoff}))
     set({...p,steps:items,totalMinutes:items.reduce((acc,v)=>acc+v.durationMinutes,0)})
   }
   return <div className={s.split}><div className={s.stack}>
@@ -120,6 +120,8 @@ function ProcedureForm({p,set,data}:{p:Procedure;set(p:Procedure):void;data:Cata
             {Object.entries(steps).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
           <label className={s.field}>Phút<input type="number" min={1} required value={step.durationMinutes||''}
             onChange={e=>patch({durationMinutes:+e.target.value})}/></label></div>
+        {step.stepKind==='DIRECT' && <label className={s.choice}><input type="checkbox" checked={!!step.requiresDoctor}
+          onChange={e=>patch({requiresDoctor:e.target.checked})}/>Bắt buộc bác sĩ trực tiếp thực hiện</label>}
         {step.stepKind==='CLOSEOUT' && <label className={s.choice}><input type="checkbox" checked={step.allowCloseoutHandoff}
           onChange={e=>patch({allowCloseoutHandoff:e.target.checked})}/>Cho phép bàn giao khi kết thúc</label>}
       </div>

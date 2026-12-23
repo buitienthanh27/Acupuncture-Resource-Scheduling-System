@@ -14,6 +14,7 @@ export interface Snapshot {
   key: string
   start: number
   end: number
+  originalEnd?: number
   cutoff: number
   calendarVersion: number
   openedAt: number
@@ -112,7 +113,7 @@ export function extendShift(calendar:Calendar, shift:Snapshot, now:number, end:n
   const lead=shift.end-shift.cutoff
   check(Number.isSafeInteger(end) && end%60000===0 && end>shift.end && lead>0 &&
     end<=Math.min(next??Infinity,midnight+86400000),'INVALID_WINDOW')
-  return {...shift,end,cutoff:end-lead}
+  return {...shift,originalEnd:shift.originalEnd??shift.end,end,cutoff:end-lead}
 }
 
 export function accepting(snapshot: Snapshot | null, gate: 'OPEN' | 'PAUSED', now: number, recovery: boolean) {

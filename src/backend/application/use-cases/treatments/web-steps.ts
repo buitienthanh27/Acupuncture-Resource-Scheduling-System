@@ -39,7 +39,7 @@ export class PerformWebStep {
       await this.web.store.saveIssues(tx,t.id,t.version,issues)
       return {value:{reported:input.action==='REPORT_ISSUE'}}
     }
-    const use=new ExecuteTreatment({...this.deps,store:this.store,actions:this.actions,
+    const use=new ExecuteTreatment({...this.deps,doctorIds:tx=>this.web.clinicians(tx,'DOCTOR'),store:this.store,actions:this.actions,
       async invalidateDaily(){throw new Error('Unexpected correction in phase confirmation')}})
     const perform=(kind:Command['kind'],options:Partial<Command>={},version=t.version)=>
       use.execute({...user,key:orders.uid(),reason:'reason' in input?input.reason:input.action==='COMPLETE_STEP'&&input.earlyReason?input.earlyReason:user.reason},{
@@ -119,7 +119,7 @@ export class PerformWebStep {
       const buffer=run?Math.max(policy.between,policy.transition):step.kind==='CLOSEOUT' &&
         (!next||next.status==='COMPLETED')?Math.max(policy.cleanup,policy.transition):
         next ? (step.execution===next.execution?0:policy.between):policy.cleanup
-      check(hours.some(h=>h.id===operator && h.treat && covers(h,now,now+step.due-step.planned+buffer*60000)),
+      check(hours.some(h=>h.id===operator && h.treat && covers(h,now,now+step.due-step.planned+Math.max(buffer,step.kind==='MACHINE_RUN'?0:policy.transition)*60000)),
         'EMPLOYEE_UNAVAILABLE')
       return perform('START',{stepId})
     }

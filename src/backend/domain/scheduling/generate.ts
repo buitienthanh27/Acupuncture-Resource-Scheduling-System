@@ -1,4 +1,4 @@
-import { available, claims, overlaps, selectable } from './availability.js'
+import { available, claims, overlaps, selectable, withinHours } from './availability.js'
 import { byId, minute, type Demand, type Hold, type OrderItem, type Part, type Placement, type Snapshot } from './model.js'
 
 // Order flexibility and explicit phase concurrency are separate permissions.
@@ -76,6 +76,7 @@ function starts(s: Snapshot, pattern: Part[], holds: readonly Hold[]) {
   const times = new Set([s.asOf])
   for (const part of pattern) {
     for (const h of holds) if (h.end !== null && h.end > s.asOf + part.start) times.add(h.end - part.start)
+    for(const e of s.employees)if(e.hours && e.hours.start>s.asOf+part.start)times.add(e.hours.start-part.start)
     for (const e of s.employees) for (const q of e.qualifications) {
       if (q.start > s.asOf + part.start) times.add(q.start - part.start)
     }
@@ -109,6 +110,7 @@ function* staffed(s: Snapshot, v: Demand, parts: Part[], holds: readonly Hold[],
   const part = parts[index]
   if (!part) { if (spend(budget)) yield parts.map(a => ({ ...a })); return }
   const item = v.items.find(i => i.id === part.item)
+  const step=item?.steps[parts.slice(0,index).filter(p=>p.item===part.item && p.kind!=='MOVE').length]
   const setup = parts[index - 2]
   const mayChange = item?.steps.find(x => x.stepKind === 'CLOSEOUT')?.allowCloseoutHandoff
   const preferred=v.allowSameEmployee && v.runWithDirect && index>0 ? parts[0]?.employee : undefined
@@ -118,6 +120,7 @@ function* staffed(s: Snapshot, v: Demand, parts: Part[], holds: readonly Hold[],
     part.kind==='MACHINE_RUN' ? v.manual?.monitor : v.manual?.employee
   for (const e of employees) {
     if (match && match!==e.id) continue
+    if (!withinHours(s,e,part) || (part.kind==='DIRECT' && step?.requiresDoctor && !e.canExamine)) continue
     if (part.kind === 'CLOSEOUT' && !mayChange && setup?.employee !== e.id) continue
     if (!available(e, part, item?.procedureId ?? '', holds)) continue
     if (part.kind==='DIRECT' && parts.slice(0,index).some(prev=>prev.kind==='MACHINE_RUN' &&

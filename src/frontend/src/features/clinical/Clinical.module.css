@@ -14,6 +14,10 @@
 .shell .main select{padding-right:28px;text-overflow:ellipsis}
 .shell .main textarea{resize:vertical;min-height:82px}
 .toolbar,.head,.line,.strip,.foot,.nav,.warning{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toolbar button+button{margin-left:0}
+@media(min-width:761px) and (max-height:810px){
+  .shell .board .list .row{padding:10px 14px;gap:3px 8px}
+}
 .toolbar button,.head :last-child:not(:first-child),.nav span,.line>button:last-child,.foot button:last-child{margin-left:auto}
 .toolbar button,.line button[aria-label]{padding:8px;min-width:42px}
 .chip,.head b{background:#dcf4e9;color:#09584c;font-size:12px;font-weight:600;border-radius:20px;padding:6px 11px}
@@ -118,8 +122,14 @@
  .review{max-height:200px}
  .toolbar,.nav,.head{gap:6px}
  .shell .nav button{flex:1;font-size:12px;padding:5px 4px;line-height:1.45;white-space:normal}
- .metrics{grid-template-columns:repeat(3,minmax(0,1fr));padding:3px}
- .shell .metrics button{font-size:12px;padding:6px;gap:2px}
+ .toolbar:has(>.chip){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 6px}
+ .toolbar:has(>.chip) h1{font-size:18px}
+ .toolbar>.chip{grid-column:1;justify-self:start;padding:3px 8px}
+ .toolbar:has(>.chip) button{grid-area:1/2/3/3}
+ .toolbar:has(>.chip) button:last-child{grid-column:3}
+ .metrics{padding:3px;gap:2px}
+ .shell .metrics button{font-size:12px;padding:5px 2px;gap:3px;justify-content:flex-end}
+ .metrics span{line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}
  .metrics b,.metrics strong{font-size:17px}
  .map{grid-template-columns:repeat(2,minmax(0,1fr))}
  .shell button.bed{padding:9px;gap:4px}
@@ -150,5 +160,5 @@
  .shell>header>div{gap:4px}
  .shell>header button{padding:6px}
  .shell>header>strong img{width:30px}
- .shell>header a{max-width:98px}
+ .shell>header a{max-width:clamp(98px,42vw,180px)}
 }

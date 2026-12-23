@@ -25,4 +25,4 @@
 
 ## Phạm vi còn lại
 
-Đã kiểm tình huống duyệt nhóm của 7.51. Chưa đóng toàn bộ 7.51 vì còn các ca riêng với khe ngắn, giờ cá nhân trong ca kéo dài, thủ thuật cần bác sĩ trực tiếp và bộ dữ liệu đủ mười lượt. Chưa thử hai điện thoại vật lý, mạng tại cơ sở hay UAT. Không mở tính công và vật tư.
+Ở mốc này đã kiểm tình huống duyệt nhóm của 7.51. Các ca riêng với khe ngắn, tăng ca, bác sĩ trực tiếp và mười lượt được kiểm ở [mốc 7.51 tiếp theo](oc07-dispatch-751.md). Chưa thử hai điện thoại vật lý, mạng tại cơ sở hay UAT. Không mở tính công và vật tư.

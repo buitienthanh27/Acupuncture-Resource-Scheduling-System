@@ -6,7 +6,7 @@ import { secrets } from '../../dist/backend/infrastructure/security/argon.js'
 import { composeWebAccess } from '../../dist/backend/bootstrap/web-access.js'
 
 // Only used after sandbox() has checked the database and created its disposable schema.
-export async function seedPositions(db,team=false) {
+export async function seedPositions(db,team=false,dispatch=false) {
   const client=await db.pool.connect()
   try {
     await client.query('BEGIN')
@@ -41,7 +41,9 @@ export async function seedPositions(db,team=false) {
         WHERE employee_id=(SELECT id FROM employees WHERE code='CF7-T2');
     `)
     await client.query(await readFile('scripts/demo/active-bed.sql','utf8'))
-    if(team)await client.query(await readFile('scripts/demo/team.sql','utf8'))
+    if(dispatch)await client.query("SET LOCAL clinicflow.demo_ten='on'")
+    if(team||dispatch)await client.query(await readFile('scripts/demo/team.sql','utf8'))
+    if(dispatch)await client.query(await readFile('scripts/demo/dispatch.sql','utf8'))
     await client.query('COMMIT')
   } catch(error) {
     await client.query('ROLLBACK')

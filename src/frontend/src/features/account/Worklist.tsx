@@ -55,7 +55,9 @@ export function Worklist(){
     set(undefined)
     try{
       await write('auth/active-role',{position},user)
-      window.location.replace('/worklist')
+      // Reloading the same URL can preserve React Router's initial role chooser.
+      window.history.replaceState(null,'','/worklist')
+      window.location.reload()
     }catch{window.dispatchEvent(new Event('focus'));change(false);fail(true)}
   }
   if(choosing)return <Frame note="Vị trí">
