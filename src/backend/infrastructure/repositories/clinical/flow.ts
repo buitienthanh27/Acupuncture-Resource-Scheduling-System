@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
-import type { FlowVisit, BoardVisit,FlowStore,WorkIssue } from '../../../application/ports/clinical/flow.js'
+import type { FlowVisit, BoardVisit,FlowStore,RecordExchange,WorkIssue } from '../../../application/ports/clinical/flow.js'
 import type { FlowActor } from '../../../application/contracts/clinical-flow.js'
 
 function changed(count:number|null) {
@@ -259,9 +259,22 @@ export class PgFlow implements FlowStore {
       ended_at=CASE WHEN $1='DONE' THEN clock_timestamp() END WHERE id=$2 AND recipient_id=$3 AND version=$4 AND ended_at IS NULL`,
       [discharge?'DONE':'IN_PROGRESS',v.recordId,actor.accountId,v.recordVersion])).rowCount)
   }
+  async earlierExchanges(tx:Tx,actor:FlowActor,v:FlowVisit){
+    if(actor.position!=='RECORDS'||!v.query)return []
+    // Recheck the live assignment, including its version, when reading previous replies.
+    const rows=await this.resolve(tx).query<RecordExchange>(`SELECT q.id,q.reason,q.reply,
+      floor(extract(epoch FROM q.requested_at)*1000)::float8 AS "requestedAt",
+      floor(extract(epoch FROM q.replied_at)*1000)::float8 AS "repliedAt"
+      FROM course_record_queries q JOIN visit_work_assignments a ON a.visit_id=q.visit_id
+      WHERE q.visit_id=$1 AND q.course_id=$2 AND q.id<>$3 AND q.replied_at IS NOT NULL
+        AND a.position='RECORDS' AND a.id=$4 AND a.recipient_id=$5 AND a.version=$6 AND a.ended_at IS NULL
+      ORDER BY q.requested_at DESC,q.id`,
+      [v.visitId,v.courseId,v.query.id,v.recordId,actor.accountId,v.recordVersion])
+    return rows.rows
+  }
   async followUp(tx:Tx,actor:FlowActor) {
-    const rows=await this.resolve(tx).query<{visitId:string;patientCode:string;status:string}>(`SELECT v.id AS "visitId",
-      p.internal_code AS "patientCode",CASE WHEN c.status='COMPLETED' THEN 'DETAIL_REQUESTED'
+    const rows=await this.resolve(tx).query<{visitId:string;patientCode:string;patientName:string;status:string}>(`SELECT v.id AS "visitId",
+      p.internal_code AS "patientCode",p.display_name AS "patientName",CASE WHEN c.status='COMPLETED' THEN 'DETAIL_REQUESTED'
         WHEN v.status='QUEUED_FOR_BED' THEN 'DAY_LIMIT_REVIEW'
         WHEN t.status='IN_PROGRESS' THEN 'PAUSED' ELSE t.status END AS status
       FROM visits v JOIN patients p ON v.patient_id=p.id

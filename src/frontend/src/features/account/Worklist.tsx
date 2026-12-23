@@ -70,7 +70,7 @@ export function Worklist(){
     {failed&&<p role="alert">Chưa chuyển được vị trí. Kiểm tra lại quyền truy cập.</p>}
     <button disabled={busy||switching} onClick={logout}>Đăng xuất</button>{modal}
   </Frame>
-  if(['DOCTOR','DISPATCH','TECHNICIAN','GUIDE'].includes(user.position!))return <Feedback>
+  if(['DOCTOR','DISPATCH','TECHNICIAN','GUIDE','RECORDS'].includes(user.position!))return <Feedback>
     <Clinical user={user} items={items} failed={failed} refresh={()=>retry(n=>n+1)} locking={busy||switching}
       logout={logout} account={modal} error={error} changeRole={switchTo} names={names}/>
   </Feedback>

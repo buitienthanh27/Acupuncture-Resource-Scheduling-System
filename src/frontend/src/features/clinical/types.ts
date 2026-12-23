@@ -20,7 +20,15 @@ export type Issue={id:string;stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'
 export const issueNames={REFUSED:'Từ chối thủ thuật',DEVICE:'Sự cố thiết bị',HANDOFF:'Cần bàn giao',STOP:'Cần dừng điều trị',TIME:'Thời gian khác dự kiến'}
 export type Phase={plannedStart:number;plannedEnd:number;actualStart:number|null;actualEnd:number|null;id:string;kind:string;status:string;method:string;employee:string;equipment:string|null;start:number;end:number}
 export type Step=Pick<Phase,'kind'|'method'|'status'> & {id:string;started:number|null;finished:number|null;early?:boolean;deadline:number|null;planned:number;minutes:number;pauseId:string|null;resumeApproved:boolean;latest:number|null;canStart:boolean;canFinish:boolean;earliest:number|null}
-export type Detail=Stamp & {guiding?:boolean;visitId:string;visitVersion:number;examVersion:number;deskCode?:string;deskId:string|null;state:string;
+export type RecordRecipient={id:string;name:string}
+export type RecordData={
+  courseId?:string;courseVersion?:number;recipients?:RecordRecipient[]
+  recordId?:string;recordVersion?:number;decision?:string|null;verified?:boolean
+  mayCompleteRecord?:boolean;mayRecordDischarge?:boolean;mayCloseCourse?:boolean
+  query?:{id:string;reason:string;reply:string|null}|null
+  earlier?:{id:string;reason:string;reply:string;requestedAt:number;repliedAt:number}[]
+}
+export type Detail=Stamp & RecordData & {guiding?:boolean;visitId:string;visitVersion:number;examVersion:number;deskCode?:string;deskId:string|null;state:string;
   pressure?:{systolic:number|null;diastolic:number|null;at:number|null};returning?:boolean;total:number|null;completed:number;measured:boolean;options?:Options;sessionVersion:number;sessionStatus:string;steps?:Step[];issues?:Issue[];
   bedCode?:string;cleanAfter:number|null}
 export type BoardVisit={visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean;guidanceDone:boolean;desk:string|null;
@@ -40,9 +48,9 @@ export type Plan={
 export type Board=Stamp & {outstanding:{visitId:string;sessionVersion:number;bedCode:string;issues:Issue[]}[];start:number|null;end:number|null;cutoff:number|null;accepting:boolean;visits:BoardVisit[];
   plan:Plan|null;mayChangeMode:boolean;mayResumeAuto:boolean;mayInterrupt:boolean;technicians:{id:string;name:string}[];doctors:{id:string;name:string}[];desks:{id:string;code:string}[];beds:Bed[];
   staff:{id:string;name:string}[];machines:(Named&{location:string|null;admin:string})[];programs:{id:string;name:string}[]}
-export type Follow={visitId:string;patientCode:string;status:string}
+export type Follow={visitId:string;patientCode:string;patientName:string;status:string}
 export type Timer={visitId:string;stepId:string;method:string;bed:string;end:number;paused:boolean}
-export type Station=Stamp & {timers?:Timer[];followUp:Follow[]}
+export type Station=Stamp & {timers?:Timer[];followUp?:Follow[];mayCloseCourse?:boolean}
 export const time=(at:number|null)=>at?new Date(at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}):'—'
 export const label:Record<string,string>={SETUP_DIRECT:'Thiết lập',MACHINE_RUN:'Chạy máy',DIRECT:'Trực tiếp',CLOSEOUT:'Thu máy',MOVE:'Di chuyển'}
 export const can=(s:Stamp,action:string)=>!s.actions||s.actions.includes(action)

@@ -50,6 +50,40 @@ try {
     assert.equal((await get('worklist')).status(),401)
     return {get,post,login,page,origin,request}
   }))
+  async function preview(station,path,data,status){
+    const {csrfToken}=await (await station.get('auth/me')).json()
+    const res=await station.request.post(station.origin+'/api/v1/'+path,{
+      headers:{Origin:station.origin,'X-CSRF-Token':csrfToken},data,
+    })
+    assert.equal(res.status(),status,path+' · '+res.status())
+    const body=await res.json()
+    if(status!==200)assert.doesNotMatch(JSON.stringify(body),/patientName|phoneTail|plan|slots|templates|CF7-|BROWSER-/i)
+    return body
+  }
+  async function outsideAssignment(station,item){
+    for(const [path,id] of [['worklist/',item.id],['flow/',item.visitId]]){
+      const hidden=await station.get(path+id)
+      const missing=await station.get(path+randomUUID())
+      assert.equal(hidden.status(),404,path)
+      assert.equal(missing.status(),404,path)
+      assert.equal(await hidden.text(),await missing.text(),path)
+      assert.doesNotMatch(await hidden.text(),/CF7-|patientName|patientCode|steps|query|assignee|employeeId/i)
+    }
+  }
+  async function noReports(station){
+    // Valid report parameters distinguish a denied export from a rejected date.
+    const date='2026-12-22'
+    for(const [name,query] of [['daily-executions','date='+date],['kpis','date='+date],['discharges','from='+date+'&to='+date]]){
+      for(const suffix of ['','.xlsx']){
+        const path='reports/'+name+suffix+'?'+query
+        const response=await station.get(path)
+        assert.equal(response.status(),404,path)
+        assert.equal(response.headers()['content-disposition'],undefined)
+        assert.doesNotMatch(response.headers()['content-type']??'',/spreadsheet|octet-stream/)
+        assert.doesNotMatch(await response.text(),/CF7-|patientName|patientCode|rows|exportId|employeeId|PK\x03\x04/i)
+      }
+    }
+  }
   const rows=await a.login('reception','RECEPTION')
   assert.equal(rows.filter(r=>r.patientCode.startsWith('CF7-')).length,4)
   assert.ok(rows.every(r=>r.kind==='VISIT'&&r.services.length===0))
@@ -62,7 +96,8 @@ try {
   const second=await b.login('doctor2','DOCTOR')
   assert.deepEqual(first.map(r=>r.patientCode),['CF7-01'])
   assert.deepEqual(second.map(r=>r.patientCode),['CF7-02'])
-  assert.equal((await b.get('worklist/'+first[0].id)).status(),404)
+  await outsideAssignment(b,first[0])
+  await outsideAssignment(a,second[0])
   const session=await (await a.get('auth/me')).json()
   const board=await (await a.get('worklist')).json()
   const headers={Origin:a.origin,'X-CSRF-Token':session.csrfToken,'Idempotency-Key':randomUUID()}
@@ -87,12 +122,24 @@ try {
   assert.equal((await (await a.get('auth/me')).json()).mayConfirmForOther,false)
   const records=await b.login('records','RECORDS')
   assert.deepEqual(records.map(r=>r.patientCode),['CF7-05'])
-  assert.equal((await b.get('worklist/'+guide[0].id)).status(),404)
+  await outsideAssignment(b,guide[0])
+  await noReports(b)
   console.info('Bác sĩ, Hướng dẫn, Hồ sơ · đổi vị trí, giới hạn theo lượt và CSRF OK')
   const desk=await b.login('dispatch','DISPATCH')
   const assignment=desk.find(r=>r.patientCode==='CF7-03')
   const targets=async()=> (await b.get('referrals')).json()
   const directory=await targets()
+  const overview=await (await b.get('flow')).json()
+  assert.ok(overview.plan.gap)
+  assert.ok(overview.plan.gap.slots.every(g=>g.end<=overview.end&&g.end-g.start>=g.requiredMinutes*60000))
+  assert.equal((await (await a.get('flow')).json()).plan,undefined)
+  assert.equal((await a.get('referrals')).status(),403)
+  const choice={visit:assignment.visitId,bed:overview.beds[0].id,employee:null,machine:null,monitor:null,closer:null,mover:null}
+  const check={revision:overview.plan.revision,choice}
+  await preview(a,'flow/manual-preview',check,403)
+  await preview(b,'flow/manual-preview',check,409)
+  await preview(b,'patients/lookup',{term:'CF7-01'},403)
+  assert.equal((await (await b.get('flow')).json()).visits.find(v=>v.visitId===choice.visit).bed,null)
   const to=directory.targets.find(t=>t.name==='Hướng dẫn B')
   async function change(station,input){
     const {csrfToken}=await (await station.get('auth/me')).json()
@@ -119,9 +166,14 @@ try {
   assert.deepEqual(assigned.map(r=>r.patientCode),['CF7-04'])
   assert.equal(assigned[0].reminder,true)
   assert.deepEqual(await b.login('tech2','TECHNICIAN'),[])
-  assert.equal((await b.get('worklist/'+assigned[0].id)).status(),404)
+  await outsideAssignment(b,assigned[0])
+  assert.equal((await a.get('flow/'+assigned[0].visitId)).status(),200)
+  assert.deepEqual((await (await a.get('worklist?reminders=true')).json()).items,assigned)
+  assert.deepEqual((await (await b.get('flow')).json()).timers,[])
   assert.deepEqual((await (await b.get('worklist?reminders=true')).json()).items,[])
-  assert.equal((await b.get('reports/daily-executions.xlsx')).status(),404)
+  await noReports(a)
+  await noReports(b)
+  console.info('POS-01-S2, POS-06-S3 · Đúng người nhận nhắc việc, chặn chi tiết người khác và JSON/Excel của ba báo cáo')
   const me=await (await a.get('auth/me')).json()
   assert.equal((await a.post('logout',{},me.csrfToken)).status(),204)
   assert.equal((await a.get('worklist')).status(),401)
@@ -142,15 +194,27 @@ try {
   }
   await a.login('nurse','RECEPTION')
   const open=await (await a.get('flow')).json()
-  const person=await sendClinicalCommand(a,{action:'CREATE_PATIENT',internalCode:'BROWSER-01',displayName:'Người bệnh trình duyệt'})
+  const sameName={action:'CREATE_PATIENT',displayName:'Người bệnh trình duyệt',birthYear:1990}
+  const person=await sendClinicalCommand(a,{...sameName,internalCode:'BROWSER-01',phone:'0000000001'})
+  const twin=await sendClinicalCommand(a,{...sameName,internalCode:'BROWSER-02',phone:'0000000002'})
+  const names=await preview(a,'patients/lookup',{term:sameName.displayName},200)
+  assert.equal(names.length,2)
+  assert.equal(names.find(row=>row.id===person.id)?.phoneTail,'0001')
+  assert.equal(names.find(row=>row.id===twin.id)?.phoneTail,'0002')
+  assert.doesNotMatch(JSON.stringify(names),/000000000[12]|"phone"\s*:/)
   const presence={action:'CHECK_IN',patientId:person.id,patientVersion:person.version,courseId:null,courseVersion:null,
     present:true,windowKey:open.windowKey}
   const arrived=await sendClinicalCommand(a,presence)
   assert.equal(arrived.assigned,true)
   const visitId=arrived.visitId
   assert.equal((await sendClinicalCommand(a,presence)).visitId,visitId)
+  const lookup=await preview(a,'patients/lookup',{term:'BROWSER-01'},200)
+  assert.deepEqual(lookup.map(r=>r.id),[person.id])
   const doctorRows=await b.login('doctor','DOCTOR')
+  await preview(b,'patients/lookup',{term:'BROWSER-01'},403)
+  assert.equal((await (await b.get('flow')).json()).plan,undefined)
   assert.ok(doctorRows.find(r=>r.visitId===visitId&&r.patientCode==='BROWSER-01'))
+  assert.equal(doctorRows.some(r=>r.patientCode==='BROWSER-02'),false)
   const visit=async station=> (await station.get('flow/'+visitId)).json()
   const waiting=await visit(b)
   const exam={action:'START_EXAM',visitId,visitVersion:waiting.visitVersion,examVersion:waiting.examVersion}
@@ -158,6 +222,19 @@ try {
   await sendClinicalCommand(b,exam)
   const running=await visit(b)
   const options=running.options
+  assert.ok(options.templates.some(t=>t.available))
+  assert.equal((await visit(a)).options,undefined)
+  const third=await browser.newContext()
+  try{
+    const login=await third.request.post(demo.origin+'/api/v1/auth/login',{
+      headers:{Origin:demo.origin},data:{username:'doctor2',password:demo.password,position:'DOCTOR'},
+    })
+    assert.equal(login.status(),200)
+    const result=await third.request.get(demo.origin+'/api/v1/flow/'+visitId)
+    assert.equal(result.status(),404)
+    assert.doesNotMatch(await result.text(),/templates|diagnoses|BROWSER-01|procedures|methods/)
+  }finally{await third.close()}
+  console.info('POS-25/27/28/29 · Tra cứu và mẫu đúng phạm vi, kiểm quyền xem khoảng và chặn giữ giường khi chờ hướng dẫn')
   const selected=options.packages.find(p=>p.code==='PKG_M')
   const order={action:'SIGN_ORDER',visitId,visitVersion:running.visitVersion,examVersion:running.examVersion,
     historyRevision:options.historyRevision,packageId:selected.id,diagnosisId:options.diagnoses[0].id,

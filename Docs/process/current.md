@@ -53,6 +53,8 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 
 **OC-07 · Điều phối tại quầy và giao Hướng dẫn.** Trên `/board`, hiển thị giường theo số lượng thực, tách bàn khám bằng bộ lọc và chỉ hỏi giờ ghi muộn hoặc lý do trong xác nhận đúng hành động. Trên `/worklist`, giao đích danh, người nhận đón và hoàn tất riêng. Hết giờ, đã đọc nhắc việc hay hoàn tất hướng dẫn đều không tự xác nhận điều trị. [Bằng chứng 4.39, 7.44 và 7.45](evidence/oc07-coordination-workspace.md).
 
+**OC-07 · Rà hồ sơ cuối đợt.** Bàn khám và Hồ sơ dùng chung `/worklist`. Yêu cầu có lý do trở lại đúng bác sĩ đã ký. Bàn giao đổi người phụ trách, hoàn thiện và ghi ra viện có quyền riêng. [Phạm vi và kiểm thử](evidence/oc07-record-workspace.md). Phần đính chính sau chốt vẫn chờ G2.
+
 ## OC07-PATIENTS
 
 **23/12/2026 · Chủ dự án chốt BN01A–BN08A trong trao đổi OC-07.** Tám phương án trong [review Bệnh nhân](../requirements/oc07-patient-review.md) chuyển thành yêu cầu web. Tiếp nhận mở ở ô tìm hoặc quét, phân biệt người trùng sau đối chiếu, cho ghi rõ chưa biết năm sinh. Mã mới tự tăng qua năm. Quầy tạo và nhận khách mới có mặt hoặc xác nhận sổ khớp trong một thao tác. Trả kết quả từng bước khi gián đoạn. Danh sách lưu hồ sơ riêng và mở ba ngày hoạt động gần nhất. Lượt hôm nay ưu tiên lượt chưa xong.

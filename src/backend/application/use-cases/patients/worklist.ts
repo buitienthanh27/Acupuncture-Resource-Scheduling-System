@@ -19,7 +19,9 @@ function next(row: Candidate) {
     case 'EXAM': return row.status === 'COMPLETED' ? 'Bổ sung kết quả khám' :
       row.status === 'WAITING' ? 'Nhận lượt khám' : 'Ghi nhận kết quả khám'
     case 'GUIDANCE': return row.status === 'ASSIGNED' ? 'Đón người bệnh' : 'Hoàn tất hướng dẫn'
-    case 'RECORD': return 'Đối chiếu hồ sơ'
+    case 'RECORD': return row.recordReview === 'WAITING' ? 'Chờ bác sĩ bổ sung' :
+      row.recordReview === 'ANSWERED' ? 'Đã có bổ sung' :
+      row.recordReview === 'VERIFIED' ? 'Chờ ghi ra viện' : 'Đối chiếu hồ sơ'
     case 'PHASE': return row.status === 'PAUSED' ? 'Chờ xác nhận chuyên môn' :
       row.reminder ? 'Kiểm tra bước đến hạn' : row.status === 'PLANNED' ? 'Kiểm tra trước khi bắt đầu' : 'Theo dõi thực hiện'
     case 'VISIT': return row.status === 'WAITING_INITIAL_EXAM' ? 'Chờ khám' :

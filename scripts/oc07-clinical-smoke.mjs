@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { startLocalWeb } from './web.mjs'
+import { sandbox } from './demo/database.mjs'
 
 const executablePath = [
   process.env.CLINICFLOW_BROWSER,
@@ -9,12 +10,15 @@ const executablePath = [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
 ].find(file => file && existsSync(file))
 if (!executablePath) throw new Error('Cần Chrome hoặc Edge, có thể đặt CLINICFLOW_BROWSER')
-const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
+const draftHandoff=process.argv.includes('--draft-handoff')
+let fixture
+const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),
+  ...(draftHandoff?{createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 try {
   browser = await chromium.launch({executablePath,headless:true})
   console.info('OC-07 · Chromium ' + browser.version())
-  const [a,b,c] = await Promise.all([0,1,2].map(async i=>{
+  const station=async i=>{
     const origin=demo.origin
     const profile=await browser.newContext(i===2?{hasTouch:true,reducedMotion:'reduce'}:{})
     const page=await profile.newPage()
@@ -48,9 +52,11 @@ try {
     }
     assert.equal((await get('worklist')).status(),401)
     return {get,post,login,page,origin,request}
-  }))
+  }
+  const [originalDoctor,b,c] = await Promise.all([0,1,2].map(station))
+  let a=originalDoctor
   const sequential=process.argv.includes('--sequential')
-  const recovery=process.argv.includes('--recovery')
+  const recovery=draftHandoff||process.argv.includes('--recovery')
   const errors=[]
   for(const {page} of [a,b,c]){
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
@@ -58,6 +64,7 @@ try {
       if(r.status()>=400&&r.request().method()==='POST'){
         const err=await r.json().catch(()=>({}))
         if(sequential&&err.error?.code==='STALE_REVISION')return
+        if(draftHandoff&&err.error?.code==='WORK_NOT_FOUND')return
         console.error('Lỗi khi ghi',r.status(),new URL(r.url()).pathname,err.code??err.error?.code)
       }
     })
@@ -175,8 +182,55 @@ try {
   assert.equal((await board()).visits.find(v=>v.visitId===id).signedPair,false)
   await layout(a,'doctor')
   if(sequential)await pair.uncheck()
-  await click(a,sequential?'Ký chỉ định':'Ký chỉ định kết hợp')
-  await confirm(a,'Ký chỉ định')
+  if(draftHandoff){
+    // Keep the old signed request in transit. Change just the assignment in this disposable schema,
+    // matching the PG assignment test. There is no production reassignment of an exam in progress.
+    const path=a.origin+'/api/v1/visits/'+id+'/confirm-order'
+    const sent=a.page.waitForRequest(r=>r.method()==='POST'&&r.url()===path)
+    let release
+    const wait=new Promise(resolve=>{release=resolve})
+    await a.page.route(path,async route=>{await wait;await route.continue()},{times:1})
+    await click(a,'Ký chỉ định kết hợp')
+    await confirm(a,'Ký chỉ định')
+    const stale=await sent
+    const response=a.page.waitForResponse(r=>r.request()===stale)
+    try{
+      const changed=await fixture.pool.query(`UPDATE initial_examinations e SET examiner_employee_id=u.employee_id,
+        version=e.version+1 FROM users u WHERE e.visit_id=$1 AND u.username='doctor2' AND e.status='COMPLETED'
+        AND e.version=$2 AND e.examiner_employee_id=(SELECT employee_id FROM users WHERE username='doctor')
+        AND EXISTS(SELECT FROM visits v WHERE v.id=e.visit_id AND v.status='PENDING_ORDER_DETAILS')`,
+        [id,stale.postDataJSON().command.examVersion])
+      assert.equal(changed.rowCount,1)
+      a=await station(1)
+      a.page.on('pageerror',e=>errors.push(e.message))
+      await a.login('doctor2','DOCTOR')
+      await patient(a).click()
+      const input=a.page.getByLabel('Căn cứ chỉ định')
+      assert.equal(await input.inputValue(),'')
+      await a.page.getByLabel('Nhóm bệnh chính').selectOption({label:'Vai gáy'})
+      await a.page.getByLabel('Mã bệnh').selectOption({index:1})
+      await input.fill('Căn cứ mới của B')
+      await click(a,'Áp dụng mẫu')
+      await a.page.getByLabel('Cho phép chồng thủ thuật').check()
+      await click(a,'Ký chỉ định kết hợp')
+      const written=a.page.waitForResponse(r=>r.url()===path&&r.request().method()==='POST')
+      await confirm(a,'Ký chỉ định')
+      assert.equal((await written).status(),200)
+    }finally{release()}
+    const denied=await response
+    assert.equal(denied.status(),404)
+    assert.equal((await denied.json()).error.code,'WORK_NOT_FOUND')
+    await patient(originalDoctor).waitFor({state:'detached'})
+    await originalDoctor.page.getByLabel('Căn cứ chỉ định').waitFor({state:'detached'})
+    assert.equal((await originalDoctor.get('flow/'+id)).status(),404)
+    const orders=await fixture.pool.query(`SELECT u.username FROM treatment_orders o
+      JOIN users u ON u.id=o.confirmed_by_user_id WHERE o.visit_id=$1`,[id])
+    assert.deepEqual(orders.rows,[{username:'doctor2'}])
+    console.info('OK · B nhận đúng lượt, nháp A không truyền sang, lệnh A đến muộn bị từ chối và chỉ còn một chỉ định B')
+  }else{
+    await click(a,sequential?'Ký chỉ định':'Ký chỉ định kết hợp')
+    await confirm(a,'Ký chỉ định')
+  }
   await button(b,/^Phân giường G/).waitFor()
   const {plan,visits}=await board()
   assert.equal(visits.find(v=>v.visitId===id).signedPair,!sequential)
@@ -382,6 +436,10 @@ try {
       assert.equal((await board()).beds.find(d=>d.id===allocation.bed).state,'READY')
       assert.deepEqual(errors,[])
       console.info('OK · Thu máy, rời giường, đợi đủ thời gian vệ sinh, giường sẵn sàng')
+      const {reviewRecords}=await import('./demo/records.mjs')
+      await reviewRecords({station,doctor:a,tech:c,id,click,button,confirm,layout,errors})
+      assert.equal((await board()).beds.find(d=>d.id===allocation.bed).state,'READY')
+      assert.deepEqual(errors,[])
     }
   }
 }finally{

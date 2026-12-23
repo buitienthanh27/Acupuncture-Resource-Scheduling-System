@@ -19,12 +19,22 @@ let reminders=0
 const overview=process.argv.includes('--overview')
 const guidance=process.argv.includes('--guidance')
 const roomRace=process.argv.includes('--room')
-const dispatch=roomRace||guidance||overview||background||process.argv.includes('--dispatch')||examining||manual||automatic
+const tenVisits=process.argv.includes('--dispatch')
+const dispatch=roomRace||guidance||overview||background||tenVisits||examining||manual||automatic
 const demo = await startLocalWeb({team:!dispatch,dispatch,
-  ...(background||overview||roomRace?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
+  ...(background||overview||roomRace||tenVisits?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
   port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
 let browser
 try {
+  if(tenVisits){
+    // Leave ten minutes for the two extensions in this disposable shift. Keep the
+    // full 22-minute availability of worker D (minute 25 to 47) and the 20-minute cutoff.
+    await fixture.pool.query(`UPDATE clinic_operational_state SET active_window_snapshot=active_window_snapshot||
+      jsonb_build_object('end',(active_window_snapshot->>'end')::bigint-600000,
+        'cutoff',(active_window_snapshot->>'cutoff')::bigint-600000)
+      WHERE active_window_key='DEMO' AND
+        (to_timestamp((active_window_snapshot->>'end')::bigint/1000) AT TIME ZONE 'Asia/Ho_Chi_Minh')::time >= time '23:50'`)
+  }
   if(roomRace){
     // This sandbox has a single-bed room. CF7-06 is first in the queue but still needs guidance.
     await fixture.pool.query(`INSERT INTO clinic_rooms(id,code,name) VALUES(uuidv4(),'P03','Phòng thử');

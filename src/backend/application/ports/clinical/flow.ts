@@ -1,6 +1,7 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { FlowActor } from '../../contracts/clinical-flow.js'
 
+export type RecordExchange={id:string;reason:string;reply:string;requestedAt:number;repliedAt:number}
 export interface FlowVisit {
   systolic?:number|null;diastolic?:number|null;measuredAt?:number|null;returning?:boolean
   patientId:string; courseId:string; courseVersion:number; visitId:string; version:number
@@ -46,7 +47,8 @@ export interface FlowStore {
   close(tx:Tx,v:FlowVisit,actor:FlowActor,recipient:string,decision:string):Promise<void>
   clarify(tx:Tx,v:FlowVisit,actor:FlowActor,detail:{reason:string}|{queryId:string;reply:string}):Promise<void>
   record(tx:Tx,v:FlowVisit,actor:FlowActor,discharge:boolean):Promise<void>
-  followUp(tx:Tx,actor:FlowActor):Promise<{visitId:string;patientCode:string;status:string}[]>
+  earlierExchanges(tx:Tx,actor:FlowActor,visit:FlowVisit):Promise<RecordExchange[]>
+  followUp(tx:Tx,actor:FlowActor):Promise<{visitId:string;patientCode:string;patientName:string;status:string}[]>
 }
 export interface WebClinic {
   store:FlowStore

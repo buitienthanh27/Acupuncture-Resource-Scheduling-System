@@ -115,6 +115,7 @@ export class VisitWorkflow {
       }
       if(actor.position==='DOCTOR'||actor.position==='TECHNICIAN'){
         return {...shared,personal,start:state.snapshot?.start??null,followUp:await this.web.store.followUp(tx,actor),
+          ...(actor.position==='DOCTOR'?{mayCloseCourse:actor.mayCloseCourse}:{}),
           ...(actor.position==='TECHNICIAN'&&actor.employeeId?{timers:await this.web.store.timers(tx,actor.employeeId)}:{})}
       }
       return shared
@@ -134,7 +135,10 @@ export class VisitWorkflow {
     }
     if(actor.position==='RECORDS'){
       check(!v.discharged,'WORK_NOT_FOUND')
-      return {...info,recordId:v.recordId,recordVersion:v.recordVersion,query:v.query,decision:v.decision,verified:v.verified,completed:v.completed,total:v.total}
+      return {...info,recordId:v.recordId,recordVersion:v.recordVersion,query:v.query,decision:v.decision,
+        earlier:v.query?await this.web.store.earlierExchanges(tx,actor,v):[],
+        verified:v.verified,completed:v.completed,total:v.total,mayCompleteRecord:actor.mayCompleteRecord,
+        mayRecordDischarge:actor.mayRecordDischarge}
     }
     if(actor.position==='GUIDE'||actor.position==='DISPATCH'){
       if(actor.position==='DISPATCH' && actor.mayInterrupt && v.sessionId && v.sessionStatus==='RESERVED'){
@@ -159,10 +163,10 @@ export class VisitWorkflow {
     if(actor.position==='DOCTOR' && v.state==='COMPLETED'){
       if(v.courseStatus==='COMPLETED'){
         check(actor.mayCloseCourse && v.query?.signerId===actor.accountId && v.query.reply===null,'WORK_NOT_FOUND')
-        return {...info,query:v.query,decision:v.decision}
+        return {...info,query:v.query,decision:v.decision,mayCloseCourse:actor.mayCloseCourse}
       }
       check(v.signerId===actor.accountId && v.courseStatus==='ACTIVE','WORK_NOT_FOUND')
-      return {...info,completed:v.completed,total:v.total,courseVersion:v.courseVersion,
+      return {...info,completed:v.completed,total:v.total,courseVersion:v.courseVersion,mayCloseCourse:actor.mayCloseCourse,
         recipients:actor.mayCloseCourse?await this.web.records(tx):[]}
     }
     if(actor.position==='DOCTOR' && v.examinerId===actor.employeeId &&

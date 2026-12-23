@@ -860,8 +860,10 @@ it('OC07 six positions from presence to treatment and protected release',async()
   if(extended || byDispatcher){
     const recorder=await asUser('proxy','DISPATCH')
     const active=(await flow(recorder,id)).steps[0]
-    const onBehalf={...finish,action:'PROXY_COMPLETE',employeeId:active.employeeId,effectiveAt:Date.now(),
+    const onBehalf={visitId,stepId,sessionVersion:finish.sessionVersion,action:'PROXY_COMPLETE',
+      employeeId:active.employeeId,effectiveAt:Date.now(),
       reason:'Đã đối chiếu lượt kiểm thử',source:'STAFF_REPORT'}
+    await send(recorder,{...onBehalf,earlyReason:finish.earlyReason},422)
     await send(recorder,{...onBehalf,reason:' '},422)
     await send(recorder,{...onBehalf,source:'UNKNOWN'},422)
     await send(recorder,{...onBehalf,effectiveAt:active.started-1},409)
@@ -910,6 +912,7 @@ it('OC07 six positions from presence to treatment and protected release',async()
   await flow(await asUser('records','RECORDS'),id,404)
   const recipient=await asUser('discharge','RECORDS')
   const initial=await flow(recipient,id)
+  expect(initial).toMatchObject({mayCompleteRecord:true,mayRecordDischarge:true,verified:false})
   const ref={visitId,courseId,visitVersion:initial.visitVersion,recordId:initial.recordId,recordVersion:initial.recordVersion}
   await send(recipient,{...ref,action:'REQUEST_DETAIL',reason:' '},422)
   const requestDetail={...ref,action:'REQUEST_DETAIL',reason:'Đối chiếu căn cứ kết thúc'}

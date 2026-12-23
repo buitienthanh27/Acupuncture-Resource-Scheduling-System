@@ -11,6 +11,7 @@ import type {Session} from '../resources/resources'
 import base from '../resources/Resources.module.css'
 import {Guidance} from './Guidance'
 import {Doctor} from './Doctor'
+import {CourseRecord,coursePath,doctorTask} from './CourseRecord'
 import {Dispatch} from './Dispatch'
 import {Running} from './Workspace'
 import {ShiftHours} from './ShiftHours'
@@ -22,6 +23,9 @@ import s from './Clinical.module.css'
 const messages:Record<string,string>={
   NO_EXAM_PAIR:'Chưa có bàn và bác sĩ cùng trống. Kiểm tra lịch hoặc chọn tự động.',
   STALE_REVISION:'Dữ liệu đã thay đổi. Kiểm tra bản mới trước khi xác nhận lại.',
+  RECORD_NOT_READY:'Hồ sơ chưa đủ điều kiện. Kiểm tra quyết định kết thúc và yêu cầu bổ sung.',
+  REPLY_PENDING:'Đang chờ bác sĩ bổ sung. Chưa thể gửi thêm yêu cầu.',
+  COURSE_WORK_OPEN:'Đợt còn việc chưa hoàn tất. Đối chiếu lại trước khi xác nhận.',
   WORK_NOT_FOUND:'Lượt đã đổi người phụ trách hoặc kết thúc. Danh sách đang được cập nhật.',
   EARLY_COMPLETION_REASON:'Cần ghi lý do nếu hoàn tất trước thời lượng dự kiến.',
   INVALID_STEP:'Chưa thể thực hiện bước này. Kiểm tra pha máy và thời gian đệm.',
@@ -82,15 +86,19 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   const board=position==='DISPATCH'
   const guide=position==='GUIDE'
   const doctor=position==='DOCTOR'
+  const records=position==='RECORDS'
   const root=useRead<Board|Station>(user,'flow',items,tick)
   const station=!board?root?.data as Station|undefined:undefined
   const jobs=[...new Map((items??[]).map(j=>[j.visitId,j])).values()]
   if(!board)for(const next of station?.followUp??[]){
-    if((doctor?next.status==='PAUSED':next.status==='AWAITING_CLEANUP')&&!jobs.some(j=>j.visitId===next.visitId))
-      jobs.push({id:next.visitId,visitId:next.visitId,patientName:next.patientCode,patientCode:next.patientCode,
-        measured:true,services:[],kind:'PHASE',next:doctor?'Duyệt chạy lại máy':'Trả giường',reminder:false,status:next.status,version:0,visitVersion:0})
+    if(jobs.some(j=>j.visitId===next.visitId))continue
+    const task=doctor&&station?doctorTask(station,next.status):
+      next.status==='AWAITING_CLEANUP'?{kind:'PHASE',next:'Trả giường'}:null
+    if(task)jobs.push({id:next.visitId,visitId:next.visitId,patientName:next.patientName||next.patientCode,
+      patientCode:next.patientCode,measured:true,services:[],...task,reminder:false,status:next.status,version:0,visitVersion:0})
   }
   const target=jobs.find(j=>j.visitId===selection)
+  const isRecord=target?.kind==='RECORD'
   const detail=useRead<Detail>(user,board||guide||!target?'':'flow/'+target.visitId,items,tick)
   const source=detail?.data
   const missing=selection&&!target&&!!items&&!board
@@ -110,16 +118,16 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
     const {action,visitId,...params}=command
     const shift=action==='OVERTIME'||action==='MY_HOURS'
     const measure=action==='MEASURE'
-    const referral=['ASSIGN_GUIDE','START_GUIDE','FINISH_GUIDE'].includes(action)
+    const referral=['ASSIGN_GUIDE','START_GUIDE','FINISH_GUIDE','TRANSFER_RECORD'].includes(action)
     const path=referral?'visits/'+visitId+'/referrals':shift?'shift/current':action==='SIGN_ORDER'?'visits/'+visitId+'/confirm-order':measure?'visits/'+visitId+'/measurement':
-      action==='ASSIGN_EXAM'?'visits/'+visitId+'/assign-examiner':'flow'
+      action==='ASSIGN_EXAM'?'visits/'+visitId+'/assign-examiner':coursePath(command)??'flow'
     const stamp={expectedRecoveryEpoch:source.epoch,expectedConfigVersion:source.configVersion}
     try{
       await request(path,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),
         'X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id},
         body:JSON.stringify(referral?{...stamp,action,...params}:shift?{...stamp,...command}:measure?{...stamp,...params}:{...stamp,command})})
-      if(['SIGN_ORDER','CLEAN','APPROVE_RESUME'].includes(action)){select('');edit(false)}
-      if(action==='FINISH_PENDING')edit(false)
+      if(['SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','DISCHARGE','TRANSFER_RECORD'].includes(action)){select('');edit(false)}
+      if(action==='FINISH_PENDING'||action==='REQUEST_DETAIL')edit(false)
       report(message,true)
       return true
     }catch(e){
@@ -135,8 +143,8 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   function leave(next:()=>void){
     if(busy)return
     if(!draft||missing)return next()
-    ask({title:board?'Bỏ phân công đang chọn?':'Bỏ chỉ định đang nhập?',
-      message:board?'Các lựa chọn và lý do chưa được lưu.':'Các thay đổi chưa ký sẽ mất khi chuyển khỏi lượt này.',
+    ask({title:board?'Bỏ phân công đang chọn?':isRecord?'Bỏ nội dung hồ sơ?':'Bỏ chỉ định đang nhập?',
+      message:board?'Các lựa chọn và lý do chưa được lưu.':isRecord?'Nội dung chưa gửi sẽ mất khi rời hồ sơ.':'Các thay đổi chưa ký sẽ mất khi chuyển khỏi lượt này.',
       action:'Bỏ thay đổi',cancel:'Tiếp tục nhập',danger:true,run:()=>{edit(false);next()}})
   }
   function pick(id:string){
@@ -170,16 +178,16 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
         root?.data&&'plan' in root.data?<Dispatch viewer={user.id} data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
         :<div className={s.split+' '+w.columns} data-selected={!!target}>
           <section className={s.list} aria-label="Danh sách công việc">
-            <div className={s.head}><h2>{doctor?'Lượt khám':'Được phân công'}</h2><b>{jobs.length}</b></div>
+            <div className={s.head}><h2>{records?'Hồ sơ được giao':doctor?'Việc tại bàn khám':'Được phân công'}</h2><b>{jobs.length}</b></div>
             <div className={s.scroll}>{jobs.map(j=><button className={s.row} key={j.visitId} aria-current={j===target}
               disabled={busy} onClick={()=>pick(j.visitId)}>
               <strong>{j.patientName}</strong><small>{j.patientCode}</small>
-              <span>{j.next}</span><small>{!doctor&&j.reminder?'Đến hạn':j.measured?'Đã đo':'Chờ đo'}</small>
+              <span>{j.next}</span>{j.kind!=='RECORD'&&<small>{!doctor&&j.reminder?'Đến hạn':j.measured?'Đã đo':'Chờ đo'}</small>}
             </button>)}
             {!jobs.length&&<p className={s.empty}>Chưa có công việc tại vị trí này.</p>}</div>
           </section>
           <section className={s.panel}>
-            {!target?<div className={s.empty}><Icon name={doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':'Chọn một lượt'}</h2>
+            {!target?<div className={s.empty}><Icon name={records?'book':doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':records?'Chọn hồ sơ':'Chọn một lượt'}</h2>
               <p>{missing?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p></div>:
               <><div className={s.head}>
                 <button className={s.back} onClick={()=>pick('')}>Quay lại</button>
@@ -187,6 +195,9 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
                 <span className={s.chip}>{source?.deskCode||source?.bedCode||target.next}</span>
               </div>
               {source&&source.visitId===target.visitId?
+                isRecord?<CourseRecord key={[target.visitId,source.recordId,source.recordVersion,source.query?.id,source.courseVersion].join(':')}
+                  job={target} data={source} viewer={user.id} draft={edit}
+                  control={controls}/>:
                 doctor?<Doctor key={target.visitId} data={source} job={target} control={controls} draft={edit}/>:
                 <Technician job={target} key={target.visitId} data={source} control={controls}/>:
                 !detail?.error&&<p className={s.empty}>Đang đối chiếu lượt…</p>}</>}

@@ -15,7 +15,8 @@ Mở [localhost:5173/login](http://localhost:5173/login). Dùng mật khẩu th�
 |---|---|
 | `owner`, `admin`, `leader` | Chủ phòng khám, Quản trị viên, Điều phối viên quầy |
 | `reception`, `dispatch`, `doctor` | Tiếp nhận, Điều phối, Bác sĩ |
-| `guide`, `guide2`, `tech`, `tech2`, `records` | Hai người Hướng dẫn, hai Kỹ thuật viên và Hồ sơ |
+| `guide`, `guide2`, `tech`, `tech2` | Hai người Hướng dẫn và hai Kỹ thuật viên |
+| `records`, `discharge` | Hai người phụ trách Hồ sơ. Chỉ `discharge` có thêm quyền ghi ra viện |
 
 Để thử hai người đồng thời, mở một cửa sổ thường và một cửa sổ riêng tư. Các tab cùng hồ sơ dùng chung phiên. Tài khoản `doctor` có thể chuyển sang Hồ sơ ngay tại danh sách công việc. [Phạm vi đã kiểm và API mẫu vai trò](Docs/process/evidence/oc07-system-web-2026-12-23.md).
 
@@ -80,6 +81,18 @@ Mở ba hồ sơ trình duyệt riêng trên [cùng trang đăng nhập](http://
 5. **Khi cần hỗ trợ**, ở công đoạn chưa kết thúc chọn **Thêm thao tác**, chọn công đoạn, tình huống, nhập mô tả ngắn và **Gửi Điều phối**. Bên Điều phối chọn **Cần nhận** rồi chọn lượt và **Nhận xử lý**. Nếu cần bàn giao hoặc dừng, mở **Xử lý lượt điều trị** và xác nhận riêng theo quyền. Không bấm **Dừng máy** để gửi báo cáo. Đây là thao tác tạm dừng thực, cần bác sĩ duyệt mới chạy tiếp.
 
 Cặp và năng lực minh họa chỉ được nạp trong môi trường thử. [Bằng chứng và phạm vi](Docs/process/evidence/oc07-clinical-ui.md).
+
+## Thử trả hồ sơ và ghi ra viện
+
+Tiếp tục từ CF7-01 sau khi xác nhận sạch ở phần [Thử chỉ định kết hợp](#thử-chỉ-định-kết-hợp). Dùng các cửa sổ có phiên đăng nhập riêng hoặc lần lượt đăng xuất để đổi người. Tất cả thao tác diễn ra tại [Danh sách công việc](http://localhost:5173/worklist). CF7-05 là mẫu chưa có quyết định kết thúc để kiểm tra trạng thái thiếu căn cứ.
+
+1. `doctor` vào **Bàn khám**, chọn **Xem xét kết thúc đợt**. Với kịch bản thử kết thúc sớm, chọn người nhận **Hồ sơ**, nhập căn cứ giả rồi **Kết thúc và giao hồ sơ**. Khi cần điều trị tiếp, để nguyên đợt đang mở.
+2. `records` chọn CF7-01 rồi **Yêu cầu bổ sung**. Nhập mục thiếu và lý do, gửi yêu cầu. Hệ thống giữ hồ sơ chờ phản hồi.
+3. `doctor` chọn **Cần bổ sung hồ sơ**, đọc yêu cầu, nhập nội dung rồi **Gửi bổ sung**. Bác sĩ khác không nhận việc này.
+4. `records` kiểm tra phản hồi và đối chiếu giấy. Nếu đã đủ, chọn **Hoàn thiện hồ sơ**, sau đó **Bàn giao hồ sơ** cho **Hồ sơ có quyền ra viện**.
+5. `discharge` kiểm tra quyết định chuyên môn, số buổi và trao đổi gần nhất. Nếu đã trả nhiều lần, mở **Trao đổi trước đó** để đối chiếu. Chọn **Ghi nhận ra viện** rồi xác nhận. Hồ sơ rời hàng việc, số buổi và giường giữ nguyên.
+
+[Xem phạm vi kiểm thử và phần chưa nghiệm thu](Docs/process/evidence/oc07-record-workspace.md).
 
 ## Thử Hệ thống
 
