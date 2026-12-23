@@ -292,6 +292,12 @@ Giữ ba module trong một ứng dụng. `domain` chứa quy tắc theo nghiệ
 - **Bác sĩ trực tiếp.** Lưu yêu cầu trên bước trực tiếp theo phiên bản thủ thuật. Kiểm bác sĩ đủ năng lực và không bận khám khi xếp, phân, thực hiện và bàn giao. Người kiêm nhiệm chọn vị trí Thực hiện thủ thuật để làm bước được giao. Không cộng quyền giữa các vị trí.
 - **Kiểm chứng.** [Cấu hình và ví dụ](../../../Docs/requirements/configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính). [2.30](../../../Docs/process/evidence/oc07-overlap.md) kiểm lịch và thực hiện cùng người, hai người, tuần tự và lịch cũ mất điều kiện. [7.51](../../../Docs/process/evidence/oc07-dispatch-751.md) kiểm POS-19-S5, tranh chấp hai trạm và trải nghiệm Điều phối.
 
+#### Tổng quan vận hành và giải thích phân công · POS-19, POS-23
+
+- GET `/api/v1/reports/kpis` đọc kỳ đã chọn và trạng thái hiện tại trong cùng giao dịch chỉ đọc có mức cô lập REPEATABLE READ. `generatedAt`, `window.asOf` và `live.asOf` cùng mốc máy chủ. Báo cáo và Excel dùng chung kết quả tổng hợp. Quyền đọc báo cáo và kiểm tra lại trước khi tải tệp vẫn áp dụng.
+- `arrivals` đếm mã lượt có giờ tiếp nhận trong kỳ, `patients` đếm người riêng biệt, `actual.normal` đếm buổi hoàn tất bình thường theo giờ kết thúc. Tách nhập bù và gián đoạn. `live.waiting` dùng phạm vi ca của Bảng điều phối, kể cả giường còn giữ. Mỗi lượt có mặt vào đúng một nhóm. Tạm vắng không tham gia tổng và cực đại chờ giường. `live.beds` lấy trạng thái thực từng giường, tách bàn khám và số đã giữ. BKPI-04/06 trong kỳ không suy từ trạng thái hiện tại.
+- Bản `queue-first/2` dùng cùng cách giải thích cho xếp lịch, dự báo và mô phỏng. `preference` là tiêu chí phụ khi các ưu tiên trước ngang nhau. `assignments` cho biết nhận trọn lượt, số lần đổi nhân viên giữa các thủ thuật và trường hợp chồng pha. So sánh trên cùng dữ liệu, phạm vi thời gian và điều kiện nguồn lực. [Bằng chứng](../../../Docs/process/evidence/oc07-operational-overview.md).
+
 ### 5. React và bàn giao từng chức năng · POS-06
 
 #### Bệnh nhân · BN01A–BN08A

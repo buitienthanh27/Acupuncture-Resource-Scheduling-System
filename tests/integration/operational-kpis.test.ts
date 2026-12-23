@@ -44,6 +44,9 @@ it('RPT-01 uses actual phases and completion, not reservations, monitors or pend
   }).expect('Cache-Control',/no-store/).expect('Content-Disposition',/ClinicFlow-KPI.xlsx/).expect(200)
   const files=unzipSync(xlsx.body)
   const xml=Object.values(files).map(x=>strFromU8(x)).join('')
+  expect(xml).toContain('Lượt tiếp nhận')
+  expect(xml).toContain('Bệnh nhân riêng biệt')
+  expect(xml).toContain('Đã phân chờ bắt đầu')
   expect(xml).toContain('Thủ thuật 2')
   expect(xml).toContain('Chưa đủ dữ liệu')
   expect(xml).toContain('Asia/Ho_Chi_Minh')
@@ -51,6 +54,37 @@ it('RPT-01 uses actual phases and completion, not reservations, monitors or pend
   const event=await db.pool.query("SELECT after_state FROM audit_logs WHERE action_code='KPI_EXPORT_ISSUED' AND entity_id=$1",
     [xlsx.headers['x-export-id']])
   expect(event.rows[0].after_state).toMatchObject({sha256:createHash('sha256').update(xlsx.body).digest('hex')})
+
+  // POS-23-S1/S4: change a free bed and correct a completion between snapshot reads.
+  const added=id()
+  await db.pool.query(`INSERT INTO beds(id,code,display_name,station_kind)
+    VALUES($1,'KPI-FREE','KPI test','TREATMENT_BED')`,[added])
+  const before=await report()
+  expect(before.arrivals).toBe(1)
+  expect(before.patients).toBe(1)
+  expect(before.live.asOf).toBe(before.generatedAt)
+  const original=PgClinicalMetrics.prototype.read
+  const intercept=vi.spyOn(PgClinicalMetrics.prototype,'read').mockImplementationOnce(async function(this:PgClinicalMetrics,tx,w,key){
+    const facts=await original.call(this,tx,w,key)
+    await db.pool.query(`WITH changed AS (UPDATE beds SET operational_status='RESERVED' WHERE id=$1)
+      UPDATE treatment_sessions SET dispatch_explanation=jsonb_set(dispatch_explanation,'{execution,correctedEnd}',to_jsonb($3::bigint))
+      WHERE id=$2`,[added,sessionId,w.to+60000])
+    return facts
+  })
+  try{
+    const during=await report()
+    expect(during.live.beds).toEqual(before.live.beds)
+    expect(during.actual.normal).toBe(1)
+    const after=await report()
+    expect(after.actual.normal).toBe(0)
+    expect(after.live.beds.ready).toBe(before.live.beds.ready-1)
+    expect(after.live.beds.reserved).toBe(before.live.beds.reserved+1)
+    expect(after.live.beds.treating).toBe(before.live.beds.treating)
+  }finally{
+    intercept.mockRestore()
+    await db.pool.query("UPDATE treatment_sessions SET dispatch_explanation=dispatch_explanation #- '{execution,correctedEnd}' WHERE id=$1",[sessionId])
+    await db.pool.query('DELETE FROM beds WHERE id=$1',[added])
+  }
 })
 
 it('RPT-01 requires sign-in and an explicit local date or zoned interval, rejects caller source data',async()=>{

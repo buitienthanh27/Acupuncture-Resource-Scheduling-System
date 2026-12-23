@@ -31,23 +31,35 @@ export function score(s: Snapshot, schedule: Schedule, horizon: number): Score {
     waitingCost, priorServiceMatches, previousPrimaryMatches, cohesion, loadVector, key }
 }
 
+// Keep the explanation shown by dispatch identical to the comparison used by the solver.
+export function staffing(plan:Placement){
+  const work=plan.parts.filter(p=>p.kind!=='MOVE'&&p.kind!=='EXAM')
+  const [,run,,direct]=work
+  const nested=run?.kind==='MACHINE_RUN'&&direct?.kind==='DIRECT'&&direct.start<run.end
+  const shared=nested&&run.employee===direct.employee
+  const whole=work.length>0&&work.every(p=>p.employee===work[0]!.employee)
+  let changes=0
+  for(let i=1;i<work.length;i++){
+    const prev=work[i-1]!,current=work[i]!
+    if(prev.item!==current.item&&prev.employee!==current.employee)changes++
+  }
+  return {whole,changes,nested,shared}
+}
+
+export function staffingSummary(s:Snapshot,schedule:Schedule){
+  return {preference:s.policy.tieBreakMode,
+    assignments:schedule.map(plan=>({visit:plan.visit,...staffing(plan)}))}
+}
+
 function rank(s: Snapshot, result: Result) {
   const x = result.score
   let nested = 0, shared = 0, wholeVisits = 0, changes = 0
   for (const plan of result.schedule) {
-    // A complete treatment includes all machine phases. Exam and transport
-    // are separate work. Count handoffs at procedure boundaries, not headcount.
-    const work = plan.parts.filter(p => p.kind !== 'MOVE' && p.kind !== 'EXAM')
-    const [,run,,direct]=work
-    if(run?.kind==='MACHINE_RUN' && direct?.kind==='DIRECT' && direct.start<run.end){
-      nested++
-      if(run.employee===direct.employee)shared++
-    }
-    if (work.length && work.every(p => p.employee === work[0]!.employee)) wholeVisits++
-    for (let i = 1; i < work.length; i++) {
-      const prev = work[i-1]!, current = work[i]!
-      if (prev.item !== current.item && prev.employee !== current.employee) changes++
-    }
+    const item=staffing(plan)
+    if(item.nested)nested++
+    if(item.shared)shared++
+    if(item.whole)wholeVisits++
+    changes+=item.changes
   }
   const continuity = [-x.priorServiceMatches, -x.previousPrimaryMatches, -x.cohesion]
   return [-x.completedWithinH, x.waitingCost, -nested, -shared, -wholeVisits, changes, ...s.policy.tieBreakMode === 'BALANCE_LOAD'

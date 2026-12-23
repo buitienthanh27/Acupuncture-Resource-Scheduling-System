@@ -13,6 +13,8 @@ function aggregate(k:Metrics):AggregateTable{
   function add(name:string,value:number|null,unit:string,source='Thực tế'){
     rows.push([source,name,value??'Chưa đủ dữ liệu',unit])
   }
+  add('Lượt tiếp nhận',k.arrivals,'lượt')
+  add('Bệnh nhân riêng biệt',k.patients,'người')
   for(const [source,facts] of [['Thực tế',k.actual],['Nhập bù',k.history]] as const){
     add('Hoàn tất bình thường',facts.normal,'lượt',source)
     add('Gián đoạn tính buổi',facts.interruptedCounted,'lượt',source)
@@ -39,7 +41,21 @@ function aggregate(k:Metrics):AggregateTable{
   add('Khám',k.bounds.examMinutes,'phút')
   add('Chờ giường trung bình',k.wait.mean,'phút')
   add('Mẫu thời gian chờ',k.wait.sample,'lượt')
-  add('Đang chờ',k.wait.pending.length,'lượt')
+  const {waiting,beds}=k.live
+  const live=(label:string,n:number|null,unit='lượt')=>add(label,n,unit,'Lúc cập nhật')
+  live('Có mặt đang chờ',waiting.total)
+  live('Chờ khám',waiting.groups.exam)
+  live('Chờ xác minh',waiting.groups.verification)
+  live('Chờ đo',waiting.groups.measurement)
+  live('Chờ phân giường',waiting.groups.placement)
+  live('Đã phân chờ bắt đầu',waiting.groups.reserved)
+  live('Tạm vắng',waiting.absent)
+  live('Chờ giường lâu nhất',waiting.longestMinutes,'phút')
+  live('Giường hoạt động',beds.active,'giường')
+  live('Đang điều trị',beds.treating,'giường')
+  live('Sẵn sàng',beds.ready,'giường')
+  live('Đã giữ',beds.reserved,'giường')
+  live('Đang vệ sinh',beds.cleaning,'giường')
   add('Thiếu giờ chờ',k.wait.missing,'lượt')
   add('Tạm vắng',k.wait.absentMinutes,'phút')
   add('Giường sẵn sàng',k.bedMinutes.ready,'phút')

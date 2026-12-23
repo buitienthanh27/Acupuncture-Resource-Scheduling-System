@@ -812,6 +812,9 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const coordinator=await asUser('dispatch','DISPATCH')
   const plan=(await flow(coordinator)).plan
   expect(plan.immediate,JSON.stringify(plan)).toContainEqual(expect.objectContaining({visit:visitId}))
+  expect(plan.asOf).toBeGreaterThan(0)
+  expect(['CONTINUITY','BALANCE_LOAD']).toContain(plan.preference)
+  expect(plan.assignments).toContainEqual(expect.objectContaining({visit:visitId,whole:true,changes:0}))
   const allocate={action:'ALLOCATE',proposal:plan.proposal,revision:plan.revision}
   await send(coordinator,{...allocate,proposal:before.proposal},409)
   await send(coordinator,allocate)

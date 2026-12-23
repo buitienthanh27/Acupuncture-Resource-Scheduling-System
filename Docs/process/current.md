@@ -41,6 +41,8 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 
 **OC-07 · Phân công trên web.** Điều phối chọn tay một lượt hoặc duyệt toàn nhóm có thể làm ngay. Đổi chế độ toàn cơ sở và tiếp tục tự động sau sự cố là hai quyền riêng. Máy chủ đối chiếu lại trước khi giữ nguồn lực, chặn cả lúc bắt đầu nếu chưa hoàn tất hướng dẫn. [Thử tại quầy](../../README.md#phân-thủ-công-và-tự-động) · [Bằng chứng](evidence/oc07-dispatch-actions.md).
 
+**OC-07 · Tổng quan vận hành.** Mở Báo cáo vào KPI vận hành. Đếm theo lượt, người và buổi trong kỳ. Năm nhóm chờ và trạng thái giường lấy theo cùng mốc đọc với Bảng điều phối, tạm vắng tách riêng. Phương án giải thích tiêu chí ưu tiên, nhận trọn lượt và số lần đổi người giữa các thủ thuật. [Cách thử](../../README.md#xem-tổng-quan-vận-hành) · [Kiểm thử](evidence/oc07-operational-overview.md).
+
 ## OC07-PATIENTS
 
 **23/12/2026 · Chủ dự án chốt BN01A–BN08A trong trao đổi OC-07.** Tám phương án trong [review Bệnh nhân](../requirements/oc07-patient-review.md) chuyển thành yêu cầu web. Tiếp nhận mở ở ô tìm hoặc quét, phân biệt người trùng sau đối chiếu, cho ghi rõ chưa biết năm sinh. Mã mới tự tăng qua năm. Quầy tạo và nhận khách mới có mặt hoặc xác nhận sổ khớp trong một thao tác. Trả kết quả từng bước khi gián đoạn. Danh sách lưu hồ sơ riêng và mở ba ngày hoạt động gần nhất. Lượt hôm nay ưu tiên lượt chưa xong.

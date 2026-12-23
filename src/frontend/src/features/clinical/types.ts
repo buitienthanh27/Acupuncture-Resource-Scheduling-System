@@ -30,7 +30,10 @@ export type Part={kind:string;item:string;employee:string;equipment:string|null;
 export type Placement={visit:string;bed:string;start:number;release:number;parts:Part[]}
 export type Slot={start:number;end:number;employee:string;bed:string;machine:string|null;packageId:string;requiredMinutes:number}
 export type ManualOption={visit:string;doctor:boolean;monitor:boolean;closer:boolean;machines:string[];machineRequired:boolean}
-export type Plan={mode:'RECOMMEND_ONLY'|'AUTO_ASSIGN';autoPaused:boolean;options:ManualOption[];revision:string;proposal:string;asOf:number;immediate:Placement[];future:Placement[];
+export type Plan={
+  preference:'CONTINUITY'|'BALANCE_LOAD'
+  assignments:{visit:string;whole:boolean;changes:number;nested:boolean;shared:boolean}[]
+  mode:'RECOMMEND_ONLY'|'AUTO_ASSIGN';autoPaused:boolean;options:ManualOption[];revision:string;proposal:string;asOf:number;immediate:Placement[];future:Placement[];
   skipped:{visit:string;reason:string}[];shortfalls:{visit:string;minimumMissingMinutes:number}[];
   gap:{slot:Slot|null;durationMinutes:number;targetMinutes:number;targetReached:boolean;intakeOpen:boolean;slots:Slot[]}|null;
   termination:string}

@@ -52,7 +52,7 @@ const router=createBrowserRouter(createRoutesFromElements(<>
       <Route path="/audit" element={<Audit/>}/>
       <Route path="/intake/backfill" element={<Backfill/>}/>
       <Route path="/intake/print-sheet" element={<PrintSheet/>}/>
-      <Route path="/reports" element={<Navigate to="/reports/daily" replace/>} />
+      <Route path="/reports" element={<Navigate to="/reports/kpis" replace/>} />
       <Route path="/simulation" element={<FeaturePage name="simulation"><SimulationPage /></FeaturePage>} />
       <Route path="/board" element={<DispatchPage />} />
       <Route path="/intake" element={<Intake />} />

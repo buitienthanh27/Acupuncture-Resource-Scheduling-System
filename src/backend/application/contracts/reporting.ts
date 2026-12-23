@@ -31,12 +31,16 @@ export interface VolumeFacts {sessions:SessionMetric[];methods:MethodMetric[]}
 export interface VisitMetric {
   visit:string;queued:number|null;started:number|null;examined:boolean;left:boolean;deferred:boolean
 }
+export interface AttendanceFact {
+  visit:string;patient:string;arrived:number;state:string|null;measured:boolean;queued:number|null
+}
 export interface ClinicalMetrics {
+  attendance:AttendanceFact[]
   actual:VolumeFacts;history:VolumeFacts
   steps:{session:string;end:number|null;due:number}[]
   bedWork:WorkSpan[];direct:WorkSpan[];exams:WorkSpan[]
   cleaning:WorkSpan[];waitingForCleaner:WorkSpan[];visits:VisitMetric[]
 }
 export interface ClinicalMetricsReader<Tx>{
-  read(tx:Tx,period:ReportPeriod):Promise<ClinicalMetrics>
+  read(tx:Tx,period:ReportPeriod,windowKey:string|null):Promise<ClinicalMetrics>
 }

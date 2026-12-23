@@ -25,7 +25,7 @@ export interface ReportDependencies {
   uow:UnitOfWork
   access(tx:Tx,actor:string,permission:ReportPermission,lock:boolean):Promise<{sessionId:string}>
   record(tx:Tx,event:Audit):Promise<void>
-  state(tx:Tx,lock:boolean):Promise<{revision:string;epoch:string;now:number;snapshot?:{start:number;end:number}|null}>
+  state(tx:Tx,lock:boolean):Promise<{revision:string;epoch:string;now:number;windowKey?:string|null;snapshot?:{start:number;end:number}|null}>
   corrections(tx:Tx,date:string):Promise<string>
   pending(tx:Tx):Promise<{date:string;revision:string;at:number}[]>
   clinical:TreatmentExecutionReader<Tx>

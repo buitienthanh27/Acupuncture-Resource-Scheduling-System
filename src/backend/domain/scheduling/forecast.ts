@@ -1,7 +1,8 @@
 import { DomainError } from '../shared/domain-error.js'
 import { claims } from './availability.js'
 import { byId, cohort, minute, type Demand, type Program, type Result, type Snapshot } from './model.js'
-import { solve } from './solve.js'
+import { solve,staffingSummary } from './solve.js'
+import { gapFinder } from './gaps.js'
 
 export interface Profile {
   mix: readonly { packageId: string; weight: number }[]
@@ -51,7 +52,7 @@ function baseResult(s: Snapshot, profile: Profile | null, queue: Result) {
     return { visit:v.id, start:plan?.start ?? null, release:plan?.release ?? null,
       status:v.guard!=='ELIGIBLE'?'UNKNOWN':plan?'FITS':queue.termination==='BEST_FOUND'?'UNSERVED':'UNCERTAIN' }
   })
-  return { details, waiting: visitors.length, feasible: queue.schedule.length, unknown,
+  return { details,...staffingSummary(s,queue.schedule),waiting: visitors.length, feasible: queue.schedule.length, unknown,
     unserved: visitors.length - unknown - queue.schedule.length, asOf: s.asOf, epoch: s.epoch, revision: s.revision,
     windowKey: s.windowKey, configVersion: s.configVersion, effectiveCutoff: s.effectiveCutoff,
     shiftEnd: s.shiftEnd, profile, rounding: 'LARGEST_REMAINDER_THEN_PACKAGE_ID', examRounding: 'CEIL_THEN_PROPORTIONAL',
@@ -63,7 +64,7 @@ type Progress = ReturnType<typeof baseResult> & { status:string }
 
 export function forecast(s: Snapshot, profile: Profile | null, programs: readonly Program[],
   onProgress?: (value: Progress) => void) {
-  const queue = solve(s, s.shiftEnd)
+  const queue = solve(s, s.shiftEnd,undefined,false,gapFinder(s,programs).score)
   const base = baseResult(s,profile,queue)
   if (!s.accepting || s.asOf >= s.effectiveCutoff || s.recovery)
     return { ...base, status: 'INTAKE_CLOSED', additionalNew: 0 }

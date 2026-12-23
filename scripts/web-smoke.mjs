@@ -132,7 +132,10 @@ try {
       assert.equal((await context.request.get('/api/v1/auth/me')).status(),200)
       console.info('Ghi nhân viên, F5, nhận bệnh nhân và đối chiếu hai phiên OK')
       await page.goto('/reports')
-      await page.waitForURL('/reports/daily')
+      await page.waitForURL('/reports/kpis')
+      await heading('KPI vận hành')
+      await page.getByRole('region',{name:'Trong kỳ'}).waitFor()
+      await page.getByRole('link',{name:'Thực hiện trong ngày',exact:true}).click()
       await heading('Thực hiện trong ngày')
       async function download(action, file) {
         await page.getByRole('button',{name:action,exact:true}).click()

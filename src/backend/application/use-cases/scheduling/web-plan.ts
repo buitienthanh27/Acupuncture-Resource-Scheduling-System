@@ -7,7 +7,7 @@ import { cohort } from '../../../domain/scheduling/model.js'
 import type { ManualRequest } from '../../contracts/clinical-flow.js'
 import type { Inputs } from '../../ports/clinical/scheduling.js'
 import { previewManual } from '../../../domain/scheduling/manual.js'
-import { solve } from '../../../domain/scheduling/solve.js'
+import { solve,staffingSummary } from '../../../domain/scheduling/solve.js'
 import { gapFinder,requiredMinutes } from '../../../domain/scheduling/gaps.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
 import { allocateGroup, lockQueue } from './commit.js'
@@ -85,7 +85,8 @@ export class WebPlan {
       monitor:v.items.some(i=>i.steps.some(step=>step.stepKind==='MACHINE_RUN')),
       closer:v.items.some(i=>i.steps.some(step=>step.stepKind==='CLOSEOUT'&&step.allowCloseoutHandoff)),
     }))
-    return {snapshot:s,selection,summary:{proposal,mode:s.mode,autoPaused:s.autoResumeRequired,options,asOf:s.asOf,gap,shortfalls,revision:s.revision,immediate,skipped,
+    const {preference,assignments}=staffingSummary(s,result.schedule)
+    return {snapshot:s,selection,summary:{proposal,preference,assignments,mode:s.mode,autoPaused:s.autoResumeRequired,options,asOf:s.asOf,gap,shortfalls,revision:s.revision,immediate,skipped,
       future:result.schedule.filter(p=>p.start>s.asOf),termination:result.termination}}
   }
   async mode(tx:Tx,revision:string,requested?:'AUTO_ASSIGN'|'RECOMMEND_ONLY') {

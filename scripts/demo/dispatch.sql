@@ -1,5 +1,15 @@
 -- Disposable web fixture. Two exam, one verification, two pending measurement,
 -- four awaiting placement and one reserved, plus one absent and one actual in progress.
+-- Seed a dated baseline only in this isolated sample. The nine beds were active at shift opening.
+WITH opening AS (
+  SELECT to_timestamp((active_window_snapshot->>'start')::float8/1000) AS started FROM clinic_operational_state
+), seeded AS (
+  UPDATE beds SET created_at=opening.started FROM opening WHERE station_kind='TREATMENT_BED'
+  RETURNING beds.id,beds.created_at,beds.version,beds.admin_status
+)
+INSERT INTO audit_logs(id,actor_kind,occurred_at,action_code,entity_type,entity_id,reason,after_state)
+SELECT uuidv4(),'SYSTEM',created_at,'BED_CHANGED','bed',id::text,'DEMO',
+  jsonb_build_object('id',id,'version',version,'admin',admin_status) FROM seeded;
 INSERT INTO clinic_rooms(id,code,name) VALUES (uuidv4(),'P02','Phòng 2');
 UPDATE beds SET room_zone='P02' WHERE code IN ('G06','G07','G08','G09');
 -- Only M08 matches the machine prescribed for CF7-08.

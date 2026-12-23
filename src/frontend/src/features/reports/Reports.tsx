@@ -79,12 +79,12 @@ export function Reports({tab}:{tab:Tab}){
   },[revision])
   const ok=['download','saved','filtered','cancelled'].includes(result)
   return <DeskPage section="daily" user={user} readOnly={false} busy={!!filter} refresh={()=>{show('');refresh()}}>
-    <main className={s.page}>
+    <main className={s.page} data-report={tab}>
       <nav className={s.links} aria-label="Báo cáo tại quầy">
+        <NavLink to="/reports/kpis">KPI vận hành</NavLink>
         <NavLink to="/reports/daily">Thực hiện trong ngày</NavLink>
         <NavLink to="/reports/pending">Ngày cần xuất lại{pending?.items.length?' · '+pending.items.length:''}</NavLink>
         <NavLink to="/reports/overruns">Liệu trình vượt số buổi</NavLink>
-        <NavLink to="/reports/kpis">KPI vận hành</NavLink>
       </nav>
       {result&&<div className={ok?s.summary:s.alert} role={ok?'status':'alert'}>{result==='saved'&&pending?'Đã lưu đủ ngày. Danh sách nhắc đã cập nhật.':messages[result]??messages.failed}</div>}
       {failed&&<p role="alert" className={s.alert}>Chưa tải được danh sách ngày cần xuất lại. Hãy tải lại để kiểm tra.</p>}

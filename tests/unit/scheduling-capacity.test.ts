@@ -108,6 +108,26 @@ it('compares only paired runs with one extra resource and rejects a changed hori
   await expect(run.execute('leader', { ...scenario, dataset: 'ACTUAL' as never }, signal)).rejects.toThrow('INVALID_SCENARIO')
 })
 
+it.each(['CONTINUITY','BALANCE_LOAD'] as const)('POS-19-S2/S3 keeps the same coverage and change count for online, forecast and simulation · %s',async mode=>{
+  for(const split of [true,false]){
+    const items=[direct('a'),direct('b'),direct('c')]
+    const s=fixture([{...demand('X',items),prior:['A'],previousPrimary:'A'}])
+    s.policy.tieBreakMode=mode
+    s.employees=[staff('A',['a','c']),staff('B',split?['a','b']:['a','b','c'])]
+    const d=deps(),signal=new AbortController().signal
+    d.reader.read=async()=>({snapshot:s,programs:[]})
+    const online=await new EvaluateDispatch(d).execute('leader',signal)
+    const sim=await new RunCapacitySimulation(d).execute('leader',{dataset:'SYNTHETIC',seed:'staff',snapshot:s,horizon:s.shiftEnd},signal)
+    const predicted=await new ForecastRemainingShiftCapacity(d).execute('leader',null,signal)
+    expect(online.schedule[0]?.parts.map(p=>p.employee)).toEqual(split?['B','B','A']:['B','B','B'])
+    expect(sim.schedule).toEqual(online.schedule)
+    for(const result of [online,predicted,sim]){
+      expect(result.preference).toBe(mode)
+      expect(result.assignments).toMatchObject([{visit:'X',whole:!split,changes:split?1:0}])
+    }
+  }
+})
+
 it('uses the same duty, resources, skill and method gates in simulation, forecast and online',async()=>{
   const s = fixture([demand('X',[direct('added',13)])],30)
   const run = new RunCapacitySimulation(deps())

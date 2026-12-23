@@ -124,6 +124,7 @@ export interface DispatchControls<Tx> {
 export interface CapacityHistoryReader<Tx> {
   // A current duty flag cannot prove availability for an earlier shift.
   capacityHistory(tx:Tx,from:number,to:number):Promise<{
+    currentBeds:Pick<BedInfo,'id'|'admin'|'state'>[]
     beds:string[];employees:string[]
     qualified:{id:string;start:number;end:number|null}[]
   }>

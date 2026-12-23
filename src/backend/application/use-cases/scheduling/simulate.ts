@@ -2,6 +2,7 @@ import { DomainError } from '../../../domain/shared/domain-error.js'
 import type { Snapshot } from '../../../domain/scheduling/model.js'
 import type { SchedulingDeps } from '../../ports/clinical/scheduling.js'
 import { solverVersion } from './evaluate.js'
+import { staffingSummary } from '../../../domain/scheduling/solve.js'
 
 type Dependencies = Pick<SchedulingDeps, 'require' | 'executor' | 'digest'>
 export interface Scenario {
@@ -21,7 +22,7 @@ export class RunCapacitySimulation {
       budget: { candidates: s.policy.candidates, budgetMs: s.policy.budgetMs },
       exploredCount: out.result.exploredCount, termination: out.result.termination }
     return { manifest, metrics: out.metrics, schedule: out.result.schedule, score: out.result.score,
-      skipped: out.result.skipped }
+      ...staffingSummary(s,out.result.schedule),skipped: out.result.skipped }
   }
 }
 

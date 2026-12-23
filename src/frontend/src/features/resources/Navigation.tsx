@@ -10,7 +10,7 @@ import s from './Sidebar.module.css'
 
 const sectionsByGroup=[
   ['Vận hành',[['board','Điều phối','grid','/board'],['intake','Tiếp nhận','person','/intake'],['resources','Nguồn lực','bed','/resources']]],
-  ['Phân tích',[['daily','Báo cáo','chart','/reports/daily'],['reports','Mô phỏng','sim','/simulation']]],
+  ['Phân tích',[['daily','Báo cáo','chart','/reports/kpis'],['reports','Mô phỏng','sim','/simulation']]],
   ['Quản trị',[['catalog','Danh mục','book','/catalog'],['accounts','Tài khoản','users','/users'],['audit','Nhật ký','audit','/audit']]]
 ] as const
 

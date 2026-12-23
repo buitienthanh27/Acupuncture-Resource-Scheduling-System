@@ -14,6 +14,10 @@ export type KpiFilter={kind:'kpi';from:string;to:string}
 type Volume={normal:number;interruptedCounted:number;interruptedPreserved:number;packages:Record<string,number>;methods:Record<string,number>}
 type Measure={percent:number|null;denominator:number|null;numerator:number;ongoing:boolean}
 interface Metrics {
+  arrivals:number;patients:number
+  live:{asOf:number;waiting:{total:number;absent:number;longestMinutes:number|null
+    groups:{exam:number;verification:number;measurement:number;placement:number;reserved:number}}
+    beds:{active:number;treating:number;ready:number;reserved:number;cleaning:number}}
   generatedAt:number;window:Range;currentShift:Range|null;labels:Record<string,string>
   actual:Volume;history:Volume;bedUse:Measure;directUse:Measure
   bounds:{bedBound:number|null;staffBound:number|null;examMinutes:number}
@@ -28,6 +32,8 @@ const empty='Chưa đủ dữ liệu'
 const number=(n:number)=>n.toLocaleString('vi-VN',{maximumFractionDigits:2})
 const value=(n:number|null,unit:string)=>n===null?empty:number(n)+' '+unit
 const stamp=(range:Range)=>time(range.from)+' – '+time(range.to)
+const periodLabel=(range:Range)=>range.to-range.from===86400000&&text(range.from).endsWith('T00:00')
+  ?'Ngày '+text(range.from).slice(0,10).split('-').reverse().join('/') : stamp(range)
 const text=(ms:number)=>new Date(ms+7*3600000).toISOString().slice(0,16)
 const criteria=(range:Range):KpiFilter=>({kind:'kpi',from:new Date(range.from).toISOString(),to:new Date(range.to).toISOString()})
 const localDay=(date:string)=>{
@@ -69,6 +75,61 @@ function usage(label:string,u:Measure,source:string,definition:string):Row{
     (u.ongoing?' Phần đang thực hiện chỉ tính tới lúc chụp dữ liệu.':'')]
 }
 
+const stages=[
+  ['exam','Chờ khám'],['verification','Chờ xác minh'],['measurement','Chờ đo'],
+  ['placement','Chờ phân giường'],['reserved','Đã phân giường']
+] as const
+const bedStates=[['treating','Đang điều trị'],['ready','Sẵn sàng'],['reserved','Đã giữ'],['cleaning','Vệ sinh']] as const
+
+function Overview({data:d}:{data:Metrics}){
+  const {waiting,beds,asOf}=d.live
+  const {mean,sample}=d.wait
+  const use=d.bedUse
+  const longest=waiting.longestMinutes
+  return <div className={k.overview}>
+    <section aria-label="Trong kỳ" className={k.period}>
+      <h2>Trong kỳ</h2>
+      <dl className={k.totals}>
+        <div><dt>Lượt tiếp nhận</dt><dd>{number(d.arrivals)}</dd></div>
+        <div><dt>Bệnh nhân riêng biệt</dt><dd>{number(d.patients)}</dd></div>
+        <div><dt>Buổi điều trị hoàn tất</dt><dd>{number(d.actual.normal)}</dd></div>
+        <div><dt>Chờ giường trung bình</dt>
+          <dd>{mean===null?<small>{empty}</small>:<>{number(mean)} <small>phút</small></>}</dd>
+          <span>{sample} lượt đủ mốc</span></div>
+        <div><dt>Sử dụng giường</dt>
+          <dd>{use.percent===null?<small>{empty}</small>:<>{number(use.percent)}<small>%</small></>}</dd>
+          <span>{use.denominator===null?'Thiếu lịch sử giường':number(use.numerator)+' / '+number(use.denominator)+' phút'}</span></div>
+      </dl>
+      <p className={k.exceptions}>Tính riêng · Gián đoạn tính buổi <b>{d.actual.interruptedCounted}</b> · Bảo lưu <b>{d.actual.interruptedPreserved}</b> · Nhập bù <b>{d.history.normal+d.history.interruptedCounted+d.history.interruptedPreserved}</b></p>
+    </section>
+    <section aria-label="Tại thời điểm cập nhật" className={k.live}>
+      <h2>Lúc cập nhật <small>{time(asOf)}</small></h2>
+      <div className={k.panels}>
+        <div>
+          <h3><b>{waiting.total}</b> lượt đang chờ</h3>
+          <dl className={k.queue}>
+            {stages.map(([key,title])=><div key={key}>
+              <dt>{title}</dt>
+              <dd><i aria-hidden="true"><span style={{width:100*waiting.groups[key]/Math.max(1,waiting.total)+'%'}}/></i>{waiting.groups[key]}</dd>
+            </div>)}
+          </dl>
+          <p>Chờ giường lâu nhất <b>{longest===null?'—':longest<1?'Dưới 1 phút':value(Math.floor(longest),'phút')}</b> · Tạm vắng <b>{waiting.absent}</b></p>
+        </div>
+        <div>
+          <h3><b>{beds.active?beds.treating+'/'+beds.active:'—'}</b> giường đang điều trị</h3>
+          <div className={k.band} aria-hidden="true">
+            {bedStates.map(([key])=>beds[key]>0&&<i key={key} data-state={key} style={{flex:beds[key]}}/>)}
+          </div>
+          <dl className={k.beds}>
+            {bedStates.map(([key,title])=><div key={key}><dt><i aria-hidden="true" data-state={key}/>{title}</dt><dd>{beds[key]}</dd></div>)}
+          </dl>
+          {!beds.active&&<p>Chưa có giường hoạt động.</p>}
+        </div>
+      </div>
+    </section>
+  </div>
+}
+
 function indicators(d:Metrics):Row[]{
   const {wait,bounds,bedMinutes:b}=d
   const cycle=d.assumptions.bed?.minutes,staff=d.assumptions.staff?.minutes
@@ -81,7 +142,7 @@ function indicators(d:Metrics):Row[]{
       'Dựa trên thời gian giường khả dụng và chu kỳ đã tính đệm một lần. Cần lịch sử và cơ cấu gói được xác minh. Đây là giới hạn lý thuyết.'],
     ['Cận trên theo nhân viên',bounds.staffBound,'lượt',staff?value(staff,'phút/lượt'):'Thiếu định mức','Ước tính',
       'Trừ '+value(bounds.examMinutes,'phút khám')+' khỏi thời gian đủ năng lực. Chia phần còn lại cho nhu cầu tối thiểu của cơ cấu gói đã xác minh.'],
-    ['Đang chờ',wait.pending.length,'lượt','Cuối kỳ hoặc lúc chụp','Hàng chờ','Các lượt chưa bắt đầu được thống kê riêng, chưa đưa vào trung bình.'],
+    ['Chờ giường lâu nhất',d.live.waiting.longestMinutes,'phút','Lúc cập nhật','Hàng chờ','Chỉ tính người có mặt đã vào hàng chờ giường, kể cả đã giữ giường và chưa bắt đầu. Giữ mốc gốc khi quay lại.'],
     ['Tạm vắng',wait.absentMinutes,'phút','Trong thời gian chờ','Hàng chờ','Tổng thời gian vắng mặt đã ghi nhận. Mốc chờ ban đầu vẫn giữ nguyên.'],
     ['Giường sẵn sàng',b.ready,'phút','Theo giường','Lịch sử giường','Cần lịch sử trạng thái sẵn sàng. Giường đang hoạt động vẫn có thể đang được sử dụng.'],
     ['Chờ dọn',b.waitingForCleaner,'phút','Theo giường','Vệ sinh','Từ lúc trả giường tới lúc bắt đầu vệ sinh.'],
@@ -149,7 +210,7 @@ function Export({data,close}:{data:Metrics;close(message?:string):void}){
 
 export function Kpis({revision,reload}:{revision:number;reload():void}){
   const [range,select]=useState(()=>localDay(text(Date.now()).slice(0,10)))
-  const [mix,switchView]=useState(false)
+  const [view,switchView]=useState<'summary'|'details'|'mix'>('summary')
   const [show,expand]=useState<Row>()
   const [saving,save]=useState(false)
   const [dirty,edit]=useState(false)
@@ -157,22 +218,26 @@ export function Kpis({revision,reload}:{revision:number;reload():void}){
   const {from,to}=criteria(range)
   const {data:d,feedback}=useReport<Metrics>('kpis?'+new URLSearchParams({from,to}),revision)
   return <>
-    <header><div><h1>KPI vận hành</h1><small>{stamp(range)} · Giờ Việt Nam{d?' · Cập nhật '+time(d.generatedAt):''}</small></div>
+    <header><div><h1>KPI vận hành</h1><small>{periodLabel(range)} · Giờ Việt Nam</small></div>
       <button className={base.primary} disabled={!d||dirty} onClick={()=>save(true)}>Xuất tổng hợp</button></header>
     <Period applied={range} current={d?.currentShift??null} change={()=>edit(true)} apply={r=>{edit(false);notify('');select(r);reload()}}/>
     {dirty&&<p className={s.note}>Bộ lọc vừa đổi. Chọn Áp dụng để cập nhật số liệu trước khi xuất.</p>}
     {feedback}
     {notice&&<p role="status" className={s.summary}>{notice}</p>}
     {d&&!dirty&&<>
+      <div className={k.views} role="group" aria-label="Nội dung KPI">
+        <button aria-pressed={view==='summary'} onClick={()=>switchView('summary')}>Tổng quan</button>
+        <button aria-label="Hiệu suất và thời gian chờ" aria-pressed={view==='details'} onClick={()=>switchView('details')}>Hiệu suất<span> và thời gian chờ</span></button>
+        <button aria-label="Cơ cấu và mô phỏng" aria-pressed={view==='mix'} onClick={()=>switchView('mix')}>Cơ cấu<span> và mô phỏng</span></button>
+      </div>
+      {view==='summary'?<Overview data={d}/>:<>
       <section className={k.volume} aria-label="Kết quả điều trị">
         <div><span>Hoàn tất bình thường</span><b>{d.actual.normal}</b></div>
         <div><span>Gián đoạn tính buổi</span><b>{d.actual.interruptedCounted}</b></div>
         <div><span>Bảo lưu</span><b>{d.actual.interruptedPreserved}</b></div>
         <div><span>Nhập bù · tính riêng</span><b>{d.history.normal+d.history.interruptedCounted+d.history.interruptedPreserved}</b></div>
       </section>
-      <div className={k.views}><button aria-pressed={!mix} onClick={()=>switchView(false)}>Hiệu suất và thời gian chờ</button>
-        <button aria-pressed={mix} onClick={()=>switchView(true)}>Cơ cấu và mô phỏng</button></div>
-      {mix?<Mix data={d}/>:<>
+      {view==='mix'?<Mix data={d}/>:<>
         {d.missing.exits>0&&<p className={s.note}>{d.missing.exits} lượt rời hàng chưa có đủ mốc để thống kê.</p>}
         <div className={s.table} tabIndex={0} role="region" aria-label="Bảng chỉ số">
           <table className={k.metrics}><thead><tr><th>Chỉ số</th><th>Giá trị</th><th>Mẫu hoặc căn cứ</th><th>Nguồn</th><th>Chi tiết</th></tr></thead>
@@ -182,6 +247,7 @@ export function Kpis({revision,reload}:{revision:number;reload():void}){
             </tr>)}</tbody>
           </table>
         </div>
+      </>}
       </>}
       {show&&<Drawer title={show[0]} sub={stamp(range)} close={()=>expand(undefined)}>
         <dl className={s.detail}><dt>Giá trị</dt><dd>{value(show[1],show[2])}</dd><dt>Mẫu hoặc căn cứ</dt><dd>{show[3]}</dd>

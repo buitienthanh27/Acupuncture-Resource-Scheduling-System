@@ -194,13 +194,23 @@ it('RPT-01 checks local range, hides stale preview and handles cancel, failure a
     if(url.endsWith('/pending'))return reply({items:[]})
     paths.push(url)
     if(fault)return error('UNAVAILABLE',503)
-    return reply({generatedAt:from,window:{from,to},actual:volume,history:volume,labels:{},currentShift:null,
+    return reply({generatedAt:from,window:{from,to},arrivals:55,patients:50,
+      live:{asOf:from,waiting:{total:10,absent:1,longestMinutes:38,
+        groups:{exam:2,verification:1,measurement:2,placement:4,reserved:1}},
+        beds:{active:9,treating:7,ready:0,reserved:1,cleaning:1}},actual:volume,history:volume,labels:{},currentShift:null,
       bedUse:use,directUse:use,bounds:{bedBound:null,staffBound:null,examMinutes:0},assumptions:{},
       wait:{mean:null,sum:0,pending:[],sample:0,absentMinutes:0,missing:0},departures:{},missing:{exits:0},
       bedMinutes:{ready:null,waitingForCleaner:0,cleaning:0},late:null,conflicts:null,simulation:null})
   })
   await screen.findByText(/Chưa thể đọc báo cáo/)
   fault=false;click('Tải lại')
+  const period=within(await screen.findByRole('region',{name:'Trong kỳ'}))
+  expect(period.getByText('55')).toBeTruthy()
+  expect(period.getByText('50')).toBeTruthy()
+  expect(period.getAllByText('Chưa đủ dữ liệu')).toHaveLength(2)
+  const live=within(screen.getByRole('region',{name:'Tại thời điểm cập nhật'}))
+  expect(live.getByText('7/9')).toBeTruthy()
+  expect(live.getByText('38 phút')).toBeTruthy()
   await screen.findByText('Chờ giường trung bình')
   fill('Ngày báo cáo','2026-12-17')
   expect((btn('Xuất tổng hợp') as HTMLButtonElement).disabled).toBe(true)
@@ -208,6 +218,8 @@ it('RPT-01 checks local range, hides stale preview and handles cancel, failure a
   click('Áp dụng')
   await screen.findByText('Chờ giường trung bình')
   expect(decodeURIComponent(paths.at(-1)!)).toContain('from=2026-12-16T17:00:00.000Z')
+  click('Hiệu suất và thời gian chờ')
+  expect(screen.getByRole('region',{name:'Bảng chỉ số'})).toBeTruthy()
   click('Cơ cấu và mô phỏng')
   expect(screen.getByText(/Chưa có gói hoặc thủ thuật/)).toBeTruthy()
   click('Xuất tổng hợp');click('Chọn nơi lưu')

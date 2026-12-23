@@ -1,6 +1,6 @@
 import type {PoolClient} from 'pg'
 import type {TransactionContext as Tx} from '../../../domain/shared/transaction-context.js'
-import type {ClinicalMetrics,ClinicalMetricsReader,ReportPeriod,SessionMetric,VisitMetric,WorkSpan} from '../../../application/contracts/reporting.js'
+import type {AttendanceFact,ClinicalMetrics,ClinicalMetricsReader,ReportPeriod,SessionMetric,VisitMetric,WorkSpan} from '../../../application/contracts/reporting.js'
 
 const ms=(field:string)=>'floor(extract(epoch FROM '+field+')*1000)::float8'
 interface Fact extends SessionMetric {
@@ -11,7 +11,7 @@ interface Fact extends SessionMetric {
 // Select whole sessions first. A method can span multiple employees, steps and calendar dates.
 export class PgClinicalMetrics implements ClinicalMetricsReader<Tx>{
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
-  async read(tx:Tx,w:ReportPeriod):Promise<ClinicalMetrics>{
+  async read(tx:Tx,w:ReportPeriod,windowKey:string|null=null):Promise<ClinicalMetrics>{
     const db=this.resolve(tx)
     const period=[new Date(w.from),new Date(w.to)]
     const facts=await db.query<Fact>(`
@@ -49,7 +49,19 @@ export class PgClinicalMetrics implements ClinicalMetricsReader<Tx>{
       intervals.push(b)
       bySession.set(b.session,intervals)
     }
-    const result:ClinicalMetrics={actual:{sessions:[],methods:[]},history:{sessions:[],methods:[]},
+    // Read visits directly: an exam, multiple referrals and parallel procedures must not multiply arrivals.
+    // A snapshot of an older schema (before 062) has no measurement column.
+    const attendance=await db.query<AttendanceFact>(`
+      SELECT v.id AS visit, v.patient_id AS patient, ${ms('v.arrived_at')} AS arrived,
+        CASE WHEN v.intake_window_snapshot->>'windowKey'=$4 OR EXISTS (
+          SELECT 1 FROM treatment_sessions t WHERE t.visit_id=v.id AND t.status IN ('RESERVED','IN_PROGRESS','AWAITING_CLEANUP')
+        ) THEN v.status END AS state,
+        ${ms('v.queued_for_bed_at')} AS queued, CASE WHEN v.status='QUEUED_FOR_BED'
+          THEN (to_jsonb(v)->>'bp_measured_at') IS NOT NULL ELSE false END AS measured
+      FROM visits v WHERE NOT v.is_retroactive_backfill AND v.arrived_at<=$3
+        AND ((v.arrived_at>=$1 AND v.arrived_at<$2) OR v.status IN ('WAITING_INITIAL_EXAM','PENDING_EXTERNAL',
+          'PENDING_ORDER_DETAILS','TEMPORARILY_ABSENT','QUEUED_FOR_BED','ALLOCATED'))`,[...period,new Date(w.asOf),windowKey])
+    const result:ClinicalMetrics={attendance:attendance.rows,actual:{sessions:[],methods:[]},history:{sessions:[],methods:[]},
       steps:[],bedWork:[],direct:[],exams:[],cleaning:[],waitingForCleaner:[],visits:[]}
     const sessions=new Set<string>(),executions=new Set<string>()
     for(const f of facts.rows){

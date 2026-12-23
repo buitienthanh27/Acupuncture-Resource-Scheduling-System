@@ -1,4 +1,5 @@
 import {DomainError} from '../../../domain/shared/domain-error.js'
+import {bedOverview,visitOverview} from '../../../domain/reporting/overview.js'
 import {KpiCalculator,type KpiInput,type QueueFact} from '../../../domain/reporting/kpis.js'
 import type {ReportPeriod,VisitMetric,WorkSpan} from '../../contracts/reporting.js'
 import type {CapacityEvent,MetricsDependencies,VisitEvent} from '../../ports/reporting.js'
@@ -76,9 +77,9 @@ export class GetOperationalKpis {
     return this.d.read(async tx=>{
       signal.throwIfAborted()
       const {sessionId}=await this.d.access(tx,actor,'reports:read',false)
-      const {revision,epoch,now,snapshot}=await this.d.state(tx,false)
+      const {revision,epoch,now,snapshot,windowKey}=await this.d.state(tx,false)
       const window={from,to,asOf:now}
-      const facts=await this.d.metrics.read(tx,window)
+      const facts=await this.d.metrics.read(tx,window,windowKey??null)
       signal.throwIfAborted()
       const resources=await this.d.capacity.capacityHistory(tx,from,Math.min(to,now))
       const timeline=await this.d.timeline.timeline(tx,window,facts.visits.map(v=>v.visit))
@@ -101,7 +102,9 @@ export class GetOperationalKpis {
         .filter(x=>[report.actual,report.history].some(v=>v.packages[x.id]||v.methods[x.id]))
         .map(x=>[x.id,x.name+' · '+x.code+' · v'+x.version]))
       const currentShift=snapshot&&snapshot.start<=now&&now<snapshot.end?{from:snapshot.start,to:snapshot.end}:null
-      return {sessionId,data:{...report,labels,currentShift,generatedAt:now,revision,recoveryEpoch:epoch,timezone:'Asia/Ho_Chi_Minh',
+      const {arrivals,patients,waiting}=visitOverview(facts.attendance,window)
+      const live={asOf:now,waiting,beds:bedOverview(resources.currentBeds)}
+      return {sessionId,data:{...report,arrivals,patients,live,labels,currentShift,generatedAt:now,revision,recoveryEpoch:epoch,timezone:'Asia/Ho_Chi_Minh',
         sources:{actual:'CLINICAL_EXECUTION',history:'RETROACTIVE',simulation:verified?.simulation?'PAIRED_RUNS':null},
         missing:{bedTimeline:availability.beds===null,staffTimeline:availability.staff===null,readyTimeline:availability.ready===null,
           exits:waits.missingExits,conflicts:timeline.conflicts===null,bedCycle:!input.assumptions.bed,

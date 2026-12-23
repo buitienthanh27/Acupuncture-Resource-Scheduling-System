@@ -129,6 +129,7 @@ export function Dispatch({data,jobs,control,preview,draft}:{data:Board;jobs:Job[
   const slots=plan?.gap?.slots??[]
   const blocked=queue.filter(v=>[1,2].includes(bucket(v))||v.guiding||bucket(v)===3&&!proposal(v)).length
   const current=active&&proposal(active)
+  const assigned=current&&plan?.assignments.find(x=>x.visit===current.visit)
   const seen=new Set<string>()
   const offers=slots.filter(x=>{
     const key=[x.bed,x.start,x.end,x.packageId].join('/')
@@ -284,6 +285,7 @@ export function Dispatch({data,jobs,control,preview,draft}:{data:Board;jobs:Job[
         <strong>{location(current?.bed??active.bed)} · {next(active,data)}</strong>
         {active.issues.toReversed().map(i=><IssuePanel key={i.id} data={data} control={control} v={active} issue={i}/>)}
         {current&&<span>{time(current.start)} – {time(current.release)} · Dự kiến {Math.ceil((current.release-current.start)/60000)} phút</span>}
+        {assigned&&<small>{assigned.whole?'Một người phụ trách trọn lượt':assigned.changes+' lần đổi người giữa các thủ thuật'} · Khi ngang nhau, ưu tiên {plan?.preference==='BALANCE_LOAD'?'cân bằng tải':'người từng phục vụ'}</small>}
         {active.signedPair&&<p className={s.info}>{current?(hasOverlap(current)?'Kết hợp trong pha máy':'Phương án tuần tự'):'Có chỉ định kết hợp'}</p>}
         {employees.size===1&&<strong>{name(details[0]!.employee)}</strong>}
         {details.toSorted((a,b)=>a.start-b.start).map((p,i)=><div key={i} className={w.slot}>

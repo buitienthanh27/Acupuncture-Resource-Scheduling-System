@@ -40,15 +40,16 @@ export function composeScheduling(uow: PgUnitOfWork, orders: OrderDependencies, 
   const audit = new PgSystemAudit(uow.resolve)
   const web=verify?webEligibility(uow):null
   const project=web?async (tx:TransactionContext,inputs:Awaited<ReturnType<typeof readInputs>>)=>webInputs(web,tx,inputs):undefined
-  const auto = new AutoDispatch(writes, project?{executor:deps.executor,reader:{runner,
-    read:async ctx=>project(runner.transaction(ctx),await deps.reader.read(ctx))}}:deps, {
+  const eligible=project?{...deps,reader:{runner,read:async (ctx:Parameters<typeof deps.reader.read>[0])=>
+    project(runner.transaction(ctx),await deps.reader.read(ctx))}}:deps
+  const auto = new AutoDispatch(writes, eligible, {
     ...project&&verify?{project,verify}:{},
     audit: (tx, key, value, action) => audit.record(tx, key, value, action),
     advance: tx => data.catalog.advanceSystem(tx),
   })
   const store = new PgExecution(uow.resolve)
   const router = dispatchRouter({ execution:new ExecuteTreatment({...data,store,actions,invalidateDaily}),
-    board:new ReadDispatchBoard(deps,data,ctx=>runner.transaction(ctx),store), evaluate: new EvaluateDispatch(deps), forecast: new ForecastRemainingShiftCapacity(deps),
+    board:new ReadDispatchBoard(deps,data,ctx=>runner.transaction(ctx),store), evaluate: new EvaluateDispatch(eligible), forecast: new ForecastRemainingShiftCapacity(eligible),
     simulate: new RunCapacitySimulation(deps), compare: new ReadSimulationComparison(), commit,
     sign: data => createHmac('sha256', signingKey).update(data).digest('hex') },
     authenticate, denied)

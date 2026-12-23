@@ -40,6 +40,17 @@ Dùng bộ 10 lượt ở trên. Mỗi cách dưới đây bắt đầu với m�
 
 Chạy `npm.cmd run test:dispatch-actions` để kiểm cả hai cách phân và tác vụ nền trên dữ liệu giả riêng. [Bằng chứng kiểm thử](Docs/process/evidence/oc07-dispatch-actions.md).
 
+## Xem tổng quan vận hành
+
+Dùng `npm.cmd run web:dispatch` và đăng nhập `owner`. Mở **Báo cáo → KPI vận hành → Tổng quan** hoặc vào [trang báo cáo](http://localhost:5173/reports/kpis). Mật khẩu thử nằm trong cửa sổ chạy web.
+
+- **Trong kỳ** đếm lượt tiếp nhận, số bệnh nhân riêng biệt và buổi hoàn tất theo các mốc tương ứng. Chọn ngày, ca hoặc khoảng giờ rồi bấm **Áp dụng**. Mức sử dụng giường dựa trên thời gian điều trị thực. Nhập bù và gián đoạn nằm ở dòng riêng.
+- **Lúc cập nhật** cho biết năm nhóm chờ tại quầy và trạng thái giường lúc đọc dữ liệu. Khi xem một ngày cũ, phần này vẫn phản ánh hiện tại. Bấm **Tải lại** để lấy số liệu mới.
+- Mở cửa sổ riêng tư, đăng nhập `dispatch`, chọn **Phân 2 lượt** và xác nhận. Trở lại báo cáo, tải lại. Chờ phân giường giảm từ 4 còn 2, đã phân tăng từ 1 lên 3. Tổng vẫn là 10 vì hai lượt chưa bắt đầu điều trị.
+- **Hiệu suất và thời gian chờ** có cách tính từng chỉ số. **Xuất tổng hợp** tạo tệp Excel với các số trong kỳ và tại thời điểm xuất, không kèm định danh người bệnh.
+
+Kiểm thử bằng `npm.cmd run test:overview`. [Bằng chứng](Docs/process/evidence/oc07-operational-overview.md).
+
 ## Thử bàn giao và phân nhóm
 
 Chạy `npm.cmd run web:team` thay cho `npm.cmd run web` trên cùng cổng 5173. Bản này thêm KTV mẫu C (`tech3`), D (`tech4`) và năm lượt thử đã có chỉ định. Vào các phiên trình duyệt riêng hoặc đăng xuất để đổi người. Tất cả dùng mật khẩu thử in ở cửa sổ chạy web.
