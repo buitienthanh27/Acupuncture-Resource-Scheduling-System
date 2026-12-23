@@ -1,6 +1,6 @@
 import type {PoolClient} from 'pg'
 import type {TransactionContext as Tx} from '../../../domain/shared/transaction-context.js'
-import type {CourseOverrun,DailyFilter,ExecutionParticipant,OverrunFilter,TreatmentExecutionReader} from '../../../application/contracts/reporting.js'
+import type {DischargeFilter,DischargeRow,CourseOverrun,DailyFilter,ExecutionParticipant,OverrunFilter,TreatmentExecutionReader} from '../../../application/contracts/reporting.js'
 
 export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
@@ -34,9 +34,39 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
     return result.rows[0]!.count
   }
 
+  async discharges(tx:Tx,q:DischargeFilter,limit:number,offset:number){
+    return (await this.resolve(tx).query<DischargeRow>(`
+      SELECT c.id AS "courseId",c.course_no AS "courseNo",p.internal_code AS "patientCode",
+        p.display_name AS "patientName",p.birth_year AS "birthYear",c.completed_sessions AS completed,c.total_sessions AS total,
+        (c.started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS admitted,
+        (c.record_completed_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS checked,
+        (c.discharge_recorded_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS discharged,
+        confirmer.display_name AS "recordedBy",doctor.full_name AS doctor,
+        nullif(concat_ws(' · ',d.info->>'code',d.info->>'name'),'') AS diagnosis,
+        ARRAY(SELECT DISTINCT trim(concat_ws(' · ',x->>'code',x->>'name'))
+          FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.info->'secondary')='array'
+            THEN d.info->'secondary' ELSE '[]' END) x WHERE x->>'code' IS NOT NULL OR x->>'name' IS NOT NULL) AS secondary
+      FROM treatment_courses c JOIN patients p ON p.id=c.patient_id
+      LEFT JOIN users confirmer ON confirmer.id=c.discharge_recorded_by
+      LEFT JOIN LATERAL (
+        SELECT v.diagnosis_snapshot AS info,pd.confirmed_by_employee_id AS clinician
+        FROM visits v LEFT JOIN patient_diagnoses pd ON pd.id=v.patient_diagnosis_id AND pd.patient_id=v.patient_id
+        WHERE v.course_id=c.id AND v.patient_id=c.patient_id AND v.diagnosis_snapshot IS NOT NULL
+          AND v.status IN ('COMPLETED','INTERRUPTED')
+        ORDER BY v.arrived_at DESC,v.id DESC LIMIT 1
+      ) d ON true LEFT JOIN employees doctor ON doctor.id=d.clinician
+      WHERE c.record_completed_at IS NOT NULL AND c.status='COMPLETED'
+        AND ($3='ALL' OR (c.discharge_recorded_at IS NOT NULL)=($3='DISCHARGED'))
+        AND ($4::uuid IS NULL OR c.id=$4)
+        AND coalesce(c.discharge_recorded_at,c.record_completed_at)>=($1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+        AND coalesce(c.discharge_recorded_at,c.record_completed_at)<(($2::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+      ORDER BY coalesce(c.discharge_recorded_at,c.record_completed_at) DESC,c.id LIMIT $5 OFFSET $6`,
+      [q.from,q.to,q.status,q.courseId,limit,offset])).rows
+  }
+
   // Select a whole method by its effective end BEFORE filtering employees. A
   // monitor may have left on the previous day. Ongoing methods have no final day.
-  async participants(tx:Tx,q:DailyFilter,maxRows:number){
+  async participants(tx:Tx,q:DailyFilter,maxRows:number,courseIds?:string[]){
     return (await this.resolve(tx).query<ExecutionParticipant>(`
       WITH steps AS (
         SELECT st.session_id,st.procedure_execution_id,st.procedure_id,st.procedure_version_id,
@@ -47,14 +77,15 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
             floor(extract(epoch FROM st.actual_ended_at)*1000)::float8) AS ended
         FROM treatment_session_steps st JOIN treatment_sessions t ON t.id=st.session_id
         WHERE t.status NOT IN ('CANCELLED','RESERVED') AND ($2::uuid IS NULL OR st.procedure_id=$2)
+          AND ($5::uuid[] IS NULL OR t.visit_id IN (SELECT id FROM visits WHERE course_id=ANY($5)))
       ), methods AS (
-        SELECT session_id,procedure_execution_id,bool_or(status<>'COMPLETED') AS interrupted
+        SELECT session_id,procedure_execution_id,max(ended) AS finished,bool_or(status<>'COMPLETED') AS interrupted
         FROM steps GROUP BY session_id,procedure_execution_id
         HAVING bool_and(status IN ('COMPLETED','INTERRUPTED','SKIPPED'))
-          AND (to_timestamp(max(ended)/1000) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$1::date
+          AND ($5::uuid[] IS NOT NULL OR (to_timestamp(max(ended)/1000) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$1::date)
       ), parts AS (
         SELECT s.session_id,s.procedure_execution_id,s.procedure_id,s.procedure_version_id,
-          m.interrupted,s.step_kind='HISTORICAL' AS history,
+          m.finished,m.interrupted,s.step_kind='HISTORICAL' AS history,
           (current_part->>'employeeId')::uuid AS employee,
           jsonb_build_object('role',role,'direct',direct,'start',current_part->'start','end',current_part->'end') AS part
         FROM methods m JOIN steps s USING (session_id,procedure_execution_id)
@@ -69,20 +100,24 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
           FROM jsonb_array_elements(s.historical_participants) person WHERE s.step_kind='HISTORICAL'
         ) participation
         WHERE s.status IN ('COMPLETED','INTERRUPTED')
+      ), selected AS (
+        SELECT session_id,procedure_execution_id FROM parts
+        GROUP BY session_id,procedure_execution_id HAVING $3::uuid IS NULL OR bool_or(employee=$3)
+        ORDER BY session_id,procedure_execution_id LIMIT $4
       ), people AS (
         SELECT session_id,procedure_execution_id,procedure_id,procedure_version_id,employee,
-          interrupted,history,jsonb_agg(part) AS parts
-        FROM parts WHERE ($3::uuid IS NULL OR employee=$3)
-        GROUP BY session_id,procedure_execution_id,procedure_id,procedure_version_id,employee,interrupted,history
-        ORDER BY procedure_execution_id,employee LIMIT $4
+          finished,interrupted,history,jsonb_agg(part) AS parts
+        FROM parts JOIN selected USING(session_id,procedure_execution_id)
+        GROUP BY session_id,procedure_execution_id,procedure_id,procedure_version_id,employee,finished,interrupted,history
       )
       SELECT a.session_id AS "sessionId",a.procedure_execution_id AS "procedureExecutionId",
-        a.procedure_id AS "procedureId",a.procedure_version_id AS "versionId",a.employee AS "employeeId",
+        v.course_id AS "courseId",v.id AS "visitId",
+        a.finished AS "finishedAt",a.procedure_id AS "procedureId",a.procedure_version_id AS "versionId",a.employee AS "employeeId",
         a.parts,a.history AS "isBackfill",CASE WHEN a.interrupted THEN 'INTERRUPTED' ELSE 'COMPLETED' END AS "executionStatus",
         p.internal_code AS "patientCode",p.display_name AS "patientName",
         coalesce(v.diagnosis_snapshot->>'code','') AS "diagnosisCode",coalesce(v.diagnosis_snapshot->>'name','') AS "diagnosisName"
       FROM people a JOIN treatment_sessions t ON t.id=a.session_id JOIN visits v ON v.id=t.visit_id
         JOIN patients p ON p.id=v.patient_id ORDER BY a.procedure_execution_id,a.employee`,
-      [q.date,q.procedureId,q.employeeId,maxRows+1])).rows
+      [q.date,q.procedureId,q.employeeId,maxRows+1,courseIds])).rows
   }
 }

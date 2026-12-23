@@ -36,6 +36,9 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({...session,action:z.literal('ACK_ISSUE'),issueId:id}),
   z.strictObject({...session,action:z.literal('INTERRUPT'),decision:z.enum(['COUNT','PRESERVE']),reason:text.max(500)}),
   z.strictObject({...phase,action:z.literal('HANDOFF'),recipientId:id,reason:text.max(500)}),
+  z.strictObject({...session,action:z.literal('SUPPLEMENT'),orderVersion:version,appendVersionIds:z.array(id).min(1).max(32),source:text.max(120)}),
+  z.strictObject({...session,action:z.literal('ASSIGN_REMAINDER'),proposal:text.max(128),targetBedId:id,transferred:z.boolean(),reason:text.max(500)}),
+  z.strictObject({...session,action:z.literal('CLEAN_OLD'),reservationId:id}),
   z.strictObject({...visit,action:z.literal('REUSE_ORDER'),matchedBook:z.literal(true),sourceOrderId:id,sourceVersion:version}),
   z.strictObject({action:z.literal('DISPATCH_MODE'),revision:manual.revision,mode:z.enum(['RECOMMEND_ONLY','AUTO_ASSIGN'])}),
   z.strictObject({action:z.literal('RESUME_AUTO'),revision:manual.revision}),
@@ -100,7 +103,9 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
     const key=id.parse(req.get('Idempotency-Key'))
     const {command,...stamp}=body.parse(req.body)
     if(req.path!==endpoint(command))throw new DomainError('INVALID_DATA')
-    const result=await sessions.execute({...res.locals.credential,action:command.action==='MANUAL'?'ALLOCATE':command.action},true,(tx,actor,s)=>
+    const action=command.action==='MANUAL'||command.action==='ASSIGN_REMAINDER'?'ALLOCATE':
+      command.action==='SUPPLEMENT'?'SIGN_ORDER':command.action==='CLEAN_OLD'?'CLEAN':command.action
+    const result=await sessions.execute({...res.locals.credential,action},true,(tx,actor,s)=>
       flow.change(tx,{...actor,stationId:s.stationId},{...command,...stamp,key}))
     if(result.changed)events.publish()
     res.json(result.receipt)

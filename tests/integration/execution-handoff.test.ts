@@ -34,11 +34,12 @@ it('EXE-04/09 direct handoff locks both people, rejects missing skill and keeps 
   expect((await board()).active[0].steps[0].employee).toBe(person)
   const date=new Date(b.end+7*3600000).toISOString().slice(0,10)
   const book=await daily(date)
-  expect(book.rows).toHaveLength(2)
+  expect(book.rows).toHaveLength(1)
   expect(book.meta).toMatch(/distinctExecutions.*?<v>1<\/v>/)
   for(const worker of [employee,person]){
     const view=await daily(date,{employeeId:worker})
     expect(view.rows).toHaveLength(1)
     expect(view.rows[0]).toContain(sessionId)
+    expect(view.rows).toEqual(book.rows)
   }
 },15000)

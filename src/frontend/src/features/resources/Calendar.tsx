@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { access, cutoffPreview, editCalendar, editPreferences, type Schedule, type Shift } from './administration'
 import { sameVersion, type Controls } from './useAdministration'
-import { Comparison, Feedback, format, Panel, Summary } from './Panel'
+import { Comparison, Feedback, format, PageHeader, Panel, Summary } from './Panel'
 import { Icon } from './Art'
 import s from './Resources.module.css'
 
@@ -23,19 +23,20 @@ export function Preferences({data,ui}:Props) {
   const stale=!sameVersion(base,data)
   const [ack,confirm]=useState(0)
   const label=(v:string)=>v==='CONTINUITY'?'Người từng phục vụ':'Cân bằng tải'
-  return <main className={s.main}><h1>Tùy chọn điều phối</h1><Feedback ui={ui}/>
-    <form className={s.split} onSubmit={e=>{e.preventDefault();if(allowed && changed && (!stale || ack===data.configVersion))
+  return <main className={s.main}><PageHeader title="Tùy chọn điều phối"/><Feedback ui={ui}/>
+    <form className={s.split+' '+s.preferences} onSubmit={e=>{e.preventDefault();if(allowed && changed && (!stale || ack===data.configVersion))
       ui.submit(editPreferences(data,form,reason))}}>
       <fieldset disabled={!allowed || ui.busy} className={s.card}>
-        <h2>Ưu tiên khi hai lịch tương đương</h2>
+        <legend>Ưu tiên khi hai lịch tương đương</legend>
         <small>Kiểm tra lịch trống và năng lực trước khi so sánh. Không chờ người cũ đang bận.</small>
         {(['CONTINUITY','BALANCE_LOAD'] as const).map(k=><label key={k} className={s.choice}>
           <input type="radio" name="tie" checked={form.tieBreakMode===k} onChange={()=>set({...form,tieBreakMode:k})}/>{label(k)}</label>)}
-        <h2>Cảnh báo và nhắc việc</h2>
+        </fieldset>
+      <fieldset disabled={!allowed || ui.busy} className={s.card}><legend>Cảnh báo và nhắc việc</legend>
         {keys.map(k=><label className={s.field} key={k}>{labels[k]}
           <input type="number" required min="1" value={form[k]||''} onChange={e=>set({...form,[k]:Number(e.target.value)})}/></label>)}
       </fieldset>
-      <div className={s.card}><h2>Ảnh hưởng thay đổi</h2>
+      <div className={s.card+' '+s.effects}><h2>Ảnh hưởng thay đổi</h2>
         <Comparison rows={[[ 'Ưu tiên',label(data.preferences.tieBreakMode),label(form.tieBreakMode)],
           ...keys.map((k):[string,number,number]=>[labels[k],data.preferences[k],form[k]])]}/>
         <p className={s.hint}>Xét lại kế hoạch chưa bắt đầu. Giữ việc đang thực hiện, trạng thái ca và chế độ gán.</p>

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { access } from './administration'
-import {Conditions} from './Conditions'
+import {LoadingSkeleton} from '../../shared/ui/Workspace'
+import {Conditions,initialGroupView} from './Conditions'
 import {Rooms} from './Directory'
 import { Calendar, Preferences } from './Calendar'
 import { CatalogPage } from './CatalogPage'
@@ -14,7 +15,7 @@ import { Icon } from './Art'
 import s from './Resources.module.css'
 
 function Administration({tab}:{tab:Exclude<Section,'stations'>}) {
-  const [lastGroup,remember]=useState('')
+  const [view,setView]=useState(initialGroupView)
   const catalog=tab!=='staff' && tab!=='calendar' && tab!=='rooms'
   const source=tab==='conditions'||tab==='rooms'?'conditions':tab==='staff'?'staff':tab==='calendar'||tab==='preferences'?'schedule':'catalog'
   const {data,controls:ui,busy,notice,expired,issue,reload,generation}=useAdministration(source)
@@ -28,12 +29,11 @@ function Administration({tab}:{tab:Exclude<Section,'stations'>}) {
       <div className={s.layout} key={tab+':'+generation} aria-busy={busy}>
         {data.kind==='staff' && <Staff ui={ui} data={data.value}/>}
         {data.kind==='schedule' && (tab==='preferences'?<Preferences data={data.value} ui={ui}/>:<Calendar data={data.value} ui={ui}/>)}
-        {data.kind==='conditions' && tab==='conditions' && <Conditions lastGroup={lastGroup} remember={remember} ui={ui} data={data.value}/>}
+        {data.kind==='conditions' && tab==='conditions' && <Conditions view={view} setView={setView} ui={ui} data={data.value}/>}
         {data.kind==='conditions' && tab==='rooms' && <Rooms ui={ui} data={data.value}/>}
         {data.kind==='catalog' && tab!=='conditions' && tab!=='rooms' && tab!=='calendar' && tab!=='staff' && tab!=='preferences' &&
           <CatalogPage kind={tab} ui={ui} data={data.value}/>}
-      </div></>:<main className={s.main}>{busy?<div className={s.loading} role="status">Đang tải dữ liệu…
-      <i/><i/><i/><i/></div>:<div role="alert" className={s.empty}><Icon name={expired?'lock':'alert'}/>
+      </div></>:<main className={s.main}>{busy?<LoadingSkeleton/>:<div role="alert" className={s.empty}><Icon name={expired?'lock':'alert'}/>
       <h2>{expired?'Phiên làm việc đã hết hạn hoặc quyền truy cập đã đổi':issue?.text}</h2>
       {expired && <p>Vui lòng đăng nhập lại ClinicFlow trước khi tiếp tục.</p>}
       <button onClick={reload}>{expired?'Kiểm tra lại phiên':'Thử lại'}</button></div>}</main>}

@@ -157,11 +157,12 @@ export class PgExecution implements ExecutionStore {
       treatment_outcome=$5,bed_id=$6,version=version+1,updated_at=$7,
       dispatch_explanation=jsonb_set(jsonb_set(CASE WHEN $8 THEN dispatch_explanation ELSE dispatch_explanation-'pendingReview' END,
         '{execution}',$9::jsonb),'{orderVersion}',to_jsonb($13::int)),
+      planned_bed_release_at=coalesce($15,planned_bed_release_at),
       planned_treatment_end_at=coalesce($14,planned_treatment_end_at),cleanup_confirmed_at=coalesce(cleanup_confirmed_at,$10),
       cleanup_confirmed_by=coalesce(cleanup_confirmed_by,$11)
       WHERE id=$1 AND version=$12`,[t.id,t.status,time(t.start),time(t.end),t.outcome,t.bed,stamp,t.review,t.notes,
         closed?time(final?.confirmed??null):null,closed?actor:null,before.version,t.orderVersion,
-        t.steps.length>before.steps.length?time(t.steps.at(-1)!.due):null])
+        time(t.plannedEnd??null),time(t.plannedRelease??null)])
     check(saved.rowCount===1,'STALE_REVISION')
     if(before.status!==t.status){
       const visit=await db.query(`UPDATE visits SET version=version+1,updated_at=$3,status=$2,

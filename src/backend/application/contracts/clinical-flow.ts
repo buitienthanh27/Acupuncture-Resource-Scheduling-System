@@ -46,6 +46,9 @@ export type WorkflowChange=Stamp & (
   | (Session & {action:'ACK_ISSUE';issueId:string})
   | (Session & {action:'INTERRUPT';decision:'COUNT'|'PRESERVE';reason:string})
   | (Session & {action:'HANDOFF';stepId:string;recipientId:string;reason:string})
+  | (Session & {action:'SUPPLEMENT';orderVersion:number;appendVersionIds:string[];source:string})
+  | (Session & {action:'ASSIGN_REMAINDER';proposal:string;targetBedId:string;transferred:boolean;reason:string})
+  | (Session & {action:'CLEAN_OLD';reservationId:string})
   | (Session & {action:'COMPLETE_STEP';stepId:string;earlyReason?:string|undefined})
   | (Session & {action:'START_STEP'|'PAUSE_STEP';stepId:string})
   | (Session & {action:'PROXY_COMPLETE';stepId:string;employeeId:string;effectiveAt:number;

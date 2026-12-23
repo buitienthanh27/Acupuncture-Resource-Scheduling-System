@@ -511,7 +511,8 @@ it('INT-10/13/14 Excel, grouped transactions, clinical evidence, 95/100 and retr
   expect(Object.values(historical.history.methods)).toEqual([1])
   const archived=await daily('2025-12-03')
   const importedRows=archived.rows.filter(x=>x.includes(old))
-  expect(importedRows).toHaveLength(2)
+  expect(importedRows).toHaveLength(1)
+  expect(importedRows[0]?.match(/Thiếu giờ riêng/g)).toHaveLength(2)
   for(const row of importedRows){
     expect(row).toMatch(/r="M\d+"\/>/)
     expect(row).toMatch(/r="Q\d+" t="b"><v>1<\/v>/)

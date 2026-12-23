@@ -1,19 +1,19 @@
 .shell {
-  --paper: #f8f7f2;
-  --ink: #153936;
+  --paper: var(--cf-canvas);
+  --ink: var(--cf-text);
   --teal: var(--cf-green,#096553);
-  --muted: #496460;
-  --line: #dce6df;
+  --muted: var(--cf-secondary);
+  --line: var(--cf-rule);
   --stroke: #bfd2c9;
-  --sage: #e4f1ea;
-  --amber: #a15c07;
-  --red: #b42318;
+  --sage: var(--cf-tint);
+  --amber: var(--cf-warning);
+  --red: var(--cf-danger);
   display: grid;
   grid-template-rows: 64px minmax(0, 1fr);
   height: 100dvh;
   background: var(--paper);
   color: var(--ink);
-  font: 400 15px/1.5 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  font: 400 15px/1.5 var(--cf-font);
   overflow-wrap: anywhere;
 }
 .shell:has(>aside) { grid-template: minmax(0,1fr) / auto minmax(0,1fr) }
@@ -201,15 +201,12 @@
 .office .sheet td, .office .sheet th { padding: 12px 14px }
 .office .sheet tr:has(button) td { padding-block: 7px }
 .office .sheet button { color: var(--teal) }
-.office .sheet td:first-child button::after { content:""; flex:none; width:7px; height:7px; border:solid var(--muted); border-width:2px 2px 0 0; transform:rotate(45deg); margin:0 6px }
-.office .sheet td:first-child button:has(.tick)::after { display:none }
 .office .actions [aria-pressed=true]:disabled { opacity:1 }
 .shell .inline button { min-width:48px }
 .shell .office > .notice { margin-bottom: 10px }
 .sheet tr:has(button):hover { background: #f3faf6 }
 .sheet td:first-child button:hover { background: transparent }
 .office .sheet tr[data-picked=true] { background: var(--sage) }
-.office .sheet tr[data-picked=true] td:first-child { border-left: 4px solid var(--teal) }
 .duty { background: #f5f7f4; border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; width: max-content }
 .office .duty button { width: auto; padding-inline: 14px; font-size: 14px }
 .office .duty button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #163e332b; opacity: 1; color: var(--ink) }
@@ -236,7 +233,7 @@
 .row { grid-template-columns: minmax(0,1fr) 105px }
 .split { align-items: start; grid-template-columns: minmax(0,1.12fr) minmax(0,1fr); gap: 22px }
 .main > .split { margin-top: 20px }
-.card, .stack, .preview, .block, .loading { min-width: 0; display: grid; gap: 14px; grid-template-columns: minmax(0,1fr) }
+.card, .stack, .preview, .block { min-width: 0; display: grid; gap: 14px; grid-template-columns: minmax(0,1fr) }
 .card, .preview, .block, .live { border: 1px solid var(--line); border-radius: 15px; padding: 20px; background: white }
 .live { margin: 16px 0; background: #e5f1ea; border-color: #cbded4; justify-content: space-between }
 .live h2 { margin: 4px 0 }
@@ -263,7 +260,6 @@
 .compare th, .compare td { padding: 11px; border-bottom: 1px solid var(--line) }
 .compare thead { background: #e9f1ec }
 .compare tr[data-change=true] td:last-child { background: #edf7ef; color: var(--teal); font-weight: 600 }
-.loading i { display: block; height: 64px; border-radius: 12px; background: #e3ebe6 }
 @media (max-width: 1350px) {
   .tabs, .office > .tabs { gap: 3px }
   .tabs a, .tabs > button { padding-inline: 8px; font-size: 14px }
@@ -287,9 +283,7 @@
 .office .sheet .rowActions {display:flex;align-items:center;gap:5px;white-space:nowrap}
 .office .sheet .rowActions button {width:auto;min-width:48px;min-height:48px;justify-content:center;padding:0 8px;border-radius:9px}
 .office .sheet .rowActions button:hover {background:#e1f1ea}
-.office .sheet .rowActions .stop {color:#9b3322}
-.office .sheet .rowActions .stop:hover {background:#ffebe4}
-@media(max-width:1150px){
+@media(min-width:751px) and (max-width:1150px){
   .office .sheet:has(.rowActions) td:first-child {width:22%}
   .office .sheet:has(.rowActions) th,.office .sheet:has(.rowActions) td {padding-inline:7px}
 }
@@ -298,12 +292,12 @@
 .office .sheet .machineActions button:last-child { color:var(--red) }
 .office .sheet .machineActions button:hover:not(:disabled) { background:var(--sage) }
 .office .sheet .machineActions button:last-child:hover:not(:disabled) { background:#ffebe4 }
-.shell[data-web=true] .office h1 { font-size:24px;letter-spacing:-.4px }
+.shell[data-web=true] .office h1 { font-size:var(--cf-title);letter-spacing:-.4px }
 .shell[data-web=true] .office :is(.heading,.drawer footer,.panelHead) button { border-radius:8px;font-size:14px;min-height:40px;padding-block:8px }
 .shell[data-web=true] .office button.primary:enabled:hover { background:var(--primary-hover) }
 .shell[data-web=true] .office button.primary:enabled:active { background:var(--primary-press) }
 .shell[data-web=true] .drawer[open] { animation:cf-open-panel var(--motion-panel) var(--ease-open) }
-.shell[data-web=true] .drawer[open][data-wide=true] { animation:cf-open-dialog var(--motion-base) var(--ease-open) }
+.shell[data-web=true] .drawer[open][data-wide=true] { animation:cf-open-dialog var(--motion-dialog) var(--ease-open) }
 @media(pointer:coarse),(max-width:920px){
   .shell[data-web=true] .office :is(.heading,.drawer footer,.panelHead) button { min-height:44px;min-width:44px }
 }
@@ -326,7 +320,6 @@
   .shell[data-web=true] .office .filters { flex-wrap:wrap; gap:8px }
   .shell[data-web=true] .filters label { min-width:0; flex-basis:100% }
   .shell[data-web=true] .main>.tabs { flex-wrap:wrap }
-  .shell[data-web=true] .sheet:has(.machineActions) table { min-width:690px }
   .shell[data-web=true] .drawer:modal { max-width:100vw; width:100vw }
 }
 
@@ -337,4 +330,114 @@
   .shell[data-web=true]:has(+ [data-toast-stack]) .office[data-resource-actions=true] {
     padding-bottom:calc(72px + env(safe-area-inset-bottom));
   }
+}
+
+/* One scroll surface for long tables. Editors and their actions stay outside it. */
+.shell[data-web=true] .office{font-size:var(--cf-body)}
+.office .main>.heading{gap:12px;flex-wrap:wrap}
+.office .tabs a{position:relative;min-height:52px;font-size:14px;border-bottom:0}
+.office .tabs a::after{content:"";position:absolute;inset:auto 0 0;height:3px;border-radius:3px;background:var(--teal);transform:scaleX(0)}
+.office .tabs a[aria-current]::after{transform:scaleX(1)}
+.office .tabs a:hover{color:var(--teal)}
+.shell[data-web=true] .office .filters{gap:10px;margin:12px 0 0}
+.office .filters label svg{top:50%;transform:translateY(-50%);left:12px;width:18px;height:18px;pointer-events:none}
+.office .filters :is(input,select),.office .field :is(input,select,textarea):not([type=checkbox],[type=radio]){
+  min-height:40px;font-size:var(--cf-body);padding-block:8px;border-radius:var(--cf-radius);border-color:var(--control)
+}
+.office .filters input{padding-left:38px}
+.office .filters :is(input,select):focus-visible,.office .field :is(input,textarea,select):focus-visible{
+  outline:2px solid var(--focus);outline-offset:1px
+}
+.office .filters :is(input,select):enabled:hover{border-color:var(--teal)}
+.office .filters input::placeholder{color:#576d69}
+.office .directory,.office .stations:has(>.sheet){display:flex;flex-direction:column;gap:0}
+.directory>:not(.sheet),.stations>:not(.sheet){flex:none}
+.office .sheet,.office .grid,.office .card,.office .block{box-shadow:var(--cf-elevation);border-radius:var(--cf-panel-radius)}
+.office .main>.sheet{flex:1;min-height:180px;scroll-padding-top:54px;overscroll-behavior:contain;margin-top:var(--cf-space)}
+.sheet:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.office .sheet table{font-size:var(--cf-body)}
+.office .sheet thead th{position:sticky;top:0;z-index:1;background:#f0f5f2;font-weight:600;color:#385852;box-shadow:inset 0 -1px var(--line);border:0}
+.office .sheet tbody tr[data-picked=true] td:first-child{border:0;box-shadow:inset 3px 0 var(--teal)}
+.office .sheet td:first-child button:hover strong{text-decoration:underline;text-underline-offset:3px}
+.office .sheet td:first-child button{min-height:44px;padding-inline:0}
+.office .sheet td:first-child small{font-size:12px;margin-top:2px}
+.office .sheet td:not(:first-child){font-variant-numeric:tabular-nums}
+.office .sheet .rowActions{gap:4px}
+.office .sheet .rowActions button{min-height:40px;min-width:40px;padding:0 8px}
+.office .sheet .rowActions button[aria-haspopup]{color:var(--muted)}
+.office .sheet .rowActions button[data-state=open]{background:var(--sage)}
+.office .sheet .badge{font-size:13px;line-height:1.5;padding:4px 8px;white-space:nowrap;min-height:0}
+.office .sheet .badge[data-state=ACTIVE]{color:var(--cf-success)}
+.office .footnote{font-size:13px;padding:12px 0 0}
+.office .panelHead{background:#edf5f1;padding:16px 20px;gap:12px}
+.office .panelHead h2,.office .card h2,.office .card legend{font-size:17px;font-weight:600;letter-spacing:-.2px}
+.office .card legend{padding-inline:6px}
+.office .card .choice:has(input:checked){background:var(--sage);border-color:var(--teal)}
+.office .preferences{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--cf-space);align-items:start}
+.office .preferences .effects{grid-column:2;grid-row:1/span 2}
+.office .preferences .card{gap:12px;padding:16px;min-inline-size:0}
+.office .compare td,.office .compare th{overflow-wrap:anywhere}
+.office .drawer .block+.block{margin-top:0}
+.office .drawer .field{font-weight:500}
+.office .drawer .field :is(input,select,textarea){font-weight:400}
+.office .drawer .field :is([aria-invalid=true]){border-color:var(--red)}
+.office .drawer .field input[data-changed=true]{border-color:var(--amber)}
+.office .drawer .body{scroll-padding:14px}
+.office .drawer .body h3{color:var(--ink)}
+.office .drawer .field small{font-weight:400}
+.office .room h2{margin-block:18px 10px}
+.office .room .grid{grid-template-columns:repeat(auto-fit,minmax(min(162px,100%),1fr))}
+.office .room .grid button:not(:only-child){min-height:168px}
+.office .room .grid button:focus-visible{outline-color:var(--focus);z-index:1}
+@media(prefers-reduced-motion:no-preference){
+  .office .tabs a::after{transition:transform var(--motion-tab) var(--ease-open)}
+  .office .sheet tr{transition:background-color var(--motion-fast)}
+}
+@media(pointer:coarse),(max-width:920px){
+  .office .filters :is(input,select),.office .field :is(input,select):not([type=checkbox],[type=radio]),
+  .office .sheet .rowActions button,.office .sheet .duty button,.office .drawer button{min-height:44px;min-width:44px}
+}
+@media(max-width:960px){
+  .office .preferences{grid-template-columns:minmax(0,1fr)}
+  .office .preferences .effects{grid-area:auto}
+}
+@media(max-width:750px){
+  .office .filters select{flex:1 1 120px;max-width:100%;min-width:0}
+  .shell[data-web=true] .office .drawer .split,.shell[data-web=true] .main>.split{grid-template-columns:minmax(0,1fr)}
+  .office .drawer .twos{grid-template-columns:minmax(0,1fr)}
+  .office .drawer[data-wide=true] .body{padding:12px}
+  .shell[data-web=true] .office .drawer[data-wide=true]:modal{width:100vw;height:100dvh;border-radius:0;max-height:100dvh}
+  .office .room .grid{grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr))}
+  .office .compare th,.office .compare td{padding:8px 6px;font-size:13px}
+}
+.versionSummary{display:grid;gap:var(--cf-space);font-variant-numeric:tabular-nums}
+.versionSummary dl{margin:6px 0 0}
+.versionSummary dl>div{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);padding:8px 0;gap:12px;border-bottom:1px solid var(--line)}
+.versionSummary dt{color:var(--muted)}
+.versionSummary dd{margin:0;text-align:right;font-weight:600}
+@media(max-width:750px){
+  /* Preserve the same rows and accessible table headers while stacking cells. */
+  .office .sheet[role=region] table,.office .sheet[role=region] tbody{display:block}
+  .office .sheet[role=region] thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .office .sheet[role=region] tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;
+    gap:6px 10px;border-bottom:1px solid var(--line);padding:12px}
+  .office .sheet[role=region] tbody tr td{display:block;width:auto;border:0;padding:0;min-width:0}
+  .office .sheet[role=region] tbody tr td:first-child,.sheet tr.staffRow td:nth-child(2),
+  .sheet tr.versionRow td:nth-child(2),.sheet tr.machineRow td:nth-child(6){grid-column:1/-1}
+  .sheet tr.versionRow td:nth-child(2){color:var(--muted);font-size:13px}
+  .sheet tr.versionRow td:nth-child(4){justify-self:end}
+  .sheet tr.versionRow td:nth-child(5){position:absolute;top:10px;right:8px}
+  .office .sheet .versionRow .rowActions button{font-size:13px;padding-inline:5px}
+  .sheet tr.versionRow{position:relative}
+  .office .sheet[role=region] tr.versionRow:has(.rowActions) td:first-child{padding-right:112px}
+  .office .sheet[role=region] td[data-caption]::before{display:block;content:attr(data-caption);font-size:12px;color:var(--muted)}
+  .office .sheet[role=region] td:first-child button{align-items:center;min-width:0}
+  .office .sheet[role=region] td:first-child button span{min-width:0;overflow-wrap:anywhere}
+  .office .sheet[role=region] tr[data-picked=true]{box-shadow:inset 3px 0 var(--teal)}
+  .office .sheet[role=region] tr[data-picked=true] td:first-child{box-shadow:none}
+  .office .sheet[role=region] .duty{width:100%}
+  .office .sheet .duty button{flex:1 1 auto;padding-inline:5px;justify-content:center;font-size:13px;white-space:normal}
+  .office .sheet .machineActions{justify-content:flex-start}
+  .office .sheet .machineActions button{font-size:13px;padding-inline:6px}
+  .office .sheet[role=region]{scroll-padding:0}
 }

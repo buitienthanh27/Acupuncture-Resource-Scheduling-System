@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import {ActionMenu,EmptyState} from '../../shared/ui/Workspace'
 import { access } from './administration'
 import { impact, saveDraft, retireVersion, type Catalog, type Kind, type Revision } from './catalog'
 import { ApiError,writeIntent } from './api'
-import { blank, Definition, problem, types, values } from './Definition'
-import { Comparison, Feedback, format, matchText, Panel, Search } from './Panel'
+import { blank, Definition, problem, types, values, VersionSummary } from './Definition'
+import { Comparison, DataTable, Feedback, format, matchText, PageHeader, Panel, Search } from './Panel'
 import { sameVersion, type Controls } from './useAdministration'
-import { Icon } from './Art'
+import { Icon, StatusBadge } from './Art'
 import s from './Resources.module.css'
 
 const states={ACTIVE:'Đang áp dụng',DRAFT:'Bản nháp',SUPERSEDED:'Đã thay thế',RETIRED:'Đã ngừng'}
@@ -90,7 +91,7 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
     row?.status==='ACTIVE' && rights.draft && kind!=='policies'
   const rows=[...new Set([...Object.keys(left),...Object.keys(right)])].map((k):[string,string,string]=>[k,left[k]??'—',right[k]??'—'])
   return <Panel title={title} subtitle={(code||'Mã mới')+' · v'+version+' · '+(edit?'Bản nháp':states[row!.status])}
-    ui={ui} close={close} wide={kind!=='diagnosis-codes' || decision} action={action} danger={mode==='retire'}
+    ui={ui} close={close} wide={decision||edit&&(kind==='procedures'||kind==='packages'||kind==='policies')} action={action} danger={mode==='retire'}
     apply={apply} invalid={changed || (edit && !!error) || (decision && count==null) || (mode==='approve' && (!!status||!approver.trim()))}
     stale={stale && !changed && (edit||decision)} commit={save}>
     {edit && <>
@@ -108,8 +109,9 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
       <p className={s.hint}><Icon name="lock"/>{count==null?'Chưa xác định ảnh hưởng. Chỉ có thể lưu nháp.':
         count+' chỉ định cần kiểm tra lại. Lưu nháp giữ nguyên bản đang dùng.'}</p>
     </>}
-    {(!edit||stale) && <><h3>{changed?'Đối chiếu với phiên bản vừa cập nhật':'Nội dung phiên bản'}</h3>
-      <Comparison rows={rows}/></>}
+    {mode==='detail'&&!changed&&(!compare||compare.id===row?.id)?
+      <VersionSummary kind={kind} entries={right}/>:(!edit||stale) && <><h3>{changed?'Đối chiếu với phiên bản vừa cập nhật':'Nội dung phiên bản'}</h3>
+      <Comparison rows={rows} current={changed?'Vừa cập nhật':compare?'Đang áp dụng':'Hiện tại'} proposed={mode==='detail'?'Bản v'+version:'Đề xuất'}/></>}
     {changed && <p role="alert" className={s.warning}>Bản này đã thay đổi. Hãy đối chiếu trước khi mở lại phiên bản mới nhất.</p>}
     {!edit && <>
       {rights.draft && <p className={s.hint}><Icon name="work"/>{count===undefined?'Đang kiểm tra ảnh hưởng…':
@@ -144,29 +146,34 @@ export function CatalogPage({data,ui,kind}:Props) {
   const rows=data[kind].filter(r=>matchText(r.code+' '+nameOf(r),query) && (!state || r.status===state))
     .sort((a,b)=>a.code.localeCompare(b.code,'vi',{numeric:true}) || b.version-a.version)
   return <>
-    <main className={s.main}>
-      <div className={s.heading}><h1>{headings[kind]}</h1>{rights.draft && (kind!=='policies' || !data.policies.some(p=>p.status==='DRAFT'||p.status==='ACTIVE')) &&
-        <button className={s.primary} onClick={()=>pick({mode:'edit',source:data})}><Icon name="plus"/>Thêm {types[kind]}</button>}</div>
+    <main className={s.main+' '+s.directory}>
+      <PageHeader title={headings[kind]}>{rights.draft && (kind!=='policies' || !data.policies.some(p=>p.status==='DRAFT'||p.status==='ACTIVE')) &&
+        <button className={s.primary} onClick={()=>pick({mode:'edit',source:data})}><Icon name="plus"/>Thêm {types[kind]}</button>}</PageHeader>
       {!selection && <Feedback ui={ui}/>}
       <Search query={query} set={search} label={'Tìm mã hoặc tên '+types[kind]}>
         <select aria-label="Lọc phiên bản" value={state} onChange={e=>filter(e.target.value)}>
           <option value="">Tất cả trạng thái</option>{Object.entries(states).filter(([k])=>rights.draft||k==='ACTIVE')
             .map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Search>
-      <div className={s.sheet}><table><thead><tr><th>{headings[kind]} · {rows.length}</th><th>Chi tiết</th>
-        <th>Phiên bản</th><th>Trạng thái</th>{rights.draft&&<th>Thao tác</th>}</tr></thead><tbody>{rows.map(r=><tr key={r.id} data-picked={r.id===selection?.row?.id}>
+      <DataTable label={headings[kind]} empty={!rows.length&&(data[kind].length?
+        <EmptyState title="Không có kết quả phù hợp." reset={()=>{search('');filter('')}}/>:
+        <EmptyState title={'Chưa có '+types[kind]+'.'}/>)}>
+        <thead><tr><th>{headings[kind]} · {rows.length}</th><th>Chi tiết</th>
+        <th>Phiên bản</th><th>Trạng thái</th>{rights.draft&&<th>Thao tác</th>}</tr></thead><tbody>{rows.map(r=><tr key={r.id} data-picked={r.id===selection?.row?.id} className={s.versionRow}>
           <td><button onClick={()=>pick({mode:'detail',row:r,source:data})} aria-label={r.code+' · '+nameOf(r)+' · v'+r.version}>
             <span><strong>{nameOf(r)}</strong><small>{r.code}</small></span></button></td>
-          <td>{describe(r)}</td><td>v{r.version}</td><td><span className={s.badge} data-state={r.status}>
-            <Icon name={r.status==='ACTIVE'?'ready':r.status==='DRAFT'?'time':'history'}/>{states[r.status]}</span></td>
+          <td>{describe(r)}</td><td data-caption="Phiên bản">v{r.version}</td><td><StatusBadge state={r.status}>{states[r.status]}</StatusBadge></td>
           {rights.draft&&<td><div className={s.rowActions}>
-            <button onClick={()=>pick({mode:'detail',row:r,source:data})}>Xem</button>
-            {(r.status==='ACTIVE'||r.status==='DRAFT')&&<>
+            {r.status==='ACTIVE'||r.status==='DRAFT'?<>
               <button onClick={()=>pick({mode:'edit',row:r,source:data})}>Sửa</button>
-              {(kind!=='policies'||r.status==='DRAFT')&&<button className={s.stop} onClick={()=>pick({mode:'retire',row:r,source:data})}>Ngừng dùng</button>}
-            </>}
+              {kind==='policies'&&r.status==='ACTIVE'?
+                <button onClick={()=>pick({mode:'detail',row:r,source:data})}>Lịch sử</button>:
+                <ActionMenu label={'Thao tác '+r.code+' v'+r.version} disabled={ui.busy} actions={[
+                {label:'Xem lịch sử',run:()=>pick({mode:'detail',row:r,source:data})},
+                {label:'Ngừng dùng',danger:true,run:()=>pick({mode:'retire',row:r,source:data})}
+              ]}/>}
+            </>:<button onClick={()=>pick({mode:'detail',row:r,source:data})}>Xem</button>}
           </div></td>}
-        </tr>)}</tbody></table>
-        {!rows.length && <p className={s.empty}>{data[kind].length?'Không có kết quả phù hợp.':'Chưa có '+types[kind]+'.'}</p>}</div>
+        </tr>)}</tbody></DataTable>
       <p className={s.footnote}>{rights.draft?'Chọn tên để xem lịch sử. Khi sửa bản đang áp dụng, hệ thống tự tạo phiên bản mới.':'Chỉ hiển thị các phiên bản đang áp dụng.'}</p>
     </main>
     {selection && <CatalogEditor key={selection.mode+selection.row?.id+selection.source.revision} selection={selection} data={data}

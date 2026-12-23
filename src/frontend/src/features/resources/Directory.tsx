@@ -1,9 +1,11 @@
 import {useState} from 'react'
+import {EmptyState} from '../../shared/ui/Workspace'
+import {Icon} from './Art'
 import {access} from './administration'
 import {writeIntent} from './api'
 import {useConfirmation} from '../Confirmation'
 import type {ConditionCatalog,Group} from './Conditions'
-import {Feedback,matchText,Panel} from './Panel'
+import {Feedback,matchText,Panel,Search,PageHeader} from './Panel'
 import {sameVersion,type Controls} from './useAdministration'
 import s from './Resources.module.css'
 import c from './Conditions.module.css'
@@ -13,18 +15,24 @@ export type Room=Omit<Group,'active'> & {stations:number}
 interface Props {ui:Controls;data:ConditionCatalog}
 type Target={group:Group;row?:Disease;remember(code:string):void}|{row?:Room}
 
-export function DeleteEntry({ui,data,entity,row,blocked}:Props&{
-  entity:'room'|'group'|'detail';row:Group|Room;blocked?:string
-}){
-  const confirm=useConfirmation()
+type Entity='room'|'group'|'detail'
+export function deleteDecision(ui:Controls,data:ConditionCatalog,entity:Entity,row:Group|Room){
   const title=entity==='group'?'nhóm':entity==='room'?'phòng':'bệnh'
+  return {
+    title:'Xóa '+title+' '+row.name+'?',message:row.code+' · Xóa vĩnh viễn mục này trong bộ dữ liệu thử.',
+    danger:true,action:'Xóa dữ liệu thử',run:()=>ui.submit(writeIntent(data,'POST','catalog/conditions',
+      {kind:'remove',entity,id:row.id,version:row.version},'Xóa '+title+' thử '+row.code))
+  }
+}
+
+function DeleteEntry({ui,data,entity,row,blocked}:Props&{
+  entity:'room'|'detail';row:Group|Room;blocked?:string
+}){
+  const confirm=useConfirmation(ui.busy)
+  const title=entity==='room'?'phòng':'bệnh'
   return <>
     <button className={c.remove} disabled={ui.busy||!!blocked} title={blocked||undefined}
-      aria-label={'Xóa '+title+' '+row.name} onClick={()=>confirm.ask({
-        title:'Xóa '+title+' '+row.name+'?',message:row.code+' · Xóa vĩnh viễn mục này trong bộ dữ liệu thử.',
-        danger:true,action:'Xóa dữ liệu thử',run:()=>ui.submit(writeIntent(data,'POST','catalog/conditions',
-          {kind:'remove',entity,id:row.id,version:row.version},'Xóa '+title+' thử '+row.code))
-      })}>Xóa</button>
+      aria-label={'Xóa '+title+' '+row.name} onClick={()=>confirm.ask(deleteDecision(ui,data,entity,row))}>Xóa</button>
     {confirm.modal}
   </>
 }
@@ -73,9 +81,9 @@ export function Details({ui,data,group,remember}:Props&{group:Group;remember(cod
   const rows=data.details.filter(r=>r.groupId===group.id)
   const manage=access(ui.user).manage
   return <>
-    <div className={c.header}><h3>Bệnh chi tiết · {rows.length}</h3>
-      {manage&&group.active&&<button onClick={()=>edit({group,remember})}>Thêm bệnh chi tiết</button>}</div>
-    {!rows.length&&<p>Chưa có bệnh chi tiết.</p>}
+    <div className={c.header}><h3>{rows.length} bệnh</h3>
+      {manage&&group.active&&<button className={s.primary} onClick={()=>edit({group,remember})}><Icon name="plus"/>Thêm bệnh chi tiết</button>}</div>
+    {!rows.length&&<EmptyState title="Chưa có bệnh chi tiết.">{manage&&group.active?'Thêm bệnh đầu tiên vào nhóm '+group.name+'.':null}</EmptyState>}
     {rows.map(r=><div className={c.entry} key={r.id}>
       <div><strong>{r.name}</strong><small>{r.code}{!r.active?' · Đã ngừng':''}</small>{r.notes&&<p>{r.notes}</p>}</div>
       {manage&&<div className={c.actions}>
@@ -91,11 +99,11 @@ export function Rooms({ui,data}:Props){
   const [editing,edit]=useState<Target>()
   const rows=data.rooms.filter(r=>matchText(r.name+' '+r.code,query))
   const manage=access(ui.user).manage
-  return <main className={s.main+' '+c.page}>
-    <div className={s.heading}><h1>Phòng</h1>
-      {manage&&<button className={s.primary} onClick={()=>edit({})}>Thêm phòng</button>}</div>
+  return <main className={s.main+' '+c.page+' '+c.roomsPage}>
+    <PageHeader title="Phòng">
+      {manage&&<button className={s.primary} onClick={()=>edit({})}><Icon name="plus"/>Thêm phòng</button>}</PageHeader>
     {!editing&&<Feedback ui={ui}/>}
-    <input type="search" value={query} onChange={e=>search(e.target.value)} aria-label="Tìm phòng" placeholder="Tìm theo mã hoặc tên phòng"/>
+    <Search label="Tìm phòng" query={query} set={search}/>
     <section aria-label="Danh sách phòng" className={c.rooms}>
       {rows.map(r=><div key={r.id} className={c.entry}>
         <div><strong>{r.name}</strong><small>{r.code} · {r.stations} trạm</small>{r.notes&&<p>{r.notes}</p>}</div>
@@ -105,7 +113,7 @@ export function Rooms({ui,data}:Props){
             blocked={r.stations?'Còn trạm liên kết với phòng.':''}/>}
         </div>}
       </div>)}
-      {!rows.length&&<p>{query?'Không có phòng phù hợp.':'Chưa có phòng.'}</p>}
+      {!rows.length&&(query?<EmptyState title="Không có phòng phù hợp." reset={()=>search('')}/>:<EmptyState title="Chưa có phòng."/> )}
     </section>
     {editing&&<EntryEditor ui={ui} data={data} target={editing} close={()=>edit(undefined)}/>}
   </main>

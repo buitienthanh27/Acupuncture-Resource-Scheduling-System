@@ -69,7 +69,7 @@ it('EXE-11 retains the original, rolls back report markers and rejects a concurr
   expect((await completed()).rows).toContainEqual(expect.objectContaining({segmentId:direct.id,employeeId:other.id}))
   expect(original.effective_segments[0]).toEqual(direct)
   const correctedFile=await daily(day,{},desk)
-  expect(correctedFile.rows).toHaveLength(2)
+  expect(correctedFile.rows).toHaveLength(1)
   expect(correctedFile.rows.find(x=>x.includes(other.code))).toContain('SETUP_DIRECT')
   expect(correctedFile.sheet).not.toContain('TEST-REF')
   const tx=new PgUnitOfWork(runtime)

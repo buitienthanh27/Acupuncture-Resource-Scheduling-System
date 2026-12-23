@@ -4,7 +4,8 @@ import { access, editEmployee, newEmployee, qualificationHistory, type Duty, typ
 import { catalog, type Revision } from './catalog'
 import { ApiError } from './api'
 import type { Controls } from './useAdministration'
-import { Comparison, Feedback, format, matchText, Panel, Search, Summary } from './Panel'
+import {EmptyState} from '../../shared/ui/Workspace'
+import { DataTable, PageHeader, Comparison, Feedback, format, matchText, Panel, Search, Summary } from './Panel'
 import { Icon } from './Art'
 import s from './Resources.module.css'
 
@@ -175,9 +176,9 @@ export function Staff({data,ui}:Props) {
   const rows=data.employees.filter(e=>matchText(e.code+' '+e.name,query) && (!job||e.jobTitle===job) && (!duty||status(e)===duty))
     .sort((a,b)=>a.code.localeCompare(b.code,'vi',{numeric:true}))
   return <>
-    <main className={s.main}>
-      <div className={s.heading}><h1>Nhân viên</h1>{rights.manage && <button className={s.primary}
-        onClick={()=>pick({mode:'profile'})}><Icon name="plus"/>Thêm nhân viên</button>}</div>
+    <main className={s.main+' '+s.directory}>
+      <PageHeader title="Nhân viên">{rights.manage && <button className={s.primary}
+        onClick={()=>pick({mode:'profile'})}><Icon name="plus"/>Thêm nhân viên</button>}</PageHeader>
       {!selection && <Feedback ui={ui}/>}
       <Search query={query} set={search} label="Tìm theo mã hoặc tên nhân viên">
         <select aria-label="Lọc chức danh" value={job} onChange={e=>filter(e.target.value)}><option value="">Tất cả chức danh</option>
@@ -185,19 +186,22 @@ export function Staff({data,ui}:Props) {
         <select aria-label="Lọc trực" value={duty} onChange={e=>show(e.target.value)}><option value="">Mọi trạng thái trực</option>
           {[...new Set(data.employees.map(status))].map(t=><option key={t}>{t}</option>)}</select>
       </Search>
-      <div className={s.sheet}><table><thead><tr><th>Nhân viên · {rows.length}</th><th>Trạng thái trực</th>
+      <DataTable label="Nhân viên" empty={!rows.length&&(data.employees.length?
+        <EmptyState title="Không tìm thấy nhân viên phù hợp." reset={()=>{search('');filter('');show('')}}/>:
+        <EmptyState title="Chưa có nhân viên."/>)}>
+        <thead><tr><th>Nhân viên · {rows.length}</th><th>Trạng thái trực</th>
         <th>Đang làm / đã xếp</th><th>Giám sát / trần</th></tr></thead>
-        <tbody>{rows.map(e=><tr key={e.id} data-picked={selection?.member?.id===e.id}>
+        <tbody>{rows.map(e=><tr key={e.id} className={s.staffRow} data-picked={selection?.member?.id===e.id}>
           <td><button onClick={()=>pick({member:e,mode:'detail'})}><span><strong>{e.name}</strong><small>{e.code} · {e.jobTitle}</small></span></button></td>
           <td>{rights.operate && !e.pending && e.employment==='ACTIVE' && !selection?
             <div className={s.duty}>{(Object.keys(duties) as Duty[]).map(target=><button key={target}
               aria-label={e.code+' · '+duties[target]} aria-pressed={target===e.duty} disabled={target===e.duty}
               onClick={()=>pick({member:e,mode:'duty',target})}>{duties[target]}</button>)}</div>:
             <span className={e.pending?s.amber:s.badge}><Icon name={e.pending?'swap':'time'}/>{status(e)}</span>}</td>
-          <td>{e.actual} đang làm<small>{e.planned} đã xếp</small></td><td>{capacity(e)}
+          <td>{e.actual} đang làm<small>{e.planned} đã xếp</small></td><td data-caption="Giám sát">{capacity(e)}
             {e.monitorLimit!==null && e.monitors>=e.monitorLimit && <small className={s.amber}>
               {e.monitors>e.monitorLimit?'Vượt giới hạn':!e.monitorLimit?'Không giám sát':'Đã đủ'}</small>}</td>
-        </tr>)}</tbody></table>{!rows.length && <p className={s.empty}>{data.employees.length?'Không tìm thấy nhân viên phù hợp.':'Chưa có nhân viên.'}</p>}</div>
+        </tr>)}</tbody></DataTable>
       <p className={s.footnote}>Đi làm chưa đồng nghĩa với trống lịch. Chọn tên để xem chi tiết.</p>
     </main>
     {selection && <StaffEditor key={selection.member?.id??'new'} selected={selection} data={data} ui={ui} close={()=>pick(undefined)}/>}

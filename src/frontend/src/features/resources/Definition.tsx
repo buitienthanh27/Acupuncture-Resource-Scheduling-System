@@ -13,6 +13,22 @@ const policyLabels={
 }
 type Key=keyof typeof policyLabels
 const keys=Object.keys(policyLabels) as Key[]
+const groups:[string,Key[]][]=[
+  ['Định mức thời gian',['exam','between','cleanup','transition','move']],
+  ['Giới hạn thủ thuật',['uses','returnDays']],
+  ['Rà soát mã bệnh',['reviewAfter']],
+  ['Tính toán nâng cao',['horizon','budgetMs','candidates']]
+]
+export function VersionSummary({kind,entries}:{kind:Kind;entries:Record<string,string>}){
+  const sections:[string,string[]][]=kind==='policies'?
+    [...groups.map(([title,fields]):[string,string[]]=>[title,fields.map(k=>policyLabels[k])]),
+      ['Trình tự thủ thuật',['Thứ tự','Đồng thời']]]:
+    [['Nội dung phiên bản',Object.keys(entries)]]
+  return <div className={s.versionSummary}>{sections.map(([title,fields])=>
+    <section key={title}><h3>{title}</h3><dl>{fields.map(k=>
+      <div key={k}><dt>{k}</dt><dd>{entries[k]}</dd></div>)}</dl>
+    </section>)}</div>
+}
 type Form = { [K in Kind]:Pick<Revision<K>,'kind'|'data'> }[Kind]
 const direct=():Step=>({stepOrder:1,stepKind:'DIRECT',allowCloseoutHandoff:false,durationMinutes:0})
 export function blank(kind:Kind):Form {
@@ -165,8 +181,6 @@ function PackageForm({p,set,data}:{p:Package;set(p:Package):void;data:Catalog}){
   </>
 }
 function PolicyForm({p,set,data}:{p:Policy;set(p:Policy):void;data:Catalog}) {
-  const groups:[string,Key[]][]=[['Định mức thời gian',keys.slice(0,5)],['Giới hạn thủ thuật',['uses','returnDays']],
-    ['Rà soát mã bệnh',['reviewAfter']],['Tính toán nâng cao',['horizon','budgetMs','candidates']]]
   return <>
     {groups.map(([label,list])=><section key={label} className={s.block}><h3>{label}</h3>
       <div className={s.twos}>{list.map(k=><label key={k} className={s.field}>{policyLabels[k]}

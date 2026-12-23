@@ -50,10 +50,12 @@ Mỗi thao tác có phản hồi bằng trạng thái, màu, chữ hoặc chuy�
 
 | Token thời gian | Cách dùng |
 |---|---|
-| `--motion-press` 90ms | Nhấn nút, đổi sắc độ, có thể thu nhẹ tới 0,99. Vùng bấm và bố cục giữ nguyên. |
-| `--motion-fast` 140ms | Hover, đổi icon, dấu chọn, đóng toast hoặc modal. Vòng focus xuất hiện ngay. |
-| `--motion-base` 180ms | Nút gạt, chỉ báo tab, menu, toast, modal. Dịch tối đa 8px hoặc mở từ 0,98 tới 1. |
-| `--motion-panel` 240ms | Mở drawer từ đúng cạnh, đóng trong 180ms. Không đẩy bảng hoặc sidebar. |
+| `--motion-press` 110ms | Nhấn nút, đổi sắc độ, có thể thu nhẹ tới 0,99. Vùng bấm và bố cục giữ nguyên. |
+| `--motion-fast` 140ms | Hover, đổi biểu tượng và dấu chọn. Vòng focus xuất hiện ngay. |
+| `--motion-base` 180ms | Nút gạt, menu và toast. Dịch tối đa 8px. |
+| `--motion-tab` 200ms | Chỉ báo tab và nội dung đang chọn. Giữ cố định tiêu đề và danh sách. |
+| `--motion-dialog` 220ms | Mở hộp thoại xác nhận, phóng từ 0,98 tới 1. |
+| `--motion-panel` 240ms | Mở ngăn chi tiết từ cạnh. Không đẩy bảng hoặc sidebar. |
 
 - Mở dùng `cubic-bezier(.2,0,0,1)`, đóng dùng `cubic-bezier(.4,0,1,1)`. Ưu tiên opacity và transform, chỉ đổi màu trên vùng nhỏ. Không dùng `transition: all`, không chuyển động blur liên tục. Cho phép đảo hướng giữa chừng. Không buộc người dùng đợi hết animation để bấm tiếp.
 - Cập nhật SSE giữ khóa theo ID, không chạy lại hiệu ứng vào trang, không làm nhảy hàng đang chọn hoặc đếm số từ đầu. Không dùng thứ tự dòng làm đích lệnh. Khi dữ liệu cũ, yêu cầu đối chiếu đúng bản ghi và phiên bản.

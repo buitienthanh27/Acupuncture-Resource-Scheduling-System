@@ -1,3 +1,4 @@
+import {Discharges} from '../application/use-cases/reporting/discharges.js'
 import {ConfirmDailySave} from '../application/use-cases/reporting/confirm-save.js'
 import {createHash,createHmac,timingSafeEqual,randomUUID} from 'node:crypto'
 import type {ReportDependencies} from '../application/ports/reporting.js'
@@ -22,6 +23,8 @@ export function composeReports(uow:PgUnitOfWork,resources:ResourcePorts,security
   authenticate:()=>Promise<string|null>,denied:(id:string)=>Promise<void>,limit=50000,launchKey?:string){
   const snapshots=new PgReadSnapshotRunner(uow)
   const log=new PgExportLog(uow.resolve)
+  const clinical=new PgTreatmentExecutionReader(uow.resolve)
+  const writer=new DailyWorkbook()
   const deps:ReportDependencies={
     issued:(tx,id)=>log.issued(tx,id),
     trusted({exportId,sha256,proof}){
@@ -31,14 +34,15 @@ export function composeReports(uow:PgUnitOfWork,resources:ResourcePorts,security
     },
     uow,resources,limit,read:work=>snapshots.run(ctx=>work(snapshots.transaction(ctx))),
     state:(tx,lock)=>resources.current(tx,lock),
-    clinical:new PgTreatmentExecutionReader(uow.resolve),
+    clinical,
     access:security.reportAccess.bind(security),record:security.record.bind(security),
     corrections:(tx,day)=>log.corrections(tx,day),pending:tx=>log.pending(tx),
-    writer:new DailyWorkbook(),sha256:bytes=>createHash('sha256').update(bytes).digest('hex'),id:randomUUID,
+    writer,sha256:bytes=>createHash('sha256').update(bytes).digest('hex'),id:randomUUID,
   }
   const metrics=new GetOperationalKpis({...deps,metrics:new PgClinicalMetrics(uow.resolve),
     capacity:new PgCapacityHistory(uow.resolve),timeline:new PgReportTimeline(uow.resolve)})
   return reportsRouter({metrics,kpiFile:new ExportOperationalKpis(deps,metrics,new KpiWorkbook()),audit:new GetAuditLog(deps,new PgAuditReader(uow.resolve)),
     preview:new PreviewDailyTreatment(deps),daily:new ExportDailyTreatmentExcel(deps),saved:new ConfirmDailySave(deps),overruns:new GetCourseOverruns(deps),
+    discharges:new Discharges(deps,clinical,writer),
     pending:new GetPendingExports(deps)},authenticate,denied)
 }

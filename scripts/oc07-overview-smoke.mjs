@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export async function testOverview({browser,demo,desk,board,write,shot}){
+export async function testOverview({pool,browser,demo,desk,board,write,shot}){
   const context=await browser.newContext({baseURL:demo.origin,viewport:{width:1440,height:900},hasTouch:true})
   const page=await context.newPage()
   const errors=[]
@@ -83,7 +83,79 @@ export async function testOverview({browser,demo,desk,board,write,shot}){
     await page.getByRole('region',{name:'Bảng chỉ số'}).waitFor()
     await page.getByRole('button',{name:'Tổng quan',exact:true}).tap()
     await live.waitFor()
+    await testReports({pool,page,shot,desk,demo})
     assert.deepEqual(errors,[])
     console.info('OK · POS-23 · Hai phiên, 5 khổ màn hình, 10 lượt, giữ thêm 2 giường, kỳ cũ, quyền, cảm ứng và bàn phím')
   }finally{await context.close()}
+}
+
+// A reserved demonstration visit becomes a closed, reconciled case in this isolated schema only.
+async function testReports({pool,page,shot,desk,demo}){
+  const {rows:[{course}]}=await pool.query(`SELECT c.id AS course FROM treatment_courses c JOIN patients p ON c.patient_id=p.id
+    WHERE p.internal_code='CF7-12'`)
+  await pool.query(`UPDATE treatment_session_steps s SET status='COMPLETED',actual_started_at=date_trunc('milliseconds',now())-interval '2 minutes',
+      actual_ended_at=now()-interval '15 seconds',effective_segments=jsonb_build_array(
+        jsonb_build_object('id',uuidv4(),'actorId',(SELECT id FROM users WHERE username='owner'),'source','Web test','kind','DIRECT','employeeId',s.assigned_employee_id,'start',floor(extract(epoch FROM now())*1000)-120000,
+          'end',floor(extract(epoch FROM now())*1000)-71000),
+        jsonb_build_object('id',uuidv4(),'actorId',(SELECT id FROM users WHERE username='owner'),'source','Web test','kind','DIRECT','employeeId',(SELECT id FROM employees WHERE code='CF7-T2'),
+          'start',floor(extract(epoch FROM now())*1000)-65000,'end',floor(extract(epoch FROM now())*1000)-15000))
+      FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id WHERE t.id=s.session_id AND v.course_id=$1`,[course])
+  await pool.query(`UPDATE treatment_sessions t SET status='COMPLETED',actual_started_at=now()-interval '2 minutes',
+      actual_treatment_end_at=now()-interval '15 seconds',treatment_outcome='NORMAL'
+      FROM visits v WHERE t.visit_id=v.id AND v.course_id=$1`,[course])
+  await pool.query("UPDATE visits SET status='COMPLETED',counted_in_course=true,course_counted_at=now() WHERE course_id=$1",[course])
+  await pool.query(`UPDATE treatment_courses SET status='COMPLETED',completed_sessions=1,completed_at=now(),
+    closure_decision='Kết thúc đợt thử',record_completed_at=now(),record_completed_by=(SELECT id FROM users WHERE username='owner')
+    WHERE id=$1`,[course])
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(Date.now())
+  const query='?from='+today+'&to='+today
+  for(const suffix of [query,query+'&courseId='+course,'.xlsx'+query])
+    assert.ok([401,403,404].includes((await desk.request.get(demo.origin+'/api/v1/reports/discharges'+suffix)).status()))
+  for(const [tab,label] of [['daily','Báo cáo ngày'],['discharges','Bệnh nhân ra viện']]){
+    await page.getByRole('link',{name:label,exact:true}).click()
+    const patient=page.getByRole('button',{name:'Người bệnh mẫu 12'})
+    await patient.waitFor()
+    if(tab==='daily'){
+      assert.equal(await page.locator('tbody tr').count(),1)
+      assert.match(await page.locator('tbody').innerText(),/CF7-T3/)
+      assert.match(await page.locator('tbody').innerText(),/CF7-T2/)
+    }else{
+      await page.getByText('Chờ ra viện',{exact:true}).filter({visible:true}).first().waitFor()
+    }
+    for(const [width,height] of [[1440,900],[1024,768],[768,1024],[390,844],[320,680]]){
+      await page.setViewportSize({width,height})
+      await page.emulateMedia({reducedMotion:width<768?'reduce':'no-preference'})
+      await shot({page},tab+width)
+      const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,main form,main nav,main table')]
+        .filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>[e.tagName,e.clientWidth,e.scrollWidth]))
+      assert.deepEqual(overflow,[],JSON.stringify({width,overflow}))
+    }
+    await page.setViewportSize({width:390,height:844})
+    await patient.tap()
+    const dialog=page.getByRole('dialog')
+    await dialog.getByText(/CF7-T2/).first().waitFor()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({state:'hidden'})
+    await page.getByRole('button',{name:'Lưu Excel'}).click()
+    const download=page.waitForEvent('download')
+    await page.getByRole('button',{name:'Tải Excel'}).click()
+    const file=await download
+    assert.equal(await file.failure(),null)
+    assert.match(file.suggestedFilename(),/\.xlsx$/)
+    const {unzipSync,strFromU8}=await import('fflate')
+    const {readFile}=await import('node:fs/promises')
+    const zip=unzipSync(await readFile(await file.path()))
+    if(process.env.CLINICFLOW_SHOTS)await file.saveAs(process.env.CLINICFLOW_SHOTS+'/ClinicFlow-demo-'+tab+'.xlsx')
+    assert.ok(strFromU8(zip['xl/worksheets/sheet1.xml']).includes(course))
+    if(tab==='discharges'){
+      const detail=strFromU8(zip['xl/worksheets/sheet2.xml'])
+      assert.ok(detail.includes(course)&&detail.includes('CF7-T3')&&detail.includes('CF7-T2'))
+      await page.getByRole('button',{name:/Bộ lọc/}).tap()
+      await page.getByRole('combobox',{name:'Trạng thái'}).selectOption('DISCHARGED')
+      await page.getByRole('button',{name:'Áp dụng',exact:true}).click()
+      await page.getByText('Không có hồ sơ trong khoảng ngày đã chọn.').waitFor()
+    }
+    await page.setViewportSize({width:1440,height:900})
+  }
+  console.info('OK · POS-32 · 2 tabs × 5 sizes, handoff, detail, 2 downloads, linked sheets, empty, denied')
 }

@@ -11,9 +11,14 @@ const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:zone})
 const full=new Intl.DateTimeFormat('vi-VN',{timeZone:zone,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
 export const day=(date:string)=>date.split('-').reverse().join('/')
 export const time=(ms:number)=>full.format(ms)
-const clock=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:zone})
+const clock=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:zone})
+export function span(start:number,end:number){
+  return dateFormat.format(start)===dateFormat.format(end)?
+    clock.format(start)+' – '+clock.format(end):time(start)+' – '+time(end)
+}
 export type Filter={date:string;employeeId?:string;procedureId?:string}
-type Row={patientName:string;patientCode:string;employeeName:string;employeeCode:string;methodName:string;methodCode:string;
+export type Row={patientName:string;patientCode:string;employeeName:string;employeeCode:string;methodName:string;methodCode:string;
+  staff:{employeeName:string;employeeCode:string;periods:{start:number;end:number;role:string}[]}[];
   actualStartedAt:number;actualEndedAt:number;rolesPerformed:string;actualDirectMinutes:number|null;executionStatus:string;
   isBackfill:boolean;diagnosisCode:string;diagnosisName:string;sessionId:string;procedureExecutionId:string}
 type Option={label:string;id:string}
@@ -21,12 +26,22 @@ type Preview={employees:Option[];procedures:Option[];generatedAt:number;ongoing:
   {limited:true}|{limited:false;patients:number;rowCount:number;distinctExecutions:number;rows:Row[]})
 const jobs:Record<string,string>={MONITOR:'Giám sát',SETUP_DIRECT:'Chuẩn bị',DIRECT:'Trực tiếp',CLOSEOUT:'Kết thúc'}
 function roles(r:Row){return r.rolesPerformed.split(', ').map(x=>jobs[x]??x).join(', ')}
+export function ReportFilters({label,open,toggle}:{label:string;open:boolean;toggle:()=>void}){
+  return <button className={s.filterToggle} aria-expanded={open} onClick={toggle}><strong>Bộ lọc</strong>{label}</button>
+}
+export function StaffPeriods({row}:{row:Row}){
+  return <>{row.staff.map(person=><div key={person.employeeCode}>
+    <strong>{person.employeeName}</strong> · {person.employeeCode}
+    {row.isBackfill?<small>Chưa có giờ riêng</small>:person.periods.map((p,index)=>
+      <small key={index} style={{display:'block'}}>{span(p.start,p.end)} · {jobs[p.role]??p.role}</small>)}
+  </div>)}</>
+}
 function minutes(r:Row){return r.actualDirectMinutes===null?'—':r.actualDirectMinutes.toLocaleString('vi-VN',{maximumFractionDigits:2})}
 const state=(r:Row)=>r.executionStatus==='COMPLETED'?'Hoàn tất':'Gián đoạn'
 function RowDetail({row:r,at,close}:{row:Row;at:number;close():void}){
   return <Drawer title="Chi tiết dòng báo cáo" sub={r.patientName+' · '+r.patientCode} close={close}>
     <dl className={s.detail}>
-      <dt>Nhân viên</dt><dd>{r.employeeName} · {r.employeeCode}</dd>
+      <dt>Nhân viên</dt><dd><StaffPeriods row={r}/></dd>
       <dt>Thủ thuật</dt><dd>{r.methodName} · {r.methodCode}</dd>
       <dt>Mã bệnh</dt><dd>{r.diagnosisCode} · {r.diagnosisName}</dd>
       <dt>Vai trò</dt><dd>{roles(r)}</dd>
@@ -44,17 +59,19 @@ function filters(date:string,employeeId:string,procedureId:string):Filter{
 }
 export function Daily({revision,initial,save}:{revision:number;initial:string|null;save(f:Filter):void}){
   const [date,change]=useState(()=>initial&&/^\d{4}-\d{2}-\d{2}$/.test(initial)?initial:dateFormat.format(Date.now()))
+  const [expanded,expand]=useState(false)
   const [emp,select]=useState(''),[method,pick]=useState('')
   const [current,apply]=useState({filter:filters(date,emp,method),page:1,version:0})
   const [row,open]=useState<Row>()
   const {filter,page,version}=current
   const {data,feedback}=useReport<Preview>('daily-executions?'+new URLSearchParams({...filter,page:String(page)}),revision+version)
   const dirty=date!==filter.date||emp!==(filter.employeeId??'')||method!==(filter.procedureId??'')
-  function preview(filter:Filter,page=1){open(undefined);apply({filter,page,version:version+1})}
+  function preview(filter:Filter,page=1){expand(false);open(undefined);apply({filter,page,version:version+1})}
   const ready=data&&!dirty&&!data.limited?data:null
   return <>
-    <header><div><h1>Thực hiện trong ngày{ready?' · '+day(filter.date):''}</h1><small>Mỗi dòng ghi một nhân viên tham gia một lần thủ thuật của bệnh nhân.</small></div>
+    <header><div><h1>Báo cáo ngày{ready?' · '+day(filter.date):''}</h1><small>Mỗi dòng là một lần thực hiện thủ thuật.</small></div>
       <button className={base.primary} disabled={!ready} onClick={()=>save(filter)}>Lưu Excel</button></header>
+    <ReportFilters open={expanded} label={dirty?'Chưa áp dụng':emp||method?'Đang lọc':'Cả ngày'} toggle={()=>expand(!expanded)}/>
     <form className={s.filters} onSubmit={e=>{e.preventDefault();preview(filters(date,emp,method))}}>
       <label>Ngày thực hiện<input lang="vi" required type="date" value={date} onChange={e=>change(e.target.value)}/></label>
       <label>Nhân viên<select value={emp} onChange={e=>select(e.target.value)}><option value="">Tất cả nhân viên</option>
@@ -68,15 +85,15 @@ export function Daily({revision,initial,save}:{revision:number;initial:string|nu
     {dirty?<p className={s.note}>Chọn Xem trước để áp dụng bộ lọc mới.</p>:data?.limited&&<p role="alert" className={s.alert}>{'Vượt giới hạn xuất. Lọc theo nhân viên hoặc thủ thuật. Liên hệ quản trị nếu cần xuất đủ ngày.'}</p>}
     {ready&&<>
       <div className={s.summary}><span><b>{ready.patients}</b> bệnh nhân</span><span><b>{ready.distinctExecutions}</b> lần thủ thuật</span>
-        <span><b>{ready.rowCount}</b> dòng nhân viên</span><span><b>{ready.ongoing}</b> đang làm, chưa xuất</span></div>
+        <span><b>{ready.ongoing}</b> đang làm, chưa xuất</span></div>
       <div className={s.table}>{ready.rows.length?<table>
-        <thead><tr><th>Bệnh nhân</th><th>Nhân viên</th><th>Thủ thuật</th><th>Giờ tham gia</th><th className={s.optional}>Vai trò</th><th>Phút trực tiếp</th><th>Trạng thái</th></tr></thead>
-        <tbody>{ready.rows.map(r=><tr key={r.procedureExecutionId+':'+r.employeeCode}>
+        <thead><tr><th>Bệnh nhân</th><th>Thủ thuật</th><th>Thời gian</th><th>Nhân viên và giờ tham gia</th><th>Trạng thái</th></tr></thead>
+        <tbody>{ready.rows.map(r=><tr key={r.sessionId+':'+r.procedureExecutionId}>
           <td><button className={s.link} onClick={()=>open(r)}>{r.patientName}</button><small>{r.patientCode}</small></td>
-          <td>{r.employeeName}<small>{r.employeeCode}</small></td><td>{r.methodName}<small>{r.methodCode}</small></td>
-          <td className={s.number}>{clock.format(r.actualStartedAt)} – {clock.format(r.actualEndedAt)}</td>
-          <td className={s.optional}>{roles(r)}</td><td>{minutes(r)}</td>
-          <td>{state(r)}{r.isBackfill&&<small>Lịch sử nhập</small>}</td>
+          <td data-field="Thủ thuật">{r.methodName}<small>{r.methodCode}</small></td>
+          <td data-field="Thời gian" >{span(r.actualStartedAt,r.actualEndedAt)}</td>
+          <td data-field="Nhân viên"><div><StaffPeriods row={r}/></div></td>
+          <td data-field="Trạng thái">{state(r)}{r.isBackfill&&<small>Lịch sử nhập</small>}</td>
         </tr>)}</tbody></table>:<p>Không có dòng trong phạm vi này. Vẫn có thể lưu tệp chỉ có tiêu đề.</p>}</div>
       <footer><small>Dữ liệu lúc {time(ready.generatedAt)} · {emp||method?'Theo bộ lọc':'Toàn ngày'} · Giờ Việt Nam</small>
         {(page>1||ready.rowCount>ready.pageSize)&&<div className={s.actions}>

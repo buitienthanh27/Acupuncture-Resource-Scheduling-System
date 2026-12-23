@@ -1,7 +1,23 @@
 import {DomainError} from '../../../domain/shared/domain-error.js'
-import {participation,type DailyRow} from '../../../domain/reporting/daily.js'
+import {participation,byExecution} from '../../../domain/reporting/daily.js'
 import type {ReportDependencies} from '../../ports/reporting.js'
-import type {DailyFilter} from '../../contracts/reporting.js'
+import type {DailyFilter,ExecutionParticipant} from '../../contracts/reporting.js'
+
+const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'})
+export async function executionRows(d:ReportDependencies,tx:Parameters<ReportDependencies['access']>[0],
+  people:ExecutionParticipant[]){
+  const methods=new Map((await d.resources.historyOptions(tx)).methods.map(m=>[m.id,m]))
+  const employees=new Map((await d.resources.roster(tx)).employees.map(e=>[e.id,e]))
+  const rows=byExecution(people.map(p=>{
+    const method=methods.get(p.versionId),employee=employees.get(p.employeeId)
+    if(!employee||!method||method.procedureId!==p.procedureId)throw new DomainError('INVALID_REPORT_SOURCE')
+    return {courseId:p.courseId,visitId:p.visitId,reportDate:dateFormat.format(p.finishedAt),patientCode:p.patientCode,patientName:p.patientName,
+      employeeCode:employee.code,employeeName:employee.name,methodCode:method.code,methodName:method.name,
+      diagnosisCode:p.diagnosisCode,diagnosisName:p.diagnosisName,periods:p.parts,...participation(p.parts,p.isBackfill),
+      sessionId:p.sessionId,procedureExecutionId:p.procedureExecutionId,executionStatus:p.executionStatus,isBackfill:p.isBackfill}
+  }))
+  return {rows,employees,methods}
+}
 
 const permission='reports:daily-execution:export'
 async function snapshot(d:ReportDependencies,actor:string,filter:DailyFilter,signal:AbortSignal,preview=false){
@@ -11,20 +27,11 @@ async function snapshot(d:ReportDependencies,actor:string,filter:DailyFilter,sig
       const {revision,epoch,now}=await d.state(tx,false)
       const correctionRevision=await d.corrections(tx,filter.date)
       const people=await d.clinical.participants(tx,filter,d.limit)
-      const limited=people.length>d.limit
+      const limited=new Set(people.map(p=>p.sessionId+"/"+p.procedureExecutionId)).size>d.limit
       if(limited&&!preview)throw new DomainError('EXPORT_LIMIT_EXCEEDED')
       signal.throwIfAborted()
-      const methods=new Map((await d.resources.historyOptions(tx)).methods.map(m=>[m.id,m]))
-      const employees=new Map((await d.resources.roster(tx)).employees.map(e=>[e.id,e]))
-      const rows:DailyRow[]=(limited?[]:people).map(p=>{
-        const method=methods.get(p.versionId),employee=employees.get(p.employeeId)
-        if(!employee||!method||method.procedureId!==p.procedureId)throw new DomainError('INVALID_REPORT_SOURCE')
-        return {reportDate:filter.date,patientCode:p.patientCode,patientName:p.patientName,
-          employeeCode:employee.code,employeeName:employee.name,methodCode:method.code,methodName:method.name,
-          diagnosisCode:p.diagnosisCode,diagnosisName:p.diagnosisName,...participation(p.parts,p.isBackfill),
-          sessionId:p.sessionId,procedureExecutionId:p.procedureExecutionId,executionStatus:p.executionStatus,isBackfill:p.isBackfill}
-      })
-      const distinctExecutions=new Set(rows.map(r=>r.procedureExecutionId)).size
+      const {rows,employees,methods}=await executionRows(d,tx,limited?[]:people)
+      const distinctExecutions=rows.length
       const options=preview?{
         limited,ongoing:await d.clinical.ongoing(tx,filter),
         employees:[...employees.values()].map(e=>({id:e.id,label:e.name+' · '+e.code})),

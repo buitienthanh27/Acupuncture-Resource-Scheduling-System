@@ -1,12 +1,14 @@
-import {useLayoutEffect,useRef,useState} from 'react'
+import {useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {PhaseRules,type PhaseRule} from './PhaseRules'
 import {access} from './administration'
 import {writeIntent,type Version} from './api'
 import type {Revision} from './catalog'
-import {Feedback,format,matchText,Panel} from './Panel'
+import {Feedback,format,matchText,Panel,PageHeader,Search} from './Panel'
 import {sameVersion,type Controls} from './useAdministration'
 import {Icon} from './Art'
-import {Details,DeleteEntry,type Disease,type Room} from './Directory'
+import {ActionMenu,AnimatedTabs,EmptyState} from '../../shared/ui/Workspace'
+import {useConfirmation} from '../Confirmation'
+import {Details,deleteDecision,type Disease,type Room} from './Directory'
 import s from './Resources.module.css'
 import c from './Conditions.module.css'
 
@@ -129,14 +131,27 @@ function Edit({ui,data,selection,close,remember}:Props&{selection:Selection;clos
   </Panel>
 }
 
-export function Conditions({ui,data,lastGroup,remember}:Props&{lastGroup:string}){
-  const [query,search]=useState('')
-  const [selected,select]=useState(()=>data.groups.find(g=>g.code===lastGroup)?.id??'')
+type GroupTab='details'|'templates'|'rules'
+export type GroupView={query:string;status:string;code:string;tab:GroupTab}
+export const initialGroupView:GroupView={query:'',status:'',code:'',tab:'details'}
+
+export function Conditions({ui,data,view,setView}:Omit<Props,'remember'>&{view:GroupView;setView(view:GroupView):void}){
+  const {query,status,code,tab}=view
   const [selection,edit]=useState<Selection>()
   const manage=access(ui.user).manage
-  const rows=data.groups.filter(g=>matchText(g.code+' '+g.name,query)||
-    data.details.some(d=>d.groupId===g.id&&matchText(d.code+' '+d.name,query)))
-  const group=rows.find(g=>g.id===selected)??rows[0]
+  const confirm=useConfirmation(ui.busy)
+  const details=useMemo(()=>{
+    const index=new Map<string,typeof data.details>()
+    for(const row of data.details){
+      const list=index.get(row.groupId)
+      if(list)list.push(row)
+      else index.set(row.groupId,[row])
+    }
+    return index
+  },[data.details])
+  const rows=data.groups.filter(g=>(!status||g.active===(status==='active'))&&
+    (matchText(g.code+' '+g.name,query)||details.get(g.id)?.some(d=>matchText(d.code+' '+d.name,query))))
+  const group=rows.find(g=>g.code===code)??rows[0]
   const selectedRow=useRef<HTMLButtonElement>(null)
   useLayoutEffect(()=>{
     const item=selectedRow.current
@@ -151,44 +166,73 @@ export function Conditions({ui,data,lastGroup,remember}:Props&{lastGroup:string}
     const observer=new ResizeObserver(()=>reveal(item,list))
     observer.observe(list)
     return ()=>observer.disconnect()
-  },[group?.id,query])
+  },[group?.id,query,status])
   const history=data.templates.filter(t=>t.groupId===group?.id)
   const current=history.find(t=>!t.endedAt)
   function open(mode:Mode){edit({mode,source:data,...(group&&mode!=='group'?{group}:{})})}
+  function remember(next:string){
+    const retain=group?.code===next
+    setView({...(retain?view:initialGroupView),code:next})
+  }
+  const blocked=group&&(history.length||data.rules.some(r=>r.groupId===group.id)?
+    'Nhóm đã có lịch sử duyệt. Hãy ngừng dùng để giữ lịch sử.':
+    details.has(group.id)?'Xóa hoặc chuyển các bệnh chi tiết trước khi xóa nhóm.':'')
   return <>
     <main className={s.main+' '+c.page}>
-      <div className={s.heading}><h1>Bệnh và mẫu liệu trình</h1>
-        {manage&&<button className={s.primary} onClick={()=>open('group')}><Icon name="plus"/>Thêm nhóm bệnh</button>}</div>
+      <PageHeader title="Bệnh và mẫu liệu trình">
+        {manage&&<button className={data.groups.length?c.addGroup:s.primary} onClick={()=>open('group')}><Icon name="plus"/>Thêm nhóm bệnh</button>}
+      </PageHeader>
       {!selection&&<Feedback ui={ui}/>}
       <div className={c.panes}>
-        <section aria-label="Nhóm bệnh">
-          <label className={c.search}>Nhóm bệnh · {rows.length}
-            <input type="search" placeholder="Tìm nhóm hoặc bệnh" value={query} onChange={e=>search(e.target.value)}/></label>
+        <section aria-label="Nhóm bệnh" className={c.master}>
+          <div className={c.search}>
+            <div><h2>Nhóm bệnh <span>{rows.length}</span></h2>
+              <select value={status} aria-label="Lọc trạng thái nhóm" onChange={e=>setView({...view,status:e.target.value})}>
+                <option value="">Tất cả</option><option value="active">Đang dùng</option><option value="inactive">Đã ngừng</option>
+              </select>
+            </div>
+            <Search query={query} set={query=>setView({...view,query})} label="Tìm nhóm hoặc bệnh"/>
+          </div>
           <div className={c.list}>{rows.map(g=><button key={g.id} ref={group?.id===g.id?selectedRow:null} aria-pressed={group?.id===g.id}
-            onClick={()=>select(g.id)}><strong>{g.name}</strong><small>{g.code} · {data.details.filter(d=>d.groupId===g.id).length} bệnh{!g.active?' · Đã ngừng':''}</small></button>)}
-            {!rows.length&&<p>{query?'Không có nhóm phù hợp.':'Chưa có nhóm bệnh.'}</p>}</div>
+            onClick={()=>setView({...view,code:g.code})}>
+            <span><strong>{g.name}</strong><small>{g.code}{!g.active?' · Đã ngừng':''}</small></span>
+            <span className={c.count}>{details.get(g.id)?.length??0} bệnh</span>
+          </button>)}
+            {!rows.length&&(query||status?<EmptyState title="Không có nhóm phù hợp." reset={()=>setView({...view,status:'',query:''})}/>:
+              <EmptyState title="Chưa có nhóm bệnh."/>)}</div>
         </section>
-        <section aria-label="Chi tiết nhóm">{group?<><div className={c.header}>
-          <div><small>{group.code}{!group.active?' · Đã ngừng':''}</small><h2>{group.name}</h2></div>
-          {manage&&<div className={c.actions}>
-            <button onClick={()=>open('update')}>Sửa nhóm</button>
-            {data.disposable&&<DeleteEntry entity="group" row={group} ui={ui} data={data}
-              blocked={history.length||data.rules.some(r=>r.groupId===group.id)?'Nhóm đã có lịch sử duyệt. Hãy ngừng dùng để giữ lịch sử.':
-                data.details.some(d=>d.groupId===group.id)?'Xóa hoặc chuyển các bệnh chi tiết trước khi xóa nhóm.':''}/>}
-
-            <button onClick={()=>open('status')}>{group.active?'Ngừng dùng nhóm':'Dùng lại nhóm'}</button>
-          </div>}</div>
+        <section aria-label="Chi tiết nhóm" className={c.detail}>{group?<><div className={c.identity}>
+          <div><h2>{group.name}</h2><small>{group.code}{!group.active?' · Đã ngừng':''}</small></div>
+          {manage&&<ActionMenu key={group.id} label="Thao tác nhóm" disabled={ui.busy} actions={[
+            {label:'Sửa nhóm',run:()=>open('update')},
+            {label:group.active?'Ngừng dùng nhóm':'Dùng lại nhóm',run:()=>open('status')},
+            ...(data.disposable?[{label:'Xóa nhóm',name:'Xóa nhóm '+group.name,danger:true,blocked:blocked||'',
+              run:()=>confirm.ask(deleteDecision(ui,data,'group',group))}]:[])
+          ]}/>}
           {group.notes&&<p>{group.notes}</p>}
-          <Details ui={ui} data={data} key={group.id} group={group} remember={remember}/>
-          <PhaseRules key={'rules-'+group.id} ui={ui} data={data} group={group} remember={remember}/>
-          <div className={c.header}><h3>Mẫu liệu trình</h3>
-            <div className={c.actions}>{history.length>0&&<button onClick={()=>open('history')}>Lịch sử mẫu</button>}
-              {manage&&current&&<button onClick={()=>open('withdraw')}>Ngừng mẫu</button>}
-              {manage&&group.active&&<button onClick={()=>open('publish')}>{current?'Sửa mẫu':'Tạo mẫu'}</button>}</div></div>
-          {current?<TemplateSummary value={current} data={data}/>:<p>Chưa có mẫu đang áp dụng.</p>}
-        </>:<p>{query?'Thử tìm bằng tên hoặc mã khác.':'Thêm nhóm bệnh trước khi tạo mẫu liệu trình.'}</p>}</section>
+          </div>
+          <AnimatedTabs<GroupTab> label="Nội dung nhóm" value={tab} onChange={tab=>setView({...view,tab})}
+            tabs={[
+              {id:'details',label:'Bệnh chi tiết',content:<Details ui={ui} data={data} key={group.id} group={group} remember={remember}/>},
+              {id:'templates',label:'Mẫu liệu trình',content:<>
+                <div className={c.header}>
+                  {history.length>0&&<button onClick={()=>open('history')}><Icon name="history"/>Lịch sử mẫu</button>}
+                  {manage&&current&&<button onClick={()=>open('withdraw')}>Ngừng mẫu</button>}
+                  {manage&&group.active&&<button className={s.primary} onClick={()=>open('publish')}>
+                    {!current&&<Icon name="plus"/>}{current?'Sửa mẫu':'Tạo mẫu'}</button>}
+                </div>
+                {current?<TemplateSummary value={current} data={data}/>:<EmptyState title="Chưa có mẫu đang áp dụng.">
+                  {manage&&group.active?'Tạo mẫu để gợi ý thủ thuật khi bác sĩ lập chỉ định.':null}
+                </EmptyState>}
+              </>},
+              {id:'rules',label:'Quy tắc kết hợp',content:<PhaseRules key={group.id} ui={ui} data={data} group={group} remember={remember}/>}
+            ]}/>
+        </>:<EmptyState title={data.groups.length?'Chưa chọn nhóm bệnh':'Danh mục bệnh đang trống'}>
+          {data.groups.length?'Thử tìm bằng tên hoặc mã khác.':manage?'Thêm nhóm bệnh trước khi tạo mẫu liệu trình.':null}
+        </EmptyState>}</section>
       </div>
     </main>
     {selection&&<Edit remember={remember} selection={selection} data={data} ui={ui} close={()=>edit(undefined)}/>}
+    {confirm.modal}
   </>
 }

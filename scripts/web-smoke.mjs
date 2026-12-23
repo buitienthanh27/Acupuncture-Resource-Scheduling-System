@@ -11,7 +11,7 @@ const executablePath = [
 ].find(file => file && existsSync(file))
 if (!executablePath) throw new Error('Cần Chrome hoặc Edge, có thể đặt CLINICFLOW_BROWSER')
 const pages = [
-  ['/reports/daily','Thực hiện trong ngày'],['/reports/pending','Ngày cần xuất lại'],
+  ['/reports/daily','Báo cáo ngày'],['/reports/pending','Ngày cần xuất lại'],
   ['/reports/overruns','Liệu trình vượt số buổi'],['/reports/kpis','KPI vận hành'],
   ['/simulation','Mô phỏng công suất'],['/catalog','Thủ thuật'],
   ['/catalog?tab=packages','Gói điều trị'],['/catalog?tab=diagnosis-codes','Mã bệnh'],
@@ -135,8 +135,8 @@ try {
       await page.waitForURL('/reports/kpis')
       await heading('KPI vận hành')
       await page.getByRole('region',{name:'Trong kỳ'}).waitFor()
-      await page.getByRole('link',{name:'Thực hiện trong ngày',exact:true}).click()
-      await heading('Thực hiện trong ngày')
+      await page.getByRole('link',{name:'Báo cáo ngày',exact:true}).click()
+      await heading('Báo cáo ngày')
       async function download(action, file) {
         await page.getByRole('button',{name:action,exact:true}).click()
         const [saved] = await Promise.all([

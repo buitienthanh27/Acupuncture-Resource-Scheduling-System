@@ -1,0 +1,78 @@
+import {useState} from 'react'
+import {Drawer} from '../dispatch/Workspace'
+import s from '../account/Desk.module.css'
+import base from '../resources/Resources.module.css'
+import {day,span,ReportFilters,StaffPeriods,type Row} from './Tables'
+import {useReport} from './useReport'
+
+export type DischargeFilter={from:string;to:string;status:'ALL'|'WAITING'|'DISCHARGED'}
+type Course={courseId:string;courseNo:number;patientCode:string;patientName:string;birthYear:number|null
+  admitted:string;checked:string;discharged:string|null;doctor:string|null;recordedBy:string|null
+  completed:number;total:number|null;diagnosis:string|null;secondary:string[]}
+
+function CourseDetail({path,revision,close}:{path:string;revision:number;close():void}){
+  const {data,feedback}=useReport<{course:Course;executions:(Row & {reportDate:string})[]}>(path,revision)
+  const r=data?.course
+  return <Drawer title="Chi tiết đợt điều trị" sub={r?r.patientName+' · '+r.patientCode+' · Đợt '+r.courseNo:'Hồ sơ điều trị'} close={close}>
+    {feedback}
+    {r&&<dl className={s.detail}>
+      <dt>Ngày vào</dt><dd>{day(r.admitted)}</dd><dt>Hoàn thiện</dt><dd>{day(r.checked)}</dd>
+      <dt>Ra viện</dt><dd>{r.discharged?day(r.discharged):'Chờ ra viện'}</dd>
+      <dt>Bệnh chính</dt><dd>{r.diagnosis||'Chưa ghi'}</dd>
+      <dt>Bệnh kèm</dt><dd>{r.secondary.join(', ')||'Chưa ghi'}</dd>
+      <dt>Bác sĩ</dt><dd>{r.doctor??'Chưa ghi'}</dd><dt>Xác nhận ra viện</dt><dd>{r.recordedBy??'—'}</dd>
+      <dt>Buổi đã làm / duyệt</dt><dd>{r.completed} / {r.total??'—'}</dd>
+    </dl>}
+    {data&&<><p>{new Set(data.executions.map(e=>e.reportDate)).size} ngày thực hiện · {data.executions.filter(e=>e.executionStatus==='COMPLETED').length} lần hoàn tất</p><h3>Thủ thuật trong đợt · {data.executions.length}</h3>
+      {data.executions.length?<dl className={s.periods}>{data.executions.map(e=>
+        <div key={e.sessionId+e.procedureExecutionId}>
+          <dt>{day(e.reportDate)} · {e.methodName}{e.executionStatus==='INTERRUPTED'?' · Gián đoạn':''}</dt>
+          <dd>{e.isBackfill&&<small>{span(e.actualStartedAt,e.actualEndedAt)}</small>}<StaffPeriods row={e}/></dd>
+        </div>)}</dl>:<p>Đợt này chưa có thủ thuật đã kết thúc.</p>}</>}
+  </Drawer>
+}
+
+export function Discharges({revision,save}:{revision:number;save:(filter:DischargeFilter)=>void}){
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(Date.now())
+  const [draft,edit]=useState<DischargeFilter>({from:today,to:today,status:'ALL'})
+  const [{filter,page,version},set]=useState({filter:draft,page:1,version:0})
+  const [expanded,expand]=useState(false)
+  const [selected,open]=useState<string>()
+  const path='discharges?'+new URLSearchParams(filter)
+  const {data,feedback}=useReport<{rows:Course[];more:boolean}>(path+'&page='+page,revision+version)
+  const invalid=draft.from>draft.to
+  const ready=data&&draft===filter
+  function show(page:number){open(undefined);expand(false);set({page,filter:draft,version:version+1})}
+  return <>
+    <header><div><h1>Bệnh nhân ra viện</h1><small>Hồ sơ đang chờ được lọc theo ngày hoàn thiện.</small></div>
+      <button className={base.primary} disabled={!ready} onClick={()=>save(filter)}>Lưu Excel</button></header>
+    <ReportFilters open={expanded} toggle={()=>expand(!expanded)}
+      label={draft!==filter?'Chưa áp dụng':filter.from===filter.to?day(filter.from):day(filter.from)+' – '+day(filter.to)}/>
+    <form className={s.filters} onSubmit={e=>{e.preventDefault();if(!invalid)show(1)}}>
+      <label>Từ ngày<input required type="date" value={draft.from} onChange={e=>edit({...draft,from:e.target.value})}/></label>
+      <label>Đến ngày<input required type="date" value={draft.to} aria-invalid={invalid} onChange={e=>edit({...draft,to:e.target.value})}/></label>
+      <label>Trạng thái<select aria-label="Trạng thái" value={draft.status} onChange={e=>edit({...draft,status:e.target.value as DischargeFilter['status']})}>
+        <option value="ALL">Tất cả</option><option value="WAITING">Chờ ra viện</option><option value="DISCHARGED">Đã ra viện</option>
+      </select></label>
+      <button type="submit" disabled={invalid}>Áp dụng</button>
+    </form>
+    {invalid?<p className={s.alert} role="alert">Ngày kết thúc phải từ ngày bắt đầu trở đi.</p>:
+      draft!==filter?<p className={s.note}>Chọn Áp dụng để xem kết quả mới.</p>:feedback}
+    <div className={s.table}>{ready&&data&&(!data.rows.length?<p>Không có hồ sơ trong khoảng ngày đã chọn.</p>:
+      <table><thead><tr><th>Bệnh nhân</th><th>Ngày vào</th><th>Trạng thái và mốc lọc</th><th>Bệnh chính và kèm</th>
+        <th>Buổi đã làm / duyệt</th><th>Bác sĩ</th><th>Xác nhận ra viện</th></tr></thead>
+        <tbody>{data.rows.map(r=><tr key={r.courseId}>
+          <td><button className={s.link} onClick={()=>open(r.courseId)}>{r.patientName}</button>
+            <small>{r.patientCode} · {r.birthYear??'—'} · Đợt {r.courseNo}</small></td>
+          <td data-field="Ngày vào">{day(r.admitted)}</td>
+          <td data-field="Trạng thái"><strong>{r.discharged?'Đã ra viện':'Chờ ra viện'}</strong>
+            <small>{r.discharged?'Ra viện '+day(r.discharged):'Hoàn thiện '+day(r.checked)}</small></td>
+          <td data-field="Bệnh chính">{r.diagnosis??'Chưa ghi'}<small>Kèm · {r.secondary.join(', ')||'Chưa ghi'}</small></td>
+          <td data-field="Buổi / duyệt">{r.completed} / {r.total??'—'}</td>
+          <td data-field="Bác sĩ">{r.doctor??'—'}</td><td data-field="Xác nhận ra viện">{r.recordedBy??'—'}</td>
+        </tr>)}</tbody></table>)}</div>
+    {ready&&data&&(page>1||data.more)&&<footer><button disabled={page===1} onClick={()=>show(page-1)}>Trước</button>
+      <span>Trang {page}</span><button disabled={!data.more} onClick={()=>show(page+1)}>Sau</button></footer>}
+    {selected&&<CourseDetail path={path+'&courseId='+selected} revision={revision} close={()=>open(undefined)}/>}
+  </>
+}

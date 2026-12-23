@@ -9,6 +9,7 @@ import { requireFact as check } from '../../../domain/clinical/intake.js'
 import { lastDirect } from '../../../domain/clinical/execution.js'
 import { assertPhase,covers,assertApprover } from '../../../domain/clinical/web-flow.js'
 import { ExecuteTreatment, type Command } from './execution.js'
+import { PlanRemainder } from './remainder.js'
 
 type Input=Extract<WorkflowChange,{sessionVersion:number}>
 export class PerformWebStep {
@@ -45,6 +46,20 @@ export class PerformWebStep {
       use.execute({...user,key:orders.uid(),reason:'reason' in input?input.reason:input.action==='COMPLETE_STEP'&&input.earlyReason?input.earlyReason:user.reason},{
         ...(proxy?{effectiveAt:proxy.effectiveAt,source:proxy.source}:{}),kind,sessionId:t.id,visitId:v.visitId,bedId:t.bed,
         expectedSessionVersion:version,...(operator?{employeeId:operator}:{}),...options})
+    if(input.action==='SUPPLEMENT'){
+      check(actor.position==='DOCTOR'&&operator&&v.signerId===actor.accountId&&v.state==='IN_TREATMENT','WORK_NOT_FOUND')
+      check(input.orderVersion===t.orderVersion,'STALE_REVISION')
+      return perform('SUPPLEMENT',{orderVersion:input.orderVersion,appendVersionIds:input.appendVersionIds,source:input.source})
+    }
+    if(input.action==='ASSIGN_REMAINDER'){
+      check(actor.position==='DISPATCH','FORBIDDEN')
+      return new PlanRemainder(this.deps,this.web).confirm(tx,v,t,actor.accountId,input,this.store)
+    }
+    if(input.action==='CLEAN_OLD'){
+      check(actor.position==='TECHNICIAN'&&operator&&t.beds.some(b=>b.id===input.reservationId&&b.bed!==t.bed&&
+        b.cleaner===operator&&!b.confirmed),'WORK_NOT_FOUND')
+      return perform('CONFIRM_OLD',{reservationId:input.reservationId})
+    }
     if(input.action==='INTERRUPT'){
       check(actor.position==='DISPATCH' && actor.mayInterrupt && input.reason.trim(),'FORBIDDEN')
       check((t.status==='IN_PROGRESS' && t.start!==null)||(t.status==='RESERVED' && input.decision==='PRESERVE' &&
@@ -107,7 +122,7 @@ export class PerformWebStep {
       const {policy}=await orders.resources.configuration(tx)
       check(policy,'POLICY_UNAVAILABLE')
       const i=t.steps.indexOf(step)
-      const next=t.steps[i+1]
+      const next=t.steps.slice(i+1).find(s=>s.status!=='SKIPPED')
       const run=step.kind==='DIRECT'?t.steps.find(x=>x.kind==='MACHINE_RUN'&&x.status==='IN_PROGRESS'):undefined
       if(run){
         const close=t.steps.find(x=>x.kind==='CLOSEOUT'&&x.execution===run.execution)
@@ -128,7 +143,7 @@ export class PerformWebStep {
     if(early&&!proxy)check(input.action==='COMPLETE_STEP'&&input.earlyReason?.trim(),'EARLY_COMPLETION_REASON')
     let saved=await perform('COMPLETE',{stepId})
     // Only the final step can finish a visit. Contact and cleaning are separate facts.
-    if(!t.steps.some(p=>p.id!==stepId && !['COMPLETED','SKIPPED'].includes(p.status)))
+    if(!t.notes.awaitingPlan&&!t.steps.some(p=>p.id!==stepId && !['COMPLETED','SKIPPED'].includes(p.status)))
       saved=await perform('FINISH',{},t.version+1)
     return {...saved,value:{...saved.value as Record<string,unknown>,early}}
   }

@@ -14,7 +14,7 @@ export interface Command {
 export interface Receipt { value: unknown; revision: string; configVersion: number; pending: boolean }
 export interface Audit {
   actor: string; event: string; reason: string; at: number; before: unknown; after: unknown
-  entity?: string; entityType?: 'KPI_EXPORT' | 'DAILY_EXPORT' | 'session' | 'dispatch' | 'patient' | 'intake' | 'visit' | 'course' | 'shift' | 'position_template'; requestId?: string
+  entity?: string; entityType?: 'DISCHARGE_EXPORT' | 'KPI_EXPORT' | 'DAILY_EXPORT' | 'session' | 'dispatch' | 'patient' | 'intake' | 'visit' | 'course' | 'shift' | 'position_template'; requestId?: string
 }
 export interface PasswordHasher {
   hash(password: string): Promise<string>

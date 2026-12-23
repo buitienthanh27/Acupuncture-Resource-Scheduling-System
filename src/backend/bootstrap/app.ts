@@ -31,7 +31,7 @@ export function createApp(deps: HealthDependencies, options: {
     if(options.webIndex)app.get(['/','/index.html'],index)
     app.use(express.static(assets, { dotfiles: 'deny' }))
     app.get('/worklist', index)
-    app.get(['/login','/setup','/recover','/change-password','/recovery-code','/users','/role-templates','/settings','/sessions','/reports/daily','/reports/pending','/reports/overruns','/reports/kpis','/audit','/ops/status','/ops/backups','/ops/recovery','/intake/print-sheet','/intake/backfill','/board','/simulation','/reports','/resources','/catalog','/intake','/intake/history-import'], index)
+    app.get(['/login','/setup','/recover','/change-password','/recovery-code','/users','/role-templates','/settings','/sessions','/reports/daily','/reports/discharges','/reports/pending','/reports/overruns','/reports/kpis','/audit','/ops/status','/ops/backups','/ops/recovery','/intake/print-sheet','/intake/backfill','/board','/simulation','/reports','/resources','/catalog','/intake','/intake/history-import'], index)
   }
   app.use((_req, res) => { res.status(404).json({ code: 'NOT_FOUND' }) })
   const handleError: ErrorRequestHandler = (_error, _req, res, next) => {

@@ -2,11 +2,18 @@ import type {TransactionContext as Tx} from '../../domain/shared/transaction-con
 import type {UnitOfWork} from '../../domain/shared/unit-of-work.js'
 import type {DailyRow} from '../../domain/reporting/daily.js'
 import type {KpiInput} from '../../domain/reporting/kpis.js'
-import type {DailyFilter,TreatmentExecutionReader,ClinicalMetricsReader,ReportPeriod} from '../contracts/reporting.js'
+import type {DischargeFilter,DischargeRow,ExecutionParticipant,DailyFilter,TreatmentExecutionReader,ClinicalMetricsReader,ReportPeriod} from '../contracts/reporting.js'
 import type {CapacityHistoryReader,ResourceMetricsPort,TreatmentCatalogPort} from '../contracts/resources.js'
 import type {Audit} from './identity.js'
 
 export type ReportPermission='reports:daily-execution:export'|'reports:read'|'audit:read'
+export interface DischargeReader {
+  discharges(tx:Tx,q:DischargeFilter,limit:number,offset:number):Promise<DischargeRow[]>
+  participants(tx:Tx,q:DailyFilter,limit:number,courseIds:string[]):Promise<ExecutionParticipant[]>
+}
+export interface DischargeWriter {
+  discharges(items:DischargeRow[],details:DailyRow[],signal:AbortSignal):Promise<Uint8Array>
+}
 export interface DailySnapshot {
   filter:DailyFilter; revision:string; generatedAt:number; rows:DailyRow[]; distinctExecutions:number
 }

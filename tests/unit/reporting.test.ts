@@ -33,7 +33,7 @@ it('RPT-02 string cells retain special prefixes and versioned names even when th
 it('RPT-02 limit applies after grouping, never silently truncates, and abort prevents issuance',async()=>{
   expect(settings({CLINICFLOW_EXPORT_MAX_ROWS:'3'}).exportMaxRows).toBe(3)
   expect(()=>settings({CLINICFLOW_EXPORT_MAX_ROWS:'0'})).toThrow()
-  const many=prepare([sample,{...sample,employeeId:'b'}])
+  const many=prepare([sample,{...sample,procedureExecutionId:'other'}])
   const write=vi.spyOn(many.d.writer,'write')
   const result=await new PreviewDailyTreatment(many.d).execute('desk',{date},new AbortController().signal,1)
   expect(result).toMatchObject({limited:true,rows:[],employees:[{id:'a'}],procedures:[{id:'p'}]})

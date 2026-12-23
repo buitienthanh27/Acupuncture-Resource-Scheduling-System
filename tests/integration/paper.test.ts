@@ -74,7 +74,9 @@ it('OPS-01 paper uses the selected course, rechecks proof and records participan
   const procedure=(await db.pool.query("SELECT id FROM procedures WHERE code='MASSAGE'")).rows[0].id
   const usage=await desk(api.get('/api/v1/patients/'+patientId+'/method-eligibility').query({procedureId:procedure})).expect(200)
   expect(usage.body.value[0].methodCount).toBe(1)
-  expect((await daily(date)).rows).toHaveLength(2)
+  const exportRows=(await daily(date)).rows
+  expect(exportRows).toHaveLength(1)
+  for(const person of people.slice(0,2))expect(exportRows[0]).toContain(person.code)
   const line=historyLine(opts.code,'COPY-EXCEL',people[0].code)
   line[2]=opts.name
   line[14]=visit.diagnosis

@@ -2,9 +2,16 @@
 export interface DailyFilter { date:string; employeeId?:string|undefined; procedureId?:string|undefined }
 export interface ExecutionParticipant {
   sessionId:string; procedureExecutionId:string; procedureId:string; versionId:string; employeeId:string
+  finishedAt:number;courseId:string;visitId:string
   patientCode:string; patientName:string; diagnosisCode:string; diagnosisName:string
   executionStatus:'INTERRUPTED'|'COMPLETED'; isBackfill:boolean
   parts:{start:number;end:number;role:string;direct:boolean}[]
+}
+export interface DischargeFilter {from:string;to:string;status:'ALL'|'WAITING'|'DISCHARGED';courseId?:string|undefined}
+export interface DischargeRow {
+  courseId:string;courseNo:number;patientCode:string;patientName:string;birthYear:number|null
+  admitted:string;checked:string;discharged:string|null;doctor:string|null;recordedBy:string|null
+  completed:number;total:number|null;diagnosis:string|null;secondary:string[]
 }
 export interface OverrunFilter {
   patient?:string|undefined; courseNo?:number|undefined

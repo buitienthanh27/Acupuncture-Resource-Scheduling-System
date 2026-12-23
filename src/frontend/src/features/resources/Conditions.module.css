@@ -1,42 +1,74 @@
-.page { display:flex; flex-direction:column; gap:18px }
-.page > :first-child { flex:none }
-.page :is(input,select) { max-width:100% }
-.panes { display:grid; grid-template-columns:minmax(234px,29%) minmax(0,1fr); gap:16px; flex:1; min-height:0 }
-.panes section { background:white; border:1px solid var(--line); border-radius:14px; padding:20px; overflow:auto; min-width:0 }
-.panes section:first-child { display:flex; flex-direction:column; padding:0 }
-.search { display:grid; padding:16px; gap:10px; font-weight:600; border-bottom:1px solid var(--line) }
-.search input { font-weight:400; width:100% }
-.list { padding:8px; overflow:auto }
-.panes .list button { display:flex; flex-direction:column; width:100%; align-items:start; text-align:left; gap:3px;
-  border:0; border-radius:8px; padding:10px 12px; transition:background-color var(--motion-fast) var(--ease-open) }
-.panes .list button[aria-pressed=true] { color:var(--teal); background:var(--sage); box-shadow:inset 3px 0 var(--teal) }
-.header,.actions,.choice { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
-.header { justify-content:space-between; padding-bottom:12px }
-.header:not(:first-child) { margin-top:18px; padding-top:18px; border-top:1px solid var(--line) }
-.page :is(.header,.actions,.choice) button { min-height:40px; border-radius:8px; font-size:14px; padding:6px 12px; color:var(--teal) }
-.list p { padding:14px }
-.panes p,.summary p { color:var(--muted); white-space:pre-line }
-.summary { display:grid; gap:10px; padding-block:12px }
-.summary ol { margin:0; padding-inline-start:24px }
-.summary li { padding:4px }
-.choice span { flex:1; min-width:0 }
-.page .actions button.remove { color:var(--red) }
-.rooms { flex:1; min-height:0; overflow:auto; background:white; border:1px solid var(--line); border-radius:14px; padding-inline:16px }
-.entry { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding-block:12px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
-.entry small { display:block; margin-top:4px }
-@media(pointer:coarse),(max-width:920px) {
-  .page :is(.header,.actions,.choice) button { min-width:44px; min-height:44px }
+.page{display:flex;flex-direction:column;gap:var(--cf-space)}
+.page>:first-child{flex:none}
+.page button.addGroup{color:var(--teal);border-color:var(--control);background:var(--cf-surface)}
+.page :is(input,select){max-width:100%}
+.panes{display:grid;grid-template-columns:clamp(260px,22vw,296px) minmax(0,1fr);gap:var(--cf-space);flex:1;min-height:0}
+.panes>section,.rooms{min-width:0;border:1px solid var(--line);border-radius:var(--cf-panel-radius);background:var(--cf-surface);box-shadow:var(--cf-elevation)}
+.master,.detail{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.search{padding:8px 12px 12px;border-bottom:1px solid var(--line)}
+.search>div:first-child,.identity,.header,.actions,.choice,.entry{display:flex;align-items:center;gap:var(--cf-gap);flex-wrap:wrap}
+.search>div:first-child,.identity,.entry{justify-content:space-between}
+.search h2{font-size:15px;letter-spacing:0}
+.search h2 span{font-size:13px;color:var(--muted);font-weight:500;margin-left:3px}
+.page .search select{font-size:13px;color:var(--teal);background-color:transparent;border-color:transparent;font-weight:600;padding-inline:4px;max-width:52%}
+.page .search select:hover{background-color:var(--sage)}
+.page .search>div:last-child,.page.roomsPage>div:nth-child(2){margin:4px 0 0}
+.page .search label input{font-size:14px;padding-right:6px}
+.list{padding:6px;overflow:auto;overscroll-behavior:contain;scroll-padding:6px}
+.panes .list>button{position:relative;justify-content:space-between;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:var(--cf-radius);min-height:64px}
+.list>button+button{margin-top:2px}
+.list>button small,.identity small{font-size:12px;display:block;letter-spacing:.015em;font-weight:400}
+.list>button strong{display:block;font-size:15px;margin-bottom:2px}
+.list .count{white-space:nowrap;font-weight:500;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.panes .list>button[aria-pressed=true]{color:var(--teal);background:var(--sage)}
+.list>button[aria-pressed=true]::before{content:"";position:absolute;inset:12px auto 12px 0;width:3px;border-radius:3px;background:var(--teal)}
+.identity{padding:18px var(--cf-space) 8px}
+.identity>div{min-width:0;flex:1}
+.identity h2{font-size:21px;line-height:1.35;margin-bottom:3px}
+.identity p{flex:1 0 100%;font-size:14px;white-space:pre-line;overflow:auto;max-height:5em;color:var(--muted)}
+.header{justify-content:flex-end;padding-bottom:10px}
+.header:empty{display:none}
+.header h3{font-size:14px;color:var(--muted);margin-right:auto}
+.page :is(.header,.actions) button,.choice button{min-height:40px;border-radius:var(--cf-radius);font-size:14px;padding:6px 12px}
+.page .actions button{color:var(--teal);border-color:transparent;background:transparent}
+.page .actions button.remove{color:var(--red)}
+.page .actions button.remove:enabled:hover{background:#fff0ee;border-color:transparent}
+.entry{padding:12px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.entry>div:first-child{flex:1;min-width:min(100%,150px)}
+.entry small{display:block;margin-top:3px;font-weight:400}
+.entry p,.summary p{color:var(--muted);white-space:pre-line}
+.entry:last-child{border:0}
+.detail summary{margin-block:12px;cursor:pointer;font-weight:600;color:var(--teal)}
+.summary{display:grid;gap:10px;padding-block:12px;overflow-wrap:anywhere}
+.summary+.summary{border-top:1px solid var(--line)}
+.summary ol{margin:0;padding-inline-start:24px}
+.summary li{padding:4px}
+.choice span{flex:1;min-width:0}
+.rooms{flex:1;min-height:150px;overflow:auto;padding-inline:16px}
+.rooms .entry{padding-block:14px}
+@media(prefers-reduced-motion:no-preference){
+  .list>button[aria-pressed=true]::before{animation:selectRow var(--motion-tab) var(--ease-open)}
+  .entry{animation:appear var(--motion-fast) var(--ease-open)}
 }
-@media(max-width:760px) {
-  .page .rooms { flex:auto; min-height:160px }
-  .page .panes { display:flex; flex-direction:column; flex:auto; min-height:auto }
-  .page .panes>section { flex-shrink:0 }
-  .page .panes>section:first-child { max-height:260px }
-  .page .panes .list { min-height:70px }
-  .page .panes>section:last-child { flex:1 0 auto }
-  .panes section { overflow:visible; padding:14px }
-  .panes section:first-child { max-height:260px }
-  .panes section:last-child { flex:1 }
-  .search {padding:10px}
+@keyframes selectRow{from{transform:scaleY(.3);opacity:0}}
+@keyframes appear{from{opacity:.6}}
+@media(pointer:coarse),(max-width:920px){
+  .page :is(.header,.actions) button,.page .search select,.choice button{min-width:44px;min-height:44px}
 }
-@media(prefers-reduced-motion:reduce) { .panes .list button {transition:none} }
+@media(max-width:1040px){
+  .panes{gap:12px;grid-template-columns:248px minmax(0,1fr)}
+}
+@media(max-width:760px){
+  .page{gap:12px}
+  .page .panes{display:flex;flex-direction:column;flex:auto;min-height:auto}
+  .master{max-height:262px;flex:none}
+  .list{min-height:78px}
+  .list>button[aria-pressed]{min-height:56px;padding-block:7px}
+  .detail{flex:1 0 auto;overflow:visible}
+  .identity{padding:12px 12px 4px}
+  .identity h2{font-size:18px}
+  .page .header button{padding-inline:10px}
+  .page .rooms{flex:auto}
+  .entry .actions{margin-left:auto;gap:0}
+  .page .actions button{padding-inline:8px}
+}

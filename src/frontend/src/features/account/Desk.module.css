@@ -100,6 +100,25 @@
 .page[data-system=true]{padding:0 24px 20px;font-size:14px}
 .page[data-system=true]>header h1{font-size:24px}
 .page[data-system=true]>.table{flex:1}
+.page[data-report]>.links{flex-shrink:0}
+.page[data-report] .table td div+div{margin-top:10px}
+.page[data-report] header button{min-height:44px}
+.page[data-report] td[data-field="Ngày vào"]{white-space:nowrap}
+.periods>div{padding:12px 0;border-bottom:1px solid var(--line)}
+.periods dt{font-weight:600}
+.periods dd{margin:6px 0}
+.periods dd>div+div{margin-top:8px}
+@media(max-width:760px){
+  .page[data-report]>.links{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;font-size:13px}
+  .page[data-report]>.links a{min-height:44px;display:flex;align-items:center;padding:4px 0}
+  .page[data-report] .table .number{white-space:normal}
+  .page[data-report=discharges] .filters button{grid-column:span 2}
+  .page[data-report] header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .page[data-report] header button{padding-inline:10px}
+  .page[data-report] header small{font-size:13px}
+  .page[data-report] .filters :is(input,select){width:100%;min-width:0}
+  .page[data-report][data-system=true] .table{flex:none;min-height:260px}
+}
 .page[data-system=true] :is(button,select,input){min-height:40px;border-radius:8px}
 .page[data-system=true] .filters label{min-width:124px}
 @media(max-width:1239px){.page[data-system=true]{padding:0 16px 16px}}

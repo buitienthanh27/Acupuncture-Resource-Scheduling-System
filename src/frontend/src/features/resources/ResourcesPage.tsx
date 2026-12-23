@@ -1,4 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
+import {EmptyState,LoadingSkeleton} from '../../shared/ui/Workspace'
+import {DataTable,PageHeader,Search} from './Panel'
 import {ResourceLinks} from './Navigation'
 import {DeskPage} from './DeskLayout'
 import { canManage, draft, management, mounted, station, machineStatus, usage, type Bed, type Machine, type Snapshot } from './resources'
@@ -19,14 +21,14 @@ function MachineName({ machine }: { machine: Machine | undefined }) {
 
 function Machines({ data, machines, manage, select }: { data: Snapshot; machines: Machine[]; manage:boolean
   select(m: Machine, trigger:HTMLButtonElement, mode:"maintenance"|"editMachine"|"retireMachine"): void }) {
-  return <div className={s.sheet}><table><caption>Danh sách máy</caption>
+  return <DataTable label="Danh sách máy">
     <thead><tr><th>Máy</th><th>Loại thiết bị</th><th>Hình thức</th><th>Vị trí</th><th>Trạng thái</th>{manage && <th>Thiết bị</th>}</tr></thead>
-    <tbody>{machines.map(m => <tr key={m.id}>
+    <tbody>{machines.map(m => <tr key={m.id} className={s.machineRow}>
       <td><span className={s.identifier}><Equipment portable={m.mobility === 'PORTABLE_POOL'} />
         <span><strong>{m.code}</strong><small>{m.name}</small></span></span></td>
-      <td>{m.device}</td><td>{m.mobility === 'PORTABLE_POOL' ? 'Lưu động' : 'Cố định'}</td>
-      <td>{station(data, m)?.code ?? m.storageZone ?? 'Chưa xác định'}</td>
-      <td>{machineStatus(m)}{m.occupied && m.admin !== 'ACTIVE' && <small>Đang bận</small>}</td>
+      <td data-caption="Loại thiết bị">{m.device}</td><td data-caption="Hình thức">{m.mobility === 'PORTABLE_POOL' ? 'Lưu động' : 'Cố định'}</td>
+      <td data-caption="Vị trí">{station(data, m)?.code ?? m.storageZone ?? 'Chưa xác định'}</td>
+      <td data-caption="Trạng thái">{machineStatus(m)}{m.occupied && m.admin !== 'ACTIVE' && <small>Đang bận</small>}</td>
       {manage && <td>{m.admin !== 'RETIRED' && <div className={s.machineActions}>
         <button disabled={m.occupied} aria-label={'Sửa máy '+m.code} onClick={e=>select(m,e.currentTarget,'editMachine')}>Sửa</button>
         <button disabled={m.occupied} onClick={e=>select(m,e.currentTarget,'maintenance')}>
@@ -36,7 +38,7 @@ function Machines({ data, machines, manage, select }: { data: Snapshot; machines
           onClick={e=>select(m,e.currentTarget,'retireMachine')}>Ngừng dùng</button>
       </div>}</td>}
     </tr>)}</tbody>
-  </table></div>
+  </DataTable>
 }
 
 interface BoardProps {
@@ -52,14 +54,14 @@ function Board({ data, beds, selected, table, pick }: BoardProps) {
     aria-pressed={selected === bed.id} onClick={event => pick(bed, event.currentTarget)}>
     {body}{selected === bed.id && <span className={s.tick}><Icon name="check" /></span>}
   </button>
-  if (table) return <div className={s.sheet}><table><caption>Danh sách trạm</caption>
+  if (table) return <DataTable label="Danh sách trạm">
     <thead><tr><th>Trạm</th><th>Khu vực</th><th>Quản lý</th><th>Sử dụng</th><th>Máy gắn</th></tr></thead>
     <tbody>{beds.map(b => <tr key={b.id} data-picked={selected === b.id}>
       <td>{button(b, <span><strong>{b.code}</strong><small>{b.name}</small></span>)}</td>
-      <td>{roomName(b.zone)}</td><td>{management[b.admin]}</td><td><Status bed={b} /></td>
+      <td data-caption="Khu vực">{roomName(b.zone)}</td><td data-caption="Quản lý">{management[b.admin]}</td><td><Status bed={b} /></td>
       <td>{b.kind === 'EXAM_DESK' ? '—' : <MachineName machine={mounted(data, b)} />}</td>
     </tr>)}</tbody>
-  </table></div>
+  </DataTable>
   const groups = Object.groupBy(beds.filter(b => b.kind === 'TREATMENT_BED'), b => b.zone)
   return <>
     {Object.entries(groups).sort(([a],[b]) => compare.compare(a,b)).map(([zone, rows]) => rows && <section key={zone} className={s.room}>
@@ -120,10 +122,10 @@ export function ResourcesPage() {
     <div className={s.office} data-resource-actions="true">
     <nav aria-label="Chức năng" className={s.tabs}><ResourceLinks current="stations" /></nav>
     <div className={s.layout}>
-      <main className={s.main} aria-busy={busy}>
-        <div className={s.heading}><h1>Giường và máy</h1>{!empty && add}</div>
+      <main className={s.main+' '+s.stations} aria-busy={busy}>
+        <PageHeader title="Giường và máy">{!empty && add}</PageHeader>
         {!editor && feedback}
-        {!workspace && busy && <p role="status">Đang tải dữ liệu trạm và máy…</p>}
+        {!workspace && busy && <LoadingSkeleton label="Đang tải dữ liệu trạm và máy…"/>}
         {data && <>
           <div className={s.tabs}>
             {['Giường và bàn khám','Máy'].map((title, i) => <button key={title} aria-pressed={machinesTab === !!i}
@@ -134,9 +136,7 @@ export function ResourcesPage() {
               <button key={name} aria-pressed={table === !!i} onClick={() => toggle(!!i)}>
                 <Icon name={i ? 'list' : 'grid'} />{name}</button>)}</div>}
           </div>
-          {!empty && <div className={s.filters}>
-            <label><Icon name="search" /><input type="search" placeholder={'Tìm theo mã hoặc tên ' + label}
-              aria-label={'Tìm ' + label} value={query} onChange={e => search(e.target.value)} /></label>
+          {!empty && <Search label={'Tìm ' + label} placeholder={'Tìm theo mã hoặc tên ' + label} query={query} set={search}>
             {!machinesTab && <select aria-label="Khu vực" value={zone} onChange={e => area(e.target.value)}>
               <option value="">Tất cả khu vực</option>
               {[...new Set(data.beds.map(b => b.zone))].sort(compare.compare).map(z => <option key={z} value={z}>{data.rooms?.find(r=>r.code===z)?.name??z}</option>)}
@@ -146,10 +146,9 @@ export function ResourcesPage() {
               {machinesTab ? [...new Set(data.machines.map(machineStatus))].map(m => <option key={m}>{m}</option>) :
                 Object.entries({ ...usage, ...management }).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-          </div>}
+          </Search>}
           {empty ? <div className={s.empty}><h2>Chưa có {label} nào</h2>{add}</div> :
-            !(machinesTab ? machines.length : beds.length) ? <div className={s.empty}>
-              <p>Không tìm thấy {label} phù hợp.</p><button onClick={reset}>Xóa bộ lọc</button></div> :
+            !(machinesTab ? machines.length : beds.length) ? <EmptyState title={'Không tìm thấy '+label+' phù hợp.'} reset={reset}/> :
             machinesTab ? <Machines data={data} machines={machines} manage={!!manage} select={(m,el,mode)=>{
               trigger.current=el
               open(draft(mode,undefined,m))

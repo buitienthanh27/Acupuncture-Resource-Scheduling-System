@@ -116,6 +116,9 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
           ...modeData?{mode:modeData.mode,autoPaused:modeData.autoPaused}:
           input.action==='MANUAL'?{assigned:(value as {assigned:unknown}).assigned,source:'MANUAL_OVERRIDE'}:
           input.action==='COMPLETE_STEP'?{employeeId:actor.employeeId,stepId:input.stepId,early:(value as {early:boolean}).early}:
+          input.action==='ASSIGN_REMAINDER'||input.action==='CLEAN_OLD'?{result:value}:
+          input.action==='SUPPLEMENT'?{employeeId:actor.employeeId,previousOrderVersion:input.orderVersion,
+            added:input.appendVersionIds,source:input.source}:
           input.action==='HANDOFF'?{stepId:input.stepId,recipientId:input.recipientId}:
           input.action==='PROXY_COMPLETE'?{employeeId:input.employeeId,stepId:input.stepId,source:input.source,
             effectiveAt:input.effectiveAt,recordedAt:current.now}:{employeeId:actor.employeeId}}},[])

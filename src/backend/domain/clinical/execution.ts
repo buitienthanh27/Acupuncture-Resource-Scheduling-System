@@ -24,6 +24,8 @@ export interface Correction {
 }
 export interface Notices {
   amendment?:{at:number;actor:string;employee:string;source:string;version:number}
+  awaitingPlan?:boolean
+  replans?:{actor:string;at:number;version:number;from:string;to:string;cleaner:string|null;reason:string}[]
   effective?:Record<string,Correction>
   correctedPrimary?:string
   correctedEnd?:number
@@ -143,6 +145,7 @@ export function finish(t:Treatment,c:Tick,interrupted?:'COUNT'|'PRESERVE'){
     (t.status==='IN_PROGRESS'||t.status==='RESERVED')&&t.end===null,'BED_USE_UNVERIFIED')
   check(t.steps.every(s=>s.end===null||s.end<=c.at),'INVALID_ACTUAL_TIME')
   if(interrupted){
+    delete t.notes.awaitingPlan
     check(interrupted==='PRESERVE'||t.start!==null,'NO_TREATMENT')
     for(const s of t.steps){
       if(s.status==='PLANNED')s.status='SKIPPED'
@@ -153,7 +156,7 @@ export function finish(t:Treatment,c:Tick,interrupted?:'COUNT'|'PRESERVE'){
         s.confirmer=c.actor
       }
     }
-  }else check(t.start!==null&&t.steps.length&&t.steps.every(s=>s.status==='COMPLETED'||s.status==='SKIPPED')&&
+  }else check(!t.notes.awaitingPlan&&t.start!==null&&t.steps.length&&t.steps.every(s=>s.status==='COMPLETED'||s.status==='SKIPPED')&&
     t.steps.some(s=>s.status==='COMPLETED'),'INCOMPLETE_ORDER')
   t.outcome=!interrupted?'NORMAL':interrupted==='COUNT'?'INTERRUPTED_COUNTED':'INTERRUPTED_PRESERVED'
   t.status='AWAITING_CLEANUP'

@@ -131,6 +131,7 @@ it('SEC-02 refuses a sole coordinator without querying accounts',async()=>{
 })
 
 const item={patientName:'An Mẫu',patientCode:'BN-014',employeeName:'Mai Mẫu',employeeCode:'NV-01',
+  staff:[{employeeName:'Mai Mẫu',employeeCode:'NV-01',periods:[{start:1000,end:3000,role:'MONITOR'}]}],
   methodName:'Điện châm',methodCode:'DC',actualStartedAt:1000,actualEndedAt:3000,rolesPerformed:'MONITOR',
   actualDirectMinutes:0,executionStatus:'COMPLETED',diagnosisCode:'D-01',diagnosisName:'Mẫu',sessionId:'visit',procedureExecutionId:'step'}
 const preview={limited:false,employees:[{id:'e1',label:'Mai Mẫu · NV-01'}],procedures:[],generatedAt:99999,

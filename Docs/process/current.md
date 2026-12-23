@@ -4,6 +4,8 @@
 
 ## OC07-FRONTEND
 
+**23/12/2026 · Danh mục.** Nhóm bệnh có ba tab riêng. Tác vụ nhóm nằm trong menu, xóa vẫn chỉ dành cho dữ liệu thử đủ điều kiện. Dùng [token chuyển động](../design/frontend.md) và [kiểm thử giao diện Danh mục](evidence/oc07-catalog-workspace.md). Giữ vị trí menu Nguồn lực và phạm vi nghiệp vụ POS-25.
+
 **23/12/2026 · Chủ dự án chốt nguyên tắc web.** Thay điều kiện [chờ Stitch](records.md#ui-stitch-20261216) bằng review UX theo tác vụ trong phạm vi đã giao. Stitch là tham khảo. [Chuẩn frontend](../design/frontend.md) dùng chung component, ưu tiên React Bits phù hợp, quy định màu, Liquid Glass, chuyển động, toast và modal. [ARC-09](../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-09-thiết-kế-và-kiểm-tra-tương-tác-web) và [việc 0.4, nhóm 7](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) kiểm khi triển khai. Phần chờ Stitch trong bằng chứng cũ là trạng thái tại lúc ghi. Đã triển khai và thử quản lý mẫu quyền tại máy. [Đối chiếu Stitch](../design/stitch/oc07-system-review.md).
 
 **23/12/2026 · Chủ dự án yêu cầu áp dụng xuyên module.** Đưa [quy tắc UI/UX](../../AGENTS.md#uiux-web-bắt-buộc-cho-cả-7-module) vào hướng dẫn làm việc. Dùng Hệ thống làm mốc so sánh về nút, phản hồi, chuyển động và Liquid Glass. Ưu tiên tái dùng component chung và rà React Bits khi thiếu. Giữ nguyên nghiệp vụ, quyền và các tham số trong [chuẩn frontend](../design/frontend.md).
@@ -44,6 +46,10 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 **OC-07 · Tổng quan vận hành.** Mở Báo cáo vào KPI vận hành. Đếm theo lượt, người và buổi trong kỳ. Năm nhóm chờ và trạng thái giường lấy theo cùng mốc đọc với Bảng điều phối, tạm vắng tách riêng. Phương án giải thích tiêu chí ưu tiên, nhận trọn lượt và số lần đổi người giữa các thủ thuật. [Cách thử](../../README.md#xem-tổng-quan-vận-hành) · [Kiểm thử](evidence/oc07-operational-overview.md).
 
 **OC-07 · Lịch khám và điều trị.** Từ mốc Dashboard `90dd046`, tách quyền nhận khám, nhận điều trị và năng lực bác sĩ. Giữ đúng mã bàn và nhân viên ngay khi giao khám. Cùng người không vừa khám vừa giám sát máy. Sau bàn giao, tải của người nhận bắt đầu lúc nhận, giờ chạy máy giữ nguyên. [Migration 069 và kiểm hai quầy](evidence/oc07-shared-calendar.md).
+
+**OC-07 · Phần còn lại của lượt.** Sau mốc `f41284a`, bác sĩ đã ký bổ sung chỉ định, Điều phối xác nhận khi đủ nguồn lực, KTV xác nhận vệ sinh giường cũ riêng. [POS-29](evidence/oc07-remaining-treatment.md).
+
+**OC-07 · Hai báo cáo nội bộ.** Giữ Dashboard. Báo cáo ngày gộp theo lần thực hiện kể cả bàn giao. Báo cáo ra viện dùng ngày hoàn thiện khi còn chờ và ngày ra viện khi đã xác nhận. Cả hai dùng quyền báo cáo ngày. [POS-32 và phạm vi đối chiếu](evidence/oc07-internal-reports.md).
 
 ## OC07-PATIENTS
 

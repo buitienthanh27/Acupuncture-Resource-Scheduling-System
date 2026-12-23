@@ -8,6 +8,8 @@ export interface Range {
 }
 export interface RecordOfCare extends Treatment {
   ranges:Range[]
+  plannedEnd?:number
+  plannedRelease?:number
 }
 export type InvalidateDaily=(tx:Tx,actor:string,dates:string[],revision:string,sessionId:string,at:number)=>Promise<void>
 export interface ClosedPart {

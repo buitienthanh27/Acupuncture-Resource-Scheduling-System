@@ -5,6 +5,7 @@ import { PgUnitOfWork } from '../dist/backend/infrastructure/database/pg-unit-of
 import { PgClinicalReader } from '../dist/backend/infrastructure/repositories/clinical/scheduling.js'
 import { sandbox } from './demo/database.mjs'
 import { startLocalWeb } from './web.mjs'
+import { rehearseRemainder } from './demo/remainder.mjs'
 
 // Each rehearsal owns a new synthetic dataset. No reset of a running demonstration.
 async function rehearse(scenario) {
@@ -38,6 +39,7 @@ async function rehearse(scenario) {
     const [a,b]=await Promise.all([station('dispatch','DISPATCH'),station('proxy','DISPATCH')])
     // Load both sessions before collecting a common revision. Startup can flag the overdue demo step.
     await Promise.all([a.read(),b.read()])
+    if(scenario==='remainder')return await rehearseRemainder({station,sql,id,a,b})
     const target=async n=>{
       const {visitVersion,examVersion}=await b.read(id(n))
       return {action:'ASSIGN_EXAM',examinerId:doctor,visitId:id(n),visitVersion,examVersion}
@@ -173,7 +175,7 @@ async function rehearse(scenario) {
   }
 }
 
-for(const scenario of ['stale-group','original-end','two-desks','direct-exam-first','direct-treatment-first','monitor-exam-first','monitor-treatment-first','race']){
+for(const scenario of process.argv.includes('--remainder')?['remainder']:['stale-group','original-end','two-desks','direct-exam-first','direct-treatment-first','monitor-exam-first','monitor-treatment-first','race']){
   await rehearse(scenario)
   console.log('OC-07 · '+scenario+' OK')
 }

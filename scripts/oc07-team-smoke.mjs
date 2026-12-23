@@ -19,7 +19,7 @@ let reminders=0
 const overview=process.argv.includes('--overview')
 const dispatch=overview||background||process.argv.includes('--dispatch')||examining||manual||automatic
 const demo = await startLocalWeb({team:!dispatch,dispatch,
-  ...(background?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
+  ...(background||overview?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
   port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
 let browser
 try {
@@ -86,7 +86,7 @@ try {
   console.info('Đề xuất',plan?.immediate.length,'xếp sau',plan?.future.length,plan?.termination)
   if(overview){
     const {testOverview}=await import('./oc07-overview-smoke.mjs')
-    await testOverview({browser,demo,desk,board,write,shot})
+    await testOverview({pool:fixture.pool,browser,demo,desk,board,write,shot})
   }else if(background){
     const {testBackground}=await import('./oc07-dispatch-actions.mjs')
     await testBackground({pool:fixture.pool,notified:()=>reminders,desk,other,first,second,get,write,button})

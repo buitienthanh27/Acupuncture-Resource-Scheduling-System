@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react'
 import sprite from './equipment.svg'
 import { usage, type Bed } from './resources'
 import s from './Resources.module.css'
@@ -33,8 +34,12 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 }
 
 const symbols = { READY: 'ready', RESERVED: 'time', CLEANING: 'clean', IN_TREATMENT: 'work' } as const
+export function StatusBadge({state,children}:{state:string;children:ReactNode}){
+  return <span className={s.badge} data-state={state}>{children}</span>
+}
+
 export function Status({ bed }: { bed: Pick<Bed,'state'> }) {
-  return <span className={s.badge} data-state={bed.state}><Icon name={symbols[bed.state]} />{usage[bed.state]}</span>
+  return <StatusBadge state={bed.state}><Icon name={symbols[bed.state]} />{usage[bed.state]}</StatusBadge>
 }
 
 export function Equipment({ bed, machine = false, portable = false }: { bed?: Pick<Bed,'kind'|'state'>; machine?: boolean; portable?: boolean }) {

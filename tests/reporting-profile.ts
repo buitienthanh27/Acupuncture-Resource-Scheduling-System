@@ -7,9 +7,9 @@ import {DailyWorkbook} from '../src/backend/infrastructure/excel/daily-workbook.
 const date='2026-12-18'
 const start=Date.parse(date+'T00:00:00+07:00')
 const part={role:'DIRECT',direct:true,start,end:start+120000}
-const sample:ExecutionParticipant={sessionId:'s',procedureExecutionId:'e',procedureId:'p',versionId:'v',employeeId:'a',
+const sample:ExecutionParticipant={courseId:'c',visitId:'v',sessionId:'s',procedureExecutionId:'e',procedureId:'p',versionId:'v',employeeId:'a',
   patientCode:'=1+1',patientName:'+Nguyễn & Đào',diagnosisCode:'-D',diagnosisName:'@x',executionStatus:'COMPLETED',
-  isBackfill:false,parts:[part]}
+  finishedAt:part.end,isBackfill:false,parts:[part]}
 function prepare(rows=[sample]){
   const tx={} as TransactionContext
   const run:ReportDependencies['read']=work=>work(tx)

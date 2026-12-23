@@ -25,9 +25,10 @@ export interface Command {
   incident?:'BED'|'MACHINE'|'MONITOR'|'CLEANER'; incidentId?:string
   kind:'CONTACT'|'VERIFY_UNUSED'|'START'|'COMPLETE'|'FINISH'|'INTERRUPT'|'VACATE'|'START_CLEANUP'|
     'CONFIRM_CLEANUP'|'CONFIRM_OLD'|'REASSIGN_CLEANUP'|'ACK'|'PAUSE'|'APPROVE_RESUME'|'RESUME'|'HANDOFF'|
-    'START_MOVE'|'COMPLETE_MOVE'|'INCIDENT'|'SWAP'|'AMEND'|'CORRECT'|'TRANSFER_APPROVAL'|'TRANSFER'
+    'START_MOVE'|'COMPLETE_MOVE'|'INCIDENT'|'SWAP'|'AMEND'|'SUPPLEMENT'|'CORRECT'|'TRANSFER_APPROVAL'|'TRANSFER'
 }
 const permissions={
+  SUPPLEMENT:'order:verify',
   CORRECT:'execution:correct',TRANSFER:'incident:transfer',TRANSFER_APPROVAL:'incident:approve-transfer',
   CONFIRM_CLEANUP:'cleanup:confirm',CONFIRM_OLD:'cleanup:confirm',START_CLEANUP:'cleanup:confirm',
   REASSIGN_CLEANUP:'cleanup:reassign',ACK:'execution:ack-overdue',APPROVE_RESUME:'execution:approve-resume'
@@ -160,6 +161,7 @@ export class CompleteSessionStep {
     check(hold,'RESOURCE_CONFLICT')
     const next=t.steps.find(p=>p.status==='PLANNED')
     if(next)release(hold,clock,Math.max(policy.transition,next.execution===s.execution?0:policy.between))
+    else if(t.notes.awaitingPlan)release(hold,clock,Math.max(policy.transition,policy.between))
     else hold.workEnd=clock.at // One hold through turnover, no second cleanup buffer.
     if(s.kind==='CLOSEOUT')release(open(t).find(r=>r.kind==='MACHINE'&&r.resource===s.machine),clock)
   }
@@ -205,6 +207,7 @@ export class CleanBed {
     }
     if(i.kind==='CONFIRM_CLEANUP'||i.kind==='CONFIRM_OLD'){
       check(station.state==='CLEANING','INVALID_CLEANUP')
+      if(i.kind==='CONFIRM_CLEANUP')check(t.beds.every(x=>x.id===b.id||x.confirmed!==null),'BED_AWAITING_CLEANUP')
       confirmCleanup(t,b,at,i.kind==='CONFIRM_CLEANUP')
       release(open(t).find(h=>h.id===t.notes.cleanupHolds?.[b.id]&&h.resource===b.cleaner),clock)
       await d.orders.resources.applyBedState(tx,b.bed,station.version,'READY')
@@ -333,7 +336,7 @@ export class MoveMachine {
 
 async function apply(c:Context){
   switch(c.input.kind){
-    case 'AMEND':return new AmendSessionOrder().execute(c)
+    case 'SUPPLEMENT':case 'AMEND':return new AmendSessionOrder().execute(c)
     case 'CORRECT':return new CorrectExecution().execute(c)
     case 'START':return new StartSessionStep().execute(c)
     case 'COMPLETE':return new CompleteSessionStep().execute(c)
@@ -369,7 +372,7 @@ export class ExecuteTreatment {
         const original=await store.load(tx,input.sessionId,true)
         const t=structuredClone(original)
         check(t.version===input.expectedSessionVersion&&input.visitId===t.visit&&t.bed===input.bedId,'STALE_REVISION')
-        const all=input.kind==='AMEND'?await o.resources.roster(tx):null
+        const all=input.kind==='AMEND'||input.kind==='SUPPLEMENT'?await o.resources.roster(tx):null
         const roster=await o.resources.lockAndRead(tx,{
           beds:distinct([...t.beds.map(b=>b.bed),input.targetBedId]),
           employees:distinct([...all?.employees.map(e=>e.id)??[],...t.steps.map(s=>s.employee),...t.beds.map(b=>b.cleaner),

@@ -44,6 +44,7 @@ const router=createBrowserRouter(createRoutesFromElements(<>
         <Route path="/sessions" element={<WebSystem tab="sessions"/>}/>
       </>}
       <Route path="/reports/daily" element={<Reports tab="daily"/>}/>
+      {import.meta.env.MODE==='web'&&<Route path="/reports/discharges" element={<Reports tab="discharges"/>}/>}
       <Route path="/reports/pending" element={<Reports tab="pending"/>}/>
       <Route path="/reports/overruns" element={<Reports tab="overruns"/>}/>
       <Route path="/reports/kpis" element={<Reports tab="kpis"/>}/>

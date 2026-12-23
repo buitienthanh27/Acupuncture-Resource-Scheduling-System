@@ -4,7 +4,7 @@ import {db,id,runtime,sessionFor,operator} from './clinic-api.js'
 import {employee} from './scheduling-fixture.js'
 import {advance,reserve,simulateTime} from './execution-fixture.js'
 
-it('XLSX-D01 one patient, two procedures, two people and three participant rows after effective closeout correction',async()=>{
+it('POS-32-S1 one patient, two procedures, two people and two execution rows after effective closeout correction',async()=>{
   const pkg=(await runtime.query("SELECT id FROM service_packages WHERE code='PKG_EM'")).rows[0].id
   const {steps,command,bed,segment}=await reserve(pkg)
   const desk=await sessionFor('exportdesk','TEAM_LEAD')
@@ -29,12 +29,15 @@ it('XLSX-D01 one patient, two procedures, two people and three participant rows 
   await command('corrections',version,{employeeId:other.id,stepId:step.id,start,end,segmentId,evidence:'Test'},id(),desk).expect(200)
   const date=new Date(end+7*3600000).toISOString().slice(0,10)
   const {rows,meta}=await daily(date,{},desk)
-  expect(rows).toHaveLength(3)
+  expect(rows).toHaveLength(2)
   expect(meta).toMatch(/distinctExecutions.*?<v>2<\/v>/)
   const first=rows.filter(row=>row.includes(step.procedure_execution_id))
-  expect(first).toHaveLength(2)
-  expect(first.find(row=>row.includes(other.code))).toContain('>CLOSEOUT<')
-  expect(first.find(row=>!row.includes(other.code))).toContain('>SETUP_DIRECT, MONITOR<')
+  expect(first).toHaveLength(1)
+  expect(first[0]).toContain(other.code)
+  expect(first[0]).toContain('SETUP_DIRECT, MONITOR, CLOSEOUT')
+  const filtered=await daily(date,{employeeId:other.id},desk)
+  expect(filtered.rows).toHaveLength(1)
+  expect(filtered.rows[0]).toContain('SETUP_DIRECT, MONITOR, CLOSEOUT')
   expect(rows.find(row=>!row.includes(step.procedure_execution_id))).toContain('>DIRECT<')
   expect((await daily(date,{employeeId:employee})).rows).toHaveLength(2)
 },18000)

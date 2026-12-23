@@ -591,7 +591,7 @@ Chỉ OWNER/ADMIN SHALL được xem tiền và xuất báo cáo giá trị theo
 #### Scenario: POS-22-S3 Bảy trang tính
 - **GIVEN** bật cả hai công tắc tiền, X giá 80.000 do hai người làm, Y giá 70.000 do một người làm
 - **WHEN** OWNER xuất cùng kỳ với Dashboard
-- **THEN** Tổng quan, Theo ngày, Theo thủ thuật, Theo nhân viên, Chi tiết thực hiện, Thiếu đơn giá, Lịch sử điều chỉnh khớp nguồn, 2 dòng chi tiết liệt kê người không lặp và tổng 150.000, Excel ngày vẫn 3 dòng
+- **THEN** Tổng quan, Theo ngày, Theo thủ thuật, Theo nhân viên, Chi tiết thực hiện, Thiếu đơn giá, Lịch sử điều chỉnh khớp nguồn, 2 dòng chi tiết liệt kê người không lặp và tổng 150.000, Excel ngày cũng có 2 dòng theo POS-32, giữ đủ 3 lượt tham gia
 
 #### Scenario: POS-22-S4 Kỳ bị ảnh hưởng
 - **GIVEN** đã lưu ngày 19, ngày 20 và cả tháng, sửa hoặc bổ sung giá chỉ đổi số liệu ngày 20
@@ -926,3 +926,21 @@ Báo cáo SHALL tách có mặt, vắng có căn cứ, tải hướng dẫn và 
 - **GIVEN** đơn giá máy riêng có hiệu lực và một lần dùng có chứng cứ
 - **WHEN** tạo lại cùng báo cáo và mở từ tài khoản hướng dẫn
 - **THEN** chỉ cộng một lần cho lần dùng đúng phiên bản, tách dòng giá khỏi số thủ thuật và công khám, chặn xem tiền trái quyền
+
+### Requirement: POS-32 Báo cáo ngày và bệnh nhân ra viện
+Web SHALL giữ Dashboard vận hành, thay Thực hiện trong ngày bằng Báo cáo ngày và thêm tab Bệnh nhân ra viện. Cả hai dùng quyền xem và xuất Excel hiện có của báo cáo ngày. Bộ lọc ngày theo Asia/Ho_Chi_Minh. Không thay tệp đã tải, không tự gỡ nhắc xuất lại.
+
+#### Scenario: POS-32-S1 Một dòng mỗi lần thực hiện
+- **GIVEN** một người thực hiện hai thủ thuật, có bàn giao và tạm dừng
+- **WHEN** xem hoặc xuất ngày thực hiện theo mốc kết thúc thực tế
+- **THEN** có hai dòng gồm ngày, bệnh nhân, thủ thuật, thời gian và từng nhân viên với các đoạn giờ tham gia thực tế. Lọc theo một nhân viên vẫn thấy đủ người cùng làm. Không cộng khoảng tạm dừng hay tách pha thành dòng thủ thuật mới.
+
+#### Scenario: POS-32-S2 Mốc ra viện theo trạng thái
+- **GIVEN** một đợt đã hoàn thiện đang chờ và một đợt đã ghi ra viện
+- **WHEN** người có quyền mở danh sách, chi tiết hoặc xuất theo khoảng ngày
+- **THEN** lọc đợt chờ bằng ngày hoàn thiện, đợt đã ra viện bằng ngày ra viện. Ghi rõ trạng thái và mốc dùng cho từng dòng. Hiển thị mã, họ tên, năm sinh, ngày vào và ra, bệnh chính và kèm có căn cứ, số buổi thực hiện và được duyệt, bác sĩ và người xác nhận ra viện. Chi tiết theo đợt có ngày, thủ thuật, giờ và nhân viên. Excel có hai trang Tổng hợp ra viện và Chi tiết thủ thuật liên kết bằng mã đợt nội bộ. Không suy mã liên kết BHYT hay cấp giấy ra viện.
+
+#### Scenario: POS-32-S3 Quyền báo cáo
+- **GIVEN** một tài khoản thiếu hoặc bị thu hồi quyền báo cáo ngày
+- **WHEN** gọi trực tiếp danh sách, chi tiết hay đường tải Excel
+- **THEN** không trả dữ liệu trái quyền và không ghi nhận đã xuất thành công

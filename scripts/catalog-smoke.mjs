@@ -32,6 +32,11 @@ try {
     await page.setViewportSize({width:1440,height:900})
   }
   const click=(name,within)=>button(name,within).click()
+  const selectTab=name=>page.getByRole('tab',{name,exact:true}).click()
+  const groupMenu=async name=>{
+    await click('Thao tác nhóm')
+    await page.getByRole('menuitem',{name,exact:true}).click()
+  }
   const login=async (name,path)=>{
     await page.goto(path)
     await page.locator('[name=username]').fill(name)
@@ -82,7 +87,7 @@ try {
   const initial=await read()
   const group=initial.groups.find(g=>g.code==='CO')
   const stale={kind:'update',version:group.version,id:group.id,name:'Cổ cũ',active:true,notes:''}
-  await click('Sửa nhóm')
+  await groupMenu('Sửa nhóm')
   await modal.getByLabel('Ghi chú',{exact:true}).fill('Kiểm tra liên kết')
   await click('Lưu thay đổi',modal)
   await page.getByText('Kiểm tra liên kết',{exact:true}).waitFor()
@@ -92,6 +97,10 @@ try {
   const t={kind:'publish',id:group.id,version:latest.groups.find(g=>g.id===group.id).version,
     template:{fields:[],notes:'',sessions:5,procedures:[crypto.randomUUID()],diagnoses:[]}}
   assert.equal((await post(page,t,latest)).status(),422)
+  await page.getByRole('tab',{name:'Bệnh chi tiết'}).focus()
+  await page.keyboard.press('ArrowRight')
+  await page.getByRole('tab',{name:'Mẫu liệu trình',selected:true}).waitFor()
+  assert.equal(await button('Thêm bệnh chi tiết').count(),0)
   await click('Tạo mẫu')
   await modal.getByLabel('Thủ thuật theo thứ tự').selectOption({index:1})
   await modal.getByLabel('Số buổi dự kiến').fill('10')
@@ -147,11 +156,11 @@ try {
   await page.getByText('Chưa có mẫu đang áp dụng.').waitFor()
   await page.emulateMedia({reducedMotion:'reduce'})
   await click('Đóng thông báo')
-  await click('Sửa nhóm')
+  await groupMenu('Sửa nhóm')
   assert.equal(await modal.evaluate(d=>getComputedStyle(d).animationDuration),'0s')
   await page.keyboard.press('Escape')
   await modal.waitFor({state:'hidden'})
-  assert.ok(await button('Sửa nhóm').evaluate(b=>document.activeElement===b),'return focus on Escape')
+  assert.ok(await button('Thao tác nhóm').evaluate(b=>document.activeElement===b),'return focus on Escape')
   await page.emulateMedia({reducedMotion:'no-preference'})
   const baseline=await read()
   const once={kind:'group',code:'VAI',name:'Vai gáy thử',notes:''}
@@ -164,10 +173,17 @@ try {
   await page.setViewportSize({width:1024,height:768})
   await page.goto('/catalog/conditions')
   const find=page.getByPlaceholder('Tìm nhóm hoặc bệnh')
+  await find.fill('nhom-khong-ton-tai')
+  await page.getByText('Không có nhóm phù hợp.').waitFor()
+  await click('Xóa bộ lọc')
   await find.fill('moi co')
   await page.getByRole('heading',{name:'Cổ',exact:true}).waitFor()
   await page.getByText('Đau cổ',{exact:true}).waitFor()
   await page.getByText('Mỏi cổ',{exact:true}).waitFor()
+  await click('Thao tác nhóm')
+  assert.equal(await page.getByRole('menuitem',{name:'Xóa nhóm Cổ'}).getAttribute('aria-disabled'),'true')
+  await page.keyboard.press('Escape')
+  await page.getByRole('menu').waitFor({state:'hidden'})
   await find.clear()
   await page.getByRole('button',{name:/^Vai gáy thử/}).click()
   const current=await read()
@@ -196,14 +212,16 @@ try {
   await action(remove('group',parent),422)
   await action(remove('detail',detail),403,leader)
   const erase=async name=>{
-    await click('Xóa '+name)
+    if(name.startsWith('nhóm '))await groupMenu('Xóa '+name)
+    else await click('Xóa '+name)
     if(name==='bệnh Bệnh thử sửa'){
       await page.keyboard.press('Escape')
       await page.getByRole('alertdialog').waitFor({state:'hidden'})
       await click('Xóa '+name)
     }
     await click('Xóa dữ liệu thử',page.getByRole('alertdialog'))
-    await button('Xóa '+name).waitFor({state:'detached'})
+    if(name.startsWith('nhóm '))await page.getByRole('heading',{name:name.slice(5),exact:true}).waitFor({state:'detached'})
+    else await button('Xóa '+name).waitFor({state:'detached'})
   }
   await erase('bệnh Bệnh thử sửa')
   assert.ok(!(await read()).details.some(d=>d.id===detail.id))
@@ -257,6 +275,7 @@ try {
     allowSameEmployee:true,previousId:null}
   await action(config,403,leader)
   await action({...config,machineVersionId:hands.id,directVersionId:machine.id},422)
+  await selectTab('Quy tắc kết hợp')
   await click('Thêm cặp chồng pha')
   await modal.getByLabel('Thủ thuật chạy máy').selectOption(machine.id)
   await modal.getByRole('combobox',{name:/Thủ thuật chèn/}).selectOption(hands.id)

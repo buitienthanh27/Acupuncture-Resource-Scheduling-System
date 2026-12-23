@@ -1,3 +1,5 @@
+import {EmptyState} from '../../shared/ui/Workspace'
+import {Icon} from './Art'
 import {useState} from 'react'
 import {access} from './administration'
 import {writeIntent} from './api'
@@ -95,9 +97,9 @@ export function PhaseRules(props:Props){
     </div>
   }
   return <>
-    <div className={c.header}><h3>Chồng thủ thuật</h3>
-      {manage&&<button onClick={()=>edit({})}>Thêm cặp chồng pha</button>}</div>
-    {!current.length&&<p>Chưa cho phép chồng pha.</p>}
+    <div className={c.header}><h3>{current.length} cặp chồng pha</h3>
+      {manage&&<button className={s.primary} onClick={()=>edit({})}><Icon name="plus"/>Thêm cặp chồng pha</button>}</div>
+    {!current.length&&<EmptyState title="Chưa cho phép chồng pha.">Các thủ thuật trong nhóm này được xếp tuần tự.</EmptyState>}
     {current.map(render)}
     {!!history.length&&<details><summary>Lịch sử phê duyệt ({history.length})</summary>{history.map(render)}</details>}
     {editing&&<RuleEditor {...props} edit={editing} close={()=>edit(undefined)}/>}

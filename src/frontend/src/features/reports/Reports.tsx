@@ -9,8 +9,9 @@ import s from '../account/Desk.module.css'
 import {Daily,Overruns,type Filter,day,time} from './Tables'
 
 import {Kpis,type KpiFilter} from './Kpis'
+import {Discharges,type DischargeFilter} from './Discharges'
 
-type Tab='daily'|'pending'|'overruns'|'kpis'
+type Tab='daily'|'pending'|'overruns'|'kpis'|'discharges'
 type Pending={items:{date:string;at:number}[]}
 declare global {
   interface Window {clinicReports?:{save(filter:Filter|KpiFilter):Promise<string>;cancel():void}}
@@ -27,7 +28,7 @@ const messages:Record<string,string>={
   limit:'Vượt giới hạn xuất. Mở ngày để lọc dữ liệu hoặc liên hệ quản trị khi cần xuất đủ.',
   failed:'Chưa xác nhận được tệp đã lưu. Kiểm tra dung lượng, thư mục và danh sách nhắc trước khi thử lại.',
 }
-function Save({filter,close,done}:{filter:Filter;close():void;done(result:string):void}){
+function Save({filter,close,done}:{filter:Filter|DischargeFilter;close():void;done(result:string):void}){
   const [busy,set]=useState(false)
   const running=useRef(false)
   const main=useReportWriter()
@@ -43,10 +44,13 @@ function Save({filter,close,done}:{filter:Filter;close():void;done(result:string
   }
   return <DeskModal title="Lưu tệp Excel" {...busy?{}:{dismiss:close}}>
     <div className={s.once}>
+      {'status' in filter?<><p>{day(filter.from)} – {day(filter.to)} · {filter.status==='ALL'?'Tất cả':filter.status==='WAITING'?'Chờ ra viện':'Đã ra viện'}</p>
+        <strong>ClinicFlow-Discharges-{filter.from}-{filter.to}.xlsx</strong></>:<>
       <p>{filter.employeeId||filter.procedureId?'Theo bộ lọc · không gỡ nhắc xuất đủ ngày':'Toàn ngày · gồm cả ngày trống chỉ có tiêu đề'} · {day(filter.date)}</p>
       <strong>ClinicFlow-Daily-{filter.date}.xlsx</strong>
+      </>}
       {!main?<p role="alert">Mở ClinicFlow Desktop để chọn nơi lưu trên máy.</p>:
-        <p role="status">{import.meta.env.MODE==='web'?(busy?'Đang tạo tệp…':'Tệp sẽ tải qua trình duyệt. Nhắc xuất đủ ngày vẫn được giữ.'):busy?'Đang chờ chọn vị trí hoặc ghi tệp…':'Dữ liệu được đọc lại khi tạo tệp. Chọn tên mới nếu đã có tệp cũ.'}</p>}
+        <p role="status">{import.meta.env.MODE==='web'?(busy?'Đang tạo tệp…':'Tệp sẽ tải qua trình duyệt.'):busy?'Đang chờ chọn vị trí hoặc ghi tệp…':'Dữ liệu được đọc lại khi tạo tệp. Chọn tên mới nếu đã có tệp cũ.'}</p>}
       <div className={s.actions}>
         <button onClick={()=>busy?main?.cancel():close()}>{busy?'Hủy yêu cầu':'Đóng'}</button>
         {main&&<button disabled={busy} onClick={()=>void save()}>{import.meta.env.MODE==='web'?'Tải Excel':'Chọn nơi lưu'}</button>}
@@ -61,7 +65,7 @@ export function Reports({tab}:{tab:Tab}){
   const [revision,reload]=useState(0)
   const [pending,set]=useState<Pending>()
   const [failed,fail]=useState(false)
-  const [filter,choose]=useState<Filter>()
+  const [filter,choose]=useState<Filter|DischargeFilter>()
   const [result,show]=useState('')
   const [previousTab,setTab]=useState(tab)
   if(previousTab!==tab){
@@ -79,16 +83,18 @@ export function Reports({tab}:{tab:Tab}){
   },[revision])
   const ok=['download','saved','filtered','cancelled'].includes(result)
   return <DeskPage section="daily" user={user} readOnly={false} busy={!!filter} refresh={()=>{show('');refresh()}}>
-    <main className={s.page} data-report={tab}>
+    <main className={s.page} data-system={tab==='daily'||tab==='discharges'} data-report={tab}>
       <nav className={s.links} aria-label="Báo cáo tại quầy">
         <NavLink to="/reports/kpis">KPI vận hành</NavLink>
-        <NavLink to="/reports/daily">Thực hiện trong ngày</NavLink>
+        <NavLink to="/reports/daily">Báo cáo ngày</NavLink>
+        {import.meta.env.MODE==='web'&&<NavLink to="/reports/discharges">Bệnh nhân ra viện</NavLink>}
         <NavLink to="/reports/pending">Ngày cần xuất lại{pending?.items.length?' · '+pending.items.length:''}</NavLink>
         <NavLink to="/reports/overruns">Liệu trình vượt số buổi</NavLink>
       </nav>
-      {result&&<div className={ok?s.summary:s.alert} role={ok?'status':'alert'}>{result==='saved'&&pending?'Đã lưu đủ ngày. Danh sách nhắc đã cập nhật.':messages[result]??messages.failed}</div>}
+      {result&&<div className={ok?s.summary:s.alert} role={ok?'status':'alert'}>{result==='download'&&tab==='discharges'?'Đã gửi tệp ra viện tới trình duyệt. Kiểm tra mục Tải xuống.':result==='saved'&&pending?'Đã lưu đủ ngày. Danh sách nhắc đã cập nhật.':messages[result]??messages.failed}</div>}
       {failed&&<p role="alert" className={s.alert}>Chưa tải được danh sách ngày cần xuất lại. Hãy tải lại để kiểm tra.</p>}
       {tab==='kpis'?<Kpis revision={revision} reload={refresh}/>:tab==='daily'?<Daily revision={revision} initial={params.get('date')} save={choose}/>:
+        tab==='discharges'?<Discharges revision={revision} save={choose}/>:
         tab==='overruns'?<Overruns revision={revision}/>:<>
           <header><div><h1>Ngày cần xuất lại</h1><small>Đính chính có thể thay đổi cả ngày cũ và ngày mới. Lưu đủ từng ngày để cập nhật danh sách.</small></div></header>
           <p className={s.note}>Nếu đã chuyển hết các lượt sang ngày khác, vẫn lưu tệp đủ ngày cũ chỉ có tiêu đề.</p>

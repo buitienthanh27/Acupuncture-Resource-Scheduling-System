@@ -19,12 +19,13 @@ import { CheckInPatientVisit, CancelWaitingVisit } from './visits.js'
 import { ToggleIntakeGate } from './windows.js'
 import { WebPlan } from '../scheduling/web-plan.js'
 import { PerformWebStep } from '../treatments/web-steps.js'
+import { PlanRemainder } from '../treatments/remainder.js'
 
 const roleFor={
   RECEPTION:['CREATE_PATIENT','CHECK_IN','REUSE_ORDER','DEFER'],
-  DISPATCH:['ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','MANUAL','DISPATCH_MODE','RESUME_AUTO','INTAKE_GATE','DEFER'],
-  DOCTOR:['APPROVE_DAY','START_EXAM','SIGN_ORDER','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','APPROVE_RESUME'],
-  TECHNICIAN:['REPORT_ISSUE','BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN'],
+  DISPATCH:['ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','MANUAL','ASSIGN_REMAINDER','DISPATCH_MODE','RESUME_AUTO','INTAKE_GATE','DEFER'],
+  DOCTOR:['APPROVE_DAY','START_EXAM','SIGN_ORDER','SUPPLEMENT','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','APPROVE_RESUME'],
+  TECHNICIAN:['REPORT_ISSUE','BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN','CLEAN_OLD'],
   RECORDS:['REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE'],
   GUIDE:['PROXY_COMPLETE'],
 } satisfies Record<FlowActor['position'],WorkflowChange['action'][]>
@@ -34,7 +35,9 @@ export function requireFlowAction(actor:FlowActor,input:WorkflowChange) {
   check(actions.includes(input.action),'FORBIDDEN')
   if(input.action==='DISPATCH_MODE')check(actor.mayChangeMode,'FORBIDDEN')
   if(input.action==='RESUME_AUTO')check(actor.mayResumeAuto,'FORBIDDEN')
-  if(input.action==='MANUAL')check(!actor.actions||(actor.actions.includes('ALLOCATE')&&actor.actions.includes('READ_DETAIL')),'FORBIDDEN')
+  if(input.action==='MANUAL'||input.action==='ASSIGN_REMAINDER')check(!actor.actions||(actor.actions.includes('ALLOCATE')&&actor.actions.includes('READ_DETAIL')),'FORBIDDEN')
+  if(input.action==='SUPPLEMENT')check(!actor.actions||actor.actions.includes('SIGN_ORDER'),'FORBIDDEN')
+  if(input.action==='CLEAN_OLD')check(!actor.actions||actor.actions.includes('CLEAN'),'FORBIDDEN')
   if(input.action==='INTERRUPT')check(actor.mayInterrupt,'FORBIDDEN')
   if(input.action==='ACK_OVERRUN')check(actor.mayAckOverrun,'FORBIDDEN')
   if('reason' in input)check(input.reason.trim(),'INVALID_DATA')
@@ -144,7 +147,9 @@ export class VisitWorkflow {
         const technicians=recipients.length?(await o.resources.roster(tx)).employees
           .filter(e=>recipients.includes(e.id)&&e.canTreat&&e.employment==='ACTIVE'&&e.duty==='ON_DUTY'&&!e.pending)
           .map(e=>({id:e.id,name:e.name})):[]
-        return {...info,technicians,sessionVersion:t.version,steps:t.steps.filter(step=>step.status==='IN_PROGRESS'||(actor.position==='DISPATCH'&&step.status==='PAUSED'))
+        const remainder=actor.position==='DISPATCH'&&t.notes.awaitingPlan?
+          await new PlanRemainder(this.d,this.web).preview(tx,v,t):undefined
+        return {...info,remainder,technicians,sessionVersion:t.version,steps:t.steps.filter(step=>step.status==='IN_PROGRESS'||(actor.position==='DISPATCH'&&step.status==='PAUSED'))
           .map(step=>({id:step.id,status:step.status,kind:step.kind,method:step.name,employeeId:step.employee,started:step.start}))}
       }
       check(actor.position==='DISPATCH','WORK_NOT_FOUND')
@@ -167,6 +172,17 @@ export class VisitWorkflow {
       const desk=(await o.resources.roster(tx)).beds.find(b=>b.id===v.deskId)
       return {...info,examVersion:v.examVersion,deskId:v.deskId,deskCode:desk?.code,options,
         pressure:{systolic:v.systolic,diastolic:v.diastolic,at:v.measuredAt},returning:v.returning}
+    }
+    if(actor.position==='DOCTOR'&&v.signerId===actor.accountId&&v.sessionStatus==='IN_PROGRESS'&&v.sessionId&&
+      (!actor.actions||actor.actions.includes('SIGN_ORDER'))){
+      const t=await this.execution.load(tx,v.sessionId,false)
+      if(!actor.mayApproveResume||!t.steps.some(s=>s.status==='PAUSED')){
+        const {methods}=await o.resources.treatmentOptions(tx)
+        return {...info,sessionVersion:t.version,orderVersion:t.orderVersion,bedId:t.bed,
+          awaitingPlan:!!t.notes.awaitingPlan,steps:t.steps.filter(s=>s.status!=='SKIPPED').map(s=>({
+            id:s.id,status:s.status,kind:s.kind,method:s.name,employeeId:s.employee})),
+          methods:methods.map(m=>({id:m.id,name:m.name}))}
+      }
     }
     check(v.sessionId && (actor.position==='TECHNICIAN' ||
       actor.position==='DOCTOR'&&actor.mayApproveResume&&v.signerId===actor.accountId),'WORK_NOT_FOUND')
@@ -192,7 +208,7 @@ export class VisitWorkflow {
       const at=Math.max(state.now,buffer)
       const pause=s.segments.find(e=>e.kind==='PAUSE'&&e.end===null)
       let canStart=false
-      if(policy && s.status==='PLANNED' && v.measured && !guiding && !t.review){
+      if(policy && s.status==='PLANNED' && v.measured && !guiding && !t.review&&!t.beds.some(b=>b.bed!==t.bed&&!b.confirmed&&b.cleaner===s.employee)){
         try{
           checkStepSequence(t,s,{at,now:at},policy.between,approval,policy.transition)
           canStart=true
@@ -208,6 +224,9 @@ export class VisitWorkflow {
     const bed=t.beds.find(b=>b.bed===t.bed && !b.confirmed)
     const bedCode=(await o.resources.roster(tx)).beds.find(b=>b.id===t.bed)?.code
     return {...info,sessionVersion:t.version,sessionStatus:t.status,guiding,bedId:t.bed,bedCode,steps,
+      awaitingPlan:!!t.notes.awaitingPlan,
+      priorCleanups:t.beds.filter(b=>b.bed!==t.bed&&!b.confirmed&&b.cleaner===actor.employeeId)
+        .map(b=>({reservationId:b.id,bedId:b.bed,cleanAfter:b.cleaning!+b.minimum!*60000+b.pausedMs})),
       issues:actor.position==='TECHNICIAN'?(await this.web.store.issues(tx,t.id)).filter(i=>i.employee===actor.employeeId):[],
       bedContact:bed?.contact??null,
       cleanAfter:bed?.cleaning && bed.minimum?bed.cleaning+bed.minimum*60000+bed.pausedMs:null}

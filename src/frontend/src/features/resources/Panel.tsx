@@ -9,8 +9,16 @@ export const matchText=(value:string,query:string)=>{
   const norm=(t:string)=>t.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
   return norm(value).includes(norm(query))
 }
-export function Search({query,set,label,children}:{query:string;set(v:string):void;label:string;children:ReactNode}) {
-  return <div className={s.filters}><label><Icon name="search"/><input type="search" placeholder={label}
+export function PageHeader({title,children}:{title:string;children?:ReactNode}){
+  return <div className={s.heading}><h1>{title}</h1>{children}</div>
+}
+export function DataTable({label,children,empty}:{label:string;children:ReactNode;empty?:ReactNode}){
+  return <div className={s.sheet} role="region" aria-label={label} tabIndex={0}>
+    <table aria-label={label}>{children}</table>{empty}
+  </div>
+}
+export function Search({query,set,label,children,placeholder}:{query:string;set(v:string):void;label:string;children?:ReactNode;placeholder?:string}) {
+  return <div className={s.filters}><label><Icon name="search"/><input type="search" placeholder={placeholder??label}
     aria-label={label} value={query} onChange={e=>set(e.target.value)}/></label>{children}</div>
 }
 export function Summary({rows}:{rows:[string,ReactNode][]}) {
@@ -20,8 +28,8 @@ export function Feedback({ui}:{ui:Controls}) {
   return ui.issue ? <div role="alert" className={s.warning}><Icon name="alert"/><span>{ui.issue.text}</span>
     {ui.issue.reload && <button type="button" disabled={ui.busy} onClick={ui.reload}>Tải lại để đối chiếu</button>}</div> : null
 }
-export function Comparison({rows}:{rows:[string,ReactNode,ReactNode][]}) {
-  return <div className={s.compare}><table><thead><tr><th>Nội dung</th><th>Hiện tại</th><th>Đề xuất</th></tr></thead>
+export function Comparison({rows,current="Hiện tại",proposed="Đề xuất"}:{rows:[string,ReactNode,ReactNode][];current?:string;proposed?:string}) {
+  return <div className={s.compare}><table><thead><tr><th>Nội dung</th><th>{current}</th><th>{proposed}</th></tr></thead>
     <tbody>{rows.map(([k,a,b])=><tr key={k} data-change={a!==b}><th>{k}</th><td>{a}</td><td>{b}</td></tr>)}</tbody></table></div>
 }
 interface PanelProps {
