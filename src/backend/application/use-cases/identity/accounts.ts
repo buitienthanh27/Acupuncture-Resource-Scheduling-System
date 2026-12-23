@@ -47,7 +47,7 @@ export class Login {
       if(state.recovery&&(user.limited||!user.roles.includes('OWNER')&&!await store.approvedReviewer(state.epoch,user.id)))return null
       const authorized = matches && (!user.limited || (user.until !== null && user.now < user.until))
       await store.loginAttempt(user.id, authorized, d.failureLimit, d.cooldownMs)
-      if (!authorized) return null
+      if (!authorized || (!user.limited && !user.roles.length)) return null
       const token = d.secrets.random()
       const expires = Math.min(user.now + absoluteMs, user.limited ? user.until! : Infinity)
       await store.issue(user.id,d.secrets.digest(token),expires,state.epoch)
@@ -132,6 +132,7 @@ export class ResetTemporaryPassword {
       const actor = await authenticated(this.d,store,digest,{ permission: 'users:manage' })
       const user = await store.account('id',id)
       ensure(user,'NOT_FOUND')
+      ensure(actor.id!==id&&user.active,'FORBIDDEN')
       protectOwner(user.roles,[])
       ensure(user.version === version,'STALE_REVISION')
       const temporaryPassword = this.d.secrets.random()

@@ -1,0 +1,69 @@
+import type { PoolClient } from 'pg'
+import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
+import type { WorkFilter, WorkViewer } from '../../../application/contracts/worklist.js'
+import type { Candidate, WorklistReader } from '../../../application/ports/clinical/worklist.js'
+
+// All branches produce the same narrow projection. Scope in SQL, including detail reads.
+// No raw snapshots, phone, diagnosis, price, internal notes or other participants.
+const patient = `v.id AS "visitId",p.internal_code AS "patientCode",p.display_name AS "patientName",
+  v.version AS "visitVersion",v.bp_measured_at IS NOT NULL AS measured,v.arrived_at AS arrival`
+const fromVisits = `FROM visits v JOIN patients p ON p.id=v.patient_id`
+const visit = `SELECT v.id,'VISIT' AS kind,${patient},v.status,v.version,NULL::uuid AS assignee,
+  NULL::text AS phase,'{}'::text[] AS services,false AS reminder
+  ${fromVisits} WHERE NOT v.is_retroactive_backfill AND v.status NOT IN ('LEFT_WAITING','COMPLETED','INTERRUPTED')`
+
+const exam = `SELECT e.id,'EXAM' AS kind,${patient},e.status,e.version,e.examiner_employee_id AS assignee,
+  NULL::text AS phase,'{}'::text[] AS services,false AS reminder
+  ${fromVisits} JOIN initial_examinations e ON e.visit_id=v.id
+  WHERE e.examiner_employee_id=$3 AND NOT v.is_retroactive_backfill AND
+  ((e.status='WAITING' AND v.status='WAITING_INITIAL_EXAM') OR
+   (e.status='IN_PROGRESS' AND v.status='IN_INITIAL_EXAM') OR
+   (e.status='COMPLETED' AND v.status='PENDING_ORDER_DETAILS'))`
+
+const referral = `SELECT a.id,CASE WHEN a.position='GUIDE' THEN 'GUIDANCE' ELSE 'RECORD' END AS kind,
+  ${patient},a.status,a.version,a.recipient_id AS assignee,NULL::text AS phase,
+  CASE WHEN a.position='GUIDE' THEN ARRAY(
+    SELECT pv.display_name FROM treatment_orders o
+    CROSS JOIN LATERAL jsonb_array_elements(o.ordered_items) WITH ORDINALITY item(data,n)
+    JOIN procedure_versions pv ON pv.id::text=item.data->>'procedureVersionId'
+      AND pv.procedure_id::text=item.data->>'procedureId'
+    WHERE o.visit_id=v.id ORDER BY item.n
+  ) ELSE '{}'::text[] END AS services,false AS reminder
+  ${fromVisits} JOIN visit_work_assignments a ON a.visit_id=v.id
+  WHERE a.recipient_id=$3 AND a.position=$4 AND a.ended_at IS NULL AND NOT v.is_retroactive_backfill
+    AND (a.position='RECORDS' OR v.status IN ('QUEUED_FOR_BED','ALLOCATED','IN_TREATMENT'))`
+
+const performer = "CASE WHEN st.step_kind='MACHINE_RUN' THEN st.monitor_employee_id ELSE st.assigned_employee_id END"
+const phase = `SELECT st.id,'PHASE' AS kind,${patient},st.status,t.version,${performer} AS assignee,
+  st.step_kind AS phase,ARRAY[pv.display_name] AS services,
+  (t.status='IN_PROGRESS' AND st.status IN ('IN_PROGRESS','PAUSED')
+    AND due.at IS NOT NULL AND due.at<=statement_timestamp()
+    AND NOT (coalesce(t.dispatch_explanation->'execution'->'acknowledged','[]'::jsonb)
+      ? (st.id::text||'/'||floor(extract(epoch FROM due.at)*1000)::bigint::text))) AS reminder
+  ${fromVisits} JOIN treatment_sessions t ON t.visit_id=v.id JOIN treatment_session_steps st ON st.session_id=t.id
+  JOIN procedure_versions pv ON pv.id=st.procedure_version_id AND pv.procedure_id=st.procedure_id
+  CROSS JOIN LATERAL (SELECT st.actual_started_at+(upper(st.planned_range)-lower(st.planned_range)) AS at) due
+  WHERE NOT v.is_retroactive_backfill AND t.dispatch_source<>'RETROACTIVE'
+    AND v.status IN ('ALLOCATED','IN_TREATMENT') AND t.status IN ('RESERVED','IN_PROGRESS')
+    AND st.status IN ('PLANNED','IN_PROGRESS','PAUSED') AND st.step_kind<>'HISTORICAL'`
+
+export class PgWorklist implements WorklistReader {
+  constructor(private readonly resolve: (tx: Tx) => PoolClient) {}
+  async read(tx: Tx, viewer: WorkViewer, filter: WorkFilter) {
+    const args: (string | boolean | null)[] = [filter.id ?? null, !!filter.reminders]
+    if (viewer.position === 'DOCTOR' || viewer.position === 'TECHNICIAN') args.push(viewer.employeeId)
+    if (viewer.position === 'GUIDE' || viewer.position === 'RECORDS') args.push(viewer.accountId,viewer.position)
+    const scope = {
+      RECEPTION: visit,
+      DISPATCH: visit + ' UNION ALL SELECT * FROM ('+phase+') pending WHERE reminder',
+      DOCTOR: exam,
+      TECHNICIAN: phase + ' AND ('+performer+')=$3',
+      GUIDE: referral,
+      RECORDS: referral,
+    }[viewer.position]
+    const sql = `SELECT * FROM (${scope}) work
+      WHERE ($1::uuid IS NULL OR id=$1) AND (NOT $2::boolean OR reminder)
+      ORDER BY arrival,"visitId",id`
+    return (await this.resolve(tx).query<Candidate>(sql,args)).rows
+  }
+}

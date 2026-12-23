@@ -4,6 +4,7 @@ import { healthRouter, type HealthDependencies } from '../presentation/routers/h
 export function createApp(deps: HealthDependencies, options: {
   spaOrigin: string
   assets?: string
+  webIndex?: string
   catalog?: express.Router | undefined
   onError(): void
 }) {
@@ -23,8 +24,14 @@ export function createApp(deps: HealthDependencies, options: {
   if (options.catalog) app.use('/api/v1', options.catalog)
   const assets = options.assets
   if (assets) {
+    const index:express.RequestHandler=(_req,res)=>{
+      if(options.webIndex)res.type('html').send(options.webIndex)
+      else res.sendFile('index.html',{root:assets})
+    }
+    if(options.webIndex)app.get(['/','/index.html'],index)
     app.use(express.static(assets, { dotfiles: 'deny' }))
-    app.get(['/login','/setup','/recover','/change-password','/recovery-code','/users','/reports/daily','/reports/pending','/reports/overruns','/reports/kpis','/audit','/ops/status','/ops/backups','/ops/recovery','/intake/print-sheet','/intake/backfill','/board','/reports','/resources','/catalog','/intake','/intake/history-import'], (_req, res) => res.sendFile('index.html', { root: assets }))
+    app.get('/worklist', index)
+    app.get(['/login','/setup','/recover','/change-password','/recovery-code','/users','/role-templates','/settings','/sessions','/reports/daily','/reports/pending','/reports/overruns','/reports/kpis','/audit','/ops/status','/ops/backups','/ops/recovery','/intake/print-sheet','/intake/backfill','/board','/simulation','/reports','/resources','/catalog','/intake','/intake/history-import'], index)
   }
   app.use((_req, res) => { res.status(404).json({ code: 'NOT_FOUND' }) })
   const handleError: ErrorRequestHandler = (_error, _req, res, next) => {

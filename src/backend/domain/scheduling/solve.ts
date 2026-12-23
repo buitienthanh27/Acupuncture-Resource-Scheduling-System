@@ -31,21 +31,37 @@ export function score(s: Snapshot, schedule: Schedule, horizon: number): Score {
     waitingCost, priorServiceMatches, previousPrimaryMatches, cohesion, loadVector, key }
 }
 
-function rank(s: Snapshot, x: Score) {
+function rank(s: Snapshot, result: Result) {
+  const x = result.score
+  let wholeVisits = 0, changes = 0
+  for (const plan of result.schedule) {
+    // A complete treatment includes all machine phases. Exam and transport
+    // are separate work. Count handoffs at procedure boundaries, not headcount.
+    const work = plan.parts.filter(p => p.kind !== 'MOVE' && p.kind !== 'EXAM')
+    if (work.length && work.every(p => p.employee === work[0]!.employee)) wholeVisits++
+    for (let i = 1; i < work.length; i++) {
+      const prev = work[i-1]!, current = work[i]!
+      if (prev.item !== current.item && prev.employee !== current.employee) changes++
+    }
+  }
   const continuity = [-x.priorServiceMatches, -x.previousPrimaryMatches, -x.cohesion]
-  return [-x.completedWithinH, x.waitingCost, ...s.policy.tieBreakMode === 'BALANCE_LOAD'
+  return [-x.completedWithinH, x.waitingCost, -wholeVisits, changes, ...s.policy.tieBreakMode === 'BALANCE_LOAD'
     ? [...x.loadVector, ...continuity] : [...continuity, ...x.loadVector]]
 }
 
-export function compare(s: Snapshot, a: Result, b: Result) {
+export function compare(s: Snapshot, a: Result, b: Result, gapScore?: (plan:Schedule)=>number) {
   // Protect the earliest opportunity of the earlier patient across parallel alternatives.
   for (const v of cohort(s)) {
     const left = a.schedule.find(p => p.visit === v.id)?.start
     const right = b.schedule.find(p => p.visit === v.id)?.start
     if (left !== right) return (left ?? Infinity) - (right ?? Infinity)
   }
-  const left = rank(s, a.score), right = rank(s, b.score)
+  const left = rank(s, a), right = rank(s, b)
   for (const [i, n] of left.entries()) if (n !== right[i]) return n - (right[i] ?? 0)
+  if (gapScore) {
+    const gap = gapScore(b.schedule) - gapScore(a.schedule)
+    if (gap) return gap
+  }
   return a.score.key === b.score.key ? 0 : a.score.key < b.score.key ? -1 : 1
 }
 
@@ -67,7 +83,7 @@ function assertInputs(s: Snapshot, horizon: number) {
 }
 
 export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Result) => void,
-  stopWhenAllFit = false): Result {
+  stopWhenAllFit = false, gapScore?: (plan:Schedule)=>number): Result {
   assertInputs(s, horizon)
   const budget: SearchBudget = { left: s.policy.candidates, limited: false }
   let best: Result | undefined
@@ -77,7 +93,7 @@ export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Res
   function finish() {
     const candidate: Result = { schedule: [...schedule], score: score(s, schedule, horizon), horizon,
       termination: 'BEST_FOUND', exploredCount: s.policy.candidates - budget.left, skipped: [...skipped] }
-    if (!best || compare(s, candidate, best) < 0) {
+    if (!best || compare(s, candidate, best, gapScore) < 0) {
       best = candidate
       onBest?.(candidate)
     }

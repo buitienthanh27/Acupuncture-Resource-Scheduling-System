@@ -40,7 +40,7 @@ Scope rủi ro cao gồm thay đổi quyền, dữ liệu nhạy cảm, invarian
 
 **Definition of Ready**: task có ID/loại/owner, mục đích, scope, nguồn yêu cầu/change, AC, dependency, cách kiểm tra, rủi ro liên quan và đầu vào đủ rõ. Task mơ hồ ở Backlog hoặc thành discovery/spike có đầu ra rõ. Task độc lập đủ điều kiện vẫn tiếp tục.
 
-**Thiết kế từng màn hình**. Áp dụng [quy trình Stitch](../design/stitch/README.md) cho từng chức năng UI. Gửi prompt, phong cách và mẫu trước. Chỉ làm UI khi đã có thiết kế chủ dự án gửi lại, đã rà UX và có phạm vi triển khai hợp lệ. Ghi nguồn, trạng thái, khác biệt và bằng chứng ở đầu việc liên quan. Không coi ảnh minh họa là phê duyệt.
+**Thiết kế từng màn hình**. Dùng [quy tắc frontend](../design/frontend.md). [Stitch](../design/stitch/README.md) là nguồn tham khảo khi có. Rà nhiệm vụ, quyền, trạng thái và component dùng lại trước khi làm UI trong phạm vi được giao. Ghi tối ưu có tác động, nguồn nếu có và bằng chứng trên trình duyệt. Ảnh không thay quyền triển khai hoặc nghiệm thu.
 
 **Definition of Done** theo loại:
 

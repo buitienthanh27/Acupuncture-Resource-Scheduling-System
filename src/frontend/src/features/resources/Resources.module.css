@@ -1,13 +1,13 @@
 .shell {
   --paper: #f8f7f2;
   --ink: #153936;
-  --teal: #06534d;
+  --teal: var(--cf-green,#096553);
   --muted: #496460;
   --line: #dce6df;
   --stroke: #bfd2c9;
   --sage: #e4f1ea;
-  --amber: #8b480a;
-  --red: #9f3528;
+  --amber: #a15c07;
+  --red: #b42318;
   display: grid;
   grid-template-rows: 64px minmax(0, 1fr);
   height: 100dvh;
@@ -292,4 +292,8 @@
 @media(max-width:1150px){
   .office .sheet:has(.rowActions) td:first-child {width:22%}
   .office .sheet:has(.rowActions) th,.office .sheet:has(.rowActions) td {padding-inline:7px}
+}
+@media(max-width:920px){
+  .shell[data-web=true]:has(>aside){grid-template:minmax(52px,auto) minmax(0,1fr)/minmax(0,1fr)}
+  .shell[data-web=true]>aside{width:100%;height:52px}
 }

@@ -13,6 +13,7 @@ export interface Chart {
 export interface SignedOrder {
   visit:Visit;orderId:string;total:number;pkg:TreatmentCatalog['packages'][number]
   items:ApprovedItem[]
+  runWithDirect?:Pair
   sequence:'FIXED'|'FLEXIBLE';policyVersion:number;external:boolean
   diagnosis:DiagnosisFact;code:ClinicalOption;previousId:string|null;review:ClinicalReview|null
 }
@@ -25,7 +26,7 @@ export type Pair=[string,string]
 export interface CurrentOrder {
   id:string;version:number;items:ApprovedItem[];started:string[];pairs:Pair[]
   pkg:SignedOrder['pkg'];sequence:SignedOrder['sequence']
-  evidence:{historyChanged?:boolean;policyVersion?:number;trail?:unknown[]}
+  evidence:{runWithDirect?:Pair;historyChanged?:boolean;policyVersion?:number;trail?:unknown[]}
   code:ClinicalOption;diagnosisId:string;review:ClinicalReview|null
   ack:{courseId:string;visitId:string;courseVersion:number;completed:number;total:number}|null
 }

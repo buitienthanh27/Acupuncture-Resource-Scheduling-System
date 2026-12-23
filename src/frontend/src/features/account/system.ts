@@ -1,0 +1,49 @@
+import {request} from '../resources/api'
+import {staffing,type Employee} from '../resources/administration'
+import type {Session} from '../resources/resources'
+
+export const positions:Record<string,string>={RECEPTION:'Tiếp nhận',DISPATCH:'Điều phối',DOCTOR:'Bác sĩ',
+  GUIDE:'Hướng dẫn',TECHNICIAN:'Kỹ thuật viên',RECORDS:'Hồ sơ'}
+export const labels:Record<string,string>={
+  READ_DETAIL:'Xem chi tiết được giao',READ_SHIFT:'Xem ca làm việc',LOOKUP:'Tìm hồ sơ',CREATE_PATIENT:'Tạo hồ sơ bệnh nhân',
+  CHECK_IN:'Tiếp nhận',DEFER:'Hẹn lại',MEASURE:'Xác nhận đo huyết áp',REUSE_ORDER:'Dùng lại chỉ định',MY_HOURS:'Chỉnh giờ làm cá nhân',
+  REFERRAL_TARGETS:'Xem người có thể nhận việc',INTAKE_GATE:'Mở và ngừng tiếp nhận',ASSIGN_EXAM:'Phân khám',
+  ASSIGN_GUIDE:'Phân hướng dẫn',ALLOCATE:'Phân giường',ACK_OVERRUN:'Xác nhận vượt số buổi',INTERRUPT:'Xử lý gián đoạn',
+  HANDOFF:'Bàn giao',PROXY_COMPLETE:'Ghi nhận thay',CONFIRM_FOR_OTHER:'Ghi nhận thay',OVERTIME:'Chỉnh tăng ca',
+  START_EXAM:'Bắt đầu khám',SIGN_ORDER:'Ký chỉ định',FINISH_PENDING:'Bổ sung kết quả',APPROVE_DAY:'Duyệt ngoại lệ trong ngày',
+  REVIEW_CATEGORY:'Rà soát loại bệnh',APPROVE_RESUME:'Duyệt tiếp tục điều trị',CLOSE_COURSE:'Kết thúc liệu trình',
+  SUBMIT_DETAIL:'Gửi thông tin bổ sung',START_GUIDE:'Nhận hướng dẫn',FINISH_GUIDE:'Hoàn tất hướng dẫn',
+  START_STEP:'Bắt đầu công đoạn',COMPLETE_STEP:'Hoàn tất công đoạn',PAUSE_STEP:'Tạm dừng',RESUME_STEP:'Tiếp tục công đoạn',
+  BED_CONTACT:'Ghi nhận dùng giường',VACATE:'Rời giường',CLEAN:'Vệ sinh giường',TRANSFER_RECORD:'Bàn giao hồ sơ',
+  REQUEST_DETAIL:'Yêu cầu bổ sung',COMPLETE_RECORD:'Hoàn thiện hồ sơ',DISCHARGE:'Ghi nhận ra viện',RECORD_DISCHARGE:'Ghi nhận ra viện',
+}
+export const personalAction=(key:string)=>key==='CONFIRM_FOR_OTHER'?'PROXY_COMPLETE':key==='RECORD_DISCHARGE'?'DISCHARGE':key
+export const match=(value:string,key:string)=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d')
+  .includes(key.trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d'))
+export function toggle(values:string[],key:string){
+  return values.includes(key)?values.filter(k=>k!==key):[...values,key]
+}
+export interface Template {id:string;version:number;position:string;name:string;actions:string[];active:boolean}
+export interface Grant {position:string;templateId:string|null;templateVersion:number|null;medicalStaff:boolean;permissions:string[]}
+export interface Profile {username:string;displayName:string;roles:string[];employeeId:string|null;grants:Grant[]}
+export interface Account extends Profile {id:string;version:number;active:boolean;temporary:boolean;expired:boolean}
+export interface Directory {
+  accounts:Account[]
+  personalGrants:Record<string,string[]>
+  employees:Employee[]
+  options:Record<string,string[]>
+  members:{userId:string;position:string}[]
+  templates:Template[]
+}
+export async function directory(user:Session):Promise<Directory>{
+  const [roster,access,staff]=await Promise.all([
+    request<Pick<Directory,'accounts'|'personalGrants'>&{actorId:string}>('system/accounts'),
+    request<Pick<Directory,'options'|'members'|'templates'>>('role-templates'),
+    staffing(user),
+  ])
+  if(roster.actorId!==user.id)throw new Error('Session changed')
+  return {...roster,...access,employees:staff.employees}
+}
+export const status=(a:Account)=>!a.active?'Đã khóa':a.temporary?a.expired?'Mật khẩu tạm hết hạn':'Chờ đổi mật khẩu':'Hoạt động'
+export const templateOf=(data:Directory,id:string|null)=>data.templates.find(t=>t.id===id)
+export const affected=(data:Directory,id:string)=>data.accounts.filter(a=>a.grants.some(g=>g.templateId===id))

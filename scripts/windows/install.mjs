@@ -1,10 +1,9 @@
 // Run by the technician from a verified offline release. No passwords or recovery keys on the command line.
 import {pathToFileURL} from 'node:url'
-import {release} from 'node:os'
 import {join,resolve} from 'node:path'
 import {open,readFile,unlink} from 'node:fs/promises'
 import {z} from 'zod'
-import {root,read,atomic} from './station.mjs'
+import {root,read,atomic,requireWindows11} from './station.mjs'
 import {preflight,provision} from './provision.mjs'
 import {verifyRelease} from './maintenance.mjs'
 import {folderId,stamp} from './paths.mjs'
@@ -21,9 +20,9 @@ export async function readProfile(file){
   return {...p,publicPem:await readFile(p.publicKeyFile,'utf8')}
 }
 async function install(){
-  if(process.platform!=='win32'||process.arch!=='x64'||Number(release().split('.')[2])<22000)throw Error('PLATFORM')
+  requireWindows11()
   const [action,file,digest,...extra]=process.argv.slice(2)
-  if(!['check','initialize'].includes(action)||extra.length||!/^[a-f0-9]{64}$/.test(digest))throw Error('USAGE')
+  if(!['check','initialize','initialize-station'].includes(action)||extra.length||!/^[a-f0-9]{64}$/.test(digest))throw Error('USAGE')
   const program=resolve(root,'../..')
   folderId(program)
   const input=await readProfile(file)
@@ -34,8 +33,8 @@ async function install(){
   try{
     await verifyRelease(program,digest,{provisioning:true})
     await preflight(input)
-    if(action==='initialize'){
-      const setup=await provision(input)
+    if(action!=='check'){
+      const setup=await provision(input,{station:action==='initialize-station'})
       await atomic(join(setup.directory,'installation.json'),{program,release:digest,datasetId:setup.datasetId})
       console.log('Station provisioned. Registration and handover are separate.')
     }else console.log('Preflight passed. No cluster created.')

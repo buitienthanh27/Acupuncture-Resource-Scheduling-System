@@ -9,6 +9,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (![Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {throw 'Elevation required'}
+. (Join-Path $PSScriptRoot 'registration-state.ps1')
+Assert-ClinicDeskAccount
 $full = (Resolve-Path -LiteralPath $Profile).Path
 if ($full -notmatch '^[a-z]:\\' -or !(Test-Path -LiteralPath (Join-Path $full 'installation.json') -PathType Leaf)) {throw 'Unknown local installation'}
 $item = Get-Item -LiteralPath $full

@@ -27,16 +27,17 @@ export function Comparison({rows}:{rows:[string,ReactNode,ReactNode][]}) {
 interface PanelProps {
   title:string; subtitle:string; close():void; children:ReactNode; ui:Controls
   action?:string|undefined; commit?(reason:string):void; invalid?:boolean; wide?:boolean; danger?:boolean
-  extra?:ReactNode; stale?:boolean
+  extra?:ReactNode; stale?:boolean; optionalReason?:boolean
   apply?:{message:string;disabled:boolean;run:(reason:string)=>void}|undefined
 }
-export function Panel({title,subtitle,children,close,ui,action,commit,invalid,wide,danger,extra,stale,apply}:PanelProps) {
+export function Panel({title,subtitle,children,close,ui,action,commit,invalid,wide,danger,extra,stale,apply,optionalReason=false}:PanelProps) {
   const ref=useRef<HTMLDialogElement>(null)
   const guard=useDrawer(ref,ui.busy,close)
   const id=useId()
   const [reason,setReason]=useState('')
   const [accepted,accept]=useState<string>()
-  const blocked=ui.busy || invalid || ui.issue?.reload || (stale && accepted!==ui.revision)
+  const blocked=ui.busy || invalid || ui.issue?.reload || (stale && accepted!==ui.revision) ||
+    (!optionalReason && !reason.trim())
   useEffect(()=>{
     const node=ref.current!
     const source=document.activeElement as HTMLElement|null
@@ -61,24 +62,24 @@ export function Panel({title,subtitle,children,close,ui,action,commit,invalid,wi
         if(a && b && e.target===(e.shiftKey?a:b)){e.preventDefault();(e.shiftKey?b:a).focus()}
       }
     }}>
-    <form onSubmit={e=>{e.preventDefault();if(blocked || !reason.trim() || !action) return
+    <form onSubmit={e=>{e.preventDefault();if(blocked || !action) return
       if(danger)guard.ask({title:action+'?',message:title+' · '+subtitle,action,danger:true,run:()=>commit?.(reason.trim())})
       else commit?.(reason.trim())}}>
       <div className={s.panelHead}><div><h2 id={id}>{title}</h2><small>{subtitle}</small></div>
         <button type="button" aria-label="Đóng ngăn" disabled={ui.busy} onClick={guard.leave}><Icon name="close"/></button></div>
       <div className={s.body}><Feedback ui={ui}/>
         <fieldset disabled={ui.busy}>{children}
-          {action && <label className={s.field}>Lý do
-            <textarea required rows={2} maxLength={255} value={reason} onChange={e=>setReason(e.target.value)}/>
+          {action && <label className={s.field}>{optionalReason?'Lý do (tùy chọn)':'Lý do'}
+            <textarea required={!optionalReason} rows={2} maxLength={255} value={reason} onChange={e=>setReason(e.target.value)}/>
           </label>}
           {stale && <label className={s.warning}><input type="checkbox" checked={accepted===ui.revision}
             onChange={e=>accept(e.target.checked?ui.revision:undefined)}/>Tôi đã đối chiếu dữ liệu mới với bản nháp</label>}
         </fieldset>
       </div>
       <footer><button disabled={ui.busy} type="button" onClick={guard.leave}>{action?'Hủy':'Đóng'}</button>{extra}
-        {action && <button className={danger?s.danger:apply?undefined:s.primary} type="submit" disabled={!!blocked || !reason.trim()}>
+        {action && <button className={danger?s.danger:apply?undefined:s.primary} type="submit" disabled={!!blocked}>
           <Icon name="check"/>{ui.busy?'Đang xử lý…':action}</button>}
-        {apply&&<button type="button" className={s.primary} disabled={!!blocked||!reason.trim()||apply.disabled}
+        {apply&&<button type="button" className={s.primary} disabled={!!blocked||apply.disabled}
           onClick={()=>guard.ask({title:'Lưu và áp dụng?',message:apply.message,action:'Lưu và áp dụng',
             run:()=>apply.run(reason.trim())})}>Lưu và áp dụng</button>}
       </footer>

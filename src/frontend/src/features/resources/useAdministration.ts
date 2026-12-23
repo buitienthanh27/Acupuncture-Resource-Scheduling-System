@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, session, save, type writeIntent, type Version } from './api'
 import { schedule, staffing } from './administration'
 import { catalog } from './catalog'
-import type { Section } from './Navigation'
 import type { Session } from './resources'
 
-async function load(tab: Section, user:Session) {
-  if (tab==='staff') return {kind:'staff' as const, value:await staffing(user)}
-  if (tab==='preferences' || tab==='calendar') return {kind:'schedule' as const,value:await schedule(user)}
+type Source='staff'|'schedule'|'catalog'
+async function load(source:Source,user:Session) {
+  if (source==='staff') return {kind:'staff' as const, value:await staffing(user)}
+  if (source==='schedule') return {kind:'schedule' as const,value:await schedule(user)}
   return {kind:'catalog' as const,value:await catalog(user)}
 }
 type Data = Awaited<ReturnType<typeof load>>
@@ -36,7 +36,7 @@ export interface Controls {
 }
 
 // Read again after each commit. A stale or unacknowledged command always needs an explicit comparison.
-export function useAdministration(tab:Section) {
+export function useAdministration(source:Source) {
   const [space,setSpace]=useState<{user:Session;data:Data}>()
   const [busy,setBusy]=useState(true)
   const [issue,warn]=useState<Issue>()
@@ -62,7 +62,7 @@ export function useAdministration(tab:Section) {
       const user=await session()
       if (ticket!==request.current) return
       if (previous && changedUser(user,previous.user)) return expire()
-      const data=await load(tab,user)
+      const data=await load(source,user)
       if (ticket!==request.current) return
       if (previous && previous.data.value.recoveryEpoch!==data.value.recoveryEpoch) {
         unresolved.current=undefined
@@ -81,7 +81,7 @@ export function useAdministration(tab:Section) {
     } finally {
       if(ticket===request.current) setBusy(false)
     }
-  },[expire,tab])
+  },[expire,source])
   useEffect(()=>{
     void refresh()
     return ()=>{request.current++}

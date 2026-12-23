@@ -4,12 +4,13 @@ import {promisify} from 'node:util'
 import {cp,readFile,writeFile,unlink} from 'node:fs/promises'
 import {dirname,join,resolve} from 'node:path'
 import {z} from 'zod'
-import {root,local,distinct,atomic,read,database,system,executable,matchesSource} from './station.mjs'
+import {root,local,distinct,atomic,read,database,system,executable,matchesSource,requireWindows11} from './station.mjs'
 import {verifyRelease,inspectBinding} from './maintenance.mjs'
 import {folderId} from './paths.mjs'
 import {present,swapProgram,recoverProgram,parkProgram,siblings} from './release-swap.mjs'
 import {createPool} from '../../dist/backend/infrastructure/database/pg-pool.js'
 import {inspectArchive} from '../../dist/backend/infrastructure/repositories/identity/archive.js'
+import {securePrivate} from './private-access.mjs'
 
 const call=promisify(execFile)
 const powershell=system('WindowsPowerShell/v1.0/powershell.exe')
@@ -39,6 +40,7 @@ async function state(cfg,allowClosed=true){
 }
 
 async function manage(){
+  requireWindows11()
   const [action,requestedProgram,requestedProfile,digest]=input.parse(process.argv.slice(2))
   const directory=await local(requestedProfile)
   const program=join(await local(dirname(requestedProgram)),z.string().regex(/^[^<>:"/\\|?*]+$/).parse(requestedProgram.split(/[\\/]/).at(-1)))
@@ -138,6 +140,7 @@ async function manage(){
       await parkProgram(cfg,program,()=>{},record.release)
       return
     }
+    await securePrivate(directory,{migrate:true})
     const op=siblings(program)
     await cp(source,op.staged,{recursive:true,errorOnExist:true,force:false})
     await verifyRelease(op.staged,digest)

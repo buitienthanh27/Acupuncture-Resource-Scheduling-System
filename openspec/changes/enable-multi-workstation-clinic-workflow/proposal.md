@@ -8,6 +8,8 @@
 
 ## What Changes
 
+**Trải nghiệm web dùng chung.** Áp dụng [chuẩn frontend](../../../Docs/design/frontend.md) cho bảy module. Tái sử dụng component, thống nhất chuyển động và cách báo kết quả. Review theo tác vụ, quyền và khả năng truy cập. Stitch là nguồn tham khảo tùy chọn. Giữ nguyên phạm vi đã giao và tiêu chí nghiệp vụ.
+
 **Ưu tiên Hệ thống** · [Quyết định hiện hành](../../../Docs/process/current.md#oc07-system). Một lệnh `npm run web`, một địa chỉ `http://localhost:5173` và cùng trang đăng nhập cho mọi vị trí. Thay các cổng thử riêng, giữ kiểm thử nhiều trình duyệt độc lập. Chọn `jsonwebtoken`, hai cookie HttpOnly, PostgreSQL thu hồi phiên và mẫu vai trò tùy chỉnh. Tách gỡ ứng dụng Windows khỏi xóa dữ liệu.
 
 **Ưu tiên triển khai theo [đối chiếu BRD](../../../Docs/requirements/oc07-brd-review.md) và 10 xác nhận của chủ dự án.** Chốt luồng vận hành trước. Tạm hoãn tính công, phân bổ tiền công và vật tư y tế. Giữ lịch sử người thực hiện, lượt khám và chống đếm trùng. Phần giá nền đã kiểm giữ nguyên, chưa mở tính công hay quyền kho. Các yêu cầu liên quan tiếp tục lưu để làm sau.

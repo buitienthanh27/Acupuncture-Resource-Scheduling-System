@@ -122,3 +122,19 @@ export interface CapacityHistoryReader<Tx> {
     qualified:{id:string;start:number;end:number|null}[]
   }>
 }
+
+export type WorkingTime = {start:number;end:number}
+export type ShiftViewer = {accountId:string;employeeId:string|null;position:string;stationId:string}
+export type ShiftChange = {key:string;windowKey:string;expectedRecoveryEpoch:string;expectedConfigVersion:number} & (
+  | {action:'MY_HOURS';start:number;end:number}
+  | {action:'OVERTIME';end:number}
+)
+
+export interface Settings {
+  version:number; epoch:string; qr:boolean; drafts:boolean; simulation:boolean; history:boolean
+  services:boolean; allocation:boolean; days:number; basis:'CALENDAR'|'TREATMENT'; periodVersion:number
+}
+export interface SettingsStore<T> {
+  read(tx:T,lock:boolean):Promise<Settings>
+  save(tx:T,settings:Settings):Promise<Settings>
+}

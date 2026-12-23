@@ -70,8 +70,8 @@ export function useConfirmation(busy=false){
     modal:value&&<Confirmation value={value} blocked={busy} cancel={cancel} accept={accept}/>}
 }
 
-export function useDrawer(ref:RefObject<HTMLDialogElement|null>,busy:boolean,close:()=>void){
-  const [dirty,mark]=useState(false)
+export function useDrawer(ref:RefObject<HTMLDialogElement|null>,busy:boolean,close:()=>void,restored=false){
+  const [dirty,mark]=useState(restored)
   const {modal,ask}=useConfirmation(busy)
   function leave(){
     if(busy||modal)return

@@ -1,7 +1,7 @@
 import {useConfirmation} from '../Confirmation'
 import {useState} from 'react'
 import {Link} from 'react-router'
-import {Sidebar} from '../resources/Navigation'
+import {DeskPage} from '../resources/DeskLayout'
 import {Equipment,Icon} from '../resources/Art'
 import {type Bed,type Session,management,usage,mounted} from '../resources/resources'
 import {matchText} from '../resources/Panel'
@@ -21,14 +21,13 @@ export function DispatchPage(){
 function Board({user,expire}:{user:Session;expire:()=>void}){
   const ui=useBoard(user,expire)
   const b=ui.board
-  return <div className={base.shell}>
-    <Sidebar board user={user} readOnly={!ui.access.lead} busy={ui.busy||ui.loading} refresh={ui.reload}/>
+  return <DeskPage section="board" user={user} readOnly={!ui.access.lead} busy={ui.busy||ui.loading} refresh={ui.reload}>
     {b?<BoardBody ui={{...ui,board:b}}/>:
       <main className={s.empty} role="status"><Icon name={ui.error?'alert':'time'}/>
         <h2>{ui.error||'Đang đọc bảng điều phối…'}</h2>
         {!ui.loading&&<div className={s.row}><Link to="/intake">Về tiếp nhận</Link>
           <button onClick={ui.reload}>Tải lại bảng</button></div>}</main>}
-  </div>
+  </DeskPage>
 }
 const tabNames=['Chờ giường','Chờ khám','Tạm vắng']
 export function BoardBody({ui}:{ui:BoardUI}){

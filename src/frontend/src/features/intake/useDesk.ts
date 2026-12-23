@@ -1,3 +1,4 @@
+import {clientHeaders} from '../account/client'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import { ApiError, readWorkspace, session, writeIntent, save } from '../resources/api'
 import type { Session } from '../resources/resources'
@@ -98,7 +99,7 @@ export function useDesk(initial=''){
       if(!same(active,space.user)) return expire()
       if(preview){
         const response=await fetch('/api/v1/'+action.path,{method:'POST',cache:'no-store',credentials:'same-origin',
-          signal:AbortSignal.timeout(12000),headers:{'Content-Type':'application/json','X-CSRF-Token':active.csrfToken},body:action.body})
+          signal:AbortSignal.timeout(12000),headers:clientHeaders({'Content-Type':'application/json','X-CSRF-Token':active.csrfToken}),body:action.body})
         const body=await response.json()
         if(!response.ok) throw new ApiError(response.status,body.error?.code??'INVALID_CSV')
         if(ticket===counter.current) preview(body)

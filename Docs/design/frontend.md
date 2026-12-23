@@ -1,0 +1,84 @@
+# ClinicFlow Web · Quy tắc thiết kế và triển khai frontend
+
+Áp dụng cho bảy module, bắt đầu từ Hệ thống. Đây là chuẩn cho phần việc UI được giao. Tham chiếu [quyết định hiện hành](../process/current.md#oc07-frontend) và [Frontend LLD](../architecture/04-frontend-lld.md). Các thông số dưới đây là mặc định thiết kế của ClinicFlow. Đo trên trình duyệt khi áp dụng.
+
+## 1. Từ thao tác đến giao diện
+
+- Xác định ai làm, đối tượng nào, mục tiêu, thao tác thường gặp, kết quả và đường phục hồi. Giữ người dùng ở ngữ cảnh hiện tại khi có thể. Một hành động chính cho mỗi vùng làm việc. Không yêu cầu lý do hoặc xác nhận lặp nếu nghiệp vụ không cần.
+- [Stitch](stitch/README.md) là tham khảo tùy chọn. Chủ động sửa màn hình mẫu nếu tiêu đề lặp, danh sách cụt, nhầm người, sai quyền, mất nháp hoặc thiếu trạng thái. Ghi ngắn điều chỉnh có tác động. Chỉ thay đổi nghiệp vụ, quyền hoặc phạm vi khi được chốt.
+- Dùng Impeccable để rà độ rõ và phản hồi, UI UX Pro Max để rà bàn phím, cảm ứng, tương phản và đáp ứng, Taste để tinh chỉnh bố cục, chất liệu và chuyển động, SAP Fiori để rà thứ bậc và mật độ dữ liệu. Loại gợi ý trang quảng bá, thẻ thống kê trang trí, hiệu ứng lặp và chữ hướng dẫn dài.
+- Dùng tiếng Việt tự nhiên. Nút gọi đúng hành động như “Gán mẫu”, “Khóa tài khoản”, “Tiếp tục nhập”. Hiển thị đối tượng trong vùng thao tác được phép. Khi có lựa chọn nguy hiểm, diễn đạt hệ quả cụ thể.
+
+## 2. Màu, chất liệu và bố cục
+
+Dùng một bộ biến CSS theo vai trò cho cả ứng dụng và các lớp mở qua portal. Ánh xạ biến cũ khi chuyển từng phần. Không định nghĩa lại màu thương hiệu theo trang.
+
+| Vai trò | Mặc định |
+|---|---|
+| Nền / bề mặt đọc | `#F8F7F2` / `#FFFFFF` |
+| Chữ chính / phụ | `#153936` / `#496460` |
+| Sidebar A / chữ | `#0B3D36` / trắng |
+| Mục được chọn / chữ | `#BDEBD9` / `#093D34` |
+| Nút chính, rê chuột, nhấn | `#096553`, `#075344`, `#054438` với chữ trắng |
+| Thành công / cảnh báo / nguy hiểm | `#18794E` / `#A15C07` / `#B42318` trên trắng, kèm chữ hoặc biểu tượng |
+| Viền điều khiển / focus trên nền sáng | `#758C84` / `#2563A5`. Trên nền tối dùng vòng sáng tương phản |
+
+- **Liquid Glass có chọn lọc**. Dành một lớp kính mỏng cho điều hướng nổi, thanh thao tác hoặc menu. Mặc định nền sáng đục 90%, blur 12px, viền sáng 1px, bóng nhẹ. Giữ Sidebar A xanh ngọc ổn định. Tránh kính chồng kính, hiệu ứng theo con trỏ và khúc xạ làm méo chữ.
+- Bảng, hồ sơ, biểu mẫu, cảnh báo, thân modal và ngăn chi tiết có nền đặc. Khi không hỗ trợ blur, giảm trong suốt, tương phản cao hoặc hiệu năng kém, dùng nền đặc ngay từ đầu. Che thông tin khi mất quyền bằng cách gỡ nội dung, tuyệt đối không dựa vào blur.
+- Dùng Be Vietnam Pro, Segoe UI dự phòng. Nội dung 14px, tiêu đề trang 24px, số thời gian thẳng cột. Lưới khoảng cách 4/8px, vùng thao tác cảm ứng tối thiểu 44×44px. Nút chính, phụ, dạng chữ và nguy hiểm dùng cùng chiều cao 40px trên desktop, bo 8px, cùng hành vi focus, nhấn và chờ.
+- Khung bảng lấp đầy phần còn lại, cuộn trong thân, giữ tiêu đề và chân trang. Thử 0, 3 và nhiều dòng. Không bịa dòng, giữ nền trắng khi ít bản ghi. Đổi trang giữ shell và sidebar, chỉ cập nhật vùng cần đổi. Giữ bộ lọc, vị trí cuộn và mục chọn khi còn đúng người và quyền.
+
+## 3. Quy tắc phản hồi
+
+| Tình huống | Đặt phản hồi ở đâu | Ví dụ |
+|---|---|---|
+| Ghi thường đã thành công | Một toast nhẹ, không lấy focus | Đã lưu mẫu phân quyền. |
+| Dữ liệu nhập sai | Cạnh trường, liên kết lỗi với trường, đưa focus về lỗi đầu khi gửi | Tên mẫu đã tồn tại trong vị trí này. |
+| Đang chờ ghi | Ngay nút gửi, giữ kích thước, chặn gửi lặp | Đang lưu… |
+| Mất đồng bộ, chưa rõ đã ghi hay chưa | Trạng thái bền tại vùng thao tác, giữ nháp còn hợp lệ, cho đối chiếu trước khi thử lại | Chưa xác định kết quả. Kiểm tra lại. |
+| Nhắc việc cần xử lý | Gắn vào đúng dòng và vùng nhắc của người có quyền, tồn tại tới khi xử lý | Đến hạn xác nhận. |
+| Quyết định có hậu quả, bỏ nháp | Modal chung, nêu đối tượng, tác động và hành động cụ thể | Khóa tài khoản? Các phiên của tài khoản này sẽ kết thúc. |
+| Hết phiên, đổi người, mất quyền | Ẩn dữ liệu ngay, dừng luồng cũ, dọn thông báo và lớp nổi, chuyển sang trạng thái an toàn | Cần đăng nhập lại. |
+
+**Toast.** Một vùng thông báo dùng chung. Desktop ở góc trên phải dưới thanh công cụ, cách biên 16px. Mobile đặt phía trên thanh dưới và bàn phím, chừa vùng an toàn. Không che nút, dòng đang chọn hay focus. Khi modal đang mở, phản hồi liên quan ở trong modal, tin khác chờ. Tối đa hai toast desktop, một trên mobile. Gộp theo sự kiện, không phát lại do F5, đổi trang hay SSE. Tin thường tự ẩn sau 4 giây, tạm dừng khi hover hoặc focus, có nút đóng. Việc bắt buộc xử lý luôn còn ở màn hình. Dùng `role="status"` cho tin thường, `role="alert"` chỉ khi thật sự khẩn. Không đọc lặp, không hiện tên bệnh nhân, mã định danh hoặc bí mật trong toast.
+
+**Modal và drawer.** Tái sử dụng [Confirmation, useConfirmation và useDrawer](../../src/frontend/src/features/Confirmation.tsx). Form dài mở trong drawer, phần đầu và nút lưu cố định. Modal xác nhận nằm giữa, focus ban đầu ở lựa chọn an toàn, Tab trong lớp trên cùng, trả focus về nguồn khi đóng. Escape và nhấp ngoài chỉ hủy lớp trên, không xác nhận thay. Không đóng vì kéo chuột từ trong ra ngoài. Có nháp thì hỏi bỏ nháp. Đang ghi thì chặn đóng và gửi lại. Mất quyền ưu tiên che dữ liệu tức thời, kể cả đang chạy hiệu ứng.
+
+## 4. Chuyển động dùng chung
+
+Mỗi thao tác có phản hồi bằng trạng thái, màu, chữ hoặc chuyển động phục vụ đúng mục đích. Bắt đầu phản hồi ngay khi thao tác. Trạng thái thành công chỉ xuất hiện sau khi xác minh kết quả.
+
+| Token thời gian | Cách dùng |
+|---|---|
+| `--motion-press` 90ms | Nhấn nút, đổi sắc độ, có thể thu nhẹ tới 0,99. Vùng bấm và bố cục giữ nguyên. |
+| `--motion-fast` 140ms | Hover, đổi icon, dấu chọn, đóng toast hoặc modal. Vòng focus xuất hiện ngay. |
+| `--motion-base` 180ms | Nút gạt, chỉ báo tab, menu, toast, modal. Dịch tối đa 8px hoặc mở từ 0,98 tới 1. |
+| `--motion-panel` 240ms | Mở drawer từ đúng cạnh, đóng trong 180ms. Không đẩy bảng hoặc sidebar. |
+
+- Mở dùng `cubic-bezier(.2,0,0,1)`, đóng dùng `cubic-bezier(.4,0,1,1)`. Ưu tiên opacity và transform, chỉ đổi màu trên vùng nhỏ. Không dùng `transition: all`, không chuyển động blur liên tục. Cho phép đảo hướng giữa chừng. Không buộc người dùng đợi hết animation để bấm tiếp.
+- Cập nhật SSE giữ khóa theo ID, không chạy lại hiệu ứng vào trang, không làm nhảy hàng đang chọn hoặc đếm số từ đầu. Không dùng thứ tự dòng làm đích lệnh. Khi dữ liệu cũ, yêu cầu đối chiếu đúng bản ghi và phiên bản.
+- Với `prefers-reduced-motion: reduce`, bỏ trượt, phóng, nảy, lấp lánh, chuyển cảnh và cuộn tự động. Hiện trạng thái cuối ngay. Không phụ thuộc vào sự kiện kết thúc animation để mở khóa, chuyển focus hoặc gửi lệnh.
+
+## 5. Tái sử dụng trước khi viết mới
+
+1. Tìm component trong dự án. Nếu đã có cùng hành vi, dùng lại hoặc bổ sung biến thể. Trước khi tự viết hiệu ứng, kiểm [React Bits](https://reactbits.dev/get-started/introduction) và ưu tiên bản TypeScript + CSS phù hợp React 19, Vite và CSS Modules.
+2. Đánh giá [Glass Surface](https://reactbits.dev/components/glass-surface) cho thanh nổi, [Swipe Toast](https://reactbits.dev/micro/swipe-toast) cho thông báo, [Squish Switch](https://reactbits.dev/micro/squish-switch) cho công tắc, [Rubber Segment](https://reactbits.dev/micro/rubber-segment) cho nhóm lựa chọn. Giảm độ nảy theo bảng thời gian. Luôn có thao tác bàn phím và nút thay cho vuốt. Đây là ứng viên để review.
+3. Kiểm nguồn, phiên bản hoặc commit, [giấy phép và thông báo đi kèm](https://github.com/DavidHDev/react-bits/blob/main/LICENSE.md), phụ thuộc, kích thước tải, thao tác cảm ứng, focus và giảm chuyển động. Ghi lý do chọn hoặc loại trong review. Nếu không phù hợp, ưu tiên điều khiển HTML chuẩn hoặc thư viện truy cập được đã có, bổ sung CSS tối thiểu. Không nhập cả thư viện hiệu ứng cho một nút.
+4. Tổ chức trong `src/frontend/src` theo trách nhiệm. Chỉ tạo tệp khi có nhu cầu thật.
+
+| Vị trí đích | Trách nhiệm |
+|---|---|
+| `app/` | Shell, điều hướng, phiên và nơi gắn vùng toast một lần. |
+| `shared/styles/` | Biến màu, khoảng cách, chữ, độ nổi, chuyển động và chế độ hỗ trợ dùng chung. |
+| `shared/ui/` | Button, Field, Modal, Drawer, Toast, Table, trạng thái rỗng và các biến thể. Bọc component ngoài tại đây. Không gọi API nghiệp vụ. |
+| `features/<nghiệp vụ>/` | Dữ liệu, quyền, lệnh, nội dung cụ thể và thành phần chỉ dùng trong tính năng. Không nhập trực tiếp UI nội bộ của tính năng khác. |
+
+Dùng lại `features/Confirmation.tsx` khi chưa tách. Khi chuyển vị trí, chuyển người dùng cũ sang cùng một triển khai có kiểm thử. Không duy trì hai bộ modal. Màu hiện có ở [App](../../src/frontend/src/app/App.module.css) và [Nguồn lực](../../src/frontend/src/features/resources/Resources.module.css) còn khác nhau. Hợp nhất theo từng phần được giao, kể cả portal.
+
+## 6. Kiểm trước khi nghiệm thu UI
+
+- Đối chiếu cùng tác vụ trên hai trang dùng chung. Kiểm 1440×900, 1024×768 và 390×844 khi có di động. Thử bàn phím, chuột, cảm ứng, focus, zoom 200%, giảm chuyển động và nền đặc. Đo tương phản trên nền thực tế, tối thiểu 4,5:1 cho chữ thường và 3:1 cho dấu hiệu nhận diện điều khiển thiết yếu.
+- Thử lưu thành công, nhấn đôi, lỗi cạnh trường, hủy có nháp, mất phản hồi, thu hồi quyền, đổi người và SSE khi đang chọn. Quan sát thanh điều hướng có bị dựng lại, vị trí nhảy, toast lặp hoặc thông báo lộ dữ liệu. Đo bằng React Profiler và Performance khi thay đổi shell hoặc danh sách lớn.
+- Ghi màn hình, vai trò, trạng thái, component dùng lại, nguồn ngoài nếu có và kết quả kiểm. Ảnh tĩnh chỉ chứng minh bố cục. Kiểm tương tác và chuyển động trên trình duyệt, ghi riêng phần chưa chạy.
+
+Tham khảo [Apple · Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/), [Apple · Motion](https://developer.apple.com/design/human-interface-guidelines/motion), [W3C · Modal](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), [Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html), [Motion](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html), [Contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) và [Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).

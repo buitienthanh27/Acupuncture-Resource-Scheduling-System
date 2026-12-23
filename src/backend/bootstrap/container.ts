@@ -91,6 +91,10 @@ const foundationOnly: StartupPorts = {
 
 export function createAppContainer(config: Settings, launch?: { key: string; unclean: boolean },
   installation?: StartupPorts, catalog?: LocalBindings) {
+  if (catalog?.loopbackDemo && (launch || config.mode === 'production' || config.db?.host !== '127.0.0.1' ||
+    config.db.database !== 'clinicflow_test' || config.db.user !== 'clinicflow_dev' || config.opsDirectory)) {
+    throw new Error('Local demo requires an isolated development database')
+  }
   const logger = createLogger()
   const pool = config.db ? createPool(config.db, () => logger.warn('Database connection lost')) : undefined
   const database = pool ? pgReadiness(pool) : async () => false
@@ -98,7 +102,8 @@ export function createAppContainer(config: Settings, launch?: { key: string; unc
   // Leave authenticated routes unmounted until installation, IAM and clinical readers are present.
   const resources = transactions && installation && catalog ? protectedApi(transactions, installation,
     {...catalog,...(config.exportMaxRows?{exportMaxRows:config.exportMaxRows}:{}),...(config.opsDirectory?{opsDirectory:config.opsDirectory}:{})}, launch?.key,afterRelease) : undefined
-  const startup = new ReadStartup(database, resources?.startup ?? installation ?? foundationOnly, launch?.unclean ?? true)
+  // Only the disposable browser fixture is new on every launch.
+  const startup = new ReadStartup(database, resources?.startup ?? installation ?? foundationOnly, launch?.unclean ?? !catalog?.loopbackDemo)
   async function afterRelease(){
     try{
       const result=await startup.afterRecovery()
@@ -118,6 +123,7 @@ export function createAppContainer(config: Settings, launch?: { key: string; unc
     },
     resources: resources?.ports,
     catalog: resources?.router,
+    demoEvents: catalog?.loopbackDemo?resources?.events:undefined,
     health: {
       development: config.mode === 'development' && !launch,
       launchKey: launch?.key,

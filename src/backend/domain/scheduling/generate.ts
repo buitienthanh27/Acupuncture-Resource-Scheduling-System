@@ -1,8 +1,8 @@
 import { available, claims, overlaps, selectable } from './availability.js'
 import { byId, minute, type Demand, type Hold, type OrderItem, type Part, type Placement, type Snapshot } from './model.js'
 
-// The current catalog stores pair approvals but no overlap buffer rules. Only the
-// serial alternative is safe until both the order and a buffer rule authorize overlap.
+// Order flexibility and explicit phase concurrency are separate permissions.
+
 export function* sequences(v: Demand, s: Snapshot, budget: SearchBudget, prefix: OrderItem[] = []): Generator<OrderItem[]> {
   if (budget.limited) return
   const flexible = v.orderFlexible && v.packageFlexible && s.policy.sequence === 'FLEXIBLE'
@@ -26,7 +26,19 @@ function* templates(s: Snapshot, v: Demand, bed: string, items: OrderItem[], hol
   function* method(n: number): Generator<Part[]> {
     if (budget.limited) return
     const item = items[n]
-    if (!item) { yield [...skeleton]; return }
+    if (!item) {
+      yield [...skeleton]
+      const [setup,run,close,direct]=skeleton
+      if (!v.runWithDirect || v.needsExam || skeleton.length!==4 || !setup || !run || !close || !direct ||
+        setup.kind!=='SETUP_DIRECT'||run.kind!=='MACHINE_RUN'||close.kind!=='CLOSEOUT'||direct.kind!=='DIRECT'||
+        run.item!==v.runWithDirect[0]||direct.item!==v.runWithDirect[1]||items.length!==2||
+        items.some(x=>x.dependsOn.length))return
+      const end=run.start+direct.end-direct.start
+      const busyUntil=end+Math.max(p.transition,p.between)*minute
+      if(busyUntil<=run.end)yield [setup,run,{...close,busyUntil:close.end+p.cleanup*minute},
+        {...direct,start:run.start,end,busyUntil}]
+      return
+    }
     const fitted = s.machines.filter(m => (!v.manual?.machine ||
       !s.machines.some(x=>x.id===v.manual?.machine && x.device===item.device) || m.id===v.manual.machine) && m.admin === 'ACTIVE' && m.device === item.device &&
       (m.mobility === 'PORTABLE_POOL' || m.location === bed)).sort((a, b) =>
@@ -84,6 +96,8 @@ function* staffed(s: Snapshot, v: Demand, parts: Part[], holds: readonly Hold[],
     if (match && match!==e.id) continue
     if (part.kind === 'CLOSEOUT' && !mayChange && setup?.employee !== e.id) continue
     if (!available(e, part, item?.procedureId ?? '', holds)) continue
+    if (part.kind==='DIRECT' && parts.slice(0,index).some(prev=>prev.kind==='MACHINE_RUN' &&
+      prev.employee===e.id && overlaps(prev,part)))continue
     if (part.kind !== 'MACHINE_RUN' && parts.slice(0, index).some(prev =>
       prev.kind !== 'MACHINE_RUN' && prev.employee === e.id && prev.busyUntil > part.start)) continue
     eligible = true
@@ -115,7 +129,7 @@ export function* placements(s: Snapshot, v: Demand, holds: readonly Hold[], hori
       if (budget.limited) return
       for (const time of starts(s, pattern, holds)) {
         const first = pattern.find(a => a.kind !== 'EXAM')
-        const last = pattern.at(-1)
+        const last = pattern.reduce<Part|undefined>((tail,x)=>!tail||x.end>tail.end?x:tail,undefined)
         if (!first || !last || time + first.start > earliest || time + first.start >= horizon ||
             time + last.busyUntil > s.shiftEnd) { spend(budget); break }
         if (budget.limited) return

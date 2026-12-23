@@ -271,6 +271,38 @@ it('CAT-01/02 loads the workspace, preserves machine storage and swaps once with
   }))
 })
 
+it('CAT-03-S8 / CAT-06-S7 audits creation once and requires a reason for leave',async()=>{
+  const roster=async()=>(await get('/resources/staffing',owner).expect(200)).body.value
+  const actor=(await get('/auth/me',owner).expect(200)).body.id
+  const key=randomUUID()
+  const initial=await roster()
+  const envelope={expectedRecoveryEpoch:db.epoch,expectedConfigVersion:initial.configVersion}
+  const data={code:'OPT1',name:'Nhân viên mẫu',jobTitle:'KTV',canTreat:true,canExamine:false}
+  const create=(reason?:string)=>authorize(post('/resources/employees'),owner).set('Idempotency-Key',key)
+    .send({...envelope,data,reason})
+  const before=Date.now()
+  const member=(await create().expect(200)).body.value
+  expect(member.duty).toBe('OFF_DUTY')
+  await create('   ').expect(200)
+  const logs=await runtime.query(`SELECT actor_user_id,occurred_at,reason FROM audit_logs
+    WHERE action_code='EMPLOYEE_CHANGED' AND after_state->>'id'=$1`,[member.id])
+  expect(logs.rows).toHaveLength(1)
+  expect(logs.rows[0]).toMatchObject({actor_user_id:actor,reason:'Tạo hồ sơ nhân viên'})
+  expect(logs.rows[0].occurred_at.getTime()).toBeGreaterThanOrEqual(before)
+  expect(logs.rows[0].occurred_at.getTime()).toBeLessThanOrEqual(Date.now())
+  const duty=async(targetStatus:string,expectedVersion:number,reason:string,status:number)=>{
+    const config=(await roster()).configVersion
+    await authorize(api.patch('/api/v1/resources/employees/'+member.id+'/duty'),owner)
+      .set('Idempotency-Key',randomUUID()).send({...envelope,expectedConfigVersion:config,
+        data:{targetStatus,expectedVersion},reason}).expect(status)
+  }
+  await duty('ON_DUTY',1,'Bắt đầu ca',200)
+  await duty('OFF_DUTY',2,'   ',422)
+  expect((await roster()).employees).toContainEqual(expect.objectContaining({id:member.id,duty:'ON_DUTY',pending:null,version:2}))
+  await duty('OFF_DUTY',2,'Hết ca',200)
+  expect((await roster()).employees).toContainEqual(expect.objectContaining({id:member.id,duty:'OFF_DUTY'}))
+})
+
 it('CAT-03/06 reloads actual and planned counts, retains pending leave on restart and rejects stale changes', async () => {
   const path = '/api/v1/resources/staffing'
   const read = async () => (await authorize(client().get(path),owner).expect(200)).body.value

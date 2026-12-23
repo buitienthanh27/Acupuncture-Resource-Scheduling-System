@@ -2,6 +2,7 @@ import {execFile,execFileSync} from 'node:child_process'
 import {readFile,writeFile,realpath,stat,readdir,access,rename} from 'node:fs/promises'
 import {folderId,separate} from './paths.mjs'
 import {join,dirname,resolve} from 'node:path'
+import {release} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {randomUUID,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
@@ -15,6 +16,10 @@ export const pin=join(root,'station.ref')
 export const pgBin=join(root,'runtime','postgresql','18','bin')
 export const executable=name=>join(pgBin,name+'.exe')
 export const system=name=>join(process.env.SystemRoot,'System32',name)
+export function requireWindows11(){
+  const build=Number(release().split('.')[2])
+  if(process.platform!=='win32'||process.arch!=='x64'||!Number.isInteger(build)||build<22000)throw Error('PLATFORM')
+}
 const drive=z.string().regex(/^[a-z]:\\/i)
 const location=z.strictObject({directory:drive,datasetId:z.uuid(),systemIdentifier:z.string().regex(/^\d+$/)})
 const binding=location.extend({data:drive,target:drive,port:z.int().min(1024).max(65535),targetKey:z.string().length(64),secret:z.base64(),handoverUntil:z.int().positive(),

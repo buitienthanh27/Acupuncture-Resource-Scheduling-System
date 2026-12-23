@@ -1,4 +1,4 @@
-# OC-07 · Điều phối trước khi thiết kế trên Stitch
+# OC-07 · Điều phối và phạm vi thiết kế web
 
 **23/12/2026 · Chủ dự án đã chốt nghiệp vụ Điều phối.** [Cơ cấu bảy module đã chốt](../process/records.md#oc07-navigation-20261222). [Quyết định ĐP01–ĐP08](../process/records.md#oc07-dispatch-20261223) và [điều kiện chèn thủ thuật](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) là yêu cầu đích. Chưa duyệt thiết kế UI hoặc nghiệm thu triển khai. Các mã W15–W25 là tên tham chiếu của bản brief trước, không phải mã yêu cầu hoặc bằng chứng đã có màn hình.
 
@@ -68,7 +68,7 @@ Một tài khoản có thể kiêm nhiệm. Chỉ dùng quyền của vị trí 
 
 **Quy tắc xuyên suốt.** Khi hai máy cùng thao tác, khóa đúng đối tượng và kiểm phiên bản. Thay ca, lịch, quyền hoặc người nhận phải xét lại trước ghi. Mất mạng thì che thông tin, chặn ghi. Khi có mạng, xác thực và đối chiếu trước thử lại. Không tự gửi lại nháp. Khởi động bất thường giữ công việc, Auto chờ xác nhận có quyền và kiểm lại. Xem LAN-03/04/05. Một lần xác nhận cho quyết định có hậu quả hoặc ngoại lệ, không bắt gõ lý do khi chỉ xem, lọc, nhận gợi ý bình thường hay tính thử.
 
-## 5. Tám quyết định trước Stitch
+## 5. Tám quyết định về Điều phối
 
 **Đã chốt ĐP01A, ĐP02A, ĐP03A, ĐP04B, ĐP05A, ĐP06B, ĐP07A, ĐP08B.** Bảng giữ cả hai lựa chọn và phản biện để truy vết. ĐP là mã riêng của đợt này, độc lập với Q01–Q112 và mã màn hình.
 
@@ -95,7 +95,7 @@ Một tài khoản có thể kiêm nhiệm. Chỉ dùng quyền của vị trí 
 | [Giao hướng dẫn](../../src/backend/application/use-cases/patients/referrals.ts), [tập lượt](../../src/backend/infrastructure/repositories/clinical/referrals.ts) và [bằng chứng sáu vị trí](../process/evidence/oc07-clinical-flow-2026-12-22.md) | Đã có giao, nhận, hoàn tất, bàn giao và tính tải. Đã tái hiện API cho phân giường và bắt đầu dù chưa kết thúc hướng dẫn. ĐP03A đã chốt, còn phải áp vào mọi chế độ. Mục 4.39, 5.25, 6.20 chưa đóng. |
 | [Ước lượng khoảng trống](../../src/backend/domain/scheduling/gaps.ts) và [bằng chứng ngoại lệ](../process/evidence/oc07-treatment-exceptions-2026-12-22.md) | Bộ tìm hiện trả một khoảng tốt nhất trong tập đã xét, dùng một nhân viên xuyên suốt và máy cố định nếu cần. WebPlan dùng mặc định 30 phút. Không suy “không có khả năng” nếu không có kết quả. Chưa đủ bằng chứng cho toàn bộ lịch đa máy, chuyển giường chuyên dụng khi bổ sung chỉ định giữa lượt hoặc đồng nhất dự báo và mô phỏng. Mục 2.28 và 4.40 còn mở. |
 | [Giờ làm](../../src/backend/application/use-cases/resources/working-time.ts) và [quy tắc ca](../../src/backend/domain/resources/calendar.ts) | Có MY_HOURS và OVERTIME. Với người thiếu mốc cuối cá nhân, WebPlan dùng cuối ca khi giới hạn năng lực. Đã tái hiện API ghi phiên RESERVED vượt giờ gốc dù thiếu giờ cá nhân. Cần áp ĐP08B. INTAKE_GATE trong hợp đồng web hiện chỉ có OPEN và PAUSED. Chưa thể suy ra gia hạn nhận riêng đã dùng được trên web. |
-| [Kiểm thử các vị trí](../process/evidence/oc07-web-positions-2026-12-22.md) và [tiến độ](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) | Còn phải đối chiếu bộ đếm năm nhóm và tải cùng thời điểm (2.22–2.23, 4.34, 5.22), tranh chấp nguồn lực (5.18), quyền và lỗi liên trạm. Truy vết Stitch 7.5, 7.22, 7.26, 7.41–7.42, kiểm chức năng 7.28, 7.33, 7.44–7.45. Ảnh tham chiếu ngoài dự án không thay nghiệm thu. |
+| [Kiểm thử các vị trí](../process/evidence/oc07-web-positions-2026-12-22.md) và [tiến độ](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) | Còn phải đối chiếu bộ đếm năm nhóm và tải cùng thời điểm (2.22–2.23, 4.34, 5.22), tranh chấp nguồn lực (5.18), quyền và lỗi liên trạm. Truy vết review UX 7.5, 7.22, 7.26, 7.41–7.42, kiểm chức năng 7.28, 7.33, 7.44–7.45. Ảnh tham chiếu ngoài dự án không thay nghiệm thu. |
 | [Đối chiếu pha máy](../process/evidence/oc07-treatment-exceptions-2026-12-22.md) | [Bộ kiểm hiện tại](../../src/backend/domain/scheduling/validate.ts) từ chối cùng người giám sát hoặc thu máy với pha trực tiếp chèn. Kiểm thử cặp hai người chưa chứng minh được duyệt theo loại chính, kiêm nhiệm hay Kéo do bác sĩ trực tiếp làm. |
 
 ## 7. Tình huống cần nhìn thấy khi review bản thiết kế sau này

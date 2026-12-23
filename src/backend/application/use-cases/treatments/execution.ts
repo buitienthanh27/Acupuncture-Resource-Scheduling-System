@@ -2,7 +2,7 @@ import type { TransactionContext as Tx } from '../../../domain/shared/transactio
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
 import { actual, alarm, completeStep, confirmCleanup, contact, effectiveTime, finish, occupied,
-  running, startCleanup, startStep, stop, vacate, type Step, type Tick } from '../../../domain/clinical/execution.js'
+  lastDirect, running, startCleanup, startStep, stop, vacate, type Step, type Tick } from '../../../domain/clinical/execution.js'
 import { available, overlaps } from '../../../domain/scheduling/availability.js'
 import { minute, type Hold } from '../../../domain/scheduling/model.js'
 import type { InvalidateDaily, ExecutionStore, RecordOfCare, Range } from '../../ports/clinical/execution.js'
@@ -90,21 +90,25 @@ export class StartSessionStep {
     check(s.employee&&s.employee===input.employeeId,'EMPLOYEE_UNAVAILABLE')
     const station=c.roster.beds.find(x=>x.id===t.bed)
     const first=!t.start
+    let signedPair:readonly [string,string]|undefined
     const fresh=!t.steps.some(x=>x.execution===s.execution&&x.start!==null)
     if(fresh){
       check(station?.admin==='ACTIVE'&&station.state===(first?'RESERVED':'IN_TREATMENT'),'BED_NOT_READY')
       check(!t.review||input.revalidate,'RECHECK_REQUIRED')
       const guards=await lockedOrderGuard(d.orders,tx,t.patient,t.visit,t.orderVersion,'START',clock.at)
-      const item=(await d.orders.orders.readOrder(tx,t.visit,true))?.items.find(x=>x.orderItemId===s.item)
+      const order=await d.orders.orders.readOrder(tx,t.visit,true)
+      const item=order?.items.find(x=>x.orderItemId===s.item)
+      const pair=order?.evidence.runWithDirect
+      if(pair && order?.version===1 && order.pairs.some(([a,b])=>a===pair[0]&&b===pair[1]) &&
+        s.kind==='DIRECT' && t.steps.some(x=>x.kind==='MACHINE_RUN' && x.item===pair[0] && running(x)))
+        signedPair=pair
       check(item&&item.procedureId===s.procedure&&item.procedureVersionId===s.versionId,'STALE_REVISION')
       const rule=guards.find(x=>x.procedureId===s.procedure)
       check(rule?.allowed,'HISTORY_REVIEW')
       if(rule.opensNextCycle)s.cycleStart=clock.at
       t.review=false
-      if(first){
-        const left=Math.max(...t.steps.filter(x=>x.status==='PLANNED').map(x=>x.due))-s.planned
-        check(c.shiftEnd!==null&&clock.at+left+policy.cleanup*minute<=c.shiftEnd,'OUTSIDE_WINDOW')
-      }
+      const left=Math.max(...t.steps.filter(x=>x.status==='PLANNED').map(x=>x.due))-s.planned
+      check(c.shiftEnd!==null&&clock.at+left+Math.max(policy.cleanup,policy.transition)*minute<=c.shiftEnd,'OUTSIDE_WINDOW')
     }
     await eligible(c,s,s.employee,Math.max(clock.now+1,clock.at+s.due-s.planned))
     if(s.machine){
@@ -115,7 +119,7 @@ export class StartSessionStep {
         begin(c,'MACHINE',s.machine,s.id)
       }else check(open(t).some(x=>x.kind==='MACHINE'&&x.resource===s.machine),'RESOURCE_CONFLICT')
     }else check(s.kind==='DIRECT','RESOURCE_CONFLICT')
-    startStep(t,s,clock,policy.between)
+    startStep(t,s,clock,policy.between,signedPair)
     releasePlans(t,s.id)
     if(s.kind!=='MACHINE_RUN')begin(c,'STAFF_DIRECT',s.employee,s.id)
     if(first&&station)await d.orders.resources.applyBedState(tx,t.bed,station.version,'IN_TREATMENT')
@@ -126,6 +130,7 @@ export class CompleteSessionStep {
     const {t,clock,policy}=c
     const s=currentStep(c)
     check(s.employee&&s.employee===c.input.employeeId,'EMPLOYEE_UNAVAILABLE')
+    if(s.kind==='MACHINE_RUN')check(!t.steps.some(x=>x.kind==='DIRECT'&&running(x)),'INVALID_STEP')
     completeStep(t,s,clock)
     if(s.kind==='MACHINE_RUN')return
     const hold=open(t).find(r=>r.kind==='STAFF_DIRECT'&&r.step===s.id)
@@ -182,8 +187,8 @@ export class CleanBed {
       await d.orders.resources.applyBedState(tx,b.bed,station.version,'READY')
       return
     }
-    const last=t.steps.filter(s=>s.start!==null&&s.kind!=='MACHINE_RUN').at(-1)
-    const owner=b.cleaner??(b.bed===t.bed?last?.employee:t.notes.priorBeds?.[b.id]?.employee)
+    const last=lastDirect(t.steps)
+    const owner=b.cleaner??(b.bed===t.bed?(last?.employee??(t.start===null?t.primary:null)):t.notes.priorBeds?.[b.id]?.employee)
     const id=i.employeeId
     check(id,'EMPLOYEE_UNAVAILABLE')
     const hold=open(t).find(x=>x.kind==='STAFF_DIRECT'&&x.resource===owner&&
@@ -230,6 +235,7 @@ export class UpdateActiveStep {
       const gap=s.segments.find(r=>r.kind==='MONITOR_GAP'&&r.end===null)
       const outgoing=gap?s.segments.findLast(x=>x.kind==='MONITOR')?.employeeId:s.employee
       check(outgoing===i.employeeId&&i.recipientId&&(!!gap||i.recipientId!==i.employeeId),'INVALID_HANDOFF')
+      check(!t.steps.some(x=>x.id!==s.id && running(x) && x.employee===i.recipientId),'INVALID_HANDOFF')
       await eligible(c,s,i.recipientId,end)
       if(s.kind==='SETUP_DIRECT'&&!s.allowHandoff){
         const close=t.steps.find(p=>p.execution===s.execution&&p.kind==='CLOSEOUT')

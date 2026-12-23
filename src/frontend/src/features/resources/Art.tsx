@@ -3,6 +3,8 @@ import { usage, type Bed } from './resources'
 import s from './Resources.module.css'
 
 const paths = {
+  settings:'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10M8 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  hidden:'M3 3l18 18M9 5q7-2 13 7l-3 4M5 8l-3 4q6 9 13 7',
   person:'M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 6 0 0 1 6-6h3q2 0 3 1m4 1v7m-3.5-3.5h7',
   chart:'M3 3v18h18M8 16v-5m5 5V5m5 11V8',sim:'M3 17l6-7 5 4 7-10m-6 0h6v6M3 21h18',
   users:'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M1 21v-2q0-4 5-4h4q5 0 5 4v2M16 4q6 3 0 8m2 3q4 1 4 6',

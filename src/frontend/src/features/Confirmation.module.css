@@ -12,5 +12,15 @@
 .confirm button:hover {filter:brightness(.95)}
 .confirm button:focus-visible {outline:3px solid #087769;outline-offset:3px}
 .confirm .danger {color:white;background:#a72f22;border-color:#a72f22}
-.confirm .primary {color:white;background:#074d48;border-color:#074d48}
+.confirm .primary {color:white;background:var(--cf-green,#096553);border-color:#074d48}
 .confirm button:disabled {opacity:.6;cursor:wait}
+.confirm[open]{animation:cf-open-dialog var(--motion-base) var(--ease-open)}
+.confirm button{border-radius:8px;min-height:40px;font-size:14px}
+.confirm button.primary:hover{background:var(--primary-hover)}
+@media(pointer:coarse){.confirm button{min-height:44px}}
+@media(max-width:520px){
+  .confirm{width:calc(100vw - 24px);padding:18px;max-width:100vw}
+  .confirm button{min-height:44px;max-width:100%;padding:6px 12px}
+  .confirm footer{gap:8px}
+  .confirm footer button{flex:1 1 120px}
+}

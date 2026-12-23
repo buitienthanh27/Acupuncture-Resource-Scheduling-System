@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest'
+import {strFromU8,strToU8,unzipSync,zipSync} from 'fflate'
 import {historyLine,workbook} from '../history-fixture.js'
 import {historyTemplate,readHistoryWorkbook} from '../../src/backend/infrastructure/excel/history-workbook.js'
 import {groupSheet,excelTime,participants} from '../../src/backend/domain/clinical/history-import.js'
@@ -8,6 +9,19 @@ it('INT-10 reads only the correct worksheet and rejects a damaged file',async()=
   expect(await readHistoryWorkbook(await historyTemplate())).toEqual([])
   await expect(readHistoryWorkbook(Buffer.from('CSV'))).rejects.toThrow('INVALID_WORKBOOK')
   await expect(readHistoryWorkbook(workbook([]).subarray(0,300))).rejects.toThrow('INVALID_WORKBOOK')
+})
+it('INT-10 accepts styled empty extra columns without accepting data or duplicate cell references',async()=>{
+  function withExtraCells(cells:string){
+    const files=unzipSync(workbook([historyLine()]))
+    const sheet='xl/worksheets/sheet1.xml'
+    const xml=strFromU8(files[sheet]!)
+    files[sheet]=strToU8(xml.replace('</x:row></x:sheetData>',cells+'</x:row></x:sheetData>'))
+    return Buffer.from(zipSync(files))
+  }
+  const empty='<x:c r="AA7" s="1"/><x:c r="AB7" s="1"/>'
+  expect(await readHistoryWorkbook(withExtraCells(empty))).toEqual(await readHistoryWorkbook(workbook([historyLine()])))
+  await expect(readHistoryWorkbook(withExtraCells(empty+'<x:c r="AB7"/>'))).rejects.toThrow('INVALID_WORKBOOK')
+  await expect(readHistoryWorkbook(withExtraCells('<x:c r="AB7"><x:v>1</x:v></x:c>'))).rejects.toThrow('INVALID_WORKBOOK')
 })
 it('INT-10/13 uses stable text IDs, Vietnam time and groups participants by execution',async()=>{
   const lines=[historyLine(),historyLine('001','B01','TEST-2'),historyLine('002'),historyLine('002','B01','TEST-1','TH02')]

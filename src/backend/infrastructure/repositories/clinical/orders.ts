@@ -127,9 +127,10 @@ export class PgOrders implements OrderStore {
     await this.recordDiagnosis(tx,d,o.previousId)
     const evidence={actor:d.actor,employeeId:d.employeeId,at:d.effectiveFrom,reason:d.reason,source:d.source}
     await db.query(`INSERT INTO treatment_orders
-      (id,visit_id,service_package_id,package_snapshot,sequence_mode,reorder_permission,ordered_items,confirmed_by_user_id,clinical_review)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[o.orderId,v.id,o.pkg.id,o.pkg,o.sequence,
-      o.sequence==='FLEXIBLE'?evidence:null,JSON.stringify(o.items),d.actor,{...evidence,policyVersion:o.policyVersion,scope:o.items.map(i=>i.orderItemId)}])
+      (id,visit_id,service_package_id,package_snapshot,sequence_mode,reorder_permission,ordered_items,confirmed_by_user_id,clinical_review,concurrent_pairs)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[o.orderId,v.id,o.pkg.id,o.pkg,o.sequence,
+      o.sequence==='FLEXIBLE'?evidence:null,JSON.stringify(o.items),d.actor,{...evidence,policyVersion:o.policyVersion,scope:o.items.map(i=>i.orderItemId),
+        ...(o.runWithDirect?{runWithDirect:o.runWithDirect}:{})},JSON.stringify(o.runWithDirect?[o.runWithDirect]:[])])
     await db.query(`UPDATE treatment_courses SET version=version+1,status='ACTIVE',default_package_id=$1,total_sessions=$2
       WHERE id=$3 AND patient_id=$4 AND status='PENDING_INITIAL_EXAM'`,[o.pkg.id,o.total,v.courseId,v.patientId])
     const updated=await db.query(`UPDATE visits SET version=version+1,status='QUEUED_FOR_BED',queued_for_bed_at=$1,

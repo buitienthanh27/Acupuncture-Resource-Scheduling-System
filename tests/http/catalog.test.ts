@@ -17,8 +17,32 @@ function setup() {
     request(app)[method]('/api/v1' + url).set('Idempotency-Key', randomUUID()).send({
       data, reason: 'test', expectedRecoveryEpoch: h.epoch, expectedConfigVersion: 1,
     })
-  return { ...h, get: (url: string) => request(app).get('/api/v1' + url), send, logout() { signedIn = false } }
+  return { ...h, app, get: (url: string) => request(app).get('/api/v1' + url), send, logout() { signedIn = false } }
 }
+
+it('CAT-03-S8/S9 allows an optional note only when creating an employee',async()=>{
+  const h=setup()
+  const data={code:'E2',name:'Test',jobTitle:'KTV',canTreat:true,canExamine:false}
+  const create=(reason?:unknown)=>request(h.app).post('/api/v1/resources/employees')
+    .set('Idempotency-Key',randomUUID()).send({expectedRecoveryEpoch:h.epoch,expectedConfigVersion:1,data,reason})
+  await create().expect(403)
+  h.permissions.add('resources:manage')
+  for(const reason of [undefined,'','   ','  Bổ sung nhân sự  ']){
+    await create(reason).expect(200)
+    expect(h.record).toHaveBeenLastCalledWith(expect.anything(),expect.objectContaining({
+      actor:h.actor,at:h.state.now,event:'EMPLOYEE_CHANGED',before:null,
+      reason:reason?.trim()||'Tạo hồ sơ nhân viên',after:expect.objectContaining({duty:'OFF_DUTY'})
+    }))
+  }
+  for(const reason of [null,123,'x'.repeat(256)])await create(reason).expect(422)
+  h.permissions.add('employees:duty')
+  for(const reason of [undefined,'','   ']){
+    await request(h.app).patch('/api/v1/resources/employees/'+h.employee.id+'/duty')
+      .set('Idempotency-Key',randomUUID()).send({expectedRecoveryEpoch:h.epoch,expectedConfigVersion:1,
+        data:{targetStatus:'OFF_DUTY',expectedVersion:1},reason}).expect(422)
+  }
+  expect(h.record).toHaveBeenCalledTimes(4)
+})
 
 it('CAT-01/02/03 authenticates from the session, rejects actor spoofing and scopes writes', async () => {
   const h = setup()

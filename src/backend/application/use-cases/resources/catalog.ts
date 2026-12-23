@@ -102,7 +102,8 @@ export class ManageOperatingCalendar {
   execute(user: Identity, input: { expectedVersion: number; calendar: Calendar }) {
     return command(this.d, user, 'operating-calendar:manage', 'CALENDAR_CHANGED', input, async repo => async state => {
       version(state.calendarVersion, input.expectedVersion)
-      const next = reviseCalendar(state.calendar, input.calendar, state.snapshot, state.now)
+      // A legacy desk only sends regular hours. Clear weekly or dated rules only with an explicit [].
+      const next = reviseCalendar(state.calendar, { ...state.calendar, ...input.calendar }, state.snapshot, state.now)
       await repo.calendar(next)
       return { before: state.calendar, after: { calendar: next, version: state.calendarVersion + 1 } }
     })

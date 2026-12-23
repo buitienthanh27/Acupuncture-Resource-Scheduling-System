@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {Link,Navigate,useLocation,useNavigate,useOutletContext} from 'react-router'
+import {Icon} from '../resources/Art'
+import {positions} from './system'
 import {ApiError,request} from '../resources/api'
 import {type Session} from '../resources/resources'
 import {useConfirmation} from '../Confirmation'
@@ -12,10 +14,10 @@ function Secret({label,name,issue,limit=256}:{label:string;name:string;issue?:st
   return <div className={s.field}>
     <label htmlFor={name}>{label}</label>
     <div className={s.password}>
-      <input id={name} name={name} type={visible?'text':'password'} maxLength={limit} required autoComplete="off"
+      <input id={name} name={name} type={visible?'text':'password'} maxLength={limit} required autoComplete={name==='current'||label==='Mật khẩu'?'current-password':'new-password'}
         aria-invalid={!!issue} aria-describedby={issue?name+'-error':undefined}/>
       <button type="button" aria-label={(visible?'Ẩn ':'Hiện ')+label.toLowerCase()} aria-pressed={visible}
-        onClick={()=>toggle(!visible)}>{visible?'Ẩn':'Hiện'}</button>
+        onClick={()=>toggle(!visible)}><Icon name={visible?'hidden':'eye'}/></button>
     </div>
     {issue&&<small id={name+'-error'} role="alert">{issue}</small>}
   </div>
@@ -91,8 +93,16 @@ export function Auth({mode}:{mode:Mode}){
       pending(true)
       try{
         if(login){
-          const next=await write<{requiresPasswordChange:boolean;recovery?:boolean}>('auth/login',{username,password})
-          navigate(next.recovery?'/ops/recovery':next.requiresPasswordChange?'/change-password':'/board',{replace:true})
+          const next=await write<{requiresPasswordChange:boolean;recovery?:boolean;position?:string}>('auth/login',{username,password})
+          if(import.meta.env.MODE==='web'&&next.position){
+            navigate('/worklist',{replace:true,state:{choose:true}})
+            return
+          }
+          const target=location.state?.returnTo
+          const destination=import.meta.env.MODE==='web'&&typeof target==='string'&&
+            /^\/(?:board|resources|catalog|intake(?:\/(?:history-import|print-sheet|backfill))?|simulation|reports(?:\/(?:daily|pending|overruns|kpis))?|users|role-templates|settings|sessions|audit|change-password)(?:\?|$)/.test(target)
+            ? target : '/board'
+          navigate(next.recovery?'/ops/recovery':next.requiresPasswordChange?'/change-password':destination,{replace:true})
         }else if(change){
           await write('auth/change-password',{current,password},user)
           navigate('/login',{replace:true,state:{changed:true}})
@@ -110,6 +120,7 @@ export function Auth({mode}:{mode:Mode}){
           issue==='INVALID_PASSWORD'?'Kiểm tra lại mật khẩu mới.':
           issue==='UNAUTHENTICATED'||issue==='FORBIDDEN'?(login?'Không thể đăng nhập. Kiểm tra lại thông tin hoặc xem trợ giúp.':
             'Không thể xác thực. Hãy kiểm tra thông tin và thử lại.'):
+          ['WRONG_CLINIC','INCOMPATIBLE_PROTOCOL','STATION_NOT_AUTHORIZED'].includes(issue)?'Thiết bị, cơ sở hoặc phiên bản chưa phù hợp. Liên hệ quản trị viên.':
           login?'Chưa thể kết nối dịch vụ tại máy. Vui lòng thử lại.':
           'Chưa nhận được xác nhận. Hãy kiểm tra bằng cách đăng nhập trước khi thử lại. Nếu cần mã mới, chọn Thay mã khôi phục sau khi đăng nhập.')
       }finally{pending(false);locked.current=false}
@@ -119,7 +130,8 @@ export function Auth({mode}:{mode:Mode}){
   }
   return <Frame wide={!login} note={mode==='setup'?'Bàn giao ban đầu':user?.displayName??'Quầy điều phối'}>
     <h1>{required?'Đổi mật khẩu lần đầu':titles[mode]}</h1>
-    <p>{login?'Dùng tài khoản cá nhân được cấp để làm việc tại quầy.':rotate?'Xác thực bằng mật khẩu hiện tại để nhận mã thay thế.':
+    {change&&user&&<p><strong>{user.displayName}</strong>{user.position?' · '+positions[user.position]:''}</p>}
+    <p>{login?import.meta.env.MODE==='web'?'Bản thử tại máy · Chỉ dùng dữ liệu giả.':'Dùng tài khoản cá nhân được cấp để làm việc tại quầy.':rotate?'Xác thực bằng mật khẩu hiện tại để nhận mã thay thế.':
       mode==='recover'?'Nhập mã dùng một lần đã lưu khi bàn giao. Sau khi đổi mật khẩu, bạn sẽ nhận mã mới.':
       required?'Bạn cần đổi mật khẩu tạm trước khi mở quầy. Dùng từ 12 đến 256 ký tự.':'Mật khẩu mới cần từ 12 đến 256 ký tự.'}</p>
     {login&&Number.isFinite(location.state?.elapsed)&&<p role="status">Đã kết thúc đối chiếu sau {Math.ceil(location.state.elapsed/60000)} phút. {location.state.elapsed>1800000?'Vượt mục tiêu 30 phút. ':''}Quầy vẫn ngừng nhận bệnh.</p>}
@@ -127,7 +139,7 @@ export function Auth({mode}:{mode:Mode}){
     {login&&location.state?.changed&&<p role="status">Đã đổi mật khẩu. Vui lòng đăng nhập lại.</p>}
     <form ref={form} onSubmit={submit} autoComplete="off">
       <fieldset disabled={busy}>
-        {!signedIn&&<label>Tên đăng nhập<input name="username" required maxLength={64} autoComplete="off"/>
+        {!signedIn&&<label>Tên đăng nhập<input name="username" required maxLength={64} autoComplete="username"/>
           {invalid.username&&<small role="alert">{invalid.username}</small>}</label>}
         {mode==='setup'&&<label>Họ tên hiển thị<input name="displayName" required maxLength={120}/>
           {invalid.displayName&&<small role="alert">{invalid.displayName}</small>}</label>}
@@ -143,8 +155,8 @@ export function Auth({mode}:{mode:Mode}){
     {!busy&&(login?<footer>
       <button type="button" aria-expanded={help} onClick={()=>toggle(!help)}>Trợ giúp đăng nhập</button>
       {help&&<><p>Mật khẩu tạm hết hạn sau 24 giờ. Liên hệ Chủ phòng khám hoặc Quản trị viên để xin cấp lại.</p>
-        <Link to="/recover">Quên mật khẩu Chủ phòng khám</Link></>}
-    </footer>:required&&user?<Exit user={user}/>:<Link to={signedIn?'/board':'/login'}>{signedIn?'Hủy':'Về đăng nhập'}</Link>)}
+        {import.meta.env.MODE!=='web'&&<Link to="/recover">Quên mật khẩu Chủ phòng khám</Link>}</>}
+    </footer>:required&&user?<Exit user={user}/>:<Link to={signedIn?(user?.position?'/worklist':'/board'):'/login'}>{signedIn?'Hủy':'Về đăng nhập'}</Link>)}
     {confirmation.modal}
   </Frame>
 }

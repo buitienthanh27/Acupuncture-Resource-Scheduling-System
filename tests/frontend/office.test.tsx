@@ -48,10 +48,30 @@ async function start(tab:string,action:string|RegExp){
   fireEvent.click(await screen.findByRole('button',{name:action}))
 }
 
+it('CAT-03-S8 creates a complete profile without a reason',async()=>{
+  const {writes}=fixture()
+  await start('staff','Thêm nhân viên')
+  const submit=panel().getByRole('button',{name:'Thêm nhân viên'})
+  expect(submit.hasAttribute('disabled')).toBe(true)
+  fill(/Mã nhân viên/,'NV02')
+  fill(/Họ và tên/,'Nhân viên mẫu')
+  fill(/Chức danh/,'KTV')
+  expect(panel().getByLabelText(/Lý do/).hasAttribute('required')).toBe(false)
+  expect(submit.hasAttribute('disabled')).toBe(false)
+  fireEvent.click(submit)
+  await screen.findByText('Đã lưu thay đổi.')
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toMatchObject({url:'/api/v1/resources/employees',body:{data:{code:'NV02'}}})
+})
+
 it('CAT-03/06 keeps actual responsibility visible after pending leave, including restart',async()=>{
   const {staff,api,writes}=fixture('TEAM_LEAD')
   api.save=()=>{staff.pending='OFF_DUTY';return Response.json({configVersion:3,pending:true},{status:202})}
   await start('staff','NV01 · Nghỉ')
+  expect(disabled('Yêu cầu nghỉ')).toBe(true)
+  fill(/Lý do/,'   ')
+  expect(disabled('Yêu cầu nghỉ')).toBe(true)
+  expect(writes).toHaveLength(0)
   fill(/Lý do/,'Bàn giao')
   click('Yêu cầu nghỉ')
   await screen.findByText('Đang bàn giao',{selector:'span'})

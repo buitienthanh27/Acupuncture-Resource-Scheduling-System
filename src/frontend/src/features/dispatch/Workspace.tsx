@@ -1,16 +1,28 @@
 import {useDrawer} from '../Confirmation'
 import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react'
-import {Link} from 'react-router'
-import {Sidebar} from '../resources/Navigation'
+import {Link,useOutletContext} from 'react-router'
+import {DeskPage} from '../resources/DeskLayout'
 import {session} from '../resources/api'
 import type {Session} from '../resources/resources'
 import {Icon} from '../resources/Art'
 import {rights} from '../intake/desk'
-import base from '../resources/Resources.module.css'
 import {problem} from './dispatch'
 import s from './Board.module.css'
 
-export function Workspace({reports=false,children}:{reports?:boolean;children:(user:Session,expire:()=>void)=>ReactNode}){
+type WorkspaceProps={reports?:boolean;children:(user:Session,expire:()=>void)=>ReactNode}
+function expireDesk(){window.dispatchEvent(new Event('clinicflow-expired'))}
+
+export function Workspace({reports=false,children}:WorkspaceProps){
+  const user=useOutletContext<Session|undefined>()
+  if(!user)return <StandaloneWorkspace reports={reports}>{children}</StandaloneWorkspace>
+  if(!reports||rights(user.roles).lead)return children(user,expireDesk)
+  return <DeskPage section="reports" user={user} readOnly busy refresh={()=>{}}>
+    <main className={s.empty} role="status"><Icon name="lock"/><h2>Tài khoản không có quyền mô phỏng</h2>
+      <Link to="/board">Về điều phối</Link></main>
+  </DeskPage>
+}
+
+function StandaloneWorkspace({reports=false,children}:WorkspaceProps){
   const [user,set]=useState<Session>()
   const [error,show]=useState('')
   const [attempt,retry]=useState(0)
@@ -43,17 +55,17 @@ export function Workspace({reports=false,children}:{reports?:boolean;children:(u
       window.removeEventListener('pointerdown',activity);window.removeEventListener('keydown',activity)}
   },[user,expire])
   if(user&&(!reports||rights(user.roles).lead))return children(user,expire)
-  return <div className={base.shell}><Sidebar user={user} board={!reports} reports={reports} readOnly busy={false}
-    refresh={()=>retry(n=>n+1)}/><main className={s.empty} role="status"><Icon name="lock"/>
+  return <DeskPage user={user} section={reports?'reports':'board'} readOnly busy={false}
+    refresh={()=>retry(n=>n+1)}><main className={s.empty} role="status"><Icon name="lock"/>
     <h2>{user?'Tài khoản không có quyền mô phỏng':error||'Đang kiểm tra phiên…'}</h2>
-    {user?<Link to="/board">Về điều phối</Link>:error&&<button onClick={()=>retry(n=>n+1)}>Thử lại</button>}</main></div>
+    {user?<Link to="/board">Về điều phối</Link>:error&&<button onClick={()=>retry(n=>n+1)}>Thử lại</button>}</main></DeskPage>
 }
 
-export function Drawer({title,sub,children,close,busy=false,wide=false,footer,feedback}:{
-  title:string;sub?:string;children:ReactNode;close():void;busy?:boolean;wide?:boolean;footer?:ReactNode;feedback?:ReactNode
+export function Drawer({title,sub,children,close,busy=false,wide=false,restored=false,footer,feedback}:{
+  title:string;sub?:string;children:ReactNode;close():void;busy?:boolean;wide?:boolean;restored?:boolean;footer?:ReactNode;feedback?:ReactNode
 }){
   const ref=useRef<HTMLDialogElement>(null)
-  const guard=useDrawer(ref,busy,close)
+  const guard=useDrawer(ref,busy,close,restored)
   const key=useId()
   useEffect(()=>{
     const node=ref.current!,source=document.activeElement as HTMLElement|null

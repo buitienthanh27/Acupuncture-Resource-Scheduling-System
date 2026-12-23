@@ -18,7 +18,7 @@ import { createApp } from '../../src/backend/bootstrap/app.js'
 it('DSP-05/06/10/11 and SIM-03, six dispatch groups on local HTTPS', async () => {
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(file => existsSync(file))
-  if (!executablePath || !existsSync('dist/frontend/index.html')) throw new Error('Requires local Chrome or Edge and npm run build')
+  if (!executablePath || !existsSync('dist/frontend/index.html')) throw new Error('Requires local Chrome or Edge and npm run build:desktop')
   const db = fixture()
   const role = 'runtime_' + db.schema
   const runtime = new Pool({ ...testDatabase(process.env), options: '-c search_path=' + db.schema + ',public -c role=' + role })

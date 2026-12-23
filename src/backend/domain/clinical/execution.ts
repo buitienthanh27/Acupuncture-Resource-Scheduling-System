@@ -74,12 +74,24 @@ export function stop(s:Step,at:number,...kinds:SegmentKind[]){
   check(open.length&&open.every(r=>at>r.start),'INVALID_ACTUAL_TIME')
   for(const r of open)r.end=at
 }
-export function startStep(t:Treatment,s:Step,c:Tick,between:number){
+export function lastDirect(steps:readonly Step[]) {
+  return steps.filter(p=>p.start!==null && p.kind!=='MACHINE_RUN')
+    .sort((a,b)=>a.start!-b.start!).at(-1)
+}
+
+export function startStep(t:Treatment,s:Step,c:Tick,between:number,signedPair?:readonly [string,string]){
   const previous=t.steps.slice(0,t.steps.indexOf(s)).filter(x=>x.status!=='SKIPPED')
+  const [setup,run,close]=previous
+  const parallel=s.kind==='DIRECT' && previous.length===3 && setup?.status==='COMPLETED' &&
+    run?.kind==='MACHINE_RUN' && run.status==='IN_PROGRESS' && run.start!==null &&
+    close?.kind==='CLOSEOUT' && close.status==='PLANNED' && close.execution===run.execution &&
+    signedPair?.[0]===run.item && signedPair[1]===s.item && run.employee!==s.employee &&
+    run.planned===s.planned && c.at>=run.start &&
+    c.at+s.due-s.planned+between*minute<=run.start+run.due-run.planned
   check(t.steps.includes(s)&&s.status==='PLANNED'&&s.employee&&
-    (t.status==='RESERVED'||t.status==='IN_PROGRESS')&&previous.every(p=>p.status==='COMPLETED'),'INVALID_STEP')
+    (t.status==='RESERVED'||t.status==='IN_PROGRESS')&&(parallel||previous.every(p=>p.status==='COMPLETED')),'INVALID_STEP')
   const last=previous.at(-1)
-  check(!last||last.end!==null&&c.at>=last.end+(last.execution===s.execution?0:between*minute),'INVALID_ACTUAL_TIME')
+  check(parallel||!last||last.end!==null&&c.at>=last.end+(last.execution===s.execution?0:between*minute),'INVALID_ACTUAL_TIME')
   const bed=occupied(t)
   if(bed.contact===null)contact(t,bed,c.at)
   delete t.notes.verified

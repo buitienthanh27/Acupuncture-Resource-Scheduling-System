@@ -28,7 +28,7 @@
 }
 @page {size:A4 portrait;margin:0}
 @media print {
-  .root>aside,.workspace>nav,.root .settings {display:none}
-  .root,.workspace,.preview {display:block!important;height:auto!important;overflow:visible!important;padding:0!important;background:white}
+  :has(>.workspace)>aside,.workspace>nav,.settings {display:none}
+  :has(>.workspace),.workspace,.preview {display:block!important;height:auto!important;overflow:visible!important;padding:0!important;background:white}
   .paper {min-height:auto;break-inside:avoid}
 }

@@ -13,10 +13,21 @@ const profile = z.strictObject({
   mix: z.array(z.strictObject({ packageId: z.uuid(), weight: z.int32().positive() })).nonempty(),
   initialExamRatio: z.number().min(0).max(1),
 })
-function cancellation(res: Response) {
+async function respondToCalculation(res: Response, calculate: (signal: AbortSignal) => Promise<unknown>) {
+  if (res.destroyed) return
   const control = new AbortController()
-  res.once('close', () => { if (!res.writableEnded) control.abort() })
-  return control.signal
+  const { signal } = control
+  const disconnect = () => { if (!res.writableEnded) control.abort() }
+  res.once('close', disconnect)
+  try {
+    const value = await calculate(signal)
+    if (!signal.aborted) res.json({ value })
+  } catch (error) {
+    const cancelled = error === signal.reason || error instanceof DomainError && error.code === 'CANCELLED'
+    if (!signal.aborted || !cancelled) throw error
+  } finally {
+    res.off('close', disconnect)
+  }
 }
 
 const tick = z.int().nonnegative()
@@ -69,14 +80,16 @@ export function dispatchRouter(api: Handlers, authenticate: (review?:boolean) =>
   },json,api.execution)
   const syntheticJson = express.json({ limit:'512kb' })
   router.post('/simulations/run', auth, syntheticJson, async (req, res) => {
-    res.json({ value: await api.simulate.execute(res.locals.actor, scenario.parse(req.body), cancellation(res)) })
+    const input = scenario.parse(req.body)
+    await respondToCalculation(res, signal => api.simulate.execute(res.locals.actor, input, signal))
   })
   router.post('/simulations/compare', auth, syntheticJson, async (req, res) => {
     const { before, after } = z.strictObject({ before:scenario, after:scenario }).parse(req.body)
-    const signal = cancellation(res)
-    const a = await api.simulate.execute(res.locals.actor, before, signal)
-    const b = await api.simulate.execute(res.locals.actor, after, signal)
-    res.json({ value: { before:a, after:b, comparison:api.compare.execute(a,b) } })
+    await respondToCalculation(res, async signal => {
+      const a = await api.simulate.execute(res.locals.actor, before, signal)
+      const b = await api.simulate.execute(res.locals.actor, after, signal)
+      return { before:a, after:b, comparison:api.compare.execute(a,b) }
+    })
   })
   router.get('/dispatch/completed',auth,async(req,res)=>{
     res.json({value:await api.board.closed(res.locals.actor,z.string().trim().max(100).default('').parse(req.query.q))})
@@ -88,16 +101,18 @@ export function dispatchRouter(api: Handlers, authenticate: (review?:boolean) =>
     machine:z.uuid().nullable(), monitor:z.uuid().nullable(), closer:z.uuid().nullable(), mover:z.uuid().nullable()})
   router.post('/dispatch/evaluate', auth, json, async (req, res) => {
     const {manual}=z.strictObject({manual:choice.optional()}).parse(req.body ?? {})
-    const value = await api.evaluate.execute(res.locals.actor, cancellation(res),manual)
-    const { revision, windowKey, mode, asOf, expected } = value
-    const schedule = value.schedule.filter(p => p.start === asOf)
-    const proposal = schedule.length && (manual || mode === 'RECOMMEND_ONLY') ? selection.parse({ revision, windowKey, mode, asOf, schedule, expected }) : null
-    const signature = proposal && !manual ? api.sign(JSON.stringify([value.epoch, value.configVersion, proposal])) : null
-    res.json({ value: { ...value, proposal, signature } })
+    await respondToCalculation(res, async signal => {
+      const value = await api.evaluate.execute(res.locals.actor, signal, manual)
+      const { revision, windowKey, mode, asOf, expected } = value
+      const schedule = value.schedule.filter(p => p.start === asOf)
+      const proposal = schedule.length && (manual || mode === 'RECOMMEND_ONLY') ? selection.parse({ revision, windowKey, mode, asOf, schedule, expected }) : null
+      const signature = proposal && !manual ? api.sign(JSON.stringify([value.epoch, value.configVersion, proposal])) : null
+      return { ...value, proposal, signature }
+    })
   })
   router.post('/dispatch/shift-capacity/evaluate', auth, json, async (req, res) => {
     const input = z.strictObject({ profile: profile.nullish() }).parse(req.body ?? {})
-    res.json({ value: await api.forecast.execute(res.locals.actor, input.profile ?? null, cancellation(res)) })
+    await respondToCalculation(res, signal => api.forecast.execute(res.locals.actor, input.profile ?? null, signal))
   })
   function command(path: string, op: z.infer<typeof controls>['operation'], method: 'post'|'patch' = 'post') {
     router[method](path, auth, json, async (req, res) => {

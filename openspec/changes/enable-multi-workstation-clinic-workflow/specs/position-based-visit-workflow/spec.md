@@ -120,7 +120,7 @@ Theo POS-15, hệ thống SHALL chỉ chuyển sai lệch trong đợt cho Hồ 
 - **AND** không tự ghi mới một lần ra viện hoặc mở lại tài nguyên
 
 ### Requirement: POS-06 Màn hình công việc và lỗi giữa các trạm
-Mỗi vị trí SHALL có danh sách công việc đúng quyền, nhận diện rõ người, lượt, trạng thái, bước kế tiếp và điểm đang chờ. Khi dữ liệu đổi, hệ thống MUST bảo vệ đích thao tác và nháp còn hợp lệ trong phiên. Nhắc việc chỉ tới người được phép. Theo ĐP05A và ĐP07A, Lịch nguồn lực SHALL mặc định một hàng mỗi giường theo phòng, đổi được sang người hoặc máy. Phòng thủ thuật mở cùng sơ đồ ở góc nhìn một phòng, giữ định danh giường, lượt và bộ lọc còn hợp lệ.
+Mỗi vị trí SHALL chỉ thấy công việc và nhắc việc đúng quyền, rõ người, lượt, trạng thái, điểm chờ và bước tiếp. Khi dữ liệu đổi, hệ thống MUST giữ đích thao tác và nháp còn hợp lệ trong phiên. Theo ĐP05A và ĐP07A, Lịch nguồn lực SHALL mặc định một hàng mỗi giường theo phòng, đổi được sang người hoặc máy. Phòng thủ thuật dùng cùng sơ đồ ở góc nhìn một phòng, giữ định danh giường, lượt và bộ lọc còn hợp lệ. Phản hồi và chuyển động tuân thủ ARC-09.
 
 #### Scenario: POS-06-S1 Danh sách đổi thứ tự
 - **GIVEN** người dùng đang nhập cho L01 và L02 xuất hiện ở đầu danh sách

@@ -37,7 +37,13 @@ export async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:S
   const conditions=pending.length?evaluateOrder(chart.history,pending,policy,state.now):[]
   const locked=pending.filter(i=>conditions.some(r=>r.procedureId===i.procedureId&&!r.allowed)).map(i=>i.orderItemId)
   const possible=supported(pending,order.pkg.concurrentPairs??[],policy.concurrentPairs)
-  const invalid=order.pairs.filter(pair=>!includes(possible,pair)&&pair.some(id=>!order.started.includes(id)))
+  // An explicitly signed RUN/DIRECT pair remains checkable after setup starts.
+  // Generic pair amendments still apply to pending items only.
+  const signed=order.version===1?order.evidence.runWithDirect:undefined
+  const validSigned=signed && includes(order.pairs,signed) &&
+    includes(supported(order.items,order.pkg.concurrentPairs??[],policy.concurrentPairs),signed)
+  const invalid=order.pairs.filter(pair=>!includes(possible,pair)&&!(validSigned&&signed&&includes([signed],pair))&&
+    pair.some(id=>!order.started.includes(id)))
   const historyRevision=d.digest(JSON.stringify([v.patientId,v.id,chart,order.version,version,c.version,state.epoch]))
   const code=chart.current&&history.diagnoses.find(h=>h.id===chart.current?.catalogId)
   requireFact(code&&chart.current,'HISTORY_REVIEW')

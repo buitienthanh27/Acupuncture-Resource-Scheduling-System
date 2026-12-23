@@ -28,7 +28,7 @@ function model(panel:Panel){
   return {panel,user,pick:vi.fn(),selectBed:vi.fn(),board:{...version,start,gate:'OPEN',recoveryEpoch:'ep',actorId:'u',accepting:true,cutoff:start+40*minute,
     shiftEnd:start+60*minute,mode:'RECOMMEND_ONLY',preferences:{tieBreakMode:'CONTINUITY',waitAlertMinutes:30,waitAlertBypasses:2},
     visits:[first],active:[],employees:[free,{...free,id:'old',name:'Người cũ',busy:true,busyUntil:start+10*minute}],
-    beds:[{id:'g',code:'G1',kind:'TREATMENT_BED',admin:'ACTIVE',state:'READY'}],machines:[],
+    beds:[{id:'g',code:'G1',zone:'MAIN',kind:'TREATMENT_BED',admin:'ACTIVE',state:'READY'}],machines:[],
     packages:[{id:'pk',name:'Gói mẫu',minutes:15}]},
     now:start,bed:'g',selected:'p',open:vi.fn(),access:{presence:true,lead:true},evalResult,profile,forecast,
     send:vi.fn(),setProfile:vi.fn()} as unknown as BoardUI

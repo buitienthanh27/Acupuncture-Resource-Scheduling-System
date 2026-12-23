@@ -12,6 +12,14 @@ function icon(){
   return nativeImage.createFromBitmap(pixels,{width:32,height:32})
 }
 export const reminderText='Có việc đến hạn. Mở ClinicFlow để kiểm tra.'
+const publicRoutes=new Set(['/','/login','/setup','/recover'])
+const verifyDeskSession=`new Promise(resolve=>{
+  const timeout=setTimeout(()=>resolve(false),5000)
+  window.dispatchEvent(new CustomEvent('clinicflow-tray-resume',{detail:valid=>{
+    clearTimeout(timeout)
+    resolve(valid===true)
+  }}))
+})`
 export function stationTray(window:BrowserWindow,host:Host,stop:()=>Promise<void>,demo=false){
   const tray=new Tray(icon())
   const exit=guardExit(window,stop,()=>window.hide())
@@ -21,11 +29,13 @@ export function stationTray(window:BrowserWindow,host:Host,stop:()=>Promise<void
     restoring=true
     try{
       if(!window.isVisible()){
-        // Re-enter the guarded React route in a fresh document before making it visible.
-        // Loading the route never counts as user activity or renews the session.
         const url=URL.parse(window.webContents.getURL())
-        const path=url?.origin===host.origin?url.pathname:'/'
-        await window.loadURL(host.origin+path)
+        if(url?.origin!==host.origin)await window.loadURL(host.origin)
+        else if(!publicRoutes.has(url.pathname)){
+          // Keep the existing form and route only after the hidden document has checked its session.
+          const valid=await window.webContents.executeJavaScript(verifyDeskSession).catch(()=>false)
+          if(!valid&&!window.isDestroyed())await window.loadURL(url.href)
+        }
         if(!window.isDestroyed())window.show()
       }
       if(!window.isDestroyed()){

@@ -24,6 +24,14 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
   }
   if (parts.slice(index).some(p => p.deskUntil !== undefined)) return 'INVALID_DEVICE'
   if (plan.start !== cursor) return 'INVALID_START'
+  // Validate the physical tail independently of the order of items in the prescription.
+  const [,run,close,direct]=parts
+  const nested=parts.length===4 && run?.kind==='MACHINE_RUN' && close?.kind==='CLOSEOUT' &&
+    direct?.kind==='DIRECT' && direct.start<close.end
+  if(nested && (v.needsExam || v.items.length!==2 || v.items.some(item=>item.dependsOn.length) ||
+    v.runWithDirect?.[0]!==run.item || v.runWithDirect[1]!==direct.item ||
+    run.employee===direct.employee || close.employee===direct.employee ||
+    direct.start!==run.start || direct.busyUntil>run.end))return 'INVALID_OVERLAP'
   const seen = new Set<string>()
   const moved = new Set<string>()
   const flexible = v.orderFlexible && v.packageFlexible && policy.sequence === 'FLEXIBLE'
@@ -48,6 +56,7 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
     }
     for (const [i, step] of item.steps.entries()) {
       const part = parts[index++]
+      if(nested && part===direct)cursor=run.start
       if (!part || part.kind !== step.stepKind || part.item !== item.id || part.start !== cursor ||
           !Number.isSafeInteger(step.durationMinutes) || step.durationMinutes <= 0 ||
           part.end !== cursor + step.durationMinutes * minute) return 'INCOMPLETE_ORDER'
@@ -58,13 +67,15 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
       if (part.kind === 'MACHINE_RUN' && item.steps[i-1]?.stepKind !== 'SETUP_DIRECT') return 'MISSING_SETUP'
       if (part.kind === 'CLOSEOUT' && (item.steps[i-1]?.stepKind !== 'MACHINE_RUN' ||
         (!step.allowCloseoutHandoff && parts[index-3]?.employee !== part.employee))) return 'INVALID_CLOSEOUT'
-      const clean = i < item.steps.length - 1 ? 0 : n < v.items.length - 1 ? policy.between : policy.cleanup
+      const clean = nested && part===direct ? policy.between : nested && part===close ? policy.cleanup :
+        i < item.steps.length - 1 ? 0 : n < v.items.length - 1 ? policy.between : policy.cleanup
       const transition = part.kind === 'MACHINE_RUN' ? 0 : policy.transition
       if (part.busyUntil !== part.end + Math.max(clean, transition) * minute) return 'MISSING_BUFFER'
       cursor = part.end + clean * minute
     }
   }
-  if (parts.length !== index || plan.release !== cursor || plan.treatmentEnd !== parts.at(-1)?.end ||
+  if(nested)cursor=close.end+policy.cleanup*minute
+  if (parts.length !== index || plan.release !== cursor || plan.treatmentEnd !== (nested?close.end:parts.at(-1)?.end) ||
       cursor > shiftEnd || parts.some(p => p.busyUntil > shiftEnd)) return 'INVALID_RELEASE'
   const held = [...existing]
   const requested = claims(plan)

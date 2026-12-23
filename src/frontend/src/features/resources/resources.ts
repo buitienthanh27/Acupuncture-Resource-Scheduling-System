@@ -32,6 +32,8 @@ export interface Snapshot {
   revision: string
 }
 export interface Session {
+  position?:string
+  positions?:string[]
   recovery?:boolean
   displayName?:string
   id: string

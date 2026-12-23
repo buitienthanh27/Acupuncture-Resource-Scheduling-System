@@ -74,3 +74,15 @@ export interface Dependencies {
   publish(event: { operation: string; revision: string; value: unknown }): void
   notifyFailure(): void
 }
+
+export interface WorkingTimeStore {
+  read(tx:Tx,employeeId:string,windowKey:string):Promise<{start:number;end:number}|null>
+  save(tx:Tx,employeeId:string,windowKey:string,start:number,end:number):Promise<void>
+}
+export interface ShiftDependencies {
+  catalog:RepositoryScope<CatalogStore>
+  hours:WorkingTimeStore
+  claim(tx:Tx,input:Action):Promise<Result|null>
+  remember(tx:Tx,input:Action,receipt:Result):Promise<void>
+  audit(tx:Tx,input:Audit & {entity:string;entityType:'shift'}):Promise<void>
+}

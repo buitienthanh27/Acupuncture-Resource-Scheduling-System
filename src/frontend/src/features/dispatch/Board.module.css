@@ -84,7 +84,7 @@
 .note button {min-height:48px;margin-left:auto;padding:6px 12px}
 .drawer {height:100dvh;max-height:100dvh;width:min(540px,96vw);max-width:96vw;margin:0 0 0 auto;padding:0;border:0;
   font:inherit;color:var(--ink);background:#fff;box-shadow:-12px 0 42px #122f2930;overflow:hidden}
-.drawer[open] {display:flex;flex-direction:column}
+.drawer[open] {animation:cf-open-panel var(--motion-panel) var(--ease-open);display:flex;flex-direction:column}
 .drawer[data-wide=true] {width:min(880px,96vw)}
 .drawer::backdrop {background:rgba(8,38,34,.33)}
 .drawer header,.drawer footer {padding:18px 22px;border-bottom:1px solid var(--line);flex-shrink:0}

@@ -1,0 +1,207 @@
+import type { PoolClient } from 'pg'
+import { DomainError } from '../../../domain/shared/domain-error.js'
+import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
+import type { FlowVisit, FlowStore } from '../../../application/ports/clinical/flow.js'
+import type { FlowActor } from '../../../application/contracts/clinical-flow.js'
+
+function changed(count:number|null) {
+  if(count!==1)throw new DomainError('STALE_REVISION')
+}
+
+export class PgFlow implements FlowStore {
+  constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
+  async visit(tx:Tx,id:string,lock:boolean) {
+    const db=this.resolve(tx)
+    if(lock){
+      await db.query('SELECT id FROM patients WHERE id=(SELECT patient_id FROM visits WHERE id=$1) FOR UPDATE',[id])
+      await db.query('SELECT id FROM treatment_courses WHERE id=(SELECT course_id FROM visits WHERE id=$1) FOR UPDATE',[id])
+      await db.query('SELECT id FROM visits WHERE id=$1 FOR UPDATE',[id])
+      await db.query('SELECT id FROM initial_examinations WHERE visit_id=$1 FOR UPDATE',[id])
+      await db.query('SELECT id FROM visit_work_assignments WHERE visit_id=$1 AND ended_at IS NULL ORDER BY id FOR UPDATE',[id])
+    }
+    const result=await db.query<FlowVisit>(`SELECT v.id AS "visitId",v.patient_id AS "patientId",v.version,
+      c.id AS "courseId",c.version AS "courseVersion",c.completed_sessions AS completed,c.total_sessions AS total,
+      v.status AS state,v.intake_window_snapshot->>'windowKey' AS "windowKey",v.bp_measured_at IS NOT NULL AS measured,
+      c.status AS "courseStatus",e.id AS "examId",e.version AS "examVersion",e.examiner_employee_id AS "examinerId",
+      COALESCE(v.course_overrun_ack @> jsonb_build_object('visitId',v.id,'courseId',c.id,'courseVersion',c.version,
+        'completed',c.completed_sessions,'total',c.total_sessions),false) AS "overrunApproved",
+      e.exam_desk_id AS "deskId",t.id AS "sessionId",t.version AS "sessionVersion",t.bed_id AS "bedId",
+      t.status AS "sessionStatus",o.confirmed_by_user_id AS "signerId",a.recipient_id AS recipient,
+      a.version AS "recordVersion",a.id AS "recordId",c.closure_decision AS decision,
+      c.record_completed_at IS NOT NULL AS verified,c.discharge_recorded_at IS NOT NULL AS discharged,
+      (SELECT jsonb_build_object('id',q.id,'reason',q.reason,'reply',q.reply,'signerId',q.signer_id)
+       FROM course_record_queries q WHERE q.visit_id=v.id ORDER BY q.requested_at DESC,q.id LIMIT 1) AS query
+      FROM visits v JOIN treatment_courses c ON c.id=v.course_id AND c.patient_id=v.patient_id
+      LEFT JOIN initial_examinations e ON e.visit_id=v.id AND e.status<>'CANCELLED'
+      LEFT JOIN treatment_orders o ON o.visit_id=v.id
+      LEFT JOIN treatment_sessions t ON t.visit_id=v.id AND t.status<>'CANCELLED' AND t.dispatch_source<>'RETROACTIVE'
+      LEFT JOIN visit_work_assignments a ON a.visit_id=v.id AND a.position='RECORDS' AND a.status<>'CANCELLED'
+      WHERE v.id=$1 AND NOT v.is_retroactive_backfill ORDER BY a.ended_at DESC NULLS FIRST LIMIT 1`,[id])
+    return result.rows[0]??null
+  }
+  async guideAssigned(tx:Tx,visitId:string,accountId:string){
+    const result=await this.resolve(tx).query(`SELECT id FROM visit_work_assignments WHERE visit_id=$1
+      AND recipient_id=$2 AND position='GUIDE' AND status IN ('ASSIGNED','IN_PROGRESS','DONE') FOR SHARE`,[visitId,accountId])
+    return !!result.rowCount
+  }
+  async assigned(tx:Tx,id:string,employeeId:string,stepId?:string) {
+    const found=await this.resolve(tx).query(`SELECT st.id FROM treatment_session_steps st
+      WHERE st.session_id=$1 AND ($3::uuid IS NULL OR st.id=$3)
+      AND (CASE WHEN st.step_kind='MACHINE_RUN' THEN st.monitor_employee_id ELSE st.assigned_employee_id END)=$2
+      AND st.step_kind<>'HISTORICAL' AND (st.status<>'SKIPPED' OR ($3 IS NULL AND EXISTS(
+        SELECT 1 FROM treatment_sessions t WHERE t.id=st.session_id AND t.status='AWAITING_CLEANUP'
+          AND t.actual_started_at IS NULL AND t.primary_employee_id=$2))) FOR SHARE`,[id,employeeId,stepId??null])
+    return !!found.rowCount
+  }
+  async examBusy(tx:Tx,id:string) {
+    return (await this.resolve(tx).query<{employee:string;desk:string}>(`SELECT examiner_employee_id AS employee,
+      exam_desk_id AS desk FROM initial_examinations WHERE id<>$1 AND status IN ('WAITING','IN_PROGRESS')
+      AND exam_desk_id IS NOT NULL`,[id])).rows
+  }
+  async assign(tx:Tx,v:FlowVisit,employee:string,desk:string,start:number,due:number,staffEnd:number,deskEnd:number) {
+    const db=this.resolve(tx)
+    changed((await db.query(`UPDATE initial_examinations SET examiner_employee_id=$1,exam_desk_id=$2,
+      planned_range=tstzrange($3,$4,'[)'),version=version+1 WHERE id=$5 AND version=$6 AND status='WAITING'`,
+    [employee,desk,new Date(start),new Date(due),v.examId,v.examVersion])).rowCount)
+    await db.query("UPDATE resource_reservations SET status='RELEASED' WHERE initial_exam_id=$1 AND reservation_phase='PLANNED' AND status='ACTIVE'",[v.examId])
+    await db.query(`INSERT INTO resource_reservations(id,resource_kind,resource_id,reservation_phase,initial_exam_id,occupied_range)
+      VALUES(uuidv4(),'EXAM_DESK',$1,'PLANNED',$3,tstzrange($4,$5,'[)')),
+            (uuidv4(),'STAFF_DIRECT',$2,'PLANNED',$3,tstzrange($4,$6,'[)'))`,
+    [employee,desk,v.examId,new Date(start),new Date(deskEnd),new Date(staffEnd)])
+  }
+  async measured(tx:Tx,ids:string[]) {
+    return (await this.resolve(tx).query<{id:string}>('SELECT id FROM visits WHERE id=ANY($1::uuid[]) AND bp_measured_at IS NOT NULL',[ids])).rows.map(r=>r.id)
+  }
+  async daily(tx:Tx,patientId:string,now:number){
+    const result=await this.resolve(tx).query<{day:string;used:number;allowed:number}>(`
+      WITH local_day AS (SELECT ($2::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS d)
+      SELECT to_char(d,'YYYY-MM-DD') AS day,
+        (SELECT count(DISTINCT t.visit_id)::int FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id
+          WHERE v.patient_id=$1 AND t.actual_started_at>=d::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'
+            AND t.actual_started_at<(d+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') AS used,
+        COALESCE((SELECT max(total) FROM patient_day_limits WHERE patient_id=$1 AND treatment_day=d),1) AS allowed
+      FROM local_day`,[patientId,new Date(now)])
+    return result.rows[0]!
+  }
+  async usedToday(tx:Tx,patientId:string,now:number){
+    const {used,allowed}=await this.daily(tx,patientId,now)
+    return used>=allowed
+  }
+  async approveDay(tx:Tx,v:FlowVisit,doctor:string,total:number,reason:string,now:number){
+    changed((await this.resolve(tx).query(`INSERT INTO patient_day_limits
+      (patient_id,treatment_day,total,visit_id,actor_id,doctor_id,reason,confirmed_at)
+      SELECT $1,($7::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,$2,$3,$4,$5,$6,$7
+      FROM treatment_orders o JOIN patient_diagnoses d ON d.id=(SELECT patient_diagnosis_id FROM visits WHERE id=$3)
+      WHERE o.visit_id=$3 AND o.confirmed_by_user_id=$4 AND d.confirmed_by_employee_id=$5
+      ON CONFLICT DO NOTHING`,[v.patientId,total,v.visitId,v.signerId,doctor,reason,new Date(now)])).rowCount)
+  }
+  async deferred(tx:Tx,courseId:string,patientId:string) {
+    const row=(await this.resolve(tx).query<{id:string;deferred:boolean}>(`SELECT id,
+      status='LEFT_WAITING' AND cancel_or_stop_reason='SHIFT_CAPACITY_DEFERRED' AS deferred
+      FROM visits WHERE course_id=$1 AND patient_id=$2 ORDER BY arrived_at DESC,id LIMIT 1 FOR UPDATE`,
+      [courseId,patientId])).rows[0]
+    return row?.deferred?row.id:null
+  }
+  async lastOrder(tx:Tx,v:FlowVisit){
+    const rows=await this.resolve(tx).query<{visitId:string;orderId:string;version:number;diagnosisId:string;employeeId:string;signerId:string}>(`
+      SELECT prior.id AS "visitId",o.id AS "orderId",o.version,d.diagnosis_code_id AS "diagnosisId",
+        d.confirmed_by_employee_id AS "employeeId",o.confirmed_by_user_id AS "signerId"
+      FROM visits prior JOIN treatment_orders o ON o.visit_id=prior.id
+      JOIN patient_diagnoses d ON d.id=prior.patient_diagnosis_id AND d.effective_to IS NULL
+      WHERE prior.course_id=$1 AND prior.patient_id=$2 AND prior.id<>$3 AND NOT prior.is_retroactive_backfill
+      AND o.clinical_review->>'actor'=o.confirmed_by_user_id::text
+      AND o.clinical_review->>'employeeId'=d.confirmed_by_employee_id::text
+      AND nullif(btrim(d.source_ref),'') IS NOT NULL
+      AND prior.id=(SELECT p.id FROM visits p JOIN treatment_orders po ON po.visit_id=p.id
+        WHERE p.course_id=$1 AND p.id<>$3 ORDER BY p.arrived_at DESC,p.id LIMIT 1)
+      AND (prior.status='COMPLETED' OR (prior.status='LEFT_WAITING' AND prior.cancel_or_stop_reason='SHIFT_CAPACITY_DEFERRED'
+        AND prior.id=(SELECT deferred_from_visit_id FROM visits WHERE id=$3)))
+      ORDER BY prior.arrived_at DESC LIMIT 1 FOR SHARE OF o,d`,[v.courseId,v.patientId,v.visitId])
+    return rows.rows[0]??null
+  }
+  async endGuidance(tx:Tx,id:string){
+    await this.resolve(tx).query(`UPDATE visit_work_assignments SET status='CANCELLED',ended_at=clock_timestamp(),
+      version=version+1 WHERE visit_id=$1 AND position='GUIDE' AND ended_at IS NULL`,[id])
+  }
+  async copyOrder(tx:Tx,v:FlowVisit,source:string,version:number,actor:string,now:number) {
+    const db=this.resolve(tx)
+    const stamp=new Date(now)
+    // Preserve the signed source. Never attribute a clinical signature to reception.
+    changed((await db.query(`INSERT INTO treatment_orders(id,visit_id,service_package_id,package_snapshot,sequence_mode,
+      ordered_items,confirmed_by_user_id,clinical_review)
+      SELECT uuidv4(),$1,o.service_package_id,o.package_snapshot,'FIXED',
+        (SELECT jsonb_agg(jsonb_set(item,'{orderItemId}',to_jsonb(uuidv4())) ORDER BY n)
+          FROM jsonb_array_elements(o.ordered_items) WITH ORDINALITY AS s(item,n)),
+        o.confirmed_by_user_id,jsonb_build_object('sourceOrder',o.id,'sourceVersion',o.version,'checkedBy',$4::uuid,
+          'checkedAt',$5::timestamptz,'employeeId',o.clinical_review->'employeeId','actor',o.confirmed_by_user_id)
+      FROM treatment_orders o WHERE o.id=$2 AND o.version=$3`,[v.visitId,source,version,actor,stamp])).rowCount)
+    changed((await db.query(`UPDATE visits v SET diagnosis_snapshot=p.diagnosis_snapshot,patient_diagnosis_id=p.patient_diagnosis_id,
+      queued_for_bed_at=$3,status='QUEUED_FOR_BED',version=v.version+1,updated_at=$3
+      FROM treatment_orders o JOIN visits p ON p.id=o.visit_id WHERE v.id=$1 AND o.id=$2 AND p.course_id=v.course_id
+      AND p.patient_id=v.patient_id AND v.status='PENDING_ORDER_DETAILS' AND v.version=$4`,
+      [v.visitId,source,stamp,v.version])).rowCount)
+  }
+  async close(tx:Tx,v:FlowVisit,actor:FlowActor,recipient:string,decision:string){
+    const db=this.resolve(tx)
+    changed((await db.query(`UPDATE treatment_courses SET closure_decision=$2 WHERE id=$1 AND status='COMPLETED'
+      AND closure_decision IS NULL AND completed_by_user_id=$3`,[v.courseId,decision,actor.accountId])).rowCount)
+    await db.query(`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by)
+      VALUES(uuidv4(),$1,'RECORDS',$2,$3)`,[v.visitId,recipient,actor.accountId])
+  }
+  async clarify(tx:Tx,v:FlowVisit,actor:FlowActor,detail:{reason:string}|{queryId:string;reply:string}) {
+    const db=this.resolve(tx)
+    if('reason' in detail) {
+      changed((await db.query(`INSERT INTO course_record_queries(id,course_id,visit_id,requested_by,reason,signer_id)
+        SELECT uuidv4(),id,$2,$3,$4,completed_by_user_id FROM treatment_courses WHERE id=$1 AND status='COMPLETED'
+        AND completed_by_user_id=$5 AND record_completed_at IS NULL`,
+        [v.courseId,v.visitId,actor.accountId,detail.reason,v.signerId])).rowCount)
+    } else {
+      changed((await db.query(`UPDATE course_record_queries SET reply=$1,replied_at=clock_timestamp()
+        WHERE id=$2 AND visit_id=$3 AND course_id=$4 AND signer_id=$5 AND replied_at IS NULL`,
+        [detail.reply,detail.queryId,v.visitId,v.courseId,actor.accountId])).rowCount)
+    }
+    changed((await db.query(`UPDATE visit_work_assignments SET version=version+1 WHERE id=$1
+      AND version=$2 AND ended_at IS NULL`,[v.recordId,v.recordVersion])).rowCount)
+  }
+  async record(tx:Tx,v:FlowVisit,actor:FlowActor,discharge:boolean) {
+    const db=this.resolve(tx)
+    const cols=discharge?'discharge_recorded_at=clock_timestamp(),discharge_recorded_by=$2':
+      'record_completed_at=clock_timestamp(),record_completed_by=$2'
+    changed((await db.query(`UPDATE treatment_courses c SET ${cols},version=version+1 WHERE id=$1
+      AND status='COMPLETED' AND version=$3 AND closure_decision IS NOT NULL AND discharge_recorded_at IS NULL
+      AND (record_completed_at IS NOT NULL)=$4
+      AND NOT EXISTS(SELECT FROM course_record_queries q WHERE q.course_id=c.id AND q.replied_at IS NULL)
+      AND NOT EXISTS (
+        SELECT 1 FROM visits v WHERE v.course_id=c.id AND v.status NOT IN ('COMPLETED','INTERRUPTED','LEFT_WAITING'))`,
+      [v.courseId,actor.accountId,v.courseVersion,discharge])).rowCount)
+    changed((await db.query(`UPDATE visit_work_assignments SET version=version+1,status=$1,
+      ended_at=CASE WHEN $1='DONE' THEN clock_timestamp() END WHERE id=$2 AND recipient_id=$3 AND version=$4 AND ended_at IS NULL`,
+      [discharge?'DONE':'IN_PROGRESS',v.recordId,actor.accountId,v.recordVersion])).rowCount)
+  }
+  async followUp(tx:Tx,actor:FlowActor) {
+    const rows=await this.resolve(tx).query<{visitId:string;patientCode:string;status:string}>(`SELECT v.id AS "visitId",
+      p.internal_code AS "patientCode",CASE WHEN c.status='COMPLETED' THEN 'DETAIL_REQUESTED'
+        WHEN v.status='QUEUED_FOR_BED' THEN 'DAY_LIMIT_REVIEW'
+        WHEN t.status='IN_PROGRESS' THEN 'PAUSED' ELSE t.status END AS status
+      FROM visits v JOIN patients p ON v.patient_id=p.id
+      JOIN treatment_courses c ON c.id=v.course_id LEFT JOIN treatment_sessions t ON t.visit_id=v.id AND t.status<>'CANCELLED'
+      JOIN treatment_orders o ON o.visit_id=v.id WHERE NOT v.is_retroactive_backfill AND
+      (($1='DOCTOR' AND o.confirmed_by_user_id=$2 AND v.status='QUEUED_FOR_BED' AND
+        (SELECT count(DISTINCT prior.id) FROM visits prior JOIN treatment_sessions done ON done.visit_id=prior.id
+          WHERE prior.patient_id=p.id AND prior.id<>v.id AND (done.actual_started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=
+          (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)>=COALESCE((SELECT max(total) FROM patient_day_limits
+            WHERE patient_id=p.id AND treatment_day=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date),1))
+      OR ($1='DOCTOR' AND o.confirmed_by_user_id=$2 AND v.status='COMPLETED' AND c.status='ACTIVE' AND t.status='COMPLETED'
+        AND NOT EXISTS(SELECT 1 FROM visits n WHERE n.course_id=c.id AND n.arrived_at>v.arrived_at))
+      OR ($1='DOCTOR' AND (
+        EXISTS(SELECT 1 FROM course_record_queries q WHERE q.visit_id=v.id AND q.signer_id=$2 AND q.replied_at IS NULL)
+        OR ($4 AND o.confirmed_by_user_id=$2 AND t.status='IN_PROGRESS' AND
+          EXISTS(SELECT 1 FROM treatment_session_steps s WHERE s.session_id=t.id AND s.status='PAUSED'))))
+      OR ($1='TECHNICIAN' AND t.status='AWAITING_CLEANUP' AND $3::uuid=COALESCE((
+        SELECT assigned_employee_id FROM treatment_session_steps WHERE session_id=t.id AND actual_started_at IS NOT NULL
+        AND step_kind<>'MACHINE_RUN' ORDER BY actual_started_at DESC,sequence_no DESC LIMIT 1),
+        CASE WHEN t.actual_started_at IS NULL THEN t.primary_employee_id END)))
+      ORDER BY v.arrived_at ASC`,[actor.position,actor.accountId,actor.employeeId,actor.mayApproveResume])
+    return rows.rows
+  }
+}

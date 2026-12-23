@@ -34,6 +34,8 @@ export interface ManualChoice {
 }
 export interface Demand extends Program {
   manual?:ManualChoice
+  // Only a signed pair of order items can enable MACHINE_RUN with DIRECT.
+  runWithDirect?:readonly [string,string]
   id: string; patient: string; windowKey: string; queued: number; version: number
   courseVersion: number; orderId: string; orderVersion: number; diagnosisVersion: number
   // Compiled from source evidence inside the server. Never accepted from the desk.

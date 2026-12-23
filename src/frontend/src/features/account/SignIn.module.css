@@ -1,0 +1,42 @@
+.stage {grid-row:1/-1;display:grid;place-items:center;overflow-y:auto;padding:24px;background:var(--paper)}
+.box {width:min(400px,100%);display:grid;gap:24px;min-width:0}
+.box[data-wide=true]{width:min(480px,100%)}
+.box>header {display:flex;align-items:center;gap:12px;justify-content:center;font-size:26px;letter-spacing:-1px;color:#0b3d36}
+.box>header img{display:block;width:44px;height:44px;background:#0b3d36;border-radius:13px;padding:6px}
+.box>div {box-shadow:0 8px 32px #164f3b08,0 2px 5px #164f3b05;padding:30px;gap:18px}
+.box>div h1 {font-size:23px;letter-spacing:-.6px}
+.box>div h1+p {margin-top:-12px}
+.box>div fieldset {gap:18px}
+.box>div input {height:44px;min-height:44px;padding:0 12px;border-radius:8px;border-color:var(--control)}
+.box>div input[type=password],.box>div input[name=password]{padding-right:50px}
+.box>div input:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.box>div button[aria-pressed]{height:40px;min-height:40px;top:2px;width:40px;padding:0}
+.box>div button[type=submit] {min-height:44px;border-radius:8px}
+.box>div footer {padding:0;border:0}
+.box>div footer button {font-size:13px;padding:4px;min-height:32px}
+.box>div p {line-height:1.6}
+@media(max-width:520px){.stage {padding:24px 16px;align-items:start}.box>header {justify-content:start;font-size:22px}
+.box>div{padding:22px 18px}.box>div input{font-size:16px}.box>div footer button{min-height:44px}}
+.positions{display:grid;gap:10px}
+.positions button{justify-content:start;border-radius:10px;min-height:52px}
+.positions button svg{color:var(--cf-green)}
+.positions button svg:last-child{margin-left:auto}
+.work>header a{color:white;text-underline-offset:4px}
+.work>main h1{font-size:24px}
+@media(max-width:680px){
+  .work.work {grid-template-columns:minmax(0,1fr)}
+  .work.work>header {gap:8px;padding:0 12px}
+  .work.work>header strong {font-size:0}
+  .work.work>header div{gap:4px;min-width:0}
+  .work.work>header a{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+  .work.work>header button {white-space:nowrap;padding:0 6px;flex:none}
+  .work.work>main{min-width:0;padding:14px;overflow:auto}
+  .work>main>div:first-child{flex-wrap:wrap}
+  .work>main h1{font-size:20px}
+  .work>main>div button{font-size:13px;min-height:44px;padding:5px 10px}
+  .work.work table,.work.work tbody,.work.work tr{display:block}
+  .work.work thead{position:absolute;clip-path:inset(50%)}
+  .work.work tr{padding:14px;border-bottom:1px solid var(--line)}
+  .work.work tr td{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:3px 0;width:100%;border:0}
+  .work.work tr td:nth-child(4)::before{content:"Huyết áp";color:var(--muted)}
+}

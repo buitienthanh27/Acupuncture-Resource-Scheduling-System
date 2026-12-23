@@ -1,0 +1,93 @@
+import express from 'express'
+import { DomainError } from '../../domain/shared/domain-error.js'
+import { z } from 'zod'
+import type { TransactionContext as Tx } from '../../domain/shared/transaction-context.js'
+import type { FlowApi } from '../../application/contracts/clinical-flow.js'
+import type { WithWebSession } from '../../application/use-cases/identity/web-sessions.js'
+import type { BoardEvents } from './board-events.js'
+
+const id=z.uuid(), version=z.int32().positive(), text=z.string().trim().min(1)
+const visit={visitId:id,visitVersion:version}
+const exam={...visit,examVersion:version}
+const record={...visit,courseId:id}
+const session={visitId:id,sessionVersion:version}
+const phase={...session,stepId:id}
+const command=z.discriminatedUnion('action',[
+  z.strictObject({action:z.literal('CREATE_PATIENT'),internalCode:text.max(32),displayName:text.max(120),
+    birthYear:version.optional(),phone:text.max(30).optional()}),
+  z.strictObject({action:z.literal('CHECK_IN'),patientId:id,patientVersion:version,courseId:id.nullable(),
+    courseVersion:version.nullable(),windowKey:text.max(48),present:z.literal(true),deferredFrom:id.optional()}),
+  z.strictObject({action:z.literal('INTAKE_GATE'),windowKey:text.max(48),gate:z.enum(['OPEN','PAUSED'])}),
+  z.strictObject({...exam,action:z.literal('ASSIGN_EXAM'),examinerId:id.optional(),deskId:id.optional()}),
+  z.strictObject({...exam,action:z.literal('START_EXAM')}),
+  z.strictObject({...exam,action:z.literal('FINISH_PENDING'),result:text.max(500)}),
+  z.strictObject({...exam,action:z.literal('SIGN_ORDER'),result:text.max(500).optional(),historyRevision:text.max(128),
+    packageId:id,diagnosisId:id,total:version,source:text.max(120),procedures:z.array(id).min(1).optional(),
+    runWithDirect:z.tuple([id,id]).optional()}),
+  z.strictObject({...visit,action:z.literal('DEFER')}),
+  z.strictObject({...visit,action:z.literal('APPROVE_DAY'),day:z.iso.date(),total:version.min(2),reason:text.max(500)}),
+  z.strictObject({...visit,action:z.literal('ACK_OVERRUN'),courseVersion:version,completed:version,total:version,reason:text.max(500)}),
+  z.strictObject({...session,action:z.literal('INTERRUPT'),decision:z.enum(['COUNT','PRESERVE']),reason:text.max(500)}),
+  z.strictObject({...phase,action:z.literal('HANDOFF'),recipientId:id,reason:text.max(500)}),
+  z.strictObject({...visit,action:z.literal('REUSE_ORDER'),matchedBook:z.literal(true),sourceOrderId:id,sourceVersion:version}),
+  z.strictObject({action:z.literal('ALLOCATE'),revision:z.string().regex(/^\d+$/),proposal:text.max(128)}),
+  z.strictObject({...phase,action:z.enum(['START_STEP','COMPLETE_STEP','PAUSE_STEP'])}),
+  z.strictObject({...phase,action:z.literal('PROXY_COMPLETE'),employeeId:id,effectiveAt:z.int().positive(),
+    reason:text.max(255),source:z.enum(['STAFF_REPORT','DIRECT_OBSERVATION'])}),
+  z.strictObject({...phase,action:z.literal('RESUME_STEP'),pauseId:id}),
+  z.strictObject({...phase,action:z.literal('APPROVE_RESUME'),pauseId:id,source:text.max(120)}),
+  z.strictObject({...session,action:z.enum(['BED_CONTACT','VACATE','CLEAN'])}),
+  z.strictObject({...record,action:z.literal('CLOSE_COURSE'),courseVersion:version,recordRecipient:id,decision:text.max(255)}),
+  z.strictObject({...record,action:z.literal('REQUEST_DETAIL'),recordId:id,recordVersion:version,reason:text.max(500)}),
+  z.strictObject({...record,action:z.literal('SUBMIT_DETAIL'),queryId:id,reply:text.max(500)}),
+  z.strictObject({...record,action:z.literal('COMPLETE_RECORD'),queryId:id.optional(),recordId:id,recordVersion:version,confirmed:z.literal(true)}),
+  z.strictObject({...record,action:z.literal('DISCHARGE'),recordId:id,recordVersion:version,confirmed:z.literal(true)}),
+])
+const body=z.strictObject({expectedRecoveryEpoch:id,expectedConfigVersion:version,command})
+
+// Bind the object in the URL to the command before opening an authenticated transaction.
+function endpoint(c:z.infer<typeof command>) {
+  switch(c.action){
+    case 'ASSIGN_EXAM':return '/visits/'+c.visitId+'/assign-examiner'
+    case 'SIGN_ORDER':case 'REUSE_ORDER':return '/visits/'+c.visitId+'/confirm-order'
+    case 'CLOSE_COURSE':return '/courses/'+c.courseId+'/close'
+    case 'REQUEST_DETAIL':return '/courses/'+c.courseId+'/issues'
+    case 'SUBMIT_DETAIL':return '/courses/'+c.courseId+'/issues/'+c.queryId+'/resubmit'
+    case 'COMPLETE_RECORD':return '/courses/'+c.courseId+(c.queryId?'/issues/'+c.queryId+'/verify':'/complete-record')
+    case 'DISCHARGE':return '/courses/'+c.courseId+'/discharge'
+    default:return '/flow'
+  }
+}
+
+export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:BoardEvents){
+  const router=express.Router({strict:true,caseSensitive:true})
+  const json=express.json({limit:'12kb'})
+  router.post('/patients/lookup',json,async(req,res)=>{
+    const {term}=z.strictObject({term:text.max(120)}).parse(req.body)
+    res.json(await sessions.execute({...res.locals.credential,action:'LOOKUP'},true,(tx,actor,s)=>
+      flow.search(tx,{...actor,stationId:s.stationId},term)))
+  })
+  router.get(['/flow','/flow/:visitId'],async(req,res)=>{
+    const visitId=id.optional().parse(req.params.visitId)
+    res.json(await sessions.execute({...res.locals.credential,action:'READ_DETAIL'},false,(tx,actor,s)=>
+      flow.read(tx,{...actor,stationId:s.stationId},visitId)))
+  })
+  router.get('/courses/follow-up',async(_req,res)=>{
+    res.json(await sessions.execute({...res.locals.credential,action:'READ_DETAIL'},false,(tx,actor,s)=>{
+      if(actor.position!=='DOCTOR')throw new DomainError('FORBIDDEN')
+      return flow.read(tx,{...actor,stationId:s.stationId})
+    }))
+  })
+  router.post(['/flow','/visits/:id/assign-examiner','/visits/:id/confirm-order','/courses/:id/close',
+    '/courses/:id/issues','/courses/:id/issues/:issueId/resubmit','/courses/:id/issues/:issueId/verify',
+    '/courses/:id/complete-record','/courses/:id/discharge'],json,async(req,res)=>{
+    const key=id.parse(req.get('Idempotency-Key'))
+    const {command,...stamp}=body.parse(req.body)
+    if(req.path!==endpoint(command))throw new DomainError('INVALID_DATA')
+    const result=await sessions.execute({...res.locals.credential,action:command.action},true,(tx,actor,s)=>
+      flow.change(tx,{...actor,stationId:s.stationId},{...command,...stamp,key}))
+    if(result.changed)events.publish()
+    res.json(result.receipt)
+  })
+  return router
+}

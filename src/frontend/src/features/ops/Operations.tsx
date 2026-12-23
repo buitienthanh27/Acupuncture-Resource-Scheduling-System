@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {NavLink,useOutletContext} from 'react-router'
-import {Sidebar} from '../resources/Navigation'
+import {DeskPage} from '../resources/DeskLayout'
 import {ApiError,request} from '../resources/api'
 import {canManage,type Session} from '../resources/resources'
 import {Drawer} from '../dispatch/Workspace'
@@ -86,8 +86,7 @@ export function Operations({backups=false}:{backups?:boolean}){
       }})
   }
   const window=data?.maintenance
-  return <div className={base.shell}>
-    <Sidebar user={user} ops busy={busy||!!editing} refresh={refresh} readOnly={false}/>
+  return <DeskPage user={user} section="ops" busy={busy||!!editing} refresh={refresh} readOnly={false}>
     <main className={s.page}>
       <nav className={s.links} aria-label="Theo dõi hệ thống">
         <NavLink to="/ops/status">Tình trạng hệ thống</NavLink>
@@ -118,7 +117,7 @@ export function Operations({backups=false}:{backups?:boolean}){
     </main>
     {editing&&<Threshold data={editing} user={user} close={()=>edit(undefined)} saved={()=>{edit(undefined);tell('Đã lưu ngưỡng dung lượng.');refresh()}}/>}
     {modal}
-  </div>
+  </DeskPage>
 }
 function BackupDetail({data:d}:{data:Snapshot}){
   return <>

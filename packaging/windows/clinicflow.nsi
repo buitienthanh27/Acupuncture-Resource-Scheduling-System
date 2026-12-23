@@ -104,7 +104,10 @@ Section "ClinicFlow"
     ExecWait '"$2\runtime\node\node.exe" "$2\scripts\windows\fresh.mjs" check "$INSTDIR" "$ClinicSetupProfile" "${PAYLOAD_SHA}"' $0
   !ifndef CHECK_BUILD
     ${ElseIf} $ClinicSetupMode == "install"
-      ExecWait '"$2\runtime\node\node.exe" "$2\scripts\windows\fresh.mjs" stage "$INSTDIR" "$ClinicSetupProfile" "${PAYLOAD_SHA}"' $0
+      ExecWait '"$3" -NoProfile -NonInteractive -File "$2\scripts\windows\setup.ps1" -Action CheckAccount -ProfileFile "$ClinicSetupProfile" -ManifestHash "${PAYLOAD_SHA}"' $0
+      ${If} $0 == 0
+        ExecWait '"$2\runtime\node\node.exe" "$2\scripts\windows\fresh.mjs" stage "$INSTDIR" "$ClinicSetupProfile" "${PAYLOAD_SHA}"' $0
+      ${EndIf}
       ${If} $0 == 0
         ExecWait '"$3" -NoProfile -NonInteractive -File "$INSTDIR\resources\app\scripts\windows\setup.ps1" -Action Install -ProfileFile "$ClinicSetupProfile" -ManifestHash "${PAYLOAD_SHA}"' $0
       ${EndIf}

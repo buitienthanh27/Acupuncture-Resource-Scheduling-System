@@ -1,0 +1,83 @@
+import { claims, qualified } from './availability.js'
+import { byId, minute, type Program, type Schedule, type Snapshot, type Hold } from './model.js'
+
+type Window = { start:number; end:number; employee:string; bed:string; machine:string|null;
+  packageId:string; packageVersion:number; requiredMinutes:number }
+
+export function requiredMinutes(s:Snapshot, program:Program) {
+  return program.items.reduce((total,item)=>total+item.steps.reduce((n,step)=>n+step.durationMinutes,0),0)
+    + Math.max(0,program.items.length-1)*s.policy.between + Math.max(s.policy.cleanup,s.policy.transition)
+}
+
+// A conservative opportunity, never a reservation. Require the same ready bed, a single
+// qualified worker and (if needed) a fixed device for the entire uninterrupted interval.
+function* free(w:Window, holds:readonly Hold[]) {
+  let start=w.start
+  for(const h of holds) {
+    if(h.start>=w.end)break
+    if(h.kind==='BED'?h.id!==w.bed:h.kind==='MACHINE'?h.id!==w.machine:
+      h.kind==='EXAM_DESK'||h.id!==w.employee)continue
+    if(h.start-start>=w.requiredMinutes*minute)yield {...w,start,end:h.start}
+    start=Math.max(start,h.end??Infinity)
+    if(start>=w.end)return
+  }
+  if(w.end-start>=w.requiredMinutes*minute)yield {...w,start}
+}
+
+export function gapFinder(s:Snapshot, programs:readonly Program[], targetMinutes=30) {
+  const windows:Window[]=[]
+  const held=[...s.holds].sort((a,b)=>a.start-b.start)
+  const beds=s.beds.filter(b=>b.kind==='TREATMENT_BED'&&b.admin==='ACTIVE'&&b.state==='READY').sort(byId)
+  const machines=s.machines.filter(m=>m.admin==='ACTIVE'&&m.mobility==='FIXED_TO_STATION').sort(byId)
+  for(const program of [...programs].sort((a,b)=>byId({id:a.packageId},{id:b.packageId}))) {
+    const devices=new Set(program.items.flatMap(item=>item.device?[item.device]:[]))
+    const needed=requiredMinutes(s,program)
+    if(!program.items.length||devices.size>1||s.asOf+needed*minute>s.shiftEnd)continue
+    for(const e of [...s.employees].sort(byId)) {
+      if(!e.canTreat||e.employment!=='ACTIVE'||e.duty!=='ON_DUTY'||e.pending||
+        (devices.size&&!(e.monitorLimit && e.monitorLimit>0)))continue
+      const boundaries=new Set([s.asOf,s.shiftEnd])
+      for(const q of e.qualifications)for(const at of [q.start,q.end])
+        if(at!==null&&at>s.asOf&&at<s.shiftEnd)boundaries.add(at)
+      const points=[...boundaries].sort((x,y)=>x-y)
+      let from:number|undefined
+      for(let i=1;i<points.length;i++) {
+        const start=points[i-1]!,end=points[i]!
+        const valid=program.items.every(item=>item.steps.length&&item.steps.every(step=>
+          qualified(e,item.procedureId,step.stepKind,{start,end})))
+        if(valid)from??=start
+        if(from===undefined||(valid&&end!==s.shiftEnd))continue
+        for(const bed of beds) {
+          const options=devices.size?machines.filter(m=>m.location===bed.id&&devices.has(m.device)):[null]
+          for(const m of options)windows.push(...free({start:from,end:valid?end:start,employee:e.id,bed:bed.id,
+            machine:m?.id??null,packageId:program.packageId,packageVersion:program.packageVersion,
+            requiredMinutes:needed},held))
+        }
+        from=undefined
+      }
+    }
+  }
+  function find(schedule:Schedule) {
+    const planned=schedule.flatMap(claims).sort((a,b)=>a.start-b.start)
+    let best:Window|null=null, durationMinutes=0
+    for(const w of windows)for(const slot of free(w,planned)){
+      const duration=Math.floor((slot.end-slot.start)/minute)
+      if(duration>durationMinutes||(best&&duration===durationMinutes&&slot.start<best.start)){
+        best=slot
+        durationMinutes=duration
+      }
+    }
+    return {slot:best,durationMinutes,targetMinutes,targetReached:durationMinutes>=targetMinutes,
+      intakeOpen:s.accepting&&!s.recovery&&s.asOf<s.effectiveCutoff}
+  }
+  const scores=new WeakMap<Schedule,number>()
+  function score(schedule:Schedule){
+    let n=scores.get(schedule)
+    if(n===undefined){
+      n=Math.min(targetMinutes,find(schedule).durationMinutes)
+      scores.set(schedule,n)
+    }
+    return n
+  }
+  return {find,score}
+}

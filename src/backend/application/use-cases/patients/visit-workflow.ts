@@ -1,0 +1,279 @@
+import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
+import { requireFact as check } from '../../../domain/clinical/intake.js'
+import { assertExam, assertRecord, assertClarification, assertReuse, assertDayApproval } from '../../../domain/clinical/web-flow.js'
+import type { FlowActor, WorkflowChange } from '../../contracts/clinical-flow.js'
+import type { WebClinic, FlowVisit } from '../../ports/clinical/flow.js'
+import type { WriteDependencies } from '../scheduling/commit.js'
+import type { Identity } from '../../ports/clinical/intake.js'
+import type { ExecutionStore } from '../../ports/clinical/execution.js'
+import type { ResourceActions } from '../../contracts/resources.js'
+import { ReadOrderOptions, ConfirmOrder } from '../treatments/orders.js'
+import { inspect } from '../treatments/review-order.js'
+import { CloseCourse, AcknowledgeCourseOverrun } from '../treatments/courses.js'
+import { MatchExam } from '../examinations/web-exams.js'
+import { StartInitialExam,FinishExamPendingDetails } from '../examinations/initial-exams.js'
+import { CreatePatient, SearchPatient } from './patients.js'
+import { CheckInPatientVisit, CancelWaitingVisit } from './visits.js'
+import { ToggleIntakeGate } from './windows.js'
+import { WebPlan } from '../scheduling/web-plan.js'
+import { PerformWebStep } from '../treatments/web-steps.js'
+
+const roleFor={
+  RECEPTION:['CREATE_PATIENT','CHECK_IN','REUSE_ORDER','DEFER'],
+  DISPATCH:['HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','INTAKE_GATE','DEFER'],
+  DOCTOR:['APPROVE_DAY','START_EXAM','SIGN_ORDER','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','APPROVE_RESUME'],
+  TECHNICIAN:['BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN'],
+  RECORDS:['REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE'],
+  GUIDE:['PROXY_COMPLETE'],
+} satisfies Record<FlowActor['position'],WorkflowChange['action'][]>
+
+export function requireFlowAction(actor:FlowActor,input:WorkflowChange) {
+  const actions:readonly string[]=roleFor[actor.position]
+  check(actions.includes(input.action),'FORBIDDEN')
+  if(input.action==='INTERRUPT')check(actor.mayInterrupt,'FORBIDDEN')
+  if(input.action==='ACK_OVERRUN')check(actor.mayAckOverrun,'FORBIDDEN')
+  if('reason' in input)check(input.reason.trim(),'INVALID_DATA')
+  if(input.action==='PROXY_COMPLETE')check(actor.mayConfirmForOther,'FORBIDDEN')
+  if(input.action==='CLOSE_COURSE'||input.action==='SUBMIT_DETAIL')check(actor.mayCloseCourse,'FORBIDDEN')
+  if(input.action==='APPROVE_RESUME')check(actor.mayApproveResume,'FORBIDDEN')
+  if(input.action==='COMPLETE_RECORD'||input.action==='REQUEST_DETAIL')check(actor.mayCompleteRecord,'FORBIDDEN')
+  if(input.action==='DISCHARGE')check(actor.mayRecordDischarge,'FORBIDDEN')
+}
+
+export class VisitWorkflow {
+  constructor(private readonly d:WriteDependencies,private readonly web:WebClinic,
+    private readonly execution:ExecutionStore,private readonly actions:ResourceActions<Tx>){}
+
+  // Re-check object scope even before replaying a receipt.
+  async scoped(tx:Tx,actor:FlowActor,id:string,lock:boolean,stepId?:string){
+    const v=await this.web.store.visit(tx,id,lock)
+    check(v,'WORK_NOT_FOUND')
+    switch(actor.position){
+      case 'DOCTOR':
+        check(actor.employeeId && (v.examinerId===actor.employeeId || v.signerId===actor.accountId),'WORK_NOT_FOUND')
+        break
+      case 'TECHNICIAN':
+        check(actor.employeeId && v.sessionId && await this.web.store.assigned(tx,v.sessionId,actor.employeeId,stepId),'WORK_NOT_FOUND')
+        break
+      case 'RECORDS':
+        check(v.recipient===actor.accountId,'WORK_NOT_FOUND')
+        break
+      case 'GUIDE':
+        check(actor.mayConfirmForOther && v.sessionId && await this.web.store.guideAssigned(tx,id,actor.accountId),
+          'WORK_NOT_FOUND')
+        break
+      case 'RECEPTION':case 'DISPATCH':break
+      default:check(false,'FORBIDDEN')
+    }
+    return v
+  }
+  async search(actor:FlowActor,term:string){
+    check(actor.position==='RECEPTION','FORBIDDEN')
+    return new SearchPatient(this.d.orders).execute(actor.accountId,term)
+  }
+  async read(tx:Tx,actor:FlowActor,id?:string) {
+    const o=this.d.orders
+    const state=await o.windows.current(tx,false)
+    check(!state.recovery,'RECOVERY_REQUIRED')
+    const shared={epoch:state.epoch,configVersion:state.configVersion,windowKey:state.windowKey,
+      accepting:state.accepting,cutoff:state.snapshot?.cutoff??null,end:state.snapshot?.end??null}
+    if(!id){
+      if(actor.position==='DISPATCH'){
+        const desk=await o.resources.desk(tx,actor.accountId)
+        const roster=await o.resources.roster(tx)
+        const doctors=await this.web.clinicians(tx,'DOCTOR')
+        const plan=state.windowKey && (await o.resources.configuration(tx)).policy?
+          (await new WebPlan(this.d,this.web).preview(tx)).summary:null
+        return {...shared,windowKey:desk.snapshot?.key??null,plan,
+          doctors:roster.employees.filter(e=>doctors.includes(e.id)).map(e=>({id:e.id,name:e.name})),
+          desks:roster.beds.filter(b=>b.kind==='EXAM_DESK').map(b=>({id:b.id,code:b.code}))}
+      }
+      if(actor.position==='DOCTOR'||actor.position==='TECHNICIAN'){
+        return {...shared,followUp:await this.web.store.followUp(tx,actor)}
+      }
+      return shared
+    }
+    const v=await this.scoped(tx,actor,id,false)
+    const progress=['RECEPTION','DISPATCH','DOCTOR'].includes(actor.position)?{
+      courseVersion:v.courseVersion,total:v.total,completed:v.completed,
+      next:v.completed+1,over:v.total===null?null:Math.max(0,v.completed+1-v.total),overrunApproved:v.overrunApproved,
+      dayLimit:await this.web.store.daily(tx,v.patientId,state.now)}:{}
+    const info={...shared,...progress,visitId:id,courseId:v.courseId,visitVersion:v.version,state:v.state,measured:v.measured}
+    if(actor.position==='RECEPTION'){
+      check(!['COMPLETED','LEFT_WAITING','INTERRUPTED'].includes(v.state),'WORK_NOT_FOUND')
+      const prior=v.state==='PENDING_ORDER_DETAILS'?await this.web.store.lastOrder(tx,v):null
+      const order=prior?await o.orders.readOrder(tx,prior.visitId,false):null
+      return {...info,prior:order && {sourceOrderId:order.id,sourceVersion:order.version,
+        services:order.items.map(i=>i.method?.name??null),total:v.total,completed:v.completed}}
+    }
+    if(actor.position==='RECORDS'){
+      check(!v.discharged,'WORK_NOT_FOUND')
+      return {...info,recordId:v.recordId,recordVersion:v.recordVersion,query:v.query,decision:v.decision,verified:v.verified,completed:v.completed,total:v.total}
+    }
+    if(actor.position==='GUIDE'||actor.position==='DISPATCH'){
+      if(actor.position==='DISPATCH' && actor.mayInterrupt && v.sessionId && v.sessionStatus==='RESERVED'){
+        const t=await this.execution.load(tx,v.sessionId,false)
+        return {...info,sessionVersion:t.version,bedContact:t.beds.find(b=>b.bed===t.bed&&!b.confirmed)?.contact??null}
+      }
+      if((actor.mayConfirmForOther||actor.position==='DISPATCH') && v.sessionId && v.sessionStatus==='IN_PROGRESS'){
+        const t=await this.execution.load(tx,v.sessionId,false)
+        const recipients=actor.position==='DISPATCH'?await this.web.clinicians(tx,'TECHNICIAN'):[]
+        const technicians=recipients.length?(await o.resources.roster(tx)).employees
+          .filter(e=>recipients.includes(e.id)&&e.canTreat&&e.employment==='ACTIVE'&&e.duty==='ON_DUTY'&&!e.pending)
+          .map(e=>({id:e.id,name:e.name})):[]
+        return {...info,technicians,sessionVersion:t.version,steps:t.steps.filter(step=>step.status==='IN_PROGRESS'||(actor.position==='DISPATCH'&&step.status==='PAUSED'))
+          .map(step=>({id:step.id,status:step.status,kind:step.kind,method:step.name,employeeId:step.employee,started:step.start}))}
+      }
+      check(actor.position==='DISPATCH','WORK_NOT_FOUND')
+      return {...info,examVersion:v.examVersion,examinerId:v.examinerId,deskId:v.deskId}
+    }
+    if(actor.position==='DOCTOR' && v.state==='QUEUED_FOR_BED' && v.signerId===actor.accountId)return info
+    if(actor.position==='DOCTOR' && v.state==='COMPLETED'){
+      if(v.courseStatus==='COMPLETED'){
+        check(actor.mayCloseCourse && v.query?.signerId===actor.accountId && v.query.reply===null,'WORK_NOT_FOUND')
+        return {...info,query:v.query,decision:v.decision}
+      }
+      check(v.signerId===actor.accountId && v.courseStatus==='ACTIVE','WORK_NOT_FOUND')
+      return {...info,completed:v.completed,total:v.total,courseVersion:v.courseVersion,
+        recipients:actor.mayCloseCourse?await this.web.records(tx):[]}
+    }
+    if(actor.position==='DOCTOR' && v.examinerId===actor.employeeId &&
+       ['WAITING_INITIAL_EXAM','IN_INITIAL_EXAM','PENDING_ORDER_DETAILS'].includes(v.state)){
+      const options=v.state==='WAITING_INITIAL_EXAM'?null:
+        await new ReadOrderOptions(o).execute(actor.accountId,v.patientId,v.visitId)
+      return {...info,examVersion:v.examVersion,deskId:v.deskId,options}
+    }
+    check(v.sessionId && (actor.position==='TECHNICIAN' ||
+      actor.position==='DOCTOR'&&actor.mayApproveResume&&v.signerId===actor.accountId),'WORK_NOT_FOUND')
+    const t=await this.execution.load(tx,v.sessionId,false)
+    check(['RESERVED','IN_PROGRESS','AWAITING_CLEANUP'].includes(t.status),'WORK_NOT_FOUND')
+    const steps=t.steps.filter(s=>actor.position==='TECHNICIAN'?s.employee===actor.employeeId:s.status==='PAUSED')
+      .map(s=>({id:s.id,status:s.status,kind:s.kind,method:s.name,pauseId:s.segments.find(e=>e.kind==='PAUSE'&&e.end===null)?.id??null}))
+    const bed=t.beds.find(b=>b.bed===t.bed && !b.confirmed)
+    return {...info,sessionVersion:t.version,sessionStatus:t.status,bedId:t.bed,steps,
+      bedContact:bed?.contact??null,
+      cleanAfter:bed?.cleaning && bed.minimum?bed.cleaning+bed.minimum*60000+bed.pausedMs:null}
+  }
+
+  async execute(tx:Tx,actor:FlowActor,i:WorkflowChange,v:FlowVisit|null,user:Identity) {
+    requireFlowAction(actor,i)
+    const o=this.d.orders
+    const web=this.web
+    const match=new MatchExam(o,web)
+    switch(i.action){
+      case 'CREATE_PATIENT':{
+        const {internalCode,displayName,birthYear,phone}=i
+        return (await new CreatePatient(o).execute(user,{internalCode,displayName,birthYear,phone})).value
+      }
+      case 'INTAKE_GATE':return (await new ToggleIntakeGate(o).execute(user,i)).value
+      case 'CHECK_IN':{
+        const p=await o.patients.forTransaction(tx).get(i.patientId,true)
+        check(p?.active,'PATIENT_UNAVAILABLE')
+        const existing=await o.visits.forTransaction(tx).active(i.patientId)
+        if(existing)return {visitId:existing.id,version:existing.version,status:existing.state,existing:true}
+        const deferred=i.courseId?await web.store.deferred(tx,i.courseId,i.patientId):null
+        check(!i.deferredFrom || i.deferredFrom===deferred,'INVALID_DEFERRAL')
+        const result=await new CheckInPatientVisit(o).execute(user,{...i,external:false,deferredFrom:deferred??undefined})
+        const value=result.value as {visitId:string;status:string}
+        if(value.status!=='WAITING_INITIAL_EXAM')return value
+        const row=await web.store.visit(tx,value.visitId,true)
+        check(row,'WORK_NOT_FOUND')
+        const assigned=await match.execute(tx,row,{})
+        return {...value,assigned:!!assigned}
+      }
+      case 'ALLOCATE':return new WebPlan(this.d,web).commit(tx,actor.accountId,i.revision,i.proposal)
+    }
+    check(v && i.visitId===v.visitId,'WORK_NOT_FOUND')
+    if('sessionVersion' in i){
+      const saved=await new PerformWebStep(this.d,this.execution,web,this.actions).execute(tx,actor,user,v,i)
+      return saved.value
+    }
+    check(i.visitVersion===v.version,'STALE_REVISION')
+    const target={patientId:v.patientId,courseId:v.courseId,courseVersion:v.courseVersion,visitId:v.visitId,version:v.version}
+    if(i.action==='APPROVE_DAY'){
+      check(v.signerId===actor.accountId && actor.employeeId && v.state==='QUEUED_FOR_BED' && !v.sessionId,'WORK_NOT_FOUND')
+      const state=await o.windows.current(tx,true)
+      check(state.windowKey===v.windowKey,'OUTSIDE_WINDOW')
+      const current=await web.store.daily(tx,v.patientId,state.now)
+      assertDayApproval(current,i)
+      const {employee}=await o.resources.readDuty(tx,actor.employeeId)
+      check(employee.canExamine && employee.employment==='ACTIVE' && employee.duty==='ON_DUTY' &&
+        !employee.pending,'EXAMINER_UNAVAILABLE')
+      await web.store.approveDay(tx,v,actor.employeeId,i.total,i.reason,state.now)
+      return {visitId:v.visitId,day:i.day,used:current.used,allowed:i.total}
+    }
+    if(i.action==='ACK_OVERRUN'){
+      check(v.courseVersion===i.courseVersion && !v.sessionId && !v.overrunApproved,'STALE_REVISION')
+      return (await new AcknowledgeCourseOverrun(o).execute({...user,reason:i.reason},
+        {...target,completed:i.completed,total:i.total})).value
+    }
+    if(i.action==='DEFER'){
+      check(!v.sessionId,'NOT_WAITING')
+      const result=await new CancelWaitingVisit(o).execute(user,{...target,action:'DEFER',confirmed:true})
+      await web.store.endGuidance(tx,v.visitId)
+      return result.value
+    }
+    if(i.action==='ASSIGN_EXAM'){
+      check(v.examVersion===i.examVersion,'STALE_REVISION')
+      const pair=await match.execute(tx,v,{examinerId:i.examinerId,deskId:i.deskId})
+      check(pair,'NO_EXAM_PAIR')
+      return {...pair,examVersion:i.examVersion+1,visitId:v.visitId}
+    }
+    if(i.action==='CLOSE_COURSE'){
+      check(v.courseVersion===i.courseVersion && v.state==='COMPLETED' && v.signerId===actor.accountId &&
+        v.sessionStatus==='COMPLETED' && (await web.store.followUp(tx,actor)).some(r=>r.visitId===v.visitId),'STALE_REVISION')
+      check((await web.records(tx,i.recordRecipient)).some(r=>r.id===i.recordRecipient),'RECIPIENT_UNAVAILABLE')
+      const result=await new CloseCourse(o).execute({...user,reason:i.decision},target)
+      await web.store.close(tx,v,actor,i.recordRecipient,i.decision)
+      return result.value
+    }
+    if(i.action==='REQUEST_DETAIL'||i.action==='SUBMIT_DETAIL'){
+      assertClarification(v,actor,i)
+      await web.store.clarify(tx,v,actor,i)
+      return {visitId:v.visitId,awaitingReply:i.action==='REQUEST_DETAIL'}
+    }
+    if(i.action==='COMPLETE_RECORD'||i.action==='DISCHARGE'){
+      const discharge=i.action==='DISCHARGE'
+      assertRecord(v,actor,i.recordId,i.recordVersion,discharge)
+      if(!discharge)check((v.query?.id??undefined)===i.queryId,'STALE_REVISION')
+      check(!await o.desk.forTransaction(tx).hasOpenWork(v.courseId),'COURSE_WORK_OPEN')
+      await web.store.record(tx,v,actor,discharge)
+      return {visitId:v.visitId,verified:true,discharged:discharge,recordVersion:i.recordVersion+1}
+    }
+    if(i.action==='REUSE_ORDER'){
+      const state=await o.windows.current(tx,true)
+      const source=await web.store.lastOrder(tx,v)
+      assertReuse(v,i.matchedBook,source,i.sourceOrderId,i.sourceVersion)
+      check(source && v.windowKey===state.windowKey && await o.resources.activeDiagnosis(tx,source.diagnosisId),'RECHECK_REQUIRED')
+      const order=await o.orders.readOrder(tx,source.visitId,true)
+      check(order && order.version===source.version && !order.evidence.historyChanged && !order.review &&
+        !order.pairs.length && order.items.every(item=>item.dependsOn?.length===0),'RECHECK_REQUIRED')
+      const patient=await o.patients.forTransaction(tx).get(v.patientId,true)
+      check(patient?.active && !patient.historyReviewRequired,'HISTORY_REVIEW')
+      await web.store.copyOrder(tx,v,source.orderId,source.version,actor.accountId,state.now)
+      const visits=o.visits.forTransaction(tx)
+      const active=await visits.active(v.patientId),course=await visits.openCourse(v.patientId)
+      check(active && active.id===v.visitId && course,'STALE_REVISION')
+      const review=await inspect(o,tx,active,course,state)
+      check(!review.changed && !review.overrun && !review.affected.hold.length &&
+        !review.chart.history.reviewRequired && review.order.items.every(item=>
+          review.catalog.methods.some(m=>m.id===item.procedureVersionId)),'RECHECK_REQUIRED')
+      return {visitId:v.visitId,status:active.state,version:active.version,sourceOrderId:source.orderId}
+    }
+    check('examVersion' in i && actor.employeeId && v.examId,'WORK_NOT_FOUND')
+    assertExam(v,actor.employeeId,i.examVersion,i.action)
+    if(i.action==='START_EXAM'){
+      check(v.deskId && await match.execute(tx,v,{examinerId:actor.employeeId,deskId:v.deskId},true),'NO_EXAM_PAIR')
+      return (await new StartInitialExam(o).execute(user,{...target,examId:v.examId,examinerId:actor.employeeId,examDeskId:v.deskId})).value
+    }
+    if(i.action==='FINISH_PENDING'){
+      return (await new FinishExamPendingDetails(o).execute(user,{...target,examId:v.examId,result:i.result})).value
+    }
+    check(v.state==='IN_INITIAL_EXAM'?!!i.result:!i.result,'INVALID_EXAM_TRANSITION')
+    return (await new ConfirmOrder(o).execute(user,{...target,historyRevision:i.historyRevision,
+      packageId:i.packageId,total:i.total,employeeId:actor.employeeId,diagnosisId:i.diagnosisId,source:i.source,
+      clinicalReason:'DOCTOR_CONFIRMED',allowReorder:false,externalVerified:false,review:null,
+      ...(i.runWithDirect?{runWithDirect:i.runWithDirect}:{}),
+      ...(i.procedures?{procedures:i.procedures}:{}),...(i.result?{exam:{examId:v.examId,result:i.result}}:{})})).value
+  }
+}

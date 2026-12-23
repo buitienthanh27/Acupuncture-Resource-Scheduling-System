@@ -1,7 +1,8 @@
+import {useFeatures} from '../account/FeatureGate'
 import { useEffect, useRef, useState } from 'react'
 import { Link,useOutletContext,useSearchParams } from 'react-router'
 import type {DeskSession} from '../account/Session'
-import { Sidebar } from '../resources/Navigation'
+import {DeskPage} from '../resources/DeskLayout'
 import { Icon } from '../resources/Art'
 import base from '../resources/Resources.module.css'
 import { badge,clock,date,gateState,hour,progress,rights,states,waiting,type Desk,type Visit } from './desk'
@@ -10,6 +11,7 @@ import { IntakePanel } from './IntakePanel'
 import s from './Intake.module.css'
 
 export function Intake(){
+  const features=useFeatures()
   const session=useOutletContext<DeskSession|undefined>()
   const [target]=useState(()=>session?.profile?.current)
   const ui=useDesk(target?.code)
@@ -36,8 +38,7 @@ export function Intake(){
     filter==='review'?p.historyReviewRequired:!held.has(p.id)))??[]
   const gate=data && gateState(data,ui.now)
   const window=data?.window
-  return <div className={base.shell}>
-    <Sidebar intake user={space?.user} readOnly={!who.write&&!who.clinical} busy={busy||!!choice} refresh={ui.reload}/>
+  return <DeskPage section="intake" user={space?.user} readOnly={!who.write&&!who.clinical} busy={busy||!!choice} refresh={ui.reload}>
     {!data||!space ? <main className={s.lock} aria-live="polite">
       <Icon name={ui.locked?'lock':'time'}/><h2>{ui.locked?'Cần đăng nhập lại':busy?'Đang tải quầy tiếp nhận…':'Chưa thể mở quầy'}</h2>
       <p>{ui.locked?'Phiên làm việc đã thay đổi hoặc hết hạn.':ui.error}</p>
@@ -49,7 +50,7 @@ export function Intake(){
             <button aria-pressed={tab==='people'} onClick={()=>changeTab('people')}>Hồ sơ bệnh nhân</button>
             <button aria-pressed={tab==='queue'} onClick={()=>changeTab('queue')}>Lượt đang hoạt động
               <span>{queue.length}</span></button>
-            {(who.write||who.clinical)&&<Link className={s.historyLink} to="/intake/history-import">Nhập lịch sử</Link>}
+            {features.history&&(who.write||who.clinical)&&<Link className={s.historyLink} to="/intake/history-import">Nhập lịch sử</Link>}
             <Link className={s.historyLink} to="/intake/print-sheet">Phiếu dự phòng</Link>
             <Link className={s.historyLink} to="/intake/backfill">Nhập bù</Link>
           </nav>
@@ -107,7 +108,7 @@ export function Intake(){
       </main>
       {choice&&<IntakePanel choice={choice} ui={ui} data={data} user={space.user}/>}
     </div>}
-  </div>
+  </DeskPage>
 }
 
 function Queue({data,ui}:{data:Desk;ui:Controller}){

@@ -1,0 +1,47 @@
+import { DomainError } from '../../../domain/shared/domain-error.js'
+import type { TransactionContext } from '../../../domain/shared/transaction-context.js'
+import type { WorkFilter, WorkItem, WorkResult, WorkViewer } from '../../contracts/worklist.js'
+import type { Candidate, WorklistReader } from '../../ports/clinical/worklist.js'
+
+function visible(viewer: WorkViewer, row: Candidate) {
+  switch (viewer.position) {
+    case 'RECEPTION': return row.kind === 'VISIT'
+    case 'DISPATCH': return row.kind === 'VISIT' || (row.kind === 'PHASE' && row.reminder)
+    case 'DOCTOR': return row.kind === 'EXAM' && !!viewer.employeeId && viewer.employeeId === row.assignee
+    case 'TECHNICIAN': return row.kind === 'PHASE' && !!viewer.employeeId && viewer.employeeId === row.assignee
+    case 'GUIDE': return row.kind === 'GUIDANCE' && viewer.accountId === row.assignee
+    case 'RECORDS': return row.kind === 'RECORD' && viewer.accountId === row.assignee
+  }
+}
+
+function next(row: Candidate) {
+  switch (row.kind) {
+    case 'EXAM': return row.status === 'COMPLETED' ? 'Bổ sung kết quả khám' :
+      row.status === 'WAITING' ? 'Nhận lượt khám' : 'Ghi nhận kết quả khám'
+    case 'GUIDANCE': return row.status === 'ASSIGNED' ? 'Đón người bệnh' : 'Hoàn tất hướng dẫn'
+    case 'RECORD': return 'Đối chiếu hồ sơ'
+    case 'PHASE': return row.status === 'PAUSED' ? 'Chờ xác nhận chuyên môn' :
+      row.reminder ? 'Kiểm tra bước đến hạn' : row.status === 'PLANNED' ? 'Kiểm tra trước khi bắt đầu' : 'Theo dõi thực hiện'
+    case 'VISIT': return row.status === 'WAITING_INITIAL_EXAM' ? 'Chờ khám' :
+      row.status === 'QUEUED_FOR_BED' ? 'Chờ điều trị' : 'Theo dõi lượt'
+  }
+}
+
+export class ReadWorklist {
+  constructor(private readonly source: WorklistReader) {}
+  async execute(tx: TransactionContext, viewer: WorkViewer, filter: WorkFilter): Promise<WorkResult> {
+    if (filter.reminders && !['TECHNICIAN','DISPATCH'].includes(viewer.position)) throw new DomainError('FORBIDDEN')
+    const rows = await this.source.read(tx, viewer, filter)
+    const items: WorkItem[] = []
+    for (const row of rows) {
+      if (!visible(viewer,row) || (filter.id && row.id !== filter.id) || (filter.reminders && !row.reminder)) continue
+      const { id, kind, visitId, patientCode, patientName, status, version } = row
+      items.push({ id, kind, visitId, visitVersion:row.visitVersion, measured:row.measured,
+        patientCode, patientName, status, version, next:next(row),
+        services:kind === 'PHASE' || kind === 'GUIDANCE' ? row.services : [],
+        phase:kind === 'PHASE' ? row.phase : null, reminder:kind === 'PHASE' && row.reminder })
+    }
+    if (filter.id && items.length !== 1) throw new DomainError('WORK_NOT_FOUND')
+    return { position:viewer.position, items }
+  }
+}

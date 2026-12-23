@@ -1,23 +1,31 @@
-# ClinicFlow · Thiết kế từng chức năng qua Google Stitch
+# ClinicFlow · Tham khảo thiết kế Google Stitch
 
-**OC-07 · Chờ đến đầu việc UI.** [Nhóm 7](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) bao gồm máy trạm, tài khoản, Tiếp nhận, Điều phối, Khám, Thực hiện và Hồ sơ. Các mục 7.22–7.27 bổ sung trạng thái đo, nháp theo sổ, duyệt, định danh, lịch sử, bảng giá, tệp và sáu tùy chọn. Ghi phiên bản cho từng chức năng và hai cỡ màn hình. Chưa nhận mẫu xác minh cho phạm vi mới. Không dùng thiết kế bản một máy để suy ra sự chấp thuận. Bản web bổ sung 7.41–7.49, luồng hướng dẫn và thao tác điện thoại, mẫu loại, khoảng trống và kỳ hồ sơ. Chờ đúng đầu việc trước thiết kế. Trang lịch nghỉ và danh sách sao chép theo W2, W9 chờ mẫu riêng. [Điều phối](../../requirements/oc07-dispatch-review.md) đã chốt nghiệp vụ ĐP01–ĐP08, cặp theo loại chính, kiêm nhiệm và bước yêu cầu bác sĩ. 7.50 nhận và rà thiết kế trước 7.51. [Bệnh nhân](../../requirements/oc07-patient-review.md) còn lấy ý kiến, chưa chuyển sang thiết kế.
+## Website OC-07
 
-**Cập nhật ngày 18/12/2026.** Áp dụng [ba vai trò tại quầy](../../process/records.md#desk-roles-20261218) cho mọi ảnh và prompt đã nhận. Tên vai trò cũ trong ảnh chỉ phản ánh thời điểm thiết kế. Điều phối viên tiếp nhận và điều phối trong một phiên. Owner/Admin có thêm quyền quản lý. Áp dụng hộp thoại xác nhận chung và đóng lớp trên cùng theo [UI-09/10](../../architecture/07-desktop-ui-review.md).
+[Đối chiếu 81 khung Web V3, V3.1 và V4 với Hệ thống](oc07-system-review.md) · [Kiểm thử cục bộ](../../process/evidence/oc07-system-ui.md).
 
-**OC-04 · Đã nhận và [review 34 khung 44–49](10-oc04-review.md).** [14 ảnh kiểm thử](../../process/evidence/oc04-ui/index.html) · [Prompt dùng chung](09-oc04-prompts.txt) · [Mẫu 08](03-resources-review.md) · [Mẫu bảng trên Chrome](../../process/evidence/oc02-resources/table.png) · [Đối chiếu quầy OC-03](08-oc03-review.md).
+[Chuẩn frontend](../frontend.md) và [quyết định hiện hành](../../process/current.md#oc07-frontend) áp dụng cho bảy module. Khi đã được giao triển khai, đội frontend chịu trách nhiệm hoàn thiện UX theo đúng công việc, dữ liệu, quyền và thiết bị. Có thể làm việc khi chưa có ảnh, thiếu khung hoặc mẫu không phù hợp. Giữ yêu cầu chờ nếu chủ dự án chỉ định riêng cho một màn hình. Không tự chuyển từ yêu cầu thiết kế sang code.
 
-Hướng B cho bảng điều phối dùng nền trắng ấm, xanh ngọc đậm, khoảng thở rộng và sơ đồ giường trực quan. Đây là hướng phong cách đã chọn. Bản vẽ chi tiết do chủ dự án tạo trên Stitch và gửi lại. [Quyết định](../../process/records.md#ui-stitch-20261216) · [ARC-09](../../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-09-chủ-dự-án-thiết-kế-từng-giao-diện-trên-google-stitch)
+1. Đối chiếu [nhóm 7](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md), vai trò và trạng thái cần xử lý. Dùng lại thành phần trước khi thêm mẫu mới.
+2. Khi cần thiết kế bằng Stitch, gửi prompt, phong cách, dữ liệu giả và các trạng thái. Không gửi ảnh thật của phòng khám, hồ sơ, khóa hay tệp nội bộ lên dịch vụ ngoài.
+3. Khi có mẫu, ghi nguồn, phiên bản, phần giữ và phần tối ưu. Khi thiếu mẫu, ghi căn cứ từ luồng nghiệp vụ và thành phần hiện có. Rà cả nháp, lỗi, thu hồi quyền, xác nhận, bàn phím, cảm ứng và kích thước đích.
+4. Kiểm trên trình duyệt trong phạm vi triển khai được giao. Hình tĩnh không chứng minh chuyển động, đồng bộ, bảo mật hay nghiệm thu.
 
-## Cách bàn giao
+### Đoạn bổ sung cho prompt giao diện web
 
-1. **Trước từng màn hình và chức năng**, người hỗ trợ đối chiếu [luồng và quyền](../../architecture/04-frontend-lld.md) với OpenSpec. Gửi chủ dự án prompt dán được vào Stitch, phong cách cụ thể và mẫu trực quan chuyên nghiệp với dữ liệu giả. Kèm điểm bắt đầu, kết quả mong đợi, trạng thái cần thiết kế và điều cần tránh. Không tải hồ sơ, tệp nghiệp vụ hay ảnh quầy thật lên dịch vụ ngoài.
-2. **Chủ dự án tạo thiết kế** và gửi lại ảnh, liên kết hoặc tệp xuất từ Stitch. Ghi phiên bản và phạm vi trong bảng bên dưới. Nếu một thiết kế bao phủ nhiều trạng thái, ghi rõ phần đã có để tránh yêu cầu vẽ lại.
-3. **Rà soát và tối ưu** theo [bảng kiểm tại quầy](../../architecture/07-desktop-ui-review.md) và [quyền thao tác](../../architecture/03-backend-lld.md#5-ma-tran-quyen-hanh-dong). Ghi các chỉnh sửa về khả năng đọc, bàn phím, lỗi, đổi dữ liệu và hai cỡ màn hình. Giữ ý đồ hình ảnh của chủ dự án. Nêu riêng thay đổi tác động đến luồng hoặc nghiệp vụ trước khi áp dụng.
-4. **Chỉ thực hiện UI trong phạm vi đã nhận thiết kế, đã rà soát và được giao triển khai**. Nếu thiếu chức năng, gửi prompt và mẫu cho phần đó. Điều kiện này không làm chậm những việc độc lập đã được giao. Khi được phép chạy, so sánh bản thực với bản Stitch ở 1440 × 900 và 1024 × 768, ghi sai khác và bằng chứng.
+Đoạn này thay các chỉ dẫn cũ cấm mọi hiệu ứng kính hoặc áp một kiểu animation cho mọi phần tử.
+
+> Giữ Sidebar A xanh ngọc, nền trắng ấm và bố cục dành cho nhân viên thao tác cả ngày. Dùng Liquid Glass mỏng ở lớp điều hướng hoặc thanh thao tác nổi, nền đặc ở bảng, biểu mẫu và hộp thoại. Ưu tiên nội dung thật của công việc, bảng đủ chiều cao kể cả khi ít dòng. Cùng một tác vụ dùng cùng nút, màu, biểu tượng và trạng thái trên mọi trang. Minh họa nhấn, chờ, thành công, lỗi và focus. Toast thành công gần mép an toàn, lỗi ở trường, xác nhận quan trọng ở modal giữa màn hình. Ghi chú chuyển động 90/140/180/240ms theo thành phần và phương án giảm chuyển động. Không để hiệu ứng làm đổi vị trí dòng đang thao tác.
+
+## Lịch sử thiết kế OC-01–06
+
+Các quyết định và ảnh bên dưới ghi lại bản Windows tại thời điểm thiết kế. Tra [bảng review](../../architecture/07-desktop-ui-review.md) và [quy tắc cũ](../../process/records.md#ui-stitch-20261216) khi cần đối chiếu. Quy trình chờ Stitch trước đây không áp dụng mặc định cho web.
+
+[OC-04, 34 khung 44–49](10-oc04-review.md) · [Ảnh kiểm thử](../../process/evidence/oc04-ui/index.html) · [Prompt](09-oc04-prompts.txt) · [Mẫu 08](03-resources-review.md) · [Bảng trên Chrome](../../process/evidence/oc02-resources/table.png) · [Review quầy OC-03](08-oc03-review.md)
 
 ## Phạm vi theo dõi
 
-Mỗi dòng dưới đây là nhóm chức năng để tra cứu. Tách dòng theo chức năng cụ thể khi gửi mẫu, gồm cả hộp thoại và ngăn chi tiết. Thứ tự trong bảng không quy định thứ tự viết code.
+Các dòng dưới đây phục vụ tra cứu nguồn và kết quả review của từng chức năng.
 
 | Màn hình hoặc chức năng | OpenSpec | Tình trạng |
 |---|---|---|

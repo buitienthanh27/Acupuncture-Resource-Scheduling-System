@@ -27,11 +27,14 @@ for(const name of await readdir(electron)){
 }
 await writeFile(join(app,'package.json'),JSON.stringify({name:'clinicflow',productName:'ClinicFlow',version:lock[''].version,type:'module',main:'dist/desktop/main.js'}))
 for(const name of ['backend','frontend','desktop','tools'])await copy(join(root,'dist',name),join(app,'dist',name),p=>!p.endsWith('.map'))
-for(const name of ['install','fresh','manage','release-swap','configure-cloudinary','fetch-cloudinary','cloudinary','backup-wait','restore-stage','rekey-staged','paths','station','host','wal','daily-task','backup','watch','tools','provision','replicate','maintenance']){
+const historyTemplate='Docs/requirements/templates/ClinicFlow-History-v1.xlsx'
+await mkdir(join(app,dirname(historyTemplate)),{recursive:true})
+await copy(join(root,historyTemplate),join(app,historyTemplate))
+for(const name of ['install','fresh','manage','release-swap','configure-cloudinary','fetch-cloudinary','cloudinary','backup-wait','restore-stage','rekey-staged','paths','station','host','wal','daily-task','backup','watch','tools','provision','replicate','maintenance','private-access']){
   const p='scripts/windows/'+name+'.mjs'
   await copy(join(root,p),join(app,p))
 }
-for(const name of ['setup','integrate','registration','registration-state','manage'])await copy(join(root,'scripts/windows/'+name+'.ps1'),join(app,'scripts/windows/'+name+'.ps1'))
+for(const name of ['setup','integrate','registration','registration-state','manage','private-access'])await copy(join(root,'scripts/windows/'+name+'.ps1'),join(app,'scripts/windows/'+name+'.ps1'))
 const sql='src/backend/infrastructure/database/migrations'
 await copy(join(root,sql),join(app,sql),p=>!p.endsWith('.sql')||/^0(01|10|20|30|31|40)_/.test(basename(p)))
 const components=[]
@@ -62,7 +65,8 @@ await stat(join(app,'node_modules','@fontsource','be-vietnam-pro','LICENSE'))
 const files={}
 for(const item of await readdir(target,{recursive:true,withFileTypes:true})){
   const p=join(item.parentPath,item.name),key=relative(target,p).replaceAll('\\','/')
-  if(item.isSymbolicLink()||/\.(pem|key|xlsx|log|pfx|env)$|(^|\/)\.env|station\.ref|^resources\/app\/scripts\/demo/i.test(key))throw Error('Disallowed payload '+key)
+  if(item.isSymbolicLink()||/\.(pem|key|log|pfx|env)$|(^|\/)\.env|station\.ref|^resources\/app\/scripts\/demo/i.test(key)||
+    /\.xlsx$/i.test(key)&&key!=='resources/app/'+historyTemplate)throw Error('Disallowed payload '+key)
   if(item.isFile())files[key]=await sum(p)
 }
 const manifest=JSON.stringify({postgres:{version,sha},node:process.version,electron:lock['node_modules/electron'].version,components,files},null,2)

@@ -21,6 +21,7 @@
 .idea/
 tmp/
 .process-fixtures/
+__pycache__/
 *.log
 *.tmp
 

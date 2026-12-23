@@ -119,16 +119,32 @@ Màn hình thao tác SHALL có thứ tự đọc và focus rõ, giữ đích tha
 - **WHEN** tổng hợp kết quả UI tại quầy
 - **THEN** ghi kết quả component riêng, giữ kiểm tra bản cài ở trạng thái Not Run và chỉ rõ thao tác chưa kiểm
 
-### Requirement: ARC-09 Chủ dự án thiết kế từng giao diện trên Google Stitch
+### Requirement: ARC-09 Thiết kế và kiểm tra tương tác web
 
-Trước khi code từng màn hình hoặc chức năng có giao diện, agent SHALL gửi chủ dự án prompt, phong cách và mẫu chuyên nghiệp bằng dữ liệu giả. Phần UI đó MUST chờ thiết kế từ chủ dự án. Khi nhận, agent rà UX, nghiệp vụ, quyền và trạng thái thiếu, tối ưu trong phạm vi được giao và ghi sự khác biệt có tác động.
+Frontend SHALL rà tác vụ, quyền và trạng thái theo [chuẩn ClinicFlow Web](../../../Docs/design/frontend.md). Stitch là tham khảo tùy chọn. Người thực hiện MUST kiểm component dùng chung, ưu tiên React Bits phù hợp trước khi tự viết hiệu ứng, ghi nguồn hoặc lý do chọn giải pháp khác. Cùng hành động SHALL dùng cùng màu, phản hồi và chuyển động. Mọi giao diện MUST dùng được khi giảm chuyển động hoặc tắt hiệu ứng kính.
 
-#### Scenario: ARC-09-S1 Đã gửi ví dụ nhưng chưa có thiết kế
-- **GIVEN** có mẫu minh họa cho bảng giường nhưng chưa nhận thiết kế Stitch của chủ dự án
-- **WHEN** chuẩn bị triển khai bảng giường
-- **THEN** ghi chờ thiết kế, không code bảng từ mẫu minh họa, các công việc độc lập đã được giao vẫn được tiếp tục
+#### Scenario: ARC-09-S1 Chưa có thiết kế Stitch
+- **GIVEN** đã được giao triển khai giao diện và đã xác định người dùng, hành động, quyền và trạng thái
+- **WHEN** chưa có hình tham khảo và chủ dự án không yêu cầu chờ cho màn hình đó
+- **THEN** tiếp tục theo component chung, ghi cách kiểm tra UX, không phát sinh yêu cầu gửi hình mới hay tự mở rộng phạm vi
 
 #### Scenario: ARC-09-S2 Thiết kế chỉ bao phủ một phần
-- **GIVEN** đã nhận thiết kế Dashboard nhưng chưa có thiết kế hộp thoại chuyển giường
-- **WHEN** rà soát đầu việc UI
-- **THEN** đối chiếu Dashboard và ghi các tối ưu cần thiết, gửi prompt và mẫu riêng cho chuyển giường trước khi làm chức năng đó, không tự coi thiết kế đã đầy đủ
+- **GIVEN** bản mẫu chỉ có danh sách tài khoản, thiếu lỗi và xác nhận khóa
+- **WHEN** rà chức năng khóa tài khoản đã được giao
+- **THEN** bổ sung trường hợp thiếu quyền, nháp, xung đột và modal chung nêu rõ tài khoản cùng tác động, ghi khác biệt và giữ nguyên ràng buộc nghiệp vụ
+
+#### Scenario: ARC-09-S3 Đúng loại phản hồi và không báo lặp
+- **GIVEN** một lệnh lưu mẫu quyền kết thúc thành công và cùng thay đổi xuất hiện qua SSE
+- **WHEN** giao diện nhận cả hai phản hồi
+- **THEN** hiển thị một thông báo thành công, không lấy focus, không mở modal, không chạy lại chuyển động cả trang
+- **AND** nếu mất phản hồi và chưa xác định kết quả thì giữ hướng đối chiếu tại vùng thao tác, không tự báo thành công hoặc gửi thêm lệnh
+
+#### Scenario: ARC-09-S4 Giảm chuyển động và nền đặc
+- **GIVEN** người dùng bật giảm chuyển động và trình duyệt không hỗ trợ nền kính
+- **WHEN** dùng bàn phím mở ngăn chỉnh sửa, nhập sai, sửa lại rồi hủy bỏ nháp
+- **THEN** lỗi nằm cạnh trường, lớp nổi có nền đặc, xác nhận dùng được ngay, không trượt hoặc phóng và focus trở lại đúng nguồn sau đóng
+
+#### Scenario: ARC-09-S5 Đổi quyền khi lớp nổi đang mở
+- **GIVEN** một tài khoản đang xem ngăn chi tiết có nháp và thông báo
+- **WHEN** phiên bị thu hồi trong lúc chuyển trạng thái
+- **THEN** dữ liệu, nháp và thông báo cũ bị loại khỏi giao diện ngay, không chờ hiệu ứng đóng, người sau không thấy hoặc phát lại lệnh trước

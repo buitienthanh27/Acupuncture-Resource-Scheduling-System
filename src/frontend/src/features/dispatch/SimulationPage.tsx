@@ -3,7 +3,7 @@ import {hour} from '../intake/desk'
 import {ApiError} from '../resources/api'
 import type {Session} from '../resources/resources'
 import {useDraft} from '../DraftGuard'
-import {Sidebar} from '../resources/Navigation'
+import {DeskPage} from '../resources/DeskLayout'
 import base from '../resources/Resources.module.css'
 import {Workspace,Note} from './Workspace'
 import {compute,minutes,problem,timed,phase,reasons} from './dispatch'
@@ -45,7 +45,7 @@ function Simulator({user,expire}:{user:Session;expire():void}){
   }
   const selected=second?result?.after:result?.before
   const title=additions[extra]
-  return <div className={base.shell}><Sidebar reports user={user} readOnly={false} busy={busy} refresh={()=>{clear();set(defaults);change('staff')}}/>
+  return <DeskPage section="reports" user={user} readOnly={false} busy={busy} refresh={()=>{clear();set(defaults);change('staff')}}>
     <main className={s.report}>
       <div className={s.title}><div><h1>Mô phỏng công suất</h1><p>Giữ nguyên hàng chờ và kỳ tính, chỉ đổi một điều kiện.</p></div>
         <Note>Dữ liệu giả lập · Không ghi vào lịch thật</Note></div>
@@ -81,7 +81,7 @@ function Simulator({user,expire}:{user:Session;expire():void}){
           </>}
         </section>
       </div>
-    </main></div>
+    </main></DeskPage>
 }
 const percent=(n:number|null)=>n===null?'N/A':(100*n).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%'
 const end=(n:number|null)=>n===null?'N/A':hour(n)

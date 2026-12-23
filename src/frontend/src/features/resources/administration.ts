@@ -64,7 +64,10 @@ export function editEmployee(source: Staffing, employee: Employee, change: Chang
 }
 
 export interface Shift { code: string; start: string; end: string }
-export interface Calendar { timezone: 'Asia/Ho_Chi_Minh'; windows: Shift[]; cutoffBeforeEndMinutes: number }
+export interface Calendar {
+  weekly?:{weekday:number;windows:Shift[]}[]
+  exceptions?:{date:string;windows:Shift[]}[]
+  timezone: 'Asia/Ho_Chi_Minh'; windows: Shift[]; cutoffBeforeEndMinutes: number }
 export interface Preferences {
   tieBreakMode: 'CONTINUITY' | 'BALANCE_LOAD'
   waitAlertBypasses: number

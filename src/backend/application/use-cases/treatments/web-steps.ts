@@ -1,0 +1,106 @@
+import type { FlowActor, WorkflowChange } from '../../contracts/clinical-flow.js'
+import type { FlowVisit, WebClinic } from '../../ports/clinical/flow.js'
+import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
+import type { Identity } from '../../ports/clinical/intake.js'
+import type { ExecutionStore } from '../../ports/clinical/execution.js'
+import type { WriteDependencies } from '../scheduling/commit.js'
+import type { ResourceActions } from '../../contracts/resources.js'
+import { requireFact as check } from '../../../domain/clinical/intake.js'
+import { lastDirect } from '../../../domain/clinical/execution.js'
+import { assertPhase,covers,assertApprover } from '../../../domain/clinical/web-flow.js'
+import { ExecuteTreatment, type Command } from './execution.js'
+
+type Input=Extract<WorkflowChange,{sessionVersion:number}>
+export class PerformWebStep {
+  constructor(private readonly deps:WriteDependencies, private readonly store:ExecutionStore,
+    private readonly web:WebClinic,private readonly actions:ResourceActions<Tx>){}
+  async execute(tx:Tx,actor:FlowActor,user:Identity,v:FlowVisit,input:Input) {
+    const proxy=input.action==='PROXY_COMPLETE'?input:null
+    const operator=proxy?proxy.employeeId:actor.employeeId
+    check(v.sessionId && v.bedId,'WORK_NOT_FOUND')
+    const t=await this.store.load(tx,v.sessionId,true)
+    const {orders}=this.deps
+    const now=(await orders.windows.current(tx,true)).now
+    check(v.visitId===t.visit && v.bedId===t.bed && t.version===input.sessionVersion,'STALE_REVISION')
+    const use=new ExecuteTreatment({...this.deps,store:this.store,actions:this.actions,
+      async invalidateDaily(){throw new Error('Unexpected correction in phase confirmation')}})
+    const perform=(kind:Command['kind'],options:Partial<Command>={},version=t.version)=>
+      use.execute({...user,key:orders.uid(),reason:'reason' in input?input.reason:user.reason},{
+        ...(proxy?{effectiveAt:proxy.effectiveAt,source:proxy.source}:{}),kind,sessionId:t.id,visitId:v.visitId,bedId:t.bed,
+        expectedSessionVersion:version,...(operator?{employeeId:operator}:{}),...options})
+    if(input.action==='INTERRUPT'){
+      check(actor.position==='DISPATCH' && actor.mayInterrupt && input.reason.trim(),'FORBIDDEN')
+      check((t.status==='IN_PROGRESS' && t.start!==null)||(t.status==='RESERVED' && input.decision==='PRESERVE' &&
+        t.beds.some(b=>b.bed===t.bed&&b.contact!==null&&!b.confirmed)),'RECHECK_REQUIRED')
+      return perform('INTERRUPT',{decision:input.decision})
+    }
+    if(input.action==='HANDOFF'){
+      check(actor.position==='DISPATCH' && input.reason.trim(),'FORBIDDEN')
+      const s=t.steps.find(p=>p.id===input.stepId)
+      check(s?.employee && s.status==='IN_PROGRESS' && s.start!==null && s.employee!==input.recipientId,'INVALID_HANDOFF')
+      const recipients=await this.web.clinicians(tx,'TECHNICIAN')
+      const hours=await this.web.availability(tx,v.windowKey)
+      const {policy}=await orders.resources.configuration(tx)
+      check(policy,'POLICY_UNAVAILABLE')
+      const end=Math.max(now+1,s.start+s.due-s.planned)+(s.kind==='MACHINE_RUN'?0:
+        Math.max(policy.transition,t.steps.at(-1)===s?policy.cleanup:policy.between))*60000
+      check(recipients.includes(input.recipientId)&&hours.some(h=>h.id===input.recipientId && h.treat && covers(h,now,end)),
+        'EMPLOYEE_UNAVAILABLE')
+      return perform('HANDOFF',{stepId:s.id,employeeId:s.employee,recipientId:input.recipientId})
+    }
+    check(operator,'WORK_NOT_FOUND')
+    if(input.action==='BED_CONTACT'){
+      check(actor.position==='TECHNICIAN' && t.primary===operator,'WORK_NOT_FOUND')
+      return perform('CONTACT')
+    }
+    if(!('stepId' in input)){
+      const last=lastDirect(t.steps)
+      const bed=t.beds.find(b=>b.bed===t.bed && !b.confirmed)
+      check(t.status==='AWAITING_CLEANUP' && bed && (bed.cleaner??last?.employee??(t.start===null?t.primary:null))===operator,'WORK_NOT_FOUND')
+      return input.action==='VACATE'? perform('VACATE',{startCleanup:true}):perform('CONFIRM_CLEANUP')
+    }
+    const step=t.steps.find(p=>p.id===input.stepId)
+    check(step,'WORK_NOT_FOUND')
+    const stepId=step.id
+    if(input.action==='APPROVE_RESUME'){
+      assertApprover(actor.accountId,v.signerId,operator,step.employee,
+        step.segments.map(s=>s.employeeId??null),actor.mayApproveResume)
+      const {employee}=await orders.resources.readDuty(tx,operator)
+      check(employee.canExamine && employee.employment==='ACTIVE' && employee.duty==='ON_DUTY' &&
+        !employee.pending,'EXAMINER_UNAVAILABLE')
+      return perform('APPROVE_RESUME',{stepId,pauseId:input.pauseId,source:input.source})
+    }
+    check(step.employee===operator,'WORK_NOT_FOUND')
+    if(input.action==='RESUME_STEP') {
+      check(t.notes.resume && t.notes.resume.employee!==operator && t.notes.resume.id===input.pauseId,'RECHECK_REQUIRED')
+      return perform('RESUME',{stepId,pauseId:input.pauseId})
+    }
+    if(proxy){
+      check(actor.mayConfirmForOther && actor.employeeId!==step.employee && step.start!==null &&
+        proxy.effectiveAt>=step.start && proxy.effectiveAt<=now,'INVALID_PROXY')
+    }
+    assertPhase(operator,step.employee,t.version,input.sessionVersion,step.status,
+      input.action==='PROXY_COMPLETE'?'COMPLETE_STEP':input.action)
+    if(input.action==='PAUSE_STEP')return perform('PAUSE',{stepId})
+    if(input.action==='START_STEP'){
+      check(v.measured,'MEASUREMENT_REQUIRED')
+      if(!t.start)check(!await this.web.store.usedToday(tx,v.patientId,now),'DAY_LIMIT_REVIEW')
+      const hours=await this.web.availability(tx,v.windowKey)
+      const {policy}=await orders.resources.configuration(tx)
+      check(policy,'POLICY_UNAVAILABLE')
+      const i=t.steps.indexOf(step)
+      const next=t.steps[i+1]
+      const nested=step.kind==='DIRECT' && t.steps.some(x=>x.kind==='MACHINE_RUN'&&x.status==='IN_PROGRESS')
+      const buffer=nested?Math.max(policy.between,policy.transition):step.kind==='CLOSEOUT' &&
+        (!next||next.status==='COMPLETED')?Math.max(policy.cleanup,policy.transition):
+        next ? (step.execution===next.execution?0:policy.between):policy.cleanup
+      check(hours.some(h=>h.id===operator && h.treat && covers(h,now,now+step.due-step.planned+buffer*60000)),
+        'EMPLOYEE_UNAVAILABLE')
+      return perform('START',{stepId})
+    }
+    const saved=await perform('COMPLETE',{stepId})
+    if(t.steps.some(p=>p.id!==stepId && !['COMPLETED','SKIPPED'].includes(p.status)))return saved
+    // Finish treatment in the same transaction. Contact and cleaning are separate facts.
+    return perform('FINISH',{},t.version+1)
+  }
+}

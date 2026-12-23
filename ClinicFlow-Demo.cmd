@@ -2,5 +2,5 @@
 setlocal
 cd /d "%~dp0"
 if errorlevel 1 exit /b 1
-call npm run demo
+call npm.cmd run web
 if errorlevel 1 pause

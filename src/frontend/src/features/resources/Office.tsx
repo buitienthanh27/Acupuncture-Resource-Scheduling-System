@@ -2,7 +2,8 @@ import { useLocation } from 'react-router'
 import { access } from './administration'
 import { Calendar, Preferences } from './Calendar'
 import { CatalogPage } from './CatalogPage'
-import { CatalogLinks, ResourceLinks, Sidebar, type Section } from './Navigation'
+import {CatalogLinks, ResourceLinks, type Section} from './Navigation'
+import {DeskPage} from './DeskLayout'
 import { Staff } from './Staff'
 import { ResourcesPage } from './ResourcesPage'
 import { useAdministration } from './useAdministration'
@@ -10,28 +11,28 @@ import { Icon } from './Art'
 import s from './Resources.module.css'
 
 function Administration({tab}:{tab:Exclude<Section,'stations'>}) {
-  const {data,controls:ui,busy,notice,expired,issue,reload,generation}=useAdministration(tab)
   const catalog=tab!=='staff' && tab!=='calendar'
+  const source=tab==='staff'?'staff':tab==='calendar'||tab==='preferences'?'schedule':'catalog'
+  const {data,controls:ui,busy,notice,expired,issue,reload,generation}=useAdministration(source)
   const rights=ui && access(ui.user)
   const readOnly=tab==='calendar'?!rights?.manage:tab==='preferences'?!rights?.manage:
     tab==='staff'?!rights?.operate && !rights?.clinical:!rights?.draft
-  return <div className={s.shell}>
-    <Sidebar user={ui?.user} readOnly={readOnly} busy={busy} refresh={reload} catalog={catalog}/>
-    {ui && data ? <div className={s.office}>
+  return <DeskPage user={ui?.user} readOnly={readOnly} busy={busy} refresh={reload} section={catalog?'catalog':'resources'}>
+    <div className={s.office}>
       <nav aria-label="Chức năng" className={s.tabs}>{catalog?<CatalogLinks current={tab}/>:<ResourceLinks current={tab}/>}</nav>
-      {notice && <p className={s.notice} role="status">{notice}</p>}
-      <div className={s.layout} key={generation} aria-busy={busy}>
+      {ui && data ? <>{notice && <p className={s.notice} role="status">{notice}</p>}
+      <div className={s.layout} key={tab+':'+generation} aria-busy={busy}>
         {data.kind==='staff' && <Staff ui={ui} data={data.value}/>}
         {data.kind==='schedule' && (tab==='preferences'?<Preferences data={data.value} ui={ui}/>:<Calendar data={data.value} ui={ui}/>)}
         {data.kind==='catalog' && tab!=='calendar' && tab!=='staff' && tab!=='preferences' &&
           <CatalogPage kind={tab} ui={ui} data={data.value}/>}
-      </div>
-    </div>:<main className={s.main}>{busy?<div className={s.loading} role="status">Đang tải dữ liệu…
+      </div></>:<main className={s.main}>{busy?<div className={s.loading} role="status">Đang tải dữ liệu…
       <i/><i/><i/><i/></div>:<div role="alert" className={s.empty}><Icon name={expired?'lock':'alert'}/>
       <h2>{expired?'Phiên làm việc đã hết hạn hoặc quyền truy cập đã đổi':issue?.text}</h2>
       {expired && <p>Vui lòng đăng nhập lại ClinicFlow trước khi tiếp tục.</p>}
       <button onClick={reload}>{expired?'Kiểm tra lại phiên':'Thử lại'}</button></div>}</main>}
-  </div>
+    </div>
+  </DeskPage>
 }
 export function Office(){
   const location=useLocation()
@@ -39,5 +40,5 @@ export function Office(){
   if(location.pathname==='/resources') return tab==='staff'||tab==='calendar' ?
     <Administration key={tab} tab={tab}/>:<ResourcesPage/>
   const section=tab==='packages'||tab==='policies'||tab==='preferences'||tab==='diagnosis-codes'?tab:'procedures'
-  return <Administration key={section} tab={section}/>
+  return <Administration key={section==='preferences'?'preferences':'catalog'} tab={section}/>
 }

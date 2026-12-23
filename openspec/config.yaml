@@ -20,7 +20,7 @@ rules:
     - Include observable permission, failure and retry outcomes where relevant.
   design:
     - Use c4-diagrams when boundaries or flows change. Specify public contracts, table owner, transaction, security, failure and recovery.
-    - Identify the Stitch handoff for visible changes before implementation.
+    - For UI, follow Docs/design/frontend.md and ARC-09. Review shared components, React Bits fit, motion, feedback and accessibility. Stitch references are optional.
   adr:
     - Use architectural-decision-records. Link decisions with status from adr-index.md or document why not applicable.
   tasks:

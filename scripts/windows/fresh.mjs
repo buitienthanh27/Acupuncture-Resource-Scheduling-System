@@ -1,7 +1,7 @@
 // Entry point used by the offline NSIS payload before it writes in the selected program directory.
 import {basename,dirname,join,resolve} from 'node:path'
 import {mkdir,cp,readdir} from 'node:fs/promises'
-import {root,local,distinct,empty} from './station.mjs'
+import {root,local,distinct,empty,requireWindows11} from './station.mjs'
 import {present} from './release-swap.mjs'
 import {folderId,guard} from './paths.mjs'
 import {preflight} from './provision.mjs'
@@ -9,6 +9,7 @@ import {verifyRelease} from './maintenance.mjs'
 import {readProfile} from './install.mjs'
 
 async function stage(){
+  requireWindows11()
   const [mode,requested,profile,hash,...rest]=process.argv.slice(2)
   if(rest.length||!['check','stage'].includes(mode)||!/^[a-f0-9]{64}$/.test(hash))throw Error('USAGE')
   const source=resolve(root,'../..')

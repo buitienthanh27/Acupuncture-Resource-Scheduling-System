@@ -2,7 +2,15 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-FRONTEND
+
+**23/12/2026 · Chủ dự án chốt nguyên tắc web.** Thay điều kiện [chờ Stitch](records.md#ui-stitch-20261216) bằng review UX theo tác vụ trong phạm vi đã giao. Stitch là tham khảo. [Chuẩn frontend](../design/frontend.md) dùng chung component, ưu tiên React Bits phù hợp, quy định màu, Liquid Glass, chuyển động, toast và modal. [ARC-09](../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-09-thiết-kế-và-kiểm-tra-tương-tác-web) và [việc 0.4, nhóm 7](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) kiểm khi triển khai. Phần chờ Stitch trong bằng chứng cũ là trạng thái tại lúc ghi. Đã triển khai và thử quản lý mẫu quyền tại máy. [Đối chiếu Stitch](../design/stitch/oc07-system-review.md).
+
 ## OC07-SYSTEM
+
+**23/12/2026 · Chốt module Hệ thống trên web local.** Chủ dự án xác nhận mốc [0.1–0.5](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md#hệ-thống-trước-các-module-nghiệp-vụ) và yêu cầu lưu một commit cục bộ trên `main`. Giữ [giới hạn kiểm thử và các phụ thuộc còn mở](evidence/oc07-system-responsive.md). Tiếp theo là phân tích module Bệnh nhân để chốt phương án trước khi triển khai. Chưa nghiệm thu toàn bộ OC-07.
+
+**23/12/2026** · Chủ dự án chốt B và cho lưu một commit tài liệu trên main, sau đó triển khai Hệ thống tại máy. [Bằng chứng giai đoạn 0.1–0.3](evidence/oc07-system-web-2026-12-23.md). Theo yêu cầu triển khai từ ZIP ngày 23/12, thay giao diện tài khoản quầy trên web bằng tab Hệ thống, quản lý mẫu theo vị trí, cấu hình, nhật ký và thu hồi phiên. Giữ thao tác đặc quyền trên kênh riêng. [Kiểm 0.4 và giới hạn](evidence/oc07-system-ui.md). Theo yêu cầu tối ưu đa thiết bị, đã bổ sung kiểm tra trước đăng nhập, che nội dung khi mất kết nối và giữ nháp đúng phiên. Đã tách khởi động Windows theo 0.5, giữ nguyên dịch vụ PostgreSQL và bản sao lưu. [Kiểm 378 trường hợp và các giới hạn](evidence/oc07-system-responsive.md). Dùng `npm run web` thay cho hai lệnh mở cổng riêng. Không xóa toàn bộ `tmp` vì có thư mục dịch vụ Windows đang hoạt động.
 
 Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử quầy và sáu vị trí bằng **một website tại http://localhost:5173**, cùng trang đăng nhập. Dùng JWT Access Token, Refresh Token luân phiên và RBAC có thu hồi. Không triển khai thêm ứng dụng Windows. Xem [LAN-03](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/clinic-lan-runtime/spec.md) và [các việc cần kiểm](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md). Chưa cho phép phát hành.
 

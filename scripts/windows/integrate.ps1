@@ -38,6 +38,7 @@ foreach ($key in $taskNames) {
 $identity='NT AUTHORITY\LocalService'
 $runKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 . (Join-Path $PSScriptRoot 'registration-state.ps1')
+Assert-ClinicDeskAccount
 if (Read-ClinicStartup) {throw 'Startup entry occupied'}
 function Grant-StationAccess([string]$Directory, [string]$Grant) {
   & "$env:SystemRoot\System32\icacls.exe" $Directory /grant ('*S-1-5-19:(OI)(CI)'+$Grant) | Out-Null
@@ -45,6 +46,7 @@ function Grant-StationAccess([string]$Directory, [string]$Grant) {
 }
 Grant-StationAccess $program 'RX'
 foreach ($dir in @($desk.data,$desk.directory,$desk.target)) {Grant-StationAccess $dir 'M'}
+& (Join-Path $PSScriptRoot 'private-access.ps1') -Profile $desk.directory
 $principal=New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited
 $policy=New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 12 -RestartInterval (New-TimeSpan -Minutes 5) -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 function Add-StationTask([string]$Name, [string]$JobMode, [object[]]$Triggers) {

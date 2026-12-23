@@ -15,6 +15,9 @@ const patch = { expectedVersion: positive }
 export const envelope = z.strictObject({
   expectedConfigVersion: positive, expectedRecoveryEpoch: id, reason: string(255), data: z.unknown(),
 })
+export const createEmployeeEnvelope = envelope.extend({
+  reason: z.string().trim().max(255).optional().transform(value => value || 'Tạo hồ sơ nhân viên'),
+})
 
 export const bed = z.strictObject({
   code, name: string(100), kind: z.enum(['EXAM_DESK','TREATMENT_BED']), zone: string(64), sortOrder: z.int32(),
@@ -46,10 +49,13 @@ export const term = z.strictObject({ ...patch, procedureId: id, start: date, end
   skills: z.array(skill).min(1).max(4) })
 export const preferences = z.strictObject({ tieBreakMode: z.enum(['CONTINUITY','BALANCE_LOAD']),
   waitAlertBypasses: positive, waitAlertMinutes: positive, overdueReminderMinutes: positive })
+const windows = z.array(z.strictObject({ code, start: string(5), end: string(5) }))
 export const calendar = z.strictObject({ ...patch, calendar: z.strictObject({
   timezone: z.literal('Asia/Ho_Chi_Minh'), cutoffBeforeEndMinutes: positive,
-  windows: z.array(z.strictObject({ code, start: string(5), end: string(5) })).min(1),
-}) })
+  windows: windows.min(1),
+  weekly: z.array(z.strictObject({ weekday: positive.max(7), windows })).max(7).optional(),
+  exceptions: z.array(z.strictObject({ date: z.iso.date(), windows })).optional(),
+}).transform(defined) })
 
 const procedure = z.strictObject({ name: string(120), requiredDeviceType: string(32).nullable(),
   steps: z.array(z.strictObject({ stepOrder: positive, stepKind: skill, durationMinutes: positive,

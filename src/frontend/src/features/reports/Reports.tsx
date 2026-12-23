@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react'
 import {Link,NavLink,useOutletContext,useSearchParams} from 'react-router'
 import {DeskModal} from '../Confirmation'
-import {Sidebar} from '../resources/Navigation'
+import {DeskPage} from '../resources/DeskLayout'
 import {request} from '../resources/api'
+import {useReportWriter} from './download'
 import type {Session} from '../resources/resources'
-import base from '../resources/Resources.module.css'
 import s from '../account/Desk.module.css'
 import {Daily,Overruns,type Filter,day,time} from './Tables'
 
@@ -16,6 +16,7 @@ declare global {
   interface Window {clinicReports?:{save(filter:Filter|KpiFilter):Promise<string>;cancel():void}}
 }
 const messages:Record<string,string>={
+  download:'Đã gửi tệp tới trình duyệt. Kiểm tra mục Tải xuống. Nhắc xuất đủ ngày vẫn được giữ.',
   saved:'Đã lưu đủ ngày. Đang đối chiếu lại danh sách nhắc.',
   filtered:'Đã lưu theo bộ lọc. Nhắc xuất đủ ngày vẫn được giữ.',
   cancelled:'Đã hủy yêu cầu lưu. Kiểm tra thư mục nếu quá trình ghi đã bắt đầu.',
@@ -29,7 +30,7 @@ const messages:Record<string,string>={
 function Save({filter,close,done}:{filter:Filter;close():void;done(result:string):void}){
   const [busy,set]=useState(false)
   const running=useRef(false)
-  const main=window.clinicReports
+  const main=useReportWriter()
   useEffect(()=>()=>{if(running.current)main?.cancel()},[main])
   async function save(){
     if(!main||running.current)return
@@ -45,10 +46,10 @@ function Save({filter,close,done}:{filter:Filter;close():void;done(result:string
       <p>{filter.employeeId||filter.procedureId?'Theo bộ lọc · không gỡ nhắc xuất đủ ngày':'Toàn ngày · gồm cả ngày trống chỉ có tiêu đề'} · {day(filter.date)}</p>
       <strong>ClinicFlow-Daily-{filter.date}.xlsx</strong>
       {!main?<p role="alert">Mở ClinicFlow Desktop để chọn nơi lưu trên máy.</p>:
-        <p role="status">{busy?'Đang chờ chọn vị trí hoặc ghi tệp…':'Dữ liệu được đọc lại khi tạo tệp. Chọn tên mới nếu đã có tệp cũ.'}</p>}
+        <p role="status">{import.meta.env.MODE==='web'?(busy?'Đang tạo tệp…':'Tệp sẽ tải qua trình duyệt. Nhắc xuất đủ ngày vẫn được giữ.'):busy?'Đang chờ chọn vị trí hoặc ghi tệp…':'Dữ liệu được đọc lại khi tạo tệp. Chọn tên mới nếu đã có tệp cũ.'}</p>}
       <div className={s.actions}>
         <button onClick={()=>busy?main?.cancel():close()}>{busy?'Hủy yêu cầu':'Đóng'}</button>
-        {main&&<button disabled={busy} onClick={()=>void save()}>Chọn nơi lưu</button>}
+        {main&&<button disabled={busy} onClick={()=>void save()}>{import.meta.env.MODE==='web'?'Tải Excel':'Chọn nơi lưu'}</button>}
       </div>
     </div>
   </DeskModal>
@@ -62,6 +63,12 @@ export function Reports({tab}:{tab:Tab}){
   const [failed,fail]=useState(false)
   const [filter,choose]=useState<Filter>()
   const [result,show]=useState('')
+  const [previousTab,setTab]=useState(tab)
+  if(previousTab!==tab){
+    setTab(tab)
+    choose(undefined)
+    show('')
+  }
   function refresh(){reload(n=>n+1)}
   useEffect(()=>{
     let live=true
@@ -70,9 +77,8 @@ export function Reports({tab}:{tab:Tab}){
       .catch(()=>{if(live)fail(true)})
     return ()=>{live=false}
   },[revision])
-  const ok=['saved','filtered','cancelled'].includes(result)
-  return <div className={base.shell}>
-    <Sidebar daily user={user} readOnly={false} busy={!!filter} refresh={()=>{show('');refresh()}}/>
+  const ok=['download','saved','filtered','cancelled'].includes(result)
+  return <DeskPage section="daily" user={user} readOnly={false} busy={!!filter} refresh={()=>{show('');refresh()}}>
     <main className={s.page}>
       <nav className={s.links} aria-label="Báo cáo tại quầy">
         <NavLink to="/reports/daily">Thực hiện trong ngày</NavLink>
@@ -97,5 +103,5 @@ export function Reports({tab}:{tab:Tab}){
         </>}
     </main>
     {filter&&<Save filter={filter} close={()=>choose(undefined)} done={status=>{choose(undefined);show(status);refresh()}}/>}
-  </div>
+  </DeskPage>
 }

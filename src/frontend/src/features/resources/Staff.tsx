@@ -107,6 +107,7 @@ function StaffEditor({selected,data,ui,close}:{selected:Selection;close():void}&
     if(mode==='skill' && term) ui.submit(editEmployee(data,now,{type:'qualifications',term},reason))
   }
   return <Panel title={title} subtitle={now?now.code+' · '+(mode==='detail'?now.jobTitle:now.name):'Hồ sơ mới · Mặc định nghỉ'}
+    optionalReason={mode==='profile'&&!member}
     close={close} ui={ui} action={action} invalid={invalid} commit={submit} stale={stale && mode!=='detail'}>
     {now && mode!=='profile' && mode!=='skill' && <>
       <Summary rows={[[ 'Trạng thái trực',now.pending?'Chờ '+duties[now.pending].toLowerCase():status(now)],

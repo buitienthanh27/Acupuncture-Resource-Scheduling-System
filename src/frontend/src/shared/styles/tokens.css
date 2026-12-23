@@ -1,0 +1,26 @@
+body {margin:0}
+:root {
+  --cf-green:#096553;
+  --primary-hover:#075344;
+  --primary-press:#054438;
+  --cf-sidebar:#0b3d36;
+  --cf-selected:#bdebd9;
+  --control:#758c84;
+  --focus:#2563a5;
+  --motion-press:90ms;
+  --motion-fast:140ms;
+  --motion-base:180ms;
+  --motion-panel:240ms;
+  --ease-open:cubic-bezier(.2,0,0,1);
+  --ease-close:cubic-bezier(.4,0,1,1);
+}
+@media(prefers-reduced-motion:reduce) {
+  :root {--motion-press:0ms;--motion-fast:0ms;--motion-base:0ms;--motion-panel:0ms}
+}
+@media(prefers-reduced-motion:no-preference) {
+  button,a,summary{transition:background-color var(--motion-fast),color var(--motion-fast),border-color var(--motion-fast),transform var(--motion-press)}
+  button:enabled:active{transform:scale(.99)}
+}
+@keyframes cf-open-dialog{from{opacity:0;transform:scale(.98)}}
+@keyframes cf-open-panel{from{opacity:0;transform:translateX(100%)}}
+@keyframes cf-open-menu{from{opacity:0;transform:translateY(5px)}}

@@ -46,5 +46,5 @@ export async function sandbox(){
       await pool.query('BEGIN; DROP SCHEMA '+schema+' CASCADE; DROP ROLE '+role+'; COMMIT')
     }finally{await pool.end()}
   }
-  return {pool,datasetId,epoch,restricted,close}
+  return {pool,datasetId,epoch,restricted,role,close}
 }

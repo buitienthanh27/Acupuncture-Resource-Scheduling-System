@@ -1,6 +1,6 @@
 # OC-07 · Kiểm thử luồng từ tiếp nhận đến ghi ra viện
 
-Ngày 22/12/2026. Nhánh main tại `053ded3` cộng thay đổi cục bộ. Windows, Node.js 24.21.0, npm 12.2.2, PostgreSQL 18 tại `127.0.0.1:55438` qua Docker, Chromium 159.0.8154.108. [Phạm vi đã giao](../records.md#oc07-clinical-flow-20261222) · [Kế hoạch](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) · [Kịch bản qua API](../../../tests/integration/oc07-web-access.test.ts) · [Kịch bản trình duyệt](../../../scripts/web-roles-smoke.mjs).
+Ngày 22/12/2026. Nhánh main tại `053ded3` cộng thay đổi cục bộ. Windows, Node.js 24.21.0, npm 12.2.2, PostgreSQL 18 tại `127.0.0.1:55438` qua Docker, Chromium 159.0.8154.108. [Phạm vi đã giao](../records.md#oc07-clinical-flow-20261222) · [Kế hoạch](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) · [Kịch bản qua API](../../../tests/integration/oc07-web-access.test.ts) · Kịch bản trình duyệt (`web-roles-smoke.mjs`, [bộ thử thay thế từ 23/12](../../../scripts/web-access-smoke.mjs)).
 
 ## Cách chạy
 

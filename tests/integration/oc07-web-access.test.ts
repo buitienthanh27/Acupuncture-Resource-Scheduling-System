@@ -1,0 +1,1210 @@
+import { request as httpsRequest } from 'node:https'
+import { once } from 'node:events'
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { Pool } from 'pg'
+import { afterAll, beforeAll, beforeEach, afterEach, expect, it, vi } from 'vitest'
+import { readMigration } from '../migrations.js'
+import { call, certificates, hostConfig } from '../web-certificates.js'
+import { composeWebAccess } from '../../src/backend/bootstrap/web-access.js'
+import { PgFlow } from '../../src/backend/infrastructure/repositories/clinical/flow.js'
+import { startWebHost } from '../../src/backend/bootstrap/web-host.js'
+import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
+import { secrets } from '../../src/backend/infrastructure/security/argon.js'
+import { fixture } from './catalog-fixture.js'
+import { testDatabase } from './provider.js'
+
+const db = fixture()
+const role = 'runtime_' + db.schema
+const runtime = new Pool({ ...testDatabase(process.env), application_name: role,
+  options: '-c search_path=' + db.schema + ',public -c role=' + role,
+  connectionTimeoutMillis: 3000, statement_timeout: 6000 })
+const uow = new PgUnitOfWork(runtime)
+const owner = randomUUID(), legacy = randomUUID(), worker = randomUUID()
+const adminDigest = secrets.digest(randomUUID()), password = randomUUID()
+const config = { ...hostConfig, datasetId: db.dataset }
+const base = { 'X-ClinicFlow-Dataset': db.dataset, 'X-ClinicFlow-Protocol': '1' }
+const path = '/api/v1/auth/'
+let tls: Awaited<ReturnType<typeof certificates>>
+let host: Awaited<ReturnType<typeof startWebHost>>
+let web: ReturnType<typeof composeWebAccess>
+let employee: string
+let priorRoles: unknown[]
+
+beforeAll(async () => {
+  await db.create()
+  const hash = await secrets.hash(password)
+  await db.tx.run(async tx => {
+    const client = db.tx.resolve(tx)
+    await client.query('CREATE ROLE ' + role + ' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE')
+    await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)", [role])
+    for (const migration of ['020_identity_audit','030_intake_diagnoses','031_exam_reservations','040_treatment_execution'] as const) {
+      await client.query(await readMigration(migration))
+    }
+    await client.query(`INSERT INTO users (id,username,display_name,password_hash,must_change_password)
+      VALUES ($1,'owner','Owner',$3,false),($2,'former','Operator',$3,false)`, [owner,legacy,hash])
+    await client.query("INSERT INTO user_roles (user_id,role_code) VALUES ($1,'OWNER'),($2,'TEAM_LEAD')", [owner,legacy])
+    priorRoles = (await client.query('SELECT * FROM user_roles ORDER BY user_id')).rows
+    await client.query(`INSERT INTO user_sessions (id,recovery_epoch,user_id,token_sha256,expires_at)
+      VALUES(uuidv4(),$1,$2,$3,clock_timestamp()+interval '1 hour')`, [db.epoch,legacy,secrets.digest(randomUUID())])
+    await client.query(await readMigration('060_workstations'))
+    await client.query(await readMigration('061_web_configuration'))
+    await client.query(await readMigration('062_visit_assignments'))
+    await client.query(await readMigration('063_browser_access'))
+    const pair=`(SELECT jsonb_build_array(jsonb_build_array(a.id,b.id)) FROM procedures a CROSS JOIN procedures b
+      WHERE a.code='ELECTRO_ACUPUNCTURE' AND b.code='MOXIBUSTION')`
+    await client.query(`UPDATE service_packages SET concurrent_pairs=${pair} WHERE code='PKG_EC'`)
+    await client.query(`UPDATE scheduling_policies SET concurrent_pairs=${pair}`)
+
+    await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
+    // New local administrative session established after the upgrade.
+    await client.query(`INSERT INTO user_sessions (id,recovery_epoch,user_id,token_sha256,expires_at)
+      VALUES(uuidv4(),$1,$2,$3,clock_timestamp()+interval '1 hour')`, [db.epoch,owner,adminDigest])
+    employee = (await client.query("SELECT id FROM employees WHERE code='TEST-1'")).rows[0].id
+    await client.query(`INSERT INTO users (id,username,display_name,password_hash,must_change_password,employee_id)
+      VALUES ($1,'staff','Staff',$2,false,$3)`, [worker,hash,employee])
+  })
+}, 20000)
+
+afterAll(async () => {
+  await runtime.end()
+  await db.close()
+  const admin = new Pool(testDatabase(process.env))
+  try { await admin.query('DROP ROLE IF EXISTS ' + role) } finally { await admin.end() }
+})
+
+beforeEach(async () => {
+  await db.pool.query('DELETE FROM user_positions WHERE user_id=$1', [worker])
+  await db.pool.query(`INSERT INTO user_positions(user_id,position,employee_id,medical_staff,permissions,granted_by)
+    VALUES ($1,'DOCTOR',$2,true,ARRAY['MEASURE','REVIEW_CATEGORY'],$3),
+           ($1,'RECORDS',$2,false,ARRAY['COMPLETE_RECORD'],$3)`, [worker,employee,owner])
+  tls = await certificates()
+  web = composeWebAccess(uow, config, { failureLimit: 5, cooldownMs: 60_000, attemptsPerMinute: 50 })
+  host = await startWebHost(config, tls.server, web.app)
+  await web.administration.register.execute(adminDigest, tls.a.fingerprint, Date.now() + 3600000)
+}, 15000)
+
+afterEach(async () => {
+  web?.events.close()
+  await host?.close()
+})
+
+type Peer = typeof tls.a
+const api = (peer: Peer, action: string, headers = {}, body?: object) =>
+  call(host.port, peer, path + action, { ...base, ...headers }, body)
+const credentials = { username: 'staff', password, position: 'DOCTOR' }
+function cookies(res: Awaited<ReturnType<typeof call>>) {
+  expect(res.status, res.text).toBe(200)
+  const value = res.headers['set-cookie']![0]!
+  expect(value).toContain('Secure')
+  expect(value).toContain('HttpOnly')
+  return { Cookie: value.split(';')[0]!, 'X-CSRF-Token': JSON.parse(res.text).csrfToken as string }
+}
+const login = async (peer: Peer) => cookies(await api(peer,'login',{},credentials))
+const digest = (headers: { Cookie: string }) => JSON.parse(Buffer.from(headers.Cookie.split('.')[1]!, 'base64url').toString()).sid as string
+const approveB = () => web.administration.register.execute(adminDigest, tls.b.fingerprint, Date.now() + 3600000)
+
+it('LAN-05-S1 migration leaves legacy accounts and Owner unchanged, clears sessions and grants no jobs', async () => {
+  expect((await db.pool.query('SELECT * FROM user_roles ORDER BY user_id')).rows).toEqual(priorRoles)
+  expect((await db.pool.query('SELECT * FROM user_positions WHERE user_id=ANY($1::uuid[])', [[owner,legacy]])).rowCount).toBe(0)
+  expect((await db.pool.query('SELECT revoked_at FROM user_sessions WHERE user_id=$1',[legacy])).rows[0].revoked_at)
+    .toBeInstanceOf(Date)
+  await expect(db.pool.query("INSERT INTO user_roles (user_id,role_code) VALUES ($1,'OWNER')", [legacy]))
+    .rejects.toMatchObject({ code: '23505' })
+  await expect(runtime.query('DELETE FROM user_positions')).rejects.toMatchObject({ code: '42501' })
+  await expect(runtime.query('DELETE FROM workstations')).rejects.toMatchObject({ code: '42501' })
+  expect((await api(tls.a,'login',{}, { ...credentials, username: 'former' })).status).toBe(403)
+})
+
+it('LAN-02-S2 LAN-03-S3 origin, TLS identity and protocol are checked independently. No admin routes', async () => {
+  const client='/api/v1/system/client'
+  const ready=await call(host.port,tls.a,client,base)
+  expect(ready.status).toBe(200)
+  expect(JSON.parse(ready.text)).toEqual({origin:config.origin,datasetId:db.dataset,protocol:1,access:'STATION'})
+  expect((await call(host.port,tls.b,client,base)).status).toBe(403)
+  expect((await call(host.port,tls.a,client,{...base,'X-ClinicFlow-Protocol':'0'})).status).toBe(409)
+  expect((await call(host.port,tls.a,client,{...base,'X-ClinicFlow-Dataset':randomUUID()})).status).toBe(403)
+  const startup = '/api/v1/system/startup'
+  expect((await call(host.port,tls.a,startup,base)).status).toBe(200)
+  expect((await call(host.port,tls.b,startup,{ ...base,'X-Fingerprint':tls.a.fingerprint })).status).toBe(403)
+  expect((await call(host.port,tls.a,startup,{ ...base,'X-ClinicFlow-Protocol':'2' })).status).toBe(409)
+  expect((await call(host.port,tls.a,startup,{ ...base,'X-ClinicFlow-Dataset':randomUUID() })).status).toBe(403)
+  expect((await api(tls.a,'login',{ Origin:'https://other.test' },credentials)).status).toBe(403)
+  expect((await api(tls.b,'login',{},credentials)).status).toBe(403)
+  const logged = await login(tls.a)
+  for (const action of ['owner/initialize','owner/recover','workstations/approve']) {
+    expect((await api(tls.a, action, logged, {})).status).toBe(404)
+  }
+  await expect(web.administration.register.execute(digest(logged),tls.b.fingerprint,Date.now()+3600000))
+    .rejects.toThrow('UNAUTHENTICATED')
+})
+
+it('LAN-02-S1/S2 refuses a host presenting the wrong name or an expired certificate',async()=>{
+  for(const [name,expired,code] of [['other.test',false,'ERR_TLS_CERT_ALTNAME_INVALID'],['clinic.test',true,'CERT_HAS_EXPIRED']] as const){
+    const endpoint=await startWebHost(config,await tls.issue(name,expired),web.app)
+    try{
+      await expect(call(endpoint.port,tls.a,'/api/v1/system/client',base)).rejects.toMatchObject({code})
+    }finally{await endpoint.close()}
+  }
+})
+
+it('LAN-02-S3 LAN-03-S2 rotating workstation A closes its SSE stream and leaves B signed in',async()=>{
+  await approveB()
+  const first=await login(tls.a), other=await login(tls.b)
+  const replacement=await tls.issue('a.test')
+  const client='/api/v1/system/client'
+  expect((await call(host.port,replacement,client,base)).status).toBe(403)
+  const stream=httpsRequest({hostname:'127.0.0.1',port:host.port,path:path+'events',agent:false,
+    servername:'clinic.test',cert:tls.a.cert,key:tls.a.key,ca:tls.a.ca,
+    headers:{...base,...first,Host:'clinic.test',Origin:hostConfig.origin,Accept:'text/event-stream'}})
+  try{
+    const ready=once(stream,'response')
+    stream.end()
+    const [response]=await ready
+    expect(response.statusCode).toBe(200)
+    const ended=once(response,'end',{signal:AbortSignal.timeout(3000)})
+    const [chunk]=await once(response,'data')
+    expect(String(chunk)).toContain('"type":"ready"')
+    await web.administration.revoke.execute(adminDigest,tls.a.fingerprint)
+    await ended
+    expect((await api(tls.a,'me',first)).status).toBe(403)
+    await web.administration.register.execute(adminDigest,replacement.fingerprint,Date.now()+3600000)
+    expect((await call(host.port,replacement,client,base)).status).toBe(200)
+    expect((await api(replacement,'me',first)).status).toBe(401)
+    expect((await api(replacement,'me',await login(replacement))).status).toBe(200)
+    expect((await api(tls.b,'me',other)).status).toBe(200)
+    expect((await call(host.port,tls.a,client,base)).status).toBe(403)
+  }finally{stream.destroy()}
+})
+
+it('LAN-03-S1/S2 POS-01-S1 rotates cookies, separates positions, expires at idle and invalidates two devices', async () => {
+  await approveB()
+  const one = await login(tls.a), two = await login(tls.b)
+  expect((await api(tls.b,'me',one)).status).toBe(401)
+  const old = await api(tls.a,'me',one)
+  expect(JSON.parse(old.text)).toMatchObject({ position:'DOCTOR',mayCompleteRecord:false,canMeasure:true })
+  expect((await api(tls.a,'active-role',{ Cookie:one.Cookie },{ position:'RECORDS' })).status).toBe(403)
+  const rotated = cookies(await api(tls.a,'active-role',one,{ position:'RECORDS' }))
+  expect(rotated.Cookie).not.toEqual(one.Cookie)
+  expect((await api(tls.a,'me',one)).status).toBe(401)
+  expect(JSON.parse((await api(tls.a,'me',rotated)).text)).toMatchObject({
+    position:'RECORDS',mayCompleteRecord:true,canMeasure:false,mayReviewCategory:false,
+  })
+  await db.pool.query("UPDATE user_sessions SET last_seen_at=now()-interval '30 min' WHERE token_sha256=$1",[digest(rotated)])
+  expect((await api(tls.a,'me',rotated)).status).toBe(401)
+  const again = await login(tls.a)
+  expect((await api(tls.b,'me',two)).status).toBe(200)
+  await db.pool.query("DELETE FROM user_positions WHERE user_id=$1 AND position='DOCTOR'",[worker])
+  for (const [peer, headers] of [[tls.a,again],[tls.b,two]] as const) {
+    expect((await api(peer,'me',headers)).status).toBe(401)
+  }
+})
+
+it('LAN-03-S1 changing operator on the same station closes the first session only', async () => {
+  await approveB()
+  const first = await login(tls.a), other = await login(tls.b)
+  await db.pool.query("INSERT INTO user_positions(user_id,position,granted_by) VALUES ($1,'RECEPTION',$2)", [legacy,owner])
+  try {
+    const second = cookies(await api(tls.a,'login',{}, { ...credentials, username:'former', position:'RECEPTION' }))
+    expect((await api(tls.a,'me',first)).status).toBe(401)
+    expect(JSON.parse((await api(tls.a,'me',second)).text)).toMatchObject({ position:'RECEPTION' })
+    expect((await api(tls.b,'me',other)).status).toBe(200)
+    await web.administration.revoke.execute(adminDigest,tls.a.fingerprint)
+    expect((await api(tls.a,'me',second)).status).toBe(403)
+    expect((await api(tls.b,'me',other)).status).toBe(200)
+  } finally {
+    await db.pool.query('DELETE FROM user_positions WHERE user_id=$1', [legacy])
+  }
+})
+
+it.each(['station','permission'])('LAN-02-S3 LAN-03-S2 a write queued behind %s revocation never enters the use case', async kind => {
+  const headers = await login(tls.a)
+  const lock = await db.pool.connect()
+  let entered = false
+  try {
+    await lock.query('BEGIN')
+    if (kind === 'station') {
+      await lock.query('UPDATE workstations SET revoked_at=clock_timestamp(),revoked_by=$1 WHERE fingerprint=$2',
+        [owner,tls.a.fingerprint])
+    } else {
+      await lock.query('DELETE FROM user_positions WHERE user_id=$1', [worker])
+    }
+    const delayed = web.sessions.execute({fingerprint:tls.a.fingerprint,digest:digest(headers)},true,
+      async () => { entered = true }).then(() => 'accepted', (error:Error) => error.message)
+    await vi.waitFor(async () => {
+      const waiting = await db.pool.query("SELECT 1 FROM pg_stat_activity WHERE application_name=$1 AND wait_event_type='Lock'",[role])
+      expect(waiting.rowCount).toBeGreaterThan(0)
+    }, {timeout:3000})
+    await lock.query('COMMIT')
+    expect(await delayed).toBe(kind === 'station' ? 'STATION_NOT_AUTHORIZED' : 'UNAUTHENTICATED')
+    expect(entered).toBe(false)
+  } finally {
+    await lock.query('ROLLBACK')
+    lock.release()
+  }
+})
+
+const list = (headers: object, suffix = '') => call(host.port,tls.a,'/api/v1/worklist'+suffix,{...base,...headers})
+async function asUser(username: string, position: string) {
+  return cookies(await api(tls.a,'login',{}, { username, password, position }))
+}
+type Item = { id:string; patientCode:string; kind:string; services:string[]; reminder:boolean }
+async function items(headers: object, suffix = ''): Promise<Item[]> {
+  const response = await list(headers,suffix)
+  expect(response.status,response.text).toBe(200)
+  expect(response.headers['cache-control']).toBe('no-store')
+  expect(response.text).not.toMatch(/assignee|diagnosis|employeeId|phone|price|csrfToken|permission|password/i)
+  return JSON.parse(response.text).items
+}
+
+it('POS-01/S2 POS-06/S3 filters the six worklists and detail by assignment, including reminders', async () => {
+  const reception = await asUser('reception','RECEPTION')
+  expect((await items(reception)).map(r=>r.patientCode).sort()).toEqual(['CF7-01','CF7-02','CF7-03','CF7-04'])
+  expect((await list(reception,'?reminders=true')).status).toBe(403)
+  expect((await list(reception,'?position=DISPATCH')).status).toBe(422)
+  const dispatch = await asUser('dispatch','DISPATCH')
+  expect((await items(dispatch,'?reminders=true')).map(r=>r.patientCode)).toEqual(['CF7-04'])
+  const guide = await asUser('guide','GUIDE')
+  expect(await items(guide)).toMatchObject([{kind:'GUIDANCE',patientCode:'CF7-03',services:['Xoa bóp']}])
+  const records = await asUser('records','RECORDS')
+  expect(await items(records)).toMatchObject([{kind:'RECORD',patientCode:'CF7-05',services:[]}])
+  const doctor = await asUser('doctor','DOCTOR')
+  expect(await items(doctor)).toMatchObject([{kind:'EXAM',patientCode:'CF7-01'}])
+  const switched = cookies(await api(tls.a,'active-role',doctor,{position:'RECORDS'}))
+  expect((await list(doctor)).status).toBe(401)
+  expect(await items(switched)).toEqual([])
+  const tech = await asUser('tech','TECHNICIAN')
+  const tasks = await items(tech)
+  expect(tasks).toMatchObject([{kind:'PHASE',patientCode:'CF7-04',reminder:true}])
+  expect(await items(tech,'?reminders=true')).toEqual(tasks)
+  const detail = '/'+tasks[0]!.id
+  expect(await items(tech,detail)).toEqual(tasks)
+  const tech2 = await asUser('tech2','TECHNICIAN')
+  expect(await items(tech2)).toEqual([])
+  expect(await items(tech2,'?reminders=true')).toEqual([])
+  const hidden = await list(tech2,detail), absent = await list(tech2,'/'+randomUUID())
+  expect(hidden.status).toBe(404)
+  expect(hidden.text).toBe(absent.text)
+  for(const forbidden of ['/reports/daily-executions.xlsx','/reports/kpis','/reports/services/export','/users','/audit-logs']){
+    expect((await call(host.port,tls.a,'/api/v1'+forbidden,{...base,...tech2})).status).toBe(404)
+  }
+},15000)
+
+it('POS-03-S3 POS-04-S2 reassigning a doctor or a phase removes the previous list, detail and reminder', async () => {
+  for (const [username,roleName,next] of [['doctor','DOCTOR','doctor2'],['tech','TECHNICIAN','tech2']] as const) {
+    const original = await asUser(username,roleName)
+    const [entry] = await items(original)
+    const table = username==='doctor'?'initial_examinations':'treatment_session_steps'
+    const field = username==='doctor'?'examiner_employee_id':'assigned_employee_id'
+    async function change(user:string){
+      await db.pool.query(`UPDATE ${table} SET ${field}=(SELECT employee_id FROM users WHERE username=$1) WHERE id=$2`,
+        [user,entry!.id])
+    }
+    try {
+      await change(next)
+      expect(await items(original)).toEqual([])
+      expect((await list(original,'/'+entry!.id)).status).toBe(404)
+      if(username==='tech') expect(await items(original,'?reminders=true')).toEqual([])
+      const replacement = await asUser(next,roleName)
+      expect(await items(replacement,'/'+entry!.id)).toMatchObject([{id:entry!.id}])
+    } finally { await change(username) }
+  }
+})
+
+it('POS-07-S3 POS-24-S1 preserves attendance, splits preferences, starts with six flags and no new job grants',async()=>{
+  const state = (await db.pool.query('SELECT * FROM clinic_operational_state')).rows[0]
+  for(const name of ['qr','record_drafts','history_import','simulation','service_values','allocation'])
+    expect(state[name+'_enabled']).toBe(true)
+  const linked = (await db.pool.query("SELECT * FROM employees WHERE code='TEST-1'")).rows[0]
+  expect(linked).toMatchObject({accepts_exam:true,accepts_treatment:true,duty_status:'OFF_DUTY'})
+  const changed = await db.pool.query("UPDATE employees SET accepts_exam=false WHERE code='TEST-1' RETURNING *")
+  expect(changed.rows[0]).toMatchObject({accepts_exam:false,accepts_treatment:true,can_examine:true,duty_status:'OFF_DUTY'})
+  const fresh = await db.pool.query("INSERT INTO employees(id,code,full_name,job_title) VALUES(uuidv4(),'NEW-W','Demo','Demo') RETURNING *")
+  expect(fresh.rows[0]).toMatchObject({accepts_exam:false,accepts_treatment:false,duty_status:'OFF_DUTY'})
+  expect(changed.rows[0].version).toBe(linked.version+1)
+  await expect(db.pool.query("UPDATE employees SET accepts_exam=true WHERE code='NEW-W'")).rejects.toMatchObject({code:'23514'})
+  const flags = await db.pool.query('UPDATE clinic_operational_state SET qr_enabled=false RETURNING *')
+  expect(flags.rows[0]).toMatchObject({config_version:state.config_version+1,qr_enabled:false,allocation_enabled:true})
+  const stable = await db.pool.query('UPDATE clinic_operational_state SET qr_enabled=false RETURNING *')
+  expect(stable.rows[0].config_version).toBe(state.config_version+1)
+  await db.pool.query('UPDATE clinic_operational_state SET qr_enabled=true')
+})
+
+it('POS-20-S2/S3 adjacent prices allow zero, reject overlaps, negatives and mismatched targets',async()=>{
+  const insert = (amount:number,version:number,start:string,end:string,kind='EXAM')=>runtime.query(
+    `INSERT INTO service_prices(id,kind,version,effective,amount_vnd,created_by)
+     VALUES(uuidv4(),$1,$2,tstzrange($3,$4,'[)'),$5,$6)`,[kind,version,start,end,amount,owner])
+  const a='2026-12-01Z',b='2026-12-02Z',c='2026-12-03Z'
+  await insert(0,1,a,b)
+  await insert(80000,2,b,c)
+  await expect(insert(1,3,a,c)).rejects.toMatchObject({code:'23P01'})
+  await expect(insert(-1,4,c,'2026-12-04Z')).rejects.toMatchObject({code:'23514'})
+  await expect(insert(1,5,a,c,'PROCEDURE')).rejects.toMatchObject({code:'23514'})
+  await expect(runtime.query('UPDATE service_prices SET amount_vnd=1')).rejects.toMatchObject({code:'42501'})
+  expect((await runtime.query('SELECT amount_vnd::int AS price FROM service_prices WHERE effective @> $1::timestamptz',[b])).rows)
+    .toEqual([{price:80000}])
+})
+
+function measure(headers:object, visitId:string, body:object, key=randomUUID(), peer=tls.a) {
+  return call(host.port,peer,'/api/v1/visits/'+visitId+'/measurement',
+    {...base,...headers,'Idempotency-Key':key},body)
+}
+
+it('POS-09-S2/S3 LAN-04-S2/S3 authenticates, scopes and deduplicates the confirmation across two stations', async()=>{
+  const reception=await asUser('reception','RECEPTION')
+  const board=JSON.parse((await list(reception)).text)
+  const visit=(n:number)=>board.items.find((r:Item)=>r.patientCode==='CF7-0'+n).visitId as string
+  const body={confirmed:true,version:1,expectedConfigVersion:board.configVersion,expectedRecoveryEpoch:board.epoch}
+  const id=visit(1), key=randomUUID()
+  expect((await measure(reception,id,body)).status).toBe(403)
+  const doctor=await asUser('doctor','DOCTOR')
+  expect((await measure(doctor,visit(2),body)).status).toBe(404)
+  expect((await measure(doctor,id,{...body,confirmed:false})).status).toBe(422)
+  expect((await measure(doctor,id,{...body,systolic:0})).status).toBe(422)
+  expect((await measure(doctor,id,{...body,actorId:worker})).status).toBe(422)
+  expect((await measure(doctor,id,{...body,expectedRecoveryEpoch:randomUUID()})).status).toBe(409)
+  expect((await measure(doctor,id,{...body,version:2})).status).toBe(409)
+  await web.administration.register.execute(adminDigest,tls.b.fingerprint,Date.now()+3600000)
+  const second=cookies(await api(tls.b,'login',{}, {username:'doctor',password,position:'DOCTOR'}))
+  const [first,again]=await Promise.all([measure(doctor,id,body,key),measure(second,id,body,key,tls.b)])
+  expect(first.status,first.text).toBe(200)
+  expect(again.status,again.text).toBe(200)
+  expect(JSON.parse(again.text)).toEqual(JSON.parse(first.text))
+  expect(JSON.parse(first.text).value).toEqual({visitId:id,version:2,measured:true})
+  expect((await measure(doctor,id,{...body,diastolic:77},key)).status).toBe(409)
+  expect((await measure(doctor,id,{...body,version:2})).status).toBe(409)
+  const change=(user:string)=>db.pool.query(
+    'UPDATE initial_examinations SET examiner_employee_id=(SELECT employee_id FROM users WHERE username=$1) WHERE visit_id=$2',[user,id])
+  try {
+    await change('doctor2')
+    expect((await measure(doctor,id,body,key)).status).toBe(404)
+  } finally { await change('doctor') }
+  const guide=await asUser('guide','GUIDE')
+  expect((await measure(guide,visit(2),body)).status).toBe(404)
+  const queue=()=>db.pool.query('SELECT queued_for_bed_at FROM visits WHERE id=$1',[visit(3)])
+  const before=await queue()
+  expect((await measure(guide,visit(3),{...body,systolic:118})).status).toBe(200)
+  expect((await queue()).rows).toEqual(before.rows)
+  const nurse=await asUser('nurse','RECEPTION')
+  expect((await measure(nurse,visit(4),body)).status).toBe(404)
+  const windowKey=(key:string)=>db.pool.query("UPDATE visits SET intake_window_snapshot=jsonb_build_object('windowKey',$1::text) WHERE id=$2",[key,visit(2)])
+  try {
+    await windowKey('OTHER')
+    expect((await measure(nurse,visit(2),body)).status).toBe(404)
+  } finally { await windowKey('DEMO') }
+  expect((await measure(nurse,visit(2),body)).status).toBe(200)
+  const audit=await db.pool.query(`SELECT u.username,v.bp_systolic,v.bp_diastolic,a.after_state
+    FROM visits v JOIN audit_logs a ON a.entity_id=v.id::text AND a.actor_user_id=v.bp_actor_id
+    JOIN users u ON u.id=v.bp_actor_id AND u.employee_id=v.bp_employee_id
+    WHERE a.action_code='VISIT_MEASURED' ORDER BY u.username`)
+  expect(audit.rows).toMatchObject([
+    {username:'doctor',bp_systolic:null,bp_diastolic:null},
+    {username:'guide',bp_systolic:118,bp_diastolic:null},
+    {username:'nurse',bp_systolic:null,bp_diastolic:null}])
+  expect(JSON.stringify(audit.rows.map(r=>r.after_state))).not.toMatch(/systolic|diastolic/i)
+  const dispatch=await asUser('dispatch','DISPATCH')
+  const update=JSON.parse((await list(dispatch)).text)
+  expect(update.items.filter((r:{measured:boolean})=>r.measured)).toHaveLength(3)
+  expect(JSON.stringify(update)).not.toMatch(/systolic|diastolic/i)
+},15000)
+
+it('POS-05-S2/D07 completion does not imply discharge. Changing the grant invalidates active sessions',async()=>{
+  const existing=await asUser('records','RECORDS')
+  expect(JSON.parse((await api(tls.a,'me',existing)).text)).toMatchObject({mayCompleteRecord:true,mayRecordDischarge:false})
+  const change=(grants:string[])=>db.pool.query(`UPDATE user_positions SET permissions=$1
+    WHERE position='RECORDS' AND user_id=(SELECT id FROM users WHERE username='records')`,[grants])
+  try {
+    await change(['RECORD_DISCHARGE'])
+    expect((await list(existing)).status).toBe(401)
+    const next=await asUser('records','RECORDS')
+    expect(JSON.parse((await api(tls.a,'me',next)).text)).toMatchObject({mayCompleteRecord:false,mayRecordDischarge:true})
+  } finally { await change(['COMPLETE_RECORD']) }
+})
+
+const referrals=(headers:object)=>call(host.port,tls.a,'/api/v1/referrals',{...base,...headers})
+const sendReferral=(headers:object,visitId:string,body:object,key=randomUUID(),peer=tls.a)=>
+  call(host.port,peer,'/api/v1/visits/'+visitId+'/referrals',{...base,...headers,'Idempotency-Key':key},body)
+const current=({id,version}:{id:string;version:number})=>({id,version})
+
+it('POS-28-S1 named guidance transfer, two competing dispatchers, load, start and idempotent finish',async()=>{
+  const dispatch=await asUser('dispatch','DISPATCH')
+  const directory=JSON.parse((await referrals(dispatch)).text)
+  const assignment=directory.assignments[0]
+  const {visitId}=assignment
+  const row=JSON.parse((await list(dispatch,'/'+visitId)).text).items[0]
+  const revision={expectedRecoveryEpoch:directory.epoch,expectedConfigVersion:directory.configVersion,visitVersion:row.visitVersion}
+  const target=directory.targets.find((t:{name:string})=>t.name==='Hướng dẫn B')
+  const transfer={...revision,action:'ASSIGN_GUIDE',recipientId:target.id,current:current(assignment)}
+  expect((await sendReferral(dispatch,visitId,{...transfer,recipientId:owner})).status).toBe(409)
+  await web.administration.register.execute(adminDigest,tls.b.fingerprint,Date.now()+3600000)
+  const other=cookies(await api(tls.b,'login',{}, {username:'dispatch',password,position:'DISPATCH'}))
+  const results=await Promise.all([sendReferral(dispatch,visitId,transfer),sendReferral(other,visitId,transfer,randomUUID(),tls.b)])
+  expect(results.map(r=>r.status).sort(),JSON.stringify(results.map(r=>r.text))).toEqual([200,409])
+  const assigned=JSON.parse(results.find(r=>r.status===200)!.text).value
+  const start={...revision,action:'START_GUIDE',current:current(assigned)}
+  expect((await sendReferral(dispatch,visitId,start)).status).toBe(403)
+  const former=await asUser('guide','GUIDE')
+  expect(await items(former)).toEqual([])
+  expect((await list(former,'/'+assignment.id)).status).toBe(404)
+  expect((await sendReferral(former,visitId,start)).status).toBe(404)
+  const guide=await asUser('guide2','GUIDE')
+  expect((await referrals(guide)).status).toBe(403)
+  expect((await sendReferral(guide,visitId,{...start,action:'FINISH_GUIDE'})).status).toBe(409)
+  const started=await sendReferral(guide,visitId,start)
+  expect(started.status,started.text).toBe(200)
+  const load=async()=>JSON.parse((await call(host.port,tls.b,'/api/v1/referrals',{...base,...other})).text)
+    .targets.find((t:{id:string})=>t.id===target.id).inProgress
+  expect(await load()).toBe(1)
+  const finish={...revision,action:'FINISH_GUIDE',current:current(JSON.parse(started.text).value)}
+  const key=randomUUID()
+  const done=await sendReferral(guide,visitId,finish,key)
+  expect(done.status,done.text).toBe(200)
+  expect(JSON.parse((await sendReferral(guide,visitId,finish,key)).text)).toEqual(JSON.parse(done.text))
+  expect(await load()).toBe(0)
+  expect(await items(guide)).toEqual([])
+  expect((await db.pool.query('SELECT version,status FROM visits WHERE id=$1',[visitId])).rows)
+    .toEqual([{version:row.visitVersion,status:'QUEUED_FOR_BED'}])
+  expect((await db.pool.query("SELECT action_code FROM audit_logs WHERE entity_id=$1 AND action_code LIKE '%GUIDE' ORDER BY action_code",[visitId])).rows)
+    .toEqual([{action_code:'ASSIGN_GUIDE'},{action_code:'FINISH_GUIDE'},{action_code:'START_GUIDE'}])
+},15000)
+
+it('POS-15-S3 named record handover keeps history and revokes the prior recipient even on replay',async()=>{
+  const records=await asUser('records','RECORDS')
+  const directory=JSON.parse((await referrals(records)).text)
+  expect(directory.assignments).toEqual([])
+  const row=JSON.parse((await list(records)).text).items[0]
+  const doctor=directory.targets.find((t:{name:string})=>t.name==='Bác sĩ mẫu A')
+  const body={action:'TRANSFER_RECORD',recipientId:doctor.id,current:current(row),visitVersion:row.visitVersion,
+    expectedRecoveryEpoch:directory.epoch,expectedConfigVersion:directory.configVersion}
+  const key=randomUUID()
+  expect((await sendReferral(records,row.visitId,{...body,recipientId:owner})).status).toBe(409)
+  const result=await sendReferral(records,row.visitId,body,key)
+  expect(result.status,result.text).toBe(200)
+  expect(await items(records)).toEqual([])
+  expect((await sendReferral(records,row.visitId,body,key)).status).toBe(404)
+  const receiving=await asUser('doctor','RECORDS')
+  expect(await items(receiving)).toMatchObject([{kind:'RECORD',patientCode:'CF7-05'}])
+  expect((await db.pool.query("SELECT before_state,after_state FROM audit_logs WHERE action_code='TRANSFER_RECORD' AND entity_id=$1",[row.visitId])).rows)
+    .toMatchObject([{before_state:{id:row.id},after_state:{recipientId:doctor.id}}])
+})
+
+it('D01 POS-29-S4 self-only working hours are independent from attendance and restrict new guidance',async()=>{
+  const route='/api/v1/shift/current'
+  const guide=await asUser('guide','GUIDE')
+  const read=()=>call(host.port,tls.a,route,{...base,...guide})
+  const key=randomUUID()
+  const change=(body:object)=>call(host.port,tls.a,route,{...base,...guide,'Idempotency-Key':key},body)
+  const shift=JSON.parse((await read()).text)
+  const request={windowKey:shift.windowKey,expectedRecoveryEpoch:shift.epoch,expectedConfigVersion:shift.configVersion}
+  expect((await change({...request,action:'OVERTIME',end:shift.end+600000})).status).toBe(403)
+  const hours={...request,action:'MY_HOURS',start:shift.end-600000,end:shift.end}
+  expect((await change({...hours,employeeId:employee})).status).toBe(422)
+  expect((await change({...hours,end:shift.end+60000})).status).toBe(422)
+  const result=await change(hours)
+  expect(result.status,result.text).toBe(200)
+  expect(JSON.parse((await change(hours)).text)).toEqual(JSON.parse(result.text))
+  expect(JSON.parse((await read()).text).mine).toEqual({start:hours.start,end:hours.end})
+  expect((await db.pool.query("SELECT duty_status FROM employees WHERE code='CF7-G'")).rows[0].duty_status).toBe('ON_DUTY')
+  const dispatch=await asUser('dispatch','DISPATCH')
+  expect(JSON.parse((await referrals(dispatch)).text).targets.map((t:{name:string})=>t.name)).toEqual(['Hướng dẫn B'])
+  const now=Date.now()
+  const day=new Date(now+7*3600000).toISOString().slice(0,10)
+  const end=Math.floor(now/60000)*60000+300000
+  const window={start:end-3600000,openedAt:end-3600000,key:day+'/A',end,cutoff:end-1200000,
+    openedBy:owner,calendarVersion:1}
+  const prior=(await db.pool.query('SELECT active_window_key,active_window_snapshot,operating_calendar FROM clinic_operational_state')).rows[0]
+  // Set a deterministic single shift for the command. A real next shift is covered by calendar unit tests.
+  const set=(k:string,s:object,c:object)=>db.pool.query(
+    'UPDATE clinic_operational_state SET active_window_key=$1,active_window_snapshot=$2,operating_calendar=$3 WHERE id=1',[k,s,c])
+  try {
+    await set(window.key,window,{timezone:'Asia/Ho_Chi_Minh',cutoffBeforeEndMinutes:20,windows:[{code:'A',start:'00:00',end:'23:59'}]})
+    const increased=await call(host.port,tls.a,route,{...base,...dispatch,'Idempotency-Key':randomUUID()},
+      {...request,windowKey:window.key,expectedConfigVersion:JSON.parse(result.text).configVersion,action:'OVERTIME',end:end+600000})
+    const midnight=Date.parse(day+'T00:00:00+07:00')
+    if(window.start>=midnight && end+600000<=midnight+86400000) {
+      expect(increased.status,increased.text).toBe(200)
+      expect(JSON.parse(increased.text).value).toEqual({end:end+600000,cutoff:end-600000})
+    } else expect(increased.status).toBe(422)
+  } finally {
+    await set(prior.active_window_key,prior.active_window_snapshot,prior.operating_calendar)
+  }
+})
+
+async function workflowClient(){
+  const ok=(r:{status:number;text:string},status=200)=>{
+    expect(r.status,r.text).toBe(status)
+    return JSON.parse(r.text)
+  }
+  const flow=(h:object,suffix='',status=200)=>call(host.port,tls.a,'/api/v1/flow'+suffix,{...base,...h}).then(r=>ok(r,status))
+  const desk=await asUser('reception','RECEPTION')
+  const state=await flow(desk)
+  const stamp={expectedRecoveryEpoch:state.epoch,expectedConfigVersion:state.configVersion}
+  const send=async(h:object,command:{action:string;[key:string]:unknown},status=200,key=randomUUID())=>{
+    const visit='/visits/'+command.visitId
+    const course='/courses/'+command.courseId
+    const issue=course+'/issues/'+command.queryId
+    const paths:Record<string,string>={ASSIGN_EXAM:visit+'/assign-examiner',
+      SIGN_ORDER:visit+'/confirm-order',REUSE_ORDER:visit+'/confirm-order',CLOSE_COURSE:course+'/close',
+      REQUEST_DETAIL:course+'/issues',SUBMIT_DETAIL:issue+'/resubmit',DISCHARGE:course+'/discharge',
+      COMPLETE_RECORD:command.queryId?issue+'/verify':course+'/complete-record'}
+    return ok(await call(host.port,tls.a,'/api/v1'+(paths[command.action]??'/flow'),
+      {...base,...h,'Idempotency-Key':key},{...stamp,command}),status)
+  }
+  return {ok,flow,desk,state,stamp,send}
+}
+
+it('POS-05 the record issue belongs to the same visit and course, discharge follows verification',async()=>{
+  const rows=(await db.pool.query('SELECT id,course_id FROM visits ORDER BY id LIMIT 2')).rows
+  await expect(runtime.query(`INSERT INTO course_record_queries(id,course_id,visit_id,requested_by,reason,signer_id)
+    VALUES(uuidv4(),$1,$2,$3,'test',$3)`,[rows[0].course_id,rows[1].id,owner])).rejects.toMatchObject({code:'23503'})
+  await expect(runtime.query(`UPDATE treatment_courses SET discharge_recorded_by=$2,
+    discharge_recorded_at=now() WHERE id=$1`,[rows[0].course_id,owner])).rejects.toMatchObject({code:'23514'})
+  await expect(runtime.query('DELETE FROM course_record_queries')).rejects.toMatchObject({code:'42501'})
+})
+
+it('LAN-04 rollback after saving the patient visit and pair produces no event or receipt, retry commits once',async()=>{
+  const {flow,send,state,desk}=await workflowClient()
+  const person=(await send(desk,{action:'CREATE_PATIENT',internalCode:'TEST-RETRY',displayName:'Mẫu gửi lại'})).value
+  const request={action:'CHECK_IN',patientId:person.id,patientVersion:person.version,courseId:null,courseVersion:null,
+    windowKey:state.windowKey,present:true}
+  const key=randomUUID()
+  const publish=vi.spyOn(web.events,'publish')
+  const save=PgFlow.prototype.assign
+  const pair=vi.spyOn(PgFlow.prototype,'assign').mockImplementationOnce(async function(this:PgFlow,...args){
+    await save.call(this,...args)
+    throw new Error('test-only interruption after both reservations')
+  })
+  try {
+    await send(desk,request,503,key)
+    expect(pair).toHaveBeenCalledTimes(1)
+    expect((await db.pool.query('SELECT id FROM treatment_courses WHERE patient_id=$1',[person.id])).rowCount).toBe(0)
+    expect(publish).not.toHaveBeenCalled()
+    const ok=await send(desk,request,200,key)
+    expect(ok.value.assigned).toBe(true)
+    expect(await send(desk,request,200,key)).toEqual(ok)
+    expect(publish).toHaveBeenCalledTimes(1)
+    const {visitVersion}=await flow(desk,'/'+ok.value.visitId)
+    await send(desk,{action:'DEFER',visitId:ok.value.visitId,visitVersion})
+  } finally {
+    pair.mockRestore()
+    publish.mockRestore()
+  }
+})
+
+it('POS-07 two arrivals cannot share the desk, reassignment revokes the former doctor before start',async()=>{
+  const {flow,desk,state,send}=await workflowClient()
+  const patients=await Promise.all(['P1','P2'].map(async code=>(await send(desk,{
+    action:'CREATE_PATIENT',internalCode:'WEB-'+code,displayName:'Hai người trùng tên',birthYear:code==='P1'?1981:1982})).value))
+  const visits=await Promise.all(patients.map(async p=>(await send(desk,{action:'CHECK_IN',patientId:p.id,patientVersion:p.version,
+    present:true,windowKey:state.windowKey,courseId:null,courseVersion:null})).value))
+  expect(visits.filter(v=>v.assigned)).toHaveLength(1)
+  const first=visits.find(v=>v.assigned),second=visits.find(v=>!v.assigned)
+  const dispatcher=await asUser('dispatch','DISPATCH')
+  const {doctors}=await flow(dispatcher)
+  const target=async(visitId:string)=>{
+    const {visitVersion,examVersion}=await flow(dispatcher,'/'+visitId)
+    return {visitId,visitVersion,examVersion}
+  }
+  const previous=await target(first.visitId)
+  const another=doctors.find((d:{name:string})=>d.name==='Bác sĩ mẫu B')
+  await send(dispatcher,{action:'ASSIGN_EXAM',...await target(second.visitId),examinerId:another.id},409)
+  await send(dispatcher,{action:'ASSIGN_EXAM',...previous,examinerId:another.id})
+  const original=await asUser('doctor','DOCTOR')
+  await send(original,{action:'START_EXAM',...previous},404)
+  const replacement=await asUser('doctor2','DOCTOR')
+  await send(replacement,{action:'START_EXAM',...previous},409)
+  const row=(await db.pool.query('SELECT * FROM initial_examinations WHERE visit_id=$1',[first.visitId])).rows[0]
+  expect(row.status).toBe('WAITING')
+  expect(row.actual_started_at).toBeNull()
+  const reception=await asUser('reception','RECEPTION')
+  for(const {visitId} of visits)await send(reception,{action:'DEFER',visitId,visitVersion:(await flow(reception,'/'+visitId)).visitVersion})
+})
+
+// Set CLINICFLOW_WAIT_CLEAN=1 to verify release and discharge against real server time.
+it('OC07 six positions from presence to treatment and protected release',async()=>{
+  const {flow,desk,state,stamp,send,ok}=await workflowClient()
+  const patient={action:'CREATE_PATIENT',internalCode:'WEB-ONE',displayName:'Người mẫu kiểm thử',birthYear:1992}
+  const key=randomUUID()
+  const created=await send(desk,patient,200,key)
+  expect(await send(desk,patient,200,key)).toEqual(created)
+  const expired=await call(host.port,tls.a,'/api/v1/flow',{...base,...desk,'Idempotency-Key':key},
+    {...stamp,expectedRecoveryEpoch:randomUUID(),command:patient})
+  expect(expired.status).toBe(409)
+  await send(desk,{...patient,displayName:'Khác'},409,key)
+  const found=ok(await call(host.port,tls.a,'/api/v1/patients/lookup',{...base,...desk},{term:'WEB-ONE'}))
+  expect(found).toMatchObject([created.value])
+  const input={action:'CHECK_IN',patientId:created.value.id,patientVersion:created.value.version,
+    courseId:null,courseVersion:null,windowKey:state.windowKey,present:true}
+  const responses=await Promise.all([send(desk,input),send(desk,input)])
+  let {visitId}=responses[0].value
+  expect(responses.map(r=>r.value.visitId)).toEqual([visitId,visitId])
+  expect(responses.filter(r=>r.value.assigned)).toHaveLength(1)
+  expect(responses.filter(r=>r.value.existing)).toHaveLength(1)
+  let id='/'+visitId
+  await send(desk,{action:'START_EXAM',visitId,visitVersion:1,examVersion:1},403)
+  await flow(await asUser('doctor2','DOCTOR'),id,404)
+  const doctor=await asUser('doctor','DOCTOR')
+  const exam=async()=>{
+    const {visitVersion,examVersion}=await flow(doctor,id)
+    return {visitId,visitVersion,examVersion}
+  }
+  const start={action:'START_EXAM',...await exam()}
+  await send(doctor,start)
+  await send(doctor,start,409)
+  await send(doctor,patient,403,key)
+  await send(doctor,{action:'FINISH_PENDING',...await exam(),result:'Kết quả kiểm thử'})
+  const holds=await db.pool.query(`SELECT resource_kind,extract(epoch FROM upper(occupied_range)-work_ended_at)/60 AS minutes
+    FROM resource_reservations WHERE reservation_phase='ACTUAL' AND initial_exam_id IN
+    (SELECT id FROM initial_examinations WHERE visit_id=$1)`,[visitId])
+  expect(holds.rowCount).toBe(2)
+  expect(holds.rows.every(h=>Number(h.minutes)>0)).toBe(true)
+  const {options}=await flow(doctor,id)
+  const order={action:'SIGN_ORDER',...await exam(),diagnosisId:options.diagnoses[0].id,
+    packageId:options.packages.find((p:{code:string})=>p.code==='PKG_M').id,
+    historyRevision:options.historyRevision,total:1,source:'Sổ kiểm thử'}
+  const signed=await send(doctor,order)
+  const firstId=visitId
+  const front=await asUser('reception','RECEPTION')
+  await send(front,{action:'DEFER',visitId,visitVersion:(await flow(front,id)).visitVersion})
+  const person=ok(await call(host.port,tls.a,'/api/v1/patients/lookup',{...base,...front},{term:'WEB-ONE'}))[0]
+  const reentry={...input,patientVersion:person.version,courseId:person.course.id,
+    courseVersion:person.course.version,deferredFrom:firstId}
+  await send(front,reentry,409)
+  // Simulate the independently opened next shift, without changing the application clock.
+  await db.pool.query(`UPDATE clinic_operational_state SET active_window_key='RETURN',
+    active_window_snapshot=active_window_snapshot||'{"key":"RETURN"}'::jsonb WHERE id=1`)
+  const returned=await send(front,{...reentry,deferredFrom:undefined,windowKey:'RETURN'})
+  expect((await db.pool.query('SELECT deferred_from_visit_id FROM visits WHERE id=$1',
+    [returned.value.visitId])).rows[0].deferred_from_visit_id).toBe(firstId)
+  visitId=returned.value.visitId
+  id='/'+visitId
+  expect(visitId).not.toBe(firstId)
+  const pending=await flow(front,id)
+  expect(pending.state).toBe('PENDING_ORDER_DETAILS')
+  expect(pending.prior.sourceOrderId).toBe(signed.value.orderId)
+  const copy={visitId,action:'REUSE_ORDER',visitVersion:pending.visitVersion,matchedBook:true,
+    sourceOrderId:pending.prior.sourceOrderId,sourceVersion:pending.prior.sourceVersion}
+  await send(front,{...copy,matchedBook:false},422)
+  await send(front,{...copy,sourceVersion:copy.sourceVersion+1},409)
+  const tries=await Promise.all([sendCopy(),sendCopy()])
+  async function sendCopy(){return call(host.port,tls.a,'/api/v1/visits/'+visitId+'/confirm-order',
+    {...base,...front,'Idempotency-Key':randomUUID()},{...stamp,command:copy})}
+  expect(tries.map(r=>r.status).sort(),JSON.stringify(tries.map(r=>r.text))).toEqual([200,409])
+  expect((await flow(front,id)).state).toBe('QUEUED_FOR_BED')
+  expect((await db.pool.query('SELECT id FROM initial_examinations WHERE course_id=$1',[person.course.id])).rowCount).toBe(1)
+  expect((await db.pool.query('SELECT id FROM treatment_orders WHERE visit_id=$1',[visitId])).rowCount).toBe(1)
+  const dispatch=await asUser('dispatch','DISPATCH')
+  const before=(await flow(dispatch)).plan
+  expect(before.immediate.some((p:{visit:string})=>p.visit===visitId)).toBe(false)
+  const nurse=await asUser('nurse','RECEPTION')
+  const version=(await flow(nurse,id)).visitVersion
+  ok(await measure(nurse,visitId,{...stamp,version,confirmed:true}))
+  const desk2=await asUser('dispatch','DISPATCH')
+  const request={...stamp,visitVersion:(await flow(desk2,id)).visitVersion}
+  const guideId=ok(await referrals(desk2)).targets.find((t:{name:string})=>t.name==='Hướng dẫn B').id
+  const assigned=ok(await sendReferral(desk2,visitId,{...request,action:'ASSIGN_GUIDE',current:null,recipientId:guideId}))
+  const guide=await asUser('guide2','GUIDE')
+  const started=ok(await sendReferral(guide,visitId,{...request,action:'START_GUIDE',current:current(assigned.value)}))
+  ok(await sendReferral(guide,visitId,{...request,action:'FINISH_GUIDE',current:current(started.value)}))
+  const coordinator=await asUser('dispatch','DISPATCH')
+  const plan=(await flow(coordinator)).plan
+  expect(plan.immediate,JSON.stringify(plan)).toContainEqual(expect.objectContaining({visit:visitId}))
+  const allocate={action:'ALLOCATE',proposal:plan.proposal,revision:plan.revision}
+  await send(coordinator,{...allocate,proposal:before.proposal},409)
+  await send(coordinator,allocate)
+  await send(coordinator,allocate,409)
+  const who=(await db.pool.query(`SELECT u.username FROM treatment_sessions t JOIN treatment_session_steps s
+    ON t.id=s.session_id JOIN users u ON u.employee_id=s.assigned_employee_id WHERE t.visit_id=$1`,[visitId])).rows[0].username
+  await flow(await asUser(who==='tech'?'tech2':'tech','TECHNICIAN'),id,404)
+  let tech=await asUser(who,'TECHNICIAN')
+  const reserved=await flow(tech,id)
+  const stepId=reserved.steps[0].id
+  const session=async()=>({visitId,sessionVersion:(await flow(tech,id)).sessionVersion})
+  const startStep={action:'START_STEP',stepId,...await session()}
+  await send(tech,{...startStep,employeeId:employee},422)
+  const startOnce=()=>call(host.port,tls.a,'/api/v1/flow',{...base,...tech,'Idempotency-Key':randomUUID()},
+    {...stamp,command:startStep})
+  const startRace=await Promise.all([startOnce(),startOnce()])
+  expect(startRace.map(r=>r.status).sort()).toEqual([200,409])
+  await send(tech,startStep,409)
+  const finish={action:'COMPLETE_STEP',stepId,...await session()}
+  const lastKey=randomUUID()
+  // The normal regression run checks personal completion. The extended run also
+  // exercises a newly authorized guide. A separate run can use the dispatcher.
+  const extended=process.env.CLINICFLOW_WAIT_CLEAN==='1'||process.env.npm_lifecycle_event==='test:flow'
+  const byDispatcher=process.env.CLINICFLOW_PROXY_DISPATCH==='1'
+  if(extended || byDispatcher){
+    const recorder=await asUser('proxy','DISPATCH')
+    const active=(await flow(recorder,id)).steps[0]
+    const onBehalf={...finish,action:'PROXY_COMPLETE',employeeId:active.employeeId,effectiveAt:Date.now(),
+      reason:'Đã đối chiếu lượt kiểm thử',source:'STAFF_REPORT'}
+    await send(recorder,{...onBehalf,reason:' '},422)
+    await send(recorder,{...onBehalf,source:'UNKNOWN'},422)
+    await send(recorder,{...onBehalf,effectiveAt:active.started-1},409)
+    await send(recorder,{...onBehalf,employeeId:employee},404)
+    const noPermission=await asUser('guide2','GUIDE')
+    await send(noPermission,onBehalf,403)
+    await db.pool.query(`UPDATE user_positions SET permissions=array_append(permissions,'CONFIRM_FOR_OTHER')
+      WHERE position='GUIDE' AND user_id IN (SELECT id FROM users WHERE username IN ('guide','guide2'))`)
+    await send(noPermission,onBehalf,401)
+    await send(await asUser('guide','GUIDE'),onBehalf,404)
+    const operator=byDispatcher?await asUser('proxy','DISPATCH'):await asUser('guide2','GUIDE')
+    expect((await flow(operator,id)).steps[0].employeeId).toBe(active.employeeId)
+    const receipt=await send(operator,onBehalf,200,lastKey)
+    expect(await send(operator,onBehalf,200,lastKey)).toEqual(receipt)
+    const audit=await db.pool.query(`SELECT u.username,a.after_state,a.reason FROM audit_logs a JOIN users u
+      ON u.id=a.actor_user_id WHERE a.action_code='WEB_PROXY_COMPLETE' AND a.entity_id=$1`,[visitId])
+    expect(audit.rows).toMatchObject([{username:byDispatcher?'proxy':'guide2',reason:onBehalf.reason,
+      after_state:{stepId,employeeId:active.employeeId,source:onBehalf.source,effectiveAt:onBehalf.effectiveAt}}])
+    expect(audit.rows[0].after_state.recordedAt).toBeGreaterThanOrEqual(onBehalf.effectiveAt)
+    tech=await asUser(who,'TECHNICIAN')
+    await send(tech,finish,409)
+  } else {
+    const done=await send(tech,finish,200,lastKey)
+    expect(await send(tech,finish,200,lastKey)).toEqual(done)
+  }
+  expect((await flow(tech,id)).sessionStatus).toBe('AWAITING_CLEANUP')
+  await send(tech,{action:'VACATE',...await session()})
+  const clean={action:'CLEAN',...await session()}
+  await send(tech,clean,409)
+  const until=(await flow(tech,id)).cleanAfter
+  expect(until).toBeGreaterThan(Date.now())
+  if(!extended)return
+  await new Promise(resolve=>setTimeout(resolve,until-Date.now()+500))
+  await send(tech,clean)
+  const signer=await asUser('doctor','DOCTOR')
+  const course=await flow(signer,id)
+  const recordRecipient=course.recipients.find((r:{name:string})=>r.name==='Hồ sơ có quyền ra viện').id
+  const courseId=course.courseId
+  expect(ok(await call(host.port,tls.a,'/api/v1/courses/follow-up',{...base,...signer})).followUp)
+    .toContainEqual(expect.objectContaining({visitId}))
+  await send(signer,{action:'CLOSE_COURSE',visitId,courseId,visitVersion:course.visitVersion,courseVersion:course.courseVersion,
+    recordRecipient,decision:'Căn cứ kiểm thử'})
+  await flow(await asUser('records','RECORDS'),id,404)
+  const recipient=await asUser('discharge','RECORDS')
+  const initial=await flow(recipient,id)
+  const ref={visitId,courseId,visitVersion:initial.visitVersion,recordId:initial.recordId,recordVersion:initial.recordVersion}
+  await send(recipient,{...ref,action:'REQUEST_DETAIL',reason:' '},422)
+  const requestDetail={...ref,action:'REQUEST_DETAIL',reason:'Đối chiếu căn cứ kết thúc'}
+  await send(recipient,{...requestDetail,courseId:randomUUID()},404)
+  const requestAgain=()=>call(host.port,tls.a,'/api/v1/courses/'+courseId+'/issues',
+    {...base,...recipient,'Idempotency-Key':randomUUID()},{...stamp,command:requestDetail})
+  const race=await Promise.all([requestAgain(),requestAgain()])
+  expect(race.map(r=>r.status).sort()).toEqual([200,409])
+  const pendingCount=await db.pool.query('SELECT id FROM course_record_queries WHERE course_id=$1 AND replied_at IS NULL',[courseId])
+  expect(pendingCount.rowCount).toBe(1)
+  const pendingReview=await flow(recipient,id)
+  await send(recipient,{...ref,recordVersion:pendingReview.recordVersion,action:'COMPLETE_RECORD',confirmed:true},409)
+  const response={action:'SUBMIT_DETAIL',visitId,courseId,visitVersion:initial.visitVersion,queryId:pendingReview.query.id,
+    reply:'Đã bổ sung căn cứ theo hồ sơ mẫu'}
+  await send(recipient,response,403)
+  await send(await asUser('doctor2','DOCTOR'),response,404)
+  const clinician=await asUser('doctor','DOCTOR')
+  expect((await flow(clinician)).followUp).toContainEqual(expect.objectContaining({visitId,status:'DETAIL_REQUESTED'}))
+  await send(clinician,response)
+  await send(clinician,response,409)
+  const checker=await asUser('discharge','RECORDS')
+  const facts=await flow(checker,id)
+  expect(facts.query.reply).toBe(response.reply)
+  expect(facts.completed).toBe(1)
+  const proof={...ref,recordVersion:facts.recordVersion,confirmed:true}
+  await send(checker,{...proof,action:'DISCHARGE'},409)
+  await send(checker,{...proof,action:'COMPLETE_RECORD',queryId:randomUUID()},409)
+  await send(checker,{...proof,action:'COMPLETE_RECORD',queryId:facts.query.id})
+  const release={...proof,action:'DISCHARGE',recordVersion:(await flow(checker,id)).recordVersion}
+  const releaseKey=randomUUID()
+  const saved=await send(checker,release,200,releaseKey)
+  expect(saved.value.discharged).toBe(true)
+  expect(await send(checker,release,200,releaseKey)).toEqual(saved)
+  await send(checker,release,409)
+  await flow(checker,id,404)
+  const checked=await db.pool.query(`SELECT completed_sessions,record_completed_by,discharge_recorded_by
+    FROM treatment_courses WHERE id=$1`,[courseId])
+  expect(checked.rows[0]).toMatchObject({completed_sessions:1,record_completed_by:recordRecipient,discharge_recorded_by:recordRecipient})
+},180000)
+
+it('POS-13/29 machine phases, pause approval, monitor handoff and day guard after cleanup',async()=>{
+  const {flow,desk,state,stamp,send,ok}=await workflowClient()
+  // Separate exam desk and extra worker so other tests may leave a real bed in cleaning.
+  await db.pool.query(`
+    -- Publish a separate synthetic policy. Keep v1 and the original six-position test unchanged.
+    WITH prior AS (UPDATE scheduling_policies SET ended_at=now(),is_active=false WHERE is_active RETURNING *)
+    INSERT INTO scheduling_policies SELECT (jsonb_populate_record(NULL::scheduling_policies,to_jsonb(prior)||
+      jsonb_build_object('id',uuidv4(),'version_no',version_no+1,'ended_at',NULL,'is_active',true,
+        'approved_at',now(),'staff_transition_minutes',0,'bed_cleanup_turnover_minutes',1))).* FROM prior;
+    INSERT INTO beds (id,code,display_name,station_kind) VALUES (uuidv4(),'EXAM-02','Bàn mẫu B','EXAM_DESK');
+    INSERT INTO employees(id,code,full_name,job_title,can_treat_on_bed,duty_status,accepts_treatment)
+      VALUES (uuidv4(),'CF7-T3','Mẫu C','KTV',true,'ON_DUTY',true);
+    INSERT INTO users (id,username,display_name,password_hash,employee_id,must_change_password)
+      SELECT uuidv4(),'tech3','Mẫu C',o.password_hash,e.id,false FROM users o CROSS JOIN employees e
+      WHERE o.username='owner' AND e.code='CF7-T3';
+    INSERT INTO user_positions(user_id,position,employee_id,granted_by)
+      SELECT u.id,'TECHNICIAN',u.employee_id,o.id FROM users u CROSS JOIN users o WHERE u.username='tech3' AND o.username='owner';
+    INSERT INTO employee_qualifications(employee_id,procedure_id,can_perform_direct,can_monitor,approved_by_user_id,approved_at,valid_from)
+      SELECT e.id,p.id,true,true,u.id,now()-interval '1 day',now()-interval '1 day'
+      FROM employees e CROSS JOIN procedures p JOIN users u ON u.username='owner' WHERE e.code='CF7-T3';
+    UPDATE employee_qualifications SET can_perform_setup=true,can_perform_closeout=true
+      WHERE employee_id IN (SELECT id FROM employees WHERE code LIKE 'CF7-T%');
+    UPDATE employees SET max_concurrent_monitored_beds=2,monitor_limit_approved_by=(SELECT id FROM users WHERE username='owner'),
+      monitor_limit_approved_at=now() WHERE code LIKE 'CF7-T%';`)
+  const created=await send(desk,{action:'CREATE_PATIENT',internalCode:'WEB-MULTI',displayName:'Mẫu nhiều pha'})
+  const checkin={action:'CHECK_IN',patientId:created.value.id,patientVersion:created.value.version,
+    courseId:null,courseVersion:null,windowKey:state.windowKey,present:true}
+  const {visitId}= (await send(desk,checkin)).value
+  const url='/'+visitId
+  const doctorName=(await db.pool.query(`SELECT username FROM users u JOIN initial_examinations x
+    ON x.examiner_employee_id=u.employee_id WHERE x.visit_id=$1`,[visitId])).rows[0]?.username
+  expect(doctorName).toBeTruthy()
+  const doctor=await asUser(doctorName,'DOCTOR')
+  const exam=async()=>{
+    const {visitVersion,examVersion}=await flow(doctor,url)
+    return {visitId,visitVersion,examVersion}
+  }
+  await send(doctor,{action:'START_EXAM',...await exam()})
+  const {options}=await flow(doctor,url)
+  await send(doctor,{action:'SIGN_ORDER',...await exam(),result:'Kết quả mẫu',diagnosisId:options.diagnoses[0].id,
+    packageId:options.packages.find((p:{code:string})=>p.code==='PKG_E').id,historyRevision:options.historyRevision,
+    total:1,source:'Sổ mẫu nhiều pha'})
+  async function screen(id:string){
+    const nurse=await asUser('nurse','RECEPTION')
+    ok(await measure(nurse,id,{...stamp,version:(await flow(nurse,'/'+id)).visitVersion,confirmed:true}))
+  }
+  await screen(visitId)
+  const dispatcher=await asUser('dispatch','DISPATCH')
+  const plan=(await flow(dispatcher)).plan
+  expect(plan.gap?.targetMinutes).toBe(30)
+  const proposed=plan.immediate.find((v:{visit:string})=>v.visit===visitId)
+  expect(proposed,JSON.stringify(plan)).toBeTruthy()
+  expect(proposed.parts.map((p:{kind:string})=>p.kind)).toEqual(['SETUP_DIRECT','MACHINE_RUN','CLOSEOUT'])
+  await send(dispatcher,{action:'ALLOCATE',revision:plan.revision,proposal:plan.proposal})
+  const staff=(await db.pool.query(`SELECT username,employee_id FROM users WHERE username LIKE 'tech%'`)).rows
+  const loginTech=(id:string)=>asUser(staff.find(r=>r.employee_id===id).username,'TECHNICIAN')
+  const performer=proposed.parts[0].employee
+  let tech=await loginTech(performer)
+  const reserved=await flow(tech,url)
+  const [setup,run,close]=reserved.steps
+  const contact={action:'BED_CONTACT',visitId,sessionVersion:reserved.sessionVersion}
+  const contactKey=randomUUID()
+  const acknowledged=await send(tech,contact,200,contactKey)
+  expect(await send(tech,contact,200,contactKey)).toEqual(acknowledged)
+  const beforeStart=await asUser('dispatch','DISPATCH')
+  const touched=await flow(beforeStart,url)
+  expect(touched.bedContact).toBeTruthy()
+  expect(touched.dayLimit.used).toBe(0)
+  await send(beforeStart,{action:'INTERRUPT',visitId,sessionVersion:touched.sessionVersion,
+    decision:'COUNT',reason:'Chưa làm thủ thuật'},409)
+  tech=await loginTech(performer)
+  const operation=async(action:string,stepId:string)=>({visitId,action,stepId,sessionVersion:(await flow(tech,url)).sessionVersion})
+  await send(tech,await operation('START_STEP',run.id),409)
+  await send(tech,await operation('START_STEP',setup.id))
+  await send(tech,await operation('COMPLETE_STEP',setup.id))
+  await send(tech,await operation('START_STEP',run.id))
+  await send(tech,await operation('PAUSE_STEP',run.id))
+  const pauseId=(await flow(tech,url)).steps[1].pauseId
+  await send(tech,{...await operation('RESUME_STEP',run.id),pauseId},409)
+  const approver=await asUser(doctorName,'DOCTOR')
+  const approved={visitId,action:'APPROVE_RESUME',stepId:run.id,sessionVersion:(await flow(approver,url)).sessionVersion,
+    pauseId,source:'Kiểm tra tình trạng máy mẫu'}
+  await send(approver,approved)
+  tech=await loginTech(performer)
+  await send(tech,{...await operation('RESUME_STEP',run.id),pauseId})
+  const coordinator=await asUser('dispatch','DISPATCH')
+  const active=await flow(coordinator,url)
+  expect(active.dayLimit.used).toBe(1)
+  const target=active.technicians.find((e:{id:string})=>e.id!==performer)
+  const handoff={visitId,action:'HANDOFF',sessionVersion:active.sessionVersion,stepId:run.id,
+    recipientId:target.id,reason:'Đổi người giám sát'}
+  await send(coordinator,{...handoff,recipientId:performer},409)
+  const key=randomUUID()
+  const saved=await send(coordinator,handoff,200,key)
+  expect(await send(coordinator,handoff,200,key)).toEqual(saved)
+  await send(coordinator,handoff,409)
+  tech=await loginTech(performer)
+  await send(tech,await operation('COMPLETE_STEP',run.id),404)
+  tech=await loginTech(target.id)
+  await send(tech,await operation('COMPLETE_STEP',run.id))
+  tech=await loginTech(performer)
+  await send(tech,await operation('START_STEP',close.id))
+  const interrupted=async(sessionVisit:string,decision:'COUNT'|'PRESERVE')=>{
+    const user=await asUser('proxy','DISPATCH')
+    const context=await flow(user,'/'+sessionVisit)
+    const stop={action:'INTERRUPT',visitId:sessionVisit,sessionVersion:context.sessionVersion,decision,reason:'Dừng theo xác nhận mẫu'}
+    await send(user,stop,403)
+    const authorized=await asUser('dispatch','DISPATCH')
+    await send(authorized,{...stop,reason:'  '},422)
+    const key=randomUUID()
+    const first=await send(authorized,stop,200,key)
+    expect(await send(authorized,stop,200,key)).toEqual(first)
+    await send(authorized,stop,409)
+    const stateAfter=await db.pool.query(`SELECT t.status,t.treatment_outcome,t.actual_started_at,v.counted_in_course,
+      v.course_counted_at,c.completed_sessions,b.operational_status,v.cancel_or_stop_reason FROM treatment_sessions t
+      JOIN visits v ON v.id=t.visit_id JOIN treatment_courses c ON c.id=v.course_id JOIN beds b ON b.id=t.bed_id
+      WHERE v.id=$1`,[sessionVisit])
+    expect(stateAfter.rows[0]).toMatchObject({status:'AWAITING_CLEANUP',operational_status:'CLEANING',
+      treatment_outcome:decision==='COUNT'?'INTERRUPTED_COUNTED':'INTERRUPTED_PRESERVED',
+      counted_in_course:decision==='COUNT',course_counted_at:null,cancel_or_stop_reason:stop.reason})
+    expect(stateAfter.rows[0].actual_started_at).toBeTruthy()
+    const audit=await db.pool.query(`SELECT u.username,a.reason FROM audit_logs a JOIN users u ON u.id=a.actor_user_id
+      WHERE a.entity_id=$1 AND a.action_code='WEB_INTERRUPT'`,[sessionVisit])
+    expect(audit.rows).toEqual([{username:'dispatch',reason:stop.reason}])
+  }
+  const extended=process.env.CLINICFLOW_WAIT_CLEAN==='1'||process.env.npm_lifecycle_event==='test:flow'
+  if(!extended){
+    await interrupted(visitId,'COUNT')
+    tech=await loginTech(performer)
+    const cleanup=await flow(tech,url)
+    // The monitor's completed phase must not reappear in the original worker's personal list.
+    expect(cleanup.steps.map((s:{status:string})=>s.status)).toEqual(['COMPLETED','INTERRUPTED'])
+    expect((await db.pool.query('SELECT status FROM treatment_session_steps WHERE id=$1',[run.id])).rows)
+      .toEqual([{status:'COMPLETED'}])
+    await send(tech,{action:'VACATE',visitId,sessionVersion:cleanup.sessionVersion})
+    expect((await flow(tech,url)).cleanAfter).toBeGreaterThan(Date.now())
+    return
+  }
+  await send(tech,await operation('COMPLETE_STEP',close.id))
+  const firstStatus=async()=>({visitId,sessionVersion:(await flow(tech,url)).sessionVersion})
+  await send(tech,{...await firstStatus(),action:'VACATE'})
+  const clean={...await firstStatus(),action:'CLEAN'}
+  const {cleanAfter}=await flow(tech,url)
+  await send(tech,clean,409)
+  const counts=await db.pool.query(`SELECT count(DISTINCT st.procedure_execution_id)::int AS executions,
+    count(*)::int AS phases FROM treatment_session_steps st JOIN treatment_sessions t ON st.session_id=t.id
+    WHERE t.visit_id=$1 AND st.status='COMPLETED'`,[visitId])
+  expect(counts.rows[0]).toEqual({executions:1,phases:3})
+  expect(cleanAfter).toBeGreaterThan(Date.now())
+  const front=await asUser('reception','RECEPTION')
+  const profile=async(h:object)=>ok(await call(host.port,tls.a,'/api/v1/patients/lookup',{...base,...h},{term:'WEB-MULTI'}))[0]
+  const before=await profile(front)
+  expect((await send(front,{...checkin,patientVersion:before.version,courseId:before.course.id,
+    courseVersion:before.course.version})).value).toMatchObject({existing:true,visitId})
+  await new Promise(resolve=>setTimeout(resolve,cleanAfter-Date.now()+100))
+  tech=await loginTech(performer)
+  const cleanKey=randomUUID()
+  const receipt=await send(tech,clean,200,cleanKey)
+  expect(await send(tech,clean,200,cleanKey)).toEqual(receipt)
+  const again=await asUser('reception','RECEPTION')
+  const next=await profile(again)
+  const id=(await send(again,{...checkin,patientVersion:next.version,courseId:next.course.id,
+    courseVersion:next.course.version})).value.visitId
+  expect(id).not.toBe(visitId)
+  const pending=await flow(again,'/'+id)
+  expect(pending).toMatchObject({completed:1,total:1,next:2,over:1,dayLimit:{used:1,allowed:1}})
+  const reuse={visitId:id,action:'REUSE_ORDER',visitVersion:pending.visitVersion,matchedBook:true,
+    sourceOrderId:pending.prior.sourceOrderId,sourceVersion:pending.prior.sourceVersion}
+  await send(again,reuse,409)
+  const ack={action:'ACK_OVERRUN',visitId:id,visitVersion:pending.visitVersion,completed:1,total:1,
+    courseVersion:pending.courseVersion,reason:'Căn cứ mẫu đã xác nhận'}
+  await send(again,ack,403)
+  await send(await asUser('proxy','DISPATCH'),ack,403)
+  const dispatch=await asUser('dispatch','DISPATCH')
+  await send(dispatch,{...ack,completed:2},409)
+  await send(dispatch,ack)
+  const intake=await asUser('reception','RECEPTION')
+  await send(intake,{...reuse,visitVersion:(await flow(intake,'/'+id)).visitVersion})
+  await screen(id)
+  const controller=await asUser('dispatch','DISPATCH')
+  expect((await flow(controller)).plan.skipped).toContainEqual({visit:id,reason:'CLINICAL_HOLD'})
+  const approval={action:'APPROVE_DAY',day:pending.dayLimit.day,visitId:id,visitVersion:(await flow(controller,'/'+id)).visitVersion,
+    total:2,reason:'Bác sĩ xác nhận tổng trong ngày'}
+  await send(controller,approval,403)
+  const signer=await asUser(doctorName,'DOCTOR')
+  expect((await flow(signer)).followUp).toContainEqual(expect.objectContaining({visitId:id,status:'DAY_LIMIT_REVIEW'}))
+  await send(signer,{...approval,day:'2000-01-01'},409)
+  await send(signer,approval)
+  await send(signer,approval,409)
+  expect((await flow(signer,'/'+id)).dayLimit).toMatchObject({used:1,allowed:2})
+  // Read only at the two sides of local midnight. No clock change or backdating a treatment.
+  const midnight=Date.parse(approval.day+'T00:00:00+07:00')+86400000
+  await db.tx.run(async tx=>{
+    const repo=new PgFlow(ctx=>db.tx.resolve(ctx))
+    expect(await repo.daily(tx,created.value.id,midnight-1)).toMatchObject({allowed:2,used:1})
+    expect(await repo.daily(tx,created.value.id,midnight)).toMatchObject({allowed:1,used:0})
+  })
+  const allocator=await asUser('dispatch','DISPATCH')
+  const reschedule=(await flow(allocator)).plan
+  expect(reschedule.immediate.some((p:{visit:string})=>p.visit===id)).toBe(true)
+  await send(allocator,{action:'ALLOCATE',revision:reschedule.revision,proposal:reschedule.proposal})
+  const nextPart=reschedule.immediate.find((p:{visit:string})=>p.visit===id).parts[0]
+  const nextTech=await loginTech(nextPart.employee)
+  const secondSession=await flow(nextTech,'/'+id)
+  await send(nextTech,{action:'START_STEP',visitId:id,stepId:secondSession.steps[0].id,sessionVersion:secondSession.sessionVersion})
+  await interrupted(id,'PRESERVE')
+  const cleaner=await loginTech(nextPart.employee)
+  const status=await flow(cleaner,'/'+id)
+  expect(status.steps.map((s:{status:string})=>s.status)).toEqual(['INTERRUPTED','SKIPPED','SKIPPED'])
+  await send(cleaner,{action:'VACATE',visitId:id,sessionVersion:status.sessionVersion})
+  const after=await flow(cleaner,'/'+id)
+  await new Promise(resolve=>setTimeout(resolve,after.cleanAfter-Date.now()+100))
+  const closeKey=randomUUID()
+  const final={action:'CLEAN',visitId:id,sessionVersion:after.sessionVersion}
+  const result=await send(cleaner,final,200,closeKey)
+  expect(await send(cleaner,final,200,closeKey)).toEqual(result)
+  const finalCount=await db.pool.query(`SELECT c.completed_sessions,count(DISTINCT t.visit_id)::int AS used
+    FROM treatment_courses c JOIN visits v ON c.id=v.course_id JOIN treatment_sessions t ON t.visit_id=v.id
+    WHERE c.id=$1 AND t.actual_started_at IS NOT NULL GROUP BY c.id`,[next.course.id])
+  expect(finalCount.rows).toEqual([{completed_sessions:1,used:2}])
+},190000)
+
+it.each([false,true])('POS-29-S2 explicit overlap or early bed contact only (%s)',async contactOnly=>{
+  const suffix=contactOnly?'b':'a'
+  // Leave enough time for the combination but not the serial plan. No simulated patients in the solver.
+  await db.pool.query(`
+    UPDATE clinic_operational_state SET active_window_snapshot=active_window_snapshot||jsonb_build_object(
+      'end',floor(extract(epoch FROM now())*1000)+2100000,'cutoff',floor(extract(epoch FROM now())*1000)+900000);
+    INSERT INTO beds(id,code,display_name,station_kind) VALUES (uuidv4(),'EXAM-03${suffix}','Bàn mẫu C','EXAM_DESK');
+    INSERT INTO employees(id,code,full_name,job_title,can_examine,can_treat_on_bed,duty_status,accepts_exam,accepts_treatment,
+      max_concurrent_monitored_beds,monitor_limit_approved_by,monitor_limit_approved_at)
+      SELECT uuidv4(),x.name,x.name,x.name,x.exam,NOT x.exam,'ON_DUTY',x.exam,NOT x.exam,1,u.id,now()
+      FROM (VALUES ('doctor3${suffix}',true),('tech4${suffix}',false),('tech5${suffix}',false)) x(name,exam) JOIN users u ON u.username='owner';
+    INSERT INTO users (id,username,display_name,password_hash,employee_id,must_change_password)
+      SELECT uuidv4(),e.code,e.full_name,o.password_hash,e.id,false FROM users o CROSS JOIN employees e
+      WHERE o.username='owner' AND e.code IN ('doctor3${suffix}','tech4${suffix}','tech5${suffix}');
+    INSERT INTO user_positions(user_id,position,employee_id,granted_by)
+      SELECT u.id,CASE WHEN u.username='doctor3${suffix}' THEN 'DOCTOR' ELSE 'TECHNICIAN' END,u.employee_id,o.id
+      FROM users u CROSS JOIN users o WHERE u.username IN ('doctor3${suffix}','tech4${suffix}','tech5${suffix}') AND o.username='owner';
+    INSERT INTO employee_qualifications(employee_id,procedure_id,can_perform_direct,can_monitor,can_perform_setup,
+      can_perform_closeout,approved_by_user_id,approved_at,valid_from)
+      SELECT e.id,p.id,true,true,true,true,u.id,now()-interval '1 day',now()-interval '1 day'
+      FROM employees e CROSS JOIN procedures p JOIN users u ON u.username='owner' WHERE e.code IN ('tech4${suffix}','tech5${suffix}');`)
+  const {flow,state,desk,send,stamp,ok}=await workflowClient()
+  const patient=(await send(desk,{action:'CREATE_PATIENT',internalCode:'WEB-PAIR-'+suffix,displayName:'Mẫu phối hợp'})).value
+  const {visitId}= (await send(desk,{action:'CHECK_IN',patientId:patient.id,patientVersion:patient.version,
+    courseId:null,courseVersion:null,windowKey:state.windowKey,present:true})).value
+  const path='/'+visitId
+  const doctorName=(await db.pool.query(`SELECT username FROM users u JOIN initial_examinations x
+    ON x.examiner_employee_id=u.employee_id WHERE x.visit_id=$1`,[visitId])).rows[0].username
+  const doctor=await asUser(doctorName,'DOCTOR')
+  const exam=await flow(doctor,path)
+  await send(doctor,{action:'START_EXAM',visitId,visitVersion:exam.visitVersion,examVersion:exam.examVersion})
+  const {options,examVersion,visitVersion}=await flow(doctor,path)
+  const pkg=options.packages.find((p:{code:string})=>p.code==='PKG_EC')
+  expect(pkg.allowedPairs).toEqual([pkg.procedureIds])
+  const order={action:'SIGN_ORDER',visitId,visitVersion,examVersion,historyRevision:options.historyRevision,
+    packageId:pkg.id,total:5,result:'Kết quả mẫu',source:'Chỉ định kết hợp mẫu',diagnosisId:options.diagnoses[0].id}
+  await send(doctor,{...order,runWithDirect:[...pkg.procedureIds].reverse()},422)
+  await send(doctor,{...order,runWithDirect:pkg.procedureIds})
+  const nurse=await asUser('nurse','RECEPTION')
+  ok(await measure(nurse,visitId,{...stamp,version:(await flow(nurse,path)).visitVersion,confirmed:true}))
+  const coordinator=await asUser('dispatch','DISPATCH')
+  const plan=(await flow(coordinator)).plan
+  const proposed=plan.immediate.find((v:{visit:string})=>v.visit===visitId)
+  expect(proposed,JSON.stringify(plan)).toBeTruthy()
+  expect(proposed.parts[1].start).toBe(proposed.parts[3].start)
+  await send(coordinator,{action:'ALLOCATE',revision:plan.revision,proposal:plan.proposal})
+  const rows=(await db.pool.query(`SELECT step.id,step.step_kind,u.username,step.procedure_execution_id FROM treatment_sessions t
+    JOIN treatment_session_steps step ON step.session_id=t.id JOIN users u
+    ON u.employee_id=coalesce(step.monitor_employee_id,step.assigned_employee_id)
+    WHERE t.visit_id=$1 ORDER BY step.sequence_no`,[visitId])).rows
+  const [setup,run,close,direct]=rows
+  expect(new Set(rows.map(x=>x.procedure_execution_id)).size).toBe(2)
+  expect(run.username).not.toBe(direct.username)
+  if(contactOnly){
+    const primary=await asUser(setup.username,'TECHNICIAN')
+    const sessionVersion=(await flow(primary,path)).sessionVersion
+    await send(primary,{action:'BED_CONTACT',visitId,sessionVersion})
+    const dispatch=await asUser('dispatch','DISPATCH')
+    const touched=await flow(dispatch,path)
+    await send(dispatch,{action:'INTERRUPT',visitId,sessionVersion:touched.sessionVersion,decision:'PRESERVE',
+      reason:'Đã tiếp xúc giường, chưa thực hiện'})
+    const cleaner=await asUser(setup.username,'TECHNICIAN')
+    expect((await flow(cleaner)).followUp).toContainEqual(expect.objectContaining({visitId,status:'AWAITING_CLEANUP'}))
+    const status=await flow(cleaner,path)
+    await send(cleaner,{action:'VACATE',visitId,sessionVersion:status.sessionVersion})
+    const visit=await flow(await asUser('dispatch','DISPATCH'),path)
+    expect(visit.dayLimit.used).toBe(0)
+    const facts=await db.pool.query(`SELECT t.actual_started_at,t.status,v.course_counted_at,b.operational_status
+      FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id JOIN beds b ON b.id=t.bed_id WHERE v.id=$1`,[visitId])
+    expect(facts.rows).toEqual([{actual_started_at:null,status:'AWAITING_CLEANUP',course_counted_at:null,operational_status:'CLEANING'}])
+    return
+  }
+  async function phase(step:typeof setup,action:string,status=200) {
+    const worker=await asUser(step.username,'TECHNICIAN')
+    await send(worker,{action,stepId:step.id,visitId,sessionVersion:(await flow(worker,path)).sessionVersion},status)
+  }
+  await phase(setup,'START_STEP')
+  await phase(setup,'COMPLETE_STEP')
+  await phase(direct,'START_STEP',409)
+  await phase(run,'START_STEP')
+  await phase(direct,'START_STEP')
+  await phase(run,'COMPLETE_STEP',409)
+  const holds=await db.pool.query(`SELECT resource_kind FROM resource_reservations r JOIN treatment_sessions t ON r.session_id=t.id
+    WHERE t.visit_id=$1 AND r.reservation_phase='ACTUAL' AND r.status='ACTIVE' AND upper_inf(r.occupied_range)`,[visitId])
+  expect(holds.rows.map(r=>r.resource_kind).sort()).toEqual(['BED','MACHINE','STAFF_DIRECT'])
+  await phase(direct,'COMPLETE_STEP')
+  await phase(run,'COMPLETE_STEP')
+  // When this test runs alone, v1 still enforces the full staff transition after setup.
+  const buffer=await db.pool.query(`SELECT upper(occupied_range) AS ends FROM resource_reservations
+    WHERE session_step_id=$1 AND resource_kind='STAFF_DIRECT' AND reservation_phase='ACTUAL'`,[setup.id])
+  const wait=Number(buffer.rows[0].ends)-Date.now()
+  if(wait>0){
+    await phase(close,'START_STEP',409)
+    await new Promise(resolve=>setTimeout(resolve,wait+100))
+  }
+  await phase(close,'START_STEP')
+  await phase(close,'COMPLETE_STEP')
+  const worker=await asUser(close.username,'TECHNICIAN')
+  const cleanup=await flow(worker,path)
+  expect(cleanup.sessionStatus).toBe('AWAITING_CLEANUP')
+  await send(worker,{action:'VACATE',visitId,sessionVersion:cleanup.sessionVersion})
+},100000)
+
+function pair(result:Awaited<ReturnType<typeof call>>){
+  const access=cookies(result)
+  const second=result.headers['set-cookie']![1]!
+  expect(second).toContain('HttpOnly')
+  expect(second).toContain('Secure')
+  expect(second).toContain('SameSite=Strict')
+  const refresh=second.split(';')[0]!
+  expect(result.text).not.toContain(refresh.split('=')[1]!)
+  return {...access,Cookie:access.Cookie+'; '+refresh}
+}
+
+it('LAN-03-S8/S9 refresh after access expiry preserves idle, rejects replay and isolates another station',async()=>{
+  await approveB()
+  const first=pair(await api(tls.a,'login',{},credentials))
+  const other=await login(tls.b)
+  const profile=JSON.parse((await api(tls.a,'me',first)).text)
+  const oldRefresh={Cookie:first.Cookie.split('; ')[1]!}
+  expect((await api(tls.a,'refresh',oldRefresh,{})).status).toBe(403)
+  expect((await api(tls.a,'refresh',{...first,Origin:'https://other.invalid'},{})).status).toBe(403)
+  expect((await api(tls.b,'refresh',{...first,...oldRefresh},{})).status).toBe(401)
+  const future=Date.now()+16*60_000
+  const spy=vi.spyOn(Date,'now').mockReturnValue(future)
+  try{
+    expect((await api(tls.a,'me',first)).status).toBe(401)
+    const proof=JSON.parse((await api(tls.a,'csrf',oldRefresh)).text)
+    expect(proof.csrfToken).toBe(profile.csrfToken)
+    const fresh=pair(await api(tls.a,'refresh',first,{}))
+    expect(fresh.Cookie.split('; ')[1]).not.toBe(oldRefresh.Cookie)
+    expect(JSON.parse((await api(tls.a,'me',fresh)).text)).toMatchObject({
+      expires:profile.expires,idleUntil:profile.idleUntil,id:profile.id,
+    })
+    expect((await api(tls.a,'refresh',first,{})).status).toBe(401)
+    expect((await api(tls.a,'me',fresh)).status).toBe(401)
+    expect((await api(tls.a,'refresh',fresh,{})).status).toBe(401)
+  }finally{spy.mockRestore()}
+  expect((await api(tls.b,'me',other)).status).toBe(200)
+})
+
+it('LAN-03-S8 concurrent refresh has a single winner and replay revokes the family',async()=>{
+  const first=pair(await api(tls.a,'login',{},credentials))
+  const responses=await Promise.all([api(tls.a,'refresh',first,{}),api(tls.a,'refresh',first,{})])
+  expect(responses.map(r=>r.status).sort()).toEqual([200,401])
+  expect((await api(tls.a,'me',pair(responses.find(r=>r.status===200)!))).status).toBe(401)
+})
+
+it('LAN-03-S9 rejects malformed JWTs and blocks refresh after logout, permission change and idle timeout',async()=>{
+  const first=pair(await api(tls.a,'login',{},credentials))
+  const [head,payload,signature]=first.Cookie.split(';')[0]!.split('.')
+  const invalid=head+'.'+payload+'.'+(signature![0]==='a'?'b':'a')+signature!.slice(1)
+  expect((await api(tls.a,'me',{Cookie:invalid})).status).toBe(401)
+  expect((await api(tls.a,'logout',first,{})).status).toBe(204)
+  expect((await api(tls.a,'refresh',first,{})).status).toBe(401)
+  const old=pair(await api(tls.a,'login',{},credentials))
+  await db.pool.query("UPDATE user_positions SET permissions='{}' WHERE user_id=$1",[worker])
+  expect((await api(tls.a,'me',old)).status).toBe(401)
+  expect((await api(tls.a,'refresh',old,{})).status).toBe(401)
+  const idle=pair(await api(tls.a,'login',{},credentials))
+  await db.pool.query("UPDATE user_sessions SET last_seen_at=now()-interval '31 minutes' WHERE token_sha256=$1",[digest(idle)])
+  expect((await api(tls.a,'refresh',idle,{})).status).toBe(401)
+})

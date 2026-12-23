@@ -1,13 +1,34 @@
+import { templateActions } from '../../../domain/identity/templates.js'
 import type {PoolClient} from 'pg'
 import type {TransactionContext as Tx} from '../../../domain/shared/transaction-context.js'
 import type {AuditEntry,AuditFilter,AuditReader} from '../../../application/ports/reporting.js'
 
 const uuid=/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i
 const role=(s:string)=>['OWNER','ADMIN','TEAM_LEAD'].includes(s)
-function state(input:unknown){
+const actions=new Set(Object.values(templateActions).flat())
+function state(input:unknown,type:string){
   if(!input||typeof input!=='object')return null
   const data=input as Record<string,unknown>
   const result:Record<string,unknown>={}
+  if(type==='position_template'){
+    if(typeof data.position==='string'&&Object.hasOwn(templateActions,data.position))result.position=data.position
+    if(Array.isArray(data.actions))result.actions=data.actions.filter(x=>typeof x==='string'&&actions.has(x))
+    for(const key of ['templateId','userId']){
+      const value=data[key]
+      if(typeof value==='string'&&uuid.test(value))result[key]=value
+    }
+  }
+  if(type==='catalog'){
+    for(const key of ['qr','drafts','simulation','history'])if(typeof data[key]==='boolean')result[key]=data[key]
+    if(data.basis==='CALENDAR'||data.basis==='TREATMENT')result.basis=data.basis
+    if(Number.isSafeInteger(data.days))result.days=data.days
+  }
+  if(type==='identity'&&Array.isArray(data.grants))result.grants=data.grants.flatMap(g=>
+    g&&typeof g.position==='string'&&Object.hasOwn(templateActions,g.position)?[{
+      position:g.position,templateId:typeof g.templateId==='string'&&uuid.test(g.templateId)?g.templateId:null,
+      medicalStaff:g.medicalStaff===true,permissions:Array.isArray(g.permissions)?g.permissions.filter((k:unknown)=>
+        typeof k==='string'&&(actions.has(k)||k==='CONFIRM_FOR_OTHER'||k==='RECORD_DISCHARGE')):[],
+    }]:[])
   if(Number.isSafeInteger(data.minimumFreeGB))result.minimumFreeGB=data.minimumFreeGB
   if(Number.isSafeInteger(data.version))result.version=data.version
   if(typeof data.active==='boolean')result.active=data.active
@@ -38,6 +59,6 @@ export class PgAuditReader implements AuditReader {
       ORDER BY occurred_at DESC,id DESC LIMIT $7`,
       [new Date(f.from),new Date(f.to),f.actorId,f.action,f.entityType,f.after,f.limit+1])
     return rows.rows.map(r=>({...r,roles:r.roles.filter(role),reference:r.reference&&uuid.test(r.reference)?r.reference:null,
-      before:state(r.before),after:state(r.after)}))
+      before:state(r.before,r.entityType),after:state(r.after,r.entityType)}))
   }
 }

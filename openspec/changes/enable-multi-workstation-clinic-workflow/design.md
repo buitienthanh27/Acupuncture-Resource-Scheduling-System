@@ -65,7 +65,7 @@ flowchart LR
 
 **Hệ thống · LAN-03-S7–S9, POS-01-S5–S6**. Trình duyệt → Express cùng nguồn → phiên PostgreSQL → kiểm quyền và công việc được giao. Một cổng thử chỉ nghe loopback, Host và Origin chính xác. Chỉ thử cục bộ được dùng HTTP. Máy chủ HTTPS kiểm trạm như LAN-02. JWT qua jsonwebtoken, hạn 15 phút, khóa riêng máy chủ, cố định thuật toán, issuer, audience, subject và mã phiên. Giữ refresh ngẫu nhiên, lưu dấu băm, khóa và đổi một lần trong giao dịch. Hủy cả chuỗi khi dùng lại. Hai cookie HttpOnly, SameSite Strict và Secure trên HTTPS. CSRF cả khi đổi token. Xóa cookie khi kết thúc. Kiểm quyền thật kể cả JWT chưa hết hạn. Luồng sự kiện phải dừng khi mất quyền.
 
-Miền identity-audit-reporting sở hữu mẫu theo vị trí, phiên bản, liên kết người dùng và dấu vết xoay token. Chỉ người có quyền quản trị mới được quản lý mẫu. Quyền hữu hiệu giới hạn theo vị trí đang chọn, mẫu, quyền riêng và điều kiện chuyên môn. Không gộp nhiều vị trí. Khóa, kiểm phiên bản, sửa liên kết và thu hồi phiên cùng nhật ký trong một giao dịch. Không ghi token vào log. Giữ vai trò quản trị tách biệt. Màn hình mới theo quy trình Stitch.
+Miền identity-audit-reporting sở hữu mẫu theo vị trí, phiên bản, liên kết người dùng và dấu vết xoay token. Chỉ người có quyền quản trị mới được quản lý mẫu. Quyền hữu hiệu giới hạn theo vị trí đang chọn, mẫu, quyền riêng và điều kiện chuyên môn. Không gộp nhiều vị trí. Khóa, kiểm phiên bản, sửa liên kết và thu hồi phiên cùng nhật ký trong một giao dịch. Không ghi token vào log. Giữ vai trò quản trị tách biệt. Rà UX theo ARC-09, gồm trạng thái thu hồi giữa thao tác.
 
 ### 2. Ai được làm gì · POS-01–18 và POS-20–31
 
@@ -262,9 +262,11 @@ Giữ ba module trong một ứng dụng. `domain` chứa quy tắc theo nghiệ
 
 ### 5. React và bàn giao từng chức năng · POS-06
 
-Theo [Frontend LLD](../../../Docs/architecture/04-frontend-lld.md), [UI-09/10](../../../Docs/architecture/07-desktop-ui-review.md) và [Stitch](../../../Docs/design/stitch/README.md). Chưa có bản Stitch được xác minh cho phần mới của OC-07. Chỉ vào đầu việc tương ứng mới gửi prompt với dữ liệu giả. Chủ dự án gửi mẫu từng chức năng, ghi nguồn và phiên bản, review nghiệp vụ và trạng thái trước code. Phần độc lập đủ điều kiện vẫn chạy tiếp.
+Theo [Frontend LLD](../../../Docs/architecture/04-frontend-lld.md), [chuẩn web](../../../Docs/design/frontend.md) và UI-09/10. Dùng [Stitch](../../../Docs/design/stitch/README.md) làm tham khảo khi có. Rà mục tiêu, quyền, nháp, lỗi, bàn phím và trạng thái trước khi hiện thực từng chức năng được giao.
 
-| Nhóm màn hình React | Bước chính và trường hợp phải có bản thiết kế |
+Giữ shell, biến màu và thời gian dùng chung, một vùng toast, một cơ chế xác nhận, ngăn chi tiết có bảo vệ nháp. Tách mã nghiệp vụ khỏi component dùng chung. Kiểm React Bits bản TypeScript + CSS trước khi tự viết hiệu ứng, chỉ tích hợp sau khi kiểm điều kiện sử dụng và tương tác. Giữ nền đặc cho dữ liệu. Không lặp phản hồi khi SSE phát cùng thay đổi. Không trì hoãn thu hồi bằng animation.
+
+| Nhóm màn hình React | Bước chính và trạng thái phải kiểm tra |
 |---|---|
 | Mở web, đăng nhập và tài khoản | Nhận diện cơ sở, chứng thư sai, cập nhật, thu hồi, chọn công việc, liên kết sai, đổi người |
 | Quầy | Tìm đúng mã, chuyển tiếp trên cùng lượt, sổ khớp, đổi gói, thiếu căn cứ, đồng thời hai quầy, theo dõi việc chờ |
@@ -303,7 +305,7 @@ Thử riêng luồng hướng dẫn và kỹ thuật viên ở 360×800 và 390�
 | Máy chủ hoặc Internet hỏng → dừng ghi, quy trình thủ công được thống nhất trước, đối chiếu khi phục hồi | Kỹ thuật và quầy. Có hai nguồn ghi hoặc không đối chiếu được thì dừng |
 | Trạm dùng chung, vai trò gộp hoặc chứng thư bị thay → kiểm máy và người riêng, khóa theo việc, thu hồi trực tiếp | Chủ dự án. Lộ dữ liệu, xem sai việc hoặc vượt quyền thì dừng |
 | Hồ sơ được hiểu khác nhau → diễn lại ca thường, ca trả và sửa sau chốt trước khi duyệt G2 | Phụ trách hồ sơ và đại diện chuyên môn. Chưa rõ người ký thì chưa mở chức năng |
-| Chưa có máy đích, bản Stitch, đích sao lưu hoặc lịch UAT → ghi phụ thuộc và đổi dự báo theo giờ còn lại | Chủ dự án. Thiếu bằng chứng bắt buộc thì giữ G6 mở |
+| Chưa có máy đích, đích sao lưu hoặc lịch UAT → ghi phụ thuộc và đổi dự báo theo giờ còn lại | Chủ dự án. Thiếu bằng chứng bắt buộc thì giữ G6 mở |
 
 ## Migration Plan
 
@@ -316,4 +318,18 @@ Thử riêng luồng hướng dẫn và kỹ thuật viên ở 360×800 và 390�
 
 - **G1–G2**. Đối chiếu [các ca chưa đủ bằng chứng](../../../Docs/requirements/oc07-review.md) với đại diện từng vị trí. Không hỏi lại lựa chọn đã được thay thế. Mốc nguồn ngoài, ảnh, quyền ngoại lệ và các tình huống chưa có quy tắc phải có kết luận trước khi áp dụng phần liên quan.
 - **G2–G3**. Xác định máy thực, số phiên đồng thời cực đại, đường truyền, quản trị chứng thư, SLA hiển thị thay đổi, phát hiện mất kết nối và thu hồi. Dùng [hợp đồng kiểm chứng](../../../Docs/requirements/verification-contracts.md) làm gốc. Đo thêm độ trễ từ commit tới màn hình theo vị trí, chốt ngưỡng và tải trước thử, không suy từ máy phát triển.
-- **G4–G7**. Xác nhận năng lực thực, lịch nhận Stitch, quyền thử trên máy tách biệt, kho riêng, người nghiệm thu và thời điểm bảo trì. Không đặt lịch triển khai khi còn chờ các điều kiện phát hành.
+- **G4–G7**. Xác nhận năng lực thực, lịch kiểm tra UX, quyền thử trên máy tách biệt, kho riêng, người nghiệm thu và thời điểm bảo trì. Không đặt lịch triển khai khi còn chờ các điều kiện phát hành.
+
+## Hệ thống web local sau đối chiếu Stitch · 23/12/2026
+
+[Review SYS](../../../Docs/design/stitch/oc07-system-review.md) và [kiểm thử](../../../Docs/process/evidence/oc07-system-ui.md). LAN-03, POS-01, POS-24 và POS-26 dùng chung đăng nhập. Hệ thống có `/users`, `/role-templates`, `/settings`, `/audit` và `/sessions`. Chỉ Chủ xem và thu hồi phiên khác. Không cấp máy, bàn giao hoặc khôi phục Chủ từ các trang này.
+
+- Trên cổng thử cùng nguồn, `/api/v1/system/accounts` kiểm người thao tác, phiên bản tài khoản, mẫu, liên kết nhân viên và quyền riêng. Lưu quyền và nhật ký trong giao dịch. Lệnh khóa theo ID và phiên bản độc lập với điều kiện kích hoạt. Đóng luồng phiên bị ảnh hưởng sau commit. Tài khoản quầy và vị trí nghiệp vụ có phạm vi riêng.
+- Migration `064_system_admin.sql` đi sau 063 trong bộ thử. Miền danh tính ghi liên kết vị trí qua hàm thay quyền bị giới hạn. Miền nguồn lực lưu độ dài, cơ sở tính và phiên bản chính sách kỳ trong trạng thái vận hành. Ghi cấu hình kiểm phiên bản và kỳ phục hồi. Lịch dùng hợp đồng hiện hành. Giữ dữ liệu thật và các kỳ đã mở. Việc lưu tham số chưa bao hàm xuất hồ sơ.
+- `/system/features` trả cờ hiển thị cho quầy. Máy chủ kiểm lại mô phỏng và nhập lịch sử. Giữ phần đang soạn khi thay cờ. Trình duyệt chặn gửi lặp, trường hợp chưa biết kết quả phải đọc lại trước lần gửi tiếp. Nhật ký chỉ đọc trả các trường trong danh sách cho phép.
+
+### Kết nối, nháp và bố cục Hệ thống
+
+- Trước đăng nhập, đối chiếu nguồn, mã cơ sở và phiên bản qua `GET /api/v1/system/client`. Chỉ cổng thử độc lập dùng localhost. Trên host HTTPS kiểm chứng thư và quyền của thiết bị ở máy chủ. Metadata của trang dùng phát hiện sai đích, không cấp quyền. Không tự đăng ký máy từ giao diện đăng nhập.
+- Khi phát hiện mất mạng, gỡ nội dung khỏi DOM. Chỉ giữ giá trị biểu mẫu được chọn trong RAM của tab. Không lưu mật khẩu hoặc mã tạm. Trước khi hiện lại, kiểm tài khoản, dấu phiên, vị trí, quyền và thời hạn, đọc bản hiện hành và chặn ghi khi xung đột. Không tự gửi nháp. SSE cập nhật quyền thấy chức năng và yêu cầu kiểm lại phiên khi luồng đóng. Thông báo thành công chỉ phát từ kết quả lệnh.
+- Trình duyệt hẹp dùng menu phủ đến 920 px và các dòng có nhãn riêng đến 760 px. Nút điều khiển ngăn tách khỏi vùng cuộn. [Kịch bản và bằng chứng](../../../Docs/process/evidence/oc07-system-responsive.md).

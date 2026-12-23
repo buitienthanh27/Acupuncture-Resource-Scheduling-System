@@ -3,7 +3,7 @@ import {Link,useOutletContext} from 'react-router'
 import {ApiError,request} from '../resources/api'
 import {canManage,roles,type Session} from '../resources/resources'
 import {staffing,type Employee} from '../resources/administration'
-import {Sidebar} from '../resources/Navigation'
+import {DeskPage} from '../resources/DeskLayout'
 import {DeskModal,useConfirmation} from '../Confirmation'
 import {Drawer} from '../dispatch/Workspace'
 import {OneTime} from './Auth'
@@ -20,10 +20,10 @@ const employeeName=(employees:Employee[],id:string|null)=>{
 
 export function Users(){
   const user=useOutletContext<Session>()
-  if(!canManage(user))return <div className={base.shell}><Sidebar user={user} accounts busy={false} readOnly refresh={()=>location.reload()}/>
+  if(!canManage(user))return <DeskPage section="accounts" user={user} busy={false} readOnly refresh={()=>location.reload()}>
     <main className={s.center}><section className={s.card}><h1>Không có quyền truy cập</h1>
       <p>Chỉ Chủ phòng khám và Quản trị viên có thể quản lý tài khoản.</p><Link to="/board">Về điều phối</Link>
-    </section></main></div>
+    </section></main></DeskPage>
   return <Manage user={user}/>
 }
 function Manage({user}:{user:Session}){
@@ -82,8 +82,7 @@ function Manage({user}:{user:Session}){
   const filtered=data?.accounts.filter(a=>(!filter||String(a.active)===filter)&&
     (a.username+' '+a.displayName).toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi').trim()))??[]
   const issue=error&&<p role="alert" className={s.alert}>{error}</p>
-  return <div className={base.shell}>
-    <Sidebar user={user} accounts readOnly={false} busy={busy||editor!==undefined} refresh={refresh}/>
+  return <DeskPage user={user} section="accounts" readOnly={false} busy={busy||editor!==undefined} refresh={refresh}>
     <main className={s.page}>
       <header><h1>Quản lý tài khoản</h1><button disabled={!data||busy} className={base.primary}
         onClick={()=>{edit(null);show('');notify('')}}>+ Thêm tài khoản</button></header>
@@ -123,5 +122,5 @@ function Manage({user}:{user:Session}){
     {decision.modal}
     {secret&&<DeskModal title="Mật khẩu tạm chỉ hiển thị một lần"><div className={s.once}><b>{secret.name}</b>
       <OneTime temporary value={secret.value} finish={()=>give(undefined)}/></div></DeskModal>}
-  </div>
+  </DeskPage>
 }

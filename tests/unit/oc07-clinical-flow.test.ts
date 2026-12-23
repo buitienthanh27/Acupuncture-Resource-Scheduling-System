@@ -1,0 +1,132 @@
+import { expect, it } from 'vitest'
+import { UpdateActiveStep } from '../../src/backend/application/use-cases/treatments/execution.js'
+import { assertApprover, assertClarification, assertExam, assertPhase, assertRecord, assertReuse,
+  examPair } from '../../src/backend/domain/clinical/web-flow.js'
+import { requireFlowAction } from '../../src/backend/application/use-cases/patients/visit-workflow.js'
+import type { FlowActor } from '../../src/backend/application/contracts/clinical-flow.js'
+
+const physician={id:'d1',canExamine:true,employment:'ACTIVE',duty:'ON_DUTY',pending:null}
+const clinic={
+  staff:[physician],desks:['a','b'].map(id=>({id,kind:'EXAM_DESK',admin:'ACTIVE',state:'READY'})),
+  linked:['d1'],hours:[{id:'d1',exam:true,start:10,end:31}],busy:[],holds:[],
+  start:10,staffEnd:31,deskEnd:32,shiftEnd:32,examId:'current',
+}
+
+it('POS-07 examination and treatment are independent, full duration and both buffers must fit',()=>{
+  expect(examPair(clinic)).toEqual({deskId:'a',examinerId:'d1'})
+  expect(examPair({...clinic,linked:[]})).toBeNull()
+  expect(examPair({...clinic,busy:[{employee:'d1',desk:'a'}]})).toBeNull()
+  expect(examPair({...clinic,staff:[{...physician,pending:'OFF_DUTY'}]})).toBeNull()
+  expect(examPair({...clinic,hours:[{id:'d1',exam:false,start:null,end:null}]})).toBeNull()
+  expect(examPair({...clinic,hours:[{id:'d1',exam:true,start:10,end:30}]})).toBeNull()
+  expect(examPair({...clinic,shiftEnd:31})).toBeNull()
+  const hold={id:'d1',kind:'MONITOR',start:1,end:null}
+  expect(examPair({...clinic,holds:[hold]})).toBeNull()
+  expect(examPair({...clinic,holds:[{...hold,end:10}]})).not.toBeNull()
+  expect(examPair({...clinic,holds:[{...hold,id:'a'}]})).toEqual({deskId:'b',examinerId:'d1'})
+})
+
+it('POS-03 only the current examiner may start and supplement the existing visit',()=>{
+  const waiting={examinerId:'d2',examVersion:4,state:'WAITING_INITIAL_EXAM'}
+  expect(()=>assertExam(waiting,'d1',4,'START_EXAM')).toThrow()
+  expect(()=>assertExam(waiting,'d2',3,'START_EXAM')).toThrow()
+  assertExam(waiting,'d2',4,'START_EXAM')
+  expect(()=>assertExam(waiting,'d2',4,'SIGN_ORDER')).toThrow()
+  assertExam({...waiting,state:'IN_INITIAL_EXAM'},'d2',4,'FINISH_PENDING')
+  const pending={...waiting,state:'PENDING_ORDER_DETAILS'}
+  assertExam(pending,'d2',4,'SIGN_ORDER')
+  expect(()=>assertExam(pending,'d2',4,'START_EXAM')).toThrow()
+})
+
+it('POS-02 missing, changed or unverified evidence cannot be reused',()=>{
+  const v={state:'PENDING_ORDER_DETAILS',courseStatus:'ACTIVE',total:10,completed:3,examId:null}
+  const source={orderId:'source',version:3,employeeId:'doctor',signerId:'user'}
+  assertReuse(v,true,source,'source',3)
+  expect(()=>assertReuse(v,false,source,'source',3)).toThrow()
+  expect(()=>assertReuse(v,true,null,'source',3)).toThrow()
+  expect(()=>assertReuse(v,true,{...source,employeeId:''},'source',3)).toThrow()
+  expect(()=>assertReuse(v,true,source,'source',2)).toThrow()
+  expect(()=>assertReuse({...v,completed:10},true,source,'source',3)).toThrow()
+  expect(()=>assertReuse({...v,examId:'exam'},true,source,'source',3)).toThrow()
+})
+
+it('POS-04 stale handoff and self approval by real staff identity are rejected',()=>{
+  assertPhase('t2','t2',3,3,'IN_PROGRESS','COMPLETE_STEP')
+  expect(()=>assertPhase('t1','t2',3,3,'IN_PROGRESS','COMPLETE_STEP')).toThrow()
+  expect(()=>assertPhase('t2','t2',3,2,'IN_PROGRESS','COMPLETE_STEP')).toThrow()
+  expect(()=>assertPhase('t2','t2',3,3,'PAUSED','COMPLETE_STEP')).toThrow()
+  expect(()=>assertApprover('s','s','t2','t2',[],true)).toThrow()
+  expect(()=>assertApprover('s','s','t1','t2',['t1'],true)).toThrow()
+  expect(()=>assertApprover('s','s','d','t2',[],false)).toThrow()
+  assertApprover('s','s','d','t2',['t1'],true)
+})
+
+const position:FlowActor={accountId:'rec',employeeId:null,position:'RECORDS',stationId:'1',mayApproveResume:false,
+  mayCompleteRecord:true,mayRecordDischarge:false,mayCloseCourse:false,mayReviewCategory:false,mayConfirmForOther:false}
+const signed={courseStatus:'COMPLETED',state:'COMPLETED',decision:'record',verified:false,discharged:false,
+  signerId:'signer',recordId:'assigned',recordVersion:5,recipient:'rec',query:null}
+it('POS-05 the desk returns and the signing clinician supplies additional information',()=>{
+  const request={action:'REQUEST_DETAIL' as const,recordId:'assigned',recordVersion:5}
+  assertClarification(signed,position,request)
+  expect(()=>assertClarification(signed,{...position,accountId:'peer'},request)).toThrow()
+  const waiting={...signed,query:{id:'issue',signerId:'signer',reply:null}}
+  const reply={action:'SUBMIT_DETAIL' as const,queryId:'issue'}
+  expect(()=>assertClarification(waiting,position,reply)).toThrow()
+  expect(()=>assertClarification(waiting,{...position,mayCloseCourse:true,accountId:'other'},reply)).toThrow()
+  assertClarification(waiting,{...position,mayCloseCourse:true,accountId:'signer'},reply)
+  expect(()=>assertRecord(waiting,position,'assigned',5,false)).toThrow()
+  assertRecord({...signed,query:{reply:'examined'}},position,'assigned',5,false)
+})
+it('POS-05 unrelated assignments, early closure and a repeated discharge are blocked',()=>{
+  const actor={...position,mayRecordDischarge:true}
+  expect(()=>assertRecord(signed,actor,'assigned',5,true)).toThrow()
+  expect(()=>assertRecord(signed,actor,'old',5,false)).toThrow()
+  expect(()=>assertRecord({...signed,courseStatus:'ACTIVE'},actor,'assigned',5,false)).toThrow()
+  const ready={...signed,verified:true}
+  expect(()=>assertRecord(ready,position,'assigned',5,true)).toThrow()
+  assertRecord(ready,actor,'assigned',5,true)
+  expect(()=>assertRecord({...ready,discharged:true},actor,'assigned',5,true)).toThrow()
+  const input={action:'DISCHARGE' as const,key:'key',expectedRecoveryEpoch:'epoch',expectedConfigVersion:1,
+    courseId:'c',visitId:'v',visitVersion:1,recordVersion:5,recordId:'assigned',confirmed:true as const}
+  expect(()=>requireFlowAction(position,input)).toThrow()
+  expect(()=>requireFlowAction({...actor,position:'TECHNICIAN'},input)).toThrow()
+  requireFlowAction(actor,input)
+})
+
+it('POS-04/14 pausing preserves actual holds and each resume requires its own authorization',async()=>{
+  const holds=[{resource:'bed',phase:'ACTUAL',end:null},{resource:'device',phase:'ACTUAL',end:null}]
+  const original=structuredClone(holds)
+  const step={id:'step',employee:'real',kind:'MACHINE_RUN',machine:'device',start:10,due:70,planned:10,
+    status:'IN_PROGRESS',segments:[{kind:'MACHINE_RUN',id:'active',start:10,end:null}]}
+  const notes={}
+  const update=new UpdateActiveStep()
+  const perform=(kind:string,id:string,pauseId?:string)=>update.execute({
+    t:{steps:[step],notes,ranges:holds},roster:{employees:[{id:'doctor',canExamine:true}]},
+    input:{stepId:step.id,employeeId:id,kind,pauseId,source:'clinical confirmation'},
+    clock:{actor:'operator',now:24,at:22,uid:()=> 'current-pause'},
+  } as unknown as Parameters<UpdateActiveStep['execute']>[0])
+  await perform('PAUSE','real')
+  expect(step.status).toBe('PAUSED')
+  await expect(perform('RESUME','real','current-pause')).rejects.toThrow('RECHECK_REQUIRED')
+  await perform('APPROVE_RESUME','doctor','current-pause')
+  expect(step.status).toBe('PAUSED')
+  expect(notes).toMatchObject({resume:{id:'current-pause',employee:'doctor'}})
+  // A subsequent distinct pause has no authorization, even if the prior note were retained.
+  step.segments[1]!.id='next-pause'
+  await expect(perform('RESUME','real','current-pause')).rejects.toThrow('INVALID_STEP')
+  await expect(perform('RESUME','real','next-pause')).rejects.toThrow('RECHECK_REQUIRED')
+  expect(holds).toEqual(original)
+})
+
+it('POS-14 proxy privilege is explicit and personal actions never accept it as a substitute',()=>{
+  const command={action:'PROXY_COMPLETE' as const,key:'k',expectedRecoveryEpoch:'e',expectedConfigVersion:2,
+    visitId:'visit',sessionVersion:4,stepId:'step',employeeId:'technician',effectiveAt:12,
+    source:'DIRECT_OBSERVATION' as const,reason:'checked'}
+  for(const scope of ['DISPATCH','GUIDE'] as const){
+    const actor={...position,position:scope}
+    expect(()=>requireFlowAction(actor,command)).toThrow('FORBIDDEN')
+    requireFlowAction({...actor,mayConfirmForOther:true},command)
+  }
+  expect(()=>requireFlowAction({...position,position:'TECHNICIAN',mayConfirmForOther:true},command))
+    .toThrow('FORBIDDEN')
+})

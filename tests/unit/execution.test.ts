@@ -49,6 +49,19 @@ it.each(['COUNT','PRESERVE'] as const)('EXE-04/09 real direct handoff, interrupt
   expect(t.status).toBe('INTERRUPTED')
   expect(t.countedAt).toBe(decision==='COUNT'?60200:null)
 })
+it('POS-13-S4 bed contact without a first step never consumes progress or a daily slot',()=>{
+  const t=sample(),b=occupied(t)
+  contact(t,b,110)
+  expect(()=>finish(t,clock(115),'COUNT')).toThrow('NO_TREATMENT')
+  finish(t,clock(120),'PRESERVE')
+  expect(t.start).toBeNull()
+  expect(t.steps[0]?.status).toBe('SKIPPED')
+  expect(t.status).toBe('AWAITING_CLEANUP')
+  vacate(t,b,130)
+  startCleanup(b,'staff',150,1)
+  expect(confirmCleanup(t,b,60150,true)).toBe(false)
+  expect(t.countedAt).toBeNull()
+})
 it('EXE-02/09 no late overlap, no closeout without matching setup and run',()=>{
   const t=sample(),s=t.steps[0]!
   expect(()=>effectiveTime(112,111,'late')).toThrow()

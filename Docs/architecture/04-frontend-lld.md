@@ -1,8 +1,8 @@
 # 04. Frontend LLD — React 19/Vite 8 trên một màn hình trung tâm Windows
 
-> **OC-07 · Hệ thống**. Dùng một trang `/login` cho mọi vai trò. Giữ token trong cookie HttpOnly, kiểm CSRF. Không hiện JSON hay yêu cầu chọn cổng. Màn hình quản lý mẫu mới cần thiết kế Stitch. Xem [quyết định B/A/B](../process/current.md#oc07-system).
+> **OC-07 · Hệ thống**. Dùng một trang `/login` cho mọi vai trò. Giữ token trong cookie HttpOnly, kiểm CSRF. Không hiện JSON hay yêu cầu chọn cổng. Quản lý mẫu quyền theo [chuẩn frontend web](../design/frontend.md), kiểm phạm vi từng vị trí và tác động thu hồi phiên. Xem [quyết định B/A/B](../process/current.md#oc07-system).
 
-> **OC-07 · đề xuất 22/12/2026**. [Hợp đồng vị trí](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) dùng chung shell theo quyền, sáu danh sách công việc theo vị trí, một biểu mẫu khám theo lượt, nháp có đối chiếu. Gắn đích thao tác với ID và phiên bản, giữ nháp trong phiên hợp lệ, che khi mất Internet, xóa khi đổi người. Dashboard vận hành và báo cáo tiền kiểm riêng. Bản Stitch bổ sung đang chờ. Với website, kiểm trình duyệt được duyệt, mở lại tab, tập trung vào việc đang giao trên điện thoại và tránh lộ dữ liệu giữa phiên.
+> **OC-07 · đề xuất 22/12/2026**. [Hợp đồng vị trí](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) dùng chung shell theo quyền, sáu danh sách công việc theo vị trí, một biểu mẫu khám theo lượt, nháp có đối chiếu. Gắn đích thao tác với ID và phiên bản, giữ nháp trong phiên hợp lệ, che khi mất Internet, xóa khi đổi người. Dashboard vận hành và báo cáo tiền kiểm riêng. Với website, kiểm trình duyệt được duyệt, mở lại tab, tập trung vào việc đang giao trên điện thoại và tránh lộ dữ liệu giữa phiên.
 
 > **[Điều phối web](../requirements/oc07-dispatch-review.md).** Mở Chờ phân giường kèm năm tổng và việc vướng. Xem trước N lượt ngay, duyệt rõ số lượng, thay đổi thì xem lại. Dùng chung lựa chọn theo ID giữa Bảng, Lịch theo giường và Phòng. Tách khe đủ gói khỏi mục tiêu. Nêu điều kiện thiếu theo pha, người trực tiếp và giờ cá nhân, không báo đã xếp từ bản dự kiến. Thử 7.50 trước 7.51.
 
@@ -15,7 +15,7 @@
 | Scope | [Electron trên một máy Windows](05-windows-standalone.md) mở React từ Express nội bộ. Một giao diện trung tâm theo quyền, ba vai trò đăng nhập. |
 | Nguồn | [Baseline](../requirements/mvp-scope-baseline-v1.md), [Backend permissions/contracts](03-backend-lld.md), [verification](../requirements/verification-contracts.md) |
 
-Mỗi màn hình và chức năng hiển thị đi qua [Google Stitch](../design/stitch/README.md) trước khi code. [Prompt sơ đồ giường](../design/stitch/01-board.md) đề xuất sơ đồ trực quan với các nhóm trạng thái lọc được. Giữ định danh và vị trí giường ổn định, không xếp lại theo trạng thái khi đang thao tác.
+Với OC-07, soát luồng và trạng thái theo [chuẩn chung](../design/frontend.md). Dùng [Google Stitch](../design/stitch/README.md) khi có giá trị tham khảo. Tách shell trong app, thành phần và token dùng chung trong shared, dữ liệu và thao tác nghiệp vụ trong features. Dùng một nguồn màu và chuyển động cả trong portal, một vùng toast, một quy trình xác nhận. [Prompt sơ đồ giường](../design/stitch/01-board.md) đề xuất sơ đồ trực quan với các nhóm trạng thái lọc được. Giữ định danh và vị trí giường ổn định, không xếp lại theo trạng thái khi đang thao tác.
 
 [Hướng dẫn review giao diện Windows](07-desktop-ui-review.md) áp dụng cho bố cục, thứ tự bàn phím, dữ liệu thay đổi và bằng chứng NFR-08.
 

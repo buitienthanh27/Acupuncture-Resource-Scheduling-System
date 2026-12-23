@@ -6,6 +6,7 @@ import base from '../resources/Resources.module.css'
 import s from '../account/Desk.module.css'
 import k from './Kpis.module.css'
 import {time} from './Tables'
+import {useReportWriter} from './download'
 import {useReport} from './useReport'
 
 type Range={from:number;to:number}
@@ -110,12 +111,12 @@ function Mix({data:d}:{data:Metrics}){
       {sim?.comparable?<p>Chênh lệch khi thêm một nguồn lực · {value(sim.completedDelta,'lượt')} · {value(sim.waitingDelta,'điểm chờ')}</p>:
         <p>Chưa có hai lần chạy đủ điều kiện so sánh trong báo cáo này.</p>}
       {sim&&<small>{[sim.base,sim.extra].map(x=>x==='TIMEOUT'?'Hết thời gian':x==='INFEASIBLE'?'Không khả thi':'Phương án tìm được').join(' / ')}</small>}
-    </div><Link to="/reports">Mở mô phỏng</Link></section>
+    </div><Link to="/simulation">Mở mô phỏng</Link></section>
   </>
 }
 
 function Export({data,close}:{data:Metrics;close(message?:string):void}){
-  const bridge=window.clinicReports
+  const bridge=useReportWriter()
   const active=useRef(false)
   const [busy,writing]=useState(false)
   const [error,warn]=useState('')
@@ -126,6 +127,7 @@ function Export({data,close}:{data:Metrics;close(message?:string):void}){
     let result='failed'
     try{result=await bridge.save(criteria(data.window))}catch{/* host unavailable */}
     active.current=false;writing(false)
+    if(result==='download')return close('Đã gửi tệp KPI tới trình duyệt. Kiểm tra mục Tải xuống.')
     if(result==='saved')return close('Đã lưu tệp KPI tổng hợp.')
     if(result==='cancelled')return close('Đã hủy yêu cầu lưu. Nếu đã bắt đầu ghi, hãy kiểm tra thư mục đã chọn.')
     warn(result==='exists'?'Tệp đã có. Hãy chọn tên mới.':result==='stale'?'Dữ liệu vừa thay đổi. Đóng và tải lại trước khi xuất.':
@@ -140,7 +142,7 @@ function Export({data,close}:{data:Metrics;close(message?:string):void}){
       {busy&&<p role="status">Đang chọn vị trí hoặc ghi tệp…</p>}
       {error&&<p role="alert" className={s.alert}>{error}</p>}
       <div className={s.actions}><button onClick={()=>busy?bridge?.cancel():close()}>{busy?'Hủy yêu cầu':'Đóng'}</button>
-        {bridge&&<button onClick={()=>void save()} disabled={busy}>{error?'Thử lại':'Chọn nơi lưu'}</button>}</div>
+        {bridge&&<button onClick={()=>void save()} disabled={busy}>{error?'Thử lại':import.meta.env.MODE==='web'?'Tải Excel':'Chọn nơi lưu'}</button>}</div>
     </div>
   </DeskModal>
 }

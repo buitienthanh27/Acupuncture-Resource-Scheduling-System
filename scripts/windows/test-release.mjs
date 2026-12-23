@@ -1,6 +1,7 @@
 // Runs a generated release in three fresh directories. Never registers a task, service or startup shortcut.
-import {join} from 'node:path'
-import {cp,readFile,mkdir,writeFile,access,rename,readdir,unlink} from 'node:fs/promises'
+import {join,relative,isAbsolute,sep} from 'node:path'
+import {tmpdir} from 'node:os'
+import {cp,readFile,mkdir,writeFile,access,rename,readdir,unlink,mkdtemp,realpath} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {fork,execFile} from 'node:child_process'
 import {setTimeout as pause} from 'node:timers/promises'
@@ -17,7 +18,11 @@ const cloudDrill=provider?await import('./pitr-cloud-drill.mjs'):null
 const credentials=provider==='--cloud-live'?await cloudDrill.readLiveCloudCredential():null
 const {target:original,digest}=JSON.parse(await readFile('tmp/release9.json','utf8'))
 assert.ok(original.startsWith(join(process.cwd(),'tmp','win64-')))
-const target=join(process.cwd(),'tmp','release-test-'+randomUUID())
+const outside=await realpath(tmpdir())
+const location=relative(await realpath(process.cwd()),outside)
+assert.ok(isAbsolute(location)||location==='..'||location.startsWith('..'+sep),'Windows TEMP must be outside the repository')
+const scratch=await mkdtemp(join(outside,'clinicflow-release-'))
+const target=join(scratch,'program')
 await cp(original,target,{recursive:true,errorOnExist:true,force:false})
 const app=join(target,'resources','app')
 const load=name=>import(pathToFileURL(join(app,'scripts','windows',name+'.mjs')).href)
@@ -27,7 +32,7 @@ const {loadStation,read,pin,protect,atomic,system,executable,matchesSource}=awai
 const node=join(app,'runtime','node','node.exe')
 const task=async(mode)=>promisify(execFile)(node,[join(app,'scripts','windows','daily-task.mjs'),mode,'--once'],
   {windowsHide:true,timeout:150000,cwd:target,env:{SystemRoot:process.env.SystemRoot,TEMP:process.env.TEMP,TMP:process.env.TMP,APPDATA:process.env.APPDATA,USERPROFILE:process.env.USERPROFILE,LOCALAPPDATA:process.env.LOCALAPPDATA}})
-const fixture=join(process.cwd(),'tmp','isolated-'+randomUUID())
+const fixture=join(scratch,'station')
 const socket=createServer()
 await new Promise(resolve=>socket.listen(0,'127.0.0.1',resolve))
 const port=socket.address().port
@@ -70,6 +75,10 @@ function call(url,body,proof=key){
   })
 }
 try{
+  const {historyTemplate,readHistoryWorkbook}=await import(pathToFileURL(join(app,'dist/backend/infrastructure/excel/history-workbook.js')))
+  assert.deepEqual(await readHistoryWorkbook(await historyTemplate()),[])
+  await access(join(app,'node_modules','fflate','package.json'))
+  console.log('PASS runtime dependency and Excel template from a payload outside the repository',digest)
   await assert.rejects(verifyRelease(target,'0'.repeat(64)),/MANIFEST/)
   await assert.rejects(preflight({...input,target:data}),/OVERLAPPING/)
   await assert.rejects(preflight({...input,target:join(fixture,'disconnected')}),/ENOENT/)
@@ -85,6 +94,15 @@ try{
     attemptsPerMinute:30,failureLimit:5,cooldownMs:60000}))
   const scripts=join(app,'scripts','windows')
   const ps=system('WindowsPowerShell/v1.0/powershell.exe')
+  const unsupported=join(fixture,'unsupported-windows.mjs')
+  await writeFile(unsupported,"import os from 'node:os'\nimport {syncBuiltinESMExports} from 'node:module'\nos.release=()=> '10.0.19045'\nsyncBuiltinESMExports()\n")
+  const programOnUnsupported=join(fixture,'unsupported-program')
+  await assert.rejects(promisify(execFile)(node,['--import',pathToFileURL(unsupported).href,join(scripts,'fresh.mjs'),
+    'stage',programOnUnsupported,file,digest],{windowsHide:true,timeout:90000}),
+  error=>error?.code===1&&/\bPLATFORM\b/.test(error.stderr??''))
+  await assert.rejects(access(programOnUnsupported),{code:'ENOENT'})
+  assert.deepEqual(await readdir(data),[])
+  console.log('PASS simulated unsupported Windows is refused before the first install write')
   await promisify(execFile)(ps,['-NoProfile','-NonInteractive','-File',join(scripts,'setup.ps1'),'-Action','Check',
     '-ProfileFile',file,'-ManifestHash',digest],{windowsHide:true,timeout:240000})
   assert.equal(await access(join(data,'PG_VERSION')).then(()=>true,()=>false),false)
@@ -165,7 +183,8 @@ try{
   async function presentArchive(){return access(join(directory,'archive.json')).then(()=>true,()=>false)}
   assert.equal((await read(join(directory,'archive.json'))).generations.length,1)
   await task('before-update')
-  const maintenance=await read(join(directory,'private','task.json'))
+  assert.deepEqual(Object.keys(await read(join(directory,'private','task.json'))),['secret'])
+  const maintenance=await read(join(directory,'private','admin','maintenance.json'))
   const connection={user:'cf_provision',password:protect(maintenance.maintenance,true,true),host:'127.0.0.1',database:'clinicflow',port}
   const admin=new Pool(connection)
   let targetTime
@@ -270,7 +289,7 @@ async function verifyProgramLifecycle(cfg,proof,owner){
     assert.equal((await call('/api/v1/system/startup')).body.status,'READY')
     assert.equal((await call('/api/v1/auth/login',{username:owner.username,password:owner.password})).status,200)
     assert.equal((await call('/api/v1/auth/owner/initialize',owner)).status,403)
-    const saved=await read(join(directory,'private','task.json'))
+    const saved=await read(join(directory,'private','admin','maintenance.json'))
     const pool=new Pool({host:'127.0.0.1',port,user:'cf_provision',database:'clinicflow',
       password:protect(saved.maintenance,true,true)})
     try{
@@ -369,7 +388,8 @@ recovery_target_action='promote'
     const restoreEpoch=randomUUID()
     await atomic(join(directory,'restore.json'),{datasetId:cfg.datasetId,epoch:restoreEpoch,startedAt:began,point:targetTime.valueOf()})
     await atomic(join(directory,'desk.json'),{...cfg,data:restored,secret:protect(rebound.runtime)})
-    await atomic(join(directory,'private','task.json'),{secret:protect(rebound.backup,false,true),maintenance:protect(rebound.maintenance,false,true)})
+    await atomic(join(directory,'private','task.json'),{secret:protect(rebound.backup,false,true)})
+    await atomic(join(directory,'private','admin','maintenance.json'),{maintenance:protect(rebound.maintenance,false,true)})
     await open(true)
     const startup='/api/v1/system/startup'
     assert.equal((await call(startup)).body.status,'RECOVERY_REQUIRED')

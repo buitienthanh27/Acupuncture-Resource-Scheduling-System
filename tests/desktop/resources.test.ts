@@ -17,7 +17,7 @@ import { createApp } from '../../src/backend/bootstrap/app.js'
 it('CAT-01 through CAT-09 opens the compiled workspace on local HTTPS, checks both viewports and commits with the signed-in user', async () => {
   const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(file => existsSync(file))
-  if (!executablePath || !existsSync('dist/frontend/index.html')) throw new Error('Requires local Chrome or Edge and npm run build')
+  if (!executablePath || !existsSync('dist/frontend/index.html')) throw new Error('Requires local Chrome or Edge and npm run build:desktop')
   const db = fixture()
   const role = 'runtime_' + db.schema
   const runtime = new Pool({ ...testDatabase(process.env), options: '-c search_path=' + db.schema + ',public -c role=' + role })
@@ -240,7 +240,9 @@ it('CAT-01 through CAT-09 opens the compiled workspace on local HTTPS, checks bo
     await field('Họ và tên').fill('Lan Minh')
     await field('Chức danh').fill('Kỹ thuật viên')
     await field('Có thể điều trị').check()
-    await field('Lý do').fill('Hồ sơ mẫu')
+    expect(await field('Lý do').getAttribute('required')).toBeNull()
+    expect(await drawer.getByRole('button',{name:'Thêm nhân viên'}).isEnabled()).toBe(true)
+    await fit('staff-create-1440')
     await drawer.getByRole('button',{name:'Thêm nhân viên'}).click()
     await drawer.waitFor({state:'hidden'})
     await button('NV04 · Đi làm').click()
@@ -250,6 +252,11 @@ it('CAT-01 through CAT-09 opens the compiled workspace on local HTTPS, checks bo
     expect(await button('NV04 · Đi làm').getAttribute('aria-pressed')).toBe('true')
     await fit('staff-1440')
     await page.setViewportSize({width:1024,height:768})
+    await button('NV04 · Nghỉ').click()
+    expect(await button('Xác nhận Nghỉ').isDisabled()).toBe(true)
+    await fit('staff-off-1024')
+    await page.keyboard.press('Escape')
+    await drawer.waitFor({state:'hidden'})
     await button(/^Lan Minh/).click()
     await fit('staff-1024')
     await page.keyboard.press('Escape')

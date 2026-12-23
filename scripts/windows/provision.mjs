@@ -2,13 +2,14 @@
 import {execFile,execFileSync} from 'node:child_process'
 import {randomUUID,randomBytes,createPublicKey} from 'node:crypto'
 import {promisify} from 'node:util'
-import {access,readFile,writeFile,statfs,mkdir,unlink} from 'node:fs/promises'
+import {access,readFile,writeFile,statfs,unlink} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {probe,folderId} from './paths.mjs'
 import {createServer} from 'node:net'
 import {root,local,empty,distinct,pin,executable,atomic,protect,system} from './station.mjs'
 import {createPool} from '../../dist/backend/infrastructure/database/pg-pool.js'
 import {initializeCatalog} from '../../dist/backend/infrastructure/database/initialize-catalog.js'
+import {initializePrivate,maintenanceFile,securePrivate} from './private-access.mjs'
 
 const run=async(file,args)=>promisify(execFile)(file,args,{windowsHide:true,timeout:120000})
 export const control=async(data,action,log=join(data,'server.log'))=>execFileSync(executable('pg_ctl'),[action,'-w','-D',data,...(action==='start'?['-l',log]:['-m','fast'])],{stdio:'ignore',windowsHide:true,timeout:90000})
@@ -34,7 +35,7 @@ export async function preflight(input){
   return {directory,data,target}
 }
 
-export async function provision(input){
+export async function provision(input,{station=false}={}){
   const {directory,data,target}=await preflight(input)
   const {port,publicPem}=input
   const datasetId=randomUUID(),epoch=randomUUID()
@@ -45,7 +46,9 @@ export async function provision(input){
   if(!sid)throw Error('ACCOUNT')
   for(const dir of [directory,data,target])await run(system('icacls.exe'),[dir,'/inheritance:r','/grant:r',
     '*'+sid+':(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*S-1-5-32-544:(OI)(CI)F'])
-  const pw=join(directory,'init-'+randomUUID())
+  await initializePrivate(directory)
+  if(station)await securePrivate(directory)
+  const pw=join(directory,'private','admin','init-'+randomUUID())
   await writeFile(pw,master+'\n',{flag:'wx',mode:0o600})
   try{await run(executable('initdb'),['-D',data,'-U','cf_provision','--encoding=UTF8','--locale=C','--auth=scram-sha-256','--pwfile='+pw])}
   finally{await unlink(pw)}
@@ -93,8 +96,9 @@ log_statement = 'none'
       attemptsPerMinute:input.attemptsPerMinute??30,failureLimit:input.failureLimit??5,cooldownMs:input.cooldownMs??60000}
     await atomic(join(directory,'desk.json'),settings)
     await atomic(join(directory,'monitor.json'),{datasetId,systemIdentifier,epoch,target,expected:input.expected,maintenance:null})
-    await mkdir(join(directory,'private'))
-    await atomic(join(directory,'private','task.json'),{secret:protect(task,false,true),maintenance:protect(master,false,true)})
+    await atomic(join(directory,'private','task.json'),{secret:protect(task,false,true)})
+    await atomic(maintenanceFile(directory),{maintenance:protect(master,false,true)})
+    if(station)await securePrivate(directory)
     await writeFile(join(directory,'owner-public.pem'),publicPem,{flag:'wx'})
     for(const dir of [directory,data,target])await writeFile(join(dir,'dataset.id'),datasetId,{flag:'wx'})
     await writeFile(join(directory,'enabled'),datasetId,{flag:'wx'})

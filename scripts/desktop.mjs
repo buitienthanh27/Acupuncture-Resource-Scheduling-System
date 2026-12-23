@@ -8,7 +8,7 @@ const demo = process.argv.includes('--demo')
 const verify = process.argv.includes('--verify-demo')
 const entry = path.resolve(demo ? 'scripts/demo/main.mjs' : smoke ? 'tests/desktop/smoke.mjs' : 'dist/desktop/main.js')
 if (!existsSync('dist/frontend/index.html') || !existsSync('dist/backend/main.js') || !existsSync(entry)) {
-  console.error('Run npm run build first.')
+  console.error('Run npm run build:desktop first.')
   process.exit(1)
 }
 const electron = createRequire(import.meta.url)('electron')

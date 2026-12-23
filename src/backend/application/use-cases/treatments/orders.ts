@@ -1,7 +1,7 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { confirmDiagnosis,diagnosisReview,evaluateOrder,type ClinicalReview } from '../../../domain/clinical/history.js'
 import { exam,queue,requireFact,type Course,type Visit } from '../../../domain/clinical/intake.js'
-import type { OrderDependencies } from '../../ports/clinical/orders.js'
+import type { OrderDependencies,Pair } from '../../ports/clinical/orders.js'
 import type { Identity } from '../../ports/clinical/intake.js'
 import { execute,current,type VisitTarget } from '../patients/desk-actions.js'
 
@@ -43,7 +43,8 @@ export class ReadOrderOptions {
         const available=pkg.procedureIds.length>0&&pkg.procedureIds.every(id=>catalog.methods.some(m=>m.procedureId===id))
         const conditions=available?evaluateOrder(history,pkg.procedureIds.map((procedureId,i)=>({
           procedureId,orderItemId:'preview/'+i})),policy,state.now):[]
-        return {...pkg,available,conditions}
+        return {...pkg,available,conditions,allowedPairs:pkg.concurrentPairs?.filter(([a,b])=>
+          policy.concurrentPairs.some(([x,y])=>x===a&&y===b||x===b&&y===a))??[]}
       })
       const current=chart.current
       return {actorId:actor,visitId,version:visit.version,courseVersion:course.version,configVersion:state.configVersion,
@@ -62,6 +63,8 @@ interface OrderInput extends VisitTarget {
   source:string;clinicalReason:string;allowReorder:boolean;externalVerified:boolean
   exam?:{examId:string;result:string}|undefined
   confirmTotal?:true
+  procedures?:readonly string[]
+  runWithDirect?:Pair
   review:null|{decision:'CONTINUE'|'ADJUST';reason:string;source:string}
 }
 export class ConfirmOrder {
@@ -89,7 +92,10 @@ export class ConfirmOrder {
         if(held)await d.security.require(tx,user.actor,'exam:complete')
         const {chart,catalog,policy,target,historyRevision,review}=await evaluate(d,tx,user.actor,v,course,state)
         requireFact(input.historyRevision===historyRevision,'STALE_REVISION')
-        const pkg=catalog.packages.find(p=>p.id===input.packageId)
+        const selected=catalog.packages.find(p=>p.id===input.packageId)
+        const pkg=selected && input.procedures?{...selected,procedureIds:[...input.procedures]}:selected
+        requireFact(!input.procedures || (new Set(input.procedures).size===input.procedures.length &&
+          !input.allowReorder),'INVALID_COMMAND')
         const code=catalog.diagnoses.find(c=>c.id===input.diagnosisId)
         requireFact(pkg&&pkg.procedureIds.length&&code&&await d.resources.activeDiagnosis(tx,code.id),'STALE_REVISION')
         requireFact(!input.allowReorder||pkg.sequence==='FLEXIBLE','REORDER_FORBIDDEN')
@@ -99,6 +105,17 @@ export class ConfirmOrder {
           const method=catalog.methods.find(m=>m.procedureId===procedureId)
           requireFact(method&&await d.resources.procedurePair(tx,procedureId,method.id,false),'STALE_REVISION')
           items.push({orderItemId:d.uid(),procedureId,procedureVersionId:method.id,requestedOrder:items.length+1,method,dependsOn:[]})
+        }
+        let runWithDirect:Pair|undefined
+        if(input.runWithDirect){
+          const [a,b]=input.runWithDirect
+          const [machine,direct]=items
+          const matches=([x,y]:readonly [string,string])=>x===a&&y===b||x===b&&y===a
+          requireFact(items.length===2&&a!==b&&machine?.procedureId===a&&direct?.procedureId===b&&
+            machine.method.steps.map(s=>s.stepKind).join(',')==='SETUP_DIRECT,MACHINE_RUN,CLOSEOUT'&&
+            direct.method.steps.length===1&&direct.method.steps[0]?.stepKind==='DIRECT'&&
+            pkg.concurrentPairs?.some(matches)&&policy.concurrentPairs.some(matches)&&!input.allowReorder,'INVALID_DATA')
+          runWithDirect=[machine.orderItemId,direct.orderItemId]
         }
         requireFact(evaluateOrder(chart.history,items,policy,state.now).every(r=>r.allowed),'PROCEDURE_LIMIT')
         const subject={...target,primaryCode:code.code,catalogId:code.id}
@@ -122,7 +139,7 @@ export class ConfirmOrder {
           await repo.finish(completed,held,state.now,user.actor,input.exam.result.trim())
         }
         const orderId=d.uid()
-        await d.orders.save(tx,{visit:next.visit,orderId,pkg,items,sequence:next.sequence,policyVersion:policy.version,
+        await d.orders.save(tx,{...(runWithDirect?{runWithDirect}:{}),visit:next.visit,orderId,pkg,items,sequence:next.sequence,policyVersion:policy.version,
           diagnosis:confirmed,previousId:confirmed.supersedesId,code,review:decision,total:input.total,external})
         return {orderId,visitId:v.id,courseId:course.id,status:next.visit.state,version:next.visit.version,
           total:input.total,sequence:next.sequence,policyVersion:policy.version,diagnosisId:confirmed.id,reviewed:!!decision}

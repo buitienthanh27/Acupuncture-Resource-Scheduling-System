@@ -1,6 +1,6 @@
 # OC-07 · Kế hoạch theo phụ thuộc và mốc đánh giá 15 ngày
 
-**51/242 tasks** · v0.4 · 23/12/2026 · [Backend cục bộ và kết quả kiểm thử](../../../Docs/process/evidence/oc07-backend-2026-12-22.md) · [Web local, máy và phiên](../../../Docs/process/evidence/oc07-web-local-2026-12-22.md) · [Phạm vi thực hiện](../../../Docs/process/records.md#oc07-local-backend-20261222) · [Thiết kế và ảnh hưởng OC-01–06](design.md) · [ADR](adr-index.md) · [Sáu vị trí và đo tại quầy](../../../Docs/process/evidence/oc07-web-positions-2026-12-22.md) · [Luồng sáu vị trí](../../../Docs/process/evidence/oc07-clinical-flow-2026-12-22.md) · [Ngoại lệ, pha máy và khoảng trống](../../../Docs/process/evidence/oc07-treatment-exceptions-2026-12-22.md)
+**69/242 tasks** · v0.4 · 23/12/2026 · [Backend cục bộ và kết quả kiểm thử](../../../Docs/process/evidence/oc07-backend-2026-12-22.md) · [Web local, máy và phiên](../../../Docs/process/evidence/oc07-web-local-2026-12-22.md) · [Phạm vi thực hiện](../../../Docs/process/records.md#oc07-local-backend-20261222) · [Thiết kế và ảnh hưởng OC-01–06](design.md) · [ADR](adr-index.md) · [Sáu vị trí và đo tại quầy](../../../Docs/process/evidence/oc07-web-positions-2026-12-22.md) · [Luồng sáu vị trí](../../../Docs/process/evidence/oc07-clinical-flow-2026-12-22.md) · [Ngoại lệ, pha máy và khoảng trống](../../../Docs/process/evidence/oc07-treatment-exceptions-2026-12-22.md)
 
 **Phần đã kiểm trong POS-29.** Có kiểm thử cho thiếu đệm, mục tiêu mềm 30 phút, cặp MACHINE_RUN và DIRECT được duyệt và chuyển trọn điều trị sang buổi sau. Giữ mở 2.28 và 4.40 cho đến khi kiểm xong POS-29-S3 về bổ sung giữa lượt và chuyển giường. Phần phân quyền, bàn giao và cấu hình còn thiếu trong 4.18, 5.25, 6.14 và 6.20 vẫn cần kiểm đủ từng kịch bản. Các kết quả này chưa kiểm [ĐP01–ĐP08 và quy tắc kiêm nhiệm](../../../Docs/requirements/oc07-dispatch-review.md). Tám việc bổ sung còn mở. [Đối chiếu CSDL và các lỗi tái hiện ngày 23/12](../../../Docs/process/evidence/oc07-data-flow-2026-12-23.md) bổ sung kiểm tra âm, không thay bằng chứng cũ.
 
@@ -8,11 +8,13 @@
 
 ## Hệ thống trước các module nghiệp vụ
 
-- [ ] 0.1 LAN-03-S7 Gom một địa chỉ localhost:5173. Kiểm các tài khoản quầy, sáu vị trí, hai trình duyệt và đường dẫn trực tiếp.
-- [ ] 0.2 LAN-03-S8 LAN-03-S9 Cấp JWT bằng jsonwebtoken, xoay refresh trong PostgreSQL, kiểm CSRF, dùng lại, thu hồi, hết hạn và SSE.
-- [ ] 0.3 POS-01-S5 POS-01-S6 Quản lý mẫu vai trò và từng quyền. Kiểm người quản trị, gán, ngừng, xung đột, thu hồi và nhật ký bằng PostgreSQL.
-- [ ] 0.4 LAN-03-S7 POS-01-S5 Kiểm giao diện đăng nhập và chuyển vị trí. Review Stitch cho quản lý mẫu quyền trước khi làm UI mới.
-- [ ] 0.5 LAN-01-S2 LAN-05-S3 Tách ứng dụng Windows cũ, kiểm không còn tự chạy, giữ CSDL, sao lưu và chạy hồi quy web.
+[Kiểm 0.5, 2.24, 5.10–5.11, 6.9, 7.2–7.3 và 7.5–7.6](../../../Docs/process/evidence/oc07-system-responsive.md) · [Bằng chứng 0.4, 7.1, 7.4, 7.7, 7.47–7.48](../../../Docs/process/evidence/oc07-system-ui.md) · [Review Stitch](../../../Docs/design/stitch/oc07-system-review.md) · [Mốc 0.1–0.3](../../../Docs/process/evidence/oc07-system-web-2026-12-23.md) · main 9750a49 và cây làm việc.
+
+- [x] 0.1 LAN-03-S7 Gom một địa chỉ localhost:5173. Kiểm các tài khoản quầy, sáu vị trí, hai trình duyệt và đường dẫn trực tiếp.
+- [x] 0.2 LAN-03-S8 LAN-03-S9 Cấp JWT bằng jsonwebtoken, xoay refresh trong PostgreSQL, kiểm CSRF, dùng lại, thu hồi, hết hạn và SSE.
+- [x] 0.3 POS-01-S5 POS-01-S6 Quản lý mẫu vai trò và từng quyền. Kiểm người quản trị, gán, ngừng, xung đột, thu hồi và nhật ký bằng PostgreSQL.
+- [x] 0.4 LAN-03-S7 POS-01-S5 ARC-09-S1–S5 Rà UI đăng nhập, chuyển vị trí và quản lý mẫu quyền. Kiểm điều kiện gán, xác nhận thu hồi, lỗi tại trường, thông báo một lần và giảm chuyển động trên trình duyệt.
+- [x] 0.5 LAN-01-S2 LAN-05-S3 Tách ứng dụng Windows cũ, kiểm không còn tự chạy, giữ CSDL, sao lưu và chạy hồi quy web.
 
 ## Mốc triển khai đề xuất
 
@@ -41,7 +43,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 | 4.1–4.45 | 45 | Từng use case và unit. Danh tính trước phân công, xác minh trước thực hiện, căn cứ trước báo cáo |
 | 5.1 → 5.12–5.13 → 5.2 và 5.14–5.19 và 5.23–5.27 → 5.3 → các kiểm tra PG còn lại | 27 | Khóa manifest sau khi đủ phần tăng thêm. Thử cơ sở cũ và mới, tranh chấp, mất quyền, khôi phục |
 | 6.1–6.10 và 6.12–6.23 → 6.11 | 23 | HTTP/SSE theo quyền, tệp, chứng thư, kiểm hai máy độc lập. API đạt vẫn chưa tính là UI đạt |
-| 7.1–7.51 | 51 | Mỗi chức năng nhận Stitch trước khi làm UI tương ứng. 7.22–7.27 trước 7.28–7.40, 7.50 trước 7.51, 7.20–7.21 chạy lại trên toàn bộ sau cùng |
+| 7.1–7.51 | 51 | Rà UX từng chức năng theo ARC-09. Stitch tùy chọn. 7.22–7.27 trước 7.28–7.40, 7.50 trước 7.51, 7.20–7.21 chạy lại trên toàn bộ sau cùng |
 | 8.1–8.25 → 9.1–9.6 | 31 | Bộ cài, kiểm trạm, dữ liệu giả và hoàn tác trước G5/G6. G7 chỉ sau quyết định triển khai riêng |
 
 **Chưa có dự báo đã đo cho website.** Dự báo gốc 282–394,8 giờ của bản 188 việc hết hiệu lực. Đã chốt W1–W9. Cần xác định trường sao chép, thiết bị, năng lực thực, tách việc lớn và đo thử trước lập lịch mới.
@@ -53,7 +55,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - Đọc [quy trình](../../../Docs/process/handbook.md) và đối chiếu phần chuyển tiếp đã ghi trong sáu gói với kết luận G2/G3. Khi đã có quyền Apply, chạy `openspec instructions apply --change enable-multi-workstation-clinic-workflow --json`, đọc toàn bộ contextFiles. Phạm vi đã giao là triển khai cục bộ theo W1–W9, không tự đưa dữ liệu lên mạng hoặc phát hành. Kiểm phạm vi Git và revision trước Apply.
 - Mã trong từng dòng dẫn đến [ca từ xa](specs/clinic-lan-runtime/spec.md) hoặc [ca vị trí](specs/position-based-visit-workflow/spec.md). Mỗi việc chỉ đánh dấu sau khi có revision, môi trường, lệnh hoặc bước tái hiện, kỳ vọng, thực tế, bằng chứng đã loại dữ liệu thật và giới hạn. Thiếu bằng chứng giữ Not Run. Việc phê duyệt cần quyết định thật của người có thẩm quyền.
 - Nhóm 2–6 dự kiến dùng `npm run lint`, `npm run typecheck`, `npm test` và `npm run test:pg` trong môi trường tách biệt theo phạm vi. Nhóm 7 chạy thêm `npm run test:browser`, `npm run test:desktop` và các luồng `test:accounts`, `test:intake`, `test:dispatch`. Nhóm 8 dùng `npm run build`, `npm run test:windows`, `npm run test:release`, `npm run test:transfer`, `npm run test:pitr` khi được phép và đủ điều kiện. Đối chiếu script với kiến trúc mới trước khi dùng, bổ sung riêng ca từ xa, không lấy smoke một máy thay thế.
-- [Stitch](../../../Docs/design/stitch/README.md) cho phần mới còn Pending. Khi đến đúng đầu việc đã được giao, gửi prompt, phong cách, mẫu tham chiếu và trạng thái cho chức năng tương ứng. Chờ chủ dự án gửi bản thiết kế và review trước khi code UI đó. Áp dụng cả hộp thoại, ngăn chi tiết và lỗi. Không suy mẫu giữa các chức năng.
+- Với mỗi chức năng, kiểm mục tiêu, quyền, trạng thái và thành phần dùng lại theo [chuẩn frontend](../../../Docs/design/frontend.md). [Stitch](../../../Docs/design/stitch/README.md) là tham khảo khi có. Thiếu ảnh không chặn phần UI đã giao. Vẫn cần bằng chứng kiểm tra hành vi, gồm cả hộp thoại và lỗi.
 - Trước G6 cần đủ [hợp đồng kiểm chứng](../../../Docs/requirements/verification-contracts.md), kiểm ứng dụng thật trên máy tách biệt, phục hồi, UAT và quyền đối với bản phát hành cụ thể. Chỉ người có thẩm quyền mới quyết định triển khai.
 
 ## 1. Căn cứ, G1–G4 và thứ tự sửa hợp đồng
@@ -104,7 +106,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 2.21 POS-21-S2 POS-21-S3 POS-21-S4 Cộng đoạn pha chính sau loại dừng. Unit nhận lại, hòa và lịch sử thiếu không tạo thời gian giả.
 - [ ] 2.22 POS-23-S1 POS-23-S2 Đếm lượt, người và năm nhóm không trùng. Unit di chuyển giữa nhóm phải bảo toàn tổng.
 - [ ] 2.23 POS-23-S3 POS-23-S4 Kiểm chỉ số chờ, khoảng khả dụng và ảnh chụp cùng giờ. Unit thiếu mẫu, đổi số giường và giữ trước.
-- [ ] 2.24 POS-24-S1 POS-24-S2 POS-24-S3 POS-24-S4 Bảng hành vi công tắc. Unit sáu mặc định, bốn tổ hợp tiền và việc cũ.
+- [x] 2.24 POS-24-S1 POS-24-S2 POS-24-S3 POS-24-S4 Bảng hành vi công tắc. Unit sáu mặc định, bốn tổ hợp tiền và việc cũ.
 - [ ] 2.25 POS-25-S1 POS-25-S2 Quy tắc mẫu và số kỹ thuật. Unit giữ một bản hiện hành, không thay chỉ định cũ.
 - [x] 2.26 POS-26-S1 POS-26-S3 Tính kỳ và phần lẻ. Unit qua ngày vắng và kết thúc sớm.
 - [x] 2.27 POS-28-S1 POS-30-S1 Tách vai trò hướng dẫn, hồ sơ và kiêm nhiệm. Unit từ chối thay quyền ngầm.
@@ -184,8 +186,8 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 5.7 LAN-04-S2 POS-04-S1 PG tranh chấp bước và ghi thay. Kiểm một kết quả, một lần tính, audit đúng người.
 - [ ] 5.8 POS-05-S2 POS-05-S4 PG kiểm đính chính đồng thời với ra viện. Không bỏ sót hồ sơ bị trả, giữ dấu mốc cũ và ngày tái xuất.
 - [ ] 5.9 LAN-01-S2 LAN-05-S2 Kiểm khóa duy nhất của vòng điều phối và mất khóa. PG không có hai nguồn gán, không mở Auto sau lỗi.
-- [ ] 5.10 LAN-02-S1 LAN-02-S2 Kiểm adapter chứng thư cho host. Đúng đích thì kết nối, sai tên, sai hạn và chưa ghép bị chặn.
-- [ ] 5.11 LAN-02-S2 LAN-02-S3 Kiểm adapter định danh trạm và xoay chứng thư. Máy cũ mất quyền mà trạm còn lại vẫn dùng được.
+- [x] 5.10 LAN-02-S1 LAN-02-S2 Kiểm adapter chứng thư cho host. Đúng đích thì kết nối, sai tên, sai hạn và chưa ghép bị chặn.
+- [x] 5.11 LAN-02-S2 LAN-02-S3 Kiểm adapter định danh trạm và xoay chứng thư. Máy cũ mất quyền mà trạm còn lại vẫn dùng được.
 - [x] 5.12 POS-07-S3 POS-24-S4 Đưa lựa chọn nhận việc và chính sách vào 061. PG kiểm dữ liệu cũ, mặc định mới và phiên bản.
 - [x] 5.13 POS-20-S2 POS-22-S2 Tạo ràng buộc giá phiên bản. PG chặn chồng khoảng, số âm và sửa ngoài phạm vi.
 - [ ] 5.14 POS-17-S2 POS-17-S4 Lưu định danh và ảnh trong 062 theo G3. PG kiểm quyền và nhật ký không chứa nội dung ảnh.
@@ -213,7 +215,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 6.6 POS-04-S1 POS-04-S2 POS-04-S4 HTTP xác nhận bước. Gửi người làm giả bị chặn, ghi thay đúng quyền có audit.
 - [x] 6.7 POS-05-S1 POS-05-S2 POS-05-S3 HTTP trả, gửi lại, duyệt và ra viện. Lệnh vượt quyền hoặc thiếu điều kiện không đổi dữ liệu.
 - [ ] 6.8 POS-01-S2 POS-06-S3 Kiểm GET danh sách, chi tiết, tệp và báo cáo. Đổi ID không đọc được việc người khác.
-- [ ] 6.9 LAN-02-S3 LAN-03-S2 POS-06-S3 Nối SSE sau commit. Kiểm rollback không phát và thu hồi chặn luồng đang mở.
+- [x] 6.9 LAN-02-S3 LAN-03-S2 POS-06-S3 Nối SSE sau commit. Kiểm rollback không phát và thu hồi chặn luồng đang mở.
 - [x] 6.10 LAN-04-S2 LAN-04-S3 Kiểm mất phản hồi qua HTTP và tải lại. Trùng key trả kết quả đúng quyền, đổi payload nhận 409.
 - [ ] 6.11 LAN-01-S1 LAN-02-S1 LAN-06-S1 Thử hai thiết bị có trình duyệt được phép với dữ liệu giả qua API. Ghi phiên bản, vai trò và lượt thấy trên cả hai máy hoặc ghi Not Run.
 - [ ] 6.12 POS-07-S1 POS-08-S2 POS-09-S2 Nối API chuyển khám, nháp và đo. HTTP từ chối đổi đích hoặc ký thay.
@@ -229,35 +231,35 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 6.22 POS-26-S5 POS-18-S5 POS-14-S5 Kiểm API lịch, trường sao chép và ghi thay. Trả đúng phạm vi, chặn dữ liệu cũ.
 - [ ] 6.23 POS-01-S4 LAN-04-S7 POS-28-S3 POS-19-S5 Thử hai trạm đổi chế độ, thu quyền giữa phiên, bàn giao và bác sĩ nhận đúng bước trực tiếp. Từ chối sai vị trí, không cấp quyền qua tài khoản cũ hoặc sự kiện.
 
-## 7. Website React và kiểm giao diện theo từng bản Stitch
+## 7. Website React và kiểm tra trải nghiệm theo tác vụ
 
-- [ ] 7.1 LAN-02-S2 LAN-03-S1 Nhận và review Stitch ghép trạm, đăng nhập, phân quyền và lỗi. Ghi nguồn, phiên bản và các trạng thái còn thiếu.
-- [ ] 7.2 LAN-01-S2 LAN-02-S2 Mở web không cần Electron. Smoke kiểm đúng cơ sở, thiết bị và phiên bản giao diện.
-- [ ] 7.3 LAN-02-S1 LAN-02-S3 LAN-05-S4 Hiển thị cấp máy, thu hồi và sai phiên bản. Component không cho đăng nhập sai đích.
-- [ ] 7.4 LAN-03-S1 POS-01-S1 POS-01-S3 Làm chọn vị trí và cấp quyền. Component đổi người không khôi phục dữ liệu cũ, liên kết sai bị chặn.
-- [ ] 7.5 POS-06-S1 POS-06-S2 LAN-04-S3 Review Stitch danh sách, thông báo, ngăn chi tiết và lỗi chung. Có trạng thái nháp, lệch phiên bản và mất mạng.
-- [ ] 7.6 LAN-04-S3 LAN-03-S2 Che nội dung, đồng bộ lại và đối chiếu nháp. Test chỉ giữ nháp đúng phiên và không tự gửi.
-- [ ] 7.7 POS-06-S1 POS-06-S2 Dùng Confirmation và khóa đích theo ID. Component kiểm Escape, nhấp ngoài, focus và chặn ghi hai lần.
-- [ ] 7.8 POS-02-S1 POS-02-S3 Review Stitch quầy. Có ca trùng tên, trùng lượt, đổi gói và thiếu căn cứ.
+- [x] 7.1 LAN-02-S2 LAN-03-S1 ARC-09-S1 Rà UX ghép trạm, đăng nhập, phân quyền và lỗi. Ghi nguồn tham khảo nếu có, component dùng lại và các trạng thái còn thiếu.
+- [x] 7.2 LAN-01-S2 LAN-02-S2 Mở web không cần Electron. Smoke kiểm đúng cơ sở, thiết bị và phiên bản giao diện.
+- [x] 7.3 LAN-02-S1 LAN-02-S3 LAN-05-S4 Hiển thị cấp máy, thu hồi và sai phiên bản. Component không cho đăng nhập sai đích.
+- [x] 7.4 LAN-03-S1 POS-01-S1 POS-01-S3 Làm chọn vị trí và cấp quyền. Component đổi người không khôi phục dữ liệu cũ, liên kết sai bị chặn.
+- [x] 7.5 POS-06-S1 POS-06-S2 LAN-04-S3 ARC-09-S2–S3 Rà bảng, toast, modal, ngăn chi tiết. Kiểm trạng thái nháp, lỗi tại trường, lệch phiên bản, mất mạng, chặn gửi lặp và một thông báo khi SSE trùng kết quả lưu.
+- [x] 7.6 LAN-04-S3 LAN-03-S2 Che nội dung, đồng bộ lại và đối chiếu nháp. Test chỉ giữ nháp đúng phiên và không tự gửi.
+- [x] 7.7 POS-06-S1 POS-06-S2 Dùng Confirmation và khóa đích theo ID. Component kiểm Escape, nhấp ngoài, focus và chặn ghi hai lần.
+- [ ] 7.8 POS-02-S1 POS-02-S3 Rà UX quầy. Có ca trùng tên, trùng lượt, đổi gói và thiếu căn cứ.
 - [ ] 7.9 POS-02-S1 LAN-04-S1 Giữ đúng lượt sau tiếp nhận. Browser kiểm không tìm lại người và chống nhận trùng.
 - [ ] 7.10 POS-02-S2 POS-02-S3 Hiển thị đối chiếu sổ, chuyển sai lệch và kết quả kiểm. So lượt thao tác với luồng cũ, không bỏ căn cứ.
-- [ ] 7.11 POS-03-S1 POS-03-S2 Review Stitch khám. Đủ nhận việc, bắt đầu, bổ sung, bàn giao và lỗi.
+- [ ] 7.11 POS-03-S1 POS-03-S2 Rà UX khám. Đủ nhận việc, bắt đầu, bổ sung, bàn giao và lỗi.
 - [ ] 7.12 POS-03-S1 POS-03-S3 Làm danh sách và nhận khám. Browser đổi bác sĩ khi nhập không ghi đè.
 - [ ] 7.13 POS-03-S2 Làm hoàn thành và bổ sung. Browser trả bàn đúng lúc, quầy nhận đúng lượt.
-- [ ] 7.14 POS-04-S1 POS-04-S3 Review Stitch kỹ thuật viên. Có từng pha, dừng, đổi người và mất phản hồi.
+- [ ] 7.14 POS-04-S1 POS-04-S3 Rà UX kỹ thuật viên. Có từng pha, dừng, đổi người và mất phản hồi.
 - [ ] 7.15 POS-04-S1 POS-04-S2 Làm danh sách phần việc và xác nhận. Browser không nhận bước người khác, đổi gán làm mới đúng quyền.
 - [ ] 7.16 POS-04-S3 POS-06-S3 Làm báo sự cố và nhắc việc. Browser xác nhận đã thấy không nhả tài nguyên.
-- [ ] 7.17 POS-05-S1 POS-05-S2 Review Stitch hồ sơ. Có trả, gửi lại, sửa sau chốt và điều kiện ra viện theo G2.
+- [ ] 7.17 POS-05-S1 POS-05-S2 Rà UX hồ sơ. Có trả, gửi lại, sửa sau chốt và điều kiện ra viện theo G2.
 - [ ] 7.18 POS-05-S1 POS-05-S3 Làm danh sách, trả có lý do và gửi lại. Browser đúng người nhận yêu cầu bổ sung.
 - [ ] 7.19 POS-05-S2 POS-05-S4 Làm xác nhận và rà lại. Browser hiển thị căn cứ, lịch sử và việc còn thiếu.
-- [ ] 7.20 POS-06-S1 POS-06-S2 Chạy bàn phím và focus tại 1024×768 và 1440×900 cho quầy và khám. Không đổi đích khi sắp xếp.
-- [ ] 7.21 POS-06-S2 POS-06-S3 Kiểm hai kích thước cho kỹ thuật viên, hồ sơ, quản trị và lỗi chung. Không lộ thông báo ngoài quyền.
-- [ ] 7.22 POS-07-S3 POS-08-S2 POS-09-S1 Review Stitch nhiệm vụ, nháp, chờ đo. Ghi nguồn và trạng thái không có cặp hoặc chờ bác sĩ.
-- [ ] 7.23 POS-10-S2 POS-11-S3 POS-12-S2 Review Stitch bàn khám, hàng chung, đánh giá loại và rà chuỗi. Có trạng thái thiếu một quyền.
-- [ ] 7.24 POS-13-S3 POS-14-S1 POS-15-S5 Review Stitch dừng, đăng xuất và kết thúc. Xác định đường xử lý sau mất phản hồi, sửa sau ra viện.
-- [ ] 7.25 POS-16-S2 POS-17-S3 POS-18-S3 Review Stitch định danh, theo dõi và lịch sử. Có trùng hồ sơ, ẩn ảnh và một phần nhóm lỗi.
-- [ ] 7.26 POS-19-S2 POS-23-S4 Review Stitch điều phối và tổng quan. Phân biệt số đang chờ, đủ điều kiện và thời điểm chốt.
-- [ ] 7.27 POS-20-S3 POS-21-S4 POS-22-S4 POS-24-S1 Review Stitch giá, phân bổ, Excel và công tắc. Có dữ liệu thiếu, xem trước, thu hồi và việc dở.
+- [ ] 7.20 POS-06-S1 POS-06-S2 ARC-09-S4 Kiểm bàn phím, focus, giảm chuyển động, nền đặc và tương phản tại 1024×768 và 1440×900 cho quầy và khám. Không đổi đích khi sắp xếp.
+- [ ] 7.21 POS-06-S2 POS-06-S3 ARC-09-S5 Kiểm hai cỡ quầy, thêm 390×844 cho trang di động. So sánh nút và thông báo giữa các trang. Thu hồi giữa hiệu ứng không để lộ dữ liệu hoặc toast cũ.
+- [ ] 7.22 POS-07-S3 POS-08-S2 POS-09-S1 Rà UX nhiệm vụ, nháp, chờ đo. Ghi nguồn nếu có và trạng thái không có cặp hoặc chờ bác sĩ.
+- [ ] 7.23 POS-10-S2 POS-11-S3 POS-12-S2 Rà UX bàn khám, hàng chung, đánh giá loại và rà chuỗi. Có trạng thái thiếu một quyền.
+- [ ] 7.24 POS-13-S3 POS-14-S1 POS-15-S5 Rà UX dừng, đăng xuất và kết thúc. Xác định đường xử lý sau mất phản hồi, sửa sau ra viện.
+- [ ] 7.25 POS-16-S2 POS-17-S3 POS-18-S3 Rà UX định danh, theo dõi và lịch sử. Có trùng hồ sơ, ẩn ảnh và một phần nhóm lỗi.
+- [ ] 7.26 POS-19-S2 POS-23-S4 Rà UX điều phối và tổng quan. Phân biệt số đang chờ, đủ điều kiện và thời điểm chốt.
+- [ ] 7.27 POS-20-S3 POS-21-S4 POS-22-S4 POS-24-S1 Rà UX giá, phân bổ, Excel và công tắc. Có dữ liệu thiếu, xem trước, thu hồi và việc dở.
 - [ ] 7.28 POS-07-S3 POS-19-S2 Nối lựa chọn nhiệm vụ và giải thích phương án. Browser qua ca giữ lựa chọn.
 - [ ] 7.29 POS-08-S2 POS-08-S4 Hiển thị nháp và so sánh trên cùng biểu mẫu. Browser thấy cả mục bị bỏ, không nhầm phạm vi.
 - [ ] 7.30 POS-09-S2 POS-10-S1 Ghi đo và xử lý quên sổ tại đúng lượt. Browser kiểm dữ liệu theo W4, không phải tìm lại.
@@ -271,16 +273,16 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 7.38 POS-22-S1 POS-22-S2 POS-22-S4 Làm xem trước nhóm và nhắc kỳ. Browser hủy không đổi tổng, lưu đúng kỳ.
 - [ ] 7.39 POS-23-S1 POS-23-S2 POS-23-S4 Làm tổng quan. Browser hai kích thước tách kỳ và thời điểm, không đếm đôi.
 - [ ] 7.40 POS-24-S1 POS-24-S3 Làm cấu hình quy trình. Browser một xác nhận, kiểm phần ẩn và việc cũ.
-- [ ] 7.41 LAN-01-S3 POS-25-S1 POS-27-S2 POS-28-S1 Review Stitch luồng web, lịch sử, mẫu và hướng dẫn trên thiết bị đích. Có phiên bản và trạng thái lỗi.
-- [ ] 7.42 POS-26-S1 POS-29-S1 POS-30-S2 POS-31-S1 Review Stitch khoảng trống, hồ sơ và báo cáo. Tách quyền và đơn vị đếm.
+- [ ] 7.41 LAN-01-S3 POS-25-S1 POS-27-S2 POS-28-S1 Rà UX luồng web, lịch sử, mẫu và hướng dẫn trên thiết bị đích. Có phiên bản và trạng thái lỗi.
+- [ ] 7.42 POS-26-S1 POS-29-S1 POS-30-S2 POS-31-S1 Rà UX khoảng trống, hồ sơ và báo cáo. Tách quyền và đơn vị đếm.
 - [ ] 7.43 POS-25-S2 POS-27-S2 POS-11-S1 Browser mở lịch sử, chọn mẫu và rà ngày 21. Kiểm nháp đúng lượt.
 - [ ] 7.44 POS-28-S1 LAN-01-S3 LAN-03-S5 Browser điện thoại thao tác hướng dẫn và thực hiện. Kiểm phân quyền khi đổi người.
 - [ ] 7.45 POS-29-S1 POS-29-S2 POS-28-S2 Browser chọn phòng và xem khoảng. Kiểm lịch thay đổi trước ghi.
 - [ ] 7.46 POS-26-S2 POS-30-S2 POS-31-S1 Browser đối chiếu kỳ và báo cáo ngày. Kiểm thiếu việc và tách giá máy.
-- [ ] 7.47 POS-26-S5 POS-18-S5 Nhận và rà Stitch lịch nghỉ, cách tính kỳ và danh sách sao chép trước các việc 7.48–7.49.
-- [ ] 7.48 POS-26-S4 POS-26-S5 Thực hiện trang lịch và xem trước kỳ. Browser thử nghỉ lễ, mở bù và xung đột.
+- [x] 7.47 POS-26-S5 POS-18-S5 Rà UX lịch nghỉ, cách tính kỳ và danh sách sao chép trước các việc 7.48–7.49.
+- [x] 7.48 POS-26-S4 POS-26-S5 Thực hiện trang lịch và xem trước kỳ. Browser thử nghỉ lễ, mở bù và xung đột.
 - [ ] 7.49 POS-18-S5 POS-14-S5 Kiểm browser khi sao chép bị từ chối, ghi thay thiếu quyền và đối chiếu lại sau sửa.
-- [ ] 7.50 POS-23-S5 POS-06-S4 POS-29-S6 POS-25-S5 POS-19-S5 Nhận và rà Stitch cho ĐP01–ĐP08, cấu hình và duyệt cặp, phân người, bước bác sĩ và các trạng thái bị chặn trước 7.51.
+- [ ] 7.50 POS-23-S5 POS-06-S4 POS-29-S6 POS-25-S5 POS-19-S5 Rà UX cho ĐP01–ĐP08, cấu hình và duyệt cặp, phân người, bước bác sĩ và các trạng thái bị chặn trước 7.51.
 - [ ] 7.51 POS-23-S5 POS-06-S4 POS-28-S5 POS-29-S6 POS-29-S7 POS-29-S11 POS-19-S5 Làm và kiểm browser theo bản duyệt 7.50. Thử năm nhóm, duyệt N lượt, giữ lựa chọn khi đổi phòng hoặc trục, khe ngắn, tăng ca, cùng người và ngoại lệ ở 1440×900 và 1024×768.
 
 ## 8. Bộ cài và kiểm chứng tại cơ sở bằng dữ liệu giả

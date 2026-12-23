@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Link,useOutletContext} from 'react-router'
 import {IntakeTabs} from './IntakeTabs'
-import {Sidebar} from '../resources/Navigation'
+import {DeskPage} from '../resources/DeskLayout'
 import {request} from '../resources/api'
 import type {Session} from '../resources/resources'
 import {DeskModal} from '../Confirmation'
@@ -63,8 +63,7 @@ export function PrintSheet(){
     }catch{fail(true)}
     finally{running.current=false;working(false)}
   }
-  return <div className={base.shell+' '+s.root}>
-    <Sidebar intake user={user} readOnly={false} busy={busy} refresh={()=>reload(n=>n+1)}/>
+  return <DeskPage section="intake" user={user} readOnly={false} busy={busy} refresh={()=>reload(n=>n+1)}>
     <main className={s.workspace} data-zoom={zoom}>
       <IntakeTabs current="print-sheet"/>
       <section className={s.settings}>
@@ -90,5 +89,5 @@ export function PrintSheet(){
         <div className={desk.actions}><button onClick={()=>fail(false)}>Đóng</button>
           <button onClick={()=>void print()}>Thử in lại</button></div></div>
     </DeskModal>}
-  </div>
+  </DeskPage>
 }

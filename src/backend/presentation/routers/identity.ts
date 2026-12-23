@@ -12,6 +12,7 @@ interface Handlers {
 }
 export interface IdentityOptions {
   origin: string | (() => string)
+  loopbackDemo?: true
   handover(req: Request): Promise<string | null>
   verified(): Promise<boolean>
   attemptsPerMinute: number
@@ -29,10 +30,9 @@ const profile = z.strictObject({ username: loginName, displayName: name, employe
 const id = z.uuid()
 const version = z.int32().positive()
 const login = z.strictObject({ username: loginName, password })
-const cookie = '__Host-clinicflow'
-const flags = { secure: true, httpOnly: true, sameSite: 'lax' as const, path: '/' }
-
 export function identityRouter(api: Handlers, options: IdentityOptions, context: Context) {
+  const cookie = options.loopbackDemo ? 'clinicflow-local-demo' : '__Host-clinicflow'
+  const flags = { secure: !options.loopbackDemo, httpOnly: true, sameSite: 'lax' as const, path: '/' }
   const router = express.Router()
   // A dynamically selected port must come from the bound listener, never Host or Origin.
   let start = performance.now(), count = 0
@@ -46,13 +46,15 @@ export function identityRouter(api: Handlers, options: IdentityOptions, context:
     res.setHeader('Cache-Control','no-store')
     res.locals.requestId = crypto.randomUUID()
     const token = req.headers.cookie?.split(';').map(c => c.trim()).find(c => c.startsWith(cookie+'='))?.slice(cookie.length+1)
-    const hash = token ? context.digest(token) : ''
+    const hash = res.locals.browser ? res.locals.hash : token ? context.digest(token) : ''
     res.locals.hash = hash
-    const csrf = token ? context.digest('csrf:' + token) : ''
+    const csrf = res.locals.browser ? res.locals.csrf : token ? context.digest('csrf:' + token) : ''
     res.locals.csrf = csrf
     const expected = typeof options.origin === 'string' ? options.origin : options.origin()
     const url = URL.parse(expected)
-    if (url?.origin !== expected || url.protocol !== 'https:' || url.hostname !== '127.0.0.1') {
+    const demo = options.loopbackDemo && url?.protocol === 'http:' && req.socket.remoteAddress === '127.0.0.1' &&
+      req.get('Host') === url.host
+    if (url?.origin !== expected || (url.hostname !== '127.0.0.1' && !(options.loopbackDemo && url.hostname==='localhost')) || (options.loopbackDemo ? !demo : url.protocol !== 'https:')) {
       throw new DomainError('CATALOG_UNAVAILABLE')
     }
     if (!await options.verified()) throw new DomainError('CATALOG_UNAVAILABLE')
@@ -69,6 +71,7 @@ export function identityRouter(api: Handlers, options: IdentityOptions, context:
   router.post('/auth/login',throttle,async (req,res) => {
     const input = login.parse(req.body)
     const { token, ...result } = await api.login.execute(input.username,input.password)
+    if(res.locals.browser)return res.locals.browser.issue(token,result)
     res.cookie(cookie,token,flags).json({ ...result, csrfToken: context.digest('csrf:' + token) })
   })
   router.post('/auth/owner/initialize',throttle,async (req,res) => {
@@ -85,7 +88,9 @@ export function identityRouter(api: Handlers, options: IdentityOptions, context:
   })
   router.post('/auth/logout',async (_req,res) => {
     await api.logout.execute(res.locals.hash)
-    res.clearCookie(cookie,flags).sendStatus(204)
+    if(res.locals.browser)res.locals.browser.clear()
+    else res.clearCookie(cookie,flags)
+    res.sendStatus(204)
   })
   const me: RequestHandler = async (req,res) => {
     const s = await api.validate.execute(res.locals.hash,req.path === '/auth/activity',true)
@@ -98,7 +103,9 @@ export function identityRouter(api: Handlers, options: IdentityOptions, context:
   router.post('/auth/change-password',throttle,async (req,res) => {
     const data = z.strictObject({ current: password, password }).parse(req.body)
     await api.change.execute(res.locals.hash,data.current,data.password)
-    res.clearCookie(cookie,flags).sendStatus(204)
+    if(res.locals.browser)res.locals.browser.clear()
+    else res.clearCookie(cookie,flags)
+    res.sendStatus(204)
   })
   router.get('/users',async (_req,res) => { res.json(await api.users.list(res.locals.hash)) })
   router.get('/users/:id',async (req,res) => {

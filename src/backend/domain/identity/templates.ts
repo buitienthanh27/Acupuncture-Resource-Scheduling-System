@@ -1,0 +1,28 @@
+import { DomainError } from '../shared/domain-error.js'
+import type { Position } from './positions.js'
+
+// A template is a ceiling. Explicit grants, qualifications and visit ownership still apply.
+export const templateActions:Record<Position,readonly string[]>={
+  RECEPTION:['READ_DETAIL','READ_SHIFT','LOOKUP','CREATE_PATIENT','CHECK_IN','DEFER','MEASURE','REUSE_ORDER','MY_HOURS'],
+  DISPATCH:['READ_DETAIL','READ_SHIFT','REFERRAL_TARGETS','INTAKE_GATE','ASSIGN_EXAM','ASSIGN_GUIDE','ALLOCATE','DEFER','ACK_OVERRUN','INTERRUPT',
+    'HANDOFF','PROXY_COMPLETE','OVERTIME','MY_HOURS'],
+  DOCTOR:['READ_DETAIL','READ_SHIFT','START_EXAM','SIGN_ORDER','FINISH_PENDING','MEASURE','APPROVE_DAY','REVIEW_CATEGORY',
+    'APPROVE_RESUME','CLOSE_COURSE','COMPLETE_RECORD','DISCHARGE','SUBMIT_DETAIL','MY_HOURS'],
+  GUIDE:['READ_DETAIL','READ_SHIFT','START_GUIDE','FINISH_GUIDE','MEASURE','PROXY_COMPLETE','MY_HOURS'],
+  TECHNICIAN:['READ_DETAIL','READ_SHIFT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','BED_CONTACT','VACATE','CLEAN','MY_HOURS'],
+  RECORDS:['READ_DETAIL','READ_SHIFT','REFERRAL_TARGETS','TRANSFER_RECORD','REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE','MY_HOURS'],
+}
+
+export interface Template {
+  id:string
+  position:Position
+  name:string
+  version:number
+  active:boolean
+  actions:string[]
+}
+
+export function checkActions(position:Position,actions:string[]){
+  if(!actions.every(a=>templateActions[position].includes(a)))throw new DomainError('FORBIDDEN')
+  if(new Set(actions).size!==actions.length)throw new DomainError('INVALID_DATA')
+}

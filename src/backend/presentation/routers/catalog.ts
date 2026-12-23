@@ -57,9 +57,10 @@ export function catalogRouter(api: Handlers, authenticate: Authenticate, denied?
       res.json({ value })
     })
   }
-  const write = (method: 'post' | 'patch', path: string, run: Write) => {
+  const write = (method: 'post' | 'patch', path: string, run: Write,
+    schema: z.ZodType<z.output<typeof s.envelope>> = s.envelope) => {
     router[method](path, auth, json, async (req, res) => {
-      const { reason, expectedConfigVersion, expectedRecoveryEpoch, data } = s.envelope.parse(req.body)
+      const { reason, expectedConfigVersion, expectedRecoveryEpoch, data } = schema.parse(req.body)
       const key = z.string().trim().min(1).max(128).parse(req.get('Idempotency-Key'))
       const id = req.params.id ? s.id.parse(req.params.id) : ''
       const result = await run({ key, actor: res.locals.actor, reason, expectedConfigVersion,
@@ -73,7 +74,8 @@ export function catalogRouter(api: Handlers, authenticate: Authenticate, denied?
   }
   write('post','/resources/beds', (u,v) => api.beds.execute(u, { create: s.bed.parse(v) }))
   write('post','/resources/machines', (u,v) => api.machines.execute(u, { create: s.defined(s.machine.parse(v)) }))
-  write('post','/resources/employees', (u,v) => api.employees.execute(u, { create: s.employee.parse(v) }))
+  write('post','/resources/employees', (u,v) => api.employees.execute(u, { create: s.employee.parse(v) }),
+    s.createEmployeeEnvelope)
   write('patch','/resources/beds/:id', (u,v,id) => api.beds.execute(u, { id, ...s.bedPatch.parse(v) }))
   write('patch','/resources/machines/:id', (u,v,id) => api.machines.execute(u, { id, ...s.machinePatch.parse(v) }))
   write('patch','/resources/employees/:id', (u,v,id) => api.employees.execute(u, { id, ...s.employeePatch.parse(v) }))

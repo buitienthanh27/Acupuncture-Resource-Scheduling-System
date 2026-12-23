@@ -4,7 +4,7 @@
 
 **Đối tượng** — Người trực một máy Windows 11 x64. Mục tiêu là nhận đúng người, chọn đúng lượt, biết việc sắp đến hạn và phục hồi được khi thao tác gián đoạn. [Frontend LLD](04-frontend-lld.md) quy định màn hình. [Backend LLD](03-backend-lld.md#5-ma-tran-quyen-hanh-dong) quy định quyền. [NFR-08](../requirements/verification-contracts.md) quy định kích thước kiểm tra. Trạng thái kiểm thử ứng dụng hiện là **Not Run**.
 
-**Trước từng màn hình hoặc chức năng UI**. Theo [quy trình Stitch](../design/stitch/README.md), cung cấp prompt, hướng phong cách và mẫu cho chủ dự án thiết kế trước. Chờ nhận bản của chủ dự án. Bản mẫu không thay thiết kế đã chọn. Ưu tiên hướng B đã chốt cho Dashboard, sau đó mới dùng gợi ý chung từ skill.
+**Phạm vi.** Đây là bảng review bản Windows. Khi áp dụng cho OC-07, giữ các kiểm tra thao tác, nháp và focus. Theo [chuẩn frontend web](../design/frontend.md), [Stitch](../design/stitch/README.md) chỉ để tham khảo. Ưu tiên hướng B cho Dashboard và vị trí giường ổn định.
 
 ## 1. Cách dùng bộ tham chiếu
 

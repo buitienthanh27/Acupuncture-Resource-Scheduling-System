@@ -65,7 +65,8 @@ class Identity implements Store {
       u.must_change_password AS limited,${milliseconds('u.temporary_password_expires_at')} AS "temporaryUntil",
       s.revoked_at IS NOT NULL AS revoked,s.id AS "sessionId",${milliseconds('s.expires_at')} AS expires,
       ${milliseconds('s.last_seen_at')} AS "lastActivity",${milliseconds('clock_timestamp()')} AS now
-      FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_sha256=$1 AND s.recovery_epoch=$2`,
+      FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_sha256=$1 AND s.recovery_epoch=$2
+        AND to_jsonb(s)->>'workstation_id' IS NULL`,
     [hash,state.epoch])
     return result.rows[0] ?? null
   }

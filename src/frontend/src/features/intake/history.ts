@@ -1,3 +1,4 @@
+import {clientHeaders} from '../account/client'
 import { ApiError,session } from '../resources/api'
 import type { Session } from '../resources/resources'
 
@@ -57,7 +58,7 @@ export async function requestHistory<T>(user:Session,operation:string,data:objec
   const active=await session(user)
   if(active.id!==user.id||active.csrfToken!==user.csrfToken)throw new ApiError(401,'UNAUTHENTICATED')
   const response=await fetch('/api/v1/intake/history/'+operation,{method:'POST',cache:'no-store',credentials:'same-origin',
-    headers:{'Content-Type':'application/json','X-CSRF-Token':active.csrfToken,'Idempotency-Key':key},body:JSON.stringify(data),
+    headers:clientHeaders({'Content-Type':'application/json','X-CSRF-Token':active.csrfToken,'Idempotency-Key':key}),body:JSON.stringify(data),
     signal:AbortSignal.timeout(180000)})
   const result=await response.json()
   if(!response.ok)throw new ApiError(response.status,result?.error?.code??'INVALID_WORKBOOK')

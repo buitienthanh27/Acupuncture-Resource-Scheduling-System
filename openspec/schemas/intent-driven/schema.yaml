@@ -334,9 +334,9 @@ apply:
     Read all context files and check approved scope, dependencies and main checkpoint.
     Apply karpathy-guidelines. Surface material ambiguities, keep the design simple,
     change only what the task needs and define the check before editing.
-    For each visible feature, send the user its Stitch prompt, style and example first.
-    Wait for the user's design for that feature and review it before implementing UI.
-    This dependency is limited to that UI scope and grants no implementation authority.
+    For authorized UI work, review tasks, states, permissions and shared components.
+    Follow Docs/design/frontend.md and ARC-09. Use Stitch as optional input. Check
+    motion, focus, feedback and reduced effects. A mockup grants no implementation authority.
     Work through pending tasks and mark complete only after the relevant checks pass.
     Keep unexecuted checks Not Run and record evidence against the reviewed revision.
     Pause if you hit blockers or need clarification.

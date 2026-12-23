@@ -50,6 +50,15 @@ it('SEC-01 enforces idle, absolute, suspension, logout and exact temporary bound
   }
 })
 
+it('OC-07 POS-01-S2 keeps all desk grants independent of the login role registry', () => {
+  for (const permission of Object.keys(grants) as Permission[]) {
+    expect(grants[permission]).not.toBe(roles)
+    for (const role of ['RECEPTION', 'DISPATCH', 'DOCTOR', 'GUIDE', 'TECHNICIAN', 'RECORDS']) {
+      expect(allowed([role as Role], permission)).toBe(false)
+    }
+  }
+})
+
 it('SEC-02 covers all 55 actions for three operators and denies obsolete roles', () => {
   expect(roles).toEqual(['OWNER','ADMIN','TEAM_LEAD'])
   const management: Permission[] = ["operating-calendar:manage","employees:approve-monitor-limit","dispatch:preferences","resources:manage","users:manage","clinical:draft","clinical:approve","qualifications:approve","scenario-b:approve","audit:read","ops:backup-configure"]

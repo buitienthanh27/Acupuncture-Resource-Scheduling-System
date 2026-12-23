@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Sidebar, ResourceLinks } from './Navigation'
+import {ResourceLinks} from './Navigation'
+import {DeskPage} from './DeskLayout'
 import { canManage, draft, management, mounted, station, machineStatus, usage, type Bed, type Machine, type Snapshot } from './resources'
 import { Equipment, Icon, Status } from './Art'
 import { Editor } from './Editor'
@@ -108,8 +109,7 @@ export function ResourcesPage() {
     {warning.reload && <button type="button" disabled={busy} onClick={refresh}>{workspace ? 'Tải lại để đối chiếu' : 'Thử lại'}</button>}
   </div> : notice && <p role="status" className={s.notice}>{notice}</p>
 
-  return <div className={s.shell}>
-    <Sidebar user={user} readOnly={!manage} busy={busy} refresh={refresh} />
+  return <DeskPage user={user} readOnly={!manage} busy={busy} refresh={refresh}>
     <div className={s.office}>
     <nav aria-label="Chức năng" className={s.tabs}><ResourceLinks current="stations" /></nav>
     <div className={s.layout}>
@@ -155,5 +155,5 @@ export function ResourcesPage() {
         close={() => open()} submit={submit} trigger={trigger.current} />}
     </div>
     </div>
-  </div>
+  </DeskPage>
 }

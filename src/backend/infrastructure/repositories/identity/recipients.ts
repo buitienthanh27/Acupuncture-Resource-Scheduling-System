@@ -1,0 +1,27 @@
+import type { PoolClient } from 'pg'
+import type { Desk, RecipientDirectory } from '../../../application/contracts/referrals.js'
+
+export class PgRecipients implements RecipientDirectory {
+  constructor(private readonly db:PoolClient) {}
+  async linked(position:'DOCTOR'|'TECHNICIAN'){
+    const rows=await this.db.query<{id:string}>(`SELECT DISTINCT u.employee_id AS id FROM users u
+      JOIN user_positions r ON u.id=r.user_id AND r.employee_id=u.employee_id
+      LEFT JOIN position_templates t ON t.id=r.template_id
+      WHERE (r.template_id IS NULL OR (t.active AND (CASE WHEN r.position='DOCTOR' THEN 'START_EXAM'
+        ELSE 'START_STEP' END)=ANY(t.actions))) AND r.position=$1 AND u.is_active AND NOT u.must_change_password`,[position])
+    return rows.rows.map(r=>r.id)
+  }
+  async candidates(desk:Desk, targetId?:string) {
+    // Grant changes update users.token_version in the same transaction. Lock that
+    // row before reading grants so the runtime only needs SELECT on user_positions.
+    if (targetId) await this.db.query('SELECT id FROM users WHERE id=$1 FOR SHARE',[targetId])
+    const rows = await this.db.query(`SELECT u.id,u.display_name AS name,u.employee_id AS "employeeId"
+      FROM users u JOIN user_positions r ON r.user_id=u.id AND r.employee_id IS NOT DISTINCT FROM u.employee_id
+      LEFT JOIN position_templates t ON t.id=r.template_id
+      WHERE (r.template_id IS NULL OR (t.active AND (CASE WHEN r.position='GUIDE' THEN 'START_GUIDE'
+        ELSE 'COMPLETE_RECORD' END)=ANY(t.actions))) AND u.is_active AND NOT u.must_change_password AND r.position=$1 AND ($2::uuid IS NULL OR u.id=$2)
+        AND (r.position='GUIDE' OR 'COMPLETE_RECORD'=ANY(r.permissions))
+      ORDER BY u.display_name,u.id`, [desk,targetId??null])
+    return rows.rows
+  }
+}

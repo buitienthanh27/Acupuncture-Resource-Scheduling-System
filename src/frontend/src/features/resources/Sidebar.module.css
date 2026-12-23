@@ -1,6 +1,6 @@
-.side {width:212px;min-height:0;background:#093f3c;z-index:3}
+.side {width:212px;min-height:0;background:var(--cf-sidebar,#0b3d36);z-index:3}
 .side[data-small=true] {width:96px}
-.panel {display:flex;flex-direction:column;height:100%;background:#093f3c;color:#f0faf6;padding:0 13px;min-height:0}
+.panel {display:flex;flex-direction:column;height:100%;background:var(--cf-sidebar,#0b3d36);color:#f0faf6;padding:0 13px;min-height:0}
 .brand {display:flex;align-items:center;gap:10px;padding-left:7px;min-height:82px;font-size:22px;letter-spacing:-.9px}
 .brand img {width:38px;padding:6px;background:#ffffff12;border:1px solid #ffffff42;border-radius:12px}
 .panel nav {flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#588881 transparent}
@@ -14,7 +14,7 @@
 .panel nav svg {width:21px;height:21px}
 .panel nav a:hover,.panel .actions button:hover:enabled {background:#205a54;color:#fff}
 .panel nav a:focus-visible,.panel .actions button:focus-visible {outline:3px solid #e9b96c;outline-offset:-3px}
-.panel nav a[aria-current=page] {background:#b7efda;color:#0b4137;font-weight:600}
+.panel nav a[aria-current=page] {background:var(--cf-selected,#bdebd9);color:#093d34;font-weight:600}
 .panel nav a small {font-size:11px;color:inherit;margin-left:auto;white-space:nowrap}
 .actions {display:flex;align-items:center;border-bottom:1px solid #ffffff26;padding-block:6px;color:#c1dbd3}
 .panel .actions button {flex:1;font-size:13px;font-weight:400;min-height:44px;gap:8px;padding:0 8px;white-space:nowrap}
@@ -35,3 +35,17 @@
 .panel .exit{margin:12px 0;background:#ffffff0e;border:1px solid #ffffff3a;color:white;font-size:14px;min-height:44px}
 .panel[data-small=true] .exit{font-size:12px;padding:0 3px}
 .panel .exit:hover{background:#ffffff21}
+.mobile {display:none}
+@media(max-width:920px){
+  .side:has(.mobile)>.panel {display:none}
+  .side .mobile {display:flex;align-items:center;height:52px;color:#fff;padding:0 8px;gap:8px;font-size:18px}
+  .side .mobile>button{min-height:44px;width:44px;padding:0;background:transparent;color:white;border:none}
+  .mobile details {margin:0 0 0 auto;padding:0}
+  .side .mobile details summary {min-height:44px;padding:4px}
+  .side .mobile details section{inset:calc(100% + 4px) 0 auto auto;max-height:calc(100dvh - 62px);width:min(272px,94vw)}
+  .mobile :is(button,summary):focus-visible {outline:2px solid white;outline-offset:-2px}
+  .overlay{width:min(280px,90vw)}
+  .overlay .brand{min-height:54px}
+  .overlay .panel>details{display:none}
+}
+@media(max-height:480px){.overlay .brand{display:none}.panel nav>div>span{margin-block:10px 6px}}

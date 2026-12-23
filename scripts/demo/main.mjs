@@ -13,6 +13,72 @@ import {createWindow} from '../../dist/desktop/window.js'
 import {startChild} from '../../dist/desktop/host.js'
 
 const verify=process.argv.includes('--verify-demo')
+async function verifyNavigation(win){
+  const web=win.webContents
+  const script=code=>web.executeJavaScript(code)
+  const aside='aside[aria-label="Điều hướng chính"]'
+  assert.equal(await script(`Boolean(window.demoSidebar=document.querySelector(${JSON.stringify(aside)}))`),true)
+  const click=async selector=>{
+    for(let n=0;n<30;n++){
+      const clicked=await script(`(() => {
+        const element=document.querySelector(${JSON.stringify(selector)})
+        if(!element)return false
+        element.click()
+        return true
+      })()`)
+      if(clicked)return
+      await delay(100)
+    }
+    assert.fail('Missing navigation control '+selector+' at '+new URL(web.getURL()).pathname)
+  }
+  const count=path=>script(`performance.getEntriesByType('resource').filter(entry=>new URL(entry.name).pathname===${JSON.stringify(path)}).length`)
+  const waitForHeading=async(path,heading)=>{
+    for(let n=0;n<100;n++){
+      if(await script(`location.pathname+location.search===${JSON.stringify(path)}&&
+        Array.from(document.querySelectorAll('main h1')).some(h=>h.textContent.startsWith(${JSON.stringify(heading)}))`))return
+      await delay(100)
+    }
+    throw new Error('Missing desktop heading at '+path+': '+heading)
+  }
+  const sameSidebar=()=>script(`window.demoSidebar===document.querySelector(${JSON.stringify(aside)})`)
+  const go=async(path,heading)=>{
+    await click(path==='/intake?tab=queue'?'nav[aria-label="Nghiệp vụ quầy"] button[aria-pressed="false"]':
+      'a[href='+JSON.stringify(path)+']')
+    await waitForHeading(path,heading)
+    assert.equal(await sameSidebar(),true,'Sidebar was replaced at '+path)
+  }
+  const routes=[
+    ['/reports/daily','Thực hiện trong ngày'],['/reports/pending','Ngày cần xuất lại'],
+    ['/reports/overruns','Liệu trình vượt số buổi'],['/reports/kpis','KPI vận hành'],
+    ['/simulation','Mô phỏng công suất'],['/catalog','Thủ thuật'],
+    ['/catalog?tab=packages','Gói điều trị'],['/catalog?tab=diagnosis-codes','Mã bệnh'],
+    ['/catalog?tab=policies','Chính sách điều trị'],['/catalog?tab=preferences','Tùy chọn điều phối'],
+    ['/users','Quản lý tài khoản'],['/audit','Nhật ký thao tác'],
+    ['/intake','Tiếp nhận bệnh nhân'],['/intake?tab=queue','Lượt đang hoạt động'],
+    ['/intake/history-import','Nhập lịch sử điều trị'],['/intake/print-sheet','Phiếu dự phòng'],
+    ['/intake/backfill','Nhập bù từ phiếu giấy'],['/resources','Giường và máy'],
+    ['/resources?tab=staff','Nhân viên'],['/resources?tab=calendar','Lịch làm việc'],
+    ['/board','Điều phối điều trị'],
+  ]
+  for(const [path,heading] of routes)await go(path,heading)
+  assert.equal(await count('/api/v1/reports/daily-executions/pending'),1)
+  assert.equal(await count('/api/v1/catalog'),1)
+  await click('summary[aria-label="Tài khoản người trực"]')
+  await go('/ops/status','Tình trạng hệ thống')
+  assert.equal(await script(`Boolean(document.querySelector('details[open] summary[aria-label="Tài khoản người trực"]'))`),false)
+  await go('/ops/backups','Sao lưu và ổ đĩa')
+
+  const [width,height]=win.getSize()
+  try{
+    win.setSize(1024,768)
+    await click('button[aria-label="Mở rộng menu"]')
+    assert.equal(await script(`matchMedia('(max-width:1239px)').matches`),true)
+    await go('/catalog','Thủ thuật')
+    assert.equal(await script(`Boolean(document.querySelector('dialog[aria-label="Điều hướng mở rộng"]'))`),false)
+  }finally{win.setSize(width,height)}
+  console.info('PASS Sidebar persists across '+(routes.length+2)+' desk routes and compact overlay; report and catalog data fetched once per group')
+}
+
 async function run(){
   await app.whenReady()
   const host=await startChild(false,fileURLToPath(new URL('host.mjs',import.meta.url)))
@@ -85,6 +151,9 @@ async function run(){
         await waitForText(labels[i])
         console.info('PASS',user.role,paths[i])
       }
+      await open(0,'/board')
+      await waitForText('An Mẫu')
+      await verifyNavigation(win)
       await open(1,'/intake')
       await waitForText('Dũng Mẫu')
       await waitForText('BN-005')
@@ -92,7 +161,7 @@ async function run(){
       await waitForText('Minh Mẫu · TEST-1')
       await waitForText('Tiếp nhận bệnh nhân')
       console.info('PASS returning patient and prior employee')
-      await open(1,'/reports')
+      await open(1,'/simulation')
       await waitForText('Chạy mô phỏng')
       console.info('PASS demo roles and reports')
       const dir=await mkdtemp(join(tmpdir(),'clinicflow-report-'))
@@ -135,7 +204,24 @@ async function run(){
         await unlink(path).catch(error=>{if(error.code!=='ENOENT')throw error})
         await rmdir(dir)
       }
-      await open(1,'/reports')
+      await open(1,'/intake?tab=patients')
+      await waitForText('Thêm bệnh nhân')
+      const field='document.querySelector(\'input[name="internalCode"]\')'
+      for(let attempt=0;attempt<30&&!await web.executeJavaScript(`Boolean(${field})`);attempt++){
+        await web.executeJavaScript(`Array.from(document.querySelectorAll('button')).find(el=>!el.disabled&&el.textContent.trim()==='Thêm bệnh nhân')?.click()`)
+        await delay(100)
+      }
+      assert.ok(await web.executeJavaScript(`Boolean(${field})`))
+      await web.executeJavaScript(`${field}.value='BAN-NHAP-MAU'; ${field}.dispatchEvent(new Event('input',{bubbles:true}))`)
+      win.show()
+      const draftHidden=once(win,'hide',{signal:AbortSignal.timeout(5000)})
+      win.close()
+      await draftHidden
+      await restore()
+      assert.equal(new URL(web.getURL()).search,'?tab=patients')
+      assert.equal(await web.executeJavaScript(`${field}?.value`),'BAN-NHAP-MAU')
+      console.info('PASS tray preserves the existing patient draft and query for a valid session')
+      await open(1,'/simulation')
       await waitForText('Chạy mô phỏng')
       win.show()
       const hidden=once(win,'hide',{signal:AbortSignal.timeout(5000)})
@@ -148,6 +234,12 @@ async function run(){
       await waitForText('Chạy mô phỏng')
       assert.equal(win.isVisible(),true)
       console.info('PASS tray reopens verified route and preserves login')
+      win.hide()
+      await web.session.cookies.remove(host.origin,'__Host-clinicflow')
+      await restore()
+      await waitForText('Cần đăng nhập lại')
+      assert.equal(await web.executeJavaScript("document.body.innerText.includes('Chạy mô phỏng')"),false)
+      console.info('PASS tray hides workstation content after the session is revoked')
       return await exit(true)
     }
     win.show()

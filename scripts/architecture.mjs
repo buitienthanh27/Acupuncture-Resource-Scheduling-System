@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const owners = new Map()
 for (const [owner, groups] of Object.entries({
   'clinical-operations': [
-    'application/contracts/reporting.ts', 'domain/clinical/', 'application/ports/clinical/', 'application/use-cases/patients/',
+    'application/contracts/reporting.ts', 'application/contracts/worklist.ts', 'application/contracts/referrals.ts', 'application/contracts/clinical-flow.ts', 'domain/clinical/', 'application/ports/clinical/', 'application/use-cases/patients/',
     'domain/scheduling/', 'application/use-cases/scheduling/', 'infrastructure/workers/scheduling/',
     'presentation/routers/execution.ts', 'presentation/routers/dispatch.ts', 'presentation/schemas/simulation.ts',
     'application/use-cases/examinations/', 'application/use-cases/treatments/',
@@ -23,15 +23,15 @@ for (const [owner, groups] of Object.entries({
   'identity-audit-reporting': [
     'domain/reporting/', 'application/ports/reporting.ts', 'application/use-cases/reporting/',
     'infrastructure/excel/daily-workbook.ts', 'presentation/routers/reports.ts',
-    'domain/identity/', 'application/ports/identity.ts', 'application/ports/recovery.ts', 'application/use-cases/identity/',
-    'infrastructure/repositories/identity/', 'infrastructure/security/argon.ts', 'presentation/routers/identity.ts', 'presentation/routers/operations.ts', 'presentation/routers/board-events.ts',
+    'domain/identity/', 'application/ports/identity.ts', 'application/ports/browser.ts', 'application/ports/workstations.ts', 'application/ports/recovery.ts', 'application/use-cases/identity/',
+    'infrastructure/repositories/identity/', 'infrastructure/security/argon.ts', 'infrastructure/security/jwt.ts', 'presentation/routers/browser.ts', 'presentation/routers/templates.ts', 'presentation/routers/web-admin.ts', 'presentation/routers/identity.ts', 'presentation/routers/web-access.ts', 'presentation/routers/clinical-flow.ts', 'presentation/routers/operations.ts', 'presentation/routers/board-events.ts',
   ],
   shared: [
     'domain/shared/', 'application/ports/repository-scope.ts', 'application/use-cases/system/',
     'infrastructure/database/pg-pool.ts', 'infrastructure/database/pg-readiness.ts',
     'infrastructure/database/pg-unit-of-work.ts', 'infrastructure/database/pg-read-snapshot.ts', 'presentation/routers/health.ts',
   ],
-  startup: ['bootstrap/', 'config/settings.ts', 'common/logging.ts', 'main.ts'],
+  startup: ['bootstrap/', 'config/settings.ts', 'config/web.ts', 'common/logging.ts', 'main.ts'],
 })) {
   for (const group of groups) owners.set(group, owner)
 }

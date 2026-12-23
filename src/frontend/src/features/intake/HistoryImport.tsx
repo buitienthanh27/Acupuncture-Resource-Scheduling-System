@@ -4,7 +4,7 @@ import {Link} from 'react-router'
 import {ApiError} from '../resources/api'
 import {useDraft} from '../DraftGuard'
 import {IntakeTabs} from './IntakeTabs'
-import {Sidebar} from '../resources/Navigation'
+import {DeskPage} from '../resources/DeskLayout'
 import type {Session} from '../resources/resources'
 import base from '../resources/Resources.module.css'
 import {useDesk} from './useDesk'
@@ -217,10 +217,9 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
 export function HistoryImport(){
   const ui=useDesk()
   const user=ui.space?.user
-  return <div className={base.shell}>
-    <Sidebar intake user={user} busy={ui.busy} readOnly={false} refresh={ui.reload}/>
+  return <DeskPage section="intake" user={user} busy={ui.busy} readOnly={false} refresh={ui.reload}>
     {user?<ImportForm key={user.id} user={user} expire={ui.expire}/>:<main className={s.page}>
       <p role="status">{ui.busy?'Đang mở…':'Cần phiên đăng nhập hợp lệ để nhập lịch sử.'}</p>
       <Link to="/intake">Trở về quầy</Link></main>}
-  </div>
+  </DeskPage>
 }

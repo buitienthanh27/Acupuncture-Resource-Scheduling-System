@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {Link,useOutletContext} from 'react-router'
 import {Drawer} from '../dispatch/Workspace'
 import {IntakeTabs} from './IntakeTabs'
-import {Sidebar} from '../resources/Navigation'
+import {DeskPage} from '../resources/DeskLayout'
 import type {Session} from '../resources/resources'
 import {ApiError,request} from '../resources/api'
 import {useConfirmation} from '../Confirmation'
@@ -192,8 +192,7 @@ export function Backfill(){
     return ()=>{clearTimeout(timer);cancel.abort()}
   },[query,refresh])
   function reload(){fail(false);list(undefined);load(v=>v+1)}
-  return <div className={base.shell}>
-    <Sidebar intake user={user} readOnly={false} busy={!!selected} refresh={reload}/>
+  return <DeskPage section="intake" user={user} readOnly={false} busy={!!selected} refresh={reload}>
     <main className={s.page}>
       <IntakeTabs current="backfill"/>
       <header><div><h1>Nhập bù từ phiếu giấy</h1><small>Đối chiếu lệnh đã ghi và chọn đúng hồ sơ trước khi nhập.</small></div>
@@ -211,5 +210,5 @@ export function Backfill(){
     {selected&&<PaperForm user={user} patient={selected} close={()=>open(undefined)} complete={ref=>{
       open(undefined);tell('Đã nhập bù phiếu '+ref+' · '+selected.internalCode+' · '+selected.displayName+'.');reload()
     }}/>}
-  </div>
+  </DeskPage>
 }

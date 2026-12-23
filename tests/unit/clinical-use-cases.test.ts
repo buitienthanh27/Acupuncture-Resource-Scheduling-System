@@ -16,7 +16,8 @@ import { ConfirmOrder, ReadOrderOptions } from '../../src/backend/application/us
 import { lockedOrderGuard,ReadOrderReview,ReviewOrder } from '../../src/backend/application/use-cases/treatments/review-order.js'
 import { ConfirmPatientDiagnosis } from '../../src/backend/application/use-cases/treatments/diagnoses.js'
 import type { OrderDependencies } from '../../src/backend/application/ports/clinical/orders.js'
-import { StartInitialExam } from '../../src/backend/application/use-cases/examinations/initial-exams.js'
+import { VisitWorkflow } from '../../src/backend/application/use-cases/patients/visit-workflow.js'
+import { StartInitialExam,FinishExamPendingDetails } from '../../src/backend/application/use-cases/examinations/initial-exams.js'
 
 const tx={} as TransactionContext
 const sample={internalCode:'P',displayName:'Test',phone:'0123456789'}
@@ -221,6 +222,45 @@ it.each([
       expect.objectContaining({due:now+10*60000,deskBuffer:2,staffBuffer:1}),'exam')
   }
   expect(lockAndRead).toHaveBeenCalledWith(tx,{employees:['doc'],beds:['desk'],machines:[]})
+})
+
+it('OC07 POS-02 reception finds the existing visit under the patient lock without repeating check-in',async()=>{
+  const {deps,current,checkIn}=await frontDesk()
+  await new ToggleIntakeGate(deps).execute(user,{windowKey:checkIn.windowKey,gate:'OPEN'})
+  await new CheckInPatientVisit(deps).execute(user,checkIn)
+  const args=[{orders:deps},{},{},{}] as unknown as ConstructorParameters<typeof VisitWorkflow>
+  const workflow=new VisitWorkflow(...args)
+  const actor={accountId:'a',employeeId:null,stationId:'one',position:'RECEPTION' as const,
+    mayCompleteRecord:false,mayRecordDischarge:false,mayCloseCourse:false,mayApproveResume:false,
+    mayReviewCategory:false,mayConfirmForOther:false}
+  const command={...checkIn,action:'CHECK_IN' as const,key:'repeated',expectedConfigVersion:1,expectedRecoveryEpoch:'epoch'}
+  const result=await workflow.execute(tx,actor,command,null,user)
+  expect(result).toEqual({existing:true,visitId:current().visit!.id,status:'WAITING_INITIAL_EXAM',version:1})
+  await expect(workflow.execute(tx,{...actor,position:'TECHNICIAN'},command,null,user)).rejects.toThrow('FORBIDDEN')
+})
+
+it('OC07 POS-03 missing details keep the original exam and both buffers, failed audit does not publish',async()=>{
+  const {deps,current,checkIn}=await frontDesk()
+  await new ToggleIntakeGate(deps).execute(user,{windowKey:checkIn.windowKey,gate:'OPEN'})
+  await new CheckInPatientVisit(deps).execute(user,checkIn)
+  const {course,visit}=current()
+  visit!.state='IN_INITIAL_EXAM'
+  const held={id:'exam',started:50,examinerId:'doc',examDeskId:'desk',staffBuffer:1,deskBuffer:2}
+  const finish=vi.fn()
+  const scoped=vi.fn(()=>({running:async()=>held,finish}))
+  const d={...deps,desk:{forTransaction:scoped},resources:{lockAndRead:vi.fn()},publish:vi.fn()} as unknown as DeskDependencies
+  const input={patientId:'p',visitId:visit!.id,version:visit!.version,courseId:course!.id,
+    courseVersion:course!.version,examId:held.id,result:'Exam result'}
+  const action=new FinishExamPendingDetails(d)
+  vi.mocked(d.security.record).mockRejectedValueOnce(new Error('audit failed'))
+  await expect(action.execute(user,input)).rejects.toThrow('audit failed')
+  expect(d.publish).not.toHaveBeenCalled()
+  const receipt=await action.execute(user,input)
+  expect(receipt.value).toMatchObject({visitId:visit!.id,status:'PENDING_ORDER_DETAILS'})
+  expect(finish).toHaveBeenCalledWith(expect.objectContaining({state:'PENDING_ORDER_DETAILS'}),held,95,user.actor,input.result)
+  expect(scoped).toHaveBeenCalledWith(tx)
+  expect(d.security.remember).toHaveBeenCalledWith(tx,expect.objectContaining({operation:'EXAM_FINISHED_PENDING_ORDER'}),receipt)
+  expect(d.publish).toHaveBeenCalledTimes(1)
 })
 
 async function orderScenario(){

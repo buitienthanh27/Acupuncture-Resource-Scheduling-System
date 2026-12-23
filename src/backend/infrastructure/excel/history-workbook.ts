@@ -6,7 +6,8 @@ import { crc32 } from 'node:zlib'
 import { DomainError } from '../../domain/shared/domain-error.js'
 import { historyColumns, type SheetRow } from '../../domain/clinical/history-import.js'
 
-export const historyTemplate=()=>readFile('Docs/requirements/templates/ClinicFlow-History-v1.xlsx')
+const template=new URL('../../../../Docs/requirements/templates/ClinicFlow-History-v1.xlsx',import.meta.url)
+export const historyTemplate=()=>readFile(template)
 const invalid=():never=>{throw new DomainError('INVALID_WORKBOOK')}
 const decode=new TextDecoder('utf-8',{fatal:true})
 async function archive(input:Buffer){
@@ -56,17 +57,20 @@ function sheet(xml:string,shared:string[]){
   const rows:SheetRow[]=[]
   let line=0,col=-1,kind='',val='',inside=false,header=false,formula=false
   let cells:(string|number)[]=[]
+  const seen=new Set<number>()
   parse(xml,(tag,attr)=>{
     if(tag==='row'){
       const n=Number(attr.r)
       if(!Number.isSafeInteger(n)||n<=line||n>1048576) invalid()
-      line=n;cells=[];formula=false
+      line=n;cells=[];seen.clear();formula=false
     }
     if(tag==='c'){
-      const ref=/^([A-Z]+)(\d+)$/.exec(attr.r??'')
+      const ref=/^([A-Z]{1,3})(\d+)$/.exec(attr.r??'')
       if(!ref||Number(ref[2])!==line) return invalid()
-      col=ref[1]!.length===1?ref[1]!.charCodeAt(0)-65:26
-      if(cells[col]!==undefined) invalid()
+      col=-1
+      for(const letter of ref[1]!)col=(col+1)*26+letter.charCodeAt(0)-65
+      if(col>=16384||seen.has(col))invalid()
+      seen.add(col)
       kind=attr.t??'n';val=''
     }
     if(tag==='f'&&line>=6) formula=true
@@ -76,11 +80,11 @@ function sheet(xml:string,shared:string[]){
     if(tag==='c'&&line>=6){
       if(val.length>5000) invalid()
       let parsed:string|number=val.trim()
-      if(kind==='s') parsed=shared[Number(val)]??invalid()
+      if(kind==='s'&&val.trim()) parsed=shared[Number(val)]??invalid()
       else if(kind==='n'&&val.trim()) parsed=Number(val)
       else if(!['n','inlineStr','str','d'].includes(kind)&&val)formula=true
-      if(col>=16&&parsed!=='')invalid()
-      cells[col]=typeof parsed==='string'?parsed.trim():parsed
+      if(col>=historyColumns.length){if(parsed!=='')invalid()}
+      else cells[col]=typeof parsed==='string'?parsed.trim():parsed
     }
     if(tag==='row'&&line===6){
       header=!formula&&historyColumns.every((v,i)=>cells[i]===v)
