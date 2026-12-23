@@ -43,6 +43,8 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 
 **OC-07 · Tổng quan vận hành.** Mở Báo cáo vào KPI vận hành. Đếm theo lượt, người và buổi trong kỳ. Năm nhóm chờ và trạng thái giường lấy theo cùng mốc đọc với Bảng điều phối, tạm vắng tách riêng. Phương án giải thích tiêu chí ưu tiên, nhận trọn lượt và số lần đổi người giữa các thủ thuật. [Cách thử](../../README.md#xem-tổng-quan-vận-hành) · [Kiểm thử](evidence/oc07-operational-overview.md).
 
+**OC-07 · Lịch khám và điều trị.** Từ mốc Dashboard `90dd046`, tách quyền nhận khám, nhận điều trị và năng lực bác sĩ. Giữ đúng mã bàn và nhân viên ngay khi giao khám. Cùng người không vừa khám vừa giám sát máy. Sau bàn giao, tải của người nhận bắt đầu lúc nhận, giờ chạy máy giữ nguyên. [Migration 069 và kiểm hai quầy](evidence/oc07-shared-calendar.md).
+
 ## OC07-PATIENTS
 
 **23/12/2026 · Chủ dự án chốt BN01A–BN08A trong trao đổi OC-07.** Tám phương án trong [review Bệnh nhân](../requirements/oc07-patient-review.md) chuyển thành yêu cầu web. Tiếp nhận mở ở ô tìm hoặc quét, phân biệt người trùng sau đối chiếu, cho ghi rõ chưa biết năm sinh. Mã mới tự tăng qua năm. Quầy tạo và nhận khách mới có mặt hoặc xác nhận sổ khớp trong một thao tác. Trả kết quả từng bước khi gián đoạn. Danh sách lưu hồ sơ riêng và mở ba ngày hoạt động gần nhất. Lượt hôm nay ưu tiên lượt chưa xong.

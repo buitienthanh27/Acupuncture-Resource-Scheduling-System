@@ -1,5 +1,7 @@
 # 02. Database Low-Level Design (LLD) — Thiết Kế Chi Tiết Cơ Sở Dữ Liệu PostgreSQL 18
 
+> **OC-07 · [069](../../src/backend/infrastructure/database/migrations/069_reservation_identity.sql)** · Lượt chuyển buổi phải cùng người và cùng liệu trình. Trong `resource_reservations`, bốn cột sinh tự động từ trạng thái, loại và ID bảo vệ liên kết đang giữ tới nhân viên, máy hoặc đúng loại bàn/giường. Không đổi ID đã nhả. Giữ EXCLUDE theo pha, kiểm thêm khác chủ giữa dự kiến và thực tế trong giao dịch. [Kiểm nâng cấp và hai quầy](../process/evidence/oc07-shared-calendar.md).
+
 > **OC-07 · Danh mục và chồng pha.** [065–067](../requirements/oc07-catalog.md) bổ sung nhóm, mẫu có phiên bản, bệnh chi tiết, phòng và `condition_phase_rules` thuộc resources-catalog. Khóa ngoại đến nhóm và hai phiên bản thủ thuật có thứ tự. Mỗi bộ ba chỉ có một bản đang dùng. Đổi quy tắc đóng bản cũ và tạo bản mới. Lưu người duyệt và thời gian. Chỉ định lưu nhóm chính, ID bản quy tắc và cặp mục thực tế trong `treatment_orders.clinical_review`. Khóa ngoại của quy tắc bảo vệ danh mục, dịch vụ kiểm lại tham chiếu trong JSON. Khi thu hồi năng lực chưa đến hạn, khoảng rỗng [t,t) không cấp quyền. Không xóa việc đã làm.
 
 > **[OC-07 · Bệnh nhân BN01A–BN08A](../requirements/oc07-patient-review.md)** · Phạm vi web đã chốt ngày 23/12/2026. Giữ ID và mã cũ. Mã hiển thị mới tăng xuyên năm, không phụ thuộc tên hay ngày sinh. Phân biệt ngày sinh đầy đủ, chỉ năm và chưa rõ. Chung điện thoại chỉ gợi ý đối chiếu. Kiểm định danh duy nhất và một lượt hoạt động cả khi hai quầy ghi đồng thời.

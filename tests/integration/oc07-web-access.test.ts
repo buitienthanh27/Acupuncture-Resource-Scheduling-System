@@ -8,6 +8,8 @@ import { readMigration } from '../migrations.js'
 import { call, certificates, hostConfig } from '../web-certificates.js'
 import { composeWebAccess } from '../../src/backend/bootstrap/web-access.js'
 import { PgFlow } from '../../src/backend/infrastructure/repositories/clinical/flow.js'
+import { PgClinicalReader } from '../../src/backend/infrastructure/repositories/clinical/scheduling.js'
+import { PgRecipients } from '../../src/backend/infrastructure/repositories/identity/recipients.js'
 import { startWebHost } from '../../src/backend/bootstrap/web-host.js'
 import { PgDispatchLease } from '../../src/backend/infrastructure/database/pg-dispatch-lease.js'
 import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
@@ -58,7 +60,7 @@ beforeAll(async () => {
     await client.query(`UPDATE scheduling_policies SET concurrent_pairs=${pair}`)
 
     await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
-    for(const name of ['065_condition_catalog','066_details_rooms','067_condition_phase_rules','068_dispatch_permissions'] as const)
+    for(const name of ['065_condition_catalog','066_details_rooms','067_condition_phase_rules','068_dispatch_permissions','069_reservation_identity'] as const)
       await client.query(await readMigration(name))
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
       (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
@@ -1038,6 +1040,28 @@ it('POS-13/29 machine phases, pause approval, monitor handoff and day guard afte
   const saved=await send(coordinator,handoff,200,key)
   expect(await send(coordinator,handoff,200,key)).toEqual(saved)
   await send(coordinator,handoff,409)
+  // 3.2: the effective boundary belongs to the handoff, not the original machine start.
+  await uow.run(async tx=>{
+    const database=uow.resolve(tx)
+    const roster=new PgRecipients(database)
+    const staffIds=await roster.linked('TECHNICIAN')
+    expect(staffIds).toContain(target.id)
+    const fact=(await database.query(`SELECT session_id,effective_segments FROM treatment_session_steps
+      WHERE id=$1`,[run.id])).rows[0]
+    const monitors=fact.effective_segments.filter((x:{kind:string})=>x.kind==='MONITOR')
+    const boundary=monitors.at(-1).start
+    expect(boundary).toBeGreaterThan(monitors[0].start)
+    expect(monitors.at(-2)).toMatchObject({employeeId:performer,end:boundary})
+    expect(monitors.at(-1)).toMatchObject({employeeId:target.id,end:null})
+    const jobs=new PgFlow(uow.resolve)
+    expect(await jobs.assigned(tx,fact.session_id,performer,run.id)).toBe(false)
+    expect(await jobs.assigned(tx,fact.session_id,target.id,run.id)).toBe(true)
+    const calendar=new PgClinicalReader(uow.resolve)
+    const duty=await calendar.responsibilities(tx,target.id)
+    expect(duty.busy).toContainEqual(expect.objectContaining({kind:'MONITOR',start:boundary,end:null}))
+    expect((await calendar.holds(tx,boundary)).filter(h=>h.stepId===run.id && h.kind==='MONITOR'))
+      .toEqual([expect.objectContaining({id:target.id,start:boundary,end:null})])
+  })
   tech=await loginTech(performer)
   await send(tech,await operation('COMPLETE_STEP',run.id),404)
   tech=await loginTech(target.id)

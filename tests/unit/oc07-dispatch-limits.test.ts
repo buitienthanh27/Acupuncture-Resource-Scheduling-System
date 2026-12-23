@@ -1,5 +1,8 @@
 import { expect,it } from 'vitest'
-import { at,busy,demand,direct,fixture,staff } from './scheduling-fixture.js'
+import { at,busy,demand,direct,electric,fixture,staff } from './scheduling-fixture.js'
+import { available,claims } from '../../src/backend/domain/scheduling/availability.js'
+import { webInputs } from '../../src/backend/application/use-cases/scheduling/web-plan.js'
+import type { TransactionContext } from '../../src/backend/domain/shared/transaction-context.js'
 import { gapFinder } from '../../src/backend/domain/scheduling/gaps.js'
 import { solve } from '../../src/backend/domain/scheduling/solve.js'
 import { previewManual } from '../../src/backend/domain/scheduling/manual.js'
@@ -55,4 +58,42 @@ it('POS-19-S5 direct physician step excludes even qualified technicians in manua
   expect(()=>previewManual(s,manual)).toThrow()
   plan.parts[0]!.employee='a'
   expect(invalidPlacement(s,p,plan,[])).toBe('EMPLOYEE_UNAVAILABLE')
+})
+
+it('POS-07-S2 POS-19-S2 blocks monitoring against planned and actual examinations, in either order',()=>{
+  const s=fixture([demand('P',[electric])])
+  const plan=solve(s).schedule[0]!
+  const run=plan.parts[1]!
+  const worker=s.employees[0]!
+  const exam={...run,kind:'EXAM' as const,employee:worker.id,equipment:'desk',start:at(7),end:at(17),busyUntil:at(18)}
+  const booking=claims({...plan,bed:'G2',visit:'other',parts:[exam]})
+  expect(available(worker,exam,'',claims(plan))).toBe(false)
+  expect(available(worker,run,'electric',booking)).toBe(false)
+  expect(invalidPlacement(s,s.queue[0]!,plan,booking)).toBe('EMPLOYEE_UNAVAILABLE')
+  expect(solve({...s,holds:booking}).schedule[0]?.start).toBe(at(18))
+  const ongoing=booking.map(h=>({...h,phase:'ACTUAL' as const,end:null}))
+  expect(solve({...s,holds:ongoing}).schedule).toHaveLength(0)
+  expect(available(worker,run,'electric',[busy(worker.id,7,18)])).toBe(true)
+  expect(available(worker,run,'electric',booking.map(h=>({...h,end:run.start})))).toBe(true)
+})
+
+it('POS-07 POS-19-S5 forecast respects separate exam and treatment switches without losing doctor-only staff',async()=>{
+  const patient={...demand(),needsExam:true}
+  const web={
+    clinicians:async (_tx:TransactionContext,position:string)=>position==='DOCTOR'?['doctor','both']:['both','tech'],
+    availability:async()=>['doctor','both','tech'].map(id=>({id,exam:id==='doctor',treat:id!=='doctor',start:null,end:null})),
+    store:{measured:async()=>[patient.id],awaitingGuidance:async()=>[],usedToday:async()=>false},
+  }
+  const s=fixture([patient])
+  s.beds=[...s.beds,{...s.beds[0]!,kind:'EXAM_DESK',id:'desk'}]
+  s.employees=['doctor','both','tech','detached'].map(id=>staff(id))
+  await webInputs(web,{} as TransactionContext,{snapshot:s,programs:[]})
+  const plan=solve(s).schedule[0]!
+  expect(plan.parts[0]?.employee).toBe('doctor')
+  expect(plan.parts[1]?.employee).not.toBe('doctor')
+  s.employees=s.employees.filter(e=>e.id!=='doctor')
+  expect(solve(s).schedule).toHaveLength(0)
+  const method=direct('heat')
+  const treatment=demand('T',[{...method,steps:method.steps.map(step=>({...step,requiresDoctor:true}))}])
+  expect(solve({...s,queue:[treatment]}).schedule[0]?.parts[0]?.employee).toBe('both')
 })

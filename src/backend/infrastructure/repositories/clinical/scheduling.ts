@@ -4,6 +4,10 @@ import type { TransactionContext as Tx } from '../../../domain/shared/transactio
 import type { Hold } from '../../../domain/scheduling/model.js'
 
 const ms = (column: string) => 'floor(extract(epoch FROM ' + column + ')*1000)::float8'
+// A handoff changes staff occupancy, never the start of the patient's machine timer.
+const monitorStart = `coalesce((SELECT (seg->>'start')::float8 FROM jsonb_array_elements(st.effective_segments) seg
+  WHERE seg->>'kind'='MONITOR' AND seg->>'end' IS NULL AND seg->>'employeeId'=st.monitor_employee_id::text
+  LIMIT 1),${ms('st.actual_started_at')})`
 
 export class PgClinicalReader implements ClinicalReader {
   constructor(private readonly resolve: (tx: Tx) => PoolClient) {}
@@ -20,7 +24,7 @@ export class PgClinicalReader implements ClinicalReader {
         AND (upper_inf(r.occupied_range) OR upper(r.occupied_range)>statement_timestamp())
       UNION ALL
       SELECT st.session_id,'MONITOR',st.status<>'PLANNED',
-        CASE WHEN st.status='PLANNED' THEN ${ms('lower(st.planned_range)')} ELSE ${ms('st.actual_started_at')} END,
+        CASE WHEN st.status='PLANNED' THEN ${ms('lower(st.planned_range)')} ELSE ${monitorStart} END,
         CASE WHEN st.status='PLANNED' THEN ${ms('upper(st.planned_range)')} END,NULL
       FROM treatment_session_steps st JOIN treatment_sessions t ON t.id=st.session_id
       WHERE st.monitor_employee_id=$1 AND st.step_kind='MACHINE_RUN' AND t.status IN ('RESERVED','IN_PROGRESS')
@@ -78,17 +82,16 @@ export class PgClinicalReader implements ClinicalReader {
     return (await this.resolve(tx).query<Hold>(`
       SELECT resource_kind AS kind, resource_id AS id, reservation_phase AS phase,
         COALESCE(session_step_id, initial_exam_id, id)::text AS "stepId",
-        ${ms('lower(occupied_range)')} AS start, ${ms('upper(occupied_range)')} AS "end"
+        ${ms('lower(occupied_range)')} AS start, ${ms('upper(occupied_range)')} AS "end",
+        initial_exam_id IS NOT NULL AND resource_kind='STAFF_DIRECT' AS examination
       FROM resource_reservations WHERE ($2::uuid IS NULL OR session_id IS DISTINCT FROM $2::uuid) AND status='ACTIVE' AND occupied_range && tstzrange($1,NULL,'[)')
       UNION ALL
       SELECT 'MONITOR', monitor_employee_id, CASE WHEN status='PLANNED' THEN 'PLANNED' ELSE 'ACTUAL' END, id::text,
-        CASE WHEN status='PLANNED' THEN ${ms('lower(planned_range)')}
-          ELSE coalesce((SELECT (seg->>'start')::float8 FROM jsonb_array_elements(effective_segments) seg
-            WHERE seg->>'kind'='MONITOR' AND seg->>'end' IS NULL LIMIT 1),${ms('actual_started_at')}) END,
-        CASE WHEN status='PLANNED' THEN ${ms('upper(planned_range)')} ELSE NULL END
-      FROM treatment_session_steps WHERE session_id IS DISTINCT FROM $2::uuid AND step_kind='MACHINE_RUN' AND monitor_employee_id IS NOT NULL AND
+        CASE WHEN status='PLANNED' THEN ${ms('lower(planned_range)')} ELSE ${monitorStart} END,
+        CASE WHEN status='PLANNED' THEN ${ms('upper(planned_range)')} ELSE NULL END, false
+      FROM treatment_session_steps st WHERE session_id IS DISTINCT FROM $2::uuid AND step_kind='MACHINE_RUN' AND monitor_employee_id IS NOT NULL AND
         (status IN ('IN_PROGRESS','PAUSED') OR (status='PLANNED' AND upper(planned_range)>$1 AND EXISTS (
-          SELECT FROM treatment_sessions t WHERE t.id=treatment_session_steps.session_id AND t.status IN ('RESERVED','IN_PROGRESS'))))
+          SELECT FROM treatment_sessions t WHERE t.id=st.session_id AND t.status IN ('RESERVED','IN_PROGRESS'))))
       ORDER BY kind,id,start,"stepId"`, [new Date(asOf),omitSession ?? null])).rows
   }
 

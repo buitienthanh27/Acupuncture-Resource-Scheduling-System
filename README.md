@@ -40,6 +40,8 @@ Dùng bộ 10 lượt ở trên. Mỗi cách dưới đây bắt đầu với m�
 
 Chạy `npm.cmd run test:dispatch-actions` để kiểm cả hai cách phân và tác vụ nền trên dữ liệu giả riêng. [Bằng chứng kiểm thử](Docs/process/evidence/oc07-dispatch-actions.md).
 
+Chạy `npm.cmd run test:shared-calendar` để thử hai quầy cùng giao bác sĩ, giữ giường và kiểm giờ làm cá nhân trên PostgreSQL 18. Mỗi tình huống dùng dữ liệu giả riêng. [Lịch chung và nâng cấp 069](Docs/process/evidence/oc07-shared-calendar.md).
+
 ## Xem tổng quan vận hành
 
 Dùng `npm.cmd run web:dispatch` và đăng nhập `owner`. Mở **Báo cáo → KPI vận hành → Tổng quan** hoặc vào [trang báo cáo](http://localhost:5173/reports/kpis). Mật khẩu thử nằm trong cửa sổ chạy web.

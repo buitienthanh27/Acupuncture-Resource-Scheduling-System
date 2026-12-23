@@ -12,7 +12,9 @@ import { gapFinder,requiredMinutes } from '../../../domain/scheduling/gaps.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
 import { allocateGroup, lockQueue } from './commit.js'
 
-type WebEligibility=Pick<WebClinic,'store'|'availability'|'clinicians'>
+type WebEligibility=Pick<WebClinic,'availability'|'clinicians'> & {
+  store:Pick<WebClinic['store'],'measured'|'awaitingGuidance'|'usedToday'>
+}
 
 // Apply the same web guards to recommendation, manual preview and both reads of the server loop.
 export async function webInputs(web:WebEligibility,tx:Tx,inputs:Inputs) {
@@ -27,10 +29,13 @@ export async function webInputs(web:WebEligibility,tx:Tx,inputs:Inputs) {
   const doctors=new Set(await web.clinicians(tx,'DOCTOR'))
   s.employees=s.employees.filter(e=>{
     const w=windows.get(e.id)
-    if(!linked.has(e.id)||!w?.treat)return false
+    if(!w)return false
+    e.canTreat=e.canTreat&&linked.has(e.id)&&w.treat
+    // A physician may decline new examinations and still perform an assigned treatment.
     e.canExamine=e.canExamine&&doctors.has(e.id)
+    e.acceptsExam=w.exam
     if(w.start!==null && w.end!==null)e.hours={start:w.start,end:w.end}
-    return true
+    return e.canTreat || (e.canExamine && e.acceptsExam)
   })
   return inputs
 }

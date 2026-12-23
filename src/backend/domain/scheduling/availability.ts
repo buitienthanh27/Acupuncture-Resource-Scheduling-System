@@ -42,12 +42,15 @@ export function withinHours(s:Snapshot,e:Employee,p:Part) {
 export function available(e: Employee, part: Part, procedure: string, holds: readonly Hold[]) {
   if (e.employment !== 'ACTIVE' || e.duty !== 'ON_DUTY' || e.pending !== null) return false
   if (part.kind === 'EXAM') {
-    if (!e.canExamine || monitorPeak(holds, e.id, { start: part.start, end: part.busyUntil })) return false
+    if (!e.canExamine || e.acceptsExam === false || monitorPeak(holds, e.id, { start: part.start, end: part.busyUntil })) return false
   } else {
     if (!e.canTreat) return false
     if (part.kind !== 'MOVE' && !qualified(e, procedure, part.kind, part)) return false
   }
-  if (part.kind === 'MACHINE_RUN') return monitorPeak(holds, e.id, part) < (e.monitorLimit ?? 0)
+  if (part.kind === 'MACHINE_RUN') {
+    if (holds.some(h => h.examination && h.id === e.id && overlaps(h, part))) return false
+    return monitorPeak(holds, e.id, part) < (e.monitorLimit ?? 0)
+  }
   return !holds.some(h => h.kind === 'STAFF_DIRECT' && h.id === e.id &&
     overlaps(h, { start: part.start, end: part.busyUntil }))
 }
@@ -55,7 +58,9 @@ export function available(e: Employee, part: Part, procedure: string, holds: rea
 export function claims(p: Placement): Hold[] {
   const result: Hold[] = []
   function add(kind: Hold['kind'], id: string, start: number, end: number, step: number) {
-    result.push({ kind, id, start, end, stepId: p.visit + '/' + step, phase: 'PLANNED' })
+    const examination = kind === 'STAFF_DIRECT' && p.parts[step]?.kind === 'EXAM'
+    result.push({ kind, id, start, end, stepId: p.visit + '/' + step, phase: 'PLANNED',
+      ...(examination ? { examination } : {}) })
   }
   add('BED', p.bed, p.start, p.release, -1)
   for (const [i, part] of p.parts.entries()) {

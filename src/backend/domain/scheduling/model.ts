@@ -6,6 +6,7 @@ export interface Qualification extends Interval { procedureId: string; skills: r
 export interface Employee {
   id: string; version: number; employment: 'ACTIVE' | 'INACTIVE'; duty: 'ON_DUTY' | 'OFF_DUTY' | 'ON_BREAK'
   pending: 'OFF_DUTY' | 'ON_BREAK' | null; monitorLimit: number | null; canTreat: boolean; canExamine: boolean
+  acceptsExam?: boolean
   hours?: {start:number;end:number}
   qualifications: readonly Qualification[]
 }
@@ -20,6 +21,7 @@ export interface Machine {
 export interface Hold extends Interval {
   kind: 'BED' | 'MACHINE' | 'STAFF_DIRECT' | 'MONITOR' | 'EXAM_DESK'
   id: string; phase: 'ACTUAL' | 'PLANNED'; stepId: string
+  examination?: boolean
 }
 export interface OrderItem {
   id: string; procedureId: string; versionId: string; device: string | null; dependsOn: readonly string[]

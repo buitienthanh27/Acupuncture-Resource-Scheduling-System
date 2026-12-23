@@ -71,7 +71,7 @@ export class PgFlow implements FlowStore {
     await db.query(`INSERT INTO resource_reservations(id,resource_kind,resource_id,reservation_phase,initial_exam_id,occupied_range)
       VALUES(uuidv4(),'EXAM_DESK',$1,'PLANNED',$3,tstzrange($4,$5,'[)')),
             (uuidv4(),'STAFF_DIRECT',$2,'PLANNED',$3,tstzrange($4,$6,'[)'))`,
-    [employee,desk,v.examId,new Date(start),new Date(deskEnd),new Date(staffEnd)])
+    [desk,employee,v.examId,new Date(start),new Date(deskEnd),new Date(staffEnd)])
   }
   async awaitingGuidance(tx:Tx,ids:string[]){
     const rows=await this.resolve(tx).query<{id:string}>(`SELECT visit_id AS id FROM visit_work_assignments
