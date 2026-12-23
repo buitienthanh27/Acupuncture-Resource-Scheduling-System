@@ -1,3 +1,4 @@
+import { phaseApproval } from '../../../domain/clinical/phase-approval.js'
 import type {TransactionContext as Tx} from '../../../domain/shared/transaction-context.js'
 import {requireFact,type Course,type Visit} from '../../../domain/clinical/intake.js'
 import {diagnosisReview,evaluateOrder,reviewScope,type ReviewItem} from '../../../domain/clinical/history.js'
@@ -42,6 +43,10 @@ export async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:S
   const signed=order.version===1?order.evidence.runWithDirect:undefined
   const validSigned=signed && includes(order.pairs,signed) &&
     includes(supported(order.items,order.pkg.concurrentPairs??[],policy.concurrentPairs),signed)
+  const exact=signed&&order.items[0]?.orderItemId===signed[0]&&order.items[1]?.orderItemId===signed[1]&&
+    order.pairs.some(([a,b])=>a===signed[0]&&b===signed[1])
+  const grant=exact&&phaseApproval(catalog,policy.concurrentPairs,order.pkg,order.items,order.evidence)
+  const overlap=signed&&grant?{items:signed,allowSameEmployee:grant.allowSameEmployee}:undefined
   const invalid=order.pairs.filter(pair=>!includes(possible,pair)&&!(validSigned&&signed&&includes([signed],pair))&&
     pair.some(id=>!order.started.includes(id)))
   const historyRevision=d.digest(JSON.stringify([v.patientId,v.id,chart,order.version,version,c.version,state.epoch]))
@@ -59,13 +64,16 @@ export async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:S
   const ack=order.ack
   const overrun=c.total!==null&&c.completed>=c.total&&!(ack&&ack.courseId===c.id&&ack.visitId===v.id&&
     ack.courseVersion===c.version&&ack.completed===c.completed&&ack.total===c.total)
-  return {order,policy,catalog,chart,historyRevision,retired,locked,conditions,possible,impacted,affected,scope,
+  return {order,overlap,policy,catalog,chart,historyRevision,retired,locked,conditions,possible,impacted,affected,scope,
     changed,overrun,target,needsReview:!!needsReview,decision:code.code===chart.diagnoses[0]?.primaryCode?'CONTINUE':'ADJUST',
     diagnosis:chart.current,code}
 }
 
 // Caller keeps the transaction through allocation/start and binds the plan to this exact order version.
 export async function lockedOrderGuard(d:OrderDependencies,tx:Tx,patientId:string,visitId:string,orderVersion:number,phase:'COMMIT'|'START',effectiveAt?:number){
+  return (await lockedOrder(d,tx,patientId,visitId,orderVersion,phase,effectiveAt)).conditions
+}
+export async function lockedOrder(d:OrderDependencies,tx:Tx,patientId:string,visitId:string,orderVersion:number,phase:'COMMIT'|'START',effectiveAt?:number){
   const patient=await d.patients.forTransaction(tx).get(patientId,true)
   requireFact(patient?.active&&!patient.historyReviewRequired,'HISTORY_REVIEW')
   const visits=d.visits.forTransaction(tx)
@@ -78,7 +86,7 @@ export async function lockedOrderGuard(d:OrderDependencies,tx:Tx,patientId:strin
   requireFact(check.order.version===orderVersion,'STALE_REVISION')
   requireFact(!check.overrun,'COURSE_OVERRUN')
   requireFact(!check.chart.history.reviewRequired&&!check.changed&&!check.affected.hold.length,'HISTORY_REVIEW')
-  return check.conditions
+  return check
 }
 
 export class ReadOrderReview {

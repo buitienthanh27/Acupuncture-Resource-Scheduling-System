@@ -1,3 +1,4 @@
+import { phaseApproval } from '../../../domain/clinical/phase-approval.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { confirmDiagnosis,diagnosisReview,evaluateOrder,type ClinicalReview } from '../../../domain/clinical/history.js'
 import { exam,queue,requireFact,type Course,type Visit } from '../../../domain/clinical/intake.js'
@@ -6,12 +7,12 @@ import type { Identity } from '../../ports/clinical/intake.js'
 import { execute,current,type VisitTarget } from '../patients/desk-actions.js'
 
 type State=Awaited<ReturnType<OrderDependencies['windows']['current']>>
-async function evaluate(d:OrderDependencies,tx:Tx,actor:string,v:Visit,course:Course,state:State){
+async function evaluate(d:OrderDependencies,tx:Tx,actor:string,v:Visit,course:Course,state:State,includeTemplates=false){
   requireFact(v.state==='PENDING_EXTERNAL'||v.state==='PENDING_ORDER_DETAILS'||v.state==='IN_INITIAL_EXAM','INVALID_EXAM_TRANSITION')
   const {policy,version}=await d.resources.configuration(tx)
   requireFact(policy&&state.configVersion===version,'POLICY_UNAVAILABLE')
   const chart=await d.orders.chart(tx,v.patientId)
-  const catalog=await d.resources.treatmentOptions(tx)
+  const catalog=await d.resources.treatmentOptions(tx,includeTemplates)
   if(chart.current&&!chart.current.code){
     const records=await d.resources.historyOptions(tx)
     const record=records.diagnoses.find(r=>r.id===chart.current?.catalogId)
@@ -37,18 +38,28 @@ export class ReadOrderOptions {
       requireFact(visit&&visit.id===visitId&&course&&course.id===visit.courseId,'STALE_REVISION')
       const state=await d.windows.current(tx,true)
       requireFact(!state.recovery,'RECOVERY_REQUIRED')
-      const {chart,catalog,historyRevision,policy,review}=await evaluate(d,tx,actor,visit,course,state)
+      const {chart,catalog,historyRevision,policy,review}=await evaluate(d,tx,actor,visit,course,state,true)
       const history={...chart.history,reviewRequired:patient.historyReviewRequired||chart.history.reviewRequired}
       const packages=catalog.packages.map(pkg=>{
         const available=pkg.procedureIds.length>0&&pkg.procedureIds.every(id=>catalog.methods.some(m=>m.procedureId===id))
         const conditions=available?evaluateOrder(history,pkg.procedureIds.map((procedureId,i)=>({
           procedureId,orderItemId:'preview/'+i})),policy,state.now):[]
-        return {...pkg,available,conditions,allowedPairs:pkg.concurrentPairs?.filter(([a,b])=>
-          policy.concurrentPairs.some(([x,y])=>x===a&&y===b||x===b&&y===a))??[]}
+        const approved=(pkg.concurrentPairs??[]).flatMap(([a,b])=>{
+          const machine=catalog.methods.find(m=>m.procedureId===a)
+          const direct=catalog.methods.find(m=>m.procedureId===b)
+          if(!machine||!direct||!policy.concurrentPairs.some(([x,y])=>x===a&&y===b))return []
+          return (catalog.phaseRules??[]).filter(r=>r.machineVersionId===machine.id&&r.directVersionId===direct.id)
+            .map(r=>({primaryGroupId:r.groupId,overlapRuleId:r.id,runWithDirect:[a,b],allowSameEmployee:r.allowSameEmployee}))
+        })
+        // No pair is authorized by the package alone. Only offer choices for the selected primary group.
+        const phaseOptions=Object.groupBy(approved,r=>r.primaryGroupId)
+        return {...pkg,available,conditions,phaseOptions,allowedPairs:[]}
       })
       const current=chart.current
       return {actorId:actor,visitId,version:visit.version,courseVersion:course.version,configVersion:state.configVersion,
         epoch:state.epoch,historyRevision,packages,methods:catalog.methods,diagnoses:catalog.diagnoses,
+        primaryGroups:catalog.primaryGroups??[],templates:catalog.templates??[],
+        buffers:{between:policy.between,transition:policy.transition,cleanup:policy.cleanup},
         policyVersion:policy.version,returnDays:policy.returnDays,reviewAfter:policy.reviewAfter,
         reviewRequired:review.required,consecutive:review.consecutive,lastCode:chart.diagnoses[0]?.primaryCode??null,
         timeline:chart.diagnoses.map(({visitId,primaryCode,catalogVersion,source,employeeId,completedAt})=>({
@@ -64,6 +75,7 @@ interface OrderInput extends VisitTarget {
   exam?:{examId:string;result:string}|undefined
   confirmTotal?:true
   procedures?:readonly string[]
+  primaryGroupId?:string;overlapRuleId?:string
   runWithDirect?:Pair
   review:null|{decision:'CONTINUE'|'ADJUST';reason:string;source:string}
 }
@@ -106,15 +118,17 @@ export class ConfirmOrder {
           requireFact(method&&await d.resources.procedurePair(tx,procedureId,method.id,false),'STALE_REVISION')
           items.push({orderItemId:d.uid(),procedureId,procedureVersionId:method.id,requestedOrder:items.length+1,method,dependsOn:[]})
         }
+        requireFact(!input.primaryGroupId||catalog.primaryGroups?.some(g=>g.id===input.primaryGroupId),'INVALID_DATA')
+        requireFact(!!input.runWithDirect===!!input.overlapRuleId,'INVALID_DATA')
         let runWithDirect:Pair|undefined
         if(input.runWithDirect){
           const [a,b]=input.runWithDirect
           const [machine,direct]=items
-          const matches=([x,y]:readonly [string,string])=>x===a&&y===b||x===b&&y===a
+          const rule=phaseApproval(catalog,policy.concurrentPairs,pkg,items,input)
           requireFact(items.length===2&&a!==b&&machine?.procedureId===a&&direct?.procedureId===b&&
             machine.method.steps.map(s=>s.stepKind).join(',')==='SETUP_DIRECT,MACHINE_RUN,CLOSEOUT'&&
             direct.method.steps.length===1&&direct.method.steps[0]?.stepKind==='DIRECT'&&
-            pkg.concurrentPairs?.some(matches)&&policy.concurrentPairs.some(matches)&&!input.allowReorder,'INVALID_DATA')
+            rule && !input.allowReorder,'INVALID_DATA')
           runWithDirect=[machine.orderItemId,direct.orderItemId]
         }
         requireFact(evaluateOrder(chart.history,items,policy,state.now).every(r=>r.allowed),'PROCEDURE_LIMIT')
@@ -140,6 +154,7 @@ export class ConfirmOrder {
         }
         const orderId=d.uid()
         await d.orders.save(tx,{...(runWithDirect?{runWithDirect}:{}),visit:next.visit,orderId,pkg,items,sequence:next.sequence,policyVersion:policy.version,
+          ...(input.primaryGroupId?{primaryGroupId:input.primaryGroupId}:{}),...(input.overlapRuleId?{overlapRuleId:input.overlapRuleId}:{}),
           diagnosis:confirmed,previousId:confirmed.supersedesId,code,review:decision,total:input.total,external})
         return {orderId,visitId:v.id,courseId:course.id,status:next.visit.state,version:next.visit.version,
           total:input.total,sequence:next.sequence,policyVersion:policy.version,diagnosisId:confirmed.id,reviewed:!!decision}

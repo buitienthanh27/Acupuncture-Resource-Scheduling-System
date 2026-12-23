@@ -15,9 +15,29 @@ Mở [localhost:5173/login](http://localhost:5173/login). Dùng mật khẩu th�
 |---|---|
 | `owner`, `admin`, `leader` | Chủ phòng khám, Quản trị viên, Điều phối viên quầy |
 | `reception`, `dispatch`, `doctor` | Tiếp nhận, Điều phối, Bác sĩ |
-| `guide`, `tech`, `records` | Hướng dẫn, Kỹ thuật viên, Hồ sơ |
+| `guide`, `tech`, `tech2`, `records` | Hướng dẫn, hai Kỹ thuật viên và Hồ sơ |
 
 Để thử hai người đồng thời, mở một cửa sổ thường và một cửa sổ riêng tư. Các tab cùng hồ sơ dùng chung phiên. Tài khoản `doctor` có thể chuyển sang Hồ sơ ngay tại danh sách công việc. [Phạm vi đã kiểm và API mẫu vai trò](Docs/process/evidence/oc07-system-web-2026-12-23.md).
+
+## Thử bàn giao và phân nhóm
+
+Chạy `npm.cmd run web:team` thay cho `npm.cmd run web` trên cùng cổng 5173. Bản này thêm KTV mẫu C (`tech3`), D (`tech4`) và năm lượt thử đã có chỉ định. Vào các phiên trình duyệt riêng hoặc đăng xuất để đổi người. Tất cả dùng mật khẩu thử in ở cửa sổ chạy web.
+
+1. Với dữ liệu mới, vào `dispatch` → Chờ phân giường → chọn CF7-06 → **Phân 3 lượt**. Xem đủ người bệnh, giường, nhân viên, giờ và từng bước. **Quay lại** nếu muốn thử bàn giao trước. Xác nhận chỉ giữ nhóm xếp ngay, hai lượt xếp sau vẫn chờ. Muốn thử hai người cùng duyệt, dùng thêm phiên `proxy`.
+2. Để thử bàn giao, bắt đầu từ dữ liệu mới khi KTV B còn trống. Vào `tech` → CF7-04 → **Thêm thao tác** → **Cần bàn giao**, ghi nội dung rồi gửi. Trong `dispatch`, mở **Cần nhận**, nhận báo cáo, mở **Xử lý lượt điều trị** và chọn KTV mẫu B. Nhập lý do và xác nhận bàn giao. Mở `tech2` để kiểm lại giường G01, giờ bắt đầu và hoàn tất. Người cũ không còn quyền xác nhận phần đã giao.
+3. Hai bài thử dùng chung nhân lực nên kết quả xếp sẽ thay đổi sau thao tác. Muốn bắt đầu lại, dừng bằng Ctrl+C trong cửa sổ chạy web rồi chạy lại lệnh. Chạy tự động bằng `npm.cmd run test:team`, mỗi bài thử dùng bộ dữ liệu độc lập.
+
+## Thử chỉ định kết hợp
+
+Mở ba hồ sơ trình duyệt riêng trên [cùng trang đăng nhập](http://localhost:5173/login) hoặc đăng xuất để đổi người. Dùng bộ dữ liệu giả mới tạo bằng `npm run web`.
+
+1. **Điều phối** (`dispatch`) mở **Chờ khám**, chọn **CF7-01** rồi **Giao khám** cho bác sĩ mẫu A.
+2. **Bàn khám** (`doctor`) chọn lượt, xác nhận đã đo trong kịch bản thử và bắt đầu khám. Điền nhận định, chọn nhóm chính **Vai gáy**, mã bệnh minh họa, căn cứ thử rồi bấm **Áp dụng mẫu** để lấy gói **Điện châm + Cứu** (`PKG_EC`). Đối chiếu số buổi và thời lượng, tích **Cho phép chồng thủ thuật**, ký và xác nhận. Bỏ chọn sẽ xếp tuần tự.
+3. **Điều phối** xem **Chờ phân giường**. Đối chiếu người, giường, máy và thời điểm từng pha trên **Lịch tài nguyên**. Xem **Phòng thủ thuật** hoặc trở về Bảng, kiểm tra toàn nhóm rồi xác nhận **Phân giường** kèm mã giường hoặc **Phân N lượt**.
+4. **Kỹ thuật viên** (`tech2`) chọn CF7-01. Bắt đầu và hoàn tất thiết lập, chạy máy, đợi đủ đệm rồi bắt đầu phần trực tiếp. Hoàn tất phần chèn trước khi kết thúc máy. Thu máy, ghi nhận rời giường và xác nhận sạch sau thời gian vệ sinh. Đồng hồ không tự kết thúc bước nào. Nếu hoàn thành trước thời lượng dự kiến, kiểm tra công đoạn và ghi lý do để lưu đúng mốc thực.
+5. **Khi cần hỗ trợ**, ở công đoạn chưa kết thúc chọn **Thêm thao tác**, chọn công đoạn, tình huống, nhập mô tả ngắn và **Gửi Điều phối**. Bên Điều phối chọn **Cần nhận** rồi chọn lượt và **Nhận xử lý**. Nếu cần bàn giao hoặc dừng, mở **Xử lý lượt điều trị** và xác nhận riêng theo quyền. Không bấm **Dừng máy** để gửi báo cáo. Đây là thao tác tạm dừng thực, cần bác sĩ duyệt mới chạy tiếp.
+
+Cặp và năng lực minh họa chỉ được nạp trong môi trường thử. [Bằng chứng và phạm vi](Docs/process/evidence/oc07-clinical-ui.md).
 
 ## Thử Hệ thống
 
@@ -35,15 +55,19 @@ Mở [localhost:5173/login](http://localhost:5173/login). Dùng mật khẩu th�
 | `npm test` | Unit, HTTP và component |
 | `npm run test:pg` | PostgreSQL trong môi trường thử |
 | `npm run test:web` | Trình duyệt trên web local |
+| `npm run test:catalog` | Nhóm bệnh, bệnh chi tiết, phiên bản mẫu, phòng, trạm và máy với PostgreSQL và trình duyệt |
 | `npm run test:system` | Tài khoản, mẫu, phiên, lịch, cấu hình, nhật ký và tương tác trình duyệt |
 | `npm run test:layout` | 18 trạng thái ở 21 kích thước, chạm và xoay màn hình |
 | `npm run test:reconnect` | Sai đích, mất mạng, khôi phục nháp đúng phiên và xung đột |
 | `npm run test:roles` | Sáu vị trí trên cùng website, đổi quyền và thu hồi phiên |
 | `npm run test:flow` | Luồng nghiệp vụ OC-07 qua API |
+| `npm run test:clinical` | Chromium với ba phiên độc lập, ký tuần tự hoặc kết hợp, xung đột, máy tạm dừng và vệ sinh. Có chờ đệm theo đồng hồ thật. |
 
 ## Tra cứu
 
 - [Quyết định hiện hành](Docs/process/current.md) và [phạm vi website](Docs/requirements/oc07-web-review.md)
+- [Bệnh và mẫu liệu trình](http://localhost:5173/catalog/conditions) · [Phòng](http://localhost:5173/resources/rooms) · [Phạm vi danh mục thử](Docs/requirements/oc07-catalog.md). Dùng `owner` hoặc `admin` để chỉnh. Tìm “moi co” để xem hai bệnh chi tiết trong nhóm Cổ. Dữ liệu mẫu không cấp quyền kết hợp thủ thuật.
+- [Bệnh nhân OC-07 · ba màn hình, BN01A–BN08A và ngoại lệ cần chốt](Docs/requirements/oc07-patient-review.md)
 - [OpenSpec OC-07](openspec/changes/enable-multi-workstation-clinic-workflow/proposal.md) và [kiến trúc VPS](Docs/architecture/08-web-vps.md)
 - [Quy trình kiểm tra và bàn giao](Docs/process/handbook.md)
 

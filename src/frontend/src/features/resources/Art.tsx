@@ -37,7 +37,7 @@ export function Status({ bed }: { bed: Bed }) {
   return <span className={s.badge} data-state={bed.state}><Icon name={symbols[bed.state]} />{usage[bed.state]}</span>
 }
 
-export function Equipment({ bed, machine = false, portable = false }: { bed?: Bed; machine?: boolean; portable?: boolean }) {
+export function Equipment({ bed, machine = false, portable = false }: { bed?: Pick<Bed,'kind'|'state'>; machine?: boolean; portable?: boolean }) {
   if (!bed) return <svg aria-hidden="true" className={s.art} viewBox={portable ? '-12 -7 74 109' : '-3 -6 58 47'}>
     <use href={sprite + (portable ? '#cart' : '#unit')} />
   </svg>

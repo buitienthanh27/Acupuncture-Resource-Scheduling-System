@@ -1,0 +1,42 @@
+.page { display:flex; flex-direction:column; gap:18px }
+.page > :first-child { flex:none }
+.page :is(input,select) { max-width:100% }
+.panes { display:grid; grid-template-columns:minmax(234px,29%) minmax(0,1fr); gap:16px; flex:1; min-height:0 }
+.panes section { background:white; border:1px solid var(--line); border-radius:14px; padding:20px; overflow:auto; min-width:0 }
+.panes section:first-child { display:flex; flex-direction:column; padding:0 }
+.search { display:grid; padding:16px; gap:10px; font-weight:600; border-bottom:1px solid var(--line) }
+.search input { font-weight:400; width:100% }
+.list { padding:8px; overflow:auto }
+.panes .list button { display:flex; flex-direction:column; width:100%; align-items:start; text-align:left; gap:3px;
+  border:0; border-radius:8px; padding:10px 12px; transition:background-color var(--motion-fast) var(--ease-open) }
+.panes .list button[aria-pressed=true] { color:var(--teal); background:var(--sage); box-shadow:inset 3px 0 var(--teal) }
+.header,.actions,.choice { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+.header { justify-content:space-between; padding-bottom:12px }
+.header:not(:first-child) { margin-top:18px; padding-top:18px; border-top:1px solid var(--line) }
+.page :is(.header,.actions,.choice) button { min-height:40px; border-radius:8px; font-size:14px; padding:6px 12px; color:var(--teal) }
+.list p { padding:14px }
+.panes p,.summary p { color:var(--muted); white-space:pre-line }
+.summary { display:grid; gap:10px; padding-block:12px }
+.summary ol { margin:0; padding-inline-start:24px }
+.summary li { padding:4px }
+.choice span { flex:1; min-width:0 }
+.page .actions button.remove { color:var(--red) }
+.rooms { flex:1; min-height:0; overflow:auto; background:white; border:1px solid var(--line); border-radius:14px; padding-inline:16px }
+.entry { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding-block:12px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.entry small { display:block; margin-top:4px }
+@media(pointer:coarse),(max-width:920px) {
+  .page :is(.header,.actions,.choice) button { min-width:44px; min-height:44px }
+}
+@media(max-width:760px) {
+  .page .rooms { flex:auto; min-height:160px }
+  .page .panes { display:flex; flex-direction:column; flex:auto; min-height:auto }
+  .page .panes>section { flex-shrink:0 }
+  .page .panes>section:first-child { max-height:260px }
+  .page .panes .list { min-height:70px }
+  .page .panes>section:last-child { flex:1 0 auto }
+  .panes section { overflow:visible; padding:14px }
+  .panes section:first-child { max-height:260px }
+  .panes section:last-child { flex:1 }
+  .search {padding:10px}
+}
+@media(prefers-reduced-motion:reduce) { .panes .list button {transition:none} }

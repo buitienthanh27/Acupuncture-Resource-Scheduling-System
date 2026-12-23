@@ -23,7 +23,7 @@ export interface Employee extends Profile {
   planned: number
 }
 export interface Staffing extends Version { now: number; employees: Employee[] }
-export interface Term { procedureId: string; start: number; end: number | null; skills: Skill[] }
+export interface Term { procedureId: string; start: number; end: number | null; skills: Skill[]; change?:'revise'|'withdraw' }
 
 export function staffing(user: Session) {
   return readWorkspace<Staffing>('resources/staffing', user)
@@ -57,6 +57,9 @@ export function editEmployee(source: Staffing, employee: Employee, change: Chang
     case 'monitor-limit': return writeIntent(source,'PATCH',path+'/monitor-limit',{ expectedVersion, limit:change.limit },reason)
     case 'qualifications': {
       const { procedureId, start, end, skills } = change.term
+      if(change.term.change)return writeIntent(source,'PATCH',path+'/qualifications',{
+        expectedVersion,procedureId,targetStart:start,replacement:change.term.change==='withdraw'?null:
+          {skills,end:end===null?null:new Date(end).toISOString()}},reason)
       return writeIntent(source,'POST',path+'/qualifications',{ expectedVersion, procedureId, skills,
         start:new Date(start).toISOString(), end:end === null ? null : new Date(end).toISOString() },reason)
     }

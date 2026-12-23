@@ -130,6 +130,7 @@ export class PgOrders implements OrderStore {
       (id,visit_id,service_package_id,package_snapshot,sequence_mode,reorder_permission,ordered_items,confirmed_by_user_id,clinical_review,concurrent_pairs)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[o.orderId,v.id,o.pkg.id,o.pkg,o.sequence,
       o.sequence==='FLEXIBLE'?evidence:null,JSON.stringify(o.items),d.actor,{...evidence,policyVersion:o.policyVersion,scope:o.items.map(i=>i.orderItemId),
+        ...(o.primaryGroupId?{primaryGroupId:o.primaryGroupId}:{}),...(o.overlapRuleId?{overlapRuleId:o.overlapRuleId}:{}),
         ...(o.runWithDirect?{runWithDirect:o.runWithDirect}:{})},JSON.stringify(o.runWithDirect?[o.runWithDirect]:[])])
     await db.query(`UPDATE treatment_courses SET version=version+1,status='ACTIVE',default_package_id=$1,total_sessions=$2
       WHERE id=$3 AND patient_id=$4 AND status='PENDING_INITIAL_EXAM'`,[o.pkg.id,o.total,v.courseId,v.patientId])

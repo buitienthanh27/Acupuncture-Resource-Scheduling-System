@@ -35,6 +35,7 @@ export interface CatalogStore {
   assign(bedId: string, machineId: string, at: number, actor: string, reason: string): Promise<void>
   qualifications(employeeId: string, procedureId: string): Promise<Qualification[]>
   qualify(employeeId: string, value: Qualification, actor: string): Promise<void>
+  closeQualification(employeeId:string,procedureId:string,start:number,now:number):Promise<void>
   revisions(kind: Kind, code?: string, lock?: boolean): Promise<Revision[]>
   saveRevision(value: Revision, mode: 'create' | 'edit' | 'transition', actor: string): Promise<Revision>
   historicalEmployee(code: string, at: number): Promise<EmployeeInfo | null>

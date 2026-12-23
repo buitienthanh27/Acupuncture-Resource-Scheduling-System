@@ -88,7 +88,7 @@ Máy chủ SHALL dùng một trang đăng nhập, JWT Access Token và Refresh T
 - **AND** JWT sai chữ ký, thuật toán, bên phát hành hoặc đối tượng nhận đều bị từ chối
 
 ### Requirement: LAN-04 Nhất quán giữa các máy
-Mỗi thao tác ghi MUST kiểm lại quyền, phiên bản, điều kiện hiện hành và danh tính lệnh trong giao dịch. Chỉ thông báo sau commit, theo phạm vi đang được phép. Khi mất phản hồi, máy trạm SHALL đối chiếu kết quả trước khi thử lại. Không ghi nghiệp vụ ngoại tuyến. Khi duyệt phương án tức thời, máy chủ MUST kiểm và ghi toàn bộ nhóm được trình duyệt trong một giao dịch. Dữ liệu cũ không được làm thay đổi thành viên, giường hoặc người thực hiện mà người trực chưa xem.
+Mỗi lệnh ghi MUST kiểm lại quyền, phiên bản, điều kiện và danh tính lệnh trong giao dịch. Chỉ thông báo sau commit trong phạm vi được phép. Không ghi ngoại tuyến. Khi mất phản hồi, trạm SHALL đối chiếu từng bước đã ghi, chưa ghi hoặc chưa rõ trước khi thử lại, không tự gửi lại toàn bộ. Máy chủ MUST kiểm và ghi cả nhóm phân công tức thời trong một giao dịch, không tự thay thành viên, giường hoặc người thực hiện khi dữ liệu cũ.
 
 #### Scenario: LAN-04-S1 Hai máy cùng nhận một người
 - **GIVEN** A và B đang thấy cùng một bệnh nhân chưa có lượt mở
@@ -127,6 +127,12 @@ Mỗi thao tác ghi MUST kiểm lại quyền, phiên bản, điều kiện hi�
 - **GIVEN** A đã mất quyền đổi chế độ, B còn quyền riêng và đang bật Gợi ý
 - **WHEN** A gửi lệnh chuyển Auto từ phiên cũ rồi B chuyển chế độ hợp lệ
 - **THEN** từ chối A, chỉ ghi nhận thay đổi của B một lần và cập nhật các trạm được phép sau khi ghi thành công
+
+#### Scenario: LAN-04-S8 Mất phản hồi sau khi lưu hồ sơ hoặc mở lượt
+- **GIVEN** quầy dùng “Tạo và tiếp nhận” và mất kết nối sau khi máy chủ đã lưu người P01
+- **WHEN** chính người trực kết nối lại và đối chiếu lệnh theo quyền, phiên và kỳ phục hồi hiện hành
+- **THEN** quầy thấy đúng P01 và kết quả mở lượt, nếu đã có L01 thì mở đúng L01, nếu chưa có thì chỉ cho tiếp tục bước nhận khi đủ điều kiện
+- **AND** khi chưa rõ kết quả không tự gửi lại, sau khi mất quyền không trả thông tin của P01 hoặc L01
 
 ### Requirement: LAN-05 Cài đặt, nâng cấp và khôi phục đồng bộ
 Hệ thống SHALL phát hành giao diện web cùng dịch vụ trên máy chủ, bảo toàn dữ liệu cũ khi nâng cấp, chặn phiên không tương thích và duy trì một nguồn ghi. Cron lúc 00:00 Asia/Ho_Chi_Minh mỗi ngày phải giữ hai bản định kỳ đã xác minh mới nhất trên VPS khi đã đủ, ngăn chạy trùng và chạy bù sau gián đoạn. Sau sự cố máy chủ phải áp dụng kiểm soát Auto và đối chiếu phục hồi trên mọi máy.

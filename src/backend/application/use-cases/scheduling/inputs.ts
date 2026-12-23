@@ -54,9 +54,10 @@ export async function readInputs(d: ReadDependencies, tx: Tx,
       const { order } = x
       demand.orderId = order.id
       demand.orderVersion = order.version
-      if(order.version===1 && order.evidence.runWithDirect && order.pairs.some(([a,b])=>
-        a===order.evidence.runWithDirect?.[0]&&b===order.evidence.runWithDirect[1]))
-        demand.runWithDirect=order.evidence.runWithDirect
+      if(x.overlap){
+        demand.runWithDirect=x.overlap.items
+        demand.allowSameEmployee=x.overlap.allowSameEmployee
+      }
       demand.diagnosisVersion = order.code.version
       demand.packageId = order.pkg.id
       demand.packageVersion = order.pkg.version

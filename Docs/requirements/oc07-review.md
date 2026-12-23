@@ -2,7 +2,7 @@
 
 > **Cập nhật v0.4 · 22/12/2026**. Đọc [quyết định web W1–W9](oc07-web-review.md) cùng [tám bản ghi theo phút](oc07-trao-doi-2026-12-22.md) trước. Bản mới chọn máy chủ ngoài, sao chép vào phần mềm cũ, lịch nghỉ và kỳ cấu hình, bổ sung hướng dẫn, đo lượt mới, mẫu loại bệnh, kỳ xuất 7 ngày và cảnh báo ngày 21. Không dùng khóa mã 7 ngày trong bản đích. Các số liệu và kết luận v0.2 bên dưới là lịch sử.
 
-> Xem [bổ sung cho Điều phối](oc07-dispatch-review.md), [cấu hình kết hợp theo loại chính](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) và [phương án Bệnh nhân](oc07-patient-review.md) cho đợt review theo module. Không dùng kết luận cũ thay các điều kiện này.
+> Xem [bổ sung cho Điều phối](oc07-dispatch-review.md), [cấu hình kết hợp theo loại chính](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) và [Bệnh nhân BN01A–BN08A và ngoại lệ chờ chốt](oc07-patient-review.md) cho đợt review theo module. Không dùng kết luận cũ thay các điều kiện này.
 
 **Bản 0.2 · 22/12/2026 · Chờ chủ dự án review.** Có đủ hồ sơ để rà quyết định. Chưa nghiệm thu quy trình tại cơ sở, chưa phê duyệt triển khai. Bản Windows một máy vẫn là mốc hiện hành của OC-01–06.
 

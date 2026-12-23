@@ -79,19 +79,37 @@ export function lastDirect(steps:readonly Step[]) {
     .sort((a,b)=>a.start!-b.start!).at(-1)
 }
 
-export function startStep(t:Treatment,s:Step,c:Tick,between:number,signedPair?:readonly [string,string]){
+export interface RunWithDirect {items:readonly [string,string];allowSameEmployee:boolean}
+// The same upper bound drives both the start guard and the operator's countdown.
+export function latestInsertion(run:Step,direct:Step,between:number,transition:number){
+  return run.start===null?null:run.start+(run.due-run.planned)-(direct.due-direct.planned)-Math.max(between,transition)*minute
+}
+
+export function checkStepSequence(t:Treatment,s:Step,c:Pick<Tick,'now'|'at'>,between:number,approval?:RunWithDirect,transition=0):asserts s is Step & {employee:string}{
   const previous=t.steps.slice(0,t.steps.indexOf(s)).filter(x=>x.status!=='SKIPPED')
   const [setup,run,close]=previous
-  const parallel=s.kind==='DIRECT' && previous.length===3 && setup?.status==='COMPLETED' &&
-    run?.kind==='MACHINE_RUN' && run.status==='IN_PROGRESS' && run.start!==null &&
+  const monitors=run?.segments.filter(x=>x.kind==='MONITOR')
+  const parallel=s.kind==='DIRECT' && previous.length===3 && setup?.kind==='SETUP_DIRECT' &&
+    setup.status==='COMPLETED' && setup.end!==null && run?.kind==='MACHINE_RUN' &&
+    setup.execution===run.execution && run.status==='IN_PROGRESS' && run.start!==null && run.employee &&
+    monitors?.length===1 && monitors[0]?.employeeId===run.employee && monitors[0].end===null &&
+    !run.segments.some(x=>x.kind==='PAUSE'||x.kind==='MONITOR_GAP') &&
+    run.segments.some(x=>x.kind==='MACHINE_RUN'&&x.end===null&&x.machineId===run.machine) &&
     close?.kind==='CLOSEOUT' && close.status==='PLANNED' && close.execution===run.execution &&
-    signedPair?.[0]===run.item && signedPair[1]===s.item && run.employee!==s.employee &&
-    run.planned===s.planned && c.at>=run.start &&
-    c.at+s.due-s.planned+between*minute<=run.start+run.due-run.planned
+    approval?.items[0]===run.item && approval.items[1]===s.item &&
+    (approval.allowSameEmployee || run.employee!==s.employee) &&
+    (setup.employee!==s.employee || c.at>=setup.end+transition*minute) &&
+    s.planned>=run.planned && s.due+Math.max(between,transition)*minute<=run.due &&
+    c.at>=run.start && Math.max(c.at,c.now)<=latestInsertion(run,s,between,transition)!
   check(t.steps.includes(s)&&s.status==='PLANNED'&&s.employee&&
     (t.status==='RESERVED'||t.status==='IN_PROGRESS')&&(parallel||previous.every(p=>p.status==='COMPLETED')),'INVALID_STEP')
   const last=previous.at(-1)
   check(parallel||!last||last.end!==null&&c.at>=last.end+(last.execution===s.execution?0:between*minute),'INVALID_ACTUAL_TIME')
+}
+
+export function startStep(t:Treatment,s:Step,c:Tick,between:number,approval?:RunWithDirect,transition=0){
+  checkStepSequence(t,s,c,between,approval,transition)
+  const last=t.steps.slice(0,t.steps.indexOf(s)).findLast(x=>x.status!=='SKIPPED')
   const bed=occupied(t)
   if(bed.contact===null)contact(t,bed,c.at)
   delete t.notes.verified

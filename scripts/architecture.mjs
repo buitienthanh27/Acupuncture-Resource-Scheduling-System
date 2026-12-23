@@ -18,7 +18,7 @@ for (const [owner, groups] of Object.entries({
     'domain/resources/', 'application/ports/resources.ts', 'application/contracts/resources.ts',
     'application/use-cases/resources/', 'infrastructure/repositories/resources/',
     'infrastructure/database/initialize-catalog.ts', 'presentation/routers/catalog.ts',
-    'presentation/schemas/catalog.ts',
+    'presentation/schemas/catalog.ts', 'application/ports/conditions.ts', 'presentation/schemas/conditions.ts',
   ],
   'identity-audit-reporting': [
     'domain/reporting/', 'application/ports/reporting.ts', 'application/use-cases/reporting/',

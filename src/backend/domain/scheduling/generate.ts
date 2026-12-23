@@ -27,16 +27,18 @@ function* templates(s: Snapshot, v: Demand, bed: string, items: OrderItem[], hol
     if (budget.limited) return
     const item = items[n]
     if (!item) {
-      yield [...skeleton]
       const [setup,run,close,direct]=skeleton
-      if (!v.runWithDirect || v.needsExam || skeleton.length!==4 || !setup || !run || !close || !direct ||
-        setup.kind!=='SETUP_DIRECT'||run.kind!=='MACHINE_RUN'||close.kind!=='CLOSEOUT'||direct.kind!=='DIRECT'||
-        run.item!==v.runWithDirect[0]||direct.item!==v.runWithDirect[1]||items.length!==2||
-        items.some(x=>x.dependsOn.length))return
-      const end=run.start+direct.end-direct.start
-      const busyUntil=end+Math.max(p.transition,p.between)*minute
-      if(busyUntil<=run.end)yield [setup,run,{...close,busyUntil:close.end+p.cleanup*minute},
-        {...direct,start:run.start,end,busyUntil}]
+      if (v.runWithDirect && !v.needsExam && skeleton.length===4 && items.length===2 &&
+        setup?.kind==='SETUP_DIRECT' && run?.kind==='MACHINE_RUN' && close?.kind==='CLOSEOUT' &&
+        direct?.kind==='DIRECT' && run.item===v.runWithDirect[0] && direct.item===v.runWithDirect[1] &&
+        !items.some(x=>x.dependsOn.length)) {
+        const start=run.start
+        const end=start+direct.end-direct.start
+        const busyUntil=end+Math.max(p.transition,p.between)*minute
+        if(busyUntil<=run.end)yield [setup,run,{...close,busyUntil:close.end+p.cleanup*minute},
+          {...direct,start,end,busyUntil}]
+      }
+      yield [...skeleton]
       return
     }
     const fitted = s.machines.filter(m => (!v.manual?.machine ||
@@ -81,6 +83,27 @@ function starts(s: Snapshot, pattern: Part[], holds: readonly Hold[]) {
   return [...times].sort((a, b) => a - b)
 }
 
+// The patient can start now even if direct work becomes possible only part-way through the run.
+function* insertionTimes(parts:Part[],v:Demand,s:Snapshot,holds:readonly Hold[]){
+  const [setup,run,close,direct]=parts
+  if(!v.runWithDirect || !setup || run?.kind!=='MACHINE_RUN' || close?.kind!=='CLOSEOUT' ||
+     direct?.kind!=='DIRECT' || direct.start!==run.start){
+    yield parts
+    return
+  }
+  const starts=new Set([run.start])
+  if(v.allowSameEmployee)starts.add(setup.busyUntil)
+  for(const h of holds)if(h.kind==='STAFF_DIRECT' && h.end!==null && h.end>run.start)starts.add(h.end)
+  const procedure=v.items.find(x=>x.id===direct.item)?.procedureId
+  for(const e of s.employees)for(const q of e.qualifications)
+    if(q.procedureId===procedure && q.skills.includes('DIRECT') && q.start>run.start)starts.add(q.start)
+  for(const start of [...starts].sort((a,b)=>a-b)){
+    const shift=start-run.start
+    if(direct.busyUntil+shift>run.end)break
+    yield [setup,run,close,{...direct,start,end:direct.end+shift,busyUntil:direct.busyUntil+shift}]
+  }
+}
+
 function* staffed(s: Snapshot, v: Demand, parts: Part[], holds: readonly Hold[], budget: SearchBudget, index = 0): Generator<Part[]> {
   if (budget.limited) return
   const part = parts[index]
@@ -88,7 +111,8 @@ function* staffed(s: Snapshot, v: Demand, parts: Part[], holds: readonly Hold[],
   const item = v.items.find(i => i.id === part.item)
   const setup = parts[index - 2]
   const mayChange = item?.steps.find(x => x.stepKind === 'CLOSEOUT')?.allowCloseoutHandoff
-  const employees = [...s.employees].sort(byId)
+  const preferred=v.allowSameEmployee && v.runWithDirect && index>0 ? parts[0]?.employee : undefined
+  const employees = [...s.employees].sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred)||byId(a,b))
   let eligible = false
   const match = part.kind==='MOVE' ? v.manual?.mover : part.kind==='CLOSEOUT' ? v.manual?.closer :
     part.kind==='MACHINE_RUN' ? v.manual?.monitor : v.manual?.employee
@@ -97,9 +121,11 @@ function* staffed(s: Snapshot, v: Demand, parts: Part[], holds: readonly Hold[],
     if (part.kind === 'CLOSEOUT' && !mayChange && setup?.employee !== e.id) continue
     if (!available(e, part, item?.procedureId ?? '', holds)) continue
     if (part.kind==='DIRECT' && parts.slice(0,index).some(prev=>prev.kind==='MACHINE_RUN' &&
-      prev.employee===e.id && overlaps(prev,part)))continue
+      prev.employee===e.id && overlaps(prev,part) &&
+      !(v.allowSameEmployee && prev.item===v.runWithDirect?.[0] && part.item===v.runWithDirect[1])))continue
     if (part.kind !== 'MACHINE_RUN' && parts.slice(0, index).some(prev =>
-      prev.kind !== 'MACHINE_RUN' && prev.employee === e.id && prev.busyUntil > part.start)) continue
+      prev.kind !== 'MACHINE_RUN' && prev.employee === e.id &&
+      prev.busyUntil > part.start && part.busyUntil > prev.start)) continue
     eligible = true
     part.employee = e.id
     yield* staffed(s, v, parts, holds, budget, index + 1)
@@ -146,10 +172,13 @@ export function* placements(s: Snapshot, v: Demand, holds: readonly Hold[], hori
         if (claims(plan).some(c => c.kind !== 'STAFF_DIRECT' && c.kind !== 'MONITOR' &&
           holds.some(h => h.id === c.id && h.kind === c.kind && overlaps(c, h)))) { spend(budget); continue }
         let found = false
-        for (const assigned of staffed(s, v, parts, holds, budget)) {
-          earliest = plan.start
-          found = true
-          yield { ...plan, parts: assigned }
+        for(const timed of insertionTimes(parts,v,s,holds)){
+          if(budget.limited)return
+          for(const assigned of staffed(s,v,timed,holds,budget)){
+            earliest = plan.start
+            found = true
+            yield { ...plan, parts: assigned }
+          }
         }
         if (found) break
       }

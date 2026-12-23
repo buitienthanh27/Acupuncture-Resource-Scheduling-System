@@ -2,7 +2,7 @@ import type { TransactionContext as Tx } from '../../../domain/shared/transactio
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
 import { actual, alarm, completeStep, confirmCleanup, contact, effectiveTime, finish, occupied,
-  lastDirect, running, startCleanup, startStep, stop, vacate, type Step, type Tick } from '../../../domain/clinical/execution.js'
+  lastDirect, running, startCleanup, startStep, stop, vacate, type Step, type Tick, type RunWithDirect } from '../../../domain/clinical/execution.js'
 import { available, overlaps } from '../../../domain/scheduling/availability.js'
 import { minute, type Hold } from '../../../domain/scheduling/model.js'
 import type { InvalidateDaily, ExecutionStore, RecordOfCare, Range } from '../../ports/clinical/execution.js'
@@ -11,7 +11,7 @@ import type { Identity } from '../../ports/clinical/intake.js'
 import type { ReadDependencies } from '../scheduling/inputs.js'
 import { CorrectExecution } from './correct-execution.js'
 import { AmendSessionOrder } from './amend-execution.js'
-import { lockedOrderGuard } from './review-order.js'
+import { lockedOrder } from './review-order.js'
 
 type Deps=ReadDependencies & {store:ExecutionStore;invalidateDaily:InvalidateDaily;actions:ResourceActions<Tx>}
 type Policy=NonNullable<Awaited<ReturnType<DispatchConfigurationPort<Tx>['configuration']>>['policy']>
@@ -58,7 +58,7 @@ function person(c:Context,id:string){
 function free(c:Context,kind:'STAFF_DIRECT'|'MACHINE',id:string,end:number){
   check(!c.holds.some(h=>h.kind===kind&&h.id===id&&overlaps(h,{start:c.clock.at,end})),'RESOURCE_CONFLICT')
 }
-async function eligible(c:Context,s:Step,employee:string,end:number){
+async function eligible(c:Context,s:Step,employee:string,end:number,buffer=c.policy.transition,start=c.clock.at){
   const e=person(c,employee)
   const catalog=await c.d.catalog.scheduling(c.tx)
   // Recheck both logical procedure and version at the first actual phase.
@@ -66,8 +66,8 @@ async function eligible(c:Context,s:Step,employee:string,end:number){
   if(c.input.kind==='START'&&!c.t.steps.some(x=>x.execution===s.execution&&x.start!==null))
     check(catalog.versions.some(v=>v.procedureId===s.procedure&&v.versionId===s.versionId),'HISTORY_REVIEW')
   const qualifications=catalog.qualifications.filter(q=>q.employeeId===e.id)
-  const part={item:s.item,employee,kind:s.kind,equipment:s.machine,start:c.clock.at,end,
-    busyUntil:end+c.policy.transition*minute}
+  const part={item:s.item,employee,kind:s.kind,equipment:s.machine,start,end,
+    busyUntil:end+buffer*minute}
   check(available({...e,qualifications},part,s.procedure,c.holds),'EMPLOYEE_UNAVAILABLE')
 }
 function currentStep(c:Context){
@@ -90,18 +90,33 @@ export class StartSessionStep {
     check(s.employee&&s.employee===input.employeeId,'EMPLOYEE_UNAVAILABLE')
     const station=c.roster.beds.find(x=>x.id===t.bed)
     const first=!t.start
-    let signedPair:readonly [string,string]|undefined
+    let approval:RunWithDirect|undefined
     const fresh=!t.steps.some(x=>x.execution===s.execution&&x.start!==null)
     if(fresh){
       check(station?.admin==='ACTIVE'&&station.state===(first?'RESERVED':'IN_TREATMENT'),'BED_NOT_READY')
       check(!t.review||input.revalidate,'RECHECK_REQUIRED')
-      const guards=await lockedOrderGuard(d.orders,tx,t.patient,t.visit,t.orderVersion,'START',clock.at)
-      const order=await d.orders.orders.readOrder(tx,t.visit,true)
-      const item=order?.items.find(x=>x.orderItemId===s.item)
-      const pair=order?.evidence.runWithDirect
-      if(pair && order?.version===1 && order.pairs.some(([a,b])=>a===pair[0]&&b===pair[1]) &&
-        s.kind==='DIRECT' && t.steps.some(x=>x.kind==='MACHINE_RUN' && x.item===pair[0] && running(x)))
-        signedPair=pair
+      const {order,overlap,conditions:guards}=await lockedOrder(d.orders,tx,t.patient,t.visit,t.orderVersion,'START',clock.at)
+      check(order.id===t.order,'STALE_REVISION')
+      const item=order.items.find(x=>x.orderItemId===s.item)
+      const [,run,close,direct]=t.steps
+      if(run?.kind==='MACHINE_RUN' && close?.kind==='CLOSEOUT' && direct?.kind==='DIRECT' &&
+        direct.planned<run.due && (first || (s===direct && running(run)))){
+        check(overlap && overlap.items[0]===run.item && overlap.items[1]===direct.item &&
+          (overlap.allowSameEmployee || run.employee!==direct.employee) &&
+          order.items.some(x=>x.orderItemId===run.item&&x.procedureId===run.procedure&&x.procedureVersionId===run.versionId),
+          'RECHECK_REQUIRED')
+        if(s===direct){
+          check(run.status==='IN_PROGRESS' && run.employee && run.start!==null && open(t).some(h=>
+            h.kind==='MACHINE'&&h.resource===run.machine),'INVALID_STEP')
+          equipment(c,run)
+          const end=run.start+run.due-run.planned
+          check(end>clock.now,'INVALID_STEP')
+          await eligible(c,run,run.employee,end)
+          check(close.employee && close.machine===run.machine && close.execution===run.execution,'INVALID_STEP')
+          await eligible(c,close,close.employee,end+close.due-close.planned,Math.max(policy.cleanup,policy.transition),end)
+          approval=overlap
+        }
+      }
       check(item&&item.procedureId===s.procedure&&item.procedureVersionId===s.versionId,'STALE_REVISION')
       const rule=guards.find(x=>x.procedureId===s.procedure)
       check(rule?.allowed,'HISTORY_REVIEW')
@@ -110,7 +125,8 @@ export class StartSessionStep {
       const left=Math.max(...t.steps.filter(x=>x.status==='PLANNED').map(x=>x.due))-s.planned
       check(c.shiftEnd!==null&&clock.at+left+Math.max(policy.cleanup,policy.transition)*minute<=c.shiftEnd,'OUTSIDE_WINDOW')
     }
-    await eligible(c,s,s.employee,Math.max(clock.now+1,clock.at+s.due-s.planned))
+    await eligible(c,s,s.employee,Math.max(clock.now+1,clock.at+s.due-s.planned),
+      approval?Math.max(policy.between,policy.transition):policy.transition)
     if(s.machine){
       if(s.kind!=='CLOSEOUT')equipment(c,s)
       if(s.kind==='SETUP_DIRECT'){
@@ -119,7 +135,7 @@ export class StartSessionStep {
         begin(c,'MACHINE',s.machine,s.id)
       }else check(open(t).some(x=>x.kind==='MACHINE'&&x.resource===s.machine),'RESOURCE_CONFLICT')
     }else check(s.kind==='DIRECT','RESOURCE_CONFLICT')
-    startStep(t,s,clock,policy.between,signedPair)
+    startStep(t,s,clock,policy.between,approval,policy.transition)
     releasePlans(t,s.id)
     if(s.kind!=='MACHINE_RUN')begin(c,'STAFF_DIRECT',s.employee,s.id)
     if(first&&station)await d.orders.resources.applyBedState(tx,t.bed,station.version,'IN_TREATMENT')

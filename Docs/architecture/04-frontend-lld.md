@@ -1,5 +1,7 @@
 # 04. Frontend LLD — React 19/Vite 8 trên một màn hình trung tâm Windows
 
+> **[OC-07 · Bệnh nhân BN01A–BN08A](../requirements/oc07-patient-review.md)** · Phạm vi web đã chốt ngày 23/12/2026. Tiếp nhận ưu tiên tìm, quét và xác nhận trực tiếp. Danh sách bệnh nhân có một dòng mỗi người và mở ba ngày hoạt động gần nhất. Lượt hôm nay có một dòng mỗi lượt, mặc định chưa xong. Các ngoại lệ BN09–BN16 còn lấy ý kiến.
+
 > **OC-07 · Hệ thống**. Dùng một trang `/login` cho mọi vai trò. Giữ token trong cookie HttpOnly, kiểm CSRF. Không hiện JSON hay yêu cầu chọn cổng. Quản lý mẫu quyền theo [chuẩn frontend web](../design/frontend.md), kiểm phạm vi từng vị trí và tác động thu hồi phiên. Xem [quyết định B/A/B](../process/current.md#oc07-system).
 
 > **OC-07 · đề xuất 22/12/2026**. [Hợp đồng vị trí](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) dùng chung shell theo quyền, sáu danh sách công việc theo vị trí, một biểu mẫu khám theo lượt, nháp có đối chiếu. Gắn đích thao tác với ID và phiên bản, giữ nháp trong phiên hợp lệ, che khi mất Internet, xóa khi đổi người. Dashboard vận hành và báo cáo tiền kiểm riêng. Với website, kiểm trình duyệt được duyệt, mở lại tab, tập trung vào việc đang giao trên điện thoại và tránh lộ dữ liệu giữa phiên.

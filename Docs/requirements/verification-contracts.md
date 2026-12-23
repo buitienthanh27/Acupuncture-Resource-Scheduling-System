@@ -4,7 +4,7 @@
 
 > **[Kiểm bổ sung Điều phối](oc07-dispatch-review.md) · Not Run.** Với dữ liệu giả, so năm nhóm cùng thời điểm và nhóm phân ngay. Hai trạm duyệt ba lượt, một người mất điều kiện hoặc người hướng dẫn vừa bàn giao thì không ghi một phần. Thử đổi chế độ sau thu hồi quyền. So 22 phút đủ gói 17 phút với hai khe rời và mục tiêu 30 phút. Tăng ca hai lần, từ chối người thiếu giờ cá nhân bao phủ cả đệm. Kiểm giữ lượt khi đổi trục và phòng.
 >
-> **[Kiểm pha và nhân sự](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) · Not Run.** Đảo loại chính và loại kèm với cùng gói, thay phiên bản, thử chèn khi đủ và thiếu một phút, mất giám sát, hai việc trực tiếp trùng, thay người và máy tạm dừng. So một người đủ điều kiện, người dự phòng và tuần tự. Bác sĩ đang khám không thể nhận bước Kéo trùng giờ. Đối chiếu một giường, tải giám sát, hai lần thực hiện, một buổi và không tạo khám. Xem [việc 2.30–8.25 theo từng nhóm](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md).
+> **[Kiểm pha và nhân sự](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) · Đã kiểm một phần.** [Kết quả 2.30](../process/evidence/oc07-overlap.md) gồm nhóm chính, phiên bản, chèn vừa đủ và thiếu một phút, mất giám sát, trùng trực tiếp, máy tạm dừng và bàn giao. Đã so một người đủ điều kiện, người dự phòng và tuần tự. Còn kiểm bác sĩ đang khám không nhận bước Kéo trùng giờ, tranh chấp hai trạm, đối chiếu đầy đủ một buổi sau dọn và màn hình nghiệp vụ. Xem [việc 2.30–8.25 theo từng nhóm](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md).
 
 | Thuộc tính | Giá trị |
 | --- | --- |

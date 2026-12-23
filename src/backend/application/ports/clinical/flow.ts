@@ -2,6 +2,7 @@ import type { TransactionContext as Tx } from '../../../domain/shared/transactio
 import type { FlowActor } from '../../contracts/clinical-flow.js'
 
 export interface FlowVisit {
+  systolic?:number|null;diastolic?:number|null;measuredAt?:number|null;returning?:boolean
   patientId:string; courseId:string; courseVersion:number; visitId:string; version:number
   state:string; windowKey:string; measured:boolean; courseStatus:string; completed:number; total:number|null
   examId:string|null; examVersion:number|null; examinerId:string|null; deskId:string|null
@@ -14,7 +15,21 @@ export interface FlowVisit {
 export interface Availability {
   id:string;exam:boolean;treat:boolean;start:number|null;end:number|null
 }
+export type WorkIssue={id:string;stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'|'STOP'|'TIME';reason:string;at:number;employee:string;ackAt?:number;ackBy?:string}
+export interface BoardVisit {
+  sessionVersion:number|null;issues:WorkIssue[]
+  visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean
+  desk:string|null;doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null
+  methods:string[];signedPair:boolean;itemNames:Record<string,string>
+  phases:{id:string;plannedStart:number;plannedEnd:number;actualStart:number|null;actualEnd:number|null;kind:string;status:string;method:string;employee:string;equipment:string|null;start:number;end:number}[]
+}
 export interface FlowStore {
+  outstanding(tx:Tx):Promise<{visitId:string;sessionVersion:number;bedCode:string;issues:WorkIssue[]}[]>
+  issues(tx:Tx,id:string):Promise<WorkIssue[]>
+  saveIssues(tx:Tx,id:string,version:number,issues:WorkIssue[]):Promise<void>
+  timers(tx:Tx,employee:string):Promise<{visitId:string;stepId:string;method:string;bed:string;end:number;paused:boolean}[]>
+  dispatchVisits(tx:Tx,key:string):Promise<BoardVisit[]>
+  awaitingGuidance(tx:Tx,ids:string[]):Promise<string[]>
   visit(tx:Tx,id:string,lock:boolean):Promise<FlowVisit|null>
   guideAssigned(tx:Tx,visitId:string,accountId:string):Promise<boolean>
   assigned(tx:Tx,id:string,employeeId:string,stepId?:string):Promise<boolean>

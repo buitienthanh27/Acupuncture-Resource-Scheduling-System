@@ -47,6 +47,8 @@ export const limit = z.strictObject({ ...patch, limit: z.int32().nonnegative() }
 export const swap = z.strictObject({ ...patch, remove: id.nullable(), install: id.nullable(), storageZone: string(64).optional() }).transform(defined)
 export const term = z.strictObject({ ...patch, procedureId: id, start: date, end: date.nullable(),
   skills: z.array(skill).min(1).max(4) })
+export const reviseTerm = z.strictObject({ ...patch, procedureId:id,targetStart:z.number().finite(),
+  replacement:z.strictObject({skills:z.array(skill).min(1).max(4),end:date.nullable()}).nullable() })
 export const preferences = z.strictObject({ tieBreakMode: z.enum(['CONTINUITY','BALANCE_LOAD']),
   waitAlertBypasses: positive, waitAlertMinutes: positive, overdueReminderMinutes: positive })
 const windows = z.array(z.strictObject({ code, start: string(5), end: string(5) }))

@@ -4,7 +4,7 @@
 
 **Bổ sung sau W1–W9.** Xem [10 xác nhận sau BRD](oc07-brd-review.md), [phạm vi thay thế](../process/records.md#oc07-brd-positions-20261222) và [bằng chứng](../process/evidence/oc07-web-positions-2026-12-22.md). D01 cập nhật ca và chuyển chiều, D10 giới hạn quyền đo, D11 giao hướng dẫn đích danh, D07 tách quyền ra viện và giới hạn hàng Hồ sơ. Tạm dừng tính công và vật tư y tế để chốt luồng chính. Giữ số thứ tự và nội dung gốc để truy vết.
 
-**Review theo bảy module.** [Điều phối đã chốt nghiệp vụ](oc07-dispatch-review.md) · [Bệnh nhân đang lấy ý kiến](oc07-patient-review.md). Giữ sáu vị trí. Tách quyền đổi chế độ chung khỏi duyệt nhóm tức thời. Lịch mở theo giường, dùng chung sơ đồ phòng, chỉ xếp tăng ca khi giờ cá nhân đủ và vẫn chỉ ra khoảng ngắn khả thi.
+**Review theo bảy module.** [Điều phối đã chốt nghiệp vụ](oc07-dispatch-review.md) · [Bệnh nhân đã chốt BN01A–BN08A, còn ngoại lệ BN09–BN16](oc07-patient-review.md). Giữ sáu vị trí. Tách quyền đổi chế độ chung khỏi duyệt nhóm tức thời. Lịch mở theo giường, dùng chung sơ đồ phòng, chỉ xếp tăng ca khi giờ cá nhân đủ và vẫn chỉ ra khoảng ngắn khả thi.
 
 **Quyết định nghiệp vụ W1–W9 · 22/12/2026**
 
@@ -29,7 +29,7 @@
 
 | Nhu cầu và nguồn | Hành vi quầy | Điều cần giữ |
 |---|---|---|
-| Mã và tìm người. Tệp 5 phút 33–37, 6 phút 11–12, 7 phút 0–2 | Một ô tìm mã trong/ngoài, họ tên, ngày hoặc năm sinh, căn cước theo quyền, điện thoại như hiện hành. Quét QR hoặc nhập tay để tra trước khi tạo. Chọn đúng người mới điền lại. | ID nội bộ ổn định. Tên + ngày sinh dễ trùng và dễ lộ nên chỉ dùng gợi tìm. Mã hiển thị tự sinh theo quy tắc có chống trùng. Mã bên ngoài gắn nguồn. Không lưu QR thô hoặc tự gộp. |
+| Mã và tìm người. Tệp 5 phút 33–37, 6 phút 11–12, 7 phút 0–2 | Một ô tìm mã trong/ngoài, họ tên, ngày hoặc năm sinh, căn cước theo quyền, điện thoại như hiện hành. Quét QR hoặc nhập tay để tra trước khi tạo. Chọn đúng người mới điền lại. | ID nội bộ ổn định. Tên + ngày sinh dễ trùng và dễ lộ nên chỉ dùng gợi tìm. Chủ dự án chốt BN02A, mã hiển thị mới tăng qua năm, chống trùng và giữ mã cũ. Mã bên ngoài gắn nguồn. Không lưu QR thô hoặc tự gộp. |
 | Hàng nghìn hồ sơ. Tệp 7 phút 3–8 | Danh sách gốc lọc tại máy chủ. Mỗi dòng có Lịch sử mở ngay các ngày gần nhất và Thực hiện cho lượt hôm nay. Mở thêm theo khoảng ngày, xem giờ thật, người, loại, chỉ định, thực làm và trạng thái hồ sơ. | Người đã xong rời hàng đang làm, vẫn tra được. Nhấn hai lần hay hai quầy cùng tiếp nhận chỉ có một lượt mở. |
 | Huyết áp cho cả mới và cũ. Tệp 7 phút 4–5, W4B | Nhân viên có quyền xác nhận đã đo riêng từng lượt. Hai số tùy ghi theo Q13. | Chưa xác nhận vẫn chờ, giữ mốc. Không chép số cũ, mặc định 0 hay suy diễn bình thường. Khi cần bác sĩ vẫn chờ kết luận. |
 | Khởi tạo. Tệp 9 phút 0–2 | Có thể nhập danh mục trước, chạy mới nếu không có lịch sử hoặc nhập theo nhóm đã kiểm. | Đối chiếu lượt dở, mốc theo dõi và đợt mở. Thiếu dữ liệu phải hiện chưa rõ, không mặc nhiên tính về 0. |
@@ -68,6 +68,8 @@ flowchart TD
 ## 4. Danh mục, thời gian và cảnh báo
 
 ### Mẫu chi tiết cho từng loại bệnh
+
+[Cập nhật danh mục theo chủ dự án](oc07-catalog.md). Mỗi bệnh chi tiết thuộc đúng một nhóm. Không tự coi tên bệnh chi tiết là bệnh kèm hay một mã chẩn đoán.
 
 Mỗi loại có mã nội bộ ổn định, tên, trạng thái, một mẫu hiện hành có phiên bản và ngày hiệu lực. Cơ sở tự thêm, sửa, ngừng dùng, xem lịch sử. Mẫu chứa mô tả cần bổ sung, mục ghi nhận riêng, gợi ý mã chính và mã kèm, bộ thủ thuật hoặc gói, thứ tự, số buổi dự kiến và ghi chú bác sĩ. Bác sĩ kiểm lại trước ký. Chọn mẫu không tự kết luận bệnh, sinh lượt, tạo tiền hoặc tự cho làm đồng thời. Gói chỉ chọn nhanh theo Q98. Mẫu thay đổi không ghi đè chỉ định đã ký.
 

@@ -1,5 +1,5 @@
 import {useFeatures} from '../account/FeatureGate'
-import {Link,useInRouterContext} from 'react-router'
+import {Link,useInRouterContext,useNavigate} from 'react-router'
 import {memo,useEffect,useRef,useState,type ReactNode} from 'react'
 import mark from '../../app/mark.svg'
 import {AccountMenu} from '../account/Session'
@@ -119,7 +119,7 @@ export function sidebarSection(pathname:string):SectionId{
   return 'resources'
 }
 
-export const sections = { stations:'Giường và máy',staff:'Nhân viên',calendar:'Lịch làm việc',procedures:'Thủ thuật',
+export const sections = { rooms:'Phòng', conditions:'Bệnh và mẫu', stations:'Giường và máy',staff:'Nhân viên',calendar:'Lịch làm việc',procedures:'Thủ thuật',
   packages:'Gói điều trị','diagnosis-codes':'Mã bệnh',policies:'Chính sách',preferences:'Tùy chọn điều phối' }
 export type Section = keyof typeof sections
 function Jump({ to,active,children }:{to:string;active:boolean;children:ReactNode}) {
@@ -129,10 +129,20 @@ function Jump({ to,active,children }:{to:string;active:boolean;children:ReactNod
 }
 export function ResourceLinks({current}:{current:Section}) {
   return <><Jump to="/resources" active={current==='stations'}>Giường và máy</Jump>
+    {import.meta.env.MODE==='web'&&<Jump to="/resources?tab=rooms" active={current==='rooms'}>Phòng</Jump>}
     <Jump to="/resources?tab=staff" active={current==='staff'}>Nhân viên</Jump>
     <Jump to="/resources?tab=calendar" active={current==='calendar'}>Lịch làm việc</Jump></>
 }
+const catalogSections:Section[]=['procedures','packages','diagnosis-codes','policies','preferences']
+if(import.meta.env.MODE==='web')catalogSections.unshift('conditions')
+function CatalogSelect({current}:{current:Section}){
+  const navigate=useNavigate()
+  return <select aria-label="Danh mục đang xem" value={current} onChange={e=>navigate('/catalog?tab='+e.target.value)}>
+    {catalogSections.map(k=><option key={k} value={k}>{sections[k]}</option>)}
+  </select>
+}
 export function CatalogLinks({current}:{current:Section}) {
-  return <>{(['procedures','packages','diagnosis-codes','policies','preferences'] as const).map(k=>
-    <Jump key={k} to={'/catalog?tab='+k} active={k===current}>{sections[k]}</Jump>)}</>
+  const hasRouter=useInRouterContext()
+  return <>{import.meta.env.MODE==='web'&&hasRouter&&<CatalogSelect current={current}/>}
+    {catalogSections.map(k=><Jump key={k} to={'/catalog?tab='+k} active={k===current}>{sections[k]}</Jump>)}</>
 }

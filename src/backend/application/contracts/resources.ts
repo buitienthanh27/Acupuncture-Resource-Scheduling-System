@@ -82,7 +82,13 @@ export interface OperatingWindowPort<Tx> {
 }
 
 export interface ClinicalOption {id:string;code:string;name:string;version:number}
+export interface PhasePermission {
+  id:string;groupId:string;machineVersionId:string;directVersionId:string;allowSameEmployee:boolean
+}
 export interface TreatmentCatalog {
+  templates?:{id:string;groupId:string;version:number;fields:readonly string[];sessions:number|null;procedures:readonly string[];diagnoses:readonly string[];available:boolean}[]
+  primaryGroups?:{id:string;name:string;code:string}[]
+  phaseRules?:PhasePermission[]
   diagnoses:ClinicalOption[]
   packages:(ClinicalOption & {procedureIds:readonly string[];concurrentPairs?:readonly (readonly [string,string])[];defaultSessions:number|null;sequence?:'FIXED'|'FLEXIBLE'})[]
   methods:(ClinicalOption & {procedureId:string;totalMinutes:number;steps:readonly {stepKind:string;durationMinutes:number}[]})[]
@@ -94,7 +100,7 @@ export interface HistoryCatalog {
   diagnoses:HistoricalOption[];methods:HistoricalOption[];packages:HistoricalOption[]
 }
 export interface TreatmentCatalogPort<Tx>{
-  treatmentOptions(tx:Tx):Promise<TreatmentCatalog>
+  treatmentOptions(tx:Tx,includeTemplates?:boolean):Promise<TreatmentCatalog>
   historyOptions(tx:Tx):Promise<HistoryCatalog>
 }
 

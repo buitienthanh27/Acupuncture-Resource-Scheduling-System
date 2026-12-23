@@ -10,7 +10,7 @@ import { first, verifyBinding, version } from './command.js'
 // Public calls share the transaction already opened by the coordinator.
 export class ResourcePorts implements ResourceCommitPort<Tx>, ResourceMetricsPort<Tx>, EmployeeDutyPort<Tx>,
 DiagnosisCatalogPort<Tx>, DispatchConfigurationPort<Tx>, IntakeWindowPort<Tx> {
-  constructor(private readonly d: Dependencies) {}
+  constructor(private readonly d: Dependencies,private readonly directory?:Conditions|null) {}
   private repo(tx: Tx) { return this.d.catalog.forTransaction(tx) }
 
   async datasetId(tx: Tx) { return (await this.repo(tx).operations(false)).datasetId }
@@ -138,7 +138,7 @@ DiagnosisCatalogPort<Tx>, DispatchConfigurationPort<Tx>, IntakeWindowPort<Tx> {
     return result
   }
 
-  async treatmentOptions(tx: Tx):Promise<TreatmentCatalog> {
+  async treatmentOptions(tx: Tx,includeTemplates=false):Promise<TreatmentCatalog> {
     const repo=this.repo(tx)
     const result:TreatmentCatalog={diagnoses:[],packages:[],methods:[]}
     for(const kind of ['diagnosis-codes','packages','procedures'] as const){
@@ -151,6 +151,23 @@ DiagnosisCatalogPort<Tx>, DispatchConfigurationPort<Tx>, IntakeWindowPort<Tx> {
         if(r.kind==='procedures'&&r.procedureId) result.methods.push({...info,procedureId:r.procedureId,
           totalMinutes:r.data.totalMinutes,steps:r.data.steps})
       }
+    }
+    if(this.directory){
+      result.primaryGroups=(await this.directory.groups(tx)).filter(g=>g.active).map(({id,name,code})=>({id,name,code}))
+      const groups=new Set(result.primaryGroups.map(g=>g.id))
+      const active=new Set(result.methods.map(m=>m.id))
+      if(includeTemplates){
+        const codes=new Set(result.diagnoses.map(d=>d.id))
+        result.templates=(await this.directory.templates(tx)).filter(t=>!t.endedAt&&groups.has(t.groupId))
+          .map(({id,groupId,version,fields,sessions,procedures,diagnoses})=>({
+            id,groupId,version,fields,sessions,procedures,diagnoses:diagnoses.filter(d=>codes.has(d)),
+            available:procedures.length>0&&procedures.every(p=>active.has(p))
+          }))
+      }
+      result.phaseRules=(await this.directory.rules(tx)).filter(r=>!r.endedAt&&groups.has(r.groupId)&&
+        active.has(r.machineVersionId)&&active.has(r.directVersionId))
+        .map(({id,groupId,machineVersionId,directVersionId,allowSameEmployee})=>
+          ({id,groupId,machineVersionId,directVersionId,allowSameEmployee}))
     }
     return result
   }
@@ -182,8 +199,9 @@ export type ReadInput =
   | { mounts: string }
   | { qualifications: string; procedure: string }
 
+import type { Conditions } from '../../ports/conditions.js'
 export class ReadCatalog {
-  constructor(private readonly d: Dependencies) {}
+  constructor(private readonly d: Dependencies,private readonly directory?:Conditions|null) {}
   execute(actor: string, input: ReadInput) {
     return this.d.uow.run(async tx => {
       const repo = this.d.catalog.forTransaction(tx)
@@ -238,12 +256,13 @@ export class ReadCatalog {
       if ('stations' in input || 'staffing' in input || 'schedule' in input) check(!state.recovery, 'RECOVERY_REQUIRED')
       if ('stations' in input) {
         const beds = await repo.list('beds')
+        const rooms=await this.directory?.rooms(tx)
         const machines = []
         for (const m of await repo.list('machines')) {
           machines.push({ ...m, occupied: await this.d.clinical.machineOccupied(tx, m.id) })
         }
         await verifySnapshot()
-        return { ...meta, beds, machines }
+        return { ...meta, beds, machines, ...(rooms&&{rooms}) }
       }
       if ('staffing' in input) {
         const employees = []

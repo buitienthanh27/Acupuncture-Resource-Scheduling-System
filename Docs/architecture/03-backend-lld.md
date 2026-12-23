@@ -1,5 +1,9 @@
 # 03. Backend LLD — Express, giao dịch và điều phối
 
+> **OC-07 · [Chồng thủ thuật 2.30](../requirements/oc07-catalog.md#chồng-thủ-thuật).** Web trả các lựa chọn theo nhóm chính trong `options.packages[].phaseOptions[primaryGroupId]`. Chỉ định tuần tự vẫn dùng hợp đồng cũ. Khi duyệt chèn, Bác sĩ gửi thêm `primaryGroupId`, `overlapRuleId` và `runWithDirect` theo thứ tự ID thủ thuật máy → trực tiếp. Máy chủ kiểm bản quy tắc, chính sách, gói và phiên bản thủ thuật rồi ánh xạ sang ID từng mục chỉ định. Quyền kiêm nhiệm do máy chủ tính lại. Không chuyển quyền chèn sang lượt sau. Duyệt và thu hồi qua `POST /api/v1/catalog/conditions`. Chỉnh và thu hồi năng lực qua `PATCH /api/v1/resources/employees/:id/qualifications`.
+
+> **[OC-07 · Bệnh nhân BN01A–BN08A](../requirements/oc07-patient-review.md)** · Phạm vi web đã chốt ngày 23/12/2026. Kiểm lại quyền, ca, người, lượt mở và phiên bản chỉ định khi ghi. Phân biệt lưu người với mở lượt. Tra kết quả từng bước theo LAN-04-S8 trước khi thử lại. Giữ nhật ký và chống ghi lặp trong giao dịch tương ứng.
+
 > **OC-07 · Hệ thống**. Xác thực bằng `jsonwebtoken` và refresh luân phiên. Kiểm phiên, quyền hành động, ngữ cảnh đang chọn và đối tượng kể cả khi JWT còn hạn. Không nhận quyền do trình duyệt tự khai. Xem [quyết định B/A/B](../process/current.md#oc07-system).
 
 > **OC-07 · đề xuất 22/12/2026**. [Ma trận đích, cổng và hợp đồng đề xuất](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) bổ sung kiểm máy, người, vị trí, quyền thao tác và đối tượng trên từng đường đọc, ghi, SSE và tệp. Ma trận 55 quyền hiện hành chỉ dùng so hồi quy. Tách quyền rộng của roles trước mở rộng. Ghép bàn và phân giường kiểm cùng nguồn lực. Lệnh duyệt, sửa giá và hoàn thiện hồ sơ kiểm phiên bản trong Unit of Work, chỉ phát sau commit. W6B bổ sung ghi thay cho Hướng dẫn theo quyền, W9 tách sao chép khỏi xác nhận. Xem POS-07–31 và LAN-03/04.

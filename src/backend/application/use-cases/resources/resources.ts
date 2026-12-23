@@ -147,12 +147,32 @@ export class RequestEmployeeDutyChange {
 
 export class ApproveQualification {
   constructor(private readonly d: Dependencies) {}
+  revise(user:Identity,input:Update & {procedureId:string;targetStart:number;replacement:Pick<Qualification,'skills'|'end'>|null}){
+    return command(this.d,user,'qualifications:approve',input.replacement?'QUALIFICATION_REVISED':'QUALIFICATION_WITHDRAWN',
+      input,async(repo,tx)=>{
+        const employee=first(await repo.list('employees',[input.id],true))
+        version(employee.version,input.expectedVersion)
+        const terms=await repo.qualifications(input.id,input.procedureId)
+        const before=first(terms.filter(t=>t.start===input.targetStart))
+        const load=await this.d.clinical.responsibilities(tx,input.id)
+        return async state=>{
+          const start=Math.max(state.now,before.start)
+          check(before.end===null||before.end>start,'STALE_REVISION')
+          const term=input.replacement?{...input.replacement,procedureId:input.procedureId,start}:null
+          if(term)validateQualification(term,terms.filter(t=>t!==before&&t.start!==t.end))
+          await repo.closeQualification(input.id,input.procedureId,before.start,state.now)
+          if(term)await repo.qualify(input.id,term,user.actor)
+          return {before,after:{term,effectiveAt:state.now,recheck:load.plannedIds,
+            employee:await repo.saveEmployee(employee,false)}}
+        }
+      })
+  }
   execute(user: Identity, input: Update & Qualification) {
     return command(this.d, user, 'qualifications:approve', 'QUALIFICATION_APPROVED', input, async repo => {
       const before = first(await repo.list('employees', [input.id], true))
       version(before.version, input.expectedVersion)
       const terms = await repo.qualifications(input.id, input.procedureId)
-      validateQualification(input, terms)
+      validateQualification(input, terms.filter(t=>t.start!==t.end))
       return async () => {
         await repo.qualify(input.id, input, user.actor)
         return { before: terms, after: { term: input, employee: await repo.saveEmployee(before, false) } }

@@ -20,6 +20,7 @@ import { PgRecipients } from '../infrastructure/repositories/identity/recipients
 import { PgFlow } from '../infrastructure/repositories/clinical/flow.js'
 import { requireFact as check } from '../domain/clinical/intake.js'
 import { ResourcePorts } from '../application/use-cases/resources/read-catalog.js'
+import {PgConditions} from '../infrastructure/repositories/resources/pg-conditions.js'
 import { VisitWorkflow, requireFlowAction } from '../application/use-cases/patients/visit-workflow.js'
 
 export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCatalogScope,
@@ -62,7 +63,7 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
             && permission==='employees:duty','FORBIDDEN')
         },
         record:(ctx,event)=>identity.scope.forTransaction(ctx).audit(event,[]),
-      }})
+      }},new PgConditions(db))
     const orders:OrderDependencies={...common,resources,windows:resources,security,digest:identity.secrets.digest,
       revisions:{advance:(ctx,id,config=false)=>catalog.forTransaction(ctx).advance(id,config)},
       orders:new PgOrders(db),visits:new PgVisitScope(db),patients:new PgPatientScope(db),desk:new PgDeskScope(db)}
@@ -95,9 +96,11 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       const receipt={...revision,pending:false,value}
       const entity=visit?.visitId??('patientId' in input?input.patientId:state.snapshot?.key??input.key)
       await store.audit({actor:actor.accountId,entity,entityType:visit?'visit':'intake',event:'WEB_'+input.action,
-        at:current.now,reason:'reason' in input?input.reason:input.action,before:visit?{version:visit.version,status:visit.state}:null,
+        at:current.now,reason:'reason' in input?input.reason:input.action==='COMPLETE_STEP'&&input.earlyReason?input.earlyReason:input.action,before:visit?{version:visit.version,status:visit.state}:null,
         after:{position:actor.position,station:actor.stationId,revision:receipt.revision,
-          ...input.action==='PROXY_COMPLETE'?{employeeId:input.employeeId,stepId:input.stepId,source:input.source,
+          ...input.action==='COMPLETE_STEP'?{employeeId:actor.employeeId,stepId:input.stepId,early:(value as {early:boolean}).early}:
+          input.action==='HANDOFF'?{stepId:input.stepId,recipientId:input.recipientId}:
+          input.action==='PROXY_COMPLETE'?{employeeId:input.employeeId,stepId:input.stepId,source:input.source,
             effectiveAt:input.effectiveAt,recordedAt:current.now}:{employeeId:actor.employeeId}}},[])
       await store.remember(command,receipt)
       return {receipt,changed:true}

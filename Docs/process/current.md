@@ -6,6 +6,8 @@
 
 **23/12/2026 · Chủ dự án chốt nguyên tắc web.** Thay điều kiện [chờ Stitch](records.md#ui-stitch-20261216) bằng review UX theo tác vụ trong phạm vi đã giao. Stitch là tham khảo. [Chuẩn frontend](../design/frontend.md) dùng chung component, ưu tiên React Bits phù hợp, quy định màu, Liquid Glass, chuyển động, toast và modal. [ARC-09](../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-09-thiết-kế-và-kiểm-tra-tương-tác-web) và [việc 0.4, nhóm 7](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) kiểm khi triển khai. Phần chờ Stitch trong bằng chứng cũ là trạng thái tại lúc ghi. Đã triển khai và thử quản lý mẫu quyền tại máy. [Đối chiếu Stitch](../design/stitch/oc07-system-review.md).
 
+**23/12/2026 · Chủ dự án yêu cầu áp dụng xuyên module.** Đưa [quy tắc UI/UX](../../AGENTS.md#uiux-web-bắt-buộc-cho-cả-7-module) vào hướng dẫn làm việc. Dùng Hệ thống làm mốc so sánh về nút, phản hồi, chuyển động và Liquid Glass. Ưu tiên tái dùng component chung và rà React Bits khi thiếu. Giữ nguyên nghiệp vụ, quyền và các tham số trong [chuẩn frontend](../design/frontend.md).
+
 ## OC07-SYSTEM
 
 **23/12/2026 · Chốt module Hệ thống trên web local.** Chủ dự án xác nhận mốc [0.1–0.5](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md#hệ-thống-trước-các-module-nghiệp-vụ) và yêu cầu lưu một commit cục bộ trên `main`. Giữ [giới hạn kiểm thử và các phụ thuộc còn mở](evidence/oc07-system-responsive.md). Tiếp theo là phân tích module Bệnh nhân để chốt phương án trước khi triển khai. Chưa nghiệm thu toàn bộ OC-07.
@@ -18,6 +20,30 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 - Chủ phòng khám và Quản trị viên quản lý theo quyền. Sáu vị trí vận hành gồm Tiếp nhận, Điều phối, Bác sĩ, Hướng dẫn, Kỹ thuật viên, Hồ sơ. Một ngữ cảnh hoạt động. Không tự cấp vị trí hoặc quyền y tế cho tài khoản cũ.
 - Kiểm quyền cả khi đọc, ghi, gửi lại, tải và nhận sự kiện. Phân biệt người nhập, người thực hiện và căn cứ. Giữ khôi phục Owner riêng. Phiên nghỉ 30 phút, tối đa 10 giờ, tác vụ nền không kéo dài.
 - [Hạ tầng](../architecture/08-web-vps.md) dùng một nguồn ghi, VPS HTTPS, CSDL riêng. Sao lưu lúc 00:00 giờ Việt Nam. Chỉ luân phiên hai bản định kỳ trên VPS sau xác minh. Giữ kho phục hồi độc lập và hồ sơ gốc.
+
+## OC07-CATALOG
+
+**23/12/2026 · Chủ dự án yêu cầu ưu tiên CRUD.** [Nhóm bệnh → Bệnh chi tiết](../requirements/oc07-catalog.md) là quan hệ một–nhiều. Tách khỏi mã bệnh và chính/kèm khi khám. Cho xóa và thêm lại dữ liệu thử, giữ tham chiếu và nhật ký. Làm danh mục trước phần logic, BN09–BN16 để sau. Xem POS-25-S6–S8 và 0.6–0.9 trong [OC-07](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md).
+
+[Bằng chứng 0.6–0.9](evidence/oc07-catalog.md) trên web local với dữ liệu giả. Ở mốc này bộ lập lịch còn chặn một người làm hai pha.
+
+**23/12/2026 · Chủ dự án giao hoàn thiện danh mục rồi triển khai 2.30.** Đã bổ sung chỉnh và thu hồi năng lực, duyệt cặp có hướng theo nhóm bệnh chính. [Kiểm 2.30](evidence/oc07-overlap.md) đạt với cấu hình, gói, chính sách và bác sĩ cùng cho phép. Khi kết quả phục vụ ngang nhau, ưu tiên một người đủ điều kiện trên cùng bệnh nhân và giường, sau đó người thứ hai hoặc tuần tự. OC-07 đạt 74/250. Còn kiểm riêng POS-19-S5, tranh chấp, giao diện Điều phối và hai trạm.
+
+## OC07-CLINICAL-UI
+
+**23/12/2026 · Bàn khám và Điều phối.** Theo yêu cầu tiếp theo của chủ dự án, thay danh sách chỉ đọc tại ba vị trí bằng thao tác theo lượt. Bác sĩ duyệt cặp trên chính lượt, điều phối xác nhận nhóm đã kiểm tra và kỹ thuật viên xác nhận từng pha. Khôi phục nháp trong RAM chỉ khi phiên và phân công còn hợp lệ, luôn yêu cầu chọn lại kết hợp sau mất mạng. [Phạm vi và bằng chứng](evidence/oc07-clinical-ui.md) · [Chạy thử](../../README.md#thử-chỉ-định-kết-hợp). Chưa nghiệm thu toàn bộ 7.51.
+
+**OC-07 · Bốn màn hình web.** Mẫu chỉ hỗ trợ nhập, bác sĩ chọn mã bệnh và ký. Bảng và lịch cùng dùng phương án đã tính. KTV báo trên web, Điều phối nhận và xử lý bằng lệnh riêng. Báo, nhận và đến hạn đều giữ nguyên phân công và giường. [Kiểm tra 7.13–7.16 và 7.51](evidence/oc07-four-workspaces.md).
+
+**OC-07 · Bàn giao, duyệt nhóm và giờ thực.** Điều phối bàn giao công đoạn đang chạy, giữ mốc thật, kiểm lại năng lực và quyền. Phân cả nhóm đủ điều kiện bằng một lệnh. Tách kế hoạch, thời gian làm và trường hợp hoàn tất sớm có lý do. [Bằng chứng 7.15 và phần phân nhóm 7.51](evidence/oc07-team-review.md) · [Thử trên web](../../README.md#thử-bàn-giao-và-phân-nhóm).
+
+## OC07-PATIENTS
+
+**23/12/2026 · Chủ dự án chốt BN01A–BN08A trong trao đổi OC-07.** Tám phương án trong [review Bệnh nhân](../requirements/oc07-patient-review.md) chuyển thành yêu cầu web. Tiếp nhận mở ở ô tìm hoặc quét, phân biệt người trùng sau đối chiếu, cho ghi rõ chưa biết năm sinh. Mã mới tự tăng qua năm. Quầy tạo và nhận khách mới có mặt hoặc xác nhận sổ khớp trong một thao tác. Trả kết quả từng bước khi gián đoạn. Danh sách lưu hồ sơ riêng và mở ba ngày hoạt động gần nhất. Lượt hôm nay ưu tiên lượt chưa xong.
+
+[POS-02-S2–S7 và POS-27-S1–S8](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) · [LAN-04-S8](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/clinic-lan-runtime/spec.md) · [Kế hoạch 4.46, 5.28, 6.24, 7.52](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md). [Đối chiếu mã trước quyết định](evidence/oc07-data-flow-2026-12-23.md). Kiểm thử bổ sung chưa chạy. BN09–BN16 còn mở. Chưa duyệt thiết kế, triển khai hoặc nghiệm thu Bệnh nhân.
+
+Kiểm tài liệu trên Windows, main e9f2b2c cùng thay đổi cục bộ. `openspec validate --all --strict --json --no-interactive` đạt 12/12, `openspec schema validate intent-driven --json` và `openspec doctor --json` đạt, `node scripts/check-process.mjs` đạt 9/9, `git diff --check` đạt. Cả 11 kịch bản bổ sung có việc kiểm tương ứng. Tại mốc BN01–BN08 trước khi bổ sung danh mục, OC-07 đã hoàn thành 69/246 việc.
 
 ## Nghiệp vụ OC-07
 

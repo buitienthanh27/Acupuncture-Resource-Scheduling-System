@@ -14,6 +14,57 @@ function sample():Treatment{
     counted:null,countedAt:null,notes:{},steps:[step],beds:[{id:'reservation',bed:'A',held:100,contact:null,
       vacated:null,cleaning:null,cleaner:null,minimum:null,pausedMs:0,pausedAt:null,confirmed:null}]}
 }
+function insertion(){
+  const t=sample(),base=t.steps[0]!
+  const min=60000
+  const method={...base,item:'machine',execution:'machine1',machine:'device'}
+  const setup:Step={...method,kind:'SETUP_DIRECT',id:'setup',segments:[],planned:min,due:6*min}
+  const run:Step={...method,kind:'MACHINE_RUN',id:'run',segments:[],planned:6*min,due:26*min}
+  const close:Step={...method,kind:'CLOSEOUT',id:'close',segments:[],planned:26*min,due:28*min}
+  const direct:Step={...base,planned:7*min,due:19*min}
+  t.steps=[setup,run,close,direct]
+  startStep(t,setup,clock(min),1)
+  completeStep(t,setup,clock(6*min))
+  startStep(t,run,clock(6*min),1)
+  const approval={items:[run.item,direct.item] as const,allowSameEmployee:true}
+  return {t,run,direct,approval,min}
+}
+
+it('POS-29-S9/S11 waits through setup and checks actual time left including the entire buffer',()=>{
+  const {t,run,direct,approval,min}=insertion()
+  const insert=(now:number)=>startStep(t,direct,{...clock(now),now},1,approval,1)
+  expect(()=>insert(7*min-1)).toThrow()
+  expect(()=>insert(14*min)).toThrow() // only 12 min left for a 12 min phase plus 1 min buffer
+  expect(()=>startStep(t,direct,{...clock(7*min),now:14*min},1,approval,1)).toThrow()
+  expect(()=>startStep(t,direct,clock(8*min),1,{...approval,allowSameEmployee:false})).toThrow()
+  expect(()=>startStep(t,direct,clock(8*min),1)).toThrow()
+  insert(13*min)
+  expect(direct.segments[0]).toMatchObject({kind:'DIRECT',employeeId:'staff',start:13*min})
+  expect(run.segments.find(x=>x.kind==='MONITOR')).toMatchObject({end:null,employeeId:'staff'})
+})
+
+it.each(['pause','resume','handoff','gap'] as const)('POS-29-S13 blocks stale insertion after %s',event=>{
+  const {t,run,direct,approval,min}=insertion()
+  if(event==='pause'||event==='resume'){
+    stop(run,7*min,'MACHINE_RUN')
+    actual(run,'PAUSE',clock(7*min))
+    if(event==='pause')run.status='PAUSED'
+    else{
+      stop(run,8*min,'PAUSE')
+      actual(run,'MACHINE_RUN',clock(8*min))
+    }
+  }else{
+    stop(run,7*min,'MONITOR')
+    if(event==='handoff'){
+      run.employee='other'
+      actual(run,'MONITOR',clock(7*min),'other')
+    }else actual(run,'MONITOR_GAP',clock(7*min))
+  }
+  const original=structuredClone(t)
+  expect(()=>startStep(t,direct,clock(9*min),1,approval,1)).toThrow()
+  expect(t).toEqual(original)
+})
+
 it('EXE-02/03 contact stays early. No automatic release, exact cleaning threshold, one final count',()=>{
   const t=sample(),s=t.steps[0]!,b=occupied(t)
   contact(t,b,110)

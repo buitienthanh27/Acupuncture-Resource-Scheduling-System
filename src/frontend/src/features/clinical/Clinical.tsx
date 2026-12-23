@@ -1,0 +1,173 @@
+import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {Link} from 'react-router'
+import mark from '../../app/mark.svg'
+import {useSaveNotice} from '../../shared/ui/Feedback'
+import {useDraft} from '../DraftGuard'
+import {useEditorState} from '../account/EditorMemory'
+import {useConfirmation} from '../Confirmation'
+import {Icon} from '../resources/Art'
+import {ApiError,request} from '../resources/api'
+import type {Session} from '../resources/resources'
+import base from '../resources/Resources.module.css'
+import {Doctor} from './Doctor'
+import {Dispatch} from './Dispatch'
+import {Running} from './Workspace'
+import w from './Work.module.css'
+import {Technician} from './Technician'
+import type {Board,Control,Detail,Job,Send,Stamp,Station} from './types'
+import s from './Clinical.module.css'
+
+const messages:Record<string,string>={
+  NO_EXAM_PAIR:'Chưa có bàn và bác sĩ cùng trống. Kiểm tra lịch hoặc chọn tự động.',
+  STALE_REVISION:'Dữ liệu đã thay đổi. Kiểm tra bản mới trước khi xác nhận lại.',
+  WORK_NOT_FOUND:'Lượt đã đổi người phụ trách hoặc kết thúc. Danh sách đang được cập nhật.',
+  EARLY_COMPLETION_REASON:'Cần ghi lý do nếu hoàn tất trước thời lượng dự kiến.',
+  INVALID_STEP:'Chưa thể thực hiện bước này. Kiểm tra pha máy và thời gian đệm.',
+  RECHECK_REQUIRED:'Điều kiện đã thay đổi. Cần kiểm tra lại chỉ định và phân công.',
+  EMPLOYEE_UNAVAILABLE:'Nhân viên chưa rảnh hoặc không còn đủ năng lực cho toàn bộ pha.',
+  INVALID_DATA:'Kiểm tra dữ liệu, nhóm bệnh chính và cặp thủ thuật được phép.',
+  OUTSIDE_WINDOW:'Không đủ thời gian trong ca. Kiểm tra lại lịch làm việc.',
+  PROCEDURE_LIMIT:'Có thủ thuật đã đạt giới hạn. Cần bác sĩ rà lại chỉ định.',
+  HISTORY_REVIEW:'Cần rà lại lịch sử điều trị trước khi tiếp tục.',
+  MEASUREMENT_REQUIRED:'Cần xác nhận đã đo huyết áp trước khi phân giường.',
+  RESOURCE_CONFLICT:'Giường, máy hoặc nhân viên vừa bận. Kiểm tra lại lịch.',
+  BED_AWAITING_CLEANUP:'Chưa hết thời gian vệ sinh giường.',
+  FORBIDDEN:'Vị trí hiện tại không có quyền thực hiện thao tác này.'
+}
+function useRead<T extends Stamp>(user:Session,url:string,revision:Job[]|undefined,tick:number){
+  const [snap,set]=useState<{url:string;data?:T;error?:string}>()
+  useEffect(()=>{
+    if(!url||!revision)return
+    let valid=true
+    void request<T>(url,{headers:{'X-ClinicFlow-Viewer':user.id}}).then(data=>{
+      if(data.position!==user.position)throw new Error()
+      if(valid)set({url,data})
+    }).catch(e=>{
+      if(valid)set({url,error:messages[e.code]??'Chưa tải được dữ liệu. Kiểm tra kết nối và thử lại.'})
+    })
+    return ()=>{valid=false}
+  },[user.id,user.position,url,revision,tick])
+  return url && revision && snap?.url===url?snap:undefined
+}
+
+export function Clinical({user,items,failed,refresh,locking,logout,account,error,changeRole,names}:{
+  user:Session;items:Job[]|undefined;failed:boolean;refresh:()=>void;locking:boolean;logout:()=>void;
+  account:ReactNode;error:string;changeRole:(position:string)=>void;names:Record<string,string>
+}){
+  const position=user.position!
+  const [selection,select]=useEditorState('clinical-visit-'+position,'')
+  const [draft,edit]=useEditorState('clinical-dirty-'+position,false)
+  const [pending,writing]=useState(false),[tick,reload]=useState(0)
+  const busy=locking||pending
+  const inFlight=useRef(false)
+  const [notice,report]=useSaveNotice()
+  const {ask,modal}=useConfirmation(busy)
+  useDraft(draft,busy)
+  useEffect(()=>{
+    if(!draft&&!busy)return
+    const leave=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true}
+    window.addEventListener('beforeunload',leave)
+    return ()=>window.removeEventListener('beforeunload',leave)
+  },[draft,busy])
+  const board=position==='DISPATCH'
+  const doctor=position==='DOCTOR'
+  const root=useRead<Board|Station>(user,'flow',items,tick)
+  const station=!board?root?.data as Station|undefined:undefined
+  const jobs=[...new Map((items??[]).map(j=>[j.visitId,j])).values()]
+  if(!board)for(const next of station?.followUp??[]){
+    if((doctor?next.status==='PAUSED':next.status==='AWAITING_CLEANUP')&&!jobs.some(j=>j.visitId===next.visitId))
+      jobs.push({id:next.visitId,visitId:next.visitId,patientName:next.patientCode,patientCode:next.patientCode,
+        measured:true,services:[],kind:'PHASE',next:doctor?'Duyệt chạy lại máy':'Trả giường',reminder:false,status:next.status,version:0,visitVersion:0})
+  }
+  const target=jobs.find(j=>j.visitId===selection)
+  const detail=useRead<Detail>(user,board||!target?'':'flow/'+target.visitId,items,tick)
+  const source=detail?.data
+  const missing=selection&&!target&&!!items&&!board
+  useEffect(()=>{
+    if(missing)edit(false)
+  },[missing,edit])
+  const refreshAll=()=>{reload(n=>n+1);refresh()}
+  const send:Send=async(source,command,message)=>{
+    if(busy||inFlight.current)return false
+    inFlight.current=true
+    writing(true)
+    report('')
+    const {action,visitId,...params}=command
+    const measure=action==='MEASURE'
+    const path=action==='SIGN_ORDER'?'visits/'+visitId+'/confirm-order':measure?'visits/'+visitId+'/measurement':
+      action==='ASSIGN_EXAM'?'visits/'+visitId+'/assign-examiner':'flow'
+    const stamp={expectedRecoveryEpoch:source.epoch,expectedConfigVersion:source.configVersion}
+    try{
+      await request(path,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),
+        'X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id},
+        body:JSON.stringify(measure?{...stamp,...params}:{...stamp,command})})
+      if(['SIGN_ORDER','CLEAN','APPROVE_RESUME'].includes(action)){select('');edit(false)}
+      if(action==='FINISH_PENDING')edit(false)
+      report(message,true)
+      return true
+    }catch(e){
+      report(e instanceof ApiError && e.status<500?(messages[e.code]??'Thao tác chưa được chấp nhận. Đối chiếu lại trạng thái hiện tại.'):
+        'Chưa nhận được phản hồi. Hãy kiểm tra trạng thái mới trước khi thực hiện lại.')
+      return false
+    }finally{
+      inFlight.current=false
+      writing(false)
+      refreshAll()
+    }
+  }
+  function leave(next:()=>void){
+    if(busy)return
+    if(!draft||missing)return next()
+    ask({title:'Bỏ chỉ định đang nhập?',message:'Các thay đổi chưa ký sẽ mất khi chuyển khỏi lượt này.',
+      action:'Bỏ thay đổi',cancel:'Tiếp tục nhập',danger:true,run:()=>{edit(false);next()}})
+  }
+  function pick(id:string){
+    if(id!==selection)leave(()=>{select(id);report('');edit(false)})
+  }
+  const other=station?.timers?.filter(t=>t.visitId!==selection&&jobs.some(j=>j.visitId===t.visitId))??[]
+  const controls:Control={busy,send,refresh:refreshAll}
+  const warning=error||notice||(failed?'Đã ngắt kết nối. Tải lại danh sách để đối chiếu.':root?.error||detail?.error)
+  const title=board?'Điều phối điều trị':names[position]
+  return <div className={base.shell+' '+s.shell}>
+    <header className={base.bar}><strong><img src={mark} alt=""/>ClinicFlow</strong>
+      <div><Link to="/change-password">{user.displayName}</Link>
+        {user.positions?.filter(p=>p!==position).map(p=><button key={p} disabled={busy}
+          onClick={()=>leave(()=>changeRole(p))}>Chuyển sang {names[p]}</button>)}
+        <button disabled={busy} onClick={()=>leave(logout)}>Đăng xuất</button></div>
+    </header>
+    <main data-clinical-workspace className={s.main}>
+      <div className={s.toolbar}><h1>{title}</h1>
+        {board && root?.data && 'plan' in root.data && <span className={s.chip}>{root.data.accepting?'Đang nhận bệnh':'Ngừng nhận'}</span>}
+        <button aria-label="Cập nhật danh sách" disabled={busy} onClick={refreshAll}><Icon name="reload"/></button>
+      </div>
+      {other.length>0&&station&&<Running timers={other} server={station.now} select={pick} disabled={busy}/>}
+      {warning&&<div className={s.warning} role="alert">{warning}<button onClick={()=>{report('');refreshAll()}}>Tải lại</button></div>}
+      {!items?(!failed&&<p role="status">Đang cập nhật…</p>):board?
+        root?.data&&'plan' in root.data?<Dispatch data={root.data} jobs={items} control={controls}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
+        :<div className={s.split+' '+w.columns} data-selected={!!target}>
+          <section className={s.list} aria-label="Danh sách công việc">
+            <div className={s.head}><h2>{doctor?'Lượt khám':'Được phân công'}</h2><b>{jobs.length}</b></div>
+            <div className={s.scroll}>{jobs.map(j=><button className={s.row} key={j.visitId} aria-current={j===target}
+              disabled={busy} onClick={()=>pick(j.visitId)}>
+              <strong>{j.patientName}</strong><small>{j.patientCode}</small>
+              <span>{j.next}</span><small>{!doctor&&j.reminder?'Đến hạn':j.measured?'Đã đo':'Chờ đo'}</small>
+            </button>)}
+            {!jobs.length&&<p className={s.empty}>Chưa có công việc tại vị trí này.</p>}</div>
+          </section>
+          <section className={s.panel}>
+            {!target?<div className={s.empty}><Icon name={doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':'Chọn một lượt'}</h2>
+              <p>{missing?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p></div>:
+              <><div className={s.head}>
+                <button className={s.back} onClick={()=>pick('')}>Quay lại</button>
+                <h2>{target.patientName}</h2><small>{target.patientCode}</small>
+                <span className={s.chip}>{source?.deskCode||source?.bedCode||target.next}</span>
+              </div>
+              {source&&source.visitId===target.visitId?
+                doctor?<Doctor key={target.visitId} data={source} job={target} control={controls} draft={edit}/>:
+                <Technician job={target} key={target.visitId} data={source} control={controls}/>:
+                !detail?.error&&<p className={s.empty}>Đang đối chiếu lượt…</p>}</>}
+          </section>
+        </div>}
+    </main>{account}{modal}
+  </div>
+}

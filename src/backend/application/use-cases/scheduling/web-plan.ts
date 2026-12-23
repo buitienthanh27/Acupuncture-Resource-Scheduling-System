@@ -15,7 +15,8 @@ export class WebPlan {
     const {snapshot:s,programs}=await readInputs(this.d,tx)
     const queue=cohort(s)
     const confirmed=new Set(await this.web.store.measured(tx,queue.map(v=>v.id)))
-    for(const v of queue) if(v.guard==='ELIGIBLE' && (!confirmed.has(v.id) ||
+    const guiding=new Set(await this.web.store.awaitingGuidance(tx,queue.map(v=>v.id)))
+    for(const v of queue) if(v.guard==='ELIGIBLE' && (guiding.has(v.id) || !confirmed.has(v.id) ||
       await this.web.store.usedToday(tx,v.patient,s.asOf)))v.guard='CLINICAL_HOLD'
     const linked=new Set(await this.web.clinicians(tx,'TECHNICIAN'))
     const windows=new Map((await this.web.availability(tx,s.windowKey)).map(w=>[w.id,w]))
@@ -42,7 +43,7 @@ export class WebPlan {
     const gaps=gapFinder(s,programs)
     const result=solve(s,s.shiftEnd,undefined,false,gaps.score)
     const gap=result.termination==='BEST_FOUND'&&result.schedule.length+result.skipped.length===queue.length &&
-      !result.skipped.some(x=>x.reason==='WAIT_REVIEW')?gaps.find(result.schedule):null
+      !result.skipped.some(x=>x.reason==='WAIT_REVIEW')?gaps.find(result.schedule,true):null
     const shortfalls=result.skipped.flatMap(x=>{
       const visit=queue.find(v=>v.id===x.visit)
       if(x.reason!=='NO_SLOT'||!visit||visit.needsExam||visit.runWithDirect)return []
@@ -57,7 +58,7 @@ export class WebPlan {
     }
     const proposal=this.d.orders.digest(JSON.stringify([s.epoch,s.configVersion,s.revision,s.windowKey,selection.expected,
       immediate.map(p=>[p.visit,p.bed,p.parts.map(x=>[x.kind,x.item,x.employee,x.equipment,x.start-s.asOf,x.busyUntil-s.asOf])])]))
-    return {snapshot:s,selection,summary:{proposal,gap,shortfalls,revision:s.revision,immediate,skipped:result.skipped,
+    return {snapshot:s,selection,summary:{proposal,asOf:s.asOf,gap,shortfalls,revision:s.revision,immediate,skipped:result.skipped,
       future:result.schedule.filter(p=>p.start>s.asOf),termination:result.termination}}
   }
   async commit(tx:Tx,actor:string,revision:string,proposal:string){

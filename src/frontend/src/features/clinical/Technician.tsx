@@ -1,0 +1,153 @@
+import {useState} from 'react'
+import {useEditorState} from '../account/EditorMemory'
+import {useConfirmation} from '../Confirmation'
+import {can,issueNames,label,time,type Control,type Detail,type Job,type Step} from './types'
+import {Action,duration,Sheet,useClock} from './Workspace'
+import w from './Work.module.css'
+import s from './Clinical.module.css'
+
+function title(step:Step){
+  return step.kind==='DIRECT'?step.method:label[step.kind]+' · '+step.method
+}
+const active=(step:Step)=>step.status==='IN_PROGRESS'
+const ready=(step:Step,now:number)=>step.canStart&&(step.latest==null||now<=step.latest)
+
+function status(step:Step,now:number){
+  if(active(step))return step.deadline!==null&&now>=step.deadline?'Đến hạn kiểm tra':'Đang làm'
+  if(step.status==='PAUSED')return step.resumeApproved?'Đã duyệt chạy lại':'Chờ bác sĩ duyệt'
+  if(step.status==='COMPLETED')return (step.early?'Xong sớm · ':'Xong · ')+time(step.finished)
+  if(step.status!=='PLANNED')return 'Đã dừng'
+  if(step.latest!=null&&now>step.latest)return 'Hết khoảng chèn'
+  if(!step.canStart)return 'Chờ bước trước'
+  return step.earliest&&step.earliest>now?'Đệm '+duration(step.earliest-now):'Sẵn sàng'
+}
+
+function TimerCard({step,now}:{step:Step;now:number}){
+  const remaining=(step.deadline??now)-now
+  return <div className={w.timer} data-machine={step.kind==='MACHINE_RUN'} data-due={remaining<=0}>
+    <h3>{step.kind==='DIRECT'?'Trực tiếp · ':''}{title(step)}</h3>
+    <strong role="timer" aria-label={title(step)}>{remaining<0?'+':''}{duration(Math.abs(remaining))}</strong>
+    <span>{remaining<=0?'Đến hạn · Kiểm tra thực tế':'Còn lại'}</span>
+    <progress aria-label={'Tiến độ '+title(step)} max={step.minutes*60000} value={Math.max(0,step.minutes*60000-remaining)}/>
+    <small>Từ {time(step.started)} · Dự kiến {step.minutes} phút</small>
+  </div>
+}
+
+function Exceptions({data,control,steps,close}:{data:Detail;control:Control;steps:Step[];close:()=>void}){
+  const {ask,modal}=useConfirmation(control.busy)
+  const key='report-'+data.visitId
+  const [reason,note,restored]=useEditorState(key+'-text','')
+  const [category,choose]=useEditorState(key+'-kind','DEVICE')
+  const [error,fail]=useState(false)
+  const [id,select]=useEditorState(key+'-step',steps.find(active)?.id??steps[0]?.id??'')
+  const run=steps.find(p=>active(p)&&p.kind==='MACHINE_RUN')
+  const selected=steps.find(x=>x.id===id)
+  const {sessionVersion,visitId}=data
+  const duplicate=data.issues?.some(i=>i.category===category&&i.stepId===id&&!i.ackAt)
+  async function save(action:string,stepId:string){
+    const report=action==='REPORT_ISSUE'
+    fail(false)
+    if(await control.send(data,{action,sessionVersion,visitId,stepId,...(report?{category,reason:reason.trim()}:{})},
+      report?'Đã gửi Điều phối.':'Đã ghi nhận tạm dừng.'))close()
+    else fail(true)
+  }
+  const leave=()=>reason.trim()?ask({title:'Bỏ nội dung báo cáo?',message:'Điều phối chưa nhận được thông tin này.',action:'Bỏ thay đổi',danger:true,run:close}):close()
+  return <Sheet title="Thêm thao tác" busy={control.busy} dismiss={leave}>
+    {run&&can(data,'PAUSE_STEP')&&<button disabled={control.busy} onClick={()=>ask({title:'Tạm dừng '+run.method+'?',
+      message:'Giữ giường và máy. Cần bác sĩ duyệt trước khi tiếp tục.'+(reason.trim()?' Nội dung chưa gửi sẽ bị bỏ.':''),
+      action:'Tạm dừng',run:()=>void save('PAUSE_STEP',run.id)})}>Dừng máy</button>}
+    {can(data,'REPORT_ISSUE')&&<fieldset className={s.fields} disabled={control.busy}>
+      <h3>Báo Điều phối · {data.bedCode}</h3>
+      <label>Công đoạn<select value={id} onChange={e=>select(e.target.value)}>
+        {!selected&&<option value="">Chọn lại công đoạn</option>}
+        {steps.map(x=><option value={x.id} key={x.id}>{title(x)}</option>)}</select></label>
+      <label>Tình huống<select value={category} onChange={e=>choose(e.target.value)}>
+        {Object.entries(issueNames).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
+      <label>Nội dung báo cáo<textarea value={reason} onChange={e=>note(e.target.value)} maxLength={300} placeholder="Mô tả ngắn việc cần xử lý"/></label>
+      <p className={s.info}>Gửi báo cáo vẫn giữ nguyên người làm, đồng hồ và giường.</p>
+      {duplicate&&<p role="status">Đã gửi tình huống này. Đang chờ Điều phối nhận.</p>}
+      <Action busy={control.busy} disabled={!selected||!reason.trim()||duplicate} onClick={()=>void save('REPORT_ISSUE',id)}>Gửi Điều phối</Action>
+    </fieldset>}
+    {restored&&<p className={s.info}>Đã khôi phục nội dung. Kiểm tra tình trạng gửi trước khi báo lại.</p>}
+    {error&&<p role="alert">Chưa xác nhận được thao tác. Kiểm tra kết nối và trạng thái công đoạn.</p>}
+    {modal}
+  </Sheet>
+}
+
+export function Technician({data,job,control}:{data:Detail;job:Job;control:Control}){
+  const [early,review]=useState<Step|null>(null)
+  const [reason,note]=useState(''),[error,fail]=useState(false)
+  const {ask,modal}=useConfirmation(control.busy)
+  const [show,open]=useEditorState('report-open-'+data.visitId,false)
+  const now=useClock(data.now)
+  const {visitId,sessionVersion,steps=[],cleanAfter}=data
+  const pending=steps.filter(x=>['IN_PROGRESS','PLANNED','PAUSED'].includes(x.status)).sort((a,b)=>a.planned-b.planned)
+  const live=pending.filter(active).sort((a,b)=>Number(b.canFinish)-Number(a.canFinish))
+  const paused=pending.find(x=>x.status==='PAUSED')
+  const next=pending.find(x=>x.status==='PLANNED'&&ready(x,now))
+  const run=live.find(x=>x.kind==='MACHINE_RUN')
+  const direct=pending.find(x=>x.kind==='DIRECT'&&x.status==='PLANNED')
+  const current=early&&live.find(x=>x.id===early.id&&x.canFinish&&x.started===early.started)
+  function close(){review(null);note('');fail(false)}
+  const dismiss=()=>reason.trim()?ask({title:'Bỏ lý do hoàn tất sớm?',message:'Công đoạn vẫn đang chạy.',action:'Bỏ thay đổi',danger:true,run:close}):close()
+  const cleaning=data.sessionStatus==='AWAITING_CLEANUP'
+  const menu=!cleaning&&pending.length>0&&(can(data,'REPORT_ISSUE')||run&&can(data,'PAUSE_STEP'))
+  function submit(action:string,message:string,step?:Step){
+    void control.send(data,{action,visitId,sessionVersion,...(step?{stepId:step.id}:{}),
+      ...(action==='RESUME_STEP'?{pauseId:step?.pauseId}:{})},message)
+  }
+  return <>
+    <div className={s.body+' '+w.taskBody}>
+      <div className={w.tasks}>
+        {live.map(step=><TimerCard key={step.id} step={step} now={now}/>)}
+        {paused&&<p className={s.warning}>{paused.method} đã tạm dừng · {status(paused,now)}</p>}
+        {next&&<div className={w.nextTask}>
+          <small>{status(next,now)}</small><h2>{title(next)}</h2>
+          <p>Dự kiến {next.minutes} phút{next.latest?' · Bắt đầu trước '+time(next.latest):''}</p>
+        </div>}
+      </div>
+      {run&&direct&&<p className={s.info}>{ready(direct,now)?'Tiếp tục giám sát '+run.method+' khi làm '+direct.method+'.':
+        'Chưa thể chèn '+direct.method+'. Kiểm tra lại sau khi thu máy.'}</p>}
+      {cleaning?<h2>{cleanAfter?'Đang vệ sinh · '+duration(cleanAfter-now):'Chờ người bệnh rời giường'}</h2>:
+        !pending.length||(!next&&!live.length&&!paused)?<p className={s.info}>Chờ công đoạn trước hoặc kiểm tra lại phân công.</p>:null}
+      <h3>Tiến độ · {steps.filter(x=>x.status==='COMPLETED').length}/{steps.length}</h3>
+      <ol className={w.progress}>{steps.toSorted((a,b)=>a.planned-b.planned).map(step=>
+        <li key={step.id} data-active={active(step)||step===next} data-done={step.status==='COMPLETED'}>
+          <span>{title(step)}</span><small>{status(step,now)}</small>
+        </li>)}</ol>
+      {data.issues?.map(i=><p key={i.id} className={s.info}>{issueNames[i.category]} · {i.ackAt?'Điều phối đã nhận lúc '+time(i.ackAt):'Đã gửi lúc '+time(i.at)}</p>)}
+    </div>
+    <div className={w.actionBar} aria-label={'Thao tác cho '+job.patientCode}>
+      {cleaning?<Action busy={control.busy} disabled={!!cleanAfter&&now<cleanAfter||!can(data,cleanAfter?'CLEAN':'VACATE')}
+        onClick={()=>submit(cleanAfter?'CLEAN':'VACATE',cleanAfter?'Đã xác nhận sạch.':'Đã ghi nhận bắt đầu vệ sinh.')}>
+        {cleanAfter?'Xác nhận sạch':'Đã rời giường · Bắt đầu vệ sinh'}</Action>:<>
+        {paused?.resumeApproved&&can(data,'RESUME_STEP')&&<Action busy={control.busy}
+          onClick={()=>submit('RESUME_STEP','Đã ghi nhận chạy lại máy.',paused)}>Chạy lại máy</Action>}
+        {next&&can(data,'START_STEP')&&<Action busy={control.busy} aria-label={'Bắt đầu '+label[next.kind]}
+          disabled={!!next.earliest&&now<next.earliest} onClick={()=>submit('START_STEP','Đã ghi nhận bắt đầu.',next)}>
+          Bắt đầu {title(next)}{next.earliest&&now<next.earliest?' · '+duration(next.earliest-now):''}</Action>}
+        {can(data,'COMPLETE_STEP')&&live.map((x,i)=><button key={x.id} disabled={control.busy||!x.canFinish}
+          className={!x.canFinish?w.blocked:!next&&!i?w.finish:''} aria-label={'Hoàn tất '+label[x.kind]}
+          onClick={()=>{
+            if(x.deadline!==null&&now<x.deadline)review(x)
+            else submit('COMPLETE_STEP','Đã hoàn tất bước.',x)
+          }}>{x.canFinish?'Hoàn tất '+title(x):'Chờ hoàn tất '+(live.find(p=>p.kind==='DIRECT')?.method??'thủ thuật trực tiếp')+' để kết thúc máy'}</button>)}
+        {menu&&<button className={w.more} disabled={control.busy} onClick={()=>open(true)}>Thêm thao tác</button>}
+      </>}
+    </div>
+    {early&&<Sheet title="Hoàn tất trước giờ dự kiến?" busy={control.busy} dismiss={dismiss}>
+      <strong>{job.patientCode} · {data.bedCode} · {title(early)}</strong>
+      {current?<fieldset className={s.fields} disabled={control.busy}>
+        <p>Đã làm từ {time(current.started)} · Dự kiến {current.minutes} phút. Chỉ xác nhận khi đã hoàn tất thực tế.</p>
+        <label>Lý do hoàn tất sớm<textarea maxLength={300} value={reason} onChange={e=>note(e.target.value)}/></label>
+        <Action busy={control.busy} disabled={!reason.trim()} onClick={async()=>{
+          if(await control.send(data,{action:'COMPLETE_STEP',visitId,sessionVersion,stepId:current.id,earlyReason:reason.trim()},'Đã ghi nhận giờ hoàn tất thực tế.'))close()
+          else fail(true)
+        }}>Xác nhận hoàn tất</Action>
+        {error&&<p role="alert">Chưa xác nhận được. Đối chiếu công đoạn và phân công trước khi thử lại.</p>}
+      </fieldset>:<p role="alert">Công đoạn đã thay đổi. Hãy kiểm tra lại phân công.</p>}
+      {modal}
+    </Sheet>}
+    {show&&menu&&<Exceptions data={data} control={control} steps={pending} close={()=>open(false)}/>}
+  </>
+}

@@ -293,7 +293,48 @@
   .office .sheet:has(.rowActions) td:first-child {width:22%}
   .office .sheet:has(.rowActions) th,.office .sheet:has(.rowActions) td {padding-inline:7px}
 }
+.office .sheet .machineActions { display:flex; flex-wrap:wrap; align-items:center; gap:4px }
+.office .sheet .machineActions button { width:auto; min-height:44px; padding:4px 9px; gap:5px; white-space:nowrap; font-size:14px }
+.office .sheet .machineActions button:last-child { color:var(--red) }
+.office .sheet .machineActions button:hover:not(:disabled) { background:var(--sage) }
+.office .sheet .machineActions button:last-child:hover:not(:disabled) { background:#ffebe4 }
+.shell[data-web=true] .office h1 { font-size:24px;letter-spacing:-.4px }
+.shell[data-web=true] .office :is(.heading,.drawer footer,.panelHead) button { border-radius:8px;font-size:14px;min-height:40px;padding-block:8px }
+.shell[data-web=true] .office button.primary:enabled:hover { background:var(--primary-hover) }
+.shell[data-web=true] .office button.primary:enabled:active { background:var(--primary-press) }
+.shell[data-web=true] .drawer[open] { animation:cf-open-panel var(--motion-panel) var(--ease-open) }
+.shell[data-web=true] .drawer[open][data-wide=true] { animation:cf-open-dialog var(--motion-base) var(--ease-open) }
+@media(pointer:coarse),(max-width:920px){
+  .shell[data-web=true] .office :is(.heading,.drawer footer,.panelHead) button { min-height:44px;min-width:44px }
+}
+.shell[data-web=true] .office>.tabs { overflow-x:auto; flex:none; max-width:100%; white-space:nowrap; scrollbar-width:thin }
+.shell[data-web=true] .office>.tabs a { flex:none }
+.shell[data-web=true] .office>.tabs select { display:none }
+@media(max-width:920px){
+  .shell[data-web=true] .office>.tabs:has(select) { padding:8px 12px }
+  .shell[data-web=true] .office>.tabs:has(select) a { display:none }
+  .shell[data-web=true] .office>.tabs select { display:block; width:100%; font-weight:600; color:var(--teal) }
+  .shell[data-web=true] .drawer footer { flex-wrap:wrap; gap:8px; padding:12px }
+  .shell[data-web=true] .drawer footer button { padding-inline:12px }
+}
+.shell[data-web=true] .office,.shell[data-web=true] .layout { min-width:0 }
+@media(max-width:750px){
+  .shell[data-web=true] .office>.tabs { padding-inline:10px }
+  .shell[data-web=true] .main { padding:14px 12px 20px }
+  .shell[data-web=true] .heading { flex-wrap:wrap; gap:8px }
+  .shell[data-web=true] .heading h1 { font-size:22px }
+  .shell[data-web=true] .office .filters { flex-wrap:wrap; gap:8px }
+  .shell[data-web=true] .filters label { min-width:0; flex-basis:100% }
+  .shell[data-web=true] .main>.tabs { flex-wrap:wrap }
+  .shell[data-web=true] .sheet:has(.machineActions) table { min-width:690px }
+  .shell[data-web=true] .drawer:modal { max-width:100vw; width:100vw }
+}
+
 @media(max-width:920px){
   .shell[data-web=true]:has(>aside){grid-template:minmax(52px,auto) minmax(0,1fr)/minmax(0,1fr)}
   .shell[data-web=true]>aside{width:100%;height:52px}
+  /* Keep the action bar and scroll area reachable above the shared mobile toast. */
+  .shell[data-web=true]:has(+ [data-toast-stack]) .office[data-resource-actions=true] {
+    padding-bottom:calc(72px + env(safe-area-inset-bottom));
+  }
 }

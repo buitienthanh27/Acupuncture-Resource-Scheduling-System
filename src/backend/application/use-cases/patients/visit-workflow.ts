@@ -1,5 +1,7 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
+import {checkStepSequence,latestInsertion,running,type RunWithDirect} from '../../../domain/clinical/execution.js'
+import {DomainError} from '../../../domain/shared/domain-error.js'
 import { assertExam, assertRecord, assertClarification, assertReuse, assertDayApproval } from '../../../domain/clinical/web-flow.js'
 import type { FlowActor, WorkflowChange } from '../../contracts/clinical-flow.js'
 import type { WebClinic, FlowVisit } from '../../ports/clinical/flow.js'
@@ -20,9 +22,9 @@ import { PerformWebStep } from '../treatments/web-steps.js'
 
 const roleFor={
   RECEPTION:['CREATE_PATIENT','CHECK_IN','REUSE_ORDER','DEFER'],
-  DISPATCH:['HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','INTAKE_GATE','DEFER'],
+  DISPATCH:['ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','INTAKE_GATE','DEFER'],
   DOCTOR:['APPROVE_DAY','START_EXAM','SIGN_ORDER','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','APPROVE_RESUME'],
-  TECHNICIAN:['BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN'],
+  TECHNICIAN:['REPORT_ISSUE','BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN'],
   RECORDS:['REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE'],
   GUIDE:['PROXY_COMPLETE'],
 } satisfies Record<FlowActor['position'],WorkflowChange['action'][]>
@@ -75,21 +77,35 @@ export class VisitWorkflow {
     const o=this.d.orders
     const state=await o.windows.current(tx,false)
     check(!state.recovery,'RECOVERY_REQUIRED')
-    const shared={epoch:state.epoch,configVersion:state.configVersion,windowKey:state.windowKey,
+    const shared={now:state.now,position:actor.position,epoch:state.epoch,configVersion:state.configVersion,windowKey:state.windowKey,
+      canMeasure:!!actor.canMeasure,actions:actor.actions??null,
       accepting:state.accepting,cutoff:state.snapshot?.cutoff??null,end:state.snapshot?.end??null}
     if(!id){
       if(actor.position==='DISPATCH'){
         const desk=await o.resources.desk(tx,actor.accountId)
         const roster=await o.resources.roster(tx)
         const doctors=await this.web.clinicians(tx,'DOCTOR')
+        const recipients=await this.web.clinicians(tx,'TECHNICIAN')
+        const technicians=roster.employees.filter(e=>recipients.includes(e.id)&&e.canTreat&&e.employment==='ACTIVE'&&e.duty==='ON_DUTY'&&!e.pending)
+          .map(({id,name})=>({id,name}))
         const plan=state.windowKey && (await o.resources.configuration(tx)).policy?
           (await new WebPlan(this.d,this.web).preview(tx)).summary:null
+        const visits=await this.web.store.dispatchVisits(tx,desk.snapshot?.key??'')
+        const options=await o.resources.treatmentOptions(tx)
         return {...shared,windowKey:desk.snapshot?.key??null,plan,
+          outstanding:await this.web.store.outstanding(tx),
+          visits,technicians,mayInterrupt:!!actor.mayInterrupt,start:desk.snapshot?.start??null,
+          beds:roster.beds.filter(b=>b.kind==='TREATMENT_BED'&&b.admin!=='RETIRED')
+            .map(({id,code,zone,admin,state})=>({id,code,zone,admin,state})),
+          machines:roster.machines.map(({id,code,name,location,admin})=>({id,code,name,location,admin})),
+          staff:roster.employees.map(({id,name})=>({id,name})),
+          programs:options.packages.map(({id,name})=>({id,name})),
           doctors:roster.employees.filter(e=>doctors.includes(e.id)).map(e=>({id:e.id,name:e.name})),
           desks:roster.beds.filter(b=>b.kind==='EXAM_DESK').map(b=>({id:b.id,code:b.code}))}
       }
       if(actor.position==='DOCTOR'||actor.position==='TECHNICIAN'){
-        return {...shared,followUp:await this.web.store.followUp(tx,actor)}
+        return {...shared,followUp:await this.web.store.followUp(tx,actor),
+          ...(actor.position==='TECHNICIAN'&&actor.employeeId?{timers:await this.web.store.timers(tx,actor.employeeId)}:{})}
       }
       return shared
     }
@@ -141,16 +157,50 @@ export class VisitWorkflow {
        ['WAITING_INITIAL_EXAM','IN_INITIAL_EXAM','PENDING_ORDER_DETAILS'].includes(v.state)){
       const options=v.state==='WAITING_INITIAL_EXAM'?null:
         await new ReadOrderOptions(o).execute(actor.accountId,v.patientId,v.visitId)
-      return {...info,examVersion:v.examVersion,deskId:v.deskId,options}
+      const desk=(await o.resources.roster(tx)).beds.find(b=>b.id===v.deskId)
+      return {...info,examVersion:v.examVersion,deskId:v.deskId,deskCode:desk?.code,options,
+        pressure:{systolic:v.systolic,diastolic:v.diastolic,at:v.measuredAt},returning:v.returning}
     }
     check(v.sessionId && (actor.position==='TECHNICIAN' ||
       actor.position==='DOCTOR'&&actor.mayApproveResume&&v.signerId===actor.accountId),'WORK_NOT_FOUND')
     const t=await this.execution.load(tx,v.sessionId,false)
     check(['RESERVED','IN_PROGRESS','AWAITING_CLEANUP'].includes(t.status),'WORK_NOT_FOUND')
-    const steps=t.steps.filter(s=>actor.position==='TECHNICIAN'?s.employee===actor.employeeId:s.status==='PAUSED')
-      .map(s=>({id:s.id,status:s.status,kind:s.kind,method:s.name,pauseId:s.segments.find(e=>e.kind==='PAUSE'&&e.end===null)?.id??null}))
+    const {policy}=await o.resources.configuration(tx)
+    let approval:RunWithDirect|undefined
+    if(t.steps.some(s=>s.kind==='MACHINE_RUN'&&running(s))&&t.steps.some(s=>s.kind==='DIRECT'&&s.status==='PLANNED')){
+      const course=await o.visits.forTransaction(tx).openCourse(v.patientId)
+      const active=await o.visits.forTransaction(tx).active(v.patientId)
+      if(course && active?.id===v.visitId){
+        const result=await inspect(o,tx,active,course,state,false)
+        if(result.order.id===t.order && result.order.version===t.orderVersion && !result.changed && !result.affected.hold.length)
+          approval=result.overlap
+      }
+    }
+    const steps=t.steps.filter(s=>actor.position==='TECHNICIAN'?s.employee===actor.employeeId:s.status==='PAUSED').map(s=>{
+      const previous=t.steps.slice(0,t.steps.indexOf(s)).findLast(x=>x.status!=='SKIPPED')
+      const between=previous?.end && previous.execution!==s.execution ? previous.end+(policy?.between??0)*60000 : 0
+      const buffer=Math.max(between,...t.ranges.filter(r=>r.kind==='STAFF_DIRECT'&&r.phase==='ACTUAL'&&
+        r.resource===s.employee&&r.end!==null&&s.kind!=='MACHINE_RUN').map(r=>r.end!))
+      const at=Math.max(state.now,buffer)
+      const pause=s.segments.find(e=>e.kind==='PAUSE'&&e.end===null)
+      let canStart=false
+      if(policy && s.status==='PLANNED' && v.measured && !t.review){
+        try{
+          checkStepSequence(t,s,{at,now:at},policy.between,approval,policy.transition)
+          canStart=true
+        }catch(error){if(!(error instanceof DomainError))throw error}
+      }
+      return {id:s.id,status:s.status,kind:s.kind,method:s.name,started:s.start,finished:s.end,early:s.end!==null&&s.start!==null&&s.end<s.start+s.due-s.planned,deadline:s.start===null?null:s.start+(s.due-s.planned),minutes:(s.due-s.planned)/60000,
+        planned:s.planned,canStart,earliest:buffer>state.now?buffer:null,
+        canFinish:s.status==='IN_PROGRESS'&&!(s.kind==='MACHINE_RUN'&&t.steps.some(x=>x.kind==='DIRECT'&&running(x))),
+        pauseId:pause?.id??null,resumeApproved:!!pause&&t.notes.resume?.id===pause.id,
+        latest:canStart&&policy&&s.kind==='DIRECT'&&previous?.status==='PLANNED'&&t.steps[1]
+          ?latestInsertion(t.steps[1],s,policy.between,policy.transition):null}
+    })
     const bed=t.beds.find(b=>b.bed===t.bed && !b.confirmed)
-    return {...info,sessionVersion:t.version,sessionStatus:t.status,bedId:t.bed,steps,
+    const bedCode=(await o.resources.roster(tx)).beds.find(b=>b.id===t.bed)?.code
+    return {...info,sessionVersion:t.version,sessionStatus:t.status,bedId:t.bed,bedCode,steps,
+      issues:actor.position==='TECHNICIAN'?(await this.web.store.issues(tx,t.id)).filter(i=>i.employee===actor.employeeId):[],
       bedContact:bed?.contact??null,
       cleanAfter:bed?.cleaning && bed.minimum?bed.cleaning+bed.minimum*60000+bed.pausedMs:null}
   }
@@ -273,6 +323,7 @@ export class VisitWorkflow {
     return (await new ConfirmOrder(o).execute(user,{...target,historyRevision:i.historyRevision,
       packageId:i.packageId,total:i.total,employeeId:actor.employeeId,diagnosisId:i.diagnosisId,source:i.source,
       clinicalReason:'DOCTOR_CONFIRMED',allowReorder:false,externalVerified:false,review:null,
+      ...(i.primaryGroupId?{primaryGroupId:i.primaryGroupId}:{}),...(i.overlapRuleId?{overlapRuleId:i.overlapRuleId}:{}),
       ...(i.runWithDirect?{runWithDirect:i.runWithDirect}:{}),
       ...(i.procedures?{procedures:i.procedures}:{}),...(i.result?{exam:{examId:v.examId,result:i.result}}:{})})).value
   }

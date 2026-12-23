@@ -33,11 +33,16 @@ export function score(s: Snapshot, schedule: Schedule, horizon: number): Score {
 
 function rank(s: Snapshot, result: Result) {
   const x = result.score
-  let wholeVisits = 0, changes = 0
+  let nested = 0, shared = 0, wholeVisits = 0, changes = 0
   for (const plan of result.schedule) {
     // A complete treatment includes all machine phases. Exam and transport
     // are separate work. Count handoffs at procedure boundaries, not headcount.
     const work = plan.parts.filter(p => p.kind !== 'MOVE' && p.kind !== 'EXAM')
+    const [,run,,direct]=work
+    if(run?.kind==='MACHINE_RUN' && direct?.kind==='DIRECT' && direct.start<run.end){
+      nested++
+      if(run.employee===direct.employee)shared++
+    }
     if (work.length && work.every(p => p.employee === work[0]!.employee)) wholeVisits++
     for (let i = 1; i < work.length; i++) {
       const prev = work[i-1]!, current = work[i]!
@@ -45,7 +50,7 @@ function rank(s: Snapshot, result: Result) {
     }
   }
   const continuity = [-x.priorServiceMatches, -x.previousPrimaryMatches, -x.cohesion]
-  return [-x.completedWithinH, x.waitingCost, -wholeVisits, changes, ...s.policy.tieBreakMode === 'BALANCE_LOAD'
+  return [-x.completedWithinH, x.waitingCost, -nested, -shared, -wholeVisits, changes, ...s.policy.tieBreakMode === 'BALANCE_LOAD'
     ? [...x.loadVector, ...continuity] : [...continuity, ...x.loadVector]]
 }
 

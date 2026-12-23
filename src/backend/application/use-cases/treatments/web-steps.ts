@@ -22,10 +22,27 @@ export class PerformWebStep {
     const {orders}=this.deps
     const now=(await orders.windows.current(tx,true)).now
     check(v.visitId===t.visit && v.bedId===t.bed && t.version===input.sessionVersion,'STALE_REVISION')
+    if(input.action==='REPORT_ISSUE'||input.action==='ACK_ISSUE'){
+      const issues=await this.web.store.issues(tx,t.id)
+      if(input.action==='REPORT_ISSUE'){
+        const step=t.steps.find(s=>s.id===input.stepId)
+        check(actor.position==='TECHNICIAN'&&operator&&step&&step.employee===operator&&
+          ['PLANNED','IN_PROGRESS','PAUSED'].includes(step.status)&&['RESERVED','IN_PROGRESS'].includes(t.status),'WORK_NOT_FOUND')
+        check(input.reason.trim()&&!issues.some(i=>i.stepId===step.id&&i.category===input.category&&!i.ackAt),'RECHECK_REQUIRED')
+        issues.push({id:orders.uid(),stepId:step.id,category:input.category,employee:operator,at:now,reason:input.reason.trim()})
+      }else{
+        const issue=issues.find(i=>i.id===input.issueId)
+        check(actor.position==='DISPATCH'&&issue&&!issue.ackAt,'WORK_NOT_FOUND')
+        issue.ackAt=now
+        issue.ackBy=actor.accountId
+      }
+      await this.web.store.saveIssues(tx,t.id,t.version,issues)
+      return {value:{reported:input.action==='REPORT_ISSUE'}}
+    }
     const use=new ExecuteTreatment({...this.deps,store:this.store,actions:this.actions,
       async invalidateDaily(){throw new Error('Unexpected correction in phase confirmation')}})
     const perform=(kind:Command['kind'],options:Partial<Command>={},version=t.version)=>
-      use.execute({...user,key:orders.uid(),reason:'reason' in input?input.reason:user.reason},{
+      use.execute({...user,key:orders.uid(),reason:'reason' in input?input.reason:input.action==='COMPLETE_STEP'&&input.earlyReason?input.earlyReason:user.reason},{
         ...(proxy?{effectiveAt:proxy.effectiveAt,source:proxy.source}:{}),kind,sessionId:t.id,visitId:v.visitId,bedId:t.bed,
         expectedSessionVersion:version,...(operator?{employeeId:operator}:{}),...options})
     if(input.action==='INTERRUPT'){
@@ -90,17 +107,28 @@ export class PerformWebStep {
       check(policy,'POLICY_UNAVAILABLE')
       const i=t.steps.indexOf(step)
       const next=t.steps[i+1]
-      const nested=step.kind==='DIRECT' && t.steps.some(x=>x.kind==='MACHINE_RUN'&&x.status==='IN_PROGRESS')
-      const buffer=nested?Math.max(policy.between,policy.transition):step.kind==='CLOSEOUT' &&
+      const run=step.kind==='DIRECT'?t.steps.find(x=>x.kind==='MACHINE_RUN'&&x.status==='IN_PROGRESS'):undefined
+      if(run){
+        const close=t.steps.find(x=>x.kind==='CLOSEOUT'&&x.execution===run.execution)
+        check(run.start!==null && close,'INVALID_STEP')
+        const end=run.start+run.due-run.planned
+        const release=end+close.due-close.planned+Math.max(policy.cleanup,policy.transition)*60000
+        check(hours.some(h=>h.id===run.employee && h.treat && covers(h,now,end)) &&
+          hours.some(h=>h.id===close.employee && h.treat && covers(h,end,release)),'EMPLOYEE_UNAVAILABLE')
+      }
+      const buffer=run?Math.max(policy.between,policy.transition):step.kind==='CLOSEOUT' &&
         (!next||next.status==='COMPLETED')?Math.max(policy.cleanup,policy.transition):
         next ? (step.execution===next.execution?0:policy.between):policy.cleanup
       check(hours.some(h=>h.id===operator && h.treat && covers(h,now,now+step.due-step.planned+buffer*60000)),
         'EMPLOYEE_UNAVAILABLE')
       return perform('START',{stepId})
     }
-    const saved=await perform('COMPLETE',{stepId})
-    if(t.steps.some(p=>p.id!==stepId && !['COMPLETED','SKIPPED'].includes(p.status)))return saved
-    // Finish treatment in the same transaction. Contact and cleaning are separate facts.
-    return perform('FINISH',{},t.version+1)
+    const early=step.start!==null&&(proxy?.effectiveAt??now)<step.start+step.due-step.planned
+    if(early&&!proxy)check(input.action==='COMPLETE_STEP'&&input.earlyReason?.trim(),'EARLY_COMPLETION_REASON')
+    let saved=await perform('COMPLETE',{stepId})
+    // Only the final step can finish a visit. Contact and cleaning are separate facts.
+    if(!t.steps.some(p=>p.id!==stepId && !['COMPLETED','SKIPPED'].includes(p.status)))
+      saved=await perform('FINISH',{},t.version+1)
+    return {...saved,value:{...saved.value as Record<string,unknown>,early}}
   }
 }

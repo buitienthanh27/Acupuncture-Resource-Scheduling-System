@@ -176,12 +176,26 @@ class PgCatalog implements CatalogStore {
       FROM employee_qualifications WHERE employee_id=$1 AND procedure_id=$2 ORDER BY valid_from`, [employee,procedure])
   }
 
+  async closeQualification(employee:string,procedure:string,start:number,now:number){
+    const rows=await this.sql(`UPDATE employee_qualifications SET valid_to=greatest(valid_from,$4::timestamptz)
+      WHERE employee_id=$1 AND procedure_id=$2 AND (extract(epoch FROM valid_from)*1000)::float8=$3
+        AND (valid_to IS NULL OR valid_to>greatest(valid_from,$4::timestamptz)) RETURNING valid_from`,
+      [employee,procedure,start,new Date(now)])
+    if(rows.length!==1)throw new DomainError('STALE_REVISION')
+  }
+
   async qualify(employee: string, q: Qualification, actor: string) {
-    await this.sql(`INSERT INTO employee_qualifications (employee_id,procedure_id,valid_from,valid_to,
+    const rows=await this.sql(`INSERT INTO employee_qualifications (employee_id,procedure_id,valid_from,valid_to,
       approved_by_user_id,approved_at,can_perform_direct,can_perform_setup,can_monitor,can_perform_closeout)
-      VALUES ($1,$2,$3,$4,$5,clock_timestamp(),$6,$7,$8,$9)`, [employee,q.procedureId,new Date(q.start),
+      VALUES ($1,$2,$3,$4,$5,clock_timestamp(),$6,$7,$8,$9)
+      ON CONFLICT (employee_id,procedure_id,valid_from) DO UPDATE SET
+        valid_to=excluded.valid_to,approved_at=excluded.approved_at,approved_by_user_id=excluded.approved_by_user_id,
+        can_perform_direct=excluded.can_perform_direct,can_monitor=excluded.can_monitor,
+        can_perform_setup=excluded.can_perform_setup,can_perform_closeout=excluded.can_perform_closeout
+      WHERE employee_qualifications.valid_to=employee_qualifications.valid_from RETURNING valid_from`, [employee,q.procedureId,new Date(q.start),
       q.end === null ? null : new Date(q.end),actor,q.skills.includes('DIRECT'),q.skills.includes('SETUP_DIRECT'),
       q.skills.includes('MACHINE_RUN'),q.skills.includes('CLOSEOUT')])
+    if(rows.length!==1)throw new DomainError('RESOURCE_CONFLICT')
   }
 
   async historicalEmployee(code: string, at: number) {

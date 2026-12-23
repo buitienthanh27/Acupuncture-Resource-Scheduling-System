@@ -14,6 +14,7 @@ export const labels:Record<string,string>={
   REVIEW_CATEGORY:'Rà soát loại bệnh',APPROVE_RESUME:'Duyệt tiếp tục điều trị',CLOSE_COURSE:'Kết thúc liệu trình',
   SUBMIT_DETAIL:'Gửi thông tin bổ sung',START_GUIDE:'Nhận hướng dẫn',FINISH_GUIDE:'Hoàn tất hướng dẫn',
   START_STEP:'Bắt đầu công đoạn',COMPLETE_STEP:'Hoàn tất công đoạn',PAUSE_STEP:'Tạm dừng',RESUME_STEP:'Tiếp tục công đoạn',
+  REPORT_ISSUE:'Báo Điều phối',ACK_ISSUE:'Nhận báo cáo từ KTV',
   BED_CONTACT:'Ghi nhận dùng giường',VACATE:'Rời giường',CLEAN:'Vệ sinh giường',TRANSFER_RECORD:'Bàn giao hồ sơ',
   REQUEST_DETAIL:'Yêu cầu bổ sung',COMPLETE_RECORD:'Hoàn thiện hồ sơ',DISCHARGE:'Ghi nhận ra viện',RECORD_DISCHARGE:'Ghi nhận ra viện',
 }

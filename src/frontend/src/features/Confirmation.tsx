@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom'
 import s from './Confirmation.module.css'
 
 export type Ask = (decision:Decision)=>void
-type Decision = {title:string; message:string; action:string; run:()=>void; danger?:boolean; cancel?:string}
+type Decision = {title:string; message:string; details?:React.ReactNode; action:string; run:()=>void; danger?:boolean; cancel?:string}
 
 // Native modal backdrops target the dialog itself. A drag starting in content must never dismiss it.
 export function useOutside(ref:RefObject<HTMLDialogElement|null>, dismiss:()=>void){
@@ -39,7 +39,7 @@ export function Confirmation({value,cancel,accept,blocked}:{value:Decision;cance
       if(source instanceof HTMLElement&&source.isConnected)source.focus({preventScroll:true})
     }
   },[])
-  return createPortal(<dialog ref={ref} {...handlers} className={s.confirm} role="alertdialog"
+  return createPortal(<dialog ref={ref} {...handlers} className={s.confirm} data-expanded={!!value.details} role="alertdialog"
     aria-labelledby={label} aria-describedby={description} onKeyDown={e=>{
       e.stopPropagation()
       if(e.key==='Escape'){e.preventDefault();cancel()}
@@ -50,6 +50,7 @@ export function Confirmation({value,cancel,accept,blocked}:{value:Decision;cance
     }}>
     <h2 id={label}>{value.title}</h2>
     <p id={description}>{value.message}</p>
+    {value.details}
     <footer><button type="button" onClick={cancel}>{value.cancel??'Quay lại'}</button>
       <button type="button" className={value.danger?s.danger:s.primary} disabled={blocked} onClick={accept}>{value.action}</button>
     </footer>

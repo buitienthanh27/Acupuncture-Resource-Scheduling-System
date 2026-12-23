@@ -36,6 +36,7 @@ export function harness() {
     saveMachine: vi.fn(async (m: MachineInfo) => m),
     saveEmployee: vi.fn(async (e: EmployeeInfo) => e),
     qualifications: async () => [], qualify: vi.fn(async () => {}),
+    closeQualification: vi.fn(async () => {}),
     assignments: async () => [], closeAssignment: vi.fn(), assign: vi.fn(),
     revisions: async (kind: string, code?: string) => revisions.filter(r => r.kind === kind && (!code || r.code === code)),
     saveRevision: vi.fn(async (v: Revision) => {

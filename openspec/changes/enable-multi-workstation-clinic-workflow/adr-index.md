@@ -16,3 +16,7 @@
 | [ADR-0005](adr/0005-service-valuation.md) | Proposed | Căn cứ tính giá cho từng lần thực hiện. Tạm hoãn tính công |
 
 Mã ADR có phạm vi trong OC-07. Chưa thay đổi trạng thái ADR của OC-01–06. Việc lập chỉ mục không phê duyệt quyết định kiến trúc hoặc G1–G7.
+
+**23/12/2026 · BN01A–BN08A · ADR mới không áp dụng.** [Quyết định Bệnh nhân](../../../Docs/process/current.md#oc07-patients) cụ thể hóa POS-02, POS-27 và LAN-04 trong phạm vi phân quyền ADR-0002. Giữ chủ dữ liệu, một nguồn ghi và ranh giới giao dịch hiện có. Phương án cấp mã và migration chi tiết còn phải kiểm ở G3. Giữ nguyên trạng thái các ADR trên.
+
+**Danh mục.** Không cần ADR mới cho quan hệ nhóm → chi tiết và phòng → trạm trong cùng chủ dữ liệu. Giữ ADR-0002, không mở quyền xóa vận hành hoặc đổi quyết định chính/kèm của bác sĩ.

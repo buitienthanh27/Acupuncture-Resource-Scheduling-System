@@ -25,6 +25,13 @@ function Qualifications({member,ui,now,reasonReady}:{member:Employee;ui:Controls
   const [values,select]=useState<Skill[]>([])
   const [start,from]=useState('')
   const [end,to]=useState('')
+  const [selected,edit]=useState<Term>()
+  function selectPeriod(t?:Term,change?:Term['change']){
+    edit(t&&change?{...t,change}:undefined)
+    select(t?.skills??[])
+    to(t?.end?new Date(t.end+7*3600000).toISOString().slice(0,16):'')
+    from('')
+  }
   useEffect(()=>{
     let live=true
     async function read(){
@@ -46,29 +53,38 @@ function Qualifications({member,ui,now,reasonReady}:{member:Employee;ui:Controls
   },[member,id,ui.user,ui.expire])
   const ms=(t:string)=>Date.parse(t+'+07:00')
   const until=end?ms(end):null
-  const fromTime=ms(start)
+  const fromTime=selected?Math.max(selected.start,now):ms(start)
   const invalid=!!end && !(fromTime<ms(end))
-  const conflict=terms?.some(t=>fromTime<(t.end??Infinity) && t.start<(until??Infinity))
+  const conflict=terms?.some(t=>t.start!==t.end&&t.start!==selected?.start&&fromTime<(t.end??Infinity) && t.start<(until??Infinity))
   const valid=!!terms && !!id && Number.isFinite(fromTime) && !invalid && !conflict && values.length>0 && !failed
   useEffect(()=>{
-    reasonReady(valid?{procedureId:id,skills:values,start:fromTime,end:until}:null)
-  },[valid,id,values,fromTime,until,reasonReady])
+    reasonReady(selected?.change==='withdraw'?selected:valid?
+      {procedureId:id,skills:values,start:selected?.start??fromTime,end:until,...(selected?.change?{change:selected.change}:{})}:null)
+  },[selected,valid,id,values,fromTime,until,reasonReady])
   if(failed) return <p role="alert" className={s.warning}>Chưa đọc được năng lực. Đóng và mở lại để thử lại.</p>
   return <>
-    <label className={s.field}>Thủ thuật đã duyệt<select value={id} onChange={e=>{choose(e.target.value);show(undefined);select([])}}>
+    <label className={s.field}>Thủ thuật đã duyệt<select value={id} onChange={e=>{choose(e.target.value);show(undefined);selectPeriod()}}>
       {procedures.map(p=><option key={p.id} value={p.procedureId!}>{p.code} · {p.data.name}</option>)}</select></label>
     {terms?.map(t=><div key={t.start} className={s.summary}>
-      <strong>{t.start>now?'Sắp hiệu lực':t.end!==null && t.end<=now?'Hết hiệu lực':'Đang hiệu lực'}</strong>
+      <strong>{t.start===t.end?'Đã rút':t.start>now?'Sắp hiệu lực':t.end!==null && t.end<=now?'Hết hiệu lực':'Đang hiệu lực'}</strong>
       <p>{t.skills.map(k=>skills[k]).join(' · ')}</p>
-      <small>{format.format(t.start)} – {t.end===null?'Không thời hạn':format.format(t.end)}</small></div>)}
+      <small>{format.format(t.start)} – {t.end===null?'Không thời hạn':format.format(t.end)}</small>
+      {t.start!==t.end&&(t.end===null||t.end>now)&&!selected&&<div className={s.inline}>
+        <button type="button" data-edit onClick={()=>selectPeriod(t,'revise')}>Sửa kỹ năng</button>
+        <button type="button" data-edit onClick={()=>selectPeriod(t,'withdraw')}>Thu hồi</button>
+      </div>}</div>)}
     {!terms?.length && <small>{terms?'Chưa có khoảng hiệu lực.':id?'Đang đọc lịch sử…':'Chưa có thủ thuật để chọn.'}</small>}
+    {selected&&<button type="button" onClick={()=>selectPeriod()}>Quay lại thêm khoảng</button>}
+    {selected?.change==='withdraw'?<p className={s.warning}>Thu hồi khoảng từ {format.format(selected.start)}. Giữ lịch sử đã làm và kiểm lại việc chưa bắt đầu.</p>:<>
+    {selected&&<small>Thay đổi từ {selected.start>now?format.format(selected.start):'lúc duyệt'}. Lịch sử trước đó được giữ nguyên.</small>}
     <h3>Kỹ năng được duyệt</h3>
     <div className={s.twos}>{(Object.keys(skills) as Skill[]).map(k=><label key={k} className={s.choice}>
       <input type="checkbox" checked={values.includes(k)} onChange={e=>select(e.target.checked?[...values,k]:values.filter(v=>v!==k))}/>{skills[k]}</label>)}</div>
-    <label className={s.field}>Hiệu lực từ<input type="datetime-local" required value={start} onChange={e=>from(e.target.value)}/></label>
+    {!selected&&<label className={s.field}>Hiệu lực từ<input type="datetime-local" required value={start} onChange={e=>from(e.target.value)}/></label>}
     <label className={s.field}>Kết thúc (có thể để trống)<input type="datetime-local" value={end} onChange={e=>to(e.target.value)}/></label>
     <small>Giờ Việt Nam · Khoảng mới có thể bắt đầu ngay khi khoảng trước kết thúc.</small>
     {(invalid || conflict) && <p role="alert" className={s.warning}>{invalid?'Kết thúc phải sau thời điểm bắt đầu.':'Trùng khoảng kỹ năng đã duyệt.'}</p>}
+    </>}
   </>
 }
 
@@ -92,7 +108,7 @@ function StaffEditor({selected,data,ui,close}:{selected:Selection;close():void}&
     skill:'Năng lực chuyên môn',duty:duties[target]}[mode]
   const pending=now && target!=='ON_DUTY' && now.actual>0
   const action={profile:member?'Lưu thay đổi':'Thêm nhân viên',detail:undefined,limit:'Duyệt giới hạn',
-    skill:'Duyệt kỹ năng',duty:pending?'Yêu cầu '+duties[target].toLowerCase():'Xác nhận '+duties[target]}[mode]
+    skill:term?.change==='withdraw'?'Thu hồi năng lực':term?.change?'Duyệt thay đổi':'Duyệt kỹ năng',duty:pending?'Yêu cầu '+duties[target].toLowerCase():'Xác nhận '+duties[target]}[mode]
   const submittedProfile={name:name.trim(),jobTitle:jobTitle.trim(),canTreat,canExamine}
   const invalid=!!member&&!now || (mode==='profile' && (duplicate || !name.trim() || !jobTitle.trim() ||
     !/^[A-Z0-9_-]{1,32}$/.test(code) || (!active && !!now?.actual))) || (mode==='skill' && !term) ||
@@ -107,7 +123,7 @@ function StaffEditor({selected,data,ui,close}:{selected:Selection;close():void}&
     if(mode==='skill' && term) ui.submit(editEmployee(data,now,{type:'qualifications',term},reason))
   }
   return <Panel title={title} subtitle={now?now.code+' · '+(mode==='detail'?now.jobTitle:now.name):'Hồ sơ mới · Mặc định nghỉ'}
-    optionalReason={mode==='profile'&&!member}
+    optionalReason={mode==='profile'&&!member} danger={mode==='skill'&&term?.change==='withdraw'}
     close={close} ui={ui} action={action} invalid={invalid} commit={submit} stale={stale && mode!=='detail'}>
     {now && mode!=='profile' && mode!=='skill' && <>
       <Summary rows={[[ 'Trạng thái trực',now.pending?'Chờ '+duties[now.pending].toLowerCase():status(now)],

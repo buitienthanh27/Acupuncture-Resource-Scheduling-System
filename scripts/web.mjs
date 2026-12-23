@@ -14,13 +14,14 @@ import { demoFixture } from './demo/seed.mjs'
 const links = new Map([
   ['/intake/queue', '/intake?tab=queue'],
   ['/resources/staff', '/resources?tab=staff'],
+  ['/resources/rooms', '/resources?tab=rooms'],
   ['/resources/calendar', '/resources?tab=calendar'],
   ['/catalog/procedures', '/catalog'],
-  ...['packages', 'diagnosis-codes', 'policies', 'preferences'].map(tab => ['/catalog/' + tab, '/catalog?tab=' + tab]),
+  ...['conditions', 'packages', 'diagnosis-codes', 'policies', 'preferences'].map(tab => ['/catalog/' + tab, '/catalog?tab=' + tab]),
 ])
 const desktopOnly = /^\/(?:setup|recover|recovery-code|ops|api\/v1\/(?:auth\/owner|ops\/(?:status|backup-space-threshold|acknowledge|recovery)|system\/startup))(?:\/|$)/i
 
-export async function startLocalWeb({ port = 5173, password = randomUUID() } = {}) {
+export async function startLocalWeb({ port = 5173, team = false, password = randomUUID() } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid web port')
   const assets = resolve('dist/web')
   await access(resolve(assets, 'index.html'))
@@ -59,7 +60,7 @@ export async function startLocalWeb({ port = 5173, password = randomUUID() } = {
     db = await sandbox()
     const { installation, bindings, seed } = demoFixture(db)
     await seed(password)
-    await seedPositions(db)
+    await seedPositions(db,team)
     container = createAppContainer(db.restricted, undefined, installation, { ...bindings, origin, loopbackDemo: true })
     let state = await container.health.startup.read()
     while (state.status === 'STARTING' && !state.retryAllowed) {
@@ -86,7 +87,8 @@ export async function startLocalWeb({ port = 5173, password = randomUUID() } = {
 if (import.meta.main) {
   const port = Number(process.env.CLINICFLOW_WEB_PORT ?? 5173)
   try {
-    const local = await startLocalWeb({ port })
+    const team=process.argv.includes('--team')
+    const local = await startLocalWeb({ port,team })
     const stop = () => local.close().catch(() => {
       console.error('Chưa dọn được dữ liệu thử. Kiểm tra PostgreSQL.')
       process.exitCode = 1
@@ -96,7 +98,9 @@ if (import.meta.main) {
     console.info('\nClinicFlow Web · Chỉ dùng dữ liệu giả')
     console.info(local.origin + '/login')
     console.info('Tài khoản thử   owner (Chủ phòng khám) · admin (Quản trị viên) · leader (Điều phối viên)')
-    console.info('Vị trí thử     reception · dispatch · doctor · guide · tech · records')
+    console.info('Vị trí thử     reception · dispatch · doctor · guide · tech · tech2 · records')
+    if(team) console.info('Thử theo nhóm  tech bàn giao CF7-04 qua dispatch cho tech2 · CF7-06 đến 10 chờ phân · thêm tech3 và tech4')
+    else console.info('Thử chồng pha  dispatch giao CF7-01 → doctor chọn Vai gáy và PKG_EC → dispatch phân → tech2 thực hiện')
     console.info('Mật khẩu chung cho lần chạy này   ' + local.password)
     console.info('Nhấn Ctrl+C để dừng web và xóa bộ dữ liệu thử của lần chạy này.\n')
   } catch (error) {

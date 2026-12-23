@@ -1,6 +1,8 @@
 import type { WorkViewer } from './worklist.js'
 
 export interface FlowActor extends WorkViewer {
+  canMeasure?:boolean
+  actions?:readonly string[]
   stationId:string
   mayCompleteRecord:boolean
   mayRecordDischarge:boolean
@@ -25,15 +27,18 @@ export type WorkflowChange=Stamp & (
   | (Exam & {action:'START_EXAM'})
   | (Exam & {action:'FINISH_PENDING';result:string})
   | (Exam & {action:'SIGN_ORDER';result?:string|undefined;historyRevision:string;packageId:string;
-      diagnosisId:string;total:number;source:string;runWithDirect?:[string,string]|undefined;procedures?:string[]|undefined})
+      diagnosisId:string;total:number;source:string;primaryGroupId?:string|undefined;overlapRuleId?:string|undefined;runWithDirect?:[string,string]|undefined;procedures?:string[]|undefined})
   | (Visit & {action:'DEFER'})
   | (Visit & {action:'REUSE_ORDER';matchedBook:true;sourceOrderId:string;sourceVersion:number})
   | {action:'ALLOCATE';revision:string;proposal:string}
   | (Visit & {action:'APPROVE_DAY';day:string;total:number;reason:string})
   | (Visit & {action:'ACK_OVERRUN';courseVersion:number;completed:number;total:number;reason:string})
+  | (Session & {action:'REPORT_ISSUE';stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'|'STOP'|'TIME';reason:string})
+  | (Session & {action:'ACK_ISSUE';issueId:string})
   | (Session & {action:'INTERRUPT';decision:'COUNT'|'PRESERVE';reason:string})
   | (Session & {action:'HANDOFF';stepId:string;recipientId:string;reason:string})
-  | (Session & {action:'START_STEP'|'COMPLETE_STEP'|'PAUSE_STEP';stepId:string})
+  | (Session & {action:'COMPLETE_STEP';stepId:string;earlyReason?:string|undefined})
+  | (Session & {action:'START_STEP'|'PAUSE_STEP';stepId:string})
   | (Session & {action:'PROXY_COMPLETE';stepId:string;employeeId:string;effectiveAt:number;
       source:'STAFF_REPORT'|'DIRECT_OBSERVATION';reason:string})
   | (Session & {action:'RESUME_STEP';stepId:string;pauseId:string})

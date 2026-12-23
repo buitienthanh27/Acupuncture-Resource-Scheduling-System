@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSaveNotice } from '../../shared/ui/Feedback'
 import * as api from './api'
 import { canManage, command, reconcileDraft, validate, type Draft, type Session, type Snapshot } from './resources'
 
@@ -13,7 +14,7 @@ export function useResources() {
   const [workspace, setWorkspace] = useState<Workspace>()
   const [editor, setEditor] = useState<Draft>()
   const [warning, setWarning] = useState<Warning>()
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useSaveNotice()
   const [busy, setBusy] = useState(true)
   const generation = useRef(0)
   const pending = useRef<ReturnType<typeof api.intent> | undefined>(undefined)
@@ -26,9 +27,9 @@ export function useResources() {
     setNotice('')
     setBusy(false)
     setWarning({ text: signIn, reload: true })
-  }, [])
+  }, [setNotice])
 
-  async function reload(previous?: Workspace, saved = '') {
+  async function reload(previous?: Workspace, saved = '', success = false) {
     const ticket = ++generation.current
     setBusy(true)
     try {
@@ -46,7 +47,7 @@ export function useResources() {
       setWorkspace({ user, data })
       setWarning(undefined)
       setNotice(reset ? 'Phiên hoặc dữ liệu đã đổi. Hãy chọn lại trạm.' : saved ||
-        (pending.current ? 'Đã tải trạng thái mới. Kiểm tra kết quả trước khi xác nhận lại.' : ''))
+        (pending.current ? 'Đã tải trạng thái mới. Kiểm tra kết quả trước khi xác nhận lại.' : ''), !reset && success)
     } catch (e) {
       if (ticket !== generation.current) return
       if (denied(e)) return expire()
@@ -113,9 +114,10 @@ export function useResources() {
       if (ticket !== generation.current) return
       pending.current = undefined
       setEditor(undefined)
-      const message = editor.mode === 'retire' && bed?.state !== 'READY' ?
+      const retiring = editor.mode === 'retire' && bed?.state !== 'READY'
+      const message = retiring ?
         editor.code + ' đang chờ ngừng dùng. Công việc hiện tại vẫn tiếp tục.' : 'Đã lưu thay đổi cho ' + editor.code + '.'
-      await reload(workspace, message)
+      await reload(workspace, message, !retiring)
     } catch (e) {
       if (ticket !== generation.current) return
       setBusy(false)

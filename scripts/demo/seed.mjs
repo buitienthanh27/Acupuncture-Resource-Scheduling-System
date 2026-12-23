@@ -53,6 +53,11 @@ export function demoFixture({datasetId,epoch,restricted,pool}){
         intake_gate_status='OPEN' WHERE id=1`,[windowKey,{key:windowKey,start:now-1800000,end:now+5400000,
         cutoff:now+4200000,calendarVersion:1,openedAt:now-900000,openedBy:operator}])
       await pool.query(`
+        -- Isolated web demonstration. Declare the ordered pair before activating catalog revisions.
+        UPDATE service_packages SET concurrent_pairs=(SELECT jsonb_build_array(jsonb_build_array(a.id,b.id))
+          FROM procedures a CROSS JOIN procedures b WHERE a.code='ELECTRO_ACUPUNCTURE' AND b.code='MOXIBUSTION')
+          WHERE code='PKG_EC';
+        UPDATE scheduling_policies SET concurrent_pairs=(SELECT concurrent_pairs FROM service_packages WHERE code='PKG_EC');
         UPDATE procedures SET status='ACTIVE';
         UPDATE procedure_versions SET status='ACTIVE',approved_at=now(),approved_by_user_id=(SELECT id FROM users WHERE username='admin');
         UPDATE service_packages SET status='ACTIVE',default_sessions=10,approved_at=now(),approved_by_user_id=(SELECT id FROM users WHERE username='admin');

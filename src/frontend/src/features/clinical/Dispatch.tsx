@@ -1,0 +1,261 @@
+import {useEffect,useRef,useState} from 'react'
+import {useConfirmation} from '../Confirmation'
+import w from './Work.module.css'
+import {IssuePanel} from './IssuePanel'
+import {Action,duration,Sheet,useClock} from './Workspace'
+import {Icon} from '../resources/Art'
+import b from '../resources/Resources.module.css'
+import {can,issueNames,keyText,label,time,type Board,type BoardVisit,type Control,type Job,type Placement} from './types'
+import {Timeline} from './Timeline'
+import s from './Clinical.module.css'
+
+const groups=['Chờ khám','Chờ xác minh','Chờ đo','Chờ phân giường','Đã phân']
+const screens=['Bảng điều phối','Lịch tài nguyên','Phòng thủ thuật']
+const reasons:Record<string,string>={CLINICAL_HOLD:'Cần kiểm tra chỉ định',NO_SLOT:'Chưa có lịch phù hợp',
+  MISSING:'Thiếu dữ kiện',OVER_LIMIT:'Vượt số buổi',WAIT_REVIEW:'Chờ xét lại'}
+export function bucket(v:BoardVisit){
+  switch(v.state){
+    case 'WAITING_INITIAL_EXAM':return 0
+    case 'PENDING_ORDER_DETAILS':case 'PENDING_EXTERNAL':return 1
+    case 'QUEUED_FOR_BED':return v.measured?3:2
+    case 'ALLOCATED':return 4
+    default:return -1
+  }
+}
+function next(v:BoardVisit,board:Board){
+  if(v.state==='WAITING_INITIAL_EXAM')return v.desk?'Đã có bàn':'Chưa có bàn'
+  if(v.state==='PENDING_ORDER_DETAILS')return 'Chờ bổ sung chỉ định'
+  if(v.state==='PENDING_EXTERNAL')return 'Chờ xác minh'
+  if(v.state==='IN_TREATMENT')return v.sessionStatus==='AWAITING_CLEANUP'?'Chờ trả giường':'Đang điều trị'
+  if(v.state==='ALLOCATED')return 'Chờ bắt đầu'
+  if(!v.measured)return 'Chờ đo huyết áp'
+  if(v.guiding)return 'Chờ hướng dẫn xong'
+  const plan=board.plan
+  if(plan?.immediate.some(p=>p.visit===v.visitId))return 'Có thể phân ngay'
+  const future=plan?.future.find(p=>p.visit===v.visitId)
+  if(future)return 'Dự kiến '+time(future.start)
+  const short=plan?.shortfalls.find(p=>p.visit===v.visitId)
+  if(short)return 'Thiếu ít nhất '+short.minimumMissingMinutes+' phút'
+  return reasons[plan?.skipped.find(p=>p.visit===v.visitId)?.reason??'']??'Chưa có phương án'
+}
+
+function Assignment({v,data,control}:{v:BoardVisit;data:Board;control:Control}){
+  const [examinerId,person]=useState(v.doctor??''),[deskId,desk]=useState(v.desk??'')
+  const {ask,modal}=useConfirmation(control.busy)
+  if(!can(data,'ASSIGN_EXAM')||!v.examVersion)return null
+  return <div className={s.line}>
+    <select aria-label="Bác sĩ khám" value={examinerId} onChange={e=>person(e.target.value)}>
+      <option value="">Tự tìm bác sĩ</option>{data.doctors.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>
+    <select aria-label="Bàn khám" value={deskId} onChange={e=>desk(e.target.value)}>
+      <option value="">Tự tìm bàn</option>{data.desks.map(d=><option key={d.id} value={d.id}>{d.code}</option>)}</select>
+    <button className={b.primary} disabled={control.busy} onClick={()=>{
+      const run=()=>void control.send(data,{action:'ASSIGN_EXAM',visitId:v.visitId,visitVersion:v.version,examVersion:v.examVersion,
+        ...(examinerId?{examinerId}:{}),...(deskId?{deskId}:{})},'Đã giao lượt khám.')
+      if(v.desk)ask({title:'Đổi phân công khám?',message:'Kiểm tra lại bác sĩ và bàn trước khi bàn giao.',action:'Đổi phân công',run})
+      else run()
+    }}>{v.desk?'Đổi phân công':'Giao khám'}</button>{modal}
+  </div>
+}
+
+function TimeLeft({server,end}:{server:number;end:number}){
+  const now=useClock(server)
+  return <b data-due={end<=now}>{end<=now?'Quá dự kiến '+duration(now-end)+' · Kiểm tra công đoạn':'Còn '+duration(end-now)}</b>
+}
+
+export function Dispatch({data,jobs,control}:{data:Board;jobs:Job[];control:Control}){
+  const [screen,tab]=useState(0),[filter,group]=useState(3),[query,search]=useState(''),[room,zone]=useState('')
+  const [selection,choose]=useState(''),[axis,scale]=useState('bed')
+  const stage=useRef<HTMLDivElement>(null)
+  const [drawer,open]=useState<'visit'|'gaps'|'alerts'|null>(null)
+  function inspect(id:string){choose(id);open('visit')}
+  useEffect(()=>{
+    if(screen!==1&&selection)stage.current?.querySelector('button[aria-current=true]')?.scrollIntoView({block:'nearest'})
+  },[selection,screen,room])
+  function select(id:string){
+    choose(id)
+    if(!id||!stage.current)return
+    if(selection===id)open('visit')
+    if(window.matchMedia('(max-width:760px)').matches)stage.current.scrollIntoView({block:'start'})
+  }
+  const {ask,modal}=useConfirmation(control.busy)
+  const {plan}=data
+  const byId=new Map(jobs.filter(j=>j.kind==='VISIT').map(j=>[j.visitId,j]))
+  const reminders=new Set(jobs.filter(j=>j.reminder).map(j=>j.visitId))
+  const all=data.visits.filter(v=>byId.has(v.visitId))
+  const waiting=all.filter(v=>bucket(v)>=0)
+  const plans=[...plan?.immediate??[],...plan?.future??[]]
+  const proposal=(v:BoardVisit)=>plans.find(p=>p.visit===v.visitId)
+  const bed=(id:string|null)=>data.beds.find(x=>x.id===id)
+  const name=(id:string)=>data.staff.find(x=>x.id===id)?.name??'Chưa giao'
+  const caption=(id:string)=>{const j=byId.get(id);return j?j.patientCode+' · '+j.patientName:'Đang cập nhật'}
+  const beds=data.beds.filter(x=>!room||x.zone===room).sort((a,b)=>a.zone.localeCompare(b.zone,'vi')||a.code.localeCompare(b.code,'vi',{numeric:true}))
+  const matches=(v:BoardVisit)=>keyText([caption(v.visitId),...v.methods].join(' ')).includes(keyText(query))
+  const queue=waiting.filter(v=>bucket(v)===filter&&matches(v))
+  const active=all.find(v=>v.visitId===selection)
+  const immediate=plan?.immediate??[]
+  const ready=immediate.length>0 && immediate.every(p=>{
+    const v=all.find(x=>x.visitId===p.visit)
+    return v && v.measured && !v.guiding && v.version===byId.get(p.visit)?.visitVersion
+  })
+  const hasOverlap=(p:Placement)=>p.parts.some(d=>d.kind==='DIRECT'&&p.parts.some(r=>r.kind==='MACHINE_RUN'&&d.start<r.end&&d.end<=r.end))
+  const location=(id:string|null)=>[bed(id)?.zone,bed(id)?.code].filter(Boolean).join(' / ')
+  const summary=(p:Placement)=>[caption(p.visit),location(p.bed),...new Set(p.parts.map(x=>name(x.employee)))].join(' · ')
+  const resource=(id:string|null)=>data.machines.find(m=>m.id===id)?.code
+  const phaseName=(p:{kind:string;equipment:string|null})=>[label[p.kind]??p.kind,resource(p.equipment)].filter(Boolean).join(' · ')
+  function allocate(){
+    if(!ready||!plan)return
+    ask({title:'Phân '+immediate.length+' lượt ngay?',message:'Đối chiếu từng lượt trước khi giữ giường. Chỉ phân người, chưa bắt đầu điều trị.'+
+      (plan.future.length?' Còn '+plan.future.length+' lượt dự kiến sau, chưa giữ chỗ.':''),
+      details:<ol className={w.group} aria-label="Các lượt phân ngay">
+        {immediate.map(p=><li key={p.visit}>
+          <strong>{caption(p.visit)}</strong><b>{location(p.bed)}</b>
+          {p.parts.toSorted((a,b)=>a.start-b.start).map((part,i)=><div key={i}>
+            <span>{all.find(v=>v.visitId===p.visit)?.itemNames[part.item]} · {phaseName(part)}</span>
+            <span>{name(part.employee)}</span><time>{time(part.start)} – {time(part.end)}</time>
+          </div>)}
+        </li>)}
+      </ol>,action:'Xác nhận phân giường',
+      run:()=>void control.send(data,{action:'ALLOCATE',revision:plan.revision,proposal:plan.proposal},
+        'Đã phân '+immediate.length+' lượt. Chờ nhân viên bắt đầu.')})
+  }
+  const slots=plan?.gap?.slots??[]
+  const blocked=waiting.filter(v=>[1,2].includes(bucket(v))||v.guiding||bucket(v)===3&&!proposal(v)).length
+  const current=active&&proposal(active)
+  const seen=new Set<string>()
+  const offers=slots.filter(x=>{
+    const key=[x.bed,x.start,x.end,x.packageId].join('/')
+    if(seen.has(key)||!beds.some(b=>b.id===x.bed))return false
+    seen.add(key);return true
+  }).sort((a,b)=>a.start-b.start)
+  const [showQueue,toggleQueue]=useState(false)
+  const archived=data.outstanding.filter(v=>!all.some(a=>a.visitId===v.visitId))
+  const alerts=all.filter(v=>v.issues.some(i=>!i.ackAt))
+  const alertCount=alerts.length+archived.length
+  const selectedPlan=current??(!active?immediate[0]:undefined)
+  const details=current?.parts.map(p=>({...p,method:active?.itemNames[p.item]}))??active?.phases??[]
+  const employees=new Set(details.map(x=>x.employee))
+  const tail=current&&details.length?Math.round((current.release-Math.max(...details.map(x=>x.end)))/60000):0
+  const best=offers.toSorted((a,b)=>(b.end-b.start)-(a.end-a.start))[0]
+  return <>
+    <div className={s.nav}>
+      <div className={w.tabs}>
+        {screens.map((t,i)=><button key={t} aria-pressed={screen===i} onClick={()=>tab(i)}>{t}</button>)}
+        <i aria-hidden="true" style={{transform:'translateX('+screen*100+'%)'}}/>
+      </div>
+      {!!alertCount&&<button className={w.alerts} onClick={()=>open('alerts')}>Cần nhận · {alertCount} lượt</button>}
+      <span>{time(data.start)} – {time(data.end)} · Ngừng nhận {time(data.cutoff)}</span>
+    </div>
+    {screen===1&&<button className={w.toggle} aria-expanded={showQueue} onClick={()=>toggleQueue(!showQueue)}>
+      {showQueue?'Ẩn hàng chờ':'Hàng chờ · '+waiting.length+' lượt'}</button>}
+    <div className={s.metrics+(screen===1&&!showQueue?' '+w.fold:'')} aria-label="Năm nhóm đang chờ">
+      {groups.map((t,i)=><button key={t} aria-pressed={filter===i} onClick={()=>{group(i);search('');choose('')}}>
+        <span>{t}</span><strong>{waiting.filter(v=>bucket(v)===i).length}</strong>
+      </button>)}
+    </div>
+    <div className={s.board+' '+w.dispatch}>
+      <section className={s.list+(screen===1&&!showQueue?' '+w.fold:'')} aria-label="Hàng chờ">
+        <div className={s.head}><h2>Đang xem {queue.length}/{waiting.length}</h2><small>{blocked} cần xử lý · {reminders.size} đến hạn</small></div>
+        <input className={s.search} type="search" aria-label="Tìm trong hàng chờ" value={query} placeholder="Tên, mã hoặc thủ thuật" onChange={e=>search(e.target.value)}/>
+        <div className={s.scroll}>
+          {queue.map(v=><button key={v.visitId} className={s.row} aria-current={v===active} onClick={()=>select(v.visitId)}>
+            <strong>{byId.get(v.visitId)?.patientName}</strong><small>{Math.max(0,Math.floor((data.now-v.since)/60000))} phút</small>
+            <span>{byId.get(v.visitId)?.patientCode}</span><small>{next(v,data)}</small>
+            {v.methods.length>0&&<span className={s.wide}>{v.methods.join(' · ')}</span>}
+          </button>)}
+          {!queue.length&&<p className={s.empty}>{query?'Không tìm thấy lượt phù hợp.':'Chưa có lượt trong nhóm này.'}</p>}
+        </div>
+      </section>
+      <section className={s.panel}>
+        <div className={s.head}>
+          <h2>{screen===1?'Lịch trong ca':screen===2?'Phòng thủ thuật':'Sơ đồ giường'}</h2>
+          <select aria-label="Lọc phòng" value={room} onChange={e=>zone(e.target.value)}>
+            <option value="">Tất cả phòng</option>
+            {[...new Set(data.beds.map(x=>x.zone).filter(Boolean))].sort().map(x=><option key={x}>{x}</option>)}
+          </select>
+          {screen===1&&<select aria-label="Trục thời gian" value={axis} onChange={e=>scale(e.target.value)}>
+            <option value="bed">Giường</option><option value="staff">Nhân viên</option><option value="machine">Máy</option>
+          </select>}
+          {screen===1&&<button onClick={()=>open('gaps')}>Khoảng trống{best?' · '+Math.floor((best.end-best.start)/60000)+' phút':''}</button>}
+        </div>
+        <div className={w.stage} ref={stage}>
+          {screen===1?<Timeline data={data} beds={beds} all={all} plans={plans} caption={caption} axis={axis} select={inspect} selection={selection}/>:
+            <div className={w.bedGrid}>
+              {beds.map(x=>{
+                const occupied=all.find(v=>v.bed===x.id)
+                const suggestion=!occupied&&(immediate.find(p=>p.bed===x.id)??(current?.bed===x.id?current:null))
+                const id=occupied?.visitId||(suggestion?suggestion.visit:'')
+                const live=occupied?.phases.filter(p=>['IN_PROGRESS','PAUSED'].includes(p.status))??[]
+                const due=occupied?.issues.some(i=>!i.ackAt)
+                const status=occupied?next(occupied,data):
+                  x.admin!=='ACTIVE'?'Tạm ngừng':({READY:'Sẵn sàng',CLEANING:'Vệ sinh',RESERVED:'Đã giữ',IN_TREATMENT:'Đang điều trị'})[x.state]
+                const machine=data.machines.find(m=>m.location===x.id)
+                return <button key={x.id} className={w.tile} aria-current={!!id&&id===selection} disabled={!id}
+                  data-state={due||reminders.has(id)?'alert':occupied?'live':suggestion?'plan':'empty'} onClick={()=>inspect(id)}>
+                  <span><strong><Icon name="bed"/>{x.code}</strong><b>{status}</b></span>
+                  {due&&<b data-due>Chờ nhận báo cáo KTV</b>}
+                  {id&&<strong>{suggestion?(immediate.includes(suggestion)?'Đề xuất · ':'Dự kiến · '):''}{caption(id)}</strong>}
+                  {!id&&<small>{x.zone} · {machine?.code??'Không gắn máy'}</small>}
+                  {suggestion&&<small>{name(suggestion.parts[0]?.employee??'')} · {time(suggestion.start)} – {time(suggestion.release)}</small>}
+                  {live.map(p=><span key={p.id}><small>{p.method}{screen===2?' · '+name(p.employee):''}</small>
+                    {p.status==='PAUSED'?<b>Đã dừng</b>:<TimeLeft server={data.now} end={p.end}/>}</span>)}
+                  {screen===2&&id&&<small>{x.zone} · {machine?.code??'Không gắn máy'} · {status}</small>}
+                </button>
+              })}
+              {!beds.length&&<p className={s.empty}>Chưa có giường trong phòng này.</p>}
+            </div>}
+        </div>
+        <footer className={w.reviewBar}>
+          {active?.state==='WAITING_INITIAL_EXAM'?<><strong>{caption(active.visitId)}</strong><Assignment key={selection+active.examVersion} v={active} data={data} control={control}/></>:<>
+            {selectedPlan?<div><strong>{summary(selectedPlan)}</strong>
+              <small>{time(selectedPlan.start)} – {time(selectedPlan.release)} · {immediate.includes(selectedPlan)?'Đề xuất ngay':'Xếp sau'}{plan?.termination==='CANDIDATE_LIMIT'?' · Đã giới hạn tìm kiếm':''}{hasOverlap(selectedPlan)?' · Kết hợp':''}</small></div>:
+              <div><strong>{active?caption(selection):plan?'Chưa có lượt phân ngay':'Kiểm tra ca và chính sách'}</strong>
+                <small>{active?next(active,data):plan?'Tính lúc '+time(plan.asOf)+' · '+plan.future.length+' lượt xếp sau':''}</small></div>}
+            {(active||selectedPlan)&&<button onClick={()=>inspect(active?.visitId??selectedPlan!.visit)}>Xem chi tiết</button>}
+            {can(data,'ALLOCATE')&&immediate.length>0&&(!active||current&&immediate.includes(current))&&
+              <Action busy={control.busy} disabled={!ready} onClick={allocate}>{immediate.length===1?'Phân giường '+bed(immediate[0]!.bed)?.code:
+                'Phân '+immediate.length+' lượt'}</Action>}
+          </>}
+        </footer>
+      </section>
+    </div>
+    {drawer==='alerts'&&<Sheet title="Báo cáo từ kỹ thuật viên" busy={control.busy} dismiss={()=>open(null)}>
+      {alerts.map(v=><button key={v.visitId} onClick={()=>inspect(v.visitId)}>{location(v.bed)} · {caption(v.visitId)} · {v.issues.filter(i=>!i.ackAt).length} báo cáo</button>)}
+      {archived.map(v=><section className={w.issue} key={v.visitId}>
+        <strong>{v.bedCode} · Đã kết thúc điều trị</strong>
+        {v.issues.map(i=><div className={w.slot} key={i.id}>
+          <strong>{issueNames[i.category]} · {new Date(i.at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} · {time(i.at)}</strong>
+          <p>{i.reason}</p>
+          {can(data,'ACK_ISSUE')&&<Action busy={control.busy} onClick={()=>void control.send(data,{visitId:v.visitId,
+            sessionVersion:v.sessionVersion,action:'ACK_ISSUE',issueId:i.id},'Đã nhận báo cáo.')}>Nhận xử lý</Action>}
+        </div>)}
+      </section>)}
+      {!alertCount&&<p>Đã nhận hết báo cáo.</p>}
+    </Sheet>}
+    {drawer==='gaps'&&<Sheet title="Khoảng có thể xếp" dismiss={()=>open(null)}>
+      {plan?.gap&&!plan.gap.intakeOpen&&<p className={s.warning}>Đã ngừng nhận mới. Chỉ xem xét các lượt trong ca.</p>}
+      {!offers.length&&<p>Chưa xác định được khoảng đủ nguồn lực.</p>}
+      {offers.map(x=><div className={w.slot} key={[x.bed,x.start,x.end,x.packageId].join('/')}>
+        <strong>{location(x.bed)} · {time(x.start)} – {time(x.end)}</strong>
+        <span>{data.programs.find(p=>p.id===x.packageId)?.name} · Cần {x.requiredMinutes} phút</span>
+        <small>{name(x.employee)} {resource(x.machine)} · {x.end-x.start>=(plan?.gap?.targetMinutes??Infinity)*60000?'Đạt mục tiêu':'Vừa gói'}</small>
+      </div>)}
+    </Sheet>}
+    {drawer==='visit'&&<Sheet title={active?caption(selection):'Lượt đã thay đổi'} dismiss={()=>open(null)} busy={control.busy}>
+      {!active?<p>Kiểm tra lại danh sách hiện tại.</p>:<>
+        <strong>{location(current?.bed??active.bed)} · {next(active,data)}</strong>
+        {active.issues.toReversed().map(i=><IssuePanel key={i.id} data={data} control={control} v={active} issue={i}/>)}
+        {current&&<span>{time(current.start)} – {time(current.release)} · Dự kiến {Math.ceil((current.release-current.start)/60000)} phút</span>}
+        {active.signedPair&&<p className={s.info}>{current?(hasOverlap(current)?'Kết hợp trong pha máy':'Phương án tuần tự'):'Có chỉ định kết hợp'}</p>}
+        {employees.size===1&&<strong>{name(details[0]!.employee)}</strong>}
+        {details.toSorted((a,b)=>a.start-b.start).map((p,i)=><div key={i} className={w.slot}>
+          <strong>{p.method} · {phaseName(p)}</strong>
+          <small>Kế hoạch · {time('plannedStart' in p?p.plannedStart:p.start)} – {time('plannedEnd' in p?p.plannedEnd:p.end)}{employees.size>1?' · '+name(p.employee):''}</small>
+          {'actualStart' in p&&p.actualStart!==null&&<span>Thực tế · {time(p.actualStart)} – {p.actualEnd?time(p.actualEnd):p.status==='PAUSED'?'Tạm dừng':'Đang làm'}
+            {p.actualEnd&&p.actualEnd-p.actualStart<p.plannedEnd-p.plannedStart?' · Hoàn tất sớm':''}</span>}
+        </div>)}
+        {tail>0&&<small>Đệm cuối lượt · {tail} phút</small>}
+      </>}
+    </Sheet>}
+    {modal}
+  </>
+}

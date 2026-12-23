@@ -1,4 +1,7 @@
 import {useEffect,useState} from 'react'
+import {Clinical} from '../clinical/Clinical'
+import type {Job} from '../clinical/types'
+import {Feedback} from '../../shared/ui/Feedback'
 import {Link,useLocation,useNavigate,useOutletContext} from 'react-router'
 import {request} from '../resources/api'
 import type {Session} from '../resources/resources'
@@ -11,7 +14,7 @@ import s from '../resources/Resources.module.css'
 const names:Record<string,string>={RECEPTION:'Tiếp nhận',DISPATCH:'Điều phối',GUIDE:'Hướng dẫn',
   DOCTOR:'Bàn khám',TECHNICIAN:'Thực hiện thủ thuật',RECORDS:'Hồ sơ'}
 const tasks:Record<string,string>={VISIT:'Tiếp nhận',EXAM:'Khám',GUIDANCE:'Hướng dẫn',PHASE:'Điều trị',RECORD:'Hồ sơ'}
-type Job={id:string;kind:string;patientCode:string;patientName:string;services:string[];measured:boolean;reminder:boolean}
+
 
 export function Worklist(){
   const user=useOutletContext<Session>()
@@ -65,6 +68,10 @@ export function Worklist(){
     {failed&&<p role="alert">Chưa chuyển được vị trí. Kiểm tra lại quyền truy cập.</p>}
     <button disabled={busy||switching} onClick={logout}>Đăng xuất</button>{modal}
   </Frame>
+  if(['DOCTOR','DISPATCH','TECHNICIAN'].includes(user.position!))return <Feedback>
+    <Clinical user={user} items={items} failed={failed} refresh={()=>retry(n=>n+1)} locking={busy||switching}
+      logout={logout} account={modal} error={error} changeRole={switchTo} names={names}/>
+  </Feedback>
   return <div className={s.shell+' '+view.work}>
     <header className={s.bar}><strong><img src={mark} alt=""/>ClinicFlow</strong>
       <div><Link to="/change-password" title="Thông tin tài khoản và đổi mật khẩu">{user.displayName}</Link><button disabled={busy||switching} onClick={logout}>Đăng xuất</button></div>

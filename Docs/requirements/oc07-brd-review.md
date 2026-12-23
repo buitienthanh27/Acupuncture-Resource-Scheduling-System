@@ -2,7 +2,7 @@
 
 **Nguồn ngày 22/12/2026.** Đã đọc đặc tả v0.9 (`Dac-ta-phong-kham-v0.9.docx`, tài liệu nguồn hiện nằm ngoài thư mục dự án) và [phiếu D01–D12](../BRD/Phieu-chot-12-quyet-dinh.docx), kể cả bảng phê duyệt cuối. 12 dòng chưa có kết luận, người phê duyệt hay ngày áp dụng. Bảng kỹ thuật và phòng cũng để trống. Các mã S01–S46 là truy vết do người lập BRD cung cấp. Đợt này đối chiếu văn bản, chưa nghe lại các mốc đó. Giữ nguyên [Q01–112](oc07-decisions.md), [W1–W9](oc07-web-review.md) và [OC-07 v0.4](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) khi có khác biệt. Không tự phê duyệt thay cơ sở.
 
-**Sau đối chiếu BRD.** [ĐP01–ĐP08](oc07-dispatch-review.md) và [điều kiện kết hợp](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) bổ sung D01–03, D10–11 theo quyết định của chủ dự án. Giữ nguyên phiếu nguồn và tách các tình huống cần kiểm tại cơ sở.
+**Sau đối chiếu BRD.** [ĐP01–ĐP08](oc07-dispatch-review.md) và [điều kiện kết hợp](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) bổ sung D01–03, D10–11 theo quyết định của chủ dự án. Giữ nguyên phiếu nguồn và tách các tình huống cần kiểm tại cơ sở. [BN01A–BN08A](oc07-patient-review.md) cụ thể hóa quầy và lịch sử theo người. D01 vẫn yêu cầu xác nhận lại có mặt khi chuyển chiều. D10 vẫn tách quyền đo khỏi quyền tiếp nhận.
 
 ## Cập nhật sau 10 câu xác nhận
 

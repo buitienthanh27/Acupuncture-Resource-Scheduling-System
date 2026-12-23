@@ -57,6 +57,17 @@ beforeAll(async () => {
     await client.query(`UPDATE scheduling_policies SET concurrent_pairs=${pair}`)
 
     await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
+    for(const name of ['065_condition_catalog','066_details_rooms','067_condition_phase_rules'] as const)
+      await client.query(await readMigration(name))
+    await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
+      (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
+      INSERT INTO condition_phase_rules(id,group_id,machine_version_id,direct_version_id,allow_same_employee,version,approved_by)
+        SELECT uuidv4(),g.id,ma.id,di.id,g.code='PAIR-A',1,u.id
+        FROM condition_groups g CROSS JOIN users u
+        JOIN procedures a ON a.code='ELECTRO_ACUPUNCTURE' JOIN procedures b ON b.code='MOXIBUSTION'
+        JOIN procedure_versions ma ON ma.procedure_id=a.id AND ma.status='ACTIVE'
+        JOIN procedure_versions di ON di.procedure_id=b.id AND di.status='ACTIVE'
+        WHERE g.code IN ('PAIR-A','PAIR-B') AND u.username='owner'`)
     // New local administrative session established after the upgrade.
     await client.query(`INSERT INTO user_sessions (id,recovery_epoch,user_id,token_sha256,expires_at)
       VALUES(uuidv4(),$1,$2,$3,clock_timestamp()+interval '1 hour')`, [db.epoch,owner,adminDigest])
@@ -727,7 +738,7 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const startRace=await Promise.all([startOnce(),startOnce()])
   expect(startRace.map(r=>r.status).sort()).toEqual([200,409])
   await send(tech,startStep,409)
-  const finish={action:'COMPLETE_STEP',stepId,...await session()}
+  const finish={action:'COMPLETE_STEP',stepId,...await session(),earlyReason:'Thử hoàn tất sớm'}
   const lastKey=randomUUID()
   // The normal regression run checks personal completion. The extended run also
   // exercises a newly authorized guide. A separate run can use the dispatcher.
@@ -760,7 +771,10 @@ it('OC07 six positions from presence to treatment and protected release',async()
     tech=await asUser(who,'TECHNICIAN')
     await send(tech,finish,409)
   } else {
+    await send(tech,{...finish,earlyReason:undefined},409)
     const done=await send(tech,finish,200,lastKey)
+    const result=await db.pool.query("SELECT reason,after_state FROM audit_logs WHERE action_code='WEB_COMPLETE_STEP' AND entity_id=$1",[visitId])
+    expect(result.rows).toMatchObject([{reason:finish.earlyReason,after_state:{stepId,early:true}}])
     expect(await send(tech,finish,200,lastKey)).toEqual(done)
   }
   expect((await flow(tech,id)).sessionStatus).toBe('AWAITING_CLEANUP')
@@ -894,7 +908,7 @@ it('POS-13/29 machine phases, pause approval, monitor handoff and day guard afte
   await send(beforeStart,{action:'INTERRUPT',visitId,sessionVersion:touched.sessionVersion,
     decision:'COUNT',reason:'Chưa làm thủ thuật'},409)
   tech=await loginTech(performer)
-  const operation=async(action:string,stepId:string)=>({visitId,action,stepId,sessionVersion:(await flow(tech,url)).sessionVersion})
+  const operation=async(action:string,stepId:string)=>({visitId,action,stepId,...action==='COMPLETE_STEP'?{earlyReason:'Thử kết thúc sớm'}:{},sessionVersion:(await flow(tech,url)).sessionVersion})
   await send(tech,await operation('START_STEP',run.id),409)
   await send(tech,await operation('START_STEP',setup.id))
   await send(tech,await operation('COMPLETE_STEP',setup.id))
@@ -1078,18 +1092,28 @@ it.each([false,true])('POS-29-S2 explicit overlap or early bed contact only (%s)
   await send(doctor,{action:'START_EXAM',visitId,visitVersion:exam.visitVersion,examVersion:exam.examVersion})
   const {options,examVersion,visitVersion}=await flow(doctor,path)
   const pkg=options.packages.find((p:{code:string})=>p.code==='PKG_EC')
-  expect(pkg.allowedPairs).toEqual([pkg.procedureIds])
+  expect(pkg.allowedPairs).toEqual([])
   const order={action:'SIGN_ORDER',visitId,visitVersion,examVersion,historyRevision:options.historyRevision,
     packageId:pkg.id,total:5,result:'Kết quả mẫu',source:'Chỉ định kết hợp mẫu',diagnosisId:options.diagnoses[0].id}
-  await send(doctor,{...order,runWithDirect:[...pkg.procedureIds].reverse()},422)
-  await send(doctor,{...order,runWithDirect:pkg.procedureIds})
+  const group=(code:string)=>options.primaryGroups.find((x:{code:string})=>x.code===code).id
+  const proof=pkg.phaseOptions[group(contactOnly?'PAIR-B':'PAIR-A')][0]
+  const other=pkg.phaseOptions[group(contactOnly?'PAIR-A':'PAIR-B')][0]
+  expect(proof.runWithDirect).toEqual(pkg.procedureIds)
+  expect(proof.allowSameEmployee).toBe(!contactOnly)
+  const grant={primaryGroupId:proof.primaryGroupId,overlapRuleId:proof.overlapRuleId,runWithDirect:pkg.procedureIds}
+  await send(doctor,{...order,runWithDirect:pkg.procedureIds},422)
+  await send(doctor,{...order,runWithDirect:pkg.procedureIds,overlapRuleId:proof.overlapRuleId},422)
+  await send(doctor,{...order,...grant,primaryGroupId:other.primaryGroupId},422)
+  await send(doctor,{...order,...grant,runWithDirect:[...pkg.procedureIds].reverse()},422)
+  await send(doctor,{...order,...grant})
   const nurse=await asUser('nurse','RECEPTION')
   ok(await measure(nurse,visitId,{...stamp,version:(await flow(nurse,path)).visitVersion,confirmed:true}))
   const coordinator=await asUser('dispatch','DISPATCH')
   const plan=(await flow(coordinator)).plan
   const proposed=plan.immediate.find((v:{visit:string})=>v.visit===visitId)
   expect(proposed,JSON.stringify(plan)).toBeTruthy()
-  expect(proposed.parts[1].start).toBe(proposed.parts[3].start)
+  expect(proposed.parts[3].start).toBeGreaterThanOrEqual(proposed.parts[1].start)
+  expect(proposed.parts[3].busyUntil).toBeLessThanOrEqual(proposed.parts[1].end)
   await send(coordinator,{action:'ALLOCATE',revision:plan.revision,proposal:plan.proposal})
   const rows=(await db.pool.query(`SELECT step.id,step.step_kind,u.username,step.procedure_execution_id FROM treatment_sessions t
     JOIN treatment_session_steps step ON step.session_id=t.id JOIN users u
@@ -1097,10 +1121,14 @@ it.each([false,true])('POS-29-S2 explicit overlap or early bed contact only (%s)
     WHERE t.visit_id=$1 ORDER BY step.sequence_no`,[visitId])).rows
   const [setup,run,close,direct]=rows
   expect(new Set(rows.map(x=>x.procedure_execution_id)).size).toBe(2)
-  expect(run.username).not.toBe(direct.username)
+  expect(run.username===direct.username).toBe(!contactOnly)
+  if(!contactOnly)expect(new Set(rows.map(x=>x.username)).size).toBe(1)
   if(contactOnly){
     const primary=await asUser(setup.username,'TECHNICIAN')
     const sessionVersion=(await flow(primary,path)).sessionVersion
+    // The assigned pair has been withdrawn since allocation. Starting the stale plan must roll back.
+    await db.pool.query('UPDATE condition_phase_rules SET ended_at=clock_timestamp() WHERE id=$1',[grant.overlapRuleId])
+    await send(primary,{action:'START_STEP',stepId:setup.id,visitId,sessionVersion},409)
     await send(primary,{action:'BED_CONTACT',visitId,sessionVersion})
     const dispatch=await asUser('dispatch','DISPATCH')
     const touched=await flow(dispatch,path)
@@ -1119,12 +1147,22 @@ it.each([false,true])('POS-29-S2 explicit overlap or early bed contact only (%s)
   }
   async function phase(step:typeof setup,action:string,status=200) {
     const worker=await asUser(step.username,'TECHNICIAN')
-    await send(worker,{action,stepId:step.id,visitId,sessionVersion:(await flow(worker,path)).sessionVersion},status)
+    await send(worker,{action,stepId:step.id,visitId,...action==='COMPLETE_STEP'?{earlyReason:'Ca thử'}:{},sessionVersion:(await flow(worker,path)).sessionVersion},status)
+  }
+  async function waitForBuffer(previous:typeof setup,next:typeof setup) {
+    const buffer=await db.pool.query(`SELECT upper(occupied_range) AS ends FROM resource_reservations
+      WHERE session_step_id=$1 AND resource_kind='STAFF_DIRECT' AND reservation_phase='ACTUAL'`,[previous.id])
+    const wait=Number(buffer.rows[0].ends)-Date.now()
+    if(wait>0){
+      if(wait>2000)await phase(next,'START_STEP',409)
+      await new Promise(resolve=>setTimeout(resolve,wait+100))
+    }
   }
   await phase(setup,'START_STEP')
   await phase(setup,'COMPLETE_STEP')
   await phase(direct,'START_STEP',409)
   await phase(run,'START_STEP')
+  await waitForBuffer(setup,direct)
   await phase(direct,'START_STEP')
   await phase(run,'COMPLETE_STEP',409)
   const holds=await db.pool.query(`SELECT resource_kind FROM resource_reservations r JOIN treatment_sessions t ON r.session_id=t.id
@@ -1132,21 +1170,14 @@ it.each([false,true])('POS-29-S2 explicit overlap or early bed contact only (%s)
   expect(holds.rows.map(r=>r.resource_kind).sort()).toEqual(['BED','MACHINE','STAFF_DIRECT'])
   await phase(direct,'COMPLETE_STEP')
   await phase(run,'COMPLETE_STEP')
-  // When this test runs alone, v1 still enforces the full staff transition after setup.
-  const buffer=await db.pool.query(`SELECT upper(occupied_range) AS ends FROM resource_reservations
-    WHERE session_step_id=$1 AND resource_kind='STAFF_DIRECT' AND reservation_phase='ACTUAL'`,[setup.id])
-  const wait=Number(buffer.rows[0].ends)-Date.now()
-  if(wait>0){
-    await phase(close,'START_STEP',409)
-    await new Promise(resolve=>setTimeout(resolve,wait+100))
-  }
+  await waitForBuffer(direct,close)
   await phase(close,'START_STEP')
   await phase(close,'COMPLETE_STEP')
   const worker=await asUser(close.username,'TECHNICIAN')
   const cleanup=await flow(worker,path)
   expect(cleanup.sessionStatus).toBe('AWAITING_CLEANUP')
   await send(worker,{action:'VACATE',visitId,sessionVersion:cleanup.sessionVersion})
-},100000)
+},255000)
 
 function pair(result:Awaited<ReturnType<typeof call>>){
   const access=cookies(result)

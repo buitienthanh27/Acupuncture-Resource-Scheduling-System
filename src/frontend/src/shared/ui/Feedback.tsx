@@ -3,8 +3,22 @@ import {createContext,useCallback,useContext,useEffect,useRef,useState,type Reac
 import {Icon} from '../../features/resources/Art'
 import s from './Feedback.module.css'
 
-const Notify=createContext<(message:string)=>void>(()=>{})
+const noToast=()=>{}
+const Notify=createContext<(message:string)=>void>(noToast)
 export const useNotify=()=>useContext(Notify)
+
+// Only confirmed success can disappear. Keep follow-up actions visible in the workspace.
+export function useSaveNotice(){
+  const toast=useNotify()
+  const [notice,setNotice]=useState('')
+  const show=useCallback((message:string,success=false)=>{
+    if(success&&toast!==noToast){
+      setNotice('')
+      toast(message)
+    }else setNotice(message)
+  },[toast])
+  return [notice,show] as const
+}
 type Notice={id:number;message:string}
 
 function Status({notice,remove}:{notice:Notice;remove:(id:number)=>void}){
@@ -35,7 +49,7 @@ export function Feedback({children}:{children:ReactNode}){
   useEffect(()=>{
     if(!queue.length)return
     const mq=window.matchMedia('(max-width: 680px)')
-    const sync=()=>{pause(!!document.querySelector('dialog[open]'));size(mq.matches)}
+    const sync=()=>{pause(!!document.querySelector('dialog[open]'));size(mq.matches||!!document.querySelector('[data-clinical-workspace]'))}
     const watcher=new MutationObserver(sync)
     watcher.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']})
     mq.addEventListener('change',sync)
@@ -43,7 +57,7 @@ export function Feedback({children}:{children:ReactNode}){
     return ()=>{watcher.disconnect();mq.removeEventListener('change',sync)}
   },[queue.length])
   return <Notify.Provider value={notify}>{children}
-    {!paused&&queue.length>0&&<div className={s.stack}>
+    {!paused&&queue.length>0&&<div className={s.stack} data-toast-stack>
       {queue.slice(0,small?1:2).map(n=><Status key={n.id} notice={n} remove={remove}/>)}
     </div>}
   </Notify.Provider>

@@ -10,7 +10,11 @@ import type { ManageDiagnosisCode, ManageOperatingCalendar, ManagePackage, Publi
 import type { ReadCatalog, ReadInput } from '../../application/use-cases/resources/read-catalog.js'
 import * as s from '../schemas/catalog.js'
 
+import { conditionChange } from '../schemas/conditions.js'
+import type { ReadConditions,ChangeCondition } from '../../application/use-cases/resources/conditions.js'
+
 interface Handlers {
+  conditions?:{read:ReadConditions; change:ChangeCondition}
   beds: ManageBed; machines: ManageMachine; employees: ManageEmployee
   mount: AssignMachine; limit: ApproveMonitorLimit; qualifications: ApproveQualification
   duty: RequestEmployeeDutyChange; procedures: PublishProcedureVersion; packages: ManagePackage
@@ -85,9 +89,18 @@ export function catalogRouter(api: Handlers, authenticate: Authenticate, denied?
   write('patch','/resources/employees/:id/monitor-limit', (u,v,id) => api.limit.execute(u, { id, ...s.limit.parse(v) }))
   write('post','/resources/employees/:id/qualifications', (u,v,id) =>
     api.qualifications.execute(u, { id, ...s.term.parse(v) }))
+  write('patch','/resources/employees/:id/qualifications',(u,v,id)=>
+    api.qualifications.revise(u,{id,...s.reviseTerm.parse(v)}))
   read('/resources/employees/:id/qualifications', r =>
     ({ qualifications: s.id.parse(r.params.id), procedure: s.id.parse(r.query.procedureId) }))
   read('/catalog', r => ({ catalog: true, drafts: r.query.drafts === 'true' }))
+  const conditions=api.conditions
+  if(conditions){
+    router.get('/catalog/conditions',auth,async(_req,res)=>{
+      res.json({value:await conditions.read.execute(res.locals.actor)})
+    })
+    write('post','/catalog/conditions',(u,v)=>conditions.change.execute(u,conditionChange.parse(v)))
+  }
   read('/resources/stations', () => ({ stations: true }))
   read('/resources/staffing', () => ({ staffing: true }))
   read('/resources/operating-calendar', () => ({ schedule: true }))

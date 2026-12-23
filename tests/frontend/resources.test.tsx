@@ -97,6 +97,36 @@ it('CAT-01 keeps actual work and the mounted machine while retirement is pending
   expect(writes).toHaveLength(1)
 })
 
+it('CAT-02 blocks a device type change while a machine is attached',async()=>{
+  const {writes}=fixture()
+  await open(/^Máy/)
+  fireEvent.click(button('Sửa máy M05'))
+  fill(/Loại thiết bị/,'OTHER')
+  expect(screen.getByRole('alert').textContent).toMatch(/Tháo máy khỏi trạm/)
+  expect(button('Lưu thay đổi').hasAttribute('disabled')).toBe(true)
+  expect(writes).toHaveLength(0)
+})
+
+it('CAT-02 edits an available machine and protects linked or busy units', async () => {
+  const {writes}=fixture()
+  await open(/^Máy/)
+  expect(button('Ngừng dùng M03').hasAttribute('disabled')).toBe(true)
+  expect(button('Sửa máy M06').hasAttribute('disabled')).toBe(true)
+  fireEvent.click(button('Sửa máy M10'))
+  fill(/Tên máy/,'Máy thay thế')
+  fireEvent.click(button('Lưu thay đổi'))
+  await screen.findByText(/Đã lưu thay đổi cho M10/)
+  expect(writes[0]?.path).toMatch(/machines\/new$/)
+  expect(writes[0]?.body.data).toMatchObject({expectedVersion:7,patch:{name:'Máy thay thế'}})
+  fireEvent.click(button('Ngừng dùng M10'))
+  fill(/Lý do/,'Hỏng')
+  fireEvent.click(panel().getByRole('button',{name:'Ngừng dùng M10'}))
+  expect(writes).toHaveLength(1)
+  fireEvent.click(button('Xác nhận ngừng dùng'))
+  await waitFor(()=>expect(writes).toHaveLength(2))
+  expect(writes[1]?.body.data).toEqual({expectedVersion:7,admin:'RETIRED',patch:{}})
+})
+
 it('CAT-02 creates a portable unit with its own storage and device type', async () => {
   const {writes} = fixture()
   await open(/^Máy/)

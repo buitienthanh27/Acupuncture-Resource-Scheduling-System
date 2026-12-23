@@ -138,10 +138,10 @@ function SequenceForm({p,set,data}:{p:Package|Policy;set(v:Pick<Policy,'sequence
     <label className={s.field}>Thứ tự thực hiện<select value={p.sequence}
       onChange={e=>set({sequence:e.target.value as Policy['sequence'],concurrentPairs:p.concurrentPairs})}>
       <option value="FIXED">Cố định</option><option value="FLEXIBLE">Linh hoạt khi chỉ định cho phép</option></select></label>
-    <h3>Cặp được phép thực hiện đồng thời</h3>
-    {p.concurrentPairs.map((pair,i)=><div key={i} className={s.heading}>{pair.map(id=>title(data,id)).join(' + ')}
+    <h3>Cặp chồng pha · Máy → Trực tiếp</h3>
+    {p.concurrentPairs.map((pair,i)=><div key={i} className={s.heading}>{pair.map(id=>title(data,id)).join(' → ')}
       <button type="button" onClick={()=>set({sequence:p.sequence,concurrentPairs:move(p.concurrentPairs,i,0)})}>Bỏ cặp</button></div>)}
-    {ids.length>1 && <div className={s.inline}>{choices(a,left,'Thủ thuật A')}{choices(b,right,'Thủ thuật B')}
+    {ids.length>1 && <div className={s.inline}>{choices(a,left,'Thủ thuật chạy máy')}{choices(b,right,'Thủ thuật chèn')}
       <button type="button" disabled={!valid} onClick={()=>{set({sequence:p.sequence,concurrentPairs:[...p.concurrentPairs,[a,b]]})
         left('');right('')}}>Thêm cặp</button></div>}
     <small>Chỉ áp dụng khi chỉ định cho phép và có đủ nguồn lực. Mặc định thực hiện tuần tự.</small>

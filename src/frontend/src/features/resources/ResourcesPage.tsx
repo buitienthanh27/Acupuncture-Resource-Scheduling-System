@@ -18,7 +18,7 @@ function MachineName({ machine }: { machine: Machine | undefined }) {
 }
 
 function Machines({ data, machines, manage, select }: { data: Snapshot; machines: Machine[]; manage:boolean
-  select(m: Machine, trigger:HTMLButtonElement): void }) {
+  select(m: Machine, trigger:HTMLButtonElement, mode:"maintenance"|"editMachine"|"retireMachine"): void }) {
   return <div className={s.sheet}><table><caption>Danh sách máy</caption>
     <thead><tr><th>Máy</th><th>Loại thiết bị</th><th>Hình thức</th><th>Vị trí</th><th>Trạng thái</th>{manage && <th>Thiết bị</th>}</tr></thead>
     <tbody>{machines.map(m => <tr key={m.id}>
@@ -27,8 +27,14 @@ function Machines({ data, machines, manage, select }: { data: Snapshot; machines
       <td>{m.device}</td><td>{m.mobility === 'PORTABLE_POOL' ? 'Lưu động' : 'Cố định'}</td>
       <td>{station(data, m)?.code ?? m.storageZone ?? 'Chưa xác định'}</td>
       <td>{machineStatus(m)}{m.occupied && m.admin !== 'ACTIVE' && <small>Đang bận</small>}</td>
-      {manage && <td>{m.admin !== 'RETIRED' && <button disabled={m.occupied} onClick={e=>select(m,e.currentTarget)}>
-        <Icon name="fix" />{m.admin === 'MAINTENANCE' ? 'Hoàn tất' : 'Bảo trì'}</button>}</td>}
+      {manage && <td>{m.admin !== 'RETIRED' && <div className={s.machineActions}>
+        <button disabled={m.occupied} aria-label={'Sửa máy '+m.code} onClick={e=>select(m,e.currentTarget,'editMachine')}>Sửa</button>
+        <button disabled={m.occupied} onClick={e=>select(m,e.currentTarget,'maintenance')}>
+          <Icon name="fix" />{m.admin === 'MAINTENANCE' ? 'Hoàn tất' : 'Bảo trì'}</button>
+        <button disabled={m.occupied||!!m.location} aria-label={'Ngừng dùng '+m.code}
+          title={m.location?'Tháo máy khỏi trạm trước khi ngừng dùng':undefined}
+          onClick={e=>select(m,e.currentTarget,'retireMachine')}>Ngừng dùng</button>
+      </div>}</td>}
     </tr>)}</tbody>
   </table></div>
 }
@@ -41,6 +47,7 @@ interface BoardProps {
   pick(bed: Bed, button: HTMLButtonElement): void
 }
 function Board({ data, beds, selected, table, pick }: BoardProps) {
+  const roomName=(code:string)=>data.rooms?.find(r=>r.code===code)?.name??code
   const button = (bed: Bed, body: ReactNode) => <button key={bed.id} type="button" data-station={bed.id}
     aria-pressed={selected === bed.id} onClick={event => pick(bed, event.currentTarget)}>
     {body}{selected === bed.id && <span className={s.tick}><Icon name="check" /></span>}
@@ -49,14 +56,14 @@ function Board({ data, beds, selected, table, pick }: BoardProps) {
     <thead><tr><th>Trạm</th><th>Khu vực</th><th>Quản lý</th><th>Sử dụng</th><th>Máy gắn</th></tr></thead>
     <tbody>{beds.map(b => <tr key={b.id} data-picked={selected === b.id}>
       <td>{button(b, <span><strong>{b.code}</strong><small>{b.name}</small></span>)}</td>
-      <td>{b.zone}</td><td>{management[b.admin]}</td><td><Status bed={b} /></td>
+      <td>{roomName(b.zone)}</td><td>{management[b.admin]}</td><td><Status bed={b} /></td>
       <td>{b.kind === 'EXAM_DESK' ? '—' : <MachineName machine={mounted(data, b)} />}</td>
     </tr>)}</tbody>
   </table></div>
   const groups = Object.groupBy(beds.filter(b => b.kind === 'TREATMENT_BED'), b => b.zone)
   return <>
     {Object.entries(groups).sort(([a],[b]) => compare.compare(a,b)).map(([zone, rows]) => rows && <section key={zone} className={s.room}>
-      <h2>{zone}<small>{rows.length} giường</small></h2>
+      <h2>{roomName(zone)}<small>{rows.length} giường</small></h2>
       <div className={s.grid}>{rows.map(b => {
         const machine = mounted(data, b)
         return button(b, <>
@@ -69,7 +76,7 @@ function Board({ data, beds, selected, table, pick }: BoardProps) {
       })}</div>
     </section>)}
     <div className={s.desks}>{beds.filter(b => b.kind === 'EXAM_DESK').map(b => button(b, <>
-      <Icon name="book" /><strong>{b.code}</strong>{b.name} · {b.zone}
+      <Icon name="book" /><strong>{b.code}</strong>{b.name} · {roomName(b.zone)}
       {b.admin !== 'ACTIVE' && <span className={s.flag}>{management[b.admin]}</span>}<Status bed={b} />
     </>))}</div>
   </>
@@ -110,7 +117,7 @@ export function ResourcesPage() {
   </div> : notice && <p role="status" className={s.notice}>{notice}</p>
 
   return <DeskPage user={user} readOnly={!manage} busy={busy} refresh={refresh}>
-    <div className={s.office}>
+    <div className={s.office} data-resource-actions="true">
     <nav aria-label="Chức năng" className={s.tabs}><ResourceLinks current="stations" /></nav>
     <div className={s.layout}>
       <main className={s.main} aria-busy={busy}>
@@ -132,7 +139,7 @@ export function ResourcesPage() {
               aria-label={'Tìm ' + label} value={query} onChange={e => search(e.target.value)} /></label>
             {!machinesTab && <select aria-label="Khu vực" value={zone} onChange={e => area(e.target.value)}>
               <option value="">Tất cả khu vực</option>
-              {[...new Set(data.beds.map(b => b.zone))].sort(compare.compare).map(z => <option key={z}>{z}</option>)}
+              {[...new Set(data.beds.map(b => b.zone))].sort(compare.compare).map(z => <option key={z} value={z}>{data.rooms?.find(r=>r.code===z)?.name??z}</option>)}
             </select>}
             <select aria-label="Trạng thái" value={status} onChange={e => filter(e.target.value)}>
               <option value="">Tất cả trạng thái</option>
@@ -143,9 +150,9 @@ export function ResourcesPage() {
           {empty ? <div className={s.empty}><h2>Chưa có {label} nào</h2>{add}</div> :
             !(machinesTab ? machines.length : beds.length) ? <div className={s.empty}>
               <p>Không tìm thấy {label} phù hợp.</p><button onClick={reset}>Xóa bộ lọc</button></div> :
-            machinesTab ? <Machines data={data} machines={machines} manage={!!manage} select={(m,el)=>{
+            machinesTab ? <Machines data={data} machines={machines} manage={!!manage} select={(m,el,mode)=>{
               trigger.current=el
-              open({...draft('maintenance',undefined,m),code:m.code,name:m.name})
+              open(draft(mode,undefined,m))
             }} /> :
             <Board data={data} beds={beds} table={table} pick={pick} selected={editor?.bed?.id} />}
         </>}

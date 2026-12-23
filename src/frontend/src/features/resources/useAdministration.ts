@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, session, save, type writeIntent, type Version } from './api'
+import {useSaveNotice} from '../../shared/ui/Feedback'
+import { ApiError, readWorkspace, session, save, type writeIntent, type Version } from './api'
 import { schedule, staffing } from './administration'
 import { catalog } from './catalog'
 import type { Session } from './resources'
 
-type Source='staff'|'schedule'|'catalog'
+import type { ConditionCatalog } from './Conditions'
+type Source='staff'|'schedule'|'catalog'|'conditions'
 async function load(source:Source,user:Session) {
+  if(source==='conditions')return {kind:'conditions' as const,value:await readWorkspace<ConditionCatalog>('catalog/conditions',user)}
   if (source==='staff') return {kind:'staff' as const, value:await staffing(user)}
   if (source==='schedule') return {kind:'schedule' as const,value:await schedule(user)}
   return {kind:'catalog' as const,value:await catalog(user)}
@@ -14,6 +17,8 @@ type Data = Awaited<ReturnType<typeof load>>
 type Intent = ReturnType<typeof writeIntent>
 interface Issue { text:string; reload:boolean }
 const messages:Record<string,string> = {
+  LINKED_CATALOG:'Mục này còn được liên kết. Hãy kiểm tra bệnh chi tiết, lịch sử mẫu hoặc trạm của phòng.',
+  DUPLICATE_CONDITION:'Đã có mã hoặc tên này. Hãy đối chiếu danh sách.', INACTIVE_DIAGNOSIS:'Mã bệnh không còn áp dụng.',
   INVALID_STEP:'Kiểm tra thứ tự và thời lượng các bước.', INVALID_PACKAGE:'Kiểm tra các thủ thuật và cặp được phép.',
   INVALID_CALENDAR:'Kiểm tra mã ca và thời gian ngừng nhận.', INVALID_WINDOW:'Kiểm tra thời gian hoặc các ca chồng lấn.',
   WINDOW_ALREADY_STARTED:'Khung giờ này đã bắt đầu. Hãy chọn khung giờ tương lai.',
@@ -40,7 +45,7 @@ export function useAdministration(source:Source) {
   const [space,setSpace]=useState<{user:Session;data:Data}>()
   const [busy,setBusy]=useState(true)
   const [issue,warn]=useState<Issue>()
-  const [notice,notify]=useState('')
+  const [notice,notify]=useSaveNotice()
   const [expired,lock]=useState(false)
   const [generation,reset]=useState(0)
   const request=useRef(0)
@@ -54,8 +59,8 @@ export function useAdministration(source:Source) {
     lock(true)
     setBusy(false)
     warn(undefined)
-  },[])
-  const refresh=useCallback(async (previous?:{user:Session;data:Data},message='')=>{
+  },[notify])
+  const refresh=useCallback(async (previous?:{user:Session;data:Data},message='',success=false)=>{
     const ticket=++request.current
     setBusy(true)
     try {
@@ -68,11 +73,12 @@ export function useAdministration(source:Source) {
         unresolved.current=undefined
         reset(n=>n+1)
         message='Dữ liệu đã phục hồi. Hãy kiểm tra lại trước khi sửa.'
+        success=false
       }
       setSpace({user,data})
       warn(undefined)
       lock(false)
-      notify(message || (unresolved.current ? 'Đã tải dữ liệu hiện tại. Hãy kiểm tra kết quả trước khi thao tác tiếp.' : ''))
+      notify(message || (unresolved.current ? 'Đã tải dữ liệu hiện tại. Hãy kiểm tra kết quả trước khi thao tác tiếp.' : ''),success)
     } catch(e) {
       if(ticket!==request.current) return
       if(denied(e)) return expire()
@@ -81,7 +87,7 @@ export function useAdministration(source:Source) {
     } finally {
       if(ticket===request.current) setBusy(false)
     }
-  },[expire,source])
+  },[expire,source,notify])
   useEffect(()=>{
     void refresh()
     return ()=>{request.current++}
@@ -119,7 +125,7 @@ export function useAdministration(source:Source) {
       // Never initialize a fresh form with the snapshot from before the commit.
       setSpace(undefined)
       reset(n=>n+1)
-      await refresh(space,result.pending ? 'Đang bàn giao. Nhân viên không nhận thêm việc mới.' : 'Đã lưu thay đổi.')
+      await refresh(space,result.pending ? 'Đang bàn giao. Nhân viên không nhận thêm việc mới.' : 'Đã lưu thay đổi.',!result.pending)
     } catch(e) {
       if(id!==request.current) return
       setBusy(false)

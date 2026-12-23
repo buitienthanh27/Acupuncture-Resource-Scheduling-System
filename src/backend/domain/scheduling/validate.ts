@@ -30,8 +30,9 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
     direct?.kind==='DIRECT' && direct.start<close.end
   if(nested && (v.needsExam || v.items.length!==2 || v.items.some(item=>item.dependsOn.length) ||
     v.runWithDirect?.[0]!==run.item || v.runWithDirect[1]!==direct.item ||
-    run.employee===direct.employee || close.employee===direct.employee ||
-    direct.start!==run.start || direct.busyUntil>run.end))return 'INVALID_OVERLAP'
+    (!v.allowSameEmployee && run.employee===direct.employee) ||
+    !Number.isSafeInteger(direct.start) || direct.start<run.start ||
+    direct.busyUntil>run.end))return 'INVALID_OVERLAP'
   const seen = new Set<string>()
   const moved = new Set<string>()
   const flexible = v.orderFlexible && v.packageFlexible && policy.sequence === 'FLEXIBLE'
@@ -56,7 +57,7 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
     }
     for (const [i, step] of item.steps.entries()) {
       const part = parts[index++]
-      if(nested && part===direct)cursor=run.start
+      if(nested && part===direct)cursor=direct.start
       if (!part || part.kind !== step.stepKind || part.item !== item.id || part.start !== cursor ||
           !Number.isSafeInteger(step.durationMinutes) || step.durationMinutes <= 0 ||
           part.end !== cursor + step.durationMinutes * minute) return 'INCOMPLETE_ORDER'

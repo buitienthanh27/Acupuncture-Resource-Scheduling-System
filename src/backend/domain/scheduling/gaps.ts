@@ -57,17 +57,19 @@ export function gapFinder(s:Snapshot, programs:readonly Program[], targetMinutes
       }
     }
   }
-  function find(schedule:Schedule) {
+  function find(schedule:Schedule,details=false) {
+    const slots:Window[]=[]
     const planned=schedule.flatMap(claims).sort((a,b)=>a.start-b.start)
     let best:Window|null=null, durationMinutes=0
     for(const w of windows)for(const slot of free(w,planned)){
       const duration=Math.floor((slot.end-slot.start)/minute)
+      if(details)slots.push(slot)
       if(duration>durationMinutes||(best&&duration===durationMinutes&&slot.start<best.start)){
         best=slot
         durationMinutes=duration
       }
     }
-    return {slot:best,durationMinutes,targetMinutes,targetReached:durationMinutes>=targetMinutes,
+    return {...(details?{slots}:{}),slot:best,durationMinutes,targetMinutes,targetReached:durationMinutes>=targetMinutes,
       intakeOpen:s.accepting&&!s.recovery&&s.asOf<s.effectiveCutoff}
   }
   const scores=new WeakMap<Schedule,number>()

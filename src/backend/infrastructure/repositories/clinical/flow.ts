@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
-import type { FlowVisit, FlowStore } from '../../../application/ports/clinical/flow.js'
+import type { FlowVisit, BoardVisit,FlowStore,WorkIssue } from '../../../application/ports/clinical/flow.js'
 import type { FlowActor } from '../../../application/contracts/clinical-flow.js'
 
 function changed(count:number|null) {
@@ -22,6 +22,10 @@ export class PgFlow implements FlowStore {
     const result=await db.query<FlowVisit>(`SELECT v.id AS "visitId",v.patient_id AS "patientId",v.version,
       c.id AS "courseId",c.version AS "courseVersion",c.completed_sessions AS completed,c.total_sessions AS total,
       v.status AS state,v.intake_window_snapshot->>'windowKey' AS "windowKey",v.bp_measured_at IS NOT NULL AS measured,
+      v.bp_systolic AS systolic,v.bp_diastolic AS diastolic,
+      floor(extract(epoch FROM v.bp_measured_at)*1000)::float8 AS "measuredAt",
+      EXISTS(SELECT FROM visits prior WHERE prior.patient_id=v.patient_id AND prior.id<>v.id
+        AND prior.arrived_at<v.arrived_at AND prior.status='COMPLETED') AS returning,
       c.status AS "courseStatus",e.id AS "examId",e.version AS "examVersion",e.examiner_employee_id AS "examinerId",
       COALESCE(v.course_overrun_ack @> jsonb_build_object('visitId',v.id,'courseId',c.id,'courseVersion',c.version,
         'completed',c.completed_sessions,'total',c.total_sessions),false) AS "overrunApproved",
@@ -68,6 +72,81 @@ export class PgFlow implements FlowStore {
       VALUES(uuidv4(),'EXAM_DESK',$1,'PLANNED',$3,tstzrange($4,$5,'[)')),
             (uuidv4(),'STAFF_DIRECT',$2,'PLANNED',$3,tstzrange($4,$6,'[)'))`,
     [employee,desk,v.examId,new Date(start),new Date(deskEnd),new Date(staffEnd)])
+  }
+  async awaitingGuidance(tx:Tx,ids:string[]){
+    const rows=await this.resolve(tx).query<{id:string}>(`SELECT visit_id AS id FROM visit_work_assignments
+      WHERE visit_id=ANY($1::uuid[]) AND position='GUIDE' AND ended_at IS NULL
+        AND status IN ('ASSIGNED','IN_PROGRESS')`,[ids])
+    return rows.rows.map(r=>r.id)
+  }
+
+  async timers(tx:Tx,employee:string){
+    return (await this.resolve(tx).query<{visitId:string;stepId:string;method:string;bed:string;end:number;paused:boolean}>(`
+      SELECT t.visit_id AS "visitId",s.id AS "stepId",p.display_name AS method,b.code AS bed,
+        floor(extract(epoch FROM (s.actual_started_at+(upper(s.planned_range)-lower(s.planned_range))))*1000)::float8 AS "end",
+        s.status='PAUSED' AS paused
+      FROM treatment_sessions t JOIN treatment_session_steps s ON s.session_id=t.id
+        JOIN procedure_versions p ON p.id=s.procedure_version_id JOIN beds b ON b.id=t.bed_id
+        JOIN visits v ON v.id=t.visit_id
+      WHERE NOT v.is_retroactive_backfill AND t.status='IN_PROGRESS' AND v.status='IN_TREATMENT'
+        AND s.status IN ('IN_PROGRESS','PAUSED') AND s.actual_started_at IS NOT NULL
+        AND (CASE WHEN s.step_kind='MACHINE_RUN' THEN s.monitor_employee_id ELSE s.assigned_employee_id END)=$1
+      ORDER BY "end",s.id`,[employee])).rows
+  }
+  // Keep an unanswered message visible after cleanup without exposing a historical chart.
+  async outstanding(tx:Tx){
+    return (await this.resolve(tx).query<{visitId:string;sessionVersion:number;bedCode:string;issues:WorkIssue[]}>(`
+      SELECT t.visit_id AS "visitId",t.version AS "sessionVersion",b.code AS "bedCode",
+        jsonb_agg(message ORDER BY message->>'at') AS issues
+      FROM treatment_sessions t JOIN beds b ON b.id=t.bed_id
+        CROSS JOIN LATERAL jsonb_array_elements(t.dispatch_explanation->'workIssues') message
+      WHERE t.status IN ('COMPLETED','INTERRUPTED','AWAITING_CLEANUP') AND t.dispatch_source<>'RETROACTIVE'
+        AND t.dispatch_explanation ? 'workIssues' AND NOT (message ? 'ackAt')
+      GROUP BY t.id,b.code ORDER BY t.id`)).rows
+  }
+  async issues(tx:Tx,id:string){
+    const result=await this.resolve(tx).query<{issues:WorkIssue[]}>(
+      "SELECT coalesce(dispatch_explanation->'workIssues','[]'::jsonb) AS issues FROM treatment_sessions WHERE id=$1",[id])
+    return result.rows[0]?.issues??[]
+  }
+  async saveIssues(tx:Tx,id:string,version:number,issues:WorkIssue[]){
+    changed((await this.resolve(tx).query(`UPDATE treatment_sessions SET
+      dispatch_explanation=jsonb_set(dispatch_explanation,'{workIssues}',$3::jsonb),
+      version=version+1,updated_at=clock_timestamp() WHERE id=$1 AND version=$2`,[id,version,JSON.stringify(issues)])).rowCount)
+  }
+  async dispatchVisits(tx:Tx,key:string){
+    // Operational data only. The worklist supplies identities, and the API never sends clinical notes.
+    return (await this.resolve(tx).query<BoardVisit>(`SELECT v.id AS "visitId",v.status AS state,v.version,
+      floor(extract(epoch FROM coalesce(v.queued_for_bed_at,v.arrived_at))*1000)::float8 AS since,
+      v.bp_measured_at IS NOT NULL AS measured, e.exam_desk_id AS desk,e.examiner_employee_id AS doctor,
+      e.version AS "examVersion",t.bed_id AS bed,t.status AS "sessionStatus",
+      t.version AS "sessionVersion",coalesce(t.dispatch_explanation->'workIssues','[]'::jsonb) AS issues,
+      EXISTS(SELECT FROM visit_work_assignments a WHERE a.visit_id=v.id AND a.position='GUIDE'
+        AND a.ended_at IS NULL AND a.status IN ('ASSIGNED','IN_PROGRESS')) AS guiding,
+      coalesce((SELECT jsonb_object_agg(i.value->>'orderItemId',pv.display_name)
+        FROM jsonb_array_elements(o.ordered_items) i JOIN procedure_versions pv ON pv.id::text=i.value->>'procedureVersionId'
+        WHERE i.value->>'orderItemId' IS NOT NULL),'{}'::jsonb) AS "itemNames",
+      coalesce(o.clinical_review ? 'runWithDirect',false) AS "signedPair",
+      ARRAY(SELECT pv.display_name FROM jsonb_array_elements(o.ordered_items) WITH ORDINALITY item(data,n)
+        JOIN procedure_versions pv ON pv.id::text=item.data->>'procedureVersionId' ORDER BY item.n) AS methods,
+      coalesce((SELECT jsonb_agg(jsonb_build_object('id',s.id,'kind',s.step_kind,'status',s.status,'method',pv.display_name,
+        'employee',coalesce(s.monitor_employee_id,s.assigned_employee_id),'equipment',s.machine_id,
+        'plannedStart',floor(extract(epoch FROM lower(s.planned_range))*1000),
+        'plannedEnd',floor(extract(epoch FROM upper(s.planned_range))*1000),
+        'actualStart',floor(extract(epoch FROM s.actual_started_at)*1000),
+        'actualEnd',floor(extract(epoch FROM s.actual_ended_at)*1000),
+        'start',floor(extract(epoch FROM coalesce(s.actual_started_at,lower(s.planned_range)))*1000),
+        'end',floor(extract(epoch FROM coalesce(s.actual_ended_at,s.actual_started_at+
+          (upper(s.planned_range)-lower(s.planned_range)),upper(s.planned_range)))*1000)) ORDER BY s.sequence_no)
+        FROM treatment_session_steps s JOIN procedure_versions pv ON pv.id=s.procedure_version_id
+        WHERE s.session_id=t.id AND s.status<>'SKIPPED'),'[]'::jsonb) AS phases
+      FROM visits v
+      LEFT JOIN initial_examinations e ON e.visit_id=v.id AND e.status<>'CANCELLED'
+      LEFT JOIN treatment_orders o ON o.visit_id=v.id
+      LEFT JOIN treatment_sessions t ON t.visit_id=v.id AND t.status IN ('RESERVED','IN_PROGRESS','AWAITING_CLEANUP')
+      WHERE NOT v.is_retroactive_backfill AND v.status NOT IN ('COMPLETED','INTERRUPTED','LEFT_WAITING')
+        AND (v.intake_window_snapshot->>'windowKey'=$1 OR t.id IS NOT NULL)
+      ORDER BY since,v.id`,[key])).rows
   }
   async measured(tx:Tx,ids:string[]) {
     return (await this.resolve(tx).query<{id:string}>('SELECT id FROM visits WHERE id=ANY($1::uuid[]) AND bp_measured_at IS NOT NULL',[ids])).rows.map(r=>r.id)

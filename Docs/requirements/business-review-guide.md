@@ -2,7 +2,7 @@
 
 > **OC-07 · đề xuất 22/12/2026**. Đọc [review OC-07](oc07-web-review.md) trước khi đánh giá quy trình nhiều máy. Đọc năm nhóm và W1–W9 rồi tra [câu gốc và ca thử](oc07-decisions.md). Những hướng dẫn bên dưới mô tả bản một máy.
 
-> Đợt review theo module đi từ [Điều phối đã chốt](oc07-dispatch-review.md) đến [Bệnh nhân đang lấy ý kiến](oc07-patient-review.md). Đọc tình huống cùng người giám sát, bước bác sĩ và chuyển chiều trước khi chốt luồng quầy.
+> Đợt review theo module đi từ [Điều phối đã chốt](oc07-dispatch-review.md) đến [Bệnh nhân đã chốt BN01A–BN08A](oc07-patient-review.md). Xem mục 6–7 của Bệnh nhân để chốt tám ngoại lệ BN09–BN16 trước Stitch.
 
 | Thuộc tính | Nội dung |
 | --- | --- |
