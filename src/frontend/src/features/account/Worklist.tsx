@@ -43,9 +43,9 @@ export function Worklist(){
       try{
         const signal=JSON.parse(event.data)
         if(['ready','invalidate','resync_required'].includes(signal.type))void read()
-      }catch{set(undefined);fail(true)}
+      }catch{++seq;set(undefined);fail(true)}
     }
-    events.onerror=()=>{if(live){set(undefined);fail(true);window.dispatchEvent(new Event('focus'))}}
+    events.onerror=()=>{if(live){++seq;set(undefined);fail(true);window.dispatchEvent(new Event('focus'))}}
     // The ready event also arrives on reconnect, so there is no gap before subscribing.
     return ()=>{live=false;events.close()}
   },[user,attempt,choosing])
@@ -70,7 +70,7 @@ export function Worklist(){
     {failed&&<p role="alert">Chưa chuyển được vị trí. Kiểm tra lại quyền truy cập.</p>}
     <button disabled={busy||switching} onClick={logout}>Đăng xuất</button>{modal}
   </Frame>
-  if(['DOCTOR','DISPATCH','TECHNICIAN'].includes(user.position!))return <Feedback>
+  if(['DOCTOR','DISPATCH','TECHNICIAN','GUIDE'].includes(user.position!))return <Feedback>
     <Clinical user={user} items={items} failed={failed} refresh={()=>retry(n=>n+1)} locking={busy||switching}
       logout={logout} account={modal} error={error} changeRole={switchTo} names={names}/>
   </Feedback>

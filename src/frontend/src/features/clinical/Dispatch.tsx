@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {useEditorState} from '../account/EditorMemory'
 import {useConfirmation} from '../Confirmation'
 import w from './Work.module.css'
+import {GuideAssignment} from './Guidance'
 import {IssuePanel} from './IssuePanel'
 import {Action,duration,Sheet,useClock} from './Workspace'
 import {Equipment,Status} from '../resources/Art'
@@ -67,7 +68,7 @@ function TimeLeft({server,end}:{server:number;end:number}){
   return <b data-due={end<=now}>{end<=now?'Quá dự kiến '+duration(now-end)+' · Kiểm tra bước':'Còn '+duration(end-now)}</b>
 }
 
-export function Dispatch({data,jobs,control,preview,draft}:{data:Board;jobs:Job[];control:Control;preview:Preview;draft:(v:boolean)=>void}){
+export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string;data:Board;jobs:Job[];control:Control;preview:Preview;draft:(v:boolean)=>void}){
   const [screen,tab]=useState(0),[filter,group]=useState(3),[query,search]=useState(''),[room,zone]=useState('')
   const [program,filterProgram]=useState('')
   const [selection,choose]=useState(''),[axis,scale]=useState('bed')
@@ -282,7 +283,10 @@ export function Dispatch({data,jobs,control,preview,draft}:{data:Board;jobs:Job[
     </Sheet>}
     {drawer==='visit'&&<Sheet title={active?caption(selection):'Lượt đã thay đổi'} dismiss={()=>open(null)} busy={control.busy}>
       {!active?<p>Kiểm tra lại danh sách hiện tại.</p>:<>
-        <strong>{location(current?.bed??active.bed)} · {next(active,data)}</strong>
+        <strong>{[location(current?.bed??active.bed),next(active,data)].filter(Boolean).join(' · ')}</strong>
+        {((active.state==='QUEUED_FOR_BED'&&active.methods.length>0)||active.guiding||active.guidanceDone)&&can(data,'REFERRAL_TARGETS')&&
+          <GuideAssignment key={active.visitId} board={data} visit={active} viewer={viewer}
+            caption={caption(active.visitId)} control={control} done={()=>open(null)}/>}
         {active.issues.toReversed().map(i=><IssuePanel key={i.id} data={data} control={control} v={active} issue={i}/>)}
         {current&&<span>{time(current.start)} – {time(current.release)} · Dự kiến {Math.ceil((current.release-current.start)/60000)} phút</span>}
         {assigned&&<small>{assigned.whole?'Một người phụ trách trọn lượt':assigned.changes+' lần đổi người giữa các thủ thuật'} · Khi ngang nhau, ưu tiên {plan?.preference==='BALANCE_LOAD'?'cân bằng tải':'người từng phục vụ'}</small>}

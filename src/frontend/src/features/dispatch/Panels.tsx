@@ -16,7 +16,7 @@ import s from './Board.module.css'
 type Props={ui:BoardUI;feedback:ReactNode}
 export function BoardPanels({ui}:{ui:BoardUI}){
   const v=person(ui.board,ui.selected)
-  const feedback=(ui.stale||ui.error)&&<Note warn>{ui.error||'Phương án không còn hiệu lực.'}
+  const feedback=ui.notice&&!ui.stale&&!ui.error?<Note>{ui.notice}</Note>:(ui.stale||ui.error)&&<Note warn>{ui.error||'Phương án không còn hiệu lực.'}
     {ui.stale&&<button disabled={ui.busy} onClick={ui.reload}>Tính lại phương án</button>}</Note>
   const props={ui,feedback}
   switch(ui.panel){
@@ -29,7 +29,7 @@ export function BoardPanels({ui}:{ui:BoardUI}){
     case 'replace':return <StationDetails {...props}/>
     case 'bed':{
       const a=forBed(ui.board,ui.bed),use=a&&usageOf(a,ui.bed)
-      if(a?.steps&&use&&ui.access.lead)return <Care {...props} a={a} use={use}/>
+      if(a?.steps&&use&&ui.access.lead)return <Care key={a.id+'/'+a.version+'/'+use.id} {...props} a={a} use={use}/>
       return ui.board.beds.some(x=>x.id===ui.bed)&&<StationDetails {...props}/>
     }
     case 'staff':return <Drawer title="Nhân viên trong ca" sub="Số phút bận trực tiếp trong phần còn lại của ca"

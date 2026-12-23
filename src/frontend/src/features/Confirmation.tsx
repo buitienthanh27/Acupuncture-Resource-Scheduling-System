@@ -33,7 +33,7 @@ export function Confirmation({value,cancel,accept,blocked}:{value:Decision;cance
     const source=document.activeElement
     if(modal.showModal)modal.showModal()
     else modal.open=true
-    modal.querySelector('button')?.focus()
+    modal.querySelector<HTMLButtonElement>('footer button')?.focus()
     return ()=>{
       modal.close?.()
       if(source instanceof HTMLElement&&source.isConnected)source.focus({preventScroll:true})
@@ -44,8 +44,13 @@ export function Confirmation({value,cancel,accept,blocked}:{value:Decision;cance
       e.stopPropagation()
       if(e.key==='Escape'){e.preventDefault();cancel()}
       if(e.key==='Tab'){
-        const buttons=ref.current!.querySelectorAll<HTMLButtonElement>('button:enabled')
-        if(buttons.length){e.preventDefault();buttons[document.activeElement===buttons[0]?buttons.length-1:0]?.focus()}
+        const controls=ref.current!.querySelectorAll<HTMLElement>('button:enabled,input:enabled,textarea:enabled,select:enabled,a[href]')
+        const first=controls[0],last=controls[controls.length-1]
+        if(first&&last&&document.activeElement===(e.shiftKey?first:last)){
+          e.preventDefault()
+          const destination=e.shiftKey?last:first
+          destination.focus()
+        }
       }
     }}>
     <h2 id={label}>{value.title}</h2>
@@ -83,7 +88,7 @@ export function useDrawer(ref:RefObject<HTMLDialogElement|null>,busy:boolean,clo
   const handlers=useOutside(ref,leave)
   return {leave,dirty,mark,ask,modal,bind:{...handlers,
     onChangeCapture:(e:SyntheticEvent)=>{
-      if(e.target instanceof HTMLElement && !e.target.closest('[data-no-dirty]'))mark(true)
+      if(e.target instanceof HTMLElement && e.target.closest('dialog')===ref.current && !e.target.closest('[data-no-dirty]'))mark(true)
     },
     onClickCapture:(e:SyntheticEvent)=>{
       if(e.target instanceof Element&&e.target.closest('[data-edit]'))mark(true)

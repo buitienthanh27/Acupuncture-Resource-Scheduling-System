@@ -99,7 +99,7 @@ if (import.meta.main) {
     console.info('\nClinicFlow Web · Chỉ dùng dữ liệu giả')
     console.info(local.origin + '/login')
     console.info('Tài khoản thử   owner (Chủ phòng khám) · admin (Quản trị viên) · leader (Điều phối viên)')
-    console.info('Vị trí thử     reception · dispatch · doctor · guide · tech · tech2 · records')
+    console.info('Vị trí thử     reception · dispatch · doctor · guide · guide2 · tech · tech2 · records')
     if(dispatch) console.info('Thử điều phối  dispatch (Phân thủ công, Gợi ý, Tự động) · proxy (không đổi chế độ) · 10 lượt, 4 chờ giường · doctor2 chọn Thực hiện thủ thuật')
     else if(team) console.info('Thử theo nhóm  tech bàn giao CF7-04 qua dispatch cho tech2 · CF7-06 đến 10 chờ phân · thêm tech3 và tech4')
     else console.info('Thử chồng pha  dispatch giao CF7-01 → doctor chọn Vai gáy và PKG_EC → dispatch phân → tech2 thực hiện')

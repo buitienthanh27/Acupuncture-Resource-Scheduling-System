@@ -16,11 +16,13 @@ export function StaffChoice({ui,label,value,choose,ids}:{ui:BoardUI;label:string
 
 export function ClinicalSource({ui,children}:{ui:BoardUI;children:(employeeId:string,source:string)=>ReactNode}){
   const [id,pick]=useState(''),[text,change]=useState('')
+  const clinicians=ui.board.employees.filter(e=>e.canExamine&&e.employment==='ACTIVE').map(e=>e.id)
+  const selected=clinicians.includes(id)?id:''
   return <>
-    <StaffChoice ui={ui} label="Người xác nhận chuyên môn" value={id} choose={pick}
-      ids={ui.board.employees.filter(e=>e.canExamine&&e.employment==='ACTIVE').map(e=>e.id)}/>
+    <StaffChoice ui={ui} label="Người xác nhận chuyên môn" value={selected} choose={pick}
+      ids={clinicians}/>
     <label>Căn cứ xác nhận<input value={text} maxLength={500} onChange={e=>change(e.target.value)}/></label>
-    {children(id,text.trim())}
+    {children(selected,text.trim())}
   </>
 }
 

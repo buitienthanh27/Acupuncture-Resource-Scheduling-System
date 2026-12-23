@@ -123,6 +123,8 @@ export class PgFlow implements FlowStore {
       t.version AS "sessionVersion",coalesce(t.dispatch_explanation->'workIssues','[]'::jsonb) AS issues,
       EXISTS(SELECT FROM visit_work_assignments a WHERE a.visit_id=v.id AND a.position='GUIDE'
         AND a.ended_at IS NULL AND a.status IN ('ASSIGNED','IN_PROGRESS')) AS guiding,
+      EXISTS(SELECT FROM visit_work_assignments a WHERE a.visit_id=v.id AND a.position='GUIDE'
+        AND a.status='DONE') AS "guidanceDone",
       coalesce((SELECT jsonb_object_agg(i.value->>'orderItemId',pv.display_name)
         FROM jsonb_array_elements(o.ordered_items) i JOIN procedure_versions pv ON pv.id::text=i.value->>'procedureVersionId'
         WHERE i.value->>'orderItemId' IS NOT NULL),'{}'::jsonb) AS "itemNames",

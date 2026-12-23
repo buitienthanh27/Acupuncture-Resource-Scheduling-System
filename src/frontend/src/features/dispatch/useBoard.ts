@@ -1,10 +1,12 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {ApiError,readWorkspace,save,session,writeIntent} from '../resources/api'
 import type {Session} from '../resources/resources'
+import {useNotify} from '../../shared/ui/Feedback'
 import {rights} from '../intake/desk'
 import {compute,problem,sameVersion,who,type Board,type Evaluation,type Forecast,type Intent,type Panel,type Profile} from './dispatch'
 
 export function useBoard(user:Session,expire:()=>void){
+  const notify=useNotify()
   const [board,store]=useState<Board>()
   const [now,tick]=useState(0)
   const [evalResult,setResult]=useState<Evaluation>()
@@ -30,19 +32,19 @@ export function useBoard(user:Session,expire:()=>void){
   const evaluate=useCallback(async(b:Board)=>{
     solver.current?.abort()
     const op=new AbortController()
-    solver.current=op;run(true);setResult(undefined)
+    solver.current=op;run(true)
     try{
       const r=await compute<Evaluation>(userRef.current,'dispatch/evaluate',{},op.signal)
       if(op.signal.aborted)return
       if(!sameVersion(b,r))throw new ApiError(409,'STALE_REVISION')
       setResult(r)
-    }catch(e){if(!op.signal.aborted)handle(e)}
+    }catch(e){if(!op.signal.aborted){setResult(undefined);handle(e)}}
     finally{if(solver.current===op)run(false)}
   },[handle])
   const capacity=useCallback(async(b:Board,p:Profile|null)=>{
     predict.current?.abort()
     const op=new AbortController()
-    predict.current=op;project(true);setForecast(undefined);capacityError('')
+    predict.current=op;project(true);capacityError('')
     try{
       const r=await compute<Forecast>(userRef.current,'dispatch/shift-capacity/evaluate',{profile:p},op.signal)
       if(op.signal.aborted)return
@@ -50,6 +52,7 @@ export function useBoard(user:Session,expire:()=>void){
       setForecast(r)
     }catch(e){
       if(!op.signal.aborted){
+        setForecast(undefined)
         if(e instanceof ApiError && [401,403].includes(e.status))handle(e)
         else capacityError(problem(e))
       }
@@ -72,7 +75,10 @@ export function useBoard(user:Session,expire:()=>void){
       store(data);tick(data.asOf);tell(message)
       pick(id=>data.visits.some(v=>v.id===id&&v.state!=='ALLOCATED')?id:
         data.visits.find(v=>v.state==='QUEUED_FOR_BED')?.id??'')
-      setResult(undefined);setForecast(undefined)
+      // Keep the last values visible only during a background read of this exact revision.
+      const retain=quiet&&access.lead&&data.asOf<data.shiftEnd
+      setResult(prev=>retain&&prev&&sameVersion(data,prev)?prev:undefined)
+      setForecast(prev=>retain&&prev&&sameVersion(data,prev)?prev:undefined)
       if(access.lead&&data.asOf<data.shiftEnd){
         await evaluate(data)
         if(rev===generation.current)await capacity(data,profile)
@@ -162,11 +168,11 @@ export function useBoard(user:Session,expire:()=>void){
     const timer=setInterval(()=>void check(),delay)
     return ()=>{live=false;clearInterval(timer)}
   },[board,busy,loading,panel,refresh,handle,expire,stale])
-  function open(p?:Panel){
+  const open=useCallback((p?:Panel)=>{
     if(writing.current||(loading&&p))return
     if(!stale)fail('')
     show(p)
-  }
+  },[loading,stale])
   function reload(){open();void refresh()}
   async function send(intent:Intent){
     if(!board||writing.current||loading||stale||offline||!access.lead||!intent.reason.trim())return
@@ -183,7 +189,8 @@ export function useBoard(user:Session,expire:()=>void){
         value?.replacement?intent.message+' · '+who(board,value.replacement):intent.message
       writing.current=false
       show(undefined)
-      await refresh(value?.dates?.length?message+' · Cần xuất lại báo cáo ngày '+value.dates.join(', '):message)
+      notify('Đã lưu thay đổi điều phối.')
+      await refresh(value?.dates?.length?message+' · Cần xuất lại báo cáo ngày '+value.dates.join(', '):a||value?.replacement?message:'')
       if(intent.keepBed){selectBed(intent.keepBed);show('bed')}
     }catch(e){
       if(rev!==generation.current)return
@@ -193,7 +200,7 @@ export function useBoard(user:Session,expire:()=>void){
   }
   return {board,user,access,now,evalResult,forecast,profile,setProfile,panel,open,selected,pick,bed,selectBed,
     busy,loading:loading&&!offline,stale:stale||offline,error:offline?'Mất kết nối cập nhật. Đang kết nối lại…':error,notice,reload,send,forecastError,evaluating,forecasting,handle,
-    cancelForecast:()=>{predict.current?.abort();capacityError('Đã hủy dự báo.')},
-    cancelEvaluate:()=>{solver.current?.abort();fail('Đã hủy tính phương án.')}}
+    cancelForecast:()=>{predict.current?.abort();setForecast(undefined);capacityError('Đã hủy dự báo.')},
+    cancelEvaluate:()=>{solver.current?.abort();setResult(undefined);fail('Đã hủy tính phương án.')}}
 }
 export type BoardUI=ReturnType<typeof useBoard> & {board:Board}

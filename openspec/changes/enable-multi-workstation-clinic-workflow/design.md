@@ -233,7 +233,7 @@ Giữ ba module trong một ứng dụng. `domain` chứa quy tắc theo nghiệ
 | `ACK_OVERRUN`, `INTERRUPT` | Hai quyền độc lập tại Điều phối trong 060. Cần lý do. Không suy từ quyền ghi thay. |
 | `BED_CONTACT`, `HANDOFF` | Người chính ghi nhận tiếp xúc sớm nếu có. Điều phối chỉ bàn giao pha đang thực hiện cho người đủ điều kiện. Giữ các đoạn thực tế. |
 | `SIGN_ORDER` với `runWithDirect` | Hai mục đúng chiều, một DIRECT nằm trong MACHINE_RUN. Đối chiếu loại chính và phiên bản quy tắc, gói, chính sách. Máy chủ quyết định có thể kiêm nhiệm. Xem [2.30](../../../Docs/requirements/oc07-catalog.md#chồng-thủ-thuật). Việc cần bác sĩ trực tiếp có kiểm riêng ở POS-19-S5. |
-| `GET /flow` ở Điều phối | Trả khoảng liên tục dự kiến theo gói khả thi và mốc nhận, phút tối thiểu còn thiếu đối với trường hợp quá dài. So mục tiêu mềm sau ưu tiên hàng chờ và nhân sự. Không ghi lịch thử hoặc dùng kết quả này thay kiểm lúc phân công. |
+| `GET /flow` ở Điều phối | Phân biệt đang chờ hướng dẫn (`guiding`) và đã hoàn tất (`guidanceDone`) trên lượt để tránh giao lại. Trả khoảng liên tục dự kiến theo gói khả thi và mốc nhận, phút tối thiểu còn thiếu đối với trường hợp quá dài. So mục tiêu mềm sau ưu tiên hàng chờ và nhân sự. Không ghi lịch thử hoặc dùng kết quả này thay kiểm lúc phân công. |
 
 **Hợp đồng dự kiến** theo [Backend LLD](../../../Docs/architecture/03-backend-lld.md). Dùng lại API hiện có cho đăng nhập, tiếp nhận, khám, điều phối, thực hiện, đính chính, báo cáo. Dưới `/api/v1` bổ sung nếu còn thiếu sau đối chiếu OpenAPI tại G3.
 

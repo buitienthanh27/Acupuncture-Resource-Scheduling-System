@@ -1,0 +1,28 @@
+.assign,.assign fieldset,.queue,.queue section,.queue ul,.job{display:grid;gap:12px;min-width:0;align-content:start}
+.assign{border-block:1px solid var(--cf-rule);padding-block:16px}
+.assign fieldset{border:0;margin:0;padding:0;gap:6px}
+.assign legend{font-weight:600;margin-bottom:8px}
+.assign label,.vitals,.job>div:first-child,.queue h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.assign fieldset label{flex-direction:row;min-height:48px;padding:8px 10px;cursor:pointer;border-radius:var(--cf-radius);background:var(--cf-canvas);transition:background var(--motion-fast)}
+.assign label:has(:checked){background:var(--cf-tint)}
+.assign label:has(:disabled){cursor:default;color:var(--cf-secondary)}
+.assign fieldset input[type=radio]{width:20px;height:20px;min-height:20px;margin:0;padding:0;accent-color:var(--cf-green)}
+.assign label span{flex:1;min-width:8em;overflow-wrap:anywhere}
+.assign fieldset button{margin-top:6px}
+.queue{flex:1;grid-template-columns:repeat(2,minmax(0,1fr));min-height:0;align-content:stretch;gap:clamp(12px,2vw,22px)}
+.queue section{min-height:0;grid-template-rows:auto minmax(0,1fr);align-content:stretch}
+.queue h2 span{font-size:14px;font-variant-numeric:tabular-nums;color:var(--cf-secondary)}
+.queue ul{list-style:none;margin:0;padding:0 2px 8px 0;overflow-y:auto}
+.job{padding:var(--cf-space);background:var(--cf-surface);border-radius:var(--cf-panel-radius);border:1px solid var(--cf-rule);box-shadow:var(--cf-elevation);gap:10px}
+.job>div:first-child,.vitals{justify-content:space-between}
+.job small{overflow-wrap:anywhere}
+.job .vitals{color:var(--cf-secondary);font-size:13px;border-top:1px solid var(--cf-rule);padding-top:10px}
+.job button{min-height:46px}
+.empty{align-self:start;text-align:center;color:var(--cf-secondary);padding:22px 10px;border-radius:var(--cf-panel-radius);background:var(--cf-surface)}
+@media(max-width:760px){
+  .queue{grid-template-columns:1fr;flex:none;gap:20px}
+  .queue section{grid-template-rows:auto auto;gap:8px}
+  .queue ul{overflow:visible;padding:0}
+  .queue .job h3{font-size:16px}
+  .vitals button{flex:1 0 auto}
+}

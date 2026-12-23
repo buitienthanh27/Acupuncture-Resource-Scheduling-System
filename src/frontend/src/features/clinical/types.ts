@@ -23,7 +23,7 @@ export type Step=Pick<Phase,'kind'|'method'|'status'> & {id:string;started:numbe
 export type Detail=Stamp & {guiding?:boolean;visitId:string;visitVersion:number;examVersion:number;deskCode?:string;deskId:string|null;state:string;
   pressure?:{systolic:number|null;diastolic:number|null;at:number|null};returning?:boolean;total:number|null;completed:number;measured:boolean;options?:Options;sessionVersion:number;sessionStatus:string;steps?:Step[];issues?:Issue[];
   bedCode?:string;cleanAfter:number|null}
-export type BoardVisit={visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean;desk:string|null;
+export type BoardVisit={visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean;guidanceDone:boolean;desk:string|null;
   doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null;itemNames:Record<string,string>;methods:string[];signedPair:boolean;issues:Issue[];sessionVersion:number|null;phases:Phase[]}
 export type Bed={id:string;code:string;zone:string;admin:string;state:'READY'|'RESERVED'|'IN_TREATMENT'|'CLEANING'}
 export type Part={kind:string;item:string;employee:string;equipment:string|null;start:number;end:number;busyUntil:number}

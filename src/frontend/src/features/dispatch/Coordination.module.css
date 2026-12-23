@@ -1,0 +1,142 @@
+.workspace.workspace{container:desk / inline-size;min-width:0;gap:10px;padding:14px clamp(12px,1.4vw,24px);font-size:14px}
+.workspace>div:not(.body),.strip{flex:none}
+.top,.tools,.clock,.bar,.bar>div,.proposal,.line,.state,.identity{display:flex;align-items:center;gap:8px}
+.top{gap:18px}
+.top h1{font-size:23px;letter-spacing:-.6px}
+.top p,.clock small,.strip small,.proposal p,.proposal small{font-size:12px;color:var(--muted)}
+.clock{border-left:1px solid var(--stroke);padding-left:18px;display:grid;gap:0;min-width:128px}
+.clock strong{font-size:18px}
+.clock small{font-weight:600;color:var(--cf-success)}
+.tools{margin-left:auto;flex-wrap:wrap}
+.tools a,.workspace .tools button,.workspace .bar :is(button,select),.workspace .proposal button,.workspace .strip button{
+  border-radius:var(--cf-radius);min-height:40px;padding:7px 11px;font-size:13px;gap:6px}
+.workspace .tools a{display:flex;align-items:center;text-decoration:none;background:var(--teal);color:white}
+.workspace .tools a:hover{background:var(--primary-hover)}
+.workspace .tools a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.strip{display:grid;grid-template-columns:1.34fr repeat(3,1fr) 1.2fr 1.12fr auto;align-items:center;border-radius:var(--cf-panel-radius);background:white;border:1px solid var(--line);padding:8px 14px}
+.strip>div{padding:0 clamp(9px,1.3vw,28px);border-inline-start:1px solid var(--line);display:grid}
+.strip>div:first-child{border:none;padding:0}
+.strip b{font-size:19px;line-height:1.25}
+.strip>div:last-of-type b{color:var(--teal)}
+.body{display:grid;grid-template-columns:clamp(294px,25cqw,346px) minmax(0,1fr);flex:1;gap:14px;min-height:500px}
+.clinic{display:flex;flex-direction:column;gap:9px;min-height:0;min-width:0}
+.bar h2{margin-right:auto;font-size:17px}
+.bar h2 span{font-size:14px;color:var(--muted);font-weight:500}
+.bar>div{gap:0}
+.workspace .bar select{max-width:190px;padding-right:22px}
+.workspace .bar button[aria-pressed]{padding:6px 9px;min-width:40px}
+.bar>div button:first-child{border-radius:8px 0 0 8px}
+.bar button+button{border-radius:0 8px 8px 0;margin-left:-1px}
+.workspace .bar button[aria-pressed=true]{background:var(--sage);color:var(--teal);border-color:var(--teal);z-index:1}
+.map{flex:1;min-height:0;display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(112px,1fr);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.map:where(:not([data-extra=true]):not([data-list=true])){grid-template-rows:repeat(3,minmax(118px,1fr))}
+.none{grid-column:1/-1;align-self:center;text-align:center}
+.workspace .card{--tone:#226345;--tint:#e9f6ef;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;
+  min-width:0;min-height:0;padding:clamp(9px,1.05vw,18px);gap:5px;border:1px solid var(--line);border-radius:var(--cf-panel-radius);
+  background:#fff;font-size:14px;font-weight:400;text-align:left;line-height:1.4;box-shadow:var(--cf-elevation);
+  transition:border-color var(--motion-fast),background-color var(--motion-tab),box-shadow var(--motion-tab)}
+.workspace .card:hover:enabled{background:#fcfffe;border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone)}
+.card[data-tone=live]{--tone:#095b65;--tint:#dff3f3}
+.card[data-tone=held]{--tone:#344f92;--tint:#edf1fc}
+.card[data-tone=clean]{--tone:#60498a;--tint:#f1ecfa}
+.card[data-tone=off]{--tone:#4b5c5a;--tint:#e3e9e7;background:#f1f3f2}
+.card[data-tone=suggested]{--tone:var(--teal);--tint:#daf3e9;border:1px dashed #58947d}
+.card[data-highlight=true]{border-color:var(--teal);background:#f0faf5;box-shadow:inset 0 0 0 1px var(--teal)}
+.card[data-tone=late]{--tone:#96410b;--tint:#fce8d4;background:#fffbf4;border-color:#daa261}
+.card[data-tone=fault]{--tone:#a02c21;--tint:#fbe8e6;background:#fff8f7;border-color:#dc958e}
+.line{justify-content:space-between;min-width:0;color:var(--muted);font-size:13px}
+.line:first-child>strong{font-size:18px;line-height:1.2;color:var(--ink)}
+.line>:first-child,.zone,.identity b,.identity span span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.line .zone{font-size:12px;margin-right:auto}
+.line:last-child strong{flex:none;color:var(--tone);font-size:13px}
+.state{margin-left:auto;flex-shrink:0;background:var(--tint);color:var(--tone);padding:3px 8px;gap:5px;border-radius:6px;font-weight:600;font-size:12px;animation:stateIn var(--motion-tab) var(--ease-open)}
+.state svg{width:15px;height:15px}
+.identity{min-width:0;gap:12px}
+.identity>span{min-width:0;display:grid;gap:2px}
+.identity b{font-weight:600;font-size:15px}
+.identity span span{font-size:13px;color:var(--muted)}
+.identity>svg{width:clamp(42px,4vw,68px);height:45px}
+.identity:last-child{flex:1}
+.map[data-list=true]{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;align-content:start}
+.map[data-list=true] .card{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:18px;padding:10px 14px}
+.proposal{background:#fff;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--stroke);border-radius:var(--cf-panel-radius);padding:10px 14px;min-height:64px}
+.proposal>div:first-child{flex:1;min-width:180px}
+.proposal>div:last-child{flex-wrap:wrap}
+.proposal p{margin-top:2px}
+@keyframes stateIn{from{opacity:.5;transform:translateY(2px)}}
+@media(max-height:810px){
+  .workspace.workspace{padding-block:10px;gap:8px}
+  .workspace .card{padding:9px 11px;gap:3px}
+  .proposal{padding:6px 10px;min-height:58px}
+  .map{gap:8px}
+  .strip{padding-block:6px}
+}
+@container desk (max-width:1060px){
+  .top,.tools,.bar,.body{gap:6px}
+  .clock{padding-left:10px;min-width:114px}
+  .top h1{font-size:20px}
+  .workspace .tools :is(button,a),.workspace .bar :is(button,select){padding-inline:8px}
+  .tools svg{display:none}
+  .map{gap:6px}
+  .workspace .card{padding:8px;gap:3px}
+  .identity b,.line:first-child>strong{font-size:14px}
+  .line,.line:last-child strong,.identity span span{font-size:12px}
+  .state{padding:3px 5px;gap:3px}
+  .bar h2{font-size:15px}
+}
+@container desk (min-width:874px) and (max-width:970px){
+  .body{grid-template-columns:276px minmax(0,1fr)}
+  .line{gap:4px}
+  .state{font-size:11px}
+  .strip>div{padding-inline:6px}
+  .strip small{font-size:11px}
+  .strip strong{font-size:13px}
+}
+@container desk (max-width:873px){
+  .top{flex-wrap:wrap}
+  .tools{margin-left:0}
+  .strip{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .strip>div{padding:0;border:none}
+  .body{grid-template-columns:280px minmax(0,1fr);min-height:620px}
+  .map:not([data-list=true]){grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(108px,1fr);grid-template-rows:none}
+  .map[data-list=true] .card{grid-template-columns:1fr 1fr;gap:8px}
+  .bar{flex-wrap:wrap}
+  .bar h2{width:100%}
+}
+@container desk (max-width:735px){
+  .body{display:flex;flex-direction:column;flex:none;gap:16px;min-height:0}
+  .body>section:first-child{height:clamp(315px,46dvh,460px)}
+  .bar h2{width:auto}
+  .bar>div{margin-left:auto}
+  .strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .strip>div:first-child{grid-column:span 2}
+  .strip>button{grid-area:1/3;justify-self:end}
+  .top{justify-content:space-between;gap:10px}
+  .tools{width:100%;justify-content:space-between}
+  .map:not([data-list=true]){grid-template-rows:none;grid-auto-rows:138px;flex:none}
+  .workspace .bar :is(button,select),.workspace .tools :is(button,a),.workspace .proposal button{min-height:44px}
+  .proposal>div:first-child{flex-basis:100%}
+  .proposal>div:last-child{width:100%;justify-content:flex-end}
+}
+@container desk (max-width:460px){
+  .map:not([data-list=true]),.map[data-list=true] .card{grid-template-columns:1fr}
+  .map:not([data-list=true]){grid-auto-rows:128px}
+  .bar h2{width:100%}
+  .clock{padding-left:6px;min-width:100px}
+  .top h1{font-size:18px}
+  .top p,.clock small{font-size:11px}
+  .tools{display:grid;grid-template-columns:1fr 1fr}
+  .tools a{justify-content:center}
+  .tools svg{display:block}
+  .workspace .bar select{max-width:42%;flex:1}
+  .strip>button{white-space:nowrap}
+  .workspace .bar :is(button,select){font-size:12px}
+  .bar>div{margin-left:0}
+  .strip small{font-size:11px}
+}
+@media(pointer:coarse){
+  .workspace .tools :is(button,a),.workspace .bar :is(button,select),.workspace .proposal button,.workspace .strip button{min-height:44px;min-width:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .bar button[aria-pressed=true]{animation:stateIn var(--motion-tab) var(--ease-open)}
+}

@@ -18,7 +18,7 @@ export interface Availability {
 export type WorkIssue={id:string;stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'|'STOP'|'TIME';reason:string;at:number;employee:string;ackAt?:number;ackBy?:string}
 export interface BoardVisit {
   sessionVersion:number|null;issues:WorkIssue[]
-  visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean
+  visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean;guidanceDone:boolean
   desk:string|null;doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null
   methods:string[];signedPair:boolean;itemNames:Record<string,string>
   phases:{id:string;plannedStart:number;plannedEnd:number;actualStart:number|null;actualEnd:number|null;kind:string;status:string;method:string;employee:string;equipment:string|null;start:number;end:number}[]

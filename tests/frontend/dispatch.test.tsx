@@ -45,6 +45,39 @@ it('DSP-10 explains the available choice before continuity and displays each ste
   expect(screen.getByText('Người trống')).toBeTruthy()
   expect(ui.send).not.toHaveBeenCalled()
 })
+
+it('POS-04-S3 recording desk identity does not supply the medical approval',()=>{
+  const {ui,step}=careModel()
+  ui.user={...ui.user,roles:['ADMIN']}
+  ui.access=rights(ui.user.roles)
+  Object.assign(step,{status:'PAUSED',pauseId:'pause'})
+  ui.board.employees[0]={...ui.board.employees[0]!,canExamine:true,employment:'ACTIVE'}
+  const view=draw(ui)
+  const sign=()=>button('Xác nhận đủ điều kiện tiếp tục')
+  expect(sign().disabled).toBe(true)
+  const approval=(label:RegExp,value:string)=>fireEvent.change(
+    screen.getAllByLabelText(label).find(input=>!input.closest('details'))!,{target:{value}})
+  approval(/Căn cứ xác nhận/,'Xác nhận mẫu')
+  expect(sign().disabled).toBe(true)
+  approval(/Người xác nhận chuyên môn/,ui.board.employees[0]!.id)
+  expect(sign().disabled).toBe(false)
+  ui.board.employees[0]!.canExamine=false
+  view.rerender(<MemoryRouter><BoardPanels ui={ui}/></MemoryRouter>)
+  expect(sign().disabled).toBe(true)
+  expect(ui.send).not.toHaveBeenCalled()
+})
+
+it('EXE-01 blocked orders have no assignment action, maintenance is labeled without color alone',()=>{
+  const ui=model('staff')
+  Object.assign(ui,{panel:undefined})
+  ui.board.visits[0]={...ui.board.visits[0]!,guard:'MISSING',items:[]}
+  ui.evalResult=undefined
+  ui.board.beds[0]!.admin='MAINTENANCE'
+  render(renderBoard(ui))
+  expect(screen.queryByRole('button',{name:'Xếp tay'})).toBeNull()
+  expect(button(/^G1.*Bảo trì/)).toBeTruthy()
+  expect(screen.queryByRole('button',{name:/Xem và duyệt/})).toBeNull()
+})
 it('DSP-06 no force override after a conflict or stale preview even with a reason',async()=>{
   const ui=model('manual')
   ui.handle=vi.fn()
@@ -189,6 +222,18 @@ function careModel(){
   ui.now=start+2*minute
   return {ui,a,step,use}
 }
+function confirmCare(){
+  return screen.getByRole('alertdialog').querySelectorAll('footer button')[1] as HTMLButtonElement
+}
+function reasoned(name:string,text:string){
+  expect(screen.queryByLabelText(/Lý do · bắt buộc/)).toBeNull()
+  fireEvent.click(button(name))
+  expect(screen.getByRole('alertdialog').textContent).toContain('BN-01')
+  expect(confirmCare().disabled).toBe(true)
+  fill(/Lý do · bắt buộc/,text)
+  expect(confirmCare().disabled).toBe(false)
+  fireEvent.click(confirmCare())
+}
 function acceptAction(name:string){
   fireEvent.click(button(name))
   expect(screen.getByRole('alertdialog').textContent).toContain('BN-01')
@@ -208,9 +253,7 @@ it('EXE-04/05/09 preserves outgoing staff and the server-approved recipient, nev
   draw(ui)
   fireEvent.click(screen.getByText('Bàn giao giám sát'))
   fill(/Người nhận/,'new')
-  expect(button('Xác nhận bàn giao').disabled).toBe(true)
-  fill(/Lý do · cần/,'Bàn giao tại phòng')
-  acceptAction('Xác nhận bàn giao')
+  reasoned('Xác nhận bàn giao','Bàn giao tại phòng')
   expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'sessions/s/steps/step/handoff',
     data:{visitId:'p',bedId:'g',expectedSessionVersion:6,employeeId:'old',recipientId:'new'}}))
 })
@@ -219,10 +262,8 @@ it.each(['COUNT','PRESERVE'])('EXE-03 interruption requires an explicit choice %
   draw(ui)
   fireEvent.click(screen.getByText('Dừng buổi điều trị'))
   expect(button('Dừng buổi').disabled).toBe(true)
-  fill(/Lý do · cần/,'Đã đối chiếu')
-  expect(button('Dừng buổi').disabled).toBe(true)
   fireEvent.click(screen.getByLabelText(decision==='COUNT'?/Tính một buổi/:/Bảo lưu, không/))
-  acceptAction('Dừng buổi')
+  reasoned('Dừng buổi','Đã đối chiếu')
   expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'sessions/s/interrupt',
     data:expect.objectContaining({decision})}))
 })
@@ -264,12 +305,17 @@ it('EXE-01/INT-14 displays the true ratio without approving the following visits
 it('EXE-09 ignores a nonexistent date and binds a valid late time and its reason to the same command',()=>{
   const {ui}=careModel()
   draw(ui)
+  expect(screen.queryByLabelText('Ghi muộn')).toBeNull()
+  expect(button('Hoàn tất bước').closest('footer')).toBeTruthy()
+  fireEvent.click(button('Hoàn tất bước'))
+  expect(screen.queryByLabelText(/Giờ thực tế/)).toBeNull()
   fireEvent.click(screen.getByLabelText('Ghi muộn'))
   fill(/Lý do · bắt buộc/,'Ghi bổ sung')
   fill(/Giờ thực tế/,'31/02/2025 10:00:00')
-  expect(button('Hoàn tất bước').disabled).toBe(true)
+  expect(confirmCare().disabled).toBe(true)
   fill(/Giờ thực tế/,'18/02/2025 10:00:00')
-  acceptAction('Hoàn tất bước')
+  expect(confirmCare().disabled).toBe(false)
+  fireEvent.click(confirmCare())
   expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({reason:'Ghi bổ sung',
     data:expect.objectContaining({effectiveAt:Date.parse('2025-02-18T03:00:00Z')})}))
 })
@@ -338,9 +384,9 @@ it('EXE-01 displays the three queue groups, local wait escalation, duty, pending
   Object.assign(v,{bypasses:0,arrived:v.queued})
   Object.assign(ui.board.employees[1]!,{pending:'OFF_DUTY'})
   const view=render(renderBoard(ui))
-  expect(button('Chờ giường 1')).toBeTruthy()
-  expect(button('Chờ khám 0')).toBeTruthy()
-  expect(button('Tạm vắng 0')).toBeTruthy()
+  expect(screen.getByRole('tab',{name:'Chờ giường 1'})).toBeTruthy()
+  expect(screen.getByRole('tab',{name:'Chờ khám 0'})).toBeTruthy()
+  expect(screen.getByRole('tab',{name:'Tạm vắng 0'})).toBeTruthy()
   expect(button(/Đi làm 1.*Chờ bàn giao 1/)).toBeTruthy()
   expect(screen.queryByText(/Chờ lâu/)).toBeNull()
   ui.now=start+29*minute
@@ -392,8 +438,7 @@ it('EXE-04 replacement requires matching equipment at this bed and records the s
   const select=screen.getByLabelText(/Máy cùng loại/) as HTMLSelectElement
   expect([...select.options].map(o=>o.value)).toEqual(['','ok'])
   fill(/Máy cùng loại/,'ok')
-  fill(/Lý do · cần/,'Đổi máy tại giường')
-  acceptAction('Thay máy hỏng')
+  reasoned('Thay máy hỏng','Đổi máy tại giường')
   expect(ui.send).toHaveBeenCalledWith(expect.objectContaining({path:'sessions/s/swap-machine',
     data:expect.objectContaining({machineId:'m',replacementId:'ok',stepId:'step'})}))
 })
@@ -441,5 +486,29 @@ it('EXE-04 pending employee cannot be considered free and a blocked amendment ca
   fill(/Thủ thuật bổ sung/,'add')
   await screen.findByText(/Đã dùng 15\/15/)
   expect(button('Cập nhật phần chưa làm').disabled).toBe(true)
+  expect(ui.send).not.toHaveBeenCalled()
+})
+
+it('EXE-04 incident dialog never reuses a different action’s reason',()=>{
+  const {ui}=careModel()
+  draw(ui)
+  fireEvent.click(screen.getByText('Sự cố giường'))
+  fireEvent.click(button('Báo hỏng giường'))
+  expect(confirmCare().disabled).toBe(true)
+  fill(/Lý do · bắt buộc/,'Sự cố khi dùng giường')
+  fireEvent.click(button('Hủy'))
+  expect(ui.send).not.toHaveBeenCalled()
+  fireEvent.click(button('Tạm dừng máy'))
+  expect(confirmCare().disabled).toBe(true)
+  expect((screen.getByLabelText(/Lý do · bắt buộc/) as HTMLInputElement).value).toBe('')
+})
+
+it('EXE-02 closed alerts do not stand in for completed treatment',()=>{
+  const {ui,step}=careModel()
+  step.acknowledged=true
+  draw(ui)
+  expect(screen.getByText(/Đã thấy · Vẫn cần xử lý/)).toBeTruthy()
+  expect(screen.queryByRole('button',{name:'Đã thấy'})).toBeNull()
+  expect(button('Hoàn tất bước').disabled).toBe(false)
   expect(ui.send).not.toHaveBeenCalled()
 })

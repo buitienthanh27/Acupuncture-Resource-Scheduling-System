@@ -20,3 +20,27 @@
 .readout strong {font-size:18px;color:var(--teal)}
 .readout p {margin-top:5px}
 .pair .box button {min-height:32px;margin-top:4px;font-size:13px;padding:4px 8px}
+.workflow{display:grid;gap:10px}
+.workflow .box,.history{padding:0;border:0;border-top:1px solid var(--line);background:transparent;border-radius:0}
+.workflow .box[open]{padding-bottom:8px}
+.workflow details[open]>:not(summary),.history[open] ol{animation:reveal var(--motion-base) var(--ease-open)}
+.workflow .box summary,.history summary{padding-block:10px;font-size:14px}
+.workflow .box>*+*{margin-top:8px}
+.live{padding:14px;border-radius:var(--cf-panel-radius);background:var(--sage);color:var(--teal);display:grid;gap:6px}
+.live[data-overdue=true]{background:#fcf1df;color:#8d4114}
+.live strong{font-size:21px;font-variant-numeric:tabular-nums}
+.live small{font-size:12px}
+.meter{height:5px;border-radius:5px;background:#123b361a;overflow:hidden;margin:4px 0}
+.meter span{display:block;height:100%;background:currentColor;transform-origin:left;transition:transform var(--motion-tab) linear}
+.record{overflow:auto;display:grid;gap:12px;padding:4px;min-height:0}
+.record label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.record label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:38px;cursor:pointer}
+.record input{box-sizing:border-box;min-width:0;width:100%;border:1px solid var(--control);padding:10px 12px;border-radius:var(--cf-radius);font:inherit;font-weight:400;color:inherit}
+.record input[type=checkbox]{width:19px;height:19px;accent-color:var(--cf-green)}
+.record small{color:var(--cf-danger)}
+.record button{margin-top:8px}
+.primary{display:flex;min-width:0;gap:6px;flex-wrap:wrap}
+.primary:empty{display:none}
+.primary button{max-width:100%}
+@keyframes reveal{from{opacity:.65;transform:translateY(-3px)}}
+@media(max-width:480px){.primary{width:100%}.primary button{width:100%}}

@@ -38,6 +38,7 @@
     "test:system": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/system-smoke.mjs",
     "test:roles": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/web-access-smoke.mjs",
     "web:dispatch": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/web.mjs --dispatch",
+    "test:coordination": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/oc07-board-layout.mjs && node --env-file=.env scripts/oc07-team-smoke.mjs --guidance && node --env-file=.env scripts/oc07-team-smoke.mjs --room",
     "test:overview": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/oc07-team-smoke.mjs --overview",
     "test:shared-calendar": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/oc07-shared-calendar.mjs",
     "test:dispatch-actions": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/oc07-team-smoke.mjs --manual && node --env-file=.env scripts/oc07-team-smoke.mjs --automatic && node --env-file=.env scripts/oc07-team-smoke.mjs --background",

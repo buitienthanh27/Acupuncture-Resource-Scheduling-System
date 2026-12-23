@@ -9,6 +9,7 @@ import {Icon} from '../resources/Art'
 import {ApiError,request} from '../resources/api'
 import type {Session} from '../resources/resources'
 import base from '../resources/Resources.module.css'
+import {Guidance} from './Guidance'
 import {Doctor} from './Doctor'
 import {Dispatch} from './Dispatch'
 import {Running} from './Workspace'
@@ -31,6 +32,8 @@ const messages:Record<string,string>={
   OUTSIDE_WINDOW:'Không đủ thời gian trong ca. Kiểm tra lại lịch làm việc.',
   PROCEDURE_LIMIT:'Có thủ thuật đã đạt giới hạn. Cần bác sĩ rà lại chỉ định.',
   HISTORY_REVIEW:'Cần rà lại lịch sử điều trị trước khi tiếp tục.',
+  RECIPIENT_UNAVAILABLE:'Người nhận không còn sẵn sàng. Kiểm tra lại phân công.',
+  ALREADY_MEASURED:'Lượt này đã ghi nhận đo huyết áp. Kiểm tra dữ liệu mới.',
   GUIDANCE_REQUIRED:'Lượt đang chờ hoàn tất hướng dẫn.',
   MEASUREMENT_REQUIRED:'Cần xác nhận đã đo huyết áp trước khi phân giường.',
   PRIORITY_CONFLICT:'Còn lượt đến trước có thể xếp ngay. Kiểm tra lại thứ tự phục vụ.',
@@ -77,6 +80,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
     return ()=>window.removeEventListener('beforeunload',leave)
   },[draft,busy])
   const board=position==='DISPATCH'
+  const guide=position==='GUIDE'
   const doctor=position==='DOCTOR'
   const root=useRead<Board|Station>(user,'flow',items,tick)
   const station=!board?root?.data as Station|undefined:undefined
@@ -87,7 +91,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
         measured:true,services:[],kind:'PHASE',next:doctor?'Duyệt chạy lại máy':'Trả giường',reminder:false,status:next.status,version:0,visitVersion:0})
   }
   const target=jobs.find(j=>j.visitId===selection)
-  const detail=useRead<Detail>(user,board||!target?'':'flow/'+target.visitId,items,tick)
+  const detail=useRead<Detail>(user,board||guide||!target?'':'flow/'+target.visitId,items,tick)
   const source=detail?.data
   const missing=selection&&!target&&!!items&&!board
   useEffect(()=>{
@@ -106,13 +110,14 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
     const {action,visitId,...params}=command
     const shift=action==='OVERTIME'||action==='MY_HOURS'
     const measure=action==='MEASURE'
-    const path=shift?'shift/current':action==='SIGN_ORDER'?'visits/'+visitId+'/confirm-order':measure?'visits/'+visitId+'/measurement':
+    const referral=['ASSIGN_GUIDE','START_GUIDE','FINISH_GUIDE'].includes(action)
+    const path=referral?'visits/'+visitId+'/referrals':shift?'shift/current':action==='SIGN_ORDER'?'visits/'+visitId+'/confirm-order':measure?'visits/'+visitId+'/measurement':
       action==='ASSIGN_EXAM'?'visits/'+visitId+'/assign-examiner':'flow'
     const stamp={expectedRecoveryEpoch:source.epoch,expectedConfigVersion:source.configVersion}
     try{
       await request(path,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),
         'X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id},
-        body:JSON.stringify(shift?{...stamp,...command}:measure?{...stamp,...params}:{...stamp,command})})
+        body:JSON.stringify(referral?{...stamp,action,...params}:shift?{...stamp,...command}:measure?{...stamp,...params}:{...stamp,command})})
       if(['SIGN_ORDER','CLEAN','APPROVE_RESUME'].includes(action)){select('');edit(false)}
       if(action==='FINISH_PENDING')edit(false)
       report(message,true)
@@ -159,8 +164,10 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
       </div>
       {other.length>0&&station&&<Running timers={other} server={station.now} select={pick} disabled={busy}/>}
       {warning&&<div className={s.warning} role="alert">{warning}<button onClick={()=>{report('');refreshAll()}}>Tải lại</button></div>}
-      {!items?(!failed&&<p role="status">Đang cập nhật…</p>):board?
-        root?.data&&'plan' in root.data?<Dispatch data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
+      {!items?(!failed&&<p role="status">Đang cập nhật…</p>):guide?
+        station?<Guidance jobs={jobs} source={station} control={stationControl}/>:!root?.error&&<p role="status">Đang tải…</p>
+        :board?
+        root?.data&&'plan' in root.data?<Dispatch viewer={user.id} data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
         :<div className={s.split+' '+w.columns} data-selected={!!target}>
           <section className={s.list} aria-label="Danh sách công việc">
             <div className={s.head}><h2>{doctor?'Lượt khám':'Được phân công'}</h2><b>{jobs.length}</b></div>

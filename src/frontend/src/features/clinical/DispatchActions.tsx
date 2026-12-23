@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {useEditorState} from '../account/EditorMemory'
-import {useConfirmation} from '../Confirmation'
+import {useConfirmation,type Ask} from '../Confirmation'
 import {ApiError} from '../resources/api'
 import {Action,Sheet} from './Workspace'
 import {can,label,time,type Board,type Control,type ManualChoice,type ManualPreview,type Plan,type Preview} from './types'
@@ -106,9 +106,9 @@ export function ManualAssignment({data,control,visit,caption,preview,close,draft
     <strong>{patient?.itemNames[p.item]} · {label[p.kind]}</strong>
     <div>{time(p.start)} – {time(p.end)} · {participant(p.employee)} {data.machines.find(m=>m.id===p.equipment)?.code}</div>
   </li>)}</ol>
-  function confirm(){
+  function confirm(reviewPlan:Ask){
     if(!proposal||!bed||!reason.trim()||!enabled)return
-    ask({title:'Phân thủ công một lượt?',message:caption+' · '+bed.zone+' / '+bed.code,
+    reviewPlan({title:'Phân thủ công một lượt?',message:caption+' · '+bed.zone+' / '+bed.code,
       details:steps,action:'Xác nhận phân công',run:()=>void (async()=>{
         const ok=await control.send(data,{action:'MANUAL',revision:selection.revision,choice,
           proposal:proposal.proposal,reason:reason.trim()},'Đã phân thủ công. Chờ nhân viên bắt đầu.')
@@ -153,8 +153,17 @@ export function ManualAssignment({data,control,visit,caption,preview,close,draft
       </div>
       <label>Lý do phân thủ công<textarea required maxLength={500} rows={2} disabled={control.busy} value={reason}
         onChange={e=>{describe(e.target.value);draft(true);mark(true)}}/></label>
-      <Action className={w.submit} disabled={!proposal||failed||!reason.trim()} busy={control.busy} onClick={confirm}>Xem lại phân công</Action>
+      <ReviewPlan key={plan?.revision} disabled={!proposal||failed||!reason.trim()} busy={control.busy} confirm={confirm}/>
     </>}
     {modal}
   </Sheet>
+}
+
+// Expire just the confirmation when the plan changes. Keep the operator's choices and reason for review.
+function ReviewPlan({disabled,busy,confirm}:{disabled:boolean;busy:boolean;confirm:(ask:Ask)=>void}){
+  const {ask,modal}=useConfirmation(busy)
+  return <>
+    <Action className={w.submit} disabled={disabled} busy={busy} onClick={()=>confirm(ask)}>Xem lại phân công</Action>
+    {modal}
+  </>
 }

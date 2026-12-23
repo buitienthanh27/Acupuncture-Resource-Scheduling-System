@@ -475,6 +475,12 @@ it('POS-28-S1 named guidance transfer, two competing dispatchers, load, start an
   expect(done.status,done.text).toBe(200)
   expect(JSON.parse((await sendReferral(guide,visitId,finish,key)).text)).toEqual(JSON.parse(done.text))
   expect(await load()).toBe(0)
+  const finalBoard=await call(host.port,tls.b,'/api/v1/flow',{...base,...other})
+  expect(finalBoard.status,finalBoard.text).toBe(200)
+  expect(JSON.parse(finalBoard.text).visits).toContainEqual(expect.objectContaining({
+    visitId,guiding:false,guidanceDone:true,bed:null,state:'QUEUED_FOR_BED',
+  }))
+  expect((await sendReferral(other,visitId,{...transfer,current:null},randomUUID(),tls.b)).status).toBe(409)
   expect(await items(guide)).toEqual([])
   expect((await db.pool.query('SELECT version,status FROM visits WHERE id=$1',[visitId])).rows)
     .toEqual([{version:row.visitVersion,status:'QUEUED_FOR_BED'}])

@@ -15,7 +15,7 @@ Mở [localhost:5173/login](http://localhost:5173/login). Dùng mật khẩu th�
 |---|---|
 | `owner`, `admin`, `leader` | Chủ phòng khám, Quản trị viên, Điều phối viên quầy |
 | `reception`, `dispatch`, `doctor` | Tiếp nhận, Điều phối, Bác sĩ |
-| `guide`, `tech`, `tech2`, `records` | Hướng dẫn, hai Kỹ thuật viên và Hồ sơ |
+| `guide`, `guide2`, `tech`, `tech2`, `records` | Hai người Hướng dẫn, hai Kỹ thuật viên và Hồ sơ |
 
 Để thử hai người đồng thời, mở một cửa sổ thường và một cửa sổ riêng tư. Các tab cùng hồ sơ dùng chung phiên. Tài khoản `doctor` có thể chuyển sang Hồ sơ ngay tại danh sách công việc. [Phạm vi đã kiểm và API mẫu vai trò](Docs/process/evidence/oc07-system-web-2026-12-23.md).
 
@@ -29,6 +29,12 @@ Chạy `npm.cmd run web:dispatch` thay cho `npm.cmd run web`. Dùng mật khẩu
 4. Chọn CF7-06 → **Phân 2 lượt** và kiểm tra cả hai lượt trước khi xác nhận. Dùng `doctor2` → **Thực hiện thủ thuật** để làm bước Kéo được giao. Muốn thử khi bác sĩ bận, khởi động lại bộ dữ liệu mẫu. Trước khi phân giường, giao khám CF7-02 cho Bác sĩ mẫu B, vào `doctor2` → **Bàn khám**, xác nhận đo trên dữ liệu giả và bắt đầu khám. CF7-06 phải chờ bác sĩ.
 
 Chạy `npm.cmd run test:web-dispatch` để kiểm tự động. [Kết quả và phạm vi đã thử](Docs/process/evidence/oc07-dispatch-751.md).
+
+### Sơ đồ giường và Hướng dẫn
+
+- Với bộ 10 lượt ở trên, đăng nhập `owner` hoặc `leader`, mở [Điều phối](http://localhost:5173/board). Dùng các tab hàng chờ hoặc tìm theo mã. Mở G01 để xem giờ thực tế, kế hoạch và nhật ký. Xem bàn khám qua bộ lọc giường. Hình có chữ **Đề xuất** chưa giữ giường.
+- Ở [danh sách theo vị trí](http://localhost:5173/worklist), đăng nhập `dispatch`, chọn CF7-07 trong **Chờ phân giường**, mở **Xem chi tiết**, chọn người và **Giao hướng dẫn**. Trong phiên khác, đăng nhập `guide` và bấm **Đón người bệnh**. Khi cần, Điều phối bàn giao cho `guide2`. Người nhận mới cần đón lại. Hoàn tất hướng dẫn chỉ cập nhật trạng thái để xét phân giường.
+- Chạy `npm.cmd run test:coordination` để kiểm sơ đồ, giao hướng dẫn và tranh chấp giường bằng dữ liệu thử độc lập. [Điều kiện và giới hạn](Docs/process/evidence/oc07-coordination-workspace.md).
 
 ### Phân thủ công và tự động
 

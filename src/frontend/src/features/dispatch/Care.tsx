@@ -1,6 +1,7 @@
 import {useState,type ReactNode} from 'react'
 import {Link} from 'react-router'
-import {useConfirmation} from '../Confirmation'
+import {createPortal} from 'react-dom'
+import {Confirmation} from '../Confirmation'
 import {clock,hour} from '../intake/desk'
 import {roles} from '../resources/resources'
 import base from '../resources/Resources.module.css'
@@ -19,7 +20,11 @@ const status:Record<string,string>={COMPLETED:'Đã xong',INTERRUPTED:'Đã dừ
   IN_PROGRESS:'Đang làm',PAUSED:'Tạm dừng'}
 function Progress({ui,a}:{ui:BoardUI;a:Active}){
   const b=ui.board
-  return <ol className={c.steps}>{a.steps?.filter(step=>step.status!=='SKIPPED').map(step=>{
+  const steps=a.steps?.filter(step=>step.status!=='SKIPPED')??[]
+  const done=steps.filter(step=>step.status==='COMPLETED').length
+  if(!steps.length)return null
+  return <details className={c.history}><summary>Tiến độ và nhật ký · {done}/{steps.length} bước xong</summary>
+    <ol className={c.steps}>{steps.map(step=>{
     const live=current(a)===step,due=deadline(step)
     return <li key={step.id} data-live={live} data-done={!!step.end}>
       <div className={s.between}><strong>{step.name} · {phase[step.kind]}</strong>
@@ -29,7 +34,7 @@ function Progress({ui,a}:{ui:BoardUI;a:Active}){
       {step.segments.length>0&&<details><summary>Nhật ký thực hiện · {step.segments.length} đoạn</summary>
         {step.segments.map((x,i)=><p key={i}>{clock(x.start)} – {x.end?clock(x.end):'…'} · {segmentLabel[x.kind]} {x.employeeId&&who(b,x.employeeId)} {device(b,x.machineId??null)}</p>)}</details>}
     </li>
-  })}</ol>
+  })}</ol></details>
 }
 function Unused({ui,a,v,act}:Controls&{v:Patient}){
   const [choice,set]=useState('')
@@ -91,8 +96,12 @@ function Running({ui,act,step}:Controls&{step:Step}){
   const receiver=b.employees.find(e=>e.id===recipient)
   const alternatives=b.machines.filter(m=>m.admin==='ACTIVE'&&m.id!==step.machine&&!m.occupied&&m.location===ui.bed&&m.device===step.device)
   return <>
-    <div className={s.between}><h3>{paused&&'Tạm dừng · '}{step.name} · {phase[step.kind]}</h3><strong data-warn={now>=due}>{timer(due,now)}</strong></div>
-    <p>{step.employee?who(b,step.employee):'Chưa có người giám sát'} · Từ {clock(step.start!)}{step.machine&&' · '+device(b,step.machine)}</p>
+    <section className={c.live} data-overdue={now>=due}>
+      <div className={s.between}><h3>{step.name} · {phase[step.kind]}</h3><strong>{paused?'Tạm dừng':timer(due,now)}</strong></div>
+      <p>{step.employee?who(b,step.employee):'Chưa có người giám sát'}{step.machine&&' · '+device(b,step.machine)}</p>
+      <div className={c.meter} aria-hidden="true"><span style={{transform:'scaleX('+Math.min(1,Math.max(0,(now-step.start!)/Math.max(1,due-step.start!)))+')'}}/></div>
+      <div className={s.between}><small>Bắt đầu {clock(step.start!)}</small><small>Kế hoạch {hour(step.planned)} – {hour(step.due)}</small></div>
+    </section>
     {now>=due&&<Note warn>{step.acknowledged?'Đã thấy · Vẫn cần xử lý':'Đã đến hạn · Chưa kết thúc bước'}
       {!step.acknowledged&&act('Đã thấy',path+'ack-overdue',{alarmId:step.id+'/'+due},{fixed:true,summary})}</Note>}
     {!step.employee&&<Note warn>Đang thiếu giám sát. Báo điều phối viên và người phụ trách chuyên môn. Bàn giao cho người đủ điều kiện tại phòng.</Note>}
@@ -161,39 +170,63 @@ function Treatment({ui,a,use,v,act}:Controls&{use:BedUse;v?:Patient|undefined}){
   </>
 }
 
+type Decision={label:string;path:string;fields:object;options:NonNullable<Parameters<Action>[3]>}
+
+function CareDecision({request,ui,title,cancel,commit}:{
+  request:Decision;ui:BoardUI;title:string;cancel:()=>void;commit:(reason:string,effectiveAt?:number)=>void
+}){
+  const {label,path,options}=request
+  const [why,reason]=useState(''),[late,setLate]=useState(false),[at,time]=useState('')
+  const actual=late?actualTime(at):undefined
+  const invalid=actual!==undefined&&(!Number.isFinite(actual)||actual>ui.now)
+  const needs=options.reason||late
+  const blocked=ui.busy||ui.stale||invalid||!!needs&&!why.trim()
+  const consequence=path==='interrupt'?'Giữ các phần đã làm và chuyển giường sang chờ vệ sinh.':
+    path.endsWith('/handoff')?'Người nhận sẽ phụ trách phần còn lại. Giữ nguyên lịch sử người giao.':
+    label==='Báo hỏng giường'?'Giữ giường hiện tại. Chỉ chuyển sau khi có xác nhận chuyên môn.':
+    path.endsWith('/ack-overdue')?'Chỉ ghi nhận đã thấy, công đoạn vẫn đang chạy.':''
+  const accept=()=>{if(!blocked)commit(why.trim()||label,actual)}
+  return <Confirmation cancel={cancel} accept={accept} blocked={blocked}
+    value={{title:label+'?',message:[title,options.summary,consequence].filter(Boolean).join(' · '),
+      action:label,cancel:'Hủy',danger:!!options.danger,run:accept,details:(!options.fixed||needs)&&
+        <div className={c.record}>
+          {!options.fixed&&<label><input type="checkbox" checked={late} onChange={e=>{setLate(e.target.checked);time('')}}/>Ghi muộn</label>}
+          {late&&<ActualField label="Giờ thực tế" value={at} set={time} now={ui.now}/>}
+          {invalid&&at&&<small role="alert">Nhập ngày giờ hợp lệ, không sau giờ hiện tại.</small>}
+          {needs&&<label>Lý do · bắt buộc<input required value={why} maxLength={500} onChange={e=>reason(e.target.value)}/></label>}
+        </div>}}/>
+}
+
 export function Care({ui,a,use,feedback}:{ui:BoardUI;a:Active;use:BedUse;feedback:ReactNode}){
   const b=ui.board,v=person(b,a.visit),old=ui.bed!==a.bed
-  const [why,reason]=useState(''),[late,setLate]=useState(false),[at,time]=useState('')
-  const {ask,modal}=useConfirmation(ui.busy||ui.stale)
+  const [request,review]=useState<Decision>()
+  const [footer,place]=useState<HTMLDivElement|null>(null)
   const title=bedName(b,use.bed)+' · '+(v?titleOf(v):'Giường cũ')
   const cleaning=old||a.status==='AWAITING_CLEANUP'
   const act:Action=(label,path,fields={},options={})=>{
+    const button=<button disabled={!ui.access.lead||ui.busy||ui.stale||options.disabled}
+      data-danger={options.danger} className={options.primary?base.primary:undefined}
+      onClick={()=>review({label,path,fields,options})}>{label}</button>
+    return options.primary&&footer?createPortal(button,footer):button
+  }
+  function commit(reason:string,effectiveAt?:number){
+    if(!request||!ui.access.lead||ui.busy||ui.stale)return
+    const {path,fields,options,label}=request
     const visit=path.startsWith('visits/')
-    const recorded=late&&!options.fixed
-    const needs=options.reason||recorded
-    const invalid=recorded&&(!at||!Number.isFinite(actualTime(at))||actualTime(at)>ui.now)
-    const details=[title,options.summary,recorded?'Giờ thực tế '+at.replace('T',' '):'',why.trim()].filter(Boolean).join(' · ')
-    const submit=()=>ask({title:label+'?',message:details,action:label,cancel:'Hủy',danger:!!options.danger,
-      run:()=>void ui.send({path:visit?path:'sessions/'+a.id+'/'+path,
-        data:visit?fields:{visitId:a.visit,bedId:a.bed,expectedSessionVersion:a.version,...fields,...recorded?{effectiveAt:actualTime(at)}:{}},
-        keepBed:options.to??(path.endsWith('confirm-cleanup')?'':ui.bed),message:bedName(b,use.bed)+' · '+label+' thành công',
-        reason:why.trim()||label})})
-    return <button disabled={!ui.access.lead||ui.busy||ui.stale||invalid||options.disabled||!!needs&&!why.trim()}
-      data-danger={options.danger} title={needs&&!why.trim()?'Nhập lý do ở đầu ngăn':undefined}
-      className={options.primary?base.primary:undefined} onClick={submit}>{label}</button>
+    review(undefined)
+    void ui.send({path:visit?path:'sessions/'+a.id+'/'+path,
+      data:visit?fields:{visitId:a.visit,bedId:a.bed,expectedSessionVersion:a.version,...fields,
+        ...effectiveAt!==undefined&&!options.fixed?{effectiveAt}:{}},
+      keepBed:options.to??(path.endsWith('confirm-cleanup')?'':ui.bed),message:bedName(b,use.bed)+' · '+label+' thành công',reason})
   }
   return <Drawer title={title} sub={(cleaning?'Vệ sinh':'Thực hiện')+' · Người ghi tại quầy · '+(ui.user.displayName??ui.user.roles.map(r=>roles[r]).join(', '))}
-    busy={ui.busy} close={()=>ui.open()} feedback={feedback}>
+    busy={ui.busy} close={()=>ui.open()} feedback={feedback} footer={<div className={c.primary} ref={place}/>}>
     {v&&<div className={s.between}><strong>Liệu trình · {v.completed}/{v.total??'—'} buổi</strong><span>Giữ lúc {clock(use.held)}</span></div>}
-    <div className={c.fields}>
-      <label className={s.check}><input type="checkbox" checked={late} onChange={e=>{setLate(e.target.checked);time('')}}/>Ghi muộn</label>
-      <label>Lý do {late?'· bắt buộc':'· cần khi xử lý ngoại lệ'}<input value={why} maxLength={500} onChange={e=>reason(e.target.value)}/></label>
+    <div className={c.workflow}>
+      {cleaning?<Cleaning ui={ui} a={a} act={act} use={use}/>:<Treatment ui={ui} a={a} act={act} use={use} v={v}/>}
     </div>
-    {late&&<ActualField label="Giờ thực tế" value={at} set={time} now={ui.now}/>}
-    {cleaning?<Cleaning ui={ui} a={a} act={act} use={use}/>:<Treatment ui={ui} a={a} act={act} use={use} v={v}/>}
-    {!old&&!cleaning&&<Progress ui={ui} a={a}/>}
-    {cleaning&&!old&&<details><summary>Xem tiến trình đã thực hiện</summary><Progress ui={ui} a={a}/></details>}
+    {!old&&<Progress ui={ui} a={a}/>}
     <Link to="/resources">Xem nguồn lực</Link>
-    {!ui.stale&&modal}
+    {!ui.stale&&request&&<CareDecision ui={ui} title={title} request={request} cancel={()=>review(undefined)} commit={commit}/>}
   </Drawer>
 }

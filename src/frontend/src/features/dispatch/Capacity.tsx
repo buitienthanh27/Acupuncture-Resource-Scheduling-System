@@ -7,6 +7,7 @@ import {person,timed,titleOf,type Forecast} from './dispatch'
 import {Drawer,Note} from './Workspace'
 import type {BoardUI} from './useBoard'
 import s from './Board.module.css'
+import w from './Coordination.module.css'
 
 function figures(f?:Forecast){
   const incomplete=timed(f?.termination)||f?.termination==='NO_FEASIBLE_PLAN_WITHIN_BUDGET'||
@@ -19,7 +20,7 @@ export function CapacityStrip({ui}:{ui:BoardUI}){
   const closed=ui.now>=b.cutoff||!b.accepting
   const warning=f?.additionalNew===0&&!closed
   if(ui.stale)return <Note warn>Dự báo tạm ẩn · Dữ liệu lúc {clock(b.asOf)} cần được cập nhật.</Note>
-  return <section className={s.forecast} aria-label="Dự báo cuối ca">
+  return <section className={w.strip} aria-label="Dự báo cuối ca">
     <div><strong>Dự báo đến {hour(b.shiftEnd)}</strong><small>{forecasting?'Đang tính…':forecastError?'Chưa có kết quả':
       closed?'Đã ngừng nhận':!ui.profile?'Chưa chọn giả định':f?.conditional||timed(f?.termination)?'Có điều kiện':f?'Cập nhật '+clock(f.asOf):'Đang chờ'}</small></div>
     {figures(f).map(([label,value],i)=><div key={label}><small>{label}</small>

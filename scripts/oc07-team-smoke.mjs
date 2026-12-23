@@ -17,12 +17,22 @@ const background=process.argv.includes('--background')
 let fixture
 let reminders=0
 const overview=process.argv.includes('--overview')
-const dispatch=overview||background||process.argv.includes('--dispatch')||examining||manual||automatic
+const guidance=process.argv.includes('--guidance')
+const roomRace=process.argv.includes('--room')
+const dispatch=roomRace||guidance||overview||background||process.argv.includes('--dispatch')||examining||manual||automatic
 const demo = await startLocalWeb({team:!dispatch,dispatch,
-  ...(background||overview?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
+  ...(background||overview||roomRace?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
   port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
 let browser
 try {
+  if(roomRace){
+    // This sandbox has a single-bed room. CF7-06 is first in the queue but still needs guidance.
+    await fixture.pool.query(`INSERT INTO clinic_rooms(id,code,name) VALUES(uuidv4(),'P03','Phòng thử');
+      UPDATE beds SET room_zone='P03' WHERE code='G03';
+      INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by)
+      SELECT uuidv4(),v.id,'GUIDE',u.id,o.id FROM visits v JOIN patients p ON p.id=v.patient_id
+      CROSS JOIN users u CROSS JOIN users o WHERE p.internal_code='CF7-06' AND u.username='guide' AND o.username='dispatch'`)
+  }
   browser = await chromium.launch({executablePath,headless:true})
   console.info('OC-07 · Chromium ' + browser.version())
   const [desk,other,first,second] = await Promise.all([0,1,2,3].map(async i=>{
@@ -64,7 +74,7 @@ try {
   const errors=[]
   for(const x of [desk,other,first,second])x.page.on('pageerror',e=>errors.push(e.message))
   const [jobs,,mine]=await Promise.all([desk.login('dispatch','DISPATCH'),other.login('proxy','DISPATCH'),
-    first.login(dispatch?'doctor2':'tech',examining?'DOCTOR':'TECHNICIAN'),second.login('tech2','TECHNICIAN')])
+    guidance||roomRace?first.login('guide','GUIDE'):first.login(dispatch?'doctor2':'tech',examining?'DOCTOR':'TECHNICIAN'),guidance?second.login('guide2','GUIDE'):second.login('tech2','TECHNICIAN')])
   const button=(x,name)=>x.page.getByRole('button',{name,exact:typeof name==='string'})
   const shot=async(x,name)=>{
     if(process.env.CLINICFLOW_SHOTS)await x.page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SHOTS+'/'+name+'.png'})
@@ -84,7 +94,13 @@ try {
   const board=await get(desk)
   const {plan}=board
   console.info('Đề xuất',plan?.immediate.length,'xếp sau',plan?.future.length,plan?.termination)
-  if(overview){
+  if(roomRace){
+    const {testRoomRace}=await import('./oc07-room-smoke.mjs')
+    await testRoomRace({desk,first,other,get,write,shot,button,jobs,board})
+  }else if(guidance){
+    const {testGuidance}=await import('./oc07-guide-smoke.mjs')
+    await testGuidance({desk,first,second,get,shot,button,jobs})
+  }else if(overview){
     const {testOverview}=await import('./oc07-overview-smoke.mjs')
     await testOverview({pool:fixture.pool,browser,demo,desk,board,write,shot})
   }else if(background){
