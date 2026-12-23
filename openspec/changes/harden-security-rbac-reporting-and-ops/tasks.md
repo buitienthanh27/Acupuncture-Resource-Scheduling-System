@@ -2,7 +2,7 @@
 
 [Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
 
-Ngày 18/12/2026 · **82/88 tasks** đã kiểm tại máy. Mốc [IAM 020](../../../Docs/process/records.md#oc02-010-oc06-020-20261217) có 20/87, sau đó R3.1 nâng lên 21/88. [Đợt tiếp tục OC-06](../../../Docs/process/records.md#oc06-reporting-20261218) hoàn thành thêm 13 mục. [Tài khoản và báo cáo tại quầy](../../../Docs/process/evidence/oc06-ui-2026-12-18.md) thêm 3.7 và 3.10. [KPI và nhật ký](../../../Docs/process/evidence/oc06-kpis-2026-12-18.md) thêm 4.3, 4.4, 5.1, 5.5 và 5.8. Các nguồn thiếu căn cứ vẫn trả null. [Đợt 65–68](../../../Docs/process/evidence/oc06-desk-65-68-2026-12-18.md) thêm 5.6, 5.7, 6.1–6.3, 6.33, 6.37, 6.38. [Sidebar A V2 và kiểm vận hành](../../../Docs/process/evidence/oc06-v2-2026-12-18.md) thêm 6.5, 6.8, 6.12–6.14, 6.16 và 6.20. [Đã rà soát thiết kế 65–75](../../../Docs/design/stitch/17-oc06-review.md). Xem [đối chiếu kiểm thử và giới hạn](../../../Docs/process/evidence/oc06-reporting-2026-12-18.md). [Đợt Windows và đối chiếu mã Smart Weighbridge](../../../Docs/process/evidence/oc06-windows-2026-12-18.md). [Bộ cài, gián đoạn bảo trì và đích Cloudinary](../../../Docs/process/evidence/oc06-installer-2026-12-18.md) kiểm thêm 6.19, 6.24–6.26. [Kiểm máy được giao và diễn tập Cloudinary](../../../Docs/process/evidence/oc06-acceptance-2026-12-18.md) thêm 6.23 và 6.39 tại PC được giao, 6.35 ở mức fixture PostgreSQL Windows. Bản đóng gói thử cục bộ. [Checkpoint trên main](../../../Docs/process/records.md#oc05-oc06-local-checkpoint-20261218). Chưa nghiệm thu, push hoặc archive.
+Ngày 19/12/2026 · **83/88 tasks** đã kiểm tại máy. Mốc [IAM 020](../../../Docs/process/records.md#oc02-010-oc06-020-20261217) có 20/87, sau đó R3.1 nâng lên 21/88. [Đợt tiếp tục OC-06](../../../Docs/process/records.md#oc06-reporting-20261218) hoàn thành thêm 13 mục. [Tài khoản và báo cáo tại quầy](../../../Docs/process/evidence/oc06-ui-2026-12-18.md) thêm 3.7 và 3.10. [KPI và nhật ký](../../../Docs/process/evidence/oc06-kpis-2026-12-18.md) thêm 4.3, 4.4, 5.1, 5.5 và 5.8. Các nguồn thiếu căn cứ vẫn trả null. [Đợt 65–68](../../../Docs/process/evidence/oc06-desk-65-68-2026-12-18.md) thêm 5.6, 5.7, 6.1–6.3, 6.33, 6.37, 6.38. [Sidebar A V2 và kiểm vận hành](../../../Docs/process/evidence/oc06-v2-2026-12-18.md) thêm 6.5, 6.8, 6.12–6.14, 6.16 và 6.20. [Đã rà soát thiết kế 65–75](../../../Docs/design/stitch/17-oc06-review.md). Xem [đối chiếu kiểm thử và giới hạn](../../../Docs/process/evidence/oc06-reporting-2026-12-18.md). [Đợt Windows và đối chiếu mã Smart Weighbridge](../../../Docs/process/evidence/oc06-windows-2026-12-18.md). [Bộ cài, gián đoạn bảo trì và đích Cloudinary](../../../Docs/process/evidence/oc06-installer-2026-12-18.md) kiểm thêm 6.19, 6.24–6.26. [Kiểm máy được giao và diễn tập Cloudinary](../../../Docs/process/evidence/oc06-acceptance-2026-12-18.md) thêm 6.23 và 6.39 tại PC được giao, 6.35 ở mức fixture PostgreSQL Windows. Bản đóng gói thử cục bộ. [Checkpoint trên main](../../../Docs/process/records.md#oc05-oc06-local-checkpoint-20261218). Chưa nghiệm thu, push hoặc archive.
 
 Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification nêu trong dòng; nếu lớn hơn tách trước khi thực hiện, không cộng thành cam kết tiến độ. Dependency/migration/authority xem design và DB manifest. Mỗi Use Case có unit tests qua fake port, DB-specific dùng PG18 thật. Chỉ đánh Done khi có actual evidence; fixture/AC còn ở kế hoạch là Not Run.
 
@@ -97,13 +97,16 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 - [x] 6.24 Làm bộ cài chọn thư mục, kiểm định danh và chặn trùng đường dẫn, ổ mất, sai quyền, thiếu chỗ. OPS-07 OPS-08
 - [x] 6.25 Kiểm trước nâng cấp, sao lưu đã xác minh và đối chiếu lại trước migration. Thử ngắt giữa chừng, phục hồi phiên bản tương thích. OPS-08 OPS-05
 - [x] 6.26 Kiểm gỡ và cài lại không mất dữ liệu, lịch sử, quyền và bản sao. OPS-08
-- [ ] 6.27 Thử bộ cài thực trên Windows 11 x64 sạch không Internet, kiểm luồng quầy và Excel, ghi SHA-256 và bằng chứng. OPS-01 OPS-07 OPS-08
+- [ ] 6.27 Thử bộ cài thực trên Windows 11 x64 sạch không Internet, kiểm luồng quầy và Excel, ghi SHA-256 và bằng chứng. Bắt buộc có smoke riêng từ thư mục ngoài repo theo OPS-07-S10. OPS-01 OPS-07 OPS-08
 
 - [ ] 6.28 Đăng ký lịch 00:00 bằng Windows Task Scheduler. Kiểm khi không đăng nhập, đóng Electron, khởi động lại, PostgreSQL chưa sẵn sàng và chạy bù không trùng. OPS-09
 - [x] 6.29 Kiểm hai thế hệ trên đĩa, tệp dở, ổ đầy, mã hóa và phục hồi thử. Kiểm không tự xóa bản đã tạo. OPS-04 OPS-09
 - [ ] 6.30 Kiểm API một đích Cloudinary bằng môi trường thử được phép, checksum, mất phản hồi, thử lại, mốc WAL và phục hồi độc lập. OPS-02 OPS-09
-- [ ] 6.31 Kiểm nền tảng trước cài, tự mở tới đăng nhập, cập nhật thủ công ngoài giờ khi ứng dụng còn dưới khay. OPS-07 OPS-08
+- [x] 6.31 Kiểm nền tảng trước cài, tự mở tới đăng nhập, cập nhật thủ công ngoài giờ khi ứng dụng còn dưới khay. OPS-07 OPS-08 [Bằng chứng](../../../Docs/process/evidence/oc06-acceptance-2026-12-18.md#nâng-cấp-trên-pc-thử-ngày-19122026).
 - [ ] 6.32 Kiểm quyền Cloudinary của phòng khám, công cụ chuyển máy, Owner trực tiếp mở khóa, RTO gồm chờ khóa, một máy hoạt động. OPS-05 OPS-09 SEC-06
+
+[Quyết định ngày 19/12/2026](../../../Docs/process/records.md#oc06-defer-live-cloudinary-20261219) hoãn kiểm kết nối, quyền và phục hồi từ Cloudinary thật trong 6.30 và 6.32. Phần phục hồi từ ổ đĩa và các ca Windows vẫn được kiểm riêng.
+
 - [x] 6.33 Kiểm Điều phối viên xem trước và xác nhận INT-10 khi đủ căn cứ, phân biệt Excel chuyển lịch sử và phiếu nhập bù, đối chiếu tổng và Excel không trùng. SEC-02 OPS-01 RPT-02
 - [x] 6.34 Tích hợp FND-12/13 với bản cài, kiểm 30 giây, trường hợp 503 khi phục hồi, chứng thư và một backend. OPS-05 OPS-07
 - [x] 6.35 Kiểm đúng cụm nhưng sai dataset_id, mất cấu hình, nâng cấp bị ngắt, chuyển máy, backup lỡ lịch và không ghi nhầm. OPS-05 OPS-07 OPS-08 OPS-09
@@ -117,6 +120,12 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 - [ ] 7.1 Run NFR-03/05/06/07/10..17 profiles theo verification contract, ghi counts/memory/time/revision; không gửi email thật ngoài quyền được cấp. SEC-01 SEC-04 SEC-05 RPT-01 RPT-02 OPS-02 OPS-03 OPS-04
 - [x] 7.2 Self-review security/PII/Excel/history/recovery/monitoring, update records; auth slice done không đóng whole OC-06. SEC-01 SEC-02 SEC-03 SEC-04 SEC-05 RPT-01 RPT-02 OPS-01 OPS-02 OPS-03 OPS-04
 - [x] 7.3 Thử sửa trong lúc xuất, hủy, ghi trễ, ngày rỗng, đổi người, khởi động lại, phục hồi và đối chiếu tài khoản trước khi cấp lại quyền. SEC-02 SEC-07 RPT-03 RPT-04 OPS-05 OPS-10
+
+[Xác minh tiếp ngày 19/12/2026](../../../Docs/process/records.md#oc06-boot-nfr-followup-20261219) ghi sao lưu chạy bù trước khi Electron mở, tự mở đến đăng nhập và số đo API/Excel cục bộ. [Lần nâng cấp đã xác minh](../../../Docs/process/records.md#oc06-platform-upgrade-verified-20261219) hoàn tất 6.31. Bằng chứng hiện tại vẫn thiếu ca trước đăng nhập Windows cho 6.28 và hồ sơ đo đầy đủ cho 7.1.
+
+[Đợt kiểm lại và bàn giao](../../../Docs/process/evidence/oc06-desk-handover-2026-12-19.md) ghi kết quả bộ kiểm OC-01 đến OC-06, phép đo và các giới hạn nghiệm thu còn lại.
+
+[Kiểm hồi quy bộ cài](../../../Docs/process/evidence/oc06-release-remediation-2026-12-20.md) bao phủ payload ngoài repo, ACL của tệp riêng, khay và mẫu Excel. 6.27 vẫn chờ Windows sạch không Internet. Các mục 6.28, 6.30, 6.32 và 7.1 giữ mở theo giới hạn đã ghi.
 
 ## Bổ sung sau review tại quầy
 

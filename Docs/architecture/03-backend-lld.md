@@ -1,6 +1,10 @@
 # 03. Backend LLD — Express, giao dịch và điều phối
 
+> **OC-07 · Hệ thống**. Xác thực bằng `jsonwebtoken` và refresh luân phiên. Kiểm phiên, quyền hành động, ngữ cảnh đang chọn và đối tượng kể cả khi JWT còn hạn. Không nhận quyền do trình duyệt tự khai. Xem [quyết định B/A/B](../process/current.md#oc07-system).
+
 > **OC-07 · đề xuất 22/12/2026**. [Ma trận đích, cổng và hợp đồng đề xuất](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) bổ sung kiểm máy, người, vị trí, quyền thao tác và đối tượng trên từng đường đọc, ghi, SSE và tệp. Ma trận 55 quyền hiện hành chỉ dùng so hồi quy. Tách quyền rộng của roles trước mở rộng. Ghép bàn và phân giường kiểm cùng nguồn lực. Lệnh duyệt, sửa giá và hoàn thiện hồ sơ kiểm phiên bản trong Unit of Work, chỉ phát sau commit. W6B bổ sung ghi thay cho Hướng dẫn theo quyền, W9 tách sao chép khỏi xác nhận. Xem POS-07–31 và LAN-03/04.
+
+> **[Điều phối web](../requirements/oc07-dispatch-review.md).** Kiểm đúng vị trí và quyền riêng đổi chế độ. Khi ghi nhóm ngay, khóa và kiểm lại toàn bộ lượt, đo, hướng dẫn nếu có, trạng thái nguồn lực và phiên bản trong một giao dịch. Xung đột một lượt thì trả nhóm để duyệt lại. Kiểm [cặp theo loại chính](../requirements/configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) và tải lúc phân lẫn lúc bắt đầu pha chèn. Bác sĩ trực tiếp dùng cùng lịch với khám. Mọi chế độ dùng cùng điều kiện.
 
 | Thuộc tính | Chi tiết |
 | --- | --- |

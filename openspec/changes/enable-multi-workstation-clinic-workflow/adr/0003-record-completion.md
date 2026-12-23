@@ -18,7 +18,7 @@ Ghi âm thứ hai mô tả việc hoàn thiện hồ sơ trước khi ra viện.
 
 ## Decision Outcome
 
-Đề xuất thứ ba thay dự thảo ngày 20/12. Clinical-operations khóa cùng liệu trình khi yêu cầu bổ sung, sửa nguồn hay xác nhận ra viện. Cảnh báo tự động và yêu cầu đã gửi có vòng đời riêng. Chỉ người có quyền hồ sơ xác nhận hoàn thiện và ra viện cùng giao dịch khi đã đóng điều trị hợp lệ, kiểm giấy và hết việc mở. Giữ mốc ra viện đầu nếu có sửa sau đó.
+Đề xuất thứ ba thay dự thảo ngày 20/12. Clinical-operations khóa cùng liệu trình khi yêu cầu bổ sung, sửa nguồn hay xác nhận ra viện. Cảnh báo tự động và yêu cầu đã gửi có vòng đời riêng. D07 thay quyết định gộp mặc định. Chỉ người nhận đích danh xem yêu cầu và chuyển có lưu vết. Sau khi đóng điều trị hợp lệ, kiểm giấy và hết việc mở, quyền COMPLETE_RECORD cho phép hoàn thiện. Ghi ra viện đòi hỏi riêng RECORD_DISCHARGE, quyết định chuyên môn có trước và lưu căn cứ. Chỉ gộp thao tác khi có cả hai quyền. Giữ mốc ra viện đầu nếu có sửa sau đó.
 
 Với POS-11, 25, 26 và 30, gắn kỳ xuất với đợt giúp tổng hợp khi khách vắng. Gắn mốc rà loại với người, đợt và loại thay cho khóa mã sau mỗi kỳ. Không dùng chung cờ hoàn thiện cho xuất, rà loại và ra viện vì có thể cần xuất nhiều lần trước khi kết thúc. Kỳ tính theo ngày lịch hoặc ngày điều trị thực tùy cấu hình. Áp dụng quyết định tại [W2, W3, W5](../../../../Docs/requirements/oc07-web-review.md#quyết-định-w1w9).
 

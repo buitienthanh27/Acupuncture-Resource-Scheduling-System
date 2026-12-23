@@ -65,3 +65,22 @@ Ví dụ P1 đã 10/10 và đồng thời chạm giới hạn L của thủ thu�
 - Khi thay giường, nhân viên, máy, cấu hình hoặc dữ liệu thật, đánh dấu phương án cũ hết hiệu lực. Giữ việc đã bắt đầu và tài nguyên thực tế đang dùng. Không sửa các công việc đã chốt ngoài quy tắc thay người được duyệt. Tính lại phần chưa chạy và dự báo. Không có giường hoặc nhân viên khả dụng thì trả lý do cụ thể.
 - Dữ liệu mới phải ghép được từ các kiểu bước và nguồn lực hệ thống hỗ trợ. Kiểu công việc hoàn toàn mới, giao tiếp thiết bị mới hoặc thuật toán mới có thể cần phát triển thêm. Không cho người dùng nhập mã chương trình tùy ý hoặc bỏ kiểm tra quyền, lịch trùng, tính toàn vẹn và lịch sử.
 - Đối chiếu [hợp đồng kiểm chứng](verification-contracts.md), [thiết kế dữ liệu](../architecture/02-database-lld.md), [điều phối](../architecture/03-backend-lld.md) và [dự báo](shift-intake-and-capacity-forecast.md). Chưa có số đo thực tế tại phòng khám.
+
+## Kết hợp theo loại bệnh chính
+
+**OC-07 · Điều kiện áp dụng cho lịch web**
+
+[Chủ dự án chốt quy tắc điều phối](../process/records.md#oc07-dispatch-20261223) cho website. Đây là yêu cầu xếp lịch, không phải hướng dẫn chuyên môn hay danh sách cặp đã được phép áp dụng. Mặc định xếp tuần tự. Việc một nhân viên thường trực một giường có sẵn máy giúp giảm đổi người, nhưng phần mềm vẫn kiểm người và thiết bị thực tế.
+
+| Câu hỏi | Dữ liệu và cách quyết định |
+| --- | --- |
+| Loại nào cho kết hợp? | Danh mục lưu theo ID loại bệnh **chính đã xác nhận trên lượt**. Gắn thủ thuật nền, pha máy, thủ thuật chèn, pha trực tiếp, trạng thái, phiên bản, hiệu lực và người duyệt. Không gộp quyền từ bệnh kèm, tên vùng cơ thể hay mã bệnh. Không có bản cho phép thì chỉ xét tuần tự. Cặp đảo chiều phải được xét riêng. |
+| Lượt này có được chèn? | Đúng phiên bản, chính sách và giới hạn của gói khi áp dụng, bác sĩ duyệt đúng cặp mục cho lượt này. Chọn gói chỉ giúp nhập nhanh. Đổi chỉ định, loại chính hoặc cấu hình thì kiểm lại phần chưa bắt đầu. Không tự kế thừa quyền chèn ở lượt sau. |
+| Có đủ thời gian? | Toàn bộ pha chèn và đệm liên quan nằm trong pha máy. Lúc bắt đầu phải kiểm thời gian chạy thực còn lại, trạng thái máy, các việc đã giữ, khả năng giám sát và thời gian thu máy. Không dùng chung thời gian chuẩn bị hoặc kết thúc. |
+| Ai làm? | Lọc năng lực và lịch trống trước. Khi cùng người bệnh, lượt, giường và kết quả phục vụ tương đương, ưu tiên người đang theo dõi nếu quy trình cho kiêm nhiệm và họ vẫn đủ khả năng giám sát liên tục. Giữ cả tải giám sát và khoảng làm trực tiếp. Cấm trùng hai việc trực tiếp. |
+| Không thể kiêm nhiệm? | Nếu cặp vẫn hợp lệ, tìm người thứ hai đủ điều kiện trực tiếp trong khi người đầu tiếp tục giám sát. Kế đó thử tuần tự nếu chỉ định và giờ ca cho phép. Nếu chính cặp bị cấm thì bỏ qua cả hai phương án chồng. Chưa xếp được thì nêu thiếu gì, không tự đổi chỉ định. |
+| Bước cần bác sĩ? | Cấu hình bước Kéo tại cơ sở yêu cầu bác sĩ đủ năng lực trực tiếp thực hiện. Cùng lịch nhân viên với khám. Bác sĩ đang khám thì xét bác sĩ khác đủ điều kiện hoặc chờ. Ký, giám sát hay ghi thay không thay cho người thực hiện. Không sinh thêm lượt khám. Không coi các thủ thuật còn lại đều mặc nhiên được làm. |
+
+**Ví dụ dữ liệu giả.** Cùng gói Điện châm và Cứu, giả sử cấu hình loại chính A cho phép cặp này, loại B không cho. Lượt có B chính và A kèm vẫn xếp tuần tự. Với A chính đã được duyệt đúng lượt, giả sử 08:00–08:05 là chuẩn bị, 08:05–08:25 là pha máy. Phần chèn cần 13 phút gồm đệm có thể xét từ 08:05 nếu đủ điều kiện. Đến 08:13 chỉ còn 12 phút, phải tính lại. Không rút ngắn, dời giờ thật hoặc lấn sang bước thu máy. Các phút đều lấy từ dữ liệu, không gắn cố định vào tên thủ thuật.
+
+**Sau khi phân công.** Máy dừng, bàn giao hoặc mất điều kiện thì kiểm lại trước phần chưa chạy. Không tự dừng hoặc tự xác nhận phần đã làm. Một giường tính theo hợp khoảng, hai thủ thuật có hai lần thực hiện và người làm thực tế, không nhân đôi số buổi. Dọn trong đệm đã quy định. Xem [POS-19, POS-25, POS-29](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) và [giới hạn hiện tại](oc07-dispatch-review.md#6-đối-chiếu-khả-năng-hiện-tại).

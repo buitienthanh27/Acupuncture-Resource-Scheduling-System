@@ -1,0 +1,72 @@
+{
+  "revision": "834a93d9c45b12795e3bc5b769adba7155fb3cb7",
+  "workingTreePatch": true,
+  "environment": {
+    "os": "Windows 11 x64 build 26300",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "isolatedFixture": true,
+    "cleanWindows": false,
+    "cloudinaryConfigured": false
+  },
+  "installer": {
+    "sha256": "9c5d92769651853d0bd8b0b35d3cddb7de8fc02667630ff65baa3ec1384f6dde",
+    "previousManifestSha256": "4ceba666fd6c8876b86992d52745ba4e06b13589e463ac24b70c750f094622b0",
+    "installedManifestSha256": "64f6141dde1c1c425ce0d05252089626fd8dcf92cfcd0d0ace82ca902485810e"
+  },
+  "maintenanceGuard": {
+    "command": "manage.ps1 -Action upgrade",
+    "observedAt": "2026-12-19T12:28:18.9439460+07:00",
+    "mainWindowHidden": true,
+    "resultCode": "STATION_BUSY_OR_INCOMPLETE",
+    "processExit": null,
+    "programDatasetArchivesAndProcessesUnchanged": true
+  },
+  "upgrade": {
+    "began": "2026-12-19T12:29:00.7253110+07:00",
+    "finished": "2026-12-19T12:30:23.8391589+07:00",
+    "installerExit": 0,
+    "datasetPreserved": true,
+    "verifiedArchiveHashesPreserved": 2,
+    "service": { "status": "Running", "startMode": "Auto", "localService": true },
+    "listenerAddresses": ["127.0.0.1"],
+    "registeredTasks": ["ClinicFlow-Daily", "ClinicFlow-Watch", "ClinicFlow-Replicate"],
+    "startupRegistered": true
+  },
+  "dailyRerun": {
+    "command": "Start-ScheduledTask -TaskName ClinicFlow-Daily",
+    "lastRun": "2026-12-19T12:30:27.0000000+07:00",
+    "result": 0,
+    "logonType": "ServiceAccount",
+    "verifiedArchives": 2,
+    "duplicateCreated": false,
+    "electronClosed": true
+  },
+  "installedSmoke": {
+    "command": "node packaging/windows/verify-installed.mjs <fixture-plan> smoke",
+    "at": "2026-12-19T12:30:52.115+07:00",
+    "readyAuthenticated": true,
+    "reinitializeRefused": true,
+    "signInWindowAfterExplicitLaunch": true
+  },
+  "fastStartupObservation": {
+    "shutdownRequestedAt": "2026-12-19T14:10:22.3830223+07:00",
+    "shutdownEventId": 1074,
+    "shutdownAction": "power off",
+    "kernelBootEventAt": "2026-12-19T14:10:50.0780140+07:00",
+    "kernelBootEventId": 27,
+    "kernelBootType": 1,
+    "fastStartupEnabled": true,
+    "kernelLastBootUnchanged": "2026-12-19T10:14:37.2534360+07:00",
+    "trialMainProcessCount": 1,
+    "trialMainStartedAt": "2026-12-19T14:11:42.2549040+07:00",
+    "lastDailyBoundAt": "2026-12-19T12:30:27.9570000+07:00",
+    "datasetMatched": true,
+    "verifiedArchives": 2,
+    "archiveFailed": false,
+    "preLogonCase": "Not demonstrated by this transition"
+  },
+  "limits": {
+    "cleanOfflineInstallation": "Not Run",
+    "cloudinary": "Deferred"
+  }
+}

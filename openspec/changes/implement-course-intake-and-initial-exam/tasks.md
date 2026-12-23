@@ -2,7 +2,7 @@
 
 [Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
 
-17/12/2026 · **65/65 tasks implementation hoàn thành** tại máy phát triển. [Quyền thực hiện](../../../Docs/process/records.md#oc03-final-20261217) · [Mốc 18/65](../../../Docs/process/evidence/oc03-intake-2026-12-17.md) · [Mốc 29/65](../../../Docs/process/evidence/oc03-desk-2026-12-17.md) · [Kết quả, truy vết và giới hạn](../../../Docs/process/evidence/oc03-final-2026-12-17.md) · [Kế hoạch OC-04](../../../Docs/architecture/13-oc04-readiness.md). Đang chờ kiểm liên thông điều phối và thực thi tại các gói tương ứng. Chưa xác nhận G5, UAT hoặc archive.
+18/12/2026 · **66/66 tasks** đã kiểm tại máy, gồm R3.1 sau mốc 65/65. [Quyền thực hiện](../../../Docs/process/records.md#oc03-final-20261217) · [Mốc 18/65](../../../Docs/process/evidence/oc03-intake-2026-12-17.md) · [Mốc 29/65](../../../Docs/process/evidence/oc03-desk-2026-12-17.md) · [Kết quả, truy vết và giới hạn](../../../Docs/process/evidence/oc03-final-2026-12-17.md) · [Kế hoạch OC-04](../../../Docs/architecture/13-oc04-readiness.md). Đang chờ kiểm liên thông điều phối và thực thi tại các gói tương ứng. Chưa xác nhận G5, UAT hoặc archive.
 
 Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification nêu trong dòng; nếu lớn hơn tách trước khi thực hiện, không cộng thành cam kết tiến độ. Dependency/migration/authority xem design và DB manifest. Mỗi Use Case có unit tests qua fake port, DB-specific dùng PG18 thật. Chỉ đánh Done khi có actual evidence; fixture/AC còn ở kế hoạch là Not Run.
 
@@ -57,7 +57,7 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 
 - [x] 3.7 Visit intake_window_snapshot và locked clock adapter; PG tests request đợi qua cutoff/pre-cutoff replay/rollback. INT-07 INT-08
 - [x] 3.8 Sau 040 tích hợp bộ ghi lịch sử dùng chung OPS-01. Kiểm giao dịch từng người, gửi lại tệp, khóa nguồn, bước HISTORICAL có nhiều người và không tạo giữ chỗ hay phút làm giả. INT-10
-- [x] 3.9 Đọc mẫu .xlsx v1 đúng trang, mã có số 0 đầu và ngày giờ. Thử trang hướng dẫn, tệp trống, tệp sai định dạng, công thức và dữ liệu nhiều nhóm. INT-10
+- [x] 3.9 Đọc mẫu .xlsx v1 đúng trang, mã có số 0 đầu và ngày giờ. Thử trang hướng dẫn, tệp trống, tệp sai định dạng, công thức, dữ liệu nhiều nhóm và các ô AA/AB rỗng đã định dạng. INT-10
 - [x] 3.10 Lưu phiên bản và phạm vi duyệt trong 030, lịch sử thay đổi qua audit. Thử rollback, xác nhận đến muộn, ánh xạ sai trong nhập dữ liệu sau 040. INT-03 INT-10 INT-11
 - [x] 3.11 030 thêm mốc xét lại, lý do và Leader yêu cầu chờ trên visits theo 85A, kiểm một liệu trình mở, FK cặp khám, lượt theo ca và dữ kiện nguồn, tranh chấp ghi. 031 thử kết thúc và trả tài nguyên sau đệm. INT-02 INT-03 INT-12
 - [x] 3.12 Sau 040 kiểm nhập mã đã ngừng, tách ba người và rollback nhóm, phát hiện thay đổi sau khi đã gán. INT-10 INT-05 INT-06
@@ -99,3 +99,5 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 - [x] R3.1 INT-01 INT-16 · Tìm và mở hồ sơ cũ ngay trong ngăn, giữ dữ liệu và ghi nhận tại quầy với một phiên.
 
 [Bằng chứng R3.1 ngày 18/12/2026](../../../Docs/process/evidence/desk-three-roles-2026-12-18.md) · Kiểm thử cục bộ bằng dữ liệu giả. Chưa nghiệm thu tại phòng khám.
+
+[Kiểm hồi quy INT-10-S15](../../../Docs/process/evidence/oc06-release-remediation-2026-12-20.md) ghi tải mẫu độc lập và đọc workbook có ô AA/AB định dạng rỗng.

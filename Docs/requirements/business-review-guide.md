@@ -2,6 +2,8 @@
 
 > **OC-07 · đề xuất 22/12/2026**. Đọc [review OC-07](oc07-web-review.md) trước khi đánh giá quy trình nhiều máy. Đọc năm nhóm và W1–W9 rồi tra [câu gốc và ca thử](oc07-decisions.md). Những hướng dẫn bên dưới mô tả bản một máy.
 
+> Đợt review theo module đi từ [Điều phối đã chốt](oc07-dispatch-review.md) đến [Bệnh nhân đang lấy ý kiến](oc07-patient-review.md). Đọc tình huống cùng người giám sát, bước bác sĩ và chuyển chiều trước khi chốt luồng quầy.
+
 | Thuộc tính | Nội dung |
 | --- | --- |
 | Mã / phiên bản | BUSINESS-REVIEW-001 / v1.5, ngày 17/12/2026, Asia/Bangkok |
@@ -41,7 +43,7 @@ Chỉ ba vai trò đầu trong bảng đăng nhập. Tài khoản đăng nhập,
 | Kỹ thuật viên (nhân viên thực hiện) | Làm công việc được phân, thông báo tiến độ để người có quyền xác nhận tại quầy | Không có tài khoản KTV riêng trong bản Windows. Vẫn ghi đúng người thực hiện trong dữ liệu và Excel |
 | Người phụ trách kỹ thuật máy tính | Giao bản cập nhật thủ công ngoài giờ, hỗ trợ phục hồi máy khác bằng công cụ riêng | Không phải vai trò điều trị. Owner trực tiếp mở khóa, phòng khám sở hữu và trả phí kho Cloudinary |
 
-**[103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217).** Owner, Admin hoặc Leader xác nhận từng lượt dự kiến vượt cùng lý do và thay tiêu chí phụ có lưu vết trong ca. Chuyên môn kết thúc đợt sau khi chốt hết việc. Quyền được kiểm theo từng hành động khi một người kiêm nhiều vai trò. Phòng khám cấu hình số GB trống để cảnh báo lưu bản sao, vẫn báo nếu bản kế không đủ chỗ.
+**[103A–107A, 108B](../process/records.md#arch-review-q103-q108-20261217).** Owner, Admin hoặc Leader xác nhận từng lượt dự kiến vượt cùng lý do. Chỉ Owner và Admin được thay tiêu chí phụ có lưu vết trong ca. Chuyên môn kết thúc đợt sau khi chốt hết việc. Quyền được kiểm theo từng hành động khi một người kiêm nhiều vai trò. Phòng khám cấu hình số GB trống để cảnh báo lưu bản sao, vẫn báo nếu bản kế không đủ chỗ.
 
 Nguồn: SEC-02, EXE-01/05 và [ma trận quyền hiện hành, mục 5](../architecture/03-backend-lld.md#5-ma-tran-quyen-hanh-dong). Liên kết này dùng để đối chiếu quyền nghiệp vụ; phần diễn giải trên giữ nguyên phạm vi của ma trận.
 

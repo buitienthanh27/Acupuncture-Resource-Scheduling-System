@@ -1,5 +1,11 @@
 # OC-07 v0.4 · Website cho một phòng khám
 
+> **OC-07 · Hệ thống**. Mọi vị trí vào cùng trang đăng nhập. Một người có nhiều vị trí chọn ngữ cảnh được phép. Quản trị tùy chỉnh mẫu theo từng vị trí. Xem [quyết định B/A/B](../process/current.md#oc07-system).
+
+**Bổ sung sau W1–W9.** Xem [10 xác nhận sau BRD](oc07-brd-review.md), [phạm vi thay thế](../process/records.md#oc07-brd-positions-20261222) và [bằng chứng](../process/evidence/oc07-web-positions-2026-12-22.md). D01 cập nhật ca và chuyển chiều, D10 giới hạn quyền đo, D11 giao hướng dẫn đích danh, D07 tách quyền ra viện và giới hạn hàng Hồ sơ. Tạm dừng tính công và vật tư y tế để chốt luồng chính. Giữ số thứ tự và nội dung gốc để truy vết.
+
+**Review theo bảy module.** [Điều phối đã chốt nghiệp vụ](oc07-dispatch-review.md) · [Bệnh nhân đang lấy ý kiến](oc07-patient-review.md). Giữ sáu vị trí. Tách quyền đổi chế độ chung khỏi duyệt nhóm tức thời. Lịch mở theo giường, dùng chung sơ đồ phòng, chỉ xếp tăng ca khi giờ cá nhân đủ và vẫn chỉ ra khoảng ngắn khả thi.
+
 **Quyết định nghiệp vụ W1–W9 · 22/12/2026**
 
 [8 bản trích theo phút](oc07-trao-doi-2026-12-22.md) · [112 quyết định gốc](oc07-decisions.md) · [OpenSpec](../../openspec/changes/enable-multi-workstation-clinic-workflow/proposal.md) · [Quyết định mới](#quyết-định-w1w9)
@@ -35,21 +41,27 @@ flowchart TD
   A["Tìm hoặc tạo người bệnh · ghi có mặt"] --> B{"Cần khám thực tế?"}
   B -->|Có| C["Chờ bàn → khám → xác nhận chỉ định"]
   B -->|Còn hiệu lực| D["Đối chiếu sổ và chỉ định"]
-  D -->|Thiếu hoặc khác| C
-  C --> E["Kiểm đo theo lượt và các điều kiện"]
+  D -->|Quên sổ, khác hoặc phiếu ngoài| V["Bác sĩ xác minh đúng nguồn và quyền"]
+  V -->|Cần khám| C
+  V -->|Đã xác minh đủ| E
+  C --> E["Đúng chỉ định và lượt, chọn phòng khi phù hợp"]
   D -->|Khớp| E
-  E -->|Đủ| F["Thực hiện → chọn phòng → hướng dẫn khi áp dụng"]
-  F --> G["Xếp giường, máy và người khả thi → thực hiện"]
+  E --> M["Xác nhận đã đo cho lượt này"]
+  E --> N["Hoàn tất hướng dẫn nếu đã giao"]
+  M --> F{"Đủ cả điều kiện đo, hướng dẫn và kiểm tra hiện hành?"}
+  N --> F
+  F -->|Chưa| X["Giữ mốc chờ, không giữ giường"]
+  F -->|Đủ| G["Xếp giường, máy và người khả thi → thực hiện"]
   G --> H["Xác nhận phần thực làm → vệ sinh và trả giường"]
   H --> I["Đối chiếu ngày, xử lý thiếu sót"]
   I -->|Còn đợt| J["Lần đến sau tiếp tục cùng đợt"]
-  I -->|Đã kết thúc chuyên môn| K["Hồ sơ hoặc bác sĩ có quyền hoàn thiện → ra viện"]
-  I -.-> L["Danh sách đến hạn xuất mỗi 7 ngày"]
+  I -->|Đã kết thúc chuyên môn| K["Hồ sơ hoặc bác sĩ có quyền hoàn thiện → người có quyền riêng ghi ra viện theo căn cứ"]
+  I -.-> L["Danh sách đến kỳ xuất theo cấu hình, khởi tạo 7 ngày"]
 ```
 
 - **Bác sĩ** chọn loại, xem mẫu, một mã chính và các mã kèm nếu có, chỉnh danh sách, số buổi, ghi chú và xác nhận phạm vi cho lượt này hoặc từ đây về sau. Hồ sơ chỉ nhập nháp khi có yêu cầu. Sổ thiếu hay chỉ định ngoài cần xác minh theo Q16, Q63–65. Không tạo công khám chỉ vì đối chiếu.
 - **Điều phối** thấy tải từng phòng, chỗ trống và giờ có thể bắt đầu. Bấm Thực hiện có nghĩa chọn đích và vào quy trình. Bắt đầu tính thời gian và dùng suất ngày khi bắt đầu làm thật. Ưu tiên phòng theo mong muốn nếu phù hợp, chọn đợi phải hiển thị tác động. Không tạo “giường ảo” để vượt giới hạn. Tệp 5 phút 43–48, 7 phút 7–11.
-- **Hướng dẫn** nhận người, xem đúng danh sách đã ký, chuyển Chờ → Đang hướng dẫn → Đã hướng dẫn. Quầy thấy số đang phụ trách của từng người. Bàn giao chuyển trách nhiệm đúng một lần. Không tự trở thành người điều trị, không lấy dấu hướng dẫn làm hoàn tất thủ thuật. Tệp 7 cuối, 8 đầu, 9 phút 4–6.
+- **Hướng dẫn** nhận người, xem đúng danh sách đã ký, chuyển Chờ → Đang hướng dẫn → Đã hướng dẫn. Quầy thấy số đang phụ trách của từng người. Bàn giao chuyển trách nhiệm đúng một lần. Không tự trở thành người điều trị, không lấy dấu hướng dẫn làm hoàn tất thủ thuật. Tệp 7 cuối, 8 đầu, 9 phút 4–6. Theo ĐP03A có thể giao khi chưa đo. Nếu đã giao thì chưa hoàn tất chưa được phân giường, kể cả gán tay và tự động. Không phát sinh bước giả ở lượt không áp dụng.
 - **Người thực hiện** xem việc được giao trên web, xác nhận nhanh khi xong, bỏ chọn mục không thực hiện và đối chiếu phần thiếu. Một thao tác cuối chỉ xác nhận phần có căn cứ thuộc người đó. Không dựng thời gian hoặc phần việc người trước. Nếu quên, nhắc đúng người, ghi thời gian thực và thời điểm nhập bù, ghi hộ theo W6B và Q41. Tệp 5 phút 36–43, 54–59.
 - **Hồ sơ** có hai hàng công việc riêng. Cuối ngày xem ai còn thiếu xác nhận, còn sai lệch hoặc đã đủ điều kiện ra viện nhưng chưa hoàn thiện. Đến kỳ xem danh sách xuất. Khách vắng, dừng sớm hoặc chuyển viện chỉ ghi sự kiện có thật, giữ đầy đủ lý do và tiến độ theo Q20–25, Q54–62.
 
@@ -86,7 +98,7 @@ Mỗi loại có mã nội bộ ổn định, tên, trạng thái, một mẫu h
 1. Đọc ca, nghỉ, lễ, thời điểm nhận, thời lượng từng pha, năng lực, giường thích hợp, máy cố định hoặc di động, người chuyển và khoảng đệm cấu hình. Kiểm trần kỹ thuật áp dụng cho chỉ định theo đơn vị đã duyệt. Không cộng vệ sinh lần hai.
 2. Giữ công việc thực, các ràng buộc hàng chờ, lịch trống trước lịch sử. So số phục vụ, thời gian chờ, khả năng một người xuyên suốt rồi ít bàn giao và người từng phục vụ theo Q83–88. Dồn phần kế hoạch khả thi về đầu **từng buổi**, hiển thị người bị ảnh hưởng và thời gian còn đủ. Không dịch giờ thực, kéo qua nghỉ trưa hoặc tự đẩy người chưa đến vào hàng.
 3. Nêu thời gian bắt đầu, kết thúc, phòng, tài nguyên thiếu và ca nào có thể lấp. Ví dụ 45 phút trống không đủ nếu kỹ thuật cần 45 phút cộng 2 phút đệm. Kiểm lại trước khi ghi, giữ việc đang chạy khi thay người hoặc máy.
-4. Tệp 6 phút 1–5 nêu chuyển sang giường chuyên dụng ở pha cuối. Tệp 9 phút 6–11 nêu hai pha có thể chồng. Mặc định tuần tự. Nếu W7 cho phép, chỉ tối ưu ở pha và cặp đã được duyệt, đúng chỉ định, đủ giám sát và không trùng tài nguyên độc quyền. Thời gian chiếm giường tính theo hợp khoảng. Mỗi lần thực hiện giữ thời lượng và người riêng. Bổ sung sau khi đã bắt đầu cần phiên bản mới và tính lại phần còn lại.
+4. Tệp 6 phút 1–5 nêu chuyển sang giường chuyên dụng ở pha cuối. Tệp 9 phút 6–11 nêu hai pha có thể chồng. Mặc định tuần tự. Nếu W7 cho phép, chỉ tối ưu ở pha và cặp đã được duyệt, đúng chỉ định, đủ giám sát và không trùng tài nguyên độc quyền. Thời gian chiếm giường tính theo hợp khoảng. Mỗi lần thực hiện giữ thời lượng và người riêng. Bổ sung sau khi đã bắt đầu cần phiên bản mới và tính lại phần còn lại. Bổ sung của chủ dự án sau đối chiếu ghi âm áp dụng [quy tắc theo loại chính](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính). Không nhân đôi giường, số buổi hay giả định hai người bắt buộc.
 
 ## 5. Phân quyền và báo cáo
 
@@ -132,7 +144,7 @@ Chủ dự án đã trả lời cho bản website. Các nội dung triển khai 
 | W4B | Xác nhận đã đo bắt buộc, hai số tùy chọn | Áp dụng cho cả mới và cũ. | Có số mà chưa xác nhận vẫn chờ. |
 | W5A | Cho bác sĩ có quyền thay phòng riêng | Giữ công việc dở và trách nhiệm cuối đợt. | Tắt phòng riêng khi chưa có người nhận. |
 | W6B | Cấp riêng quyền cho Hướng dẫn xác nhận hộ có căn cứ | Mở rộng Q40. Giữ Q41, phân biệt người nhập, người làm thật và giờ. | Thiếu quyền hoặc căn cứ, xác nhận trùng với kỹ thuật viên. |
-| W7A | Tuần tự mặc định, chỉ chồng cặp pha đủ điều kiện và chỉ định được bác sĩ duyệt | Kiểm đủ mọi tài nguyên. | Hai việc trực tiếp trùng người phải bị từ chối. |
+| W7A | Tuần tự mặc định. Chỉ chồng khi loại chính cho phép đúng cặp, chính sách phù hợp và bác sĩ duyệt trên lượt | Ưu tiên một người đủ điều kiện giám sát khi kiêm nhiệm cùng giường, kế đến người thứ hai hoặc tuần tự hợp lệ. Kéo cần bác sĩ trực tiếp theo cấu hình. | Chặn hai việc trực tiếp trùng người, không dùng quyền từ loại kèm. |
 | W8A | Tính từng lần khám thật, chỉ cộng máy khi có giá riêng ngoài thủ thuật | Giữ giá và phiên bản theo thời điểm thực. | Không tính công từ đối chiếu giấy, không cộng trùng giá máy. |
 | W9 | ClinicFlow thay Excel làm nguồn nhập tay vào phần mềm cũ | Sao chép từng trường theo người/ngày, theo dõi việc còn thiếu cuối ngày. | Từ chối clipboard, sai phiên bản và sửa sau đối chiếu. |
 

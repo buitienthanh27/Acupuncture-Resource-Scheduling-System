@@ -21,6 +21,8 @@ Không triển khai code/database hoặc giả runtime evidence trong lần sử
 
 ## Decisions
 
+**CAT-03-S8/S9 và CAT-06-S7 · 20/12/2026.** Chỉ `POST /resources/employees` nhận lý do tùy chọn, tối đa 255 ký tự sau khi bỏ khoảng trắng hai đầu. Nếu thiếu hoặc trống, máy chủ dùng “Tạo hồ sơ nhân viên” trước khi kiểm lệnh chống lặp. Lý do được nhập thì giữ nội dung đã chuẩn hóa. Lệnh tạo vẫn đòi quyền quản lý, ghi sự kiện `EMPLOYEE_CHANGED` với người thao tác từ phiên và giờ máy chủ. Khởi tạo OFF_DUTY khác thao tác đổi trực. `PATCH /resources/employees/:id/duty` vẫn yêu cầu lý do kể cả khi cần bàn giao. Dùng giao dịch, bảng và phân quyền hiện có.
+
 ### Ownership và layer
 
 | Thành phần | Layer | Trách nhiệm |

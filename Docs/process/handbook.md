@@ -10,6 +10,8 @@
 
 Đọc trang này để làm việc; mở [mẫu hồ sơ](templates.md) khi cần ghi thông tin và [records](records.md) khi cần xem bằng chứng. Thuật ngữ chuẩn xem trực tiếp tại `glossary/business.md` và `glossary/technical.md` (đã bãi bỏ các file phụ `*-glossary-reference.md`). Quy trình tham chiếu SDP do người dùng cung cấp, không tuyên bố chứng nhận ISO/CMMI hoặc bảo đảm không còn lỗi.
 
+Ưu tiên [quyết định đang áp dụng](current.md). `records.md` chỉ là chỉ mục tra cứu cũ. Tra một mục lịch sử theo mã khi cần xác minh.
+
 ## Quyền quyết định
 
 Chủ dự án kiêm nhiệm phân tích, thiết kế, phát triển, kiểm thử và vận hành. Codex thực hiện các bước local được giao, tập hợp bằng chứng và tiếp tục sang bước kế tiếp trong phạm vi đã cho phép. Quyết định quan trọng thiếu dữ kiện, thay đổi scope đáng kể và hành động ngoài phạm vi cần được hỏi riêng.

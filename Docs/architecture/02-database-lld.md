@@ -1,6 +1,12 @@
 # 02. Database Low-Level Design (LLD) — Thiết Kế Chi Tiết Cơ Sở Dữ Liệu PostgreSQL 18
 
+> **OC-07 · Hệ thống**. Dự kiến bổ sung lịch sử băm refresh, mẫu quyền có phiên bản và liên kết mẫu với vị trí. Đổi quyền và thu hồi phiên cùng giao dịch. Không tự chuyển tài khoản cũ thành nhân viên y tế. Xem [quyết định B/A/B](../process/current.md#oc07-system).
+
 > **OC-07 · đề xuất 22/12/2026**. [Thiết kế dữ liệu v0.4](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) giữ manifest 26 bảng bên dưới làm mốc nguồn. Đề xuất 060 thiết bị và quyền, 061 cấu hình và giá, 062 định danh, chu kỳ, lượt và hồ sơ, 063 căn cứ báo cáo. Tách kỳ xuất theo đợt và rà theo bệnh nhân + đợt + loại, hạn ngày theo bệnh nhân + ngày, yêu cầu hồ sơ theo đợt, giá trị theo loại + ID lần. Không dùng ID phiên bản mã bệnh làm khóa chu kỳ. Chưa duyệt DDL hoặc số bảng đích, bỏ giả định 28 bảng. Thử mới, nâng cấp, quay lui và phục hồi trước khi cập nhật manifest thật.
+
+> **Kiểm trên PostgreSQL 18.7 ngày 23/12/2026.** Hiện 001–062 dựng 33 bảng và 90 khóa ngoại trên schema thử. Xem [436 cột và các khóa](../process/evidence/oc07-table-links-2026-12-23.md) cùng [21 phép thử quan hệ và các điểm chưa khớp](../process/evidence/oc07-data-flow-2026-12-23.md). Đây là ảnh chụp cấu trúc đang thử, chưa chốt manifest đích.
+
+> **Hợp đồng dữ liệu [Điều phối web](../requirements/configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính).** Danh mục giữ phiên bản cặp pha có hướng theo loại bệnh chính, hiệu lực, điều kiện giám sát và năng lực yêu cầu. Nghiệp vụ lâm sàng giữ căn cứ ký theo mục trên lượt, phiên bản, giờ và người thực tế. Dùng ID nhân viên chung cho khám và thủ thuật. Khóa tải giám sát kể cả khi cùng người giữ một khoảng trực tiếp. Giữ một khoảng giường cho thời gian dùng chung. Không nới khóa chống trùng việc trực tiếp. Giữ cuối ca gốc để đối chiếu giờ cá nhân khi tăng ca. Chờ kiểm 3.10 và 5.27, không sửa migration đã chạy.
 
 | Thuộc tính | Chi tiết |
 | --- | --- |

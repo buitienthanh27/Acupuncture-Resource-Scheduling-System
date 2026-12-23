@@ -31,6 +31,11 @@ Hệ thống SHALL dùng Argon2id/Pg session cookie HttpOnly/Secure/SameSite=Lax
 - **WHEN** A đăng xuất để B tiếp quản trên cùng máy
 - **THEN** thu hồi phiên và stream của A, xóa màn hình và cache nhạy cảm, B đăng nhập riêng và chỉ nhận dữ liệu theo quyền B
 
+#### Scenario: SEC-01-S6 Mở lại từ khay cùng phiên
+- **GIVEN** cửa sổ quầy đang ẩn và có bản nháp hoặc bộ lọc
+- **WHEN** người trực mở lại từ khay, thông báo hoặc lần mở thứ hai
+- **THEN** kiểm phiên trước khi hiện nội dung, giữ nguyên bản nháp và URL nếu phiên và quyền còn hiệu lực. Nếu kiểm thất bại, chỉ hiện màn hình đã qua cổng xác thực. Việc kiểm không gia hạn idle timeout.
+
 ### Requirement: SEC-02 Permission matrix và scope
 
 API và Use Case SHALL giới hạn đăng nhập ở OWNER, ADMIN, TEAM_LEAD. Cả ba vận hành trọn lượt, ghi đúng người thực hiện, căn cứ và quyết định chuyên môn. Chỉ OWNER/ADMIN quản lý danh mục, cấu hình, năng lực, tài khoản, audit và sao lưu. Riêng OWNER giữ quyền phục hồi. MUST thu hồi phiên cũ khi nâng cấp, không tự nâng quyền và ghi audit từ chối sau rollback.
@@ -433,6 +438,16 @@ Bộ cài Windows 11 x64 SHALL chạy ngoại tuyến với Electron, React, Nod
 - **GIVEN** nguồn điện mất khi Auto đang chạy, không có restore
 - **WHEN** khởi động lại trước khi quầy xác nhận
 - **THEN** không đổi recovery epoch, không tự gán, kể cả sau lần mở lại tiếp theo
+
+#### Scenario: OPS-07-S10 Bộ cài độc lập với cây mã nguồn
+- **GIVEN** Windows x64 và đường dẫn thử không có node_modules của dự án ở thư mục cha
+- **WHEN** kiểm payload đi kèm và khởi tạo bộ dữ liệu thử
+- **THEN** bộ cài dùng đầy đủ phụ thuộc runtime đi kèm, backend mở được và mẫu Excel lịch sử tải từ chính gói.
+
+#### Scenario: OPS-07-S11 Danh tính Windows và phân quyền tệp riêng
+- **GIVEN** cài hoặc bảo trì trạm tại phiên Windows của người trực
+- **WHEN** tài khoản chạy nâng quyền khác tài khoản Windows tại máy hoặc tiến trình quầy thường truy cập thư mục private
+- **THEN** từ chối cài hoặc bảo trì khác danh tính. Tài khoản quầy không đọc tệp xác thực tác vụ. LocalService đọc tệp tác vụ và không xem tệp thông tin bảo trì dành cho Administrators và SYSTEM.
 
 ### Requirement: OPS-08 Nâng cấp và gỡ cài đặt giữ nguyên dữ liệu
 

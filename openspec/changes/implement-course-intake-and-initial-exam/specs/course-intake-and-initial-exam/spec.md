@@ -314,6 +314,11 @@ Nhập lịch sử SHALL là tùy chọn, có thể bỏ qua và dùng mới nga
 - **WHEN** lịch sử mới đối chiếu làm thay đổi giới hạn hoặc chuỗi cùng mã
 - **THEN** kiểm lại trước khi bắt đầu, yêu cầu xác nhận lại nếu căn cứ thay đổi, không tự nhả giường hoặc tự dừng việc thật
 
+#### Scenario: INT-10-S15 Tải mẫu tại máy và đọc dòng đã định dạng
+- **GIVEN** bản cài độc lập có mẫu Excel v1 và một tệp hợp lệ có các ô rỗng mang định dạng ngoài 16 cột mẫu
+- **WHEN** người trực tải mẫu hoặc xem trước tệp
+- **THEN** tải được mẫu ngoại tuyến và đọc đúng 16 cột nghiệp vụ. Từ chối địa chỉ ô bị lặp hoặc giá trị ngoài mẫu theo quy tắc kiểm tệp.
+
 ### Requirement: INT-11 Giữ và duyệt lại phần chỉ định bị ảnh hưởng
 
 Khi thủ thuật ngừng dùng, hệ thống SHALL giữ phần chưa bắt đầu có liên quan để rà soát chuyên môn. Khi sửa, chỉ duyệt lại mục bị ảnh hưởng cùng các phụ thuộc. Nếu chưa xác định được phạm vi, MUST duyệt lại toàn chỉ định. Lưu bằng chứng theo phiên bản, người có quyền, thời gian, lý do và nguồn. Không tự đổi chỉ định, dừng việc thật hoặc dùng phê duyệt cũ cho nội dung thay đổi.

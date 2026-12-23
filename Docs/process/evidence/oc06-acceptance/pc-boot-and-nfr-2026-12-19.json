@@ -1,0 +1,214 @@
+{
+  "boot": {
+    "revision": "834a93d",
+    "observedAt": "2026-12-19T11:48:52.2274631+07:00",
+    "fixtureOnly": true,
+    "build": "26300",
+    "installerSha256": "e6eed4c5f86c4e1c843af452f48fe070b1c7c9538e72a9e0f8470c986b9279a2",
+    "manifestSha256": "4ceba666fd6c8876b86992d52745ba4e06b13589e463ac24b70c750f094622b0",
+    "windowsBootAt": "2026-12-19T10:14:38.5000000+07:00",
+    "interactiveLogonTimes": [
+      "2026-12-19T10:14:56.8022330+07:00"
+    ],
+    "app": {
+      "mainProcesses": 1,
+      "startedAt": "2026-12-19T10:15:42.2653340+07:00",
+      "launchRegistrationMatches": true,
+      "shellParent": true,
+      "shellStartedAt": "2026-12-19T10:14:57.6578231+07:00"
+    },
+    "backup": {
+      "service": "Running",
+      "sourceStatus": "BOUND",
+      "sourceCheckedAt": "2026-12-19T10:22:38.0240000+07:00",
+      "inventoryFailed": false,
+      "verifiedGenerations": [
+        {
+          "completedAt": "2026-12-18T21:46:37.0220000+07:00",
+          "bytes": 53514240,
+          "catchUp": true
+        },
+        {
+          "completedAt": "2026-12-19T10:15:25.2470000+07:00",
+          "bytes": 53514240,
+          "catchUp": true
+        }
+      ]
+    }
+  },
+  "secondLaunch": {
+    "sameBootProcessAfterSecondLaunch": true,
+    "mainProcesses": 1,
+    "startedAt": "2026-12-19T10:15:42.2653340+07:00",
+    "computerUseObserved": {
+      "signIn": true,
+      "passwordPrompt": true,
+      "boardVisible": false
+    }
+  },
+  "machine": {
+    "cpu": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics",
+    "physicalCores": 8,
+    "logicalProcessors": 16,
+    "memoryBytes": 16387104768,
+    "measuredDrive": "E:",
+    "fileSystem": "NTFS",
+    "driveType": 3
+  },
+  "api": {
+    "node": "v24.21.0",
+    "postgres": "18.7",
+    "staff": 3,
+    "beds": 9,
+    "machines": 11,
+    "waiting": 1,
+    "patientRows": 10001,
+    "first": {
+      "board": 34.8,
+      "evaluate": 79.3,
+      "forecast": 121.5,
+      "search": 35.4
+    },
+    "samples": {
+      "board": [
+        35.7,
+        31.3,
+        31.7,
+        24.9,
+        30.1,
+        29.4,
+        30.2,
+        30.1,
+        27.7,
+        27.6,
+        28.3,
+        28,
+        27.2,
+        28.4,
+        26.9,
+        22.1,
+        28.7,
+        25.8,
+        25.4,
+        22.7
+      ],
+      "evaluate": [
+        70.2,
+        72.8,
+        67.5,
+        76,
+        70.4,
+        64.7,
+        71.1,
+        62.3,
+        62.7,
+        63.3,
+        68.8,
+        67.8,
+        68,
+        72.8,
+        72.8,
+        64.1,
+        68,
+        69.4,
+        64.8,
+        62.9
+      ],
+      "forecast": [
+        117.3,
+        110.5,
+        120.9,
+        113.6,
+        112.1,
+        116.8,
+        121.2,
+        124.1,
+        112.8,
+        109.6,
+        113.5,
+        116.5,
+        115.6,
+        119.2,
+        108.7,
+        117.1,
+        104.9,
+        110,
+        110.6,
+        107
+      ],
+      "search": [
+        32.7,
+        31.8,
+        32.4,
+        29.3,
+        33.5,
+        32.8,
+        30.8,
+        30,
+        32.4,
+        32.5,
+        31.8,
+        31.5,
+        31.7,
+        32.5,
+        29.9,
+        35.3,
+        30.7,
+        30.9,
+        31.8,
+        34.9
+      ]
+    },
+    "peakKiB": 176256,
+    "units": "ms",
+    "thresholdApproved": false,
+    "concurrentBackup": false,
+    "percentile": "nearest rank",
+    "measurements": {
+      "board": {
+        "firstMeasured": 34.8,
+        "n": 20,
+        "p95": 31.7,
+        "max": 35.7,
+        "failures": 0
+      },
+      "evaluate": {
+        "firstMeasured": 79.3,
+        "n": 20,
+        "p95": 72.8,
+        "max": 76,
+        "failures": 0
+      },
+      "forecast": {
+        "firstMeasured": 121.5,
+        "n": 20,
+        "p95": 121.2,
+        "max": 124.1,
+        "failures": 0
+      },
+      "search": {
+        "firstMeasured": 35.4,
+        "n": 20,
+        "p95": 34.9,
+        "max": 35.3,
+        "failures": 0
+      }
+    }
+  },
+  "excel": {
+    "rows": 10000,
+    "ms": 400,
+    "bytes": 775886,
+    "peakKiB": 215988
+  },
+  "tests": {
+    "timingPass": 2,
+    "localScenarioPass": 21
+  },
+  "limits": {
+    "beforeWindowsSignInObserved": false,
+    "cleanOfflineInstall": false,
+    "liveCloudinary": false,
+    "actualMachineTransfer": false
+  }
+}

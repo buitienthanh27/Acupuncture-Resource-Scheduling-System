@@ -38,7 +38,7 @@ Máy trạm MUST xác minh đúng máy chủ, cơ sở và phiên bản tương 
 - **AND** máy A vẫn tiếp tục đúng lượt, đăng nhập lại ở B cần được cấp máy lại
 
 ### Requirement: LAN-03 Từng phiên gắn với một người và một máy
-Máy chủ SHALL xác thực phiên, máy, quyền hành động và phạm vi dữ liệu ở mọi đường đọc, ghi, xuất và cập nhật trực tiếp. Tác vụ nền không gia hạn phiên. Đổi người dùng phải loại bỏ dữ liệu phiên trước. Khởi tạo, khôi phục Owner và công cụ phục hồi chỉ được dùng trên kênh quản trị tách biệt tại máy chủ theo SEC-06 và OPS-05.
+Máy chủ SHALL dùng một trang đăng nhập, JWT Access Token và Refresh Token luân phiên trong hai cookie HttpOnly. Kiểm phiên, máy, quyền và phạm vi dữ liệu trên mọi đường đọc, ghi, xuất và SSE. Tác vụ nền không gia hạn phiên. Đổi người phải loại dữ liệu cũ. Giữ khởi tạo, khôi phục Owner và công cụ phục hồi trên kênh quản trị tách biệt theo SEC-06 và OPS-05.
 
 #### Scenario: LAN-03-S1 Thiết bị dùng chung
 - **GIVEN** bác sĩ đã mở một hồ sơ trên B rồi đăng xuất
@@ -70,8 +70,25 @@ Máy chủ SHALL xác thực phiên, máy, quyền hành động và phạm vi d
 - **WHEN** một nguồn khác gửi lệnh thay đổi dữ liệu hoặc một lệnh thiếu bằng chứng chống giả mạo
 - **THEN** máy chủ từ chối trước ghi, không tiết lộ hồ sơ hoặc phát sự kiện thành công
 
+#### Scenario: LAN-03-S7 Một địa chỉ dùng chung
+- **GIVEN** hai trình duyệt độc lập truy cập localhost:5173
+- **WHEN** hai người có vị trí khác nhau đăng nhập từ cùng biểu mẫu
+- **THEN** từng người thấy đúng phạm vi, không chuyển cổng, không điều hướng vào JSON và không thay phiên của trình duyệt kia
+
+#### Scenario: LAN-03-S8 Đổi token và phát hiện dùng lại
+- **GIVEN** JWT đã hết hạn nhưng phiên còn hạn và Refresh Token hợp lệ
+- **WHEN** trình duyệt gửi lệnh làm mới đúng nguồn và CSRF
+- **THEN** máy chủ cấp cặp mới một lần, giữ mốc hoạt động và hạn tuyệt đối
+- **AND** dùng lại Refresh Token đã đổi làm mất hiệu lực cả phiên liên quan, kể cả cặp mới, không ảnh hưởng phiên khác
+
+#### Scenario: LAN-03-S9 Thu hồi và từ chối token sai
+- **GIVEN** người dùng đã đăng xuất, bị khóa hoặc đổi quyền
+- **WHEN** trình duyệt dùng lại JWT còn hạn hoặc yêu cầu làm mới
+- **THEN** không đọc, ghi, mở lại luồng hay cấp cặp mới
+- **AND** JWT sai chữ ký, thuật toán, bên phát hành hoặc đối tượng nhận đều bị từ chối
+
 ### Requirement: LAN-04 Nhất quán giữa các máy
-Mỗi thao tác ghi MUST kiểm lại quyền, phiên bản, điều kiện hiện hành và danh tính lệnh trong giao dịch. Chỉ thông báo sau commit, theo phạm vi đang được phép. Khi mất phản hồi, máy trạm SHALL đối chiếu kết quả trước khi thử lại. Không ghi nghiệp vụ ngoại tuyến.
+Mỗi thao tác ghi MUST kiểm lại quyền, phiên bản, điều kiện hiện hành và danh tính lệnh trong giao dịch. Chỉ thông báo sau commit, theo phạm vi đang được phép. Khi mất phản hồi, máy trạm SHALL đối chiếu kết quả trước khi thử lại. Không ghi nghiệp vụ ngoại tuyến. Khi duyệt phương án tức thời, máy chủ MUST kiểm và ghi toàn bộ nhóm được trình duyệt trong một giao dịch. Dữ liệu cũ không được làm thay đổi thành viên, giường hoặc người thực hiện mà người trực chưa xem.
 
 #### Scenario: LAN-04-S1 Hai máy cùng nhận một người
 - **GIVEN** A và B đang thấy cùng một bệnh nhân chưa có lượt mở
@@ -99,6 +116,17 @@ Mỗi thao tác ghi MUST kiểm lại quyền, phiên bản, điều kiện hi�
 - **GIVEN** máy A vừa tắt một chức năng theo POS-24 hoặc thu hồi quyền người ở B
 - **WHEN** B chưa nhận cập nhật và gọi trực tiếp hành động mới
 - **THEN** máy chủ từ chối theo trạng thái mới, chỉ cho hoàn tất việc cũ theo POS-24 nếu còn quyền, tải lại đúng phạm vi sau khi nối lại
+
+#### Scenario: LAN-04-S6 Hai quầy cùng phân giường
+- **GIVEN** quầy A xem ba lượt được xếp ngay và hai lượt dự kiến, quầy B vừa chiếm một giường thuộc ba lượt đầu
+- **WHEN** A duyệt nhóm theo phiên bản cũ
+- **THEN** không ghi bất kỳ phân công nào của nhóm A, giữ kết quả của B và yêu cầu xem phương án mới
+- **AND** không giữ hai lượt dự kiến và không tự duyệt lại nhóm đã thay đổi
+
+#### Scenario: LAN-04-S7 Thay quyền điều phối khi hai trạm đang mở
+- **GIVEN** A đã mất quyền đổi chế độ, B còn quyền riêng và đang bật Gợi ý
+- **WHEN** A gửi lệnh chuyển Auto từ phiên cũ rồi B chuyển chế độ hợp lệ
+- **THEN** từ chối A, chỉ ghi nhận thay đổi của B một lần và cập nhật các trạm được phép sau khi ghi thành công
 
 ### Requirement: LAN-05 Cài đặt, nâng cấp và khôi phục đồng bộ
 Hệ thống SHALL phát hành giao diện web cùng dịch vụ trên máy chủ, bảo toàn dữ liệu cũ khi nâng cấp, chặn phiên không tương thích và duy trì một nguồn ghi. Cron lúc 00:00 Asia/Ho_Chi_Minh mỗi ngày phải giữ hai bản định kỳ đã xác minh mới nhất trên VPS khi đã đủ, ngăn chạy trùng và chạy bù sau gián đoạn. Sau sự cố máy chủ phải áp dụng kiểm soát Auto và đối chiếu phục hồi trên mọi máy.

@@ -68,6 +68,8 @@ Hệ thống SHALL hỗ trợ FIXED_TO_STATION/PORTABLE_POOL, ghi lịch sử as
 
 Nhân viên độc lập tài khoản, có năng lực khám và điều trị riêng. OWNER/ADMIN SHALL duyệt từng khoảng kỹ năng không chồng theo người và thủ thuật, tách trực tiếp, thiết lập, giám sát, kết thúc. Giao mới MUST đủ kỹ năng trong thời gian thực hiện, ACTIVE, ON_DUTY, không chờ nghỉ và trống lịch. Chỉ OWNER/ADMIN duyệt trần giám sát từng người, có phiên bản, người và giờ duyệt. Chưa có trần không giao giám sát.
 
+Khi tạo, lý do tùy chọn. Hệ thống MUST tự ghi người tạo và giờ tạo cùng giao dịch.
+
 #### Scenario: CAT-03-S1 Người rảnh nhưng thiếu kỹ năng
 - **GIVEN** K1 đi làm, trống lịch, chỉ có chứng chỉ Cứu và Xoa bóp
 - **WHEN** tìm người nhận bước đặt kim Điện châm
@@ -102,6 +104,16 @@ Nhân viên độc lập tài khoản, có năng lực khám và điều trị r
 - **GIVEN** quyền kết thúc của K hết lúc 10:01, chưa có gia hạn
 - **WHEN** xét giao bước từ 10:00 tới 10:02
 - **THEN** không giao bước đó cho K, giữ trách nhiệm đang chạy đến bàn giao hoặc hoàn tất an toàn
+
+#### Scenario: CAT-03-S8 Tạo nhân viên khi bỏ trống lý do
+- **GIVEN** Chủ phòng khám hoặc Quản trị viên có hồ sơ mới hợp lệ
+- **WHEN** lưu với lý do thiếu, trống hoặc toàn khoảng trắng rồi gửi lại cùng lệnh
+- **THEN** chỉ một hồ sơ Nghỉ và một nhật ký có người tạo, thời điểm máy chủ cùng nội dung tự ghi “Tạo hồ sơ nhân viên”
+
+#### Scenario: CAT-03-S9 Giữ lý do được nhập khi tạo
+- **GIVEN** Quản trị viên tạo nhân viên và nhập lý do hợp lệ
+- **WHEN** lưu hồ sơ
+- **THEN** nhật ký lưu lý do đã nhập cùng người và thời điểm tạo
 
 ### Requirement: CAT-04 CRUD thủ thuật và gói với phiên bản
 
@@ -187,6 +199,11 @@ Admin/Owner/Team Lead SHALL đổi từng nhân viên Đi làm ON_DUTY, Nghỉ O
 - **WHEN** Leader ghi nhận Lan nghỉ đột xuất
 - **THEN** chặn giao mới, yêu cầu xử lý trách nhiệm thật, báo xét lại phần chưa làm mà không chuyển ngầm việc giám sát
 
+#### Scenario: CAT-06-S7 Nghỉ cần lý do kể cả khi không còn việc
+- **GIVEN** nhân viên đang Đi làm và người trực có quyền đổi trạng thái
+- **WHEN** yêu cầu Nghỉ với lý do thiếu, trống hoặc toàn khoảng trắng
+- **THEN** quầy chặn gửi, API từ chối với 422, nhân viên vẫn Đi làm và không phát sinh yêu cầu bàn giao
+
 ### Requirement: CAT-07 CRUD danh mục mã bệnh có kiểm soát
 
 Hệ thống SHALL tạo/xem/sửa draft, clinical approve và retire diagnosis codes, giữ identity/version/history đã dùng. Chỉ mã ACTIVE được dùng khi xác nhận chẩn đoán mới. Hệ thống MUST không tự sinh/đảo mã theo counter để né bảo hiểm. Lưu từng phiên bản theo mã logic ổn định. Một bản nháp mới không thay bản đã duyệt trước lúc công bố. INT-10 được đối chiếu bản cũ có chứng cứ, không tái kích hoạt.
@@ -241,7 +258,7 @@ Người có quyền SHALL tạo và chỉnh thủ thuật, các bước có th�
 - **THEN** loại khỏi việc mới ngay, giữ trách nhiệm thật, báo phần cần bàn giao, tính lại phần chưa bắt đầu
 
 #### Scenario: CAT-09-S6 Quản lý tùy chọn
-- **GIVEN** Owner, Admin hoặc Leader chọn cân bằng tải thay ưu tiên người cũ
+- **GIVEN** Owner hoặc Admin chọn cân bằng tải thay ưu tiên người cũ
 - **WHEN** lưu cấu hình điều phối hợp lệ
 - **THEN** tăng phiên bản vận hành và tính lại, không đổi ngưỡng chuyên môn hoặc tự mở ca
 

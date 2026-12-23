@@ -58,6 +58,8 @@ Xem [quy tắc và tình huống nghiệp vụ](../../../Docs/requirements/busin
 
 Kỹ thuật kiểm gói và cập nhật thủ công ngoài giờ. Phòng khám sở hữu, trả phí và cấp quyền tối thiểu tới Cloudinary. Máy thay thế dùng công cụ riêng, Owner trực tiếp mở khóa. Clinical-operations dùng chung quy tắc nhập bù khi triển khai INT-10, phân biệt lịch sử chuyển hệ thống với phiếu giấy sau sự cố. SEC-02 kiểm quyền xem trước riêng với xác nhận ghi tệp .xlsx. Không có dữ liệu cũ vẫn dùng mới bình thường. Khi nhập lại, RPT-02 chỉ xuất một dòng mỗi cặp lần thực hiện và nhân viên.
 
+Payload đóng đủ phụ thuộc runtime, giữ đúng một mẫu Excel đã duyệt và xác minh qua manifest. Smoke chạy ngoài cây repo. Tiền kiểm cài và bảo trì xác nhận danh tính Windows nâng quyền trùng tài khoản đang dùng tại trạm. Bản cài và nâng cấp bảo vệ thư mục private bằng ACL riêng. Tệp tác vụ chỉ giữ thông tin sao lưu. Thông tin bảo trì PostgreSQL vào private/admin dành cho Administrators và SYSTEM. Chuyển tệp cũ dưới khóa bảo trì và có thể chạy lại. LocalService giữ quyền cần thiết cho các tác vụ hiện có. Khi mở lại từ khay, renderer kiểm phiên thụ động khi còn ẩn. Chỉ giữ tài liệu đang mở khi lần xác minh thành công.
+
 ### Hợp đồng OC-01 → OC-06
 
 Dùng [hợp đồng khởi động](../../../Docs/architecture/05-windows-standalone.md#khởi-động-và-nhận-diện-dữ-liệu) theo 60A–65A và tín hiệu 66B. Lặp kiểm chứng Electron trên bản cài. Trước ghi, đối chiếu bộ dữ liệu CAT-08, cụm, phiên bản và dấu phục hồi. Không truy cập trực tiếp bảng của module khác. Công cụ ngoài ứng dụng dùng cùng tiêu chuẩn nhận diện với kết nối chỉ đọc trước khi thao tác.

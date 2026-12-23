@@ -2,6 +2,10 @@
 
 > **OC-07 · đề xuất 22/12/2026**. [Bộ ca bổ sung](oc07-decisions.md) dùng BKPI-01, 04, 06 cũ và thêm kiểm tra theo POS-19–31. Kiểm cùng mốc cập nhật, 55 lượt / 50 người / 45 buổi, 10 chờ / 4 sẵn sàng, 15 phút trung bình / 38 phút còn chờ và 82% trong ngày / 7 trên 9 tức thời. Đối soát tổng đã xác định bằng đã phân bổ cộng chưa phân bổ, thống kê thiếu giá riêng. Bản xuất vận hành và bản giá trị khác đơn vị dòng. LAN-01–06 yêu cầu máy tách biệt, đo commit tới hiển thị, thu hồi, mất mạng, gửi lặp và phục hồi trên tải được duyệt. Đặt ngưỡng trước chạy. NFR, UAT và release của web từ xa đều Not Run. Riêng OC-07, [LAN-05-S6/S7](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/clinic-lan-runtime/spec.md) thay phạm vi lưu định kỳ tại VPS bằng hai bản gần nhất đã kiểm. Thử mất cả VPS tách biệt, chưa xác minh RPO/RTO từ cron hằng ngày.
 
+> **[Kiểm bổ sung Điều phối](oc07-dispatch-review.md) · Not Run.** Với dữ liệu giả, so năm nhóm cùng thời điểm và nhóm phân ngay. Hai trạm duyệt ba lượt, một người mất điều kiện hoặc người hướng dẫn vừa bàn giao thì không ghi một phần. Thử đổi chế độ sau thu hồi quyền. So 22 phút đủ gói 17 phút với hai khe rời và mục tiêu 30 phút. Tăng ca hai lần, từ chối người thiếu giờ cá nhân bao phủ cả đệm. Kiểm giữ lượt khi đổi trục và phòng.
+>
+> **[Kiểm pha và nhân sự](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) · Not Run.** Đảo loại chính và loại kèm với cùng gói, thay phiên bản, thử chèn khi đủ và thiếu một phút, mất giám sát, hai việc trực tiếp trùng, thay người và máy tạm dừng. So một người đủ điều kiện, người dự phòng và tuần tự. Bác sĩ đang khám không thể nhận bước Kéo trùng giờ. Đối chiếu một giường, tải giám sát, hai lần thực hiện, một buổi và không tạo khám. Xem [việc 2.30–8.25 theo từng nhóm](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md).
+
 | Thuộc tính | Giá trị |
 | --- | --- |
 | ID / phiên bản | VERIFY-CONTRACT-001 / v1.9, 17/12/2026 |

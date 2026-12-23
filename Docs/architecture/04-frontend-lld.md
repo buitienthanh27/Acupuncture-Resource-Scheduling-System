@@ -1,6 +1,10 @@
 # 04. Frontend LLD — React 19/Vite 8 trên một màn hình trung tâm Windows
 
+> **OC-07 · Hệ thống**. Dùng một trang `/login` cho mọi vai trò. Giữ token trong cookie HttpOnly, kiểm CSRF. Không hiện JSON hay yêu cầu chọn cổng. Màn hình quản lý mẫu mới cần thiết kế Stitch. Xem [quyết định B/A/B](../process/current.md#oc07-system).
+
 > **OC-07 · đề xuất 22/12/2026**. [Hợp đồng vị trí](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) dùng chung shell theo quyền, sáu danh sách công việc theo vị trí, một biểu mẫu khám theo lượt, nháp có đối chiếu. Gắn đích thao tác với ID và phiên bản, giữ nháp trong phiên hợp lệ, che khi mất Internet, xóa khi đổi người. Dashboard vận hành và báo cáo tiền kiểm riêng. Bản Stitch bổ sung đang chờ. Với website, kiểm trình duyệt được duyệt, mở lại tab, tập trung vào việc đang giao trên điện thoại và tránh lộ dữ liệu giữa phiên.
+
+> **[Điều phối web](../requirements/oc07-dispatch-review.md).** Mở Chờ phân giường kèm năm tổng và việc vướng. Xem trước N lượt ngay, duyệt rõ số lượng, thay đổi thì xem lại. Dùng chung lựa chọn theo ID giữa Bảng, Lịch theo giường và Phòng. Tách khe đủ gói khỏi mục tiêu. Nêu điều kiện thiếu theo pha, người trực tiếp và giờ cá nhân, không báo đã xếp từ bản dự kiến. Thử 7.50 trước 7.51.
 
 [Quyết định 18/12/2026 · ba vai trò](../process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn. Chỉ Owner/Admin chỉnh tham số và ưu tiên thuật toán. Cả ba chọn chế độ, điều phối hàng chờ, đổi trạng thái đi làm, xác nhận vượt và dùng báo cáo theo phạm vi đã triển khai.
 
@@ -188,5 +192,7 @@ Tại Tiếp nhận → Thêm bệnh nhân, tra cứu có trì hoãn theo mã, t
 ### Điều hướng V2 và vận hành sau phục hồi
 
 [Sidebar](../../src/frontend/src/features/resources/Navigation.tsx) tách tab nội dung khỏi ba nhóm chức năng. Màn hình chuẩn dùng cột 212 px hoặc gọn 96 px. Máy gọn giữ 96 px và dùng dialog phủ khi mở rộng. Đóng lớp trên bằng Escape hoặc nhấp nền đúng lớp. Chặn chuyển trang khi có bản nháp, dùng Confirmation chung, khóa khi ghi. In A4 ẩn điều hướng. Kết nối và xác thực giữ bố cục độc lập.
+
+[Layout tại quầy](../../src/frontend/src/features/resources/DeskLayout.tsx) giữ cùng sidebar qua các trang nghiệp vụ trong phiên đã xác minh. Mục đang chọn lấy từ URL và quyền hiển thị lấy từ phiên. Trạng thái tải mã và nội dung nằm trong vùng làm việc. Tải lại chỉ gọi thao tác của trang hiện tại. Bốn tab danh mục dùng chung lượt đọc danh mục trong nhóm. Các tab báo cáo dùng chung danh sách ngày cần xuất lại và đọc lại danh sách sau xuất Excel. Khi phiên hết hạn, layout nghiệp vụ được gỡ cùng nội dung. Phục hồi vẫn dùng điều hướng hạn chế riêng.
 
 Từ menu người trực đến `/ops/status` và `/ops/backups`. Làm mới mỗi 30 giây. Phân biệt trạng thái chưa xác định, đã cũ và sự cố đang được xử lý. Khôi phục bắt buộc chuyển tới `/ops/recovery`, chỉ có các liên kết đối chiếu. Chủ xác minh quyền từng tài khoản trước khi người khác hỗ trợ. Kết thúc phải đăng nhập lại. Bộ kiểm tra trước cài, bảo trì và phục hồi mở trong cửa sổ kỹ thuật riêng. [Giới hạn và mức kiểm](../process/evidence/oc06-v2-2026-12-18.md).

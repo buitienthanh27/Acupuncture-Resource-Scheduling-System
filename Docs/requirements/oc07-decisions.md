@@ -1,5 +1,9 @@
 # OC-07 · Truy vết 112 mục
 
+**Bổ sung sau W1–W9.** Xem [10 xác nhận sau BRD](oc07-brd-review.md), [phạm vi thay thế](../process/records.md#oc07-brd-positions-20261222) và [bằng chứng](../process/evidence/oc07-web-positions-2026-12-22.md). D01 cập nhật ca và chuyển chiều, D10 giới hạn quyền đo, D11 giao hướng dẫn đích danh, D07 tách quyền ra viện và giới hạn hàng Hồ sơ. Tạm dừng tính công và vật tư y tế để chốt luồng chính. Giữ số thứ tự và nội dung gốc để truy vết.
+
+**Sau 112 câu.** [ĐP01–ĐP08](oc07-dispatch-review.md) bổ sung Q01–02, Q13, Q47 và Q83–88. [W7A theo loại chính](configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) phân biệt đủ điều kiện kết hợp, đủ năng lực kiêm nhiệm và bác sĩ trực tiếp. Giữ số câu gốc. Truy vết bổ sung tại 2.30, 3.10, 4.45, 5.27, 6.23, 7.50–7.51 và 8.25.
+
 > **Cập nhật v0.4 · 22/12/2026**. Đọc [quyết định web W1–W9](oc07-web-review.md) cùng [tám bản ghi theo phút](oc07-trao-doi-2026-12-22.md) trước. Bản mới chọn máy chủ ngoài, sao chép vào phần mềm cũ, lịch nghỉ và kỳ cấu hình, bổ sung hướng dẫn, đo lượt mới, mẫu loại bệnh, kỳ xuất 7 ngày và cảnh báo ngày 21. Không dùng khóa mã 7 ngày trong bản đích. Các số liệu và kết luận v0.2 bên dưới là lịch sử.
 
 [Đọc kết luận trước](oc07-review.md) · [Đặc tả vị trí](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) · [Kế hoạch](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) · [Nhật ký gốc](../process/records.md#cr-oc07-20261220)

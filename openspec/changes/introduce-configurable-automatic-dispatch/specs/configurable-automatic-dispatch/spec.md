@@ -498,5 +498,5 @@ Bộ xếp lịch SHALL dựng đủ khoảng theo bước và cấu hình đã 
 
 #### Scenario: DSP-18-S7 Đổi ưu tiên giữa lúc tính
 - **GIVEN** đã có lịch theo CONTINUITY nhưng chưa ghi
-- **WHEN** Leader đổi BALANCE_LOAD trong ca rồi lệnh cũ đến
+- **WHEN** Owner hoặc Admin đổi BALANCE_LOAD trong ca rồi lệnh cũ đến
 - **THEN** bỏ lịch cũ, tính lại theo phiên bản mới, không sửa việc đã thực hiện hoặc cho người bận nhận thêm

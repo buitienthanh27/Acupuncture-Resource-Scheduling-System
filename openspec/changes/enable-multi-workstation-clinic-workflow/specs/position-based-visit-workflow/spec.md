@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: POS-01 Phân quyền theo công việc và dữ liệu được giao
-ClinicFlow MUST hỗ trợ tài khoản cá nhân cho tiếp nhận, điều phối, bác sĩ, người hướng dẫn, kỹ thuật viên và người hoàn thiện hồ sơ. Quyền do máy chủ kiểm tra theo vai trò và phạm vi công việc. Chủ phòng khám và quản trị viên quản lý cấp quyền theo SEC-02. Vị trí máy không tự cấp quyền và đăng nhập không đổi trạng thái đi làm.
+ClinicFlow MUST kiểm quyền tài khoản theo vị trí và việc được giao cho Tiếp nhận, Điều phối, Bác sĩ, Hướng dẫn, Kỹ thuật viên và Hồ sơ. Owner/Admin quản lý mẫu quyền theo SEC-02, mỗi mẫu thuộc một vị trí và không thay điều kiện chuyên môn. Trạm không cấp quyền. Đăng nhập không đổi trạng thái đi làm. Đổi Gợi ý/Tự động cần quyền Điều phối riêng theo ĐP04B, không suy từ quyền phân giường.
 
 #### Scenario: POS-01-S1 Người làm nhiều nhiệm vụ
 - **GIVEN** một người được cấp cả vai trò bác sĩ và hồ sơ
@@ -18,6 +18,22 @@ ClinicFlow MUST hỗ trợ tài khoản cá nhân cho tiếp nhận, điều ph�
 - **GIVEN** tài khoản chưa được liên kết đúng nhân viên chuyên môn
 - **WHEN** quản trị viên định cấp quyền bác sĩ hoặc kỹ thuật viên
 - **THEN** yêu cầu bị từ chối kèm lý do, các quyền trước đó được bảo toàn
+
+#### Scenario: POS-01-S4 Quyền đổi chế độ
+- **GIVEN** A và B đều được duyệt phân công, chỉ B có quyền đổi chế độ
+- **WHEN** mỗi người yêu cầu chuyển từ Gợi ý sang Tự động
+- **THEN** chỉ B thay đổi được, lưu người, thời điểm và chế độ trước sau, không tự bắt đầu điều trị hoặc bỏ chặn phục hồi
+
+#### Scenario: POS-01-S5 Quản lý mẫu và thu hồi quyền
+- **GIVEN** quản trị viên được phép tạo mẫu cho một vị trí và gán cho tài khoản đủ điều kiện
+- **WHEN** bỏ một quyền trong mẫu đã gán với phiên bản hiện tại
+- **THEN** mọi phiên bị ảnh hưởng bị thu hồi, lần vào sau chỉ nhận quyền mới, lưu người sửa và thay đổi trước sau
+- **AND** tài khoản không thuộc mẫu giữ nguyên quyền
+
+#### Scenario: POS-01-S6 Chặn cấp quyền sai
+- **GIVEN** mẫu có phạm vi Hướng dẫn
+- **WHEN** người dùng thêm quyền ngoài vị trí, tự nâng quyền, gửi phiên bản cũ hoặc dùng mẫu để cấp Owner
+- **THEN** từ chối nguyên lệnh, giữ quyền và lịch sử hiện hành
 
 ### Requirement: POS-02 Tiếp nhận và chuyển đúng lượt
 Quầy SHALL giữ đúng định danh bệnh nhân, lượt và liệu trình khi chuyển việc. Chỉ đưa vào danh sách khám khi cần khám tại chỗ. Chỉ định có sẵn phải được kiểm tra đúng nguồn, hiệu lực và giới hạn trước khi xếp hàng.
@@ -80,7 +96,7 @@ Kỹ thuật viên MUST chỉ bắt đầu và hoàn tất từng phần việc 
 - **THEN** nhật ký phân biệt người nhập, người làm, căn cứ và các mốc giờ, kỹ thuật viên thử xác nhận lần nữa không tạo lần thực hiện mới
 
 ### Requirement: POS-05 Phòng hồ sơ và điều kiện ra viện
-Theo POS-15, hệ thống SHALL chỉ chuyển sai lệch trong đợt cho Hồ sơ và yêu cầu rà tổng thể cuối đợt. Chỉ người được cấp quyền hồ sơ được xác nhận hoàn thiện. Hành vi này độc lập với vệ sinh, đếm buổi, đóng liệu trình có căn cứ chuyên môn và tính tiền.
+Theo POS-15, hệ thống SHALL chỉ chuyển sai lệch trong đợt cho Hồ sơ và yêu cầu rà tổng thể cuối đợt. Chỉ người có quyền hoàn thiện được xác nhận hồ sơ. Quyền ghi ra viện cấp riêng, bắt buộc có quyết định chuyên môn trước đó và lưu căn cứ. Hành vi này độc lập với vệ sinh, đếm buổi, đóng liệu trình có căn cứ chuyên môn và tính tiền.
 
 #### Scenario: POS-05-S1 Hồ sơ còn thiếu
 - **GIVEN** lượt đã chốt kết quả điều trị, giường đã xác nhận sạch, hồ sơ thiếu một mục
@@ -89,7 +105,7 @@ Theo POS-15, hệ thống SHALL chỉ chuyển sai lệch trong đợt cho Hồ 
 
 #### Scenario: POS-05-S2 Đủ căn cứ ra viện
 - **GIVEN** đã đối chiếu đầy đủ và không còn yêu cầu mở và người có quyền đã kết thúc liệu trình theo INT-16
-- **WHEN** người phụ trách hồ sơ xác nhận hoàn thiện và ghi nhận ra viện
+- **WHEN** người có quyền hoàn thiện xác nhận hồ sơ và người có quyền ghi ra viện đối chiếu quyết định chuyên môn, lưu căn cứ
 - **THEN** quầy thấy thời điểm, người xác nhận và đúng đợt đã ra viện, không tự cộng buổi, tạo dịch vụ hay sửa chỉ định
 
 #### Scenario: POS-05-S3 Xác nhận vượt quyền hoặc lặp
@@ -104,7 +120,7 @@ Theo POS-15, hệ thống SHALL chỉ chuyển sai lệch trong đợt cho Hồ 
 - **AND** không tự ghi mới một lần ra viện hoặc mở lại tài nguyên
 
 ### Requirement: POS-06 Màn hình công việc và lỗi giữa các trạm
-Mỗi vị trí SHALL có danh sách công việc đúng quyền, nhận diện rõ người, lượt, trạng thái, bước kế tiếp và điểm đang chờ. Khi dữ liệu đổi, hệ thống MUST bảo vệ đích thao tác và nháp còn hợp lệ trong phiên. Nhắc việc chỉ tới người được phép.
+Mỗi vị trí SHALL có danh sách công việc đúng quyền, nhận diện rõ người, lượt, trạng thái, bước kế tiếp và điểm đang chờ. Khi dữ liệu đổi, hệ thống MUST bảo vệ đích thao tác và nháp còn hợp lệ trong phiên. Nhắc việc chỉ tới người được phép. Theo ĐP05A và ĐP07A, Lịch nguồn lực SHALL mặc định một hàng mỗi giường theo phòng, đổi được sang người hoặc máy. Phòng thủ thuật mở cùng sơ đồ ở góc nhìn một phòng, giữ định danh giường, lượt và bộ lọc còn hợp lệ.
 
 #### Scenario: POS-06-S1 Danh sách đổi thứ tự
 - **GIVEN** người dùng đang nhập cho L01 và L02 xuất hiện ở đầu danh sách
@@ -122,6 +138,11 @@ Mỗi vị trí SHALL có danh sách công việc đúng quyền, nhận diện 
 - **WHEN** máy chủ phát nhắc việc
 - **THEN** T1 và người điều phối có quyền thấy việc cần xử lý, T2 không nhận dữ liệu bước đó
 - **AND** xác nhận đã thấy không tự kết thúc bước hoặc giải phóng giường
+
+#### Scenario: POS-06-S4 Xem lịch và phòng trên cùng lượt
+- **GIVEN** người trực chọn lượt L tại giường G trong phòng P
+- **WHEN** mở Lịch theo giường, đổi sang máy, xem riêng phòng P và quay lại Bảng
+- **THEN** thấy cùng trạng thái mới nhất của G, giữ bộ lọc và L nếu còn quyền, không tạo phân công hoặc đặt chỗ khác
 
 ### Requirement: POS-07 Ghép bàn và duy trì lựa chọn nhận việc
 Điều phối SHALL thay đổi độc lập Nhận khám và Nhận điều trị trong năng lực đã duyệt. Cả hai và Đi làm/Nghỉ giữ qua ca và ngày. Tiếp nhận được chuyển khám. Máy chủ tự ghép từng lượt cần khám với một bàn hoạt động sẵn sàng và một bác sĩ đủ điều kiện có lịch trống, kiểm lại khi chốt và cho Điều phối can thiệp.
@@ -170,7 +191,7 @@ Bác sĩ SHALL tự nhập hoặc chủ động chuyển đúng lượt để H�
 - **THEN** lần sau đối chiếu lần lượt A hoặc B, giữ tổng buổi và lịch sử
 
 ### Requirement: POS-09 Đo huyết áp cho lượt mới và quay lại
-Cả lượt mới và quay lại SHALL cần xác nhận Đã đo trước phân giường. Chỉ nhân viên y tế có quyền đo tự ghi bằng tài khoản cá nhân. Hai số tùy chọn. Giữ mốc chờ gốc, không suy diễn chuyên môn.
+Cả lượt mới và quay lại SHALL cần xác nhận Đã đo trước phân giường. Chỉ nhân viên y tế có quyền đo tự ghi bằng tài khoản cá nhân. Hai số tùy chọn. Giữ mốc chờ gốc, không suy diễn chuyên môn. Người đo cần liên kết nhân viên y tế đang hoạt động và quyền Đo riêng ở vị trí hiện tại. Tiếp nhận đo cho các lượt đang chờ tại quầy trong ca hiện hành, kể cả lượt do đồng nghiệp tiếp nhận. Bác sĩ và Hướng dẫn chỉ đo cho lượt được giao.
 
 #### Scenario: POS-09-S1 Chưa xác nhận
 - **GIVEN** lượt trước đã đo và lượt này mới nhập số
@@ -186,6 +207,12 @@ Cả lượt mới và quay lại SHALL cần xác nhận Đã đo trước phâ
 - **GIVEN** đang cần hỏi bác sĩ và chưa xác nhận đủ điều kiện
 - **WHEN** hết thời gian chờ hoặc người chỉ có quyền tiếp nhận thử xác nhận
 - **THEN** chưa phân giường, xử lý trực tiếp với bác sĩ và điều phối khi cần, không tự duyệt hoặc bắt tạo thông báo
+
+#### Scenario: POS-09-S4 Kiểm quyền đo lại khi gửi và khi phát lại
+- **GIVEN** nhân viên y tế tại Tiếp nhận được cấp quyền Đo và một lượt đang chờ trong ca do đồng nghiệp tiếp nhận
+- **WHEN** xác nhận rồi gửi lại cùng nội dung và khóa
+- **THEN** chỉ ghi một lần, giữ mốc chờ và chỉ trả kết quả khi còn quyền đúng lượt
+- **AND** từ chối lượt khác ca tại quầy, bác sĩ hoặc Hướng dẫn bị chuyển việc và tài khoản không có quyền Đo
 
 ### Requirement: POS-10 Phân biệt quên sổ và chỉ định ngoài
 Tiếp nhận SHALL đối chiếu sổ khớp để chuyển thẳng khi hợp lệ. Thiếu sổ giữ lượt cho bác sĩ xác minh. Chỉ định ngoài cần bác sĩ có quyền riêng kiểm phiếu gốc trực tiếp, giữ dữ kiện và nguồn, không lưu ảnh phiếu.
@@ -313,7 +340,7 @@ Kỹ thuật viên MUST làm đúng việc cá nhân trên trình duyệt đư�
 - **THEN** lần đầu bị từ chối, lần sau chỉ ghi bước có thật một lần, lưu riêng người nhập, người làm, lý do và giờ, không tự cấp công hoặc quyền duyệt
 
 ### Requirement: POS-15 Kết thúc đợt và xử lý ngoại lệ hồ sơ
-Hệ thống SHALL tách kết thúc điều trị khỏi rà soát hành chính. Yêu cầu bổ sung thuộc đợt, truy được lượt và mục liên quan. Hoàn thiện và ghi nhận ra viện theo phương án 17C/19A chờ đối chiếu G2. Không yêu cầu xác nhận lặp mọi buổi đủ dữ kiện.
+Hệ thống SHALL tách kết thúc điều trị khỏi rà soát hành chính. Yêu cầu bổ sung thuộc đợt, truy được lượt và mục liên quan. D07 cập nhật 17C/19A. Chỉ người được giao xem yêu cầu trong hàng Hồ sơ. Khi bàn giao phải lưu người chuyển, người nhận, thời điểm và phiên bản. Không yêu cầu xác nhận lặp mọi buổi đủ dữ kiện.
 
 #### Scenario: POS-15-S1 Kết thúc sớm
 - **GIVEN** người bệnh xin ngừng ở 6/15 hoặc được chuyển viện, đã hết lượt, vệ sinh và việc tính buổi
@@ -328,12 +355,12 @@ Hệ thống SHALL tách kết thúc điều trị khỏi rà soát hành chính
 #### Scenario: POS-15-S3 Sai sót giữa đợt
 - **GIVEN** dữ liệu thiếu hoặc giấy khác phần đã nhập ở buổi 6
 - **WHEN** Hồ sơ A gửi một yêu cầu có mục và lý do, người có quyền nguồn sửa và gửi lại
-- **THEN** cảnh báo tự hết nếu đã đúng nhưng yêu cầu vẫn chờ Hồ sơ, B có quyền kiểm được giải quyết hoặc trả tiếp kèm lý do và toàn bộ lịch sử
+- **THEN** cảnh báo tự hết nếu đã đúng nhưng yêu cầu vẫn chờ Hồ sơ, B chưa thấy yêu cầu trước bàn giao, sau bàn giao có lưu vết chỉ B được kiểm, giải quyết hoặc trả tiếp kèm lý do, A mất quyền với yêu cầu này
 
 #### Scenario: POS-15-S4 Rà soát cuối đợt
 - **GIVEN** đợt đã được đóng đúng thẩm quyền, đủ dữ liệu các buổi thực, không còn yêu cầu và đã đối chiếu giấy thủ công
-- **WHEN** Hồ sơ có quyền xác nhận theo bác sĩ trực tiếp hoặc ghi nhận căn cứ giấy đã ký
-- **THEN** một thao tác lưu hoàn thiện và ra viện đúng một lần, giữ hai nguồn tách biệt với người nhập, không đòi ký từng buổi, không cần quầy bấm lại
+- **WHEN** người được giao xác nhận hoàn thiện, có quyết định bác sĩ trực tiếp hoặc giấy đã ký
+- **THEN** chỉ người có quyền ra viện riêng mới ghi được ra viện đúng một lần với căn cứ, người nhập và thời điểm. Nếu có cả hai quyền có thể xác nhận cùng giao dịch. Nếu chỉ có quyền hoàn thiện thì chưa ghi ra viện
 
 #### Scenario: POS-15-S5 Đính chính trước và sau
 - **GIVEN** giấy kết thúc đợt bị nhập sai
@@ -413,7 +440,7 @@ ClinicFlow SHALL thay bảng Excel nhập liệu thủ công, cho sao chép từ
 
 
 ### Requirement: POS-19 Ưu tiên nhân sự theo lịch khả thi
-Bộ giải SHALL lọc điều kiện cho từng pha gồm năng lực, đi làm, nhận việc, đệm, giám sát và lịch trống trước. Bảo vệ thứ tự, giờ bắt đầu, số lượt kịp và thời gian chờ. Khi ngang nhau ưu tiên người làm trọn, nếu phải chia thì ít đổi giữa thủ thuật, rồi tiêu chí người từng phục vụ hoặc tải đã cấu hình. Giữ lịch thật và bàn giao hợp lệ.
+Bộ giải SHALL lọc năng lực, đi làm, nhận việc, đệm, giám sát và lịch trống từng pha. Bảo vệ thứ tự, giờ bắt đầu, số lượt kịp và thời gian chờ. Khi ngang nhau ưu tiên làm trọn, ít đổi người giữa thủ thuật, rồi lịch sử hoặc tải theo cấu hình. Giữ việc thật và bàn giao hợp lệ. Bước yêu cầu bác sĩ trực tiếp phải do bác sĩ đủ năng lực, quyền và giờ trống thực hiện, dùng chung lịch với khám.
 
 #### Scenario: POS-19-S1 Không đợi người quen
 - **GIVEN** An từng phục vụ nhưng bận, Bình đủ điều kiện ngay và cả bước sau
@@ -434,6 +461,12 @@ Bộ giải SHALL lọc điều kiện cho từng pha gồm năng lực, đi là
 - **GIVEN** hai người cùng đủ điều kiện cho mọi pha
 - **WHEN** chạy ưu tiên người cũ rồi chạy cấu hình cân bằng tải trên cùng dữ liệu
 - **THEN** lần đầu xét người từng phục vụ, lần sau xét tải, không thay đổi điều kiện cứng hoặc việc đã làm
+
+#### Scenario: POS-19-S5 Bác sĩ trực tiếp thực hiện
+- **GIVEN** cơ sở cấu hình bước Kéo cần bác sĩ trực tiếp, bác sĩ A đang khám và KTV B trống
+- **WHEN** kiểm gợi ý, gán tay và Auto
+- **THEN** không chọn B thay A dù có bác sĩ ký hoặc giám sát, tìm bác sĩ khác đủ năng lực hoặc báo chờ
+- **AND** khi bác sĩ đủ điều kiện nhận bước, giữ lịch trực tiếp không trùng khám, ghi đúng người và thời gian thực hiện, không phát sinh thêm cuộc khám
 
 ### Requirement: POS-20 Giá trị dịch vụ thực hiện
 Hệ thống SHALL chọn phiên bản đơn giá theo lúc bắt đầu thực tế, chỉ tính một lần khi hoàn thành. OWNER/ADMIN cấu hình giá thủ thuật và công khám riêng. Gói chỉ chọn nhanh. Đây là giá trị dịch vụ, không xác nhận thu tiền, lương hay hoa hồng.
@@ -520,7 +553,7 @@ Chỉ OWNER/ADMIN SHALL được xem tiền và xuất báo cáo giá trị theo
 - **THEN** không nhận số tiền, tệp hoặc nhắc có chênh lệch, vẫn xem số lượng trong phạm vi
 
 ### Requirement: POS-23 Tổng quan vận hành
-Dashboard SHALL ưu tiên lượt tiếp nhận, tách người và buổi hoàn tất BKPI-01, phân biệt dữ liệu trong kỳ với hiện tại tại cùng mốc cập nhật. Giữ BKPI-04/06. Loại mô phỏng, tách nhập bù và gián đoạn.
+Dashboard SHALL ưu tiên lượt tiếp nhận, tách người và buổi hoàn tất BKPI-01, phân biệt dữ liệu trong kỳ với hiện tại tại cùng mốc cập nhật. Giữ BKPI-04/06. Loại mô phỏng, tách nhập bù và gián đoạn. ĐP01A quy định Bảng điều phối mở ở Chờ phân giường, vẫn thấy tổng năm nhóm, số vướng và nhắc quá hạn. Tách lượt có phương án ngay khỏi số đang chờ phân.
 
 #### Scenario: POS-23-S1 Lượt và người
 - **GIVEN** 50 người đến, 5 người có lượt thứ hai, 45 buổi hoàn tất thường trong kỳ
@@ -541,6 +574,12 @@ Dashboard SHALL ưu tiên lượt tiếp nhận, tách người và buổi hoàn
 - **GIVEN** 1.476 phút điều trị trên 1.800 phút giường khả dụng, đang điều trị 7/9, 1 sẵn sàng và 1 vệ sinh
 - **WHEN** giường sẵn sàng được giữ
 - **THEN** hiện 82% trong ngày, 7/9 tức thời, 0 sẵn sàng và 1 vệ sinh, không suy từ phép trừ, thiếu mẫu số thì báo chưa đủ
+
+#### Scenario: POS-23-S5 Hàng mặc định và lượt chưa xếp được
+- **GIVEN** mười lượt đang chờ có mặt, bốn lượt chờ phân giường, trong đó hai lượt xếp được ngay, một thiếu máy và một chưa xong hướng dẫn
+- **WHEN** mở Bảng điều phối
+- **THEN** thấy bốn lượt trong danh sách, tổng mười, hai xếp ngay và lý do hai lượt còn vướng, mở được từng nhóm và nhắc quá hạn
+- **AND** lượt đang hướng dẫn không được cộng lần thứ hai, người tạm vắng ở danh sách riêng
 
 ### Requirement: POS-24 Sáu tùy chọn toàn phòng khám
 OWNER/ADMIN SHALL được bật tắt riêng QR, nháp qua Hồ sơ, nhập lịch sử Excel, mô phỏng, báo cáo giá trị và phân bổ. Bật mặc định cả sáu một lần khi tạo cơ sở mới. Không đổi quyền, bỏ kiểm tra bắt buộc hay xóa dữ liệu.
@@ -566,7 +605,7 @@ OWNER/ADMIN SHALL được bật tắt riêng QR, nháp qua Hồ sơ, nhập l�
 - **THEN** giữ lựa chọn đã lưu, xem được cả giai đoạn tắt với giá, người, đoạn, công đoạn chính và chế độ đúng phiên bản, không nhập lại
 
 ### Requirement: POS-25 Danh mục loại và mẫu chi tiết
-Cơ sở SHALL tự quản lý loại bệnh và một mẫu hiện hành có phiên bản mỗi loại. Bác sĩ chọn mẫu, một mã chính, các mã kèm, chỉnh danh sách kỹ thuật, số buổi và ghi chú đúng phạm vi trước ký. Gói chỉ chọn nhanh.
+Cơ sở SHALL quản lý loại bệnh và một mẫu hiện hành có phiên bản mỗi loại. Bác sĩ chọn mẫu, mã chính và kèm, chỉnh kỹ thuật, số buổi và ghi chú trước ký. Gói chỉ chọn nhanh. Cấu hình có quyền duyệt theo phiên bản, hiệu lực của loại chính trên lượt và cặp pha có hướng. Thiếu, tắt, sai phiên bản hoặc chưa rõ thì không kết hợp. Tách quyền kết hợp, kiêm nhiệm, yêu cầu người làm theo pha và rà giới hạn POS-11.
 
 #### Scenario: POS-25-S1 Mẫu đã đổi
 - **GIVEN** lượt cũ dùng mẫu Vai bản 1
@@ -577,6 +616,23 @@ Cơ sở SHALL tự quản lý loại bệnh và một mẫu hiện hành có ph
 - **GIVEN** mẫu có ba kỹ thuật, một mã gợi ý
 - **WHEN** bác sĩ thay một mục, thêm mã kèm và xác nhận chỉ lượt này
 - **THEN** kiểm số mục theo chính sách, lưu bản đã ký riêng, loại, mã chính, mã kèm và mẫu phân biệt, không tự sửa lượt sau
+
+#### Scenario: POS-25-S3 Hai loại dùng cùng gói
+- **GIVEN** dữ liệu giả có hai loại A và B cùng dùng gói X, chỉ A có cấu hình hiệu lực cho cặp pha máy của P với pha trực tiếp của Q
+- **WHEN** bác sĩ lập chỉ định lần lượt cho A, B và một lượt chưa xác định được loại áp dụng
+- **THEN** chỉ A được gợi ý đúng chiều P → Q, B và lượt thiếu căn cứ dùng tuần tự nếu được phép, không bật theo gói hay cho Q → P
+- **AND** không suy quyền từ tên, mã bệnh kèm hoặc gói, kiểm riêng điều kiện kiêm nhiệm và lưu người duyệt, lịch sử phiên bản
+
+#### Scenario: POS-25-S4 Thay đổi danh mục
+- **GIVEN** người quản lý có quyền đã phát hành một phiên bản cho phép và một chỉ định đã ký tham chiếu bản đó
+- **WHEN** người có thẩm quyền tắt cặp từ lần phát hành sau
+- **THEN** giữ nguyên căn cứ đã ký và việc thật, lưu trước sau, người và giờ, không dùng bản cũ để mở kết hợp mới, từ chối sửa khi thiếu quyền
+
+#### Scenario: POS-25-S5 Chỉ xét loại chính của lượt
+- **GIVEN** loại A cho phép cặp P → Q, loại B không cho phép, hai loại cùng có trên lượt
+- **WHEN** bác sĩ xác nhận B là chính và A là kèm
+- **THEN** không gợi ý hoặc chấp nhận chồng pha, dù A cho phép và cả hai kỹ thuật đều có trong gói
+- **AND** nếu bác sĩ cập nhật loại chính có căn cứ thì đánh giá lại bản chỉ định mới, không đổi loại tự động hoặc sửa lịch sử cũ
 
 ### Requirement: POS-26 Xuất hồ sơ theo kỳ
 Hệ thống SHALL lập danh sách xuất theo chính sách có phiên bản, khởi tạo 7 ngày. Cấu hình ngày lịch hoặc ngày thực điều trị, hỗ trợ lịch tuần và ngày nghỉ lễ. Chỉ tổng hợp dịch vụ thực, tách kỳ xuất khỏi sao chép và ra viện. Người có quyền xác nhận xuất đúng phiên bản.
@@ -620,20 +676,37 @@ Quầy SHALL tìm theo mã, căn cước theo quyền, tên, ngày hoặc năm s
 - **THEN** thấy ngày, người và phần thực làm đúng quyền, giữ bộ lọc và vị trí, không tạo lượt mới
 
 ### Requirement: POS-28 Phòng và hướng dẫn
-Điều phối SHALL chọn phòng còn phù hợp hoặc chờ theo lựa chọn có ghi nhận. Nhân viên hướng dẫn chỉ nhận người được giao, thấy danh sách đã ký và cập nhật tiến độ. Đếm tải riêng, không cấp quyền thực hiện từ nhiệm vụ hướng dẫn.
+Điều phối SHALL chọn phòng phù hợp hoặc chờ có ghi nhận. Giao hướng dẫn đích danh khi có chỉ định phù hợp, kể cả đang chờ đo. Chỉ người nhận hiện hành được nhận và hoàn tất. Đếm tải riêng, không cấp quyền thực hiện. Nếu đã giao, phải xong hướng dẫn trước phân giường ở mọi chế độ. Không tạo bước giả. Gợi ý hiển thị và duyệt nguyên nhóm có thể xếp ngay.
 
 #### Scenario: POS-28-S1 Tải hướng dẫn
-- **GIVEN** một người nhận hai bệnh nhân và đang hướng dẫn cả hai
+- **GIVEN** Điều phối giao đích danh hai bệnh nhân cho A và A đã nhận cả hai
 - **WHEN** đánh dấu một người đã hướng dẫn rồi gửi lại lệnh
-- **THEN** tải còn một, người còn lại vẫn đang hướng dẫn, không ghi hoàn thành thủ thuật
+- **THEN** tải của A còn một, người khác không thể nhận hoặc hoàn tất thay, không ghi hoàn thành thủ thuật
 
 #### Scenario: POS-28-S2 Phòng đã đầy
 - **GIVEN** quầy chọn Thực hiện và phòng mong muốn vừa hết giường
 - **WHEN** xét lại trước ghi
 - **THEN** thấy phòng khác hoặc tiếp tục chờ, không tự bắt đầu, không tạo thêm giường, không giữ máy trái phép
 
+#### Scenario: POS-28-S3 Hướng dẫn khi chưa đo
+- **GIVEN** lượt đã có chỉ định ký, cần hướng dẫn và chưa xác nhận đo
+- **WHEN** Điều phối giao cho người đủ quyền đo và người này nhận, xác nhận đã đo nhưng chưa hoàn tất hướng dẫn
+- **THEN** giữ mốc hàng, chỉ cho xem dự kiến, chưa đưa vào nhóm phân ngay, Auto và gán tay cũng không giữ người, giường hay máy điều trị
+- **AND** hoàn tất hướng dẫn mới xét lại toàn bộ điều kiện, không tự bắt đầu hoặc tự xác nhận đo
+
+#### Scenario: POS-28-S4 Bàn giao trước khi phân
+- **GIVEN** nhiệm vụ hướng dẫn chuyển từ A sang B khi A còn mở màn hình
+- **WHEN** A gửi hoàn tất bản cũ
+- **THEN** từ chối A, chỉ xác nhận hợp lệ của B cho nhiệm vụ hiện hành mới gỡ chặn hướng dẫn, không đổi trạng thái đo
+
+#### Scenario: POS-28-S5 Xem một lượt và duyệt nhóm
+- **GIVEN** có ba lượt đủ điều kiện ngay, một lượt không cần hướng dẫn, hai lượt khác dự kiến về sau
+- **WHEN** mở một lượt rồi xem và duyệt “Phân 3 lượt” sau khi kiểm đủ bệnh nhân, phòng, giường và người theo pha
+- **THEN** chỉ ghi ba lượt đúng phương án một lần, không giữ hai lượt tương lai, không tạo nhiệm vụ hướng dẫn giả, không tự bắt đầu
+- **AND** chỉ xem chi tiết không ghi, nhóm thay đổi phải xem lại theo LAN-04-S6
+
 ### Requirement: POS-29 Khoảng trống và kết hợp các pha
-Bộ xếp lịch SHALL ưu tiên hàng chờ và các ràng buộc hiện hành, dồn kế hoạch khả thi trong từng buổi và chỉ ra khoảng còn dùng được cùng giới hạn. Mặc định tuần tự. Chỉ chồng pha cùng lượt trong trường hợp W7A có phê duyệt cụ thể và đủ nguồn lực.
+Bộ giải SHALL giữ ưu tiên hàng chờ, dồn phần chưa chạy theo ca, chỉ ra cả khe ngắn đủ việc. Nhân viên đặt giờ, Điều phối chỉnh tăng ca có lưu vết. Việc mới dùng thời gian tăng thêm cần giờ cá nhân bao phủ cả đệm. Mặc định tuần tự. Chỉ chồng theo POS-25 với duyệt của bác sĩ trên lượt, đúng chính sách, gói áp dụng và đủ nguồn lực. Ưu tiên kiêm nhiệm hợp lệ trên cùng người bệnh và giường, sau đó xét người thứ hai hoặc tuần tự theo POS-19.
 
 #### Scenario: POS-29-S1 Thiếu đệm
 - **GIVEN** cuối sáng còn 45 phút và cần 45 phút cộng đệm 2 phút
@@ -641,7 +714,7 @@ Bộ xếp lịch SHALL ưu tiên hàng chờ và các ràng buộc hiện hành
 - **THEN** báo thiếu 2 phút, không đẩy qua nghỉ trưa, không sửa giờ thực, khách ngắn hơn chỉ được xét theo ưu tiên
 
 #### Scenario: POS-29-S2 Chồng pha có điều kiện
-- **GIVEN** hai kỹ thuật trên cùng bệnh nhân có pha máy cho phép kết hợp theo chỉ định
+- **GIVEN** hai kỹ thuật trên cùng bệnh nhân có pha máy cho phép kết hợp theo chỉ định và cấu hình loại chính tương ứng
 - **WHEN** thử với người trùng việc trực tiếp rồi với nguồn lực đủ
 - **THEN** loại lịch xung đột, với lịch hợp lệ giữ giường một lần theo hợp khoảng, hai lần thực hiện riêng và đủ người giám sát
 
@@ -649,6 +722,64 @@ Bộ xếp lịch SHALL ưu tiên hàng chờ và các ràng buộc hiện hành
 - **GIVEN** bước đầu đang chạy và bước mới cần giường chuyên dụng
 - **WHEN** bác sĩ bổ sung chỉ định vào phần còn lại khi máy đang bận
 - **THEN** tính lại phần chưa chạy, báo chờ hoặc đề xuất hợp lệ, giữ việc thật và dấu vết chuyển, không trả giường theo đồng hồ
+
+#### Scenario: POS-29-S4 Tăng ca và dồn phần chưa bắt đầu
+- **GIVEN** nhân viên đã đặt ca, Điều phối chỉnh giờ kết thúc thành 11:40 với mốc ngừng nhận trước 20 phút
+- **WHEN** tính lại lịch và cân nhắc thêm người đến thật
+- **THEN** ngừng nhận bình thường từ 11:20, chỉ xếp khi đủ thời gian trọn lượt kể cả đệm, đủ người, giường và máy
+- **AND** tính lại giờ ngừng nhận theo giờ kết thúc trừ số phút cấu hình, mặc định 20 phút, lưu người chỉnh và mốc trước sau
+- **AND** chỉ dồn phần chưa chạy, khoảng 30 phút liên tục là mục tiêu mềm, không cộng khoảng rời hoặc sinh hồ sơ, không sửa thời gian thực
+
+#### Scenario: POS-29-S5 Khám sáng và chuyển trọn điều trị sang chiều
+- **GIVEN** đã khám sáng, chưa bắt đầu điều trị và không đủ thời gian hoàn tất cả lượt điều trị
+- **WHEN** điều phối chuyển sang chiều và xác nhận lại người bệnh có mặt trong ca đủ điều kiện
+- **THEN** giữ kết quả khám và liên kết nguồn, kiểm lại chỉ định, điều kiện đo và nguồn lực, không tạo thêm lần khám, không tính thêm công khám, không tách một lần điều trị qua hai buổi
+
+#### Scenario: POS-29-S6 Khe ngắn vẫn có ích
+- **GIVEN** mục tiêu 30 phút, còn một khoảng chung liên tục 22 phút, phương án A cần 17 phút đã gồm đệm và B cần 24 phút
+- **WHEN** xem khoảng sử dụng được
+- **THEN** chỉ ra A đủ thời gian kèm nguồn lực và giờ, chưa đạt mục tiêu, không đề xuất B, không cộng các khoảng rời hoặc tự nhận thêm bệnh nhân
+
+#### Scenario: POS-29-S7 Giờ cá nhân trong ca kéo dài
+- **GIVEN** ca 11:30 kéo đến 11:40, A chưa khai giờ riêng, B đã khai đến 11:30, C khai rõ đủ đến 11:40, cả ba đang đi làm
+- **WHEN** xếp việc mới từ 11:15 tới 11:35 kể cả đệm
+- **THEN** trong ba người chỉ xét C nếu đủ điều kiện khác, không sửa giờ cá nhân của A hoặc B, không dừng việc thật đang chạy
+- **AND** giờ ngừng nhận mới là 11:20 khi cấu hình trừ 20 phút, không tự mở lại quầy đang tạm ngừng
+- **AND** khi tăng lần hai vẫn dùng cuối ca gốc để phân biệt phần kéo dài, kể cả khi chỉ đệm vượt qua mốc đó
+
+#### Scenario: POS-29-S8 Cặp được duyệt trên lượt
+- **GIVEN** loại và đúng cặp pha được cho phép, gói và chính sách tương thích, bác sĩ duyệt hai mục của lượt, đủ nguồn lực, pha chuẩn bị mẫu 5 phút rồi chạy máy 20 phút
+- **WHEN** pha chèn cùng đệm liên quan nằm trọn trong thời gian chạy máy thực tế
+- **THEN** chỉ xếp trong pha chạy máy, giữ một giường cho hợp khoảng, giữ người và máy theo nhiệm vụ, ghi riêng hai lần thực hiện theo xác nhận thực, không cộng hai buổi
+- **AND** các thời lượng đọc từ phiên bản thủ thuật, không cố định theo tên bệnh hay tên thủ thuật
+
+#### Scenario: POS-29-S9 Không đủ thời gian hoặc thiếu duyệt
+- **GIVEN** chỉ còn 12 phút chạy máy mà phần chèn kèm đệm cần 13 phút, hoặc bác sĩ chưa cho phép cặp ở lượt này
+- **WHEN** thử gợi ý, tự động, gán tay hay bắt đầu phần chèn
+- **THEN** chặn kết hợp, nêu điều kiện thiếu, tính lại tuần tự nếu chỉ định và thời gian cho phép, nếu không thì chờ xử lý
+- **AND** không rút ngắn thủ thuật, không lấn vào pha chuẩn bị hoặc kết thúc và không tự sửa chỉ định
+
+#### Scenario: POS-29-S10 Căn cứ thay đổi trong lúc chờ
+- **GIVEN** một phương án đã xem trước nhưng chưa bắt đầu phần chèn
+- **WHEN** loại áp dụng, phiên bản cặp, chỉ định, nguồn lực hoặc trạng thái chạy máy thay đổi
+- **THEN** kiểm lại trước khi ghi và trước khi bắt đầu, không dùng đề xuất cũ để khởi động phần chèn, giữ việc đang chạy và yêu cầu xử lý nếu chưa có phương án hợp lệ
+- **AND** lượt tiếp theo không kế thừa sự cho phép chồng pha chỉ từ lần kết hợp trước
+
+#### Scenario: POS-29-S11 Cùng người vừa giám sát vừa thực hiện
+- **GIVEN** loại chính cho phép đúng cặp, quy trình cho kiêm nhiệm, bác sĩ duyệt trên lượt, A đủ cả hai năng lực, còn tải và không bận việc trực tiếp
+- **WHEN** so hai lịch cùng kết quả phục vụ, một lịch A làm cả hai pha trên cùng bệnh nhân và giường, lịch kia cần thêm B
+- **THEN** ưu tiên A, giữ tải giám sát xuyên suốt và khóa khoảng trực tiếp của A kể cả đệm, không cấp A thêm việc trực tiếp trùng giờ
+
+#### Scenario: POS-29-S12 Cấm kiêm nhiệm nhưng cho kết hợp
+- **GIVEN** đúng cặp được duyệt nhưng quy trình không cho một người kiêm nhiệm hoặc người giám sát không đủ năng lực làm pha chèn
+- **WHEN** xếp lịch có B đủ điều kiện rồi thử lại khi B bận
+- **THEN** xét B làm phần chèn trong khi A tiếp tục giám sát, khi thiếu B thì xét tuần tự nếu hợp lệ, nếu không thì nêu lý do và chờ xử lý
+- **AND** không áp dụng ngoại lệ kiêm nhiệm này sang người bệnh hay giường khác
+
+#### Scenario: POS-29-S13 Mất điều kiện giữa lượt
+- **GIVEN** A đang giám sát và đã được dự kiến làm pha chèn trên cùng giường
+- **WHEN** máy tạm dừng hoặc A vừa bàn giao giám sát trước lúc bắt đầu pha chèn
+- **THEN** không khởi động theo lịch cũ, kiểm lại người thực, tải và thời gian còn lại, không xóa lịch sử hoặc tự duyệt tiếp tục máy
 
 ### Requirement: POS-30 Kiêm nhiệm và đối chiếu cuối ngày
 Cơ sở SHALL phân trách nhiệm hoàn thiện cho phòng riêng hoặc bác sĩ có quyền theo W5A. Cuối ngày liệt kê việc còn thiếu theo người chịu trách nhiệm, tách chờ xác nhận điều trị khỏi đủ điều kiện ra viện.

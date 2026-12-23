@@ -2,7 +2,9 @@
 
 [Quyết định ba vai trò tại quầy](../../../Docs/process/records.md#desk-roles-20261218) · Chỉ Chủ phòng khám (OWNER), Quản trị viên (ADMIN) và Điều phối viên (TEAM_LEAD) đăng nhập. Cả ba xử lý trọn lượt tại quầy, gồm ghi nhận theo chỉ định thực tế, theo dõi liệu trình và xử lý ngoại lệ. Chỉ OWNER và ADMIN quản lý cấu hình, danh mục, năng lực và tài khoản. Quyền khôi phục Owner và giữ khóa phục hồi dành riêng cho OWNER. Ghi riêng người thao tác, người thực hiện và căn cứ chuyên môn.
 
-Revision 17/12/2026: **48/48 tasks implementation hoàn thành**. [Triển khai local theo phê duyệt](../../../Docs/process/records.md#oc01-approved-oc02-start-20261217). Đã lưu cùng OC-03 ở [mốc 62152a0](../../../Docs/process/records.md#oc02-oc03-checkpoint-20261217). Chưa push hoặc archive.
+20/12/2026 · **50/50 tasks**. Đã kiểm bổ sung 2.14 trên giao diện, API và PostgreSQL 18.7 cách ly. [Tạo nhân viên và chuyển Nghỉ](../../../Docs/process/records.md#desk-employee-creation-20261220).
+
+18/12/2026 · **49/49 tasks** đã kiểm tại máy, gồm R3.1 sau mốc 48/48. [Triển khai local theo phê duyệt](../../../Docs/process/records.md#oc01-approved-oc02-start-20261217). Đã lưu cùng OC-03 ở [mốc 62152a0](../../../Docs/process/records.md#oc02-oc03-checkpoint-20261217). Chưa push hoặc archive.
 
 Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification nêu trong dòng; nếu lớn hơn tách trước khi thực hiện, không cộng thành cam kết tiến độ. Dependency/migration/authority xem design và DB manifest. Mỗi Use Case có unit tests qua fake port, DB-specific dùng PG18 thật. Chỉ đánh Done khi có actual evidence; fixture/AC còn ở kế hoạch là Not Run.
 
@@ -37,6 +39,7 @@ Mỗi task là lát cắt mục tiêu dưới khoảng2 giờ gồm verification
 - [x] 2.11 Đọc bản danh mục và nhân viên theo mốc lịch sử qua cổng công khai, tách khỏi lựa chọn hiện hành. Thử mã đã ngừng và mốc không đủ rõ. CAT-07 CAT-04 CAT-03
 - [x] 2.12 Cung cấp trạng thái trực và lịch người chuyển máy. Thử nhân viên nghỉ khi có việc thật và lượt đã gán chưa tiếp xúc. CAT-02 CAT-06
 - [x] 2.13 Công bố cấu hình có phiên bản và kiểm quyền, lỗi thời, thu hồi và chuyển bản. Thử thay ngưỡng hai chiều và thêm thủ thuật dùng máy không thuộc bộ mẫu. CAT-05 CAT-09
+- [x] 2.14 CAT-03-S8, CAT-03-S9, CAT-06-S7. Kiểm form và API tạo nhân viên với lý do tùy chọn, kiểm người tạo, giờ và chống ghi lặp trên PostgreSQL. Từ chối chuyển Nghỉ thiếu lý do tại quầy và API.
 
 ## 3. Infrastructure
 

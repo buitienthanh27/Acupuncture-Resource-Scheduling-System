@@ -1,0 +1,255 @@
+{
+  "revision": "834a93d",
+  "workingTreePatch": true,
+  "fixtureOnly": true,
+  "windowsBuild": 26300,
+  "cloudinaryLive": "DeferredByOwner",
+  "unsupportedPlatform": {
+    "case": "simulated Windows 10 x64 build 19045 on the Windows 11 development PC",
+    "before": {
+      "manifest": "4ceba666fd6c8876b86992d52745ba4e06b13589e463ac24b70c750f094622b0",
+      "simulatedBuild": 19045,
+      "mode": "stage",
+      "status": 0,
+      "platformRejected": false,
+      "programCreated": true,
+      "dataWrites": 0
+    },
+    "after": {
+      "manifest": "64f6141dde1c1c425ce0d05252089626fd8dcf92cfcd0d0ace82ca902485810e",
+      "exitStatus": 1,
+      "platformRejected": true,
+      "programCreated": false,
+      "dataWrites": 0
+    }
+  },
+  "localRecovery": {
+    "fromEncryptedLocalArchive": true,
+    "sourceClusterStoppedBeforeRestore": true,
+    "selectedPointAgeMs": 3430,
+    "simulatedOwnerKeyWaitMs": 254,
+    "readyAfterReviewMs": 18874,
+    "newEpochBackupMs": 3139,
+    "verifiedTables": 26,
+    "oldPostgresCredentialRejected": true
+  },
+  "setup": {
+    "fileName": "ClinicFlow-Setup-84b38399-0872-4891-b595-51fbaa1d60ec.exe",
+    "sha256": "9c5d92769651853d0bd8b0b35d3cddb7de8fc02667630ff65baa3ec1384f6dde",
+    "manifest": "64f6141dde1c1c425ce0d05252089626fd8dcf92cfcd0d0ace82ca902485810e",
+    "installedOnTrialPC": false
+  },
+  "activeTrayUpgrade": {
+    "status": "NotRun",
+    "reason": "Windows UAC did not grant elevation",
+    "trialWindowHiddenObserved": true
+  },
+  "uiProfile": {
+    "node": "v24.21.0",
+    "browser": "159.0.8154.108",
+    "patients": 10005,
+    "ordinary": {
+      "first": {
+        "search": 363.7,
+        "recommend": 994.4,
+        "forecast": 536.4
+      },
+      "repeat": [
+        {
+          "search": 316.9,
+          "recommend": 682.3,
+          "forecast": 480.9
+        },
+        {
+          "search": 326.8,
+          "recommend": 585.2,
+          "forecast": 463.9
+        },
+        {
+          "search": 323.3,
+          "recommend": 576.4,
+          "forecast": 491.9
+        },
+        {
+          "search": 317,
+          "recommend": 594.9,
+          "forecast": 476.2
+        },
+        {
+          "search": 326.6,
+          "recommend": 699.2,
+          "forecast": 487
+        },
+        {
+          "search": 315.6,
+          "recommend": 573,
+          "forecast": 458.2
+        },
+        {
+          "search": 321.1,
+          "recommend": 585.4,
+          "forecast": 456.4
+        },
+        {
+          "search": 328.5,
+          "recommend": 586.2,
+          "forecast": 450.2
+        },
+        {
+          "search": 317.3,
+          "recommend": 928.3,
+          "forecast": 460.4
+        },
+        {
+          "search": 319.3,
+          "recommend": 586.3,
+          "forecast": 466.8
+        },
+        {
+          "search": 316.2,
+          "recommend": 683,
+          "forecast": 459.7
+        },
+        {
+          "search": 324.1,
+          "recommend": 589.4,
+          "forecast": 471.9
+        }
+      ]
+    },
+    "whileBackingUp": {
+      "first": {
+        "search": 320.1,
+        "recommend": 925.4,
+        "forecast": 483
+      },
+      "repeat": [
+        {
+          "search": 359.3,
+          "recommend": 905.7,
+          "forecast": 459.7
+        },
+        {
+          "search": 356.5,
+          "recommend": 911.4,
+          "forecast": 531.3
+        },
+        {
+          "search": 319.8,
+          "recommend": 580.4,
+          "forecast": 494.1
+        },
+        {
+          "search": 317,
+          "recommend": 698.9,
+          "forecast": 548.1
+        },
+        {
+          "search": 321.3,
+          "recommend": 915.7,
+          "forecast": 530.2
+        },
+        {
+          "search": 320.4,
+          "recommend": 602,
+          "forecast": 572.3
+        },
+        {
+          "search": 321.6,
+          "recommend": 928.7,
+          "forecast": 501.2
+        },
+        {
+          "search": 316.1,
+          "recommend": 925.8,
+          "forecast": 539.8
+        },
+        {
+          "search": 328.9,
+          "recommend": 939,
+          "forecast": 544.7
+        },
+        {
+          "search": 326.4,
+          "recommend": 943.5,
+          "forecast": 511.4
+        },
+        {
+          "search": 317.2,
+          "recommend": 912.8,
+          "forecast": 500.1
+        },
+        {
+          "search": 350.8,
+          "recommend": 602.3,
+          "forecast": 493.5
+        }
+      ]
+    },
+    "backupMode": "pg_basebackup tar + WAL stream, 768 KiB/s",
+    "repeatSamples": 12,
+    "viewport": "1440x900",
+    "beforeAndAfterSameBackupStreaming": true,
+    "observedProcessPeakKiB": 174068,
+    "rendererAssetsMatchingSetup": 32,
+    "method": "Headless Chromium and isolated Node/PG test host",
+    "durations": {
+      "ordinary": {
+        "search": {
+          "firstMs": 363.7,
+          "repeats": 12,
+          "p95Ms": 328.5,
+          "failures": 0
+        },
+        "recommend": {
+          "firstMs": 994.4,
+          "repeats": 12,
+          "p95Ms": 928.3,
+          "failures": 0
+        },
+        "forecast": {
+          "firstMs": 536.4,
+          "repeats": 12,
+          "p95Ms": 491.9,
+          "failures": 0
+        }
+      },
+      "whileBackingUp": {
+        "search": {
+          "firstMs": 320.1,
+          "repeats": 12,
+          "p95Ms": 359.3,
+          "failures": 0
+        },
+        "recommend": {
+          "firstMs": 925.4,
+          "repeats": 12,
+          "p95Ms": 943.5,
+          "failures": 0
+        },
+        "forecast": {
+          "firstMs": 483,
+          "repeats": 12,
+          "p95Ms": 572.3,
+          "failures": 0
+        }
+      }
+    },
+    "percentile": "nearest rank",
+    "thresholdApproved": false
+  },
+  "electronWorkflow": {
+    "fixtureOnly": true,
+    "entry": "scripts/demo/main.mjs --verify-demo",
+    "passing": [
+      "OWNER /resources",
+      "TEAM_LEAD /board",
+      "ADMIN /catalog",
+      "returning patient and prior employee",
+      "demo roles and reports",
+      "daily Excel saved and acknowledged by Electron Main",
+      "KPI Excel, route binding and overwrite protection",
+      "tray reopens verified route and preserves login"
+    ]
+  }
+}
