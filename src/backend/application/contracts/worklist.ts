@@ -35,6 +35,7 @@ export interface MeasurementCommand {
   measuredAt?: number
   systolic?: number
   diastolic?: number
+  reviewRequired?: true
 }
 export interface MeasurementActor extends WorkViewer {
   canMeasure: boolean

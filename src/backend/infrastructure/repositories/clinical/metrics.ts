@@ -59,6 +59,7 @@ export class PgClinicalMetrics implements ClinicalMetricsReader<Tx>{
         ${ms('v.queued_for_bed_at')} AS queued, CASE WHEN v.status='QUEUED_FOR_BED'
           THEN (to_jsonb(v)->>'bp_measured_at') IS NOT NULL ELSE false END AS measured
       FROM visits v WHERE NOT v.is_retroactive_backfill AND v.arrived_at<=$3
+        AND v.cancel_or_stop_reason IS DISTINCT FROM 'WRONG_PATIENT_AT_RECEPTION'
         AND ((v.arrived_at>=$1 AND v.arrived_at<$2) OR v.status IN ('WAITING_INITIAL_EXAM','PENDING_EXTERNAL',
           'PENDING_ORDER_DETAILS','TEMPORARILY_ABSENT','QUEUED_FOR_BED','ALLOCATED'))`,[...period,new Date(w.asOf),windowKey])
     const result:ClinicalMetrics={attendance:attendance.rows,actual:{sessions:[],methods:[]},history:{sessions:[],methods:[]},

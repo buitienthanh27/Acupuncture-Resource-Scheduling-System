@@ -47,6 +47,17 @@
 .fields,.fields label,.step{display:flex;flex-direction:column;gap:15px;min-width:0}
 .fields label{font-size:13px;font-weight:600;gap:6px}
 .fields label :is(input,textarea,select){font-weight:400}
+.fields .reviewToggle{flex-direction:row;align-items:center;gap:8px;min-height:44px}
+.reviewFields{display:grid;gap:10px;min-width:0;padding:12px;border:1px solid var(--cf-rule);border-radius:var(--cf-radius)}
+.queueButton{min-height:44px}
+.reviewQueue{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;border:1px solid var(--cf-rule);border-radius:var(--cf-radius);background:white;overflow:auto}
+.reviewColumns{display:grid;grid-template-columns:minmax(220px,285px) minmax(0,1fr);flex:1;min-height:0}
+.reviewColumns>.list{border:0;border-right:1px solid var(--cf-rule);border-radius:0;overflow:auto}
+.reviewColumns .row span{grid-column:1/-1}
+.reviewColumns .body{overflow-wrap:anywhere}
+@media(max-width:760px){.reviewColumns{grid-template-columns:minmax(0,1fr);min-height:max-content}
+ .reviewColumns>.list{max-height:34dvh;border-right:0;border-bottom:1px solid var(--cf-rule)}
+ .reviewColumns .body{overflow:visible}}
 .fields input[readonly]{background:#f2f6f4}
 .strip,.permit,.info,.warning{border:1px solid #c3e0d5;background:#edf8f2;color:#11574d;padding:13px 16px;border-radius:12px;line-height:1.55;margin-bottom:12px;overflow-wrap:anywhere}
 .warning{background:#fff6e4;color:#83410d;border-color:#ead2a2;margin:0 0 8px}

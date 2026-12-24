@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg'
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { FlowVisit, BoardVisit,FlowStore,RecordExchange,WorkIssue } from '../../../application/ports/clinical/flow.js'
-import type { FlowActor } from '../../../application/contracts/clinical-flow.js'
+import type { FlowActor, TodayQuery } from '../../../application/contracts/clinical-flow.js'
 
 function changed(count:number|null) {
   if(count!==1)throw new DomainError('STALE_REVISION')
@@ -19,12 +19,6 @@ export class PgFlow implements FlowStore {
       if(!(await db.query('SELECT 1 FROM patients WHERE internal_code=$1',[code])).rowCount)return code
     }
   }
-  async intakeMatches(tx:Tx,name:string,phone?:string) {
-    return (await this.resolve(tx).query<{id:string;version:number}>(`
-      SELECT id,version FROM patients
-      WHERE clinical_name_key(display_name)=clinical_name_key($1) OR phone_normalized=$2
-      ORDER BY id FOR SHARE`,[name,phone])).rows
-  }
   async visit(tx:Tx,id:string,lock:boolean) {
     const db=this.resolve(tx)
     if(lock){
@@ -37,6 +31,7 @@ export class PgFlow implements FlowStore {
     const result=await db.query<FlowVisit>(`SELECT v.id AS "visitId",v.patient_id AS "patientId",v.version,
       c.id AS "courseId",c.version AS "courseVersion",c.completed_sessions AS completed,c.total_sessions AS total,
       v.status AS state,v.intake_window_snapshot->>'windowKey' AS "windowKey",v.bp_measured_at IS NOT NULL AS measured,
+      (v.bp_review_required AND v.bp_reviewed_at IS NULL) AS "screeningPending",
       v.bp_systolic AS systolic,v.bp_diastolic AS diastolic,
       floor(extract(epoch FROM v.bp_measured_at)*1000)::float8 AS "measuredAt",
       EXISTS(SELECT FROM visits prior WHERE prior.patient_id=v.patient_id AND prior.id<>v.id
@@ -136,6 +131,10 @@ export class PgFlow implements FlowStore {
       v.bp_measured_at IS NOT NULL AS measured, e.exam_desk_id AS desk,e.examiner_employee_id AS doctor,
       e.version AS "examVersion",t.bed_id AS bed,t.status AS "sessionStatus",
       t.version AS "sessionVersion",coalesce(t.dispatch_explanation->'workIssues','[]'::jsonb) AS issues,
+      CASE WHEN review.id IS NOT NULL THEN jsonb_build_object('id',review.id,'version',review.version,'status',
+        CASE WHEN review.status='OPEN' AND (NOT review.needs_category OR review.category IS NOT NULL)
+          AND (NOT review.needs_diagnosis OR review.diagnosis IS NOT NULL) THEN 'READY' ELSE review.status END)
+      END AS "reviewStatus",
       EXISTS(SELECT FROM visit_work_assignments a WHERE a.visit_id=v.id AND a.position='GUIDE'
         AND a.ended_at IS NULL AND a.status IN ('ASSIGNED','IN_PROGRESS')) AS guiding,
       EXISTS(SELECT FROM visit_work_assignments a WHERE a.visit_id=v.id AND a.position='GUIDE'
@@ -159,6 +158,7 @@ export class PgFlow implements FlowStore {
         WHERE s.session_id=t.id AND s.status<>'SKIPPED'),'[]'::jsonb) AS phases
       FROM visits v
       LEFT JOIN initial_examinations e ON e.visit_id=v.id AND e.status<>'CANCELLED'
+      LEFT JOIN visit_clinical_reviews review ON review.visit_id=v.id AND review.status IN ('OPEN','RETURNED','DECLINED')
       LEFT JOIN treatment_orders o ON o.visit_id=v.id
       LEFT JOIN treatment_sessions t ON t.visit_id=v.id AND t.status IN ('RESERVED','IN_PROGRESS','AWAITING_CLEANUP')
       WHERE NOT v.is_retroactive_backfill AND v.status NOT IN ('COMPLETED','INTERRUPTED','LEFT_WAITING')
@@ -166,7 +166,8 @@ export class PgFlow implements FlowStore {
       ORDER BY since,v.id`,[key])).rows
   }
   async measured(tx:Tx,ids:string[]) {
-    return (await this.resolve(tx).query<{id:string}>('SELECT id FROM visits WHERE id=ANY($1::uuid[]) AND bp_measured_at IS NOT NULL',[ids])).rows.map(r=>r.id)
+    return (await this.resolve(tx).query<{id:string}>(`SELECT v.id FROM visits v WHERE v.id=ANY($1::uuid[])
+      AND v.bp_measured_at IS NOT NULL AND (NOT v.bp_review_required OR v.bp_reviewed_at IS NOT NULL)`,[ids])).rows.map(r=>r.id)
   }
   async daily(tx:Tx,patientId:string,now:number){
     const result=await this.resolve(tx).query<{day:string;used:number;allowed:number}>(`
@@ -198,21 +199,21 @@ export class PgFlow implements FlowStore {
       [courseId,patientId])).rows[0]
     return row?.deferred?row.id:null
   }
-  async lastOrder(tx:Tx,v:FlowVisit){
+  async lastOrder(tx:Tx,v:Parameters<FlowStore['lastOrder']>[1]){
     const rows=await this.resolve(tx).query<{visitId:string;orderId:string;version:number;diagnosisId:string;employeeId:string;signerId:string}>(`
       SELECT prior.id AS "visitId",o.id AS "orderId",o.version,d.diagnosis_code_id AS "diagnosisId",
         d.confirmed_by_employee_id AS "employeeId",o.confirmed_by_user_id AS "signerId"
       FROM visits prior JOIN treatment_orders o ON o.visit_id=prior.id
       JOIN patient_diagnoses d ON d.id=prior.patient_diagnosis_id AND d.effective_to IS NULL
-      WHERE prior.course_id=$1 AND prior.patient_id=$2 AND prior.id<>$3 AND NOT prior.is_retroactive_backfill
+      WHERE prior.patient_id=$2 AND NOT prior.is_retroactive_backfill
       AND o.clinical_review->>'actor'=o.confirmed_by_user_id::text
       AND o.clinical_review->>'employeeId'=d.confirmed_by_employee_id::text
       AND nullif(btrim(d.source_ref),'') IS NOT NULL
       AND prior.id=(SELECT p.id FROM visits p JOIN treatment_orders po ON po.visit_id=p.id
-        WHERE p.course_id=$1 AND p.id<>$3 ORDER BY p.arrived_at DESC,p.id LIMIT 1)
+        WHERE p.course_id=$1 AND p.id IS DISTINCT FROM $3::uuid ORDER BY p.arrived_at DESC,p.id LIMIT 1)
       AND (prior.status='COMPLETED' OR (prior.status='LEFT_WAITING' AND prior.cancel_or_stop_reason='SHIFT_CAPACITY_DEFERRED'
-        AND prior.id=(SELECT deferred_from_visit_id FROM visits WHERE id=$3)))
-      ORDER BY prior.arrived_at DESC LIMIT 1 FOR SHARE OF o,d`,[v.courseId,v.patientId,v.visitId])
+        AND prior.id=CASE WHEN $3::uuid IS NULL THEN $4::uuid ELSE (SELECT deferred_from_visit_id FROM visits WHERE id=$3) END))
+      FOR SHARE OF o,d`,[v.courseId,v.patientId,v.visitId,v.deferred])
     return rows.rows[0]??null
   }
   async endGuidance(tx:Tx,id:string){
@@ -230,6 +231,7 @@ export class PgFlow implements FlowStore {
           FROM jsonb_array_elements(o.ordered_items) WITH ORDINALITY AS s(item,n)),
         o.confirmed_by_user_id,jsonb_build_object('sourceOrder',o.id,'sourceVersion',o.version,'checkedBy',$4::uuid,
           'checkedAt',$5::timestamptz,'employeeId',o.clinical_review->'employeeId','actor',o.confirmed_by_user_id)
+          || jsonb_strip_nulls(jsonb_build_object('primaryGroupId',o.clinical_review->'primaryGroupId'))
       FROM treatment_orders o WHERE o.id=$2 AND o.version=$3`,[v.visitId,source,version,actor,stamp])).rowCount)
     changed((await db.query(`UPDATE visits v SET diagnosis_snapshot=p.diagnosis_snapshot,patient_diagnosis_id=p.patient_diagnosis_id,
       queued_for_bed_at=$3,status='QUEUED_FOR_BED',version=v.version+1,updated_at=$3
@@ -290,16 +292,18 @@ export class PgFlow implements FlowStore {
   async followUp(tx:Tx,actor:FlowActor) {
     const rows=await this.resolve(tx).query<{visitId:string;patientCode:string;patientName:string;status:string}>(`SELECT v.id AS "visitId",
       p.internal_code AS "patientCode",p.display_name AS "patientName",CASE WHEN c.status='COMPLETED' THEN 'DETAIL_REQUESTED'
+        WHEN v.status='QUEUED_FOR_BED' AND v.bp_review_required AND v.bp_reviewed_at IS NULL THEN 'SCREENING_REVIEW'
         WHEN v.status='QUEUED_FOR_BED' THEN 'DAY_LIMIT_REVIEW'
         WHEN t.status='IN_PROGRESS' THEN 'PAUSED' ELSE t.status END AS status
       FROM visits v JOIN patients p ON v.patient_id=p.id
       JOIN treatment_courses c ON c.id=v.course_id LEFT JOIN treatment_sessions t ON t.visit_id=v.id AND t.status<>'CANCELLED'
       JOIN treatment_orders o ON o.visit_id=v.id WHERE NOT v.is_retroactive_backfill AND
       (($1='DOCTOR' AND o.confirmed_by_user_id=$2 AND v.status='QUEUED_FOR_BED' AND
-        (SELECT count(DISTINCT prior.id) FROM visits prior JOIN treatment_sessions done ON done.visit_id=prior.id
+        ((v.bp_review_required AND v.bp_reviewed_at IS NULL)
+        OR (SELECT count(DISTINCT prior.id) FROM visits prior JOIN treatment_sessions done ON done.visit_id=prior.id
           WHERE prior.patient_id=p.id AND prior.id<>v.id AND (done.actual_started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=
           (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)>=COALESCE((SELECT max(total) FROM patient_day_limits
-            WHERE patient_id=p.id AND treatment_day=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date),1))
+            WHERE patient_id=p.id AND treatment_day=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date),1)))
       OR ($1='DOCTOR' AND o.confirmed_by_user_id=$2 AND v.status='COMPLETED' AND c.status='ACTIVE' AND t.status='COMPLETED'
         AND NOT EXISTS(SELECT 1 FROM visits n WHERE n.course_id=c.id AND n.arrived_at>v.arrived_at))
       OR ($1='DOCTOR' AND (
@@ -312,5 +316,55 @@ export class PgFlow implements FlowStore {
         CASE WHEN t.actual_started_at IS NULL THEN t.primary_employee_id END)))
       ORDER BY v.arrived_at ASC`,[actor.position,actor.accountId,actor.employeeId,actor.mayApproveResume])
     return rows.rows
+  }
+  async resolveScreening(tx:Tx,visitId:string,version:number,account:string){
+    const result=await this.resolve(tx).query(`
+      UPDATE visits SET bp_reviewed_by=$3,bp_reviewed_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp()
+      WHERE id=$1 AND version=$2 AND bp_review_required AND bp_reviewed_at IS NULL
+        AND status IN ('WAITING_INITIAL_EXAM','IN_INITIAL_EXAM','PENDING_ORDER_DETAILS','QUEUED_FOR_BED')`,[visitId,version,account])
+    return result.rowCount===1
+  }
+  async markWrongPatient(tx:Tx,actor:string,visitId:string,version:number){
+    const saved=await this.resolve(tx).query(`
+      UPDATE visits v SET status='LEFT_WAITING',cancel_or_stop_reason='WRONG_PATIENT_AT_RECEPTION',
+        version=version+1,updated_at=clock_timestamp()
+      WHERE v.id=$1 AND v.version=$2 AND v.checked_in_by_user_id=$3 AND NOT v.is_retroactive_backfill
+        AND v.status IN ('WAITING_INITIAL_EXAM','PENDING_ORDER_DETAILS','PENDING_EXTERNAL')
+        AND v.bp_measured_at IS NULL AND v.patient_diagnosis_id IS NULL
+        AND NOT EXISTS(SELECT 1 FROM initial_examinations x WHERE x.visit_id=v.id)
+        AND NOT EXISTS(SELECT 1 FROM visit_work_assignments a WHERE a.visit_id=v.id)
+        AND NOT EXISTS(SELECT 1 FROM treatment_orders o WHERE o.visit_id=v.id)
+        AND NOT EXISTS(SELECT 1 FROM treatment_sessions t WHERE t.visit_id=v.id)`,[visitId,version,actor])
+    return saved.rowCount===1
+  }
+  async today(tx:Tx,day:string,{filter,offset}:TodayQuery){
+    const result=await this.resolve(tx).query(`
+      WITH today AS MATERIALIZED (
+        SELECT v.id,v.patient_id,v.status,v.version,v.arrived_at,v.bp_measured_at IS NOT NULL AS measured,
+          CASE WHEN status IN ('COMPLETED','INTERRUPTED') THEN 'COMPLETED'
+            WHEN status='LEFT_WAITING' THEN CASE WHEN cancel_or_stop_reason='SHIFT_CAPACITY_DEFERRED'
+              AND NOT EXISTS(SELECT 1 FROM visits n WHERE n.deferred_from_visit_id=v.id)
+              AND NOT EXISTS(SELECT 1 FROM visits n WHERE n.course_id=v.course_id
+                AND n.arrived_at>v.arrived_at AND NOT n.is_retroactive_backfill)
+              THEN 'RETURNING' ELSE 'LEFT' END
+            ELSE 'OPEN' END AS bucket
+        FROM visits v WHERE NOT v.is_retroactive_backfill
+          AND v.cancel_or_stop_reason IS DISTINCT FROM 'WRONG_PATIENT_AT_RECEPTION'
+          AND v.arrived_at>=($1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+          AND v.arrived_at<(($1::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+      ), page AS (
+        SELECT * FROM today WHERE $2='ALL' OR bucket=$2 ORDER BY arrived_at DESC,id LIMIT 50 OFFSET $3
+      )
+      SELECT (SELECT coalesce(jsonb_object_agg(bucket,n),'{}') FROM
+        (SELECT bucket,count(*) AS n FROM today GROUP BY bucket) c) AS counts,
+        totals.present,totals.patients,
+        (SELECT coalesce(jsonb_agg(jsonb_build_object('visitId',v.id,'version',v.version,'status',v.status,
+          'bucket',v.bucket,'measured',v.measured,'patientId',p.id,'internalCode',p.internal_code,
+          'displayName',p.display_name,'arrivedAt',extract(epoch FROM v.arrived_at)*1000)
+          ORDER BY v.arrived_at DESC,v.id),'[]')
+          FROM page v JOIN patients p ON p.id=v.patient_id) AS items
+      FROM (SELECT count(*) FILTER (WHERE bucket='OPEN' AND status<>'TEMPORARILY_ABSENT')::int AS present,
+        count(DISTINCT patient_id)::int AS patients FROM today) totals`,[day,filter,offset])
+    return {...result.rows[0],day,offset}
   }
 }

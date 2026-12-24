@@ -9,15 +9,35 @@ import {can,time,type Control,type Detail,type Job,type Options} from './types'
 import s from './Clinical.module.css'
 
 type Props={data:Detail;job:Job;control:Control;draft:(active:boolean)=>void}
+const assessmentDraft={source:'',reason:''}
+type AssessmentDraft=typeof assessmentDraft
+const readyAssessment=(value:AssessmentDraft)=>!!(value.source.trim()&&value.reason.trim())
+const cleanAssessment=(value:AssessmentDraft)=>({source:value.source.trim(),reason:value.reason.trim()})
+
+export function AssessmentFields({subject,value,change}:{subject:string;value:AssessmentDraft;change:(value:AssessmentDraft)=>void}){
+  return <>
+    <label>Căn cứ rà {subject}<input value={value.source} maxLength={120}
+      onChange={e=>change({...value,source:e.target.value})}/></label>
+    <label>Lý do rà {subject}<textarea value={value.reason} rows={2} maxLength={500}
+      onChange={e=>change({...value,reason:e.target.value})}/></label>
+  </>
+}
+
 function Screening({data,control,job}:Props){
   const {ask,modal}=useConfirmation(control.busy)
   const bp=data.pressure
   return <div className={w.vitals}>
     <span>{data.returning?'Quay lại':data.returning===false?'Khám lần đầu':'Lượt khám'}{data.total!=null?' · '+data.completed+'/'+data.total+' buổi':''}</span>
     <Icon name={data.measured?'ready':'history'}/>
-    <strong>{!data.measured?'Chưa xác nhận đo huyết áp':bp?.systolic!=null&&bp.diastolic!=null?
-      'Huyết áp '+bp.systolic+'/'+bp.diastolic+' mmHg':'Đã xác nhận đo huyết áp · Không có trị số'}</strong>
+    <strong>{!data.measured?'Chưa xác nhận đo huyết áp':bp?.systolic!=null||bp?.diastolic!=null?
+      'Huyết áp '+(bp.systolic??'—')+'/'+(bp.diastolic??'—')+' mmHg':'Đã xác nhận đo huyết áp · Không có trị số'}</strong>
     {data.measured&&bp?.at&&<small>{time(bp.at)}</small>}
+    {data.screeningPending&&<><strong>Chờ bác sĩ xác nhận sau khi đo</strong>
+      {can(data,'SIGN_ORDER')&&<button disabled={control.busy} onClick={()=>ask({
+        title:'Xác nhận đã xử lý sau đo?',message:'Xác nhận theo đánh giá của bác sĩ phụ trách lượt này.',
+        action:'Xác nhận đã xử lý',run:()=>void control.send(data,{action:'RESOLVE_SCREENING',
+          visitId:data.visitId,visitVersion:data.visitVersion},'Đã ghi nhận xử lý sau đo.')
+      })}>Xác nhận đã xử lý</button>}</>}
     {!data.measured && data.canMeasure?<button disabled={control.busy} onClick={()=>ask({
       title:'Xác nhận đã đo huyết áp?',message:job.patientName+' · '+job.patientCode+' — Chỉ xác nhận khi đã đo ở lượt này.',
       action:'Đã đo',run:()=>void control.send(data,{action:'MEASURE',visitId:data.visitId,version:data.visitVersion,confirmed:true},'Đã ghi nhận đo huyết áp.')
@@ -59,7 +79,8 @@ export function Doctor(props:Props){
           examVersion:data.examVersion},'Đã bắt đầu khám.')}>Bắt đầu khám <Icon name="arrow"/></button>}
     </div>
   </div>
-  if(!data.options)return <p className={s.empty}>Lượt đã chuyển bước. Hãy kiểm tra danh sách mới.</p>
+  if(!data.options)return data.screeningPending?<div className={s.body}><Screening {...props}/></div>:
+    <p className={s.empty}>Lượt đã chuyển bước. Hãy kiểm tra danh sách mới.</p>
   return <Prescription key={data.state} {...props} options={data.options}/>
 }
 
@@ -77,11 +98,13 @@ function Prescription(props:Props & {options:Options}){
   // Never restore a signature choice, even if the doctor and the assignment still match.
   const [form,setForm,restored]=useEditorState('rx-'+data.visitId+'-'+data.state+'-'+data.examVersion,{
     applied:'',result:'',diagnosis:'',primary:'',packageId:'',source:'',total:data.total?.toString()??'',
-    ids:[] as string[],revision:data.configVersion
+    ids:[] as string[],revision:data.configVersion,recordCategory:false,
+    categoryEvidence:assessmentDraft,diagnosisEvidence:assessmentDraft
   })
   const {result,diagnosis,primary,packageId,source,total,ids,revision}=form
   const update=(change:Partial<typeof form>)=>{draft(true);setForm(old=>({...old,...change}))}
   const [rule,approve]=useState('')
+  const [reviewNote,setReviewNote]=useState('')
   const [editing,edit]=useState(false)
   const noteField=useRef<HTMLTextAreaElement>(null)
   const template=options.templates?.find(t=>t.groupId===primary)
@@ -108,21 +131,59 @@ function Prescription(props:Props & {options:Options}){
   const input={visitId:data.visitId,visitVersion:data.visitVersion,examVersion:data.examVersion}
   const selectedCode=options.diagnoses.find(d=>d.id===diagnosis)
   const selectedGroup=options.primaryGroups.find(g=>g.id===primary)
-  const blocked=busy||!fresh||!selectedCode||!!primary&&!selectedGroup||!selected||!ids.length||!list.every(Boolean)||!source.trim()||
-    (initial&&!result.trim())||!Number.isSafeInteger(+total)||+total<1||options.reviewRequired||!can(data,'SIGN_ORDER')
+  const categoryNotice=options.categoryNotices?.find(notice=>notice.categoryId===selectedGroup?.id)
+  const currentCategory=options.primaryGroups.find(g=>g.id===options.currentCategoryId)
+  const changingCategory=!!(selectedGroup&&options.currentCategoryId&&selectedGroup.id!==options.currentCategoryId)
+  const wantsCategory=changingCategory||!!(categoryNotice&&form.recordCategory)
+  const needsDiagnosis=options.reviewRequired
+  const canAssessCategory=!!data.mayReviewCategory
+  const canAssessDiagnosis=!!data.mayReviewDiagnosis
+  const review=data.clinicalReview
+  const baseBlocked=busy||!fresh||!selectedCode||!!primary&&!selectedGroup||!selected||!ids.length||!list.every(Boolean)||!source.trim()||
+    (initial&&!result.trim())||!Number.isSafeInteger(+total)||+total<1||!can(data,'SIGN_ORDER')
+  const blocked=baseBlocked||!!review||
+    (wantsCategory&&(!canAssessCategory||!readyAssessment(form.categoryEvidence)))||
+    (needsDiagnosis&&(!canAssessDiagnosis||!readyAssessment(form.diagnosisEvidence)))
   const {between,transition}=options.buffers
   const minutes=list[0]?.steps[1]?.durationMinutes??0
   const needs=(list[1]?.totalMinutes??0)+Math.max(transition,between)
   const fits=needs<=minutes
   const resetItems=(next:string[])=>{update({ids:next,applied:''});approve('')}
+  const prescription={...input,historyRevision:options.historyRevision,diagnosisId:diagnosis,source:source.trim(),
+    packageId,total:+total,procedures:ids,...(initial?{result:result.trim()}:{}),...(primary?{primaryGroupId:primary}:{}),
+    ...(enabled?{overlapRuleId:rule,runWithDirect:pair.runWithDirect}:{})}
+  const changesRequested=review?.status==='RETURNED'||review?.status==='DECLINED'
+  const reviewFresh=review?.draft.historyRevision===options.historyRevision
+  const reviseSent=changesRequested&&reviewFresh&&review
+  function sendReview(previous=false){
+    if(previous?(!reviseSent||!reviewNote.trim()):(baseBlocked||enabled&&!fits||changesRequested&&!reviewNote.trim()))return
+    const draftToSend=previous&&reviseSent?reviseSent.draft:prescription
+    ask({title:'Gửi duyệt chuyên môn?',message:'Bác sĩ đủ quyền sẽ nhận phần cần rà. Lượt tiếp tục chờ ký chỉ định.',
+      action:'Gửi duyệt',run:async()=>{
+        if(await send(data,{...draftToSend,action:'OPEN_CLINICAL_REVIEW',...(reviewNote.trim()?{note:reviewNote.trim()}:{} )},
+          'Đã gửi hàng chờ duyệt.')){setReviewNote('');draft(false)}
+      }})
+  }
+  function signReviewed(){
+    if(!review||review.status!=='READY'||review.draft.historyRevision!==options.historyRevision)return
+    const rx=review.draft
+    const group=options.primaryGroups.find(g=>g.id===rx.primaryGroupId)?.name
+    const code=options.diagnoses.find(d=>d.id===rx.diagnosisId)?.code
+    const order=rx.procedures??options.packages.find(p=>p.id===rx.packageId)?.procedureIds??[]
+    const methods=order.map(id=>options.methods.find(m=>m.procedureId===id)?.name).filter(Boolean)
+    ask({title:'Ký bản chỉ định đã duyệt?',message:[job.patientCode,group,code,rx.total+' buổi',methods.join(' → ')].filter(Boolean).join(' · '),
+      action:'Ký bản đã duyệt',run:()=>void send(data,{...rx,action:'SIGN_ORDER',reviewId:review.id,reviewVersion:review.version},
+        'Đã ký bản chỉ định đã duyệt.')})
+  }
   function sign(){
     if(blocked||enabled&&!fits)return
     const label=selectedCode!
     ask({title:'Ký chỉ định điều trị?',message:job.patientName+' · '+job.patientCode+' · '+label.code+' · '+(selectedGroup?selectedGroup.name+' · ':'')+total+
-      ' buổi. '+list.map(m=>m.name).join(' → ')+'. '+(enabled?'Cho phép chèn khi máy chạy, nếu đủ điều kiện.':'Thực hiện tuần tự.'),
-      action:'Ký chỉ định',run:()=>void send(data,{...input,action:'SIGN_ORDER',historyRevision:options.historyRevision,
-        diagnosisId:diagnosis,source:source.trim(),packageId,total:+total,procedures:ids,...(initial?{result:result.trim()}:{}),
-        ...(primary?{primaryGroupId:primary}:{}),...(enabled?{overlapRuleId:rule,runWithDirect:pair.runWithDirect}:{})},
+      ' buổi. '+list.map(m=>m.name).join(' → ')+'. '+(enabled?'Cho phép chèn khi máy chạy, nếu đủ điều kiện.':'Thực hiện tuần tự.')+
+      (wantsCategory?' Ghi kết quả rà nhóm.':'')+(needsDiagnosis?' Ghi kết quả rà chuỗi mã.':''),
+      action:'Ký chỉ định',run:()=>void send(data,{...prescription,action:'SIGN_ORDER',
+        ...(wantsCategory?{categoryReview:{expectedGroupId:options.currentCategoryId,...cleanAssessment(form.categoryEvidence)}}:{}),
+        ...(needsDiagnosis?{review:{decision:label.code===options.lastCode?'CONTINUE':'ADJUST',...cleanAssessment(form.diagnosisEvidence)}}:{})},
         data.measured?'Đã ký và chuyển sang chờ phân giường.':'Đã ký. Chờ xác nhận đo huyết áp.')})
   }
   return <>
@@ -130,8 +191,25 @@ function Prescription(props:Props & {options:Options}){
       <Screening {...props}/>
       {restored&&fresh&&(result||source||packageId)&&<p className={s.info} role="status">Đã khôi phục nháp. Kiểm tra lại chỉ định và chọn lại cách kết hợp trước khi ký.</p>}
       {!fresh&&<div className={s.warning} role="alert">Dữ liệu đã thay đổi. Rà lại thông tin trước khi ký.
-        <button onClick={()=>{update({revision:data.configVersion,primary:'',diagnosis:'',packageId:'',ids:[]});approve('');control.refresh()}}>Chọn lại danh mục</button></div>}
-      {options.reviewRequired&&<p className={s.warning}>Cần rà lại mã bệnh theo lịch sử trước khi ký.</p>}
+        <button onClick={()=>{update({revision:data.configVersion,primary:'',diagnosis:'',packageId:'',ids:[],
+          recordCategory:false,categoryEvidence:assessmentDraft,diagnosisEvidence:assessmentDraft});approve('');control.refresh()}}>Chọn lại danh mục</button></div>}
+      {needsDiagnosis&&!canAssessDiagnosis&&!review&&<p className={s.warning}>Cần gửi bác sĩ được cấp quyền rà chuỗi mã bệnh.</p>}
+      {review&&<section className={s.reviewFields} aria-label="Trạng thái yêu cầu duyệt">
+        <h3>{review.status==='READY'?'Đã duyệt · Chờ bác sĩ phụ trách ký':
+          review.status==='RETURNED'?'Cần bổ sung căn cứ':review.status==='DECLINED'?'Không phê duyệt':'Đang chờ duyệt'}</h3>
+        {review.response&&<p>{review.response}</p>}
+        {review.status==='OPEN'&&<p>{[review.needsCategory?'Rà nhóm bệnh':null,review.needsDiagnosis?'Rà chuỗi mã':null].filter(Boolean).join(' · ')}</p>}
+        {review.draft.historyRevision!==options.historyRevision&&<p className={s.warning}>Lịch sử hoặc cấu hình đã đổi. Kiểm tra rồi gửi bản mới.</p>}
+        {review.status!=='READY'&&<button onClick={()=>{
+          const r=review.draft
+          update({result:r.result??'',diagnosis:r.diagnosisId,primary:r.primaryGroupId??'',packageId:r.packageId,source:r.source,
+            total:String(r.total),ids:r.procedures??options.packages.find(p=>p.id===r.packageId)?.procedureIds??[],applied:''})
+          approve('')
+        }}>Mở nội dung đã gửi</button>}
+        {changesRequested&&<label>Căn cứ bổ sung<textarea value={reviewNote} maxLength={500} onChange={e=>{
+          setReviewNote(e.target.value);draft(true)
+        }}/></label>}
+      </section>}
       {options.timeline.length>0&&<details className={w.history}><summary>Lịch sử đã ghi nhận · {options.timeline.length} lượt</summary>
         {options.timeline.map((row,i)=><p key={i}>{new Date(row.completedAt).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} · {row.primaryCode}</p>)}
       </details>}
@@ -140,21 +218,44 @@ function Prescription(props:Props & {options:Options}){
           <h3>{initial?'Kết quả khám':'Bổ sung chỉ định'}</h3>
           {initial&&<label>Nhận định của bác sĩ<textarea ref={noteField} rows={3} maxLength={500} value={result}
             placeholder="Ghi nhận kết quả khám thực tế" onChange={e=>update({result:e.target.value})}/></label>}
-          <label>Nhóm bệnh chính<select value={primary} onChange={e=>{update({primary:e.target.value,applied:''});approve('')}}>
+          <label>Nhóm bệnh chính<select value={primary} onChange={e=>{update({
+            primary:e.target.value,applied:'',recordCategory:false,categoryEvidence:assessmentDraft
+          });approve('')}}>
             <option value="">Chưa chọn · Chỉ làm tuần tự</option>
             {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+          {categoryNotice&&<p className={s.warning} role="status">{categoryNotice.status==='DUE'
+            ?`Rà nhóm ${selectedGroup?.name} · Ngày ${categoryNotice.day}. Mốc xác nhận ${categoryNotice.origin?.split('-').reverse().join('/')}.`
+            :`Nhóm ${selectedGroup?.name} cần đối chiếu mốc xác nhận.`}</p>}
+          {categoryNotice&&!changingCategory&&canAssessCategory&&<label className={s.reviewToggle}>
+            <input type="checkbox" checked={form.recordCategory} onChange={e=>update({recordCategory:e.target.checked})}/>
+            Ghi kết quả tiếp tục nhóm bệnh
+          </label>}
+          {changingCategory&&!canAssessCategory&&!review&&<p className={s.warning}>Đổi nhóm bệnh cần bác sĩ có quyền rà nhóm.</p>}
+          {wantsCategory&&canAssessCategory&&!review&&<section className={s.reviewFields} aria-label="Kết quả rà nhóm bệnh">
+            <h3>{changingCategory?`Đổi ${currentCategory?.name??'nhóm đã xác nhận'} sang ${selectedGroup?.name}`:
+              `Tiếp tục nhóm ${selectedGroup?.name}`}</h3>
+            <AssessmentFields subject="nhóm bệnh" value={form.categoryEvidence}
+              change={categoryEvidence=>update({categoryEvidence})}/>
+          </section>}
           {initial&&template&&template.fields.length>0&&<div className={w.quick}>
             {template.fields.map(field=><button key={field} onClick={()=>{
               const next=(result?result+'\n':'')+field+' — '
               if(next.length<=500){update({result:next});noteField.current?.focus()}
             }} disabled={result.length+field.length+4>500}>+ {field}</button>)}
           </div>}
-          <label>Mã bệnh<select value={diagnosis} onChange={e=>update({diagnosis:e.target.value})}>
+          <label>Mã bệnh<select value={diagnosis} onChange={e=>update({diagnosis:e.target.value,diagnosisEvidence:assessmentDraft})}>
             <option value="">Chọn mã đã đối chiếu</option>
             {codes.length>0&&<optgroup label="Gợi ý từ mẫu">{codes.map(d=>
               <option value={d.id} key={d.id}>{d.code} · {d.name}</option>)}</optgroup>}
             {options.diagnoses.filter(d=>!codes.includes(d)).map(d=><option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
           </select></label>
+          {needsDiagnosis&&canAssessDiagnosis&&!review&&<section className={s.reviewFields} aria-label="Kết quả rà chuỗi mã">
+            <h3>Rà chuỗi mã bệnh</h3>
+            <p>{selectedCode?(selectedCode.code===options.lastCode?`Tiếp tục mã ${selectedCode.code}`:
+              `Đổi từ ${options.lastCode??'mã đã ghi nhận'} sang ${selectedCode.code}`):'Chọn mã đã đối chiếu để ghi kết quả.'}</p>
+            <AssessmentFields subject="chuỗi mã" value={form.diagnosisEvidence}
+              change={diagnosisEvidence=>update({diagnosisEvidence})}/>
+          </section>}
           <label>Căn cứ chỉ định<input value={source} maxLength={120} onChange={e=>update({source:e.target.value})} placeholder="Sổ khám hoặc kết quả đã đối chiếu"/></label>
           {options.previous?.source&&options.previous.code===selectedCode?.code&&!source&&
             <button onClick={()=>update({source:options.previous!.source})}>Dùng lại căn cứ đã đối chiếu · {options.previous.source}</button>}
@@ -212,8 +313,14 @@ function Prescription(props:Props & {options:Options}){
         title:'Kết thúc khám, bổ sung sau?',message:'Lưu nhận định, trả bàn và chuyển lượt sang chờ bổ sung. Phần chỉ định chưa ký sẽ bị bỏ.',
         action:'Trả bàn',run:()=>void send(data,{action:'FINISH_PENDING',...input,result:result.trim()},'Đã trả bàn. Lượt đang chờ bổ sung.')
       })}>Lưu kết quả và trả bàn</button>}
-      <Action busy={busy} disabled={blocked||enabled&&!fits} onClick={sign}>
-        <Icon name="ready"/>{enabled?'Ký chỉ định kết hợp':'Ký chỉ định'}</Action>
+      {reviseSent&&<button disabled={busy||!reviewNote.trim()} onClick={()=>sendReview(true)}>Gửi lại để duyệt</button>}
+      {(needsDiagnosis||changingCategory||categoryNotice)&&(!reviewFresh||changesRequested)&&
+        <button disabled={baseBlocked||enabled&&!fits||changesRequested&&!reviewNote.trim()} onClick={()=>sendReview()}>
+          {review?'Gửi bản chỉnh sửa':'Gửi duyệt chuyên môn'}</button>}
+      {review?.status==='READY'?<Action busy={busy} disabled={!reviewFresh} onClick={signReviewed}>
+        <Icon name="ready"/>Ký bản đã duyệt</Action>:
+        <Action busy={busy} disabled={blocked||enabled&&!fits} onClick={sign}>
+          <Icon name="ready"/>{enabled?'Ký chỉ định kết hợp':'Ký chỉ định'}</Action>}
     </footer>{modal}
   </>
 }

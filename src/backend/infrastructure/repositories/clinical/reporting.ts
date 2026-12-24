@@ -67,6 +67,13 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
   // Select a whole method by its effective end BEFORE filtering employees. A
   // monitor may have left on the previous day. Ongoing methods have no final day.
   async participants(tx:Tx,q:DailyFilter,maxRows:number,courseIds?:string[]){
+    return this.readParticipants(tx,q,maxRows+1,courseIds)
+  }
+  async forVisits(tx:Tx,visitIds:string[]){
+    if(!visitIds.length)return []
+    return this.readParticipants(tx,undefined,null,undefined,visitIds)
+  }
+  private async readParticipants(tx:Tx,q:DailyFilter|undefined,limit:number|null,courseIds?:string[],visitIds?:string[]){
     return (await this.resolve(tx).query<ExecutionParticipant>(`
       WITH steps AS (
         SELECT st.session_id,st.procedure_execution_id,st.procedure_id,st.procedure_version_id,
@@ -78,11 +85,12 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
         FROM treatment_session_steps st JOIN treatment_sessions t ON t.id=st.session_id
         WHERE t.status NOT IN ('CANCELLED','RESERVED') AND ($2::uuid IS NULL OR st.procedure_id=$2)
           AND ($5::uuid[] IS NULL OR t.visit_id IN (SELECT id FROM visits WHERE course_id=ANY($5)))
+          AND ($6::uuid[] IS NULL OR t.visit_id=ANY($6))
       ), methods AS (
         SELECT session_id,procedure_execution_id,max(ended) AS finished,bool_or(status<>'COMPLETED') AS interrupted
         FROM steps GROUP BY session_id,procedure_execution_id
         HAVING bool_and(status IN ('COMPLETED','INTERRUPTED','SKIPPED'))
-          AND ($5::uuid[] IS NOT NULL OR (to_timestamp(max(ended)/1000) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$1::date)
+          AND ($5::uuid[] IS NOT NULL OR $6::uuid[] IS NOT NULL OR (to_timestamp(max(ended)/1000) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$1::date)
       ), parts AS (
         SELECT s.session_id,s.procedure_execution_id,s.procedure_id,s.procedure_version_id,
           m.finished,m.interrupted,s.step_kind='HISTORICAL' AS history,
@@ -118,6 +126,6 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
         coalesce(v.diagnosis_snapshot->>'code','') AS "diagnosisCode",coalesce(v.diagnosis_snapshot->>'name','') AS "diagnosisName"
       FROM people a JOIN treatment_sessions t ON t.id=a.session_id JOIN visits v ON v.id=t.visit_id
         JOIN patients p ON p.id=v.patient_id ORDER BY a.procedure_execution_id,a.employee`,
-      [q.date,q.procedureId,q.employeeId,maxRows+1,courseIds])).rows
+      [q?.date,q?.procedureId,q?.employeeId,limit,courseIds,visitIds])).rows
   }
 }

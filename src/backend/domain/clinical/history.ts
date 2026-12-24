@@ -2,6 +2,7 @@ import { requireFact } from './intake.js'
 
 export interface UsagePolicy {
   version:number; uses:number; returnDays:number; reviewAfter:number
+  clinicalLimitMode?:'CATEGORY'|'PROCEDURE'|'BOTH'|null|undefined
 }
 export interface Execution {
   patientId:string; procedureId:string; executionId:string; orderItemId:string
@@ -67,8 +68,11 @@ export function evaluateOrder(history:UsageHistory,order:readonly OrderItem[],po
       reached && returnEligibleAt===null?'ALTERNATIVE_REQUIRED':
       reached && !canReturn?'WAIT_AFTER_ALTERNATIVE':
       (canReturn?0:methodCount)+inProgress+proposed>policy.uses?'ORDER_EXCEEDS_LIMIT':null
+    const procedurePolicy=policy.clinicalLimitMode!=='CATEGORY'
+    const limitReason=procedurePolicy||history.reviewRequired?reason:null
     return {procedureId,methodCount,inProgress,proposed,limit:policy.uses,policyVersion:policy.version,
-      reason,returnEligibleAt,allowed:reason===null,opensNextCycle:canReturn && reason===null}
+      reason:limitReason,returnEligibleAt:procedurePolicy?returnEligibleAt:null,
+      allowed:limitReason===null,opensNextCycle:procedurePolicy&&canReturn&&reason===null}
   })
 }
 

@@ -147,6 +147,7 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
   const team=(items:{employee:string}[])=>[...new Set(items.map(x=>x.employee))].map(name).join(', ')
   const automatic=plan?.mode==='AUTO_ASSIGN'&&!plan.autoPaused
   const target=active?.visitId??selectedPlan?.visit
+  const categoryNotice=plan?.categoryNotices?.find(n=>n.visitId===target)
   const details=current?.parts.map(p=>({...p,method:active?.itemNames[p.item]}))??active?.phases??[]
   const employees=new Set(details.map(x=>x.employee))
   const tail=current&&details.length?Math.round((current.release-Math.max(...details.map(x=>x.end)))/60000):0
@@ -284,6 +285,17 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
     {drawer==='visit'&&<Sheet title={active?caption(selection):'Lượt đã thay đổi'} dismiss={()=>open(null)} busy={control.busy}>
       {!active?<p>Kiểm tra lại danh sách hiện tại.</p>:<>
         <strong>{[location(current?.bed??active.bed),next(active,data)].filter(Boolean).join(' · ')}</strong>
+        {categoryNotice&&<p className={s.info}>{categoryNotice.status==='DUE'?
+          'Nhắc bác sĩ rà nhóm bệnh · Ngày '+categoryNotice.day:'Bác sĩ cần đối chiếu mốc nhóm bệnh.'}</p>}
+        {active.reviewStatus&&<p className={s.info}>{active.reviewStatus.status==='DECLINED'?'Bác sĩ không phê duyệt':
+          active.reviewStatus.status==='READY'?'Đã duyệt · Chờ ký chỉ định':'Chờ xử lý duyệt chuyên môn'}</p>}
+        {active.reviewStatus?.status==='DECLINED'&&active.state==='PENDING_ORDER_DETAILS'&&can(data,'DEFER')&&
+          <button disabled={control.busy} onClick={()=>{
+            const review=active.reviewStatus!
+            ask({title:'Xác nhận người bệnh đã ra về?',message:caption(active.visitId)+' · Kết thúc lượt này và giữ kết quả khám.',
+              action:'Xác nhận đã ra về',run:()=>void control.send(data,{action:'REVIEW_DEPARTURE',visitId:active.visitId,
+                visitVersion:active.version,reviewId:review.id,reviewVersion:review.version,confirmed:true},'Đã ghi nhận người bệnh ra về.')})
+          }}>Người bệnh đã ra về</button>}
         {((active.state==='QUEUED_FOR_BED'&&active.methods.length>0)||active.guiding||active.guidanceDone)&&can(data,'REFERRAL_TARGETS')&&
           <GuideAssignment key={active.visitId} board={data} visit={active} viewer={viewer}
             caption={caption(active.visitId)} control={control} done={()=>open(null)}/>}

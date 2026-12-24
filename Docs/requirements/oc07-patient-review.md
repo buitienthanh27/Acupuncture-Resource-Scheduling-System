@@ -1,6 +1,6 @@
 # OC-07 · Bệnh nhân tại quầy
 
-**23/12/2026 · Chủ dự án đã chốt BN01A–BN08A.** Mục 4 ghi kết luận và truy vết. Mục 6 rà ba màn hình, mục 7 là tám câu BN09–BN16 chưa chốt. Chưa triển khai các thay đổi này. Xem [bảy module](../process/records.md#oc07-navigation-20261222), [ĐP01–ĐP08](oc07-dispatch-review.md), [112 quyết định](oc07-decisions.md), [W1–W9](oc07-web-review.md), [D01, D07, D10, D11](oc07-brd-review.md), [POS](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) và [LAN-04](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/clinic-lan-runtime/spec.md).
+**23/12/2026 · Chủ dự án đã chốt BN01A–BN08A.** Mục 4 ghi kết luận và truy vết. Mục 6 rà ba màn hình, mục 7 ghi BN09A–BN16A đã được xác nhận. Phần API đã kiểm được ghi riêng trong [bằng chứng tra cứu](../process/evidence/oc07-patient-directory.md). Xem [bảy module](../process/records.md#oc07-navigation-20261222), [ĐP01–ĐP08](oc07-dispatch-review.md), [112 quyết định](oc07-decisions.md), [W1–W9](oc07-web-review.md), [D01, D07, D10, D11](oc07-brd-review.md), [POS](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) và [LAN-04](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/clinic-lan-runtime/spec.md).
 
 ## 1. Việc cần giải quyết
 
@@ -53,7 +53,9 @@ Nguồn là lựa chọn A cho cả tám câu của chủ dự án. Cột thứ 
 | BN07A | Mở ngay tại dòng ba ngày có hoạt động gần nhất, xem thêm theo khoảng | Dễ đọc nhiều người, rà dài hơn cần mở rộng. Giữ nguyên toàn bộ lịch sử và kỳ xuất | POS-27-S2 · 4.38, 7.43 |
 | BN08A | Lượt hôm nay mở ở chưa xong, có đếm và chuyển nhanh sang đã xong, đã rời hoặc cả ngày | Ưu tiên việc còn thiếu. Cuối ngày chuyển bộ lọc để đối soát. Giữ bộ lọc và vị trí khi xem chi tiết | POS-27-S7 · 7.52 |
 
-## 5. Khoảng cách với mã hiện tại
+## 5. Đối chiếu với mã nguồn
+
+**Cập nhật 24/12/2026.** [Bằng chứng backend](../process/evidence/oc07-patient-directory.md) bổ sung tra cứu năm, ngày, đối chiếu số, mã tự cấp, phân trang theo mã và tóm tắt ngày đến. Đã có lệnh xem trước chỉ định trước khi nhận. [Bản web cục bộ](../process/evidence/oc07-web-patient-workspace.md) đã nối ba màn hình theo các quyết định đã chốt và ghi riêng các ca còn mở. Các điểm bên dưới ghi nhận tình trạng tại mốc cũ.
 
 Đối chiếu tĩnh trên main tại e9f2b2c. [Kết quả thử trước đây](../process/evidence/oc07-clinical-flow-2026-12-22.md) và [kiểm liên kết dữ liệu](../process/evidence/oc07-data-flow-2026-12-23.md) không xác nhận giao diện BN01A–BN08A.
 
@@ -114,9 +116,9 @@ Nguồn là lựa chọn A cho cả tám câu của chủ dự án. Cột thứ 
 - **Bàn phím và nháp.** Enter ở ô tìm chỉ tìm hoặc chọn để đối chiếu. Hộp xác nhận chung cho hành động có rủi ro, không hỏi thêm cho thao tác bình thường đã xác nhận. Escape hoặc bấm ngoài chỉ đóng lớp trên cùng, bảo vệ nháp, trả focus, không đóng lúc đang ghi.
 - **Phản hồi.** Thành công đơn giản báo ngắn một lần. Lỗi cần xử lý và kết quả một phần ở ngay nơi thao tác đến khi được giải quyết. Mất kết nối không ghi ngoại tuyến. Hết phiên hoặc mất quyền che thông tin ngay. Trước khi tiếp tục phải kiểm lại người, ca, quyền và phiên bản.
 
-## 7. Tám quyết định tiếp theo cần chốt
+## 7. Tám quyết định tiếp theo
 
-Hai phương án mỗi dòng cùng tuân thủ mục 4. Chữ in đậm là khuyến nghị để thảo luận. Chưa đưa BN09–BN16 thành yêu cầu OpenSpec.
+Chủ dự án đã chọn phương án A cho BN09–BN16. So sánh dưới đây ghi lại các phương án đã cân nhắc.
 
 | Câu và tình huống | A | B | Đánh đổi và khuyến nghị |
 | --- | --- | --- | --- |

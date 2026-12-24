@@ -98,6 +98,8 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
   }
   return <>
     <div className={s.body+' '+w.taskBody}>
+      {data.categoryNotice&&<p className={s.info}>{data.categoryNotice.status==='DUE'?
+        'Có nhắc rà nhóm bệnh cho bác sĩ phụ trách.':'Bác sĩ cần đối chiếu mốc nhóm bệnh.'}</p>}
       <div className={w.tasks}>
         {live.map(step=><TimerCard key={step.id} step={step} now={now}/>)}
         {paused&&<p className={s.warning}>{paused.method} đã tạm dừng · {status(paused,now)}</p>}

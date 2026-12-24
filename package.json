@@ -50,6 +50,7 @@
     "test:web": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/web-smoke.mjs",
     "test:catalog": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/catalog-smoke.mjs",
     "bench:catalog": "tsc -p tsconfig.build.json && node --env-file=.env scripts/catalog-benchmark.mjs",
+    "bench:patients": "tsc -p tsconfig.build.json && node --env-file=.env scripts/patient-benchmark.mjs",
     "start:api": "node --env-file-if-exists=.env dist/backend/main.js",
     "dev:ui": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js src/frontend --host 127.0.0.1 --strictPort",
     "desktop": "node scripts/desktop.mjs",

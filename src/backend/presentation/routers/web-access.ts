@@ -184,15 +184,16 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
   router.post('/visits/:id/measurement',json,async(req,res)=>{
     const visitId=z.uuid().parse(req.params.id)
     const key=z.uuid().parse(req.get('Idempotency-Key'))
-    const { version,expectedRecoveryEpoch,expectedConfigVersion,measuredAt,systolic,diastolic }=z.strictObject({
+    const { version,expectedRecoveryEpoch,expectedConfigVersion,measuredAt,systolic,diastolic,reviewRequired }=z.strictObject({
       confirmed:z.literal(true), version:z.int32().positive(), expectedRecoveryEpoch:z.uuid(),
       expectedConfigVersion:z.int32().positive(), measuredAt:z.int().positive().optional(),
       systolic:z.int32().positive().optional(), diastolic:z.int32().positive().optional(),
+      reviewRequired:z.literal(true).optional(),
     }).parse(req.body)
     const result=await api.sessions.execute({...res.locals.credential,action:'MEASURE'},true,(tx,actor,session)=>
       api.measure(tx,{...actor,stationId:session.stationId},{visitId,key,version,expectedRecoveryEpoch,expectedConfigVersion,
         ...(measuredAt!==undefined?{measuredAt}:{}), ...(systolic!==undefined?{systolic}:{}),
-        ...(diastolic!==undefined?{diastolic}:{})}))
+        ...(diastolic!==undefined?{diastolic}:{}),...(reviewRequired&&{reviewRequired})}))
     if(result.changed)api.events.publish()
     res.json(result.receipt)
   })
@@ -212,7 +213,8 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
       err?.code==='23505'?'RESOURCE_CONFLICT':err instanceof z.ZodError || err?.type === 'entity.parse.failed' || err?.type === 'entity.too.large'
         ? 'INVALID_DATA' : 'UNAVAILABLE'
     const status: Record<string, number> = { WORK_NOT_FOUND:404, UNAUTHENTICATED: 401, FORBIDDEN: 403, INVALID_EMPLOYEE_LINK: 403,
-      FEATURE_DISABLED:403,RESOURCE_CONFLICT:409,INVALID_PASSWORD:422,OUTSIDE_WINDOW:409, INVALID_WINDOW:422, RECIPIENT_UNAVAILABLE:409, STALE_REVISION:409, ALREADY_MEASURED:409, IDEMPOTENCY_KEY_REUSED:409, INVALID_MEASUREMENT:422,
+      FEATURE_DISABLED:403,RESOURCE_CONFLICT:409,INVALID_PASSWORD:422,OUTSIDE_WINDOW:409, INVALID_WINDOW:422, RECIPIENT_UNAVAILABLE:409, STALE_REVISION:409, IDENTITY_UNCHANGED:409, ALREADY_MEASURED:409, IDEMPOTENCY_KEY_REUSED:409, INVALID_MEASUREMENT:422,
+      CATEGORY_REVIEW_REQUIRED:409,INVALID_CATEGORY_DECISION:422,
       WRONG_CLINIC: 403, INCOMPATIBLE_PROTOCOL: 409, STATION_NOT_AUTHORIZED: 403, RATE_LIMIT: 429, INVALID_DATA: 422 }
     res.status(status[code] ?? (err instanceof DomainError?409:503)).json({error:{code}})
   }

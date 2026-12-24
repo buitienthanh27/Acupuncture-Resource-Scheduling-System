@@ -6,7 +6,8 @@ import type { ManualChoice, Program, Result, Snapshot } from '../../../domain/sc
 import type { Profile, forecast } from '../../../domain/scheduling/forecast.js'
 import type { metrics } from '../../../domain/scheduling/simulation.js'
 
-export interface Inputs { reviewAt?:number|null; snapshot: Snapshot; programs: readonly Program[] }
+export interface Inputs { reviewAt?:number|null; snapshot: Snapshot; programs: readonly Program[];
+  categoryNotices?:{visitId:string;status:'DUE'|'UNKNOWN';day:number|null}[] }
 export interface Reader {
   runner: ReadSnapshotRunner
   read(context: ReadSnapshotContext): Promise<Inputs>

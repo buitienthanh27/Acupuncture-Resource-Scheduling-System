@@ -1,5 +1,6 @@
 // Clinical commands supply identifiers, progress and window metadata only.
 const fields = new Set([
+  'birthPrecision','numberAdded',
   'groupId','machineVersionId','directVersionId','allowSameEmployee','approvedBy','previousId','primaryGroupId','overlapRuleId',
   'qr','drafts','history','simulation','basis','days','periodVersion','weekly','exceptions','weekday','date','grants','permissions','medicalStaff','actions','templateId','userId','position','minimumFreeGB','from','to','exportId','epoch','correctionRevision','rowCount','sha256',
   'dates','day','revision','segmentId','evidence','previous','corrected','stepId','early','executionId','reservationId','outcome','counted','alarmId','recordedAt','moveId','pauseId','recipientId',
@@ -9,7 +10,7 @@ const fields = new Set([
   'machineId','mobility','device','location','station','bedId','start','end','term','recheck','recheckPlanned',
   'row','data','status','approvedAt','endedAt','affected','requiredDeviceType','steps','stepOrder','stepKind',
   'durationMinutes','allowCloseoutHandoff','totalMinutes','defaultSessions','sequence','concurrentPairs',
-  'uses','returnDays','reviewAfter','exam','between','cleanup','transition','move','budgetMs','horizon','candidates',
+  'uses','returnDays','reviewAfter','categoryReviewDay','exam','between','cleanup','transition','move','budgetMs','horizon','candidates',
   'calendar','timezone','cutoffBeforeEndMinutes','windows','tieBreakMode','waitAlertBypasses','waitAlertMinutes',
   'overdueReminderMinutes','departed','replacement','verifiedUnused','mode','autoPaused','resume','sessionId','assigned','source','bypasses','earlier','later','gate','windowKey','cutoff','until','approvedBy','patientId','courseId','visitId','completed','total','examDeskId','examinerId','at','policyVersion','next',
 ])

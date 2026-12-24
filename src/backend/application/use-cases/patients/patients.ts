@@ -56,10 +56,11 @@ async function save(d:PatientDependencies,user:Identity,data:PatientData,target:
     requireFact(!state.recovery && state.epoch===user.epoch,'RECOVERY_REQUIRED')
     requireFact(state.configVersion===user.expectedConfigVersion,'STALE_REVISION')
     await d.security.require(tx,user.actor,'intake:write')
+    const reviewed=new Map(distinctFrom?.map(p=>[p.id,p.version]))
     for(const match of await store.candidates([clean])){
       if(existing?.id===match.id) continue
       const conflict=duplicate(clean,match)
-      if(conflict==='REVIEW_DUPLICATE' && distinctFrom?.some(p=>p.id===match.id && p.version===match.version))continue
+      if(conflict==='REVIEW_DUPLICATE' && reviewed.get(match.id)===match.version)continue
       if(conflict) requireFact(false,conflict)
     }
     const patient:Patient={...clean,id:existing?.id??d.uid(),active:existing?.active??true,

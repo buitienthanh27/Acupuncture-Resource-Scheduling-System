@@ -1,8 +1,10 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
-import type { FlowActor } from '../../contracts/clinical-flow.js'
+import type { FlowActor, TodayQuery } from '../../contracts/clinical-flow.js'
+import type { PatientIdentities } from './patient-identity.js'
 
 export type RecordExchange={id:string;reason:string;reply:string;requestedAt:number;repliedAt:number}
 export interface FlowVisit {
+  screeningPending?:boolean
   systolic?:number|null;diastolic?:number|null;measuredAt?:number|null;returning?:boolean
   patientId:string; courseId:string; courseVersion:number; visitId:string; version:number
   state:string; windowKey:string; measured:boolean; courseStatus:string; completed:number; total:number|null
@@ -18,6 +20,7 @@ export interface Availability {
 }
 export type WorkIssue={id:string;stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'|'STOP'|'TIME';reason:string;at:number;employee:string;ackAt?:number;ackBy?:string}
 export interface BoardVisit {
+  reviewStatus?:{id:string;version:number;status:string}|null
   sessionVersion:number|null;issues:WorkIssue[]
   visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean;guidanceDone:boolean
   desk:string|null;doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null
@@ -25,8 +28,10 @@ export interface BoardVisit {
   phases:{id:string;plannedStart:number;plannedEnd:number;actualStart:number|null;actualEnd:number|null;kind:string;status:string;method:string;employee:string;equipment:string|null;start:number;end:number}[]
 }
 export interface FlowStore {
+  today(tx:Tx,day:string,input:TodayQuery):Promise<unknown>
+  markWrongPatient(tx:Tx,actor:string,visitId:string,version:number):Promise<boolean>
+  resolveScreening(tx:Tx,visitId:string,version:number,account:string):Promise<boolean>
   nextPatientCode(tx:Tx):Promise<string>
-  intakeMatches(tx:Tx,name:string,phone?:string):Promise<{id:string;version:number}[]>
   outstanding(tx:Tx):Promise<{visitId:string;sessionVersion:number;bedCode:string;issues:WorkIssue[]}[]>
   issues(tx:Tx,id:string):Promise<WorkIssue[]>
   saveIssues(tx:Tx,id:string,version:number,issues:WorkIssue[]):Promise<void>
@@ -43,7 +48,7 @@ export interface FlowStore {
   daily(tx:Tx,patientId:string,now:number):Promise<{day:string;used:number;allowed:number}>
   approveDay(tx:Tx,v:FlowVisit,doctor:string,total:number,reason:string,now:number):Promise<void>
   deferred(tx:Tx,courseId:string,patientId:string):Promise<string|null>
-  lastOrder(tx:Tx,v:FlowVisit):Promise<{visitId:string;orderId:string;version:number;diagnosisId:string;employeeId:string;signerId:string}|null>
+  lastOrder(tx:Tx,v:{patientId:string;courseId:string;visitId:string|null;deferred?:string|null}):Promise<{visitId:string;orderId:string;version:number;diagnosisId:string;employeeId:string;signerId:string}|null>
   copyOrder(tx:Tx,v:FlowVisit,source:string,version:number,actor:string,now:number):Promise<void>
   endGuidance(tx:Tx,id:string):Promise<void>
   close(tx:Tx,v:FlowVisit,actor:FlowActor,recipient:string,decision:string):Promise<void>
@@ -53,6 +58,8 @@ export interface FlowStore {
   followUp(tx:Tx,actor:FlowActor):Promise<{visitId:string;patientCode:string;patientName:string;status:string}[]>
 }
 export interface WebClinic {
+  sealReview(value:string):string
+  identities:PatientIdentities
   store:FlowStore
   availability(tx:Tx,key:string):Promise<Availability[]>
   records(tx:Tx,targetId?:string):Promise<{id:string;name:string}[]>

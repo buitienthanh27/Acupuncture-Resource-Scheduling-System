@@ -25,7 +25,9 @@ const sources = {
     data: `'exam',v.initial_exam_minutes,'between',v.bed_inter_procedure_minutes,
       'cleanup',v.bed_cleanup_turnover_minutes,'transition',v.staff_transition_minutes,
       'move',v.portable_machine_move_minutes,'uses',v.max_procedure_uses,'returnDays',v.procedure_return_days,
-      'reviewAfter',v.diagnosis_review_after_sessions,'horizon',v.online_horizon_minutes,'budgetMs',v.search_budget_ms,
+      'reviewAfter',v.diagnosis_review_after_sessions,'categoryReviewDay',to_jsonb(v)->'category_review_day',
+      'clinicalLimitMode',to_jsonb(v)->'clinical_limit_mode',
+      'horizon',v.online_horizon_minutes,'budgetMs',v.search_budget_ms,
       'candidates',v.max_candidate_evaluations,'sequence',v.default_sequence_mode,'concurrentPairs',v.concurrent_pairs`,
   },
 }
@@ -109,6 +111,8 @@ export class PgRevisions {
           diagnosis_review_after_sessions: p.reviewAfter, online_horizon_minutes: p.horizon,
           max_candidate_evaluations: p.candidates, search_budget_ms: p.budgetMs,
           default_sequence_mode: p.sequence ?? 'FIXED', concurrent_pairs: JSON.stringify(p.concurrentPairs) })
+        if(p.categoryReviewDay!=null)data.category_review_day=p.categoryReviewDay
+        if(p.clinicalLimitMode!=null)data.clinical_limit_mode=p.clinicalLimitMode
         break
       }
     }

@@ -8,6 +8,7 @@ import { readMigration } from '../migrations.js'
 import { call, certificates, hostConfig } from '../web-certificates.js'
 import { composeWebAccess } from '../../src/backend/bootstrap/web-access.js'
 import { PgFlow } from '../../src/backend/infrastructure/repositories/clinical/flow.js'
+import { PgOrders } from '../../src/backend/infrastructure/repositories/clinical/orders.js'
 import { PgClinicalReader } from '../../src/backend/infrastructure/repositories/clinical/scheduling.js'
 import { PgRecipients } from '../../src/backend/infrastructure/repositories/identity/recipients.js'
 import { startWebHost } from '../../src/backend/bootstrap/web-host.js'
@@ -65,6 +66,13 @@ beforeAll(async () => {
     await client.query(`INSERT INTO patients(id,internal_code,display_name,created_at)
       VALUES(uuidv4(),'BN-000123','Mã thử cũ',now()-interval '1 year')`)
     await client.query(await readMigration('070_patient_number'))
+    await client.query(await readMigration('071_patient_identity'))
+    await client.query(await readMigration('072_patient_lookup_indexes'))
+    await client.query(await readMigration('073_patient_today'))
+    await client.query(await readMigration('074_screening_review'))
+    await client.query(await readMigration('075_patient_number_correction'))
+    await client.query(await readMigration('076_category_review_day'))
+    await client.query(await readMigration('077_clinical_reviews'))
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
       (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
       INSERT INTO condition_phase_rules(id,group_id,machine_version_id,direct_version_id,allow_same_employee,version,approved_by)
@@ -684,7 +692,9 @@ it('POS-27-S3/S4/S5/S8 two desks create separate patients across an upgrade with
   const shared={...one,birthYear:1980,unknownYear:undefined}
   await send(desk,shared,409)
   await send(desk,{...shared,distinctFrom:[{id:a.value.id,version:2}]},409)
-  const c=await send(desk,{...shared,distinctFrom:[{id:a.value.id,version:1}]})
+  const confirmed=[{id:a.value.id,version:1}]
+  await send(desk,{...shared,distinctFrom:confirmed},409)
+  const c=await send(desk,{...shared,displayName:'Người mẫu cùng số liên hệ',distinctFrom:confirmed})
   const found=ok(await call(host.port,tls.a,'/api/v1/patients/lookup',{...base,...desk},{term:one.phone}))
   expect(found).toHaveLength(2)
   expect(found).toEqual(expect.arrayContaining([expect.objectContaining({id:a.value.id,needsBirthYear:true}),
@@ -694,6 +704,296 @@ it('POS-27-S3/S4/S5/S8 two desks create separate patients across an upgrade with
   expect((await db.pool.query("SELECT display_name FROM patients WHERE internal_code='BN-000123'")).rows[0].display_name).toBe('Mã thử cũ')
   await send(desk,{action:'CREATE_PATIENT',internalCode:'BN-000123',displayName:'Trùng mã'},409)
 },20000)
+
+it('POS-27-S3 sequence survives a year boundary and skips a collision introduced after migration',async()=>{
+  const store=new PgFlow(uow.resolve)
+  await uow.run(async tx=>{
+    const client=uow.resolve(tx)
+    const first=await store.nextPatientCode(tx)
+    const n=Number(first.slice(3))
+    const occupied='BN-'+String(n+1).padStart(6,'0')
+    const insert=(code:string,at:string)=>client.query(`INSERT INTO patients (id,internal_code,display_name,created_at)
+      VALUES(uuidv4(),$1,$1,$2)`,[code,at])
+    await insert(first,'2025-12-31T23:59:59+07:00')
+    await insert(occupied,'2025-12-31T23:59:59+07:00')
+    const second=await store.nextPatientCode(tx)
+    await insert(second,'2026-01-01T00:00:00+07:00')
+    expect(Number(second.slice(3))).toBe(n+2)
+  })
+})
+
+it('POS-11-S1/S4 preserves the earliest signed primary group in the same course and flags missing facts',async()=>{
+  const patient=randomUUID(),course=randomUUID(),otherCourse=randomUUID()
+  const {id:primary}=(await db.pool.query("SELECT id FROM condition_groups WHERE code='PAIR-A'")).rows[0]
+  const {id:otherGroup}=(await db.pool.query("SELECT id FROM condition_groups WHERE code='PAIR-B'")).rows[0]
+  const signed=Date.parse('2025-01-10T14:00:00+07:00')
+  const now=Date.parse('2025-01-30T14:00:00+07:00')
+  await db.pool.query("INSERT INTO patients(id,internal_code,display_name) VALUES($1,'CAT-ORIGIN','Mốc nhóm mẫu')",[patient])
+  await db.pool.query(`INSERT INTO treatment_courses(id,patient_id,course_no,status) VALUES
+    ($1,$3,1,'PENDING_INITIAL_EXAM'),($2,$3,2,'CANCELLED')`,[course,otherCourse,patient])
+  async function confirmation(targetCourse:string,group:string,when:number,variation?:'COPY'|'IMPORT'|'UNVERIFIED'){
+    const visit=randomUUID()
+    const evidence={...(variation==='UNVERIFIED'?{}:{source:'Sổ mẫu'}),primaryGroupId:group,actor:owner,
+      employeeId:employee,at:when,...(variation==='COPY'?{sourceOrder:randomUUID()}: {})}
+    await db.pool.query(`INSERT INTO visits(id,patient_id,course_id,session_number_target,status,arrived_at,
+      intake_window_snapshot,checked_in_by_user_id,is_retroactive_backfill)
+      VALUES($1,$2,$3,1,'COMPLETED',$4,'{"windowKey":"CATEGORY-TEST"}',$5,$6)`,
+    [visit,patient,targetCourse,new Date(when),owner,variation==='IMPORT'])
+    await db.pool.query(`INSERT INTO treatment_orders(id,visit_id,service_package_id,package_snapshot,ordered_items,confirmed_by_user_id,clinical_review)
+      VALUES(uuidv4(),$1,(SELECT id FROM service_packages WHERE code='PKG_M'),'{}','[{"orderItemId":"test"}]',$2,$3)`,
+    [visit,owner,evidence])
+  }
+  await confirmation(otherCourse,primary,signed-20000)
+  await confirmation(course,primary,signed-10000,'COPY')
+  await confirmation(course,primary,signed-5000,'IMPORT')
+  await confirmation(course,primary,signed+20000)
+  await confirmation(course,primary,signed)
+  await confirmation(course,otherGroup,signed,'UNVERIFIED')
+  const orders=new PgOrders(uow.resolve)
+  const origins=await uow.run(tx=>orders.categoryOrigins(tx,patient,course,now))
+  expect(origins).toHaveLength(2)
+  expect(origins).toEqual([
+    {categoryId:primary,confirmedAt:signed,lastConfirmedAt:signed+20000},
+    {categoryId:otherGroup,confirmedAt:null,lastConfirmedAt:null},
+  ])
+  expect(await uow.run(tx=>orders.categoryOrigins(tx,randomUUID(),course,now))).toEqual([])
+})
+
+it('POS-27-S7 puts deferred returns outside the present count and excludes reception corrections',async()=>{
+  const {desk,send,ok,state}=await workflowClient()
+  const {id:actor}=(await db.pool.query("SELECT id FROM users WHERE username='reception'")).rows[0]
+  const person=randomUUID(),course=randomUUID(),arrival=randomUUID(),previous=randomUUID()
+  const day=new Date(state.now).toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'})
+  const stamp=JSON.stringify({windowKey:state.windowKey})
+  const today=(filter:string,headers=desk)=>call(host.port,tls.a,'/api/v1/patients/today',
+    {...base,...headers},{filter}).then(r=>ok(r))
+  const baseline=await today('ALL')
+  const absentPerson=randomUUID(),absentCourse=randomUUID(),absentVisit=randomUUID()
+  await db.pool.query("INSERT INTO patients(id,internal_code,display_name) VALUES ($1,'TEST-ABSENT','Tạm vắng mẫu')",[absentPerson])
+  await db.pool.query('INSERT INTO treatment_courses (id,patient_id,course_no) VALUES ($1,$2,1)',[absentCourse,absentPerson])
+  await db.pool.query(`INSERT INTO visits (id,patient_id,course_id,status,session_number_target,checked_in_by_user_id,
+      arrived_at,queued_for_bed_at,intake_window_snapshot)
+    VALUES ($1,$2,$3,'TEMPORARILY_ABSENT',1,$4,$5::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh',
+      $5::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh',$6)`,[absentVisit,absentPerson,absentCourse,actor,day,stamp])
+  await db.pool.query("INSERT INTO patients(id,internal_code,display_name) VALUES($1,'TEST-LUOT','Lượt mẫu')",[person])
+  await db.pool.query('INSERT INTO treatment_courses (id,patient_id,course_no) VALUES ($1,$2,1)',[course,person])
+  await db.pool.query(`INSERT INTO visits(id,patient_id,course_id,status,session_number_target,checked_in_by_user_id,
+      arrived_at,intake_window_snapshot,cancel_or_stop_reason)
+    VALUES ($1,$3,$4,'WAITING_INITIAL_EXAM',1,$5,$6::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh',$7,NULL),
+      ($2,$3,$4,'LEFT_WAITING',1,$5,($6::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')+interval '1 hour',
+      $7,'SHIFT_CAPACITY_DEFERRED')`,[arrival,previous,person,course,actor,day,stamp])
+  const before=await today('OPEN')
+  expect(before.items.map((row:{visitId:string})=>row.visitId)).toContain(arrival)
+  expect(before.items).toContainEqual(expect.objectContaining({visitId:absentVisit,status:'TEMPORARILY_ABSENT'}))
+  expect(before.present).toBe(baseline.present+1)
+  expect(before.patients).toBe(baseline.patients+2)
+  expect(before.counts.OPEN).toBe((baseline.counts.OPEN??0)+2)
+  expect(before.counts.RETURNING).toBe((baseline.counts.RETURNING??0)+1)
+  const lookup=await call(host.port,tls.a,'/api/v1/patients/directory',{...base,...desk},{term:'TEST-LUOT'})
+  expect(ok(lookup).items).toMatchObject([{id:person,currentVisit:{id:arrival,status:'WAITING_INITIAL_EXAM'}}])
+  expect((await today('RETURNING')).items.map((row:{visitId:string})=>row.visitId)).toContain(previous)
+  const action={action:'CORRECT_OWN_RECEPTION',visitId:arrival,visitVersion:1,reason:'Đối chiếu nhầm hồ sơ mẫu'}
+  await send(desk,action,403)
+  const template=randomUUID()
+  await db.pool.query(`INSERT INTO position_templates(id,position,name,actions) VALUES ($1,'RECEPTION','Thử nhận nhầm',
+    ARRAY['READ_DETAIL','CORRECT_OWN_RECEPTION'])`,[template])
+  const grant=(id:string|null)=>db.pool.query(`UPDATE user_positions SET template_id=$1 WHERE position='RECEPTION'
+    AND user_id IN (SELECT id FROM users WHERE username IN ('reception','nurse'))`,[id])
+  try{
+    await grant(template)
+    const wrong=await asUser('nurse','RECEPTION')
+    await send(wrong,action,404)
+    const right=await asUser('reception','RECEPTION')
+    await send(right,{...action,visitVersion:2},409)
+    const key=randomUUID()
+    const corrected=await send(right,action,200,key)
+    expect(corrected.value).toMatchObject({visitId:arrival,status:'WRONG_PATIENT',version:2})
+    expect(await send(right,action,200,key)).toEqual(corrected)
+    const after=await today('ALL',right)
+    expect(after.present).toBe(before.present-1)
+    expect(after.items.map((row:{visitId:string})=>row.visitId)).not.toContain(arrival)
+    expect((await db.pool.query('SELECT patient_id,cancel_or_stop_reason FROM visits WHERE id=$1',[arrival])).rows[0])
+      .toEqual({patient_id:person,cancel_or_stop_reason:'WRONG_PATIENT_AT_RECEPTION'})
+  }finally{await grant(null)}
+})
+
+it('POS-27-S5/S6 reviews 1001 matches across pages and rechecks edits, inserts and scope at save',async()=>{
+  const {desk,send,ok,stamp}=await workflowClient()
+  const draft={displayName:'Người so khớp nhiều',birthYear:1985,phone:'0900000707'}
+  await db.pool.query(`INSERT INTO patients(id,internal_code,display_name,birth_year,phone_normalized)
+    SELECT uuidv4(),'MANY-'||n,$1,1984,$2 FROM generate_series(1,1001) n`,[draft.displayName,draft.phone])
+  const review=(cursor?:string,data:object=draft,status=200)=>call(host.port,tls.a,'/api/v1/patients/duplicate-review',
+    {...base,...desk},{...data,cursor}).then(r=>ok(r,status))
+  const create={action:'CREATE_PATIENT',...draft,identityChecked:true}
+  const first=await review()
+  expect(first.items).toHaveLength(50)
+  expect(first.proof).toBeNull()
+  expect(JSON.stringify(first)).not.toContain(draft.phone)
+  await review(first.cursor,{...draft,birthYear:1986},409)
+  await review(first.cursor.replace(/.$/,first.cursor.endsWith('b')?'c':'b'),draft,409)
+  await send(desk,{...create,distinctFrom:first.items.map(({id,version}:{id:string;version:number})=>({id,version}))},409)
+  const all=async(start=first)=>{
+    let page=start
+    const ids=new Set<string>()
+    for(let n=0;n<21;n++){
+      for(const row of page.items)ids.add(row.id)
+      if(!page.cursor)break
+      page=await review(page.cursor)
+    }
+    expect(page.cursor).toBeNull()
+    expect(page.proof).toHaveLength(43)
+    return {reviewProof:page.proof,count:ids.size}
+  }
+  const reviewed=await all()
+  expect(reviewed.count).toBe(1001)
+  const input={...create,reviewProof:reviewed.reviewProof}
+  expect(JSON.stringify(input).length).toBeLessThan(300)
+  await approveB()
+  const otherDesk=cookies(await api(tls.b,'login',{}, {username:'nurse',password,position:'RECEPTION'}))
+  const foreign=await call(host.port,tls.b,'/api/v1/flow',{...base,...otherDesk,'Idempotency-Key':randomUUID()},
+    {...stamp,command:input})
+  expect(ok(foreign,409).error.code).toBe('STALE_REVISION')
+  await send(desk,{...input,birthYear:1986},409)
+  await db.pool.query('UPDATE patients SET version=version+1 WHERE id=$1',[first.items[0].id])
+  await send(desk,input,409)
+  const refreshed=await all(await review())
+  await db.pool.query(`INSERT INTO patients(id,internal_code,display_name,birth_year) VALUES(uuidv4(),'MANY-NEW',$1,1983)`,[draft.displayName])
+  await send(desk,{...create,reviewProof:refreshed.reviewProof},409)
+  const latest=await all(await review())
+  expect(latest.count).toBe(1002)
+  expect((await send(desk,{...create,reviewProof:latest.reviewProof})).value.internalCode).toMatch(/^BN-/)
+  expect((await db.pool.query('SELECT count(*)::int n FROM patients WHERE display_name=$1',[draft.displayName])).rows[0].n).toBe(1003)
+},30000)
+
+it('POS-27-S5/S6 two desks cannot override a unique number or create an indistinguishable patient',async()=>{
+  const {desk,send,stamp,ok}=await workflowClient()
+  await approveB()
+  const other=cookies(await api(tls.b,'login',{}, {username:'nurse',password,position:'RECEPTION'}))
+  const nationalId='000000004201'
+  const input={action:'CREATE_PATIENT',identityChecked:true,displayName:'Đồng Mẫu',birthDate:'2000-02-29',
+    phone:'0900000421',nationalId}
+  await send(desk,{...input,birthDate:'2001-02-29'},422)
+  await send(desk,{...input,nationalId:'000000004201|RAW'},422)
+  await send(desk,{...input,internalCode:'FAKE'},422)
+  const write=(peer:Peer,headers:object,command:object)=>call(host.port,peer,'/api/v1/flow',
+    {...base,...headers,'Idempotency-Key':randomUUID()},{...stamp,command})
+  const responses=await Promise.all([write(tls.a,desk,input),write(tls.b,other,input)])
+  expect(responses.map(r=>r.status).sort()).toEqual([200,409])
+  expect(ok(responses.find(r=>r.status===409)!,409).error.code).toBe('IDENTITY_CONFLICT')
+  const {id,version}=ok(responses.find(r=>r.status===200)!).value
+  const distinctFrom=[{id,version}]
+  await send(desk,{...input,displayName:'Hồ sơ khác',distinctFrom},409)
+  await send(desk,{...input,nationalId:undefined,distinctFrom},409)
+  const lookup=async(term:string)=>ok(await call(host.port,tls.a,'/api/v1/patients/lookup',{...base,...desk},{term}))
+  for(const term of [nationalId,'29/02/2000','2000-02-29','dong mau','2000']){
+    const rows=await lookup(term)
+    expect(rows).toContainEqual(expect.objectContaining({id,birthYear:2000,birthDate:'2000-02-29',phoneTail:'0421'}))
+    expect(JSON.stringify(rows)).not.toContain(nationalId)
+    expect(JSON.stringify(rows)).not.toContain(input.phone)
+  }
+  expect(await lookup(nationalId.slice(1))).toEqual([])
+  const second=await send(desk,{...input,birthDate:'2000-03-01',nationalId:'000000004202',distinctFrom})
+  expect(second.value.id).not.toBe(id)
+  expect((await lookup(input.phone))).toHaveLength(2)
+  expect((await db.pool.query('SELECT id FROM visits WHERE patient_id=ANY($1)',[[id,second.value.id]])).rowCount).toBe(0)
+  expect((await db.pool.query('SELECT id FROM patients WHERE display_name=$1',[input.displayName])).rowCount).toBe(2)
+  for(const r of responses)expect(r.text).not.toContain(nationalId)
+  expect((await db.pool.query(`SELECT 1 FROM audit_logs WHERE to_jsonb(audit_logs)::text LIKE $1
+    UNION ALL SELECT 1 FROM idempotency_keys WHERE response_body::text LIKE $1`,['%'+nationalId+'%'])).rowCount).toBe(0)
+  await expect(runtime.query('UPDATE patient_national_ids SET national_id=$1 WHERE patient_id=$2',
+    ['000000004203',id])).rejects.toMatchObject({code:'42501'})
+},20000)
+
+it('POS-17-S2/S3 POS-27-S4 first supplement is explicit, versioned and never replaces an existing identity',async()=>{
+  const {desk,send,ok}=await workflowClient()
+  const saved=(await send(desk,{action:'CREATE_PATIENT',identityChecked:true,unknownYear:true,displayName:'Bổ sung mẫu'})).value
+  const command={action:'SUPPLEMENT_IDENTITY',identityChecked:true,patientId:saved.id,patientVersion:1,birthYear:1998}
+  await send(desk,command,403)
+  const template=randomUUID()
+  const assign=async(id:string|null)=>db.pool.query(`UPDATE user_positions SET template_id=$1
+    WHERE user_id=(SELECT id FROM users WHERE username='reception') AND position='RECEPTION'`,[id])
+  await db.pool.query(`INSERT INTO position_templates(id,position,name,actions) VALUES ($1,'RECEPTION','Thử bổ sung',
+    ARRAY['LOOKUP','SUPPLEMENT_IDENTITY'])`,[template])
+  try{
+    await assign(template)
+    const clerk=await asUser('reception','RECEPTION')
+    const key=randomUUID()
+    const updated=await send(clerk,command,200,key)
+    expect(updated.value).toEqual({id:saved.id,version:2})
+    expect(await send(clerk,command,200,key)).toEqual(updated)
+    await send(clerk,command,409)
+    const record=async()=> (await db.pool.query(`SELECT internal_code,birth_year,birth_date::text,version
+      FROM patients WHERE id=$1`,[saved.id])).rows[0]
+    expect(await record()).toEqual({internal_code:saved.internalCode,birth_year:1998,birth_date:null,version:2})
+    const full={...command,patientVersion:2,birthDate:'1998-02-01',nationalId:'000000004211'}
+    await send(clerk,{...full,birthYear:1997,birthDate:'1997-02-01'},409)
+    await send(clerk,full)
+    await send(clerk,{...command,birthYear:undefined,patientVersion:3,nationalId:'000000004212'},409)
+    expect(await record()).toMatchObject({internal_code:saved.internalCode,birth_date:'1998-02-01',version:3})
+    const directory=ok(await call(host.port,tls.a,'/api/v1/patients/directory',{...base,...clerk},{term:full.nationalId}))
+    expect(directory.items).toHaveLength(1)
+    expect(directory.items[0]).toMatchObject({id:saved.id,birthYear:1998,needsBirthYear:false})
+    for(const field of ['nationalId','birthDate','days','image','rawQr'])expect(directory.items[0]).not.toHaveProperty(field)
+    expect((await call(host.port,tls.a,'/api/v1/patients/activity',{...base,...clerk},
+      {patientId:saved.id,from:'2026-01-01',to:'2026-12-31'})).status).toBe(403)
+    const audit=await db.pool.query("SELECT after_state FROM audit_logs WHERE entity_id=$1 AND action_code='WEB_SUPPLEMENT_IDENTITY'",
+      [saved.id])
+    expect(audit.rowCount).toBe(2)
+    expect(audit.rows.map(r=>r.after_state)).toContainEqual(expect.objectContaining({birthPrecision:'DAY',numberAdded:true,version:3}))
+    expect(JSON.stringify(audit.rows)).not.toContain(full.birthDate)
+    expect(JSON.stringify(audit.rows)).not.toContain(full.nationalId)
+  }finally{
+    await assign(null)
+    await db.pool.query('DELETE FROM position_templates WHERE id=$1',[template])
+  }
+},20000)
+
+it('POS-17-S2 corrects a verified number only with an explicit grant, reason and current patient version',async()=>{
+  const {desk,send,ok}=await workflowClient()
+  const old='000000007500',taken='000000007501',correct='000000007502'
+  const person=(await send(desk,{action:'CREATE_PATIENT',displayName:'Mẫu đính chính',
+    birthYear:1982,nationalId:old,identityChecked:true})).value
+  await send(desk,{action:'CREATE_PATIENT',displayName:'Mẫu đã có số khác',
+    birthYear:1983,nationalId:taken,identityChecked:true})
+  const input={action:'CORRECT_PATIENT_NUMBER',patientId:person.id,patientVersion:person.version,
+    nationalId:correct,identityChecked:true,reason:'ENTRY_ERROR'}
+  const assign=async(id:string|null)=>db.pool.query(`UPDATE user_positions SET template_id=$1
+    WHERE user_id=(SELECT id FROM users WHERE username='reception') AND position='RECEPTION'`,[id])
+  await send(desk,input,403)
+  await expect(runtime.query('UPDATE patient_national_ids SET national_id=$1 WHERE patient_id=$2',
+    [correct,person.id])).rejects.toMatchObject({code:'42501'})
+  const template=randomUUID()
+  await db.pool.query(`INSERT INTO position_templates (id,position,name,actions)
+    VALUES ($1,'RECEPTION','Thử quyền đính chính',ARRAY['LOOKUP','READ_DETAIL','CORRECT_PATIENT_NUMBER'])`,[template])
+  const key=randomUUID()
+  try{
+    await assign(template)
+    const clerk=await asUser('reception','RECEPTION')
+    const directory=(term:string)=>call(host.port,tls.a,'/api/v1/patients/directory',{...base,...clerk},{term}).then(r=>ok(r))
+    expect((await directory(old)).items).toMatchObject([{id:person.id,hasNumber:true,version:person.version}])
+    await send(clerk,{...input,reason:undefined},422)
+    await send(clerk,{...input,identityChecked:false},422)
+    await send(clerk,{...input,patientVersion:person.version+1},409)
+    expect((await send(clerk,{...input,nationalId:old},409)).error.code).toBe('IDENTITY_UNCHANGED')
+    expect((await send(clerk,{...input,nationalId:taken},409)).error.code).toBe('IDENTITY_CONFLICT')
+    expect((await directory(old)).items[0].version).toBe(person.version)
+    const saved=await send(clerk,input,200,key)
+    expect(saved.value).toEqual({id:person.id,version:person.version+1})
+    expect(await send(clerk,input,200,key)).toEqual(saved)
+    expect((await directory(old)).items).toEqual([])
+    expect((await directory(correct)).items).toMatchObject([{id:person.id,hasNumber:true,version:person.version+1}])
+    await send(clerk,input,409)
+    const audit=await db.pool.query(`SELECT entity_type,reason,before_state,after_state FROM audit_logs
+      WHERE entity_id=$1 AND action_code='WEB_CORRECT_PATIENT_NUMBER'`,[person.id])
+    expect(audit.rows).toMatchObject([{entity_type:'patient',reason:'ENTRY_ERROR',
+      before_state:{version:person.version},after_state:{version:person.version+1}}])
+    expect(audit.rowCount).toBe(1)
+    const persisted=JSON.stringify([audit.rows,saved])
+    for(const number of [old,taken,correct])expect(persisted).not.toContain(number)
+    await assign(null)
+    await send(await asUser('reception','RECEPTION'),input,403,key)
+  }finally{await assign(null)}
+})
 
 it('POS-02-S5/S6 separates creation and admission when the gate closes, never reopens from an old request',async()=>{
   const {desk,state,flow,send,ok,stamp}=await workflowClient()
@@ -916,12 +1216,22 @@ it('OC07 six positions from presence to treatment and protected release',async()
       next:{action:'REUSE_ORDER',matchedBook:true,key:randomUUID(),sourceOrderId,sourceVersion}}
     return async(suffix='')=>ok(await call(host.port,tls.a,'/api/v1/flow/intake'+suffix,headers,body))
   }
-  const staleBook=await bookEntry('RETURN-REVIEW',signed.value.orderId,999)()
+  const previewBody={patientId:person.id,patientVersion:person.version,courseId:person.course.id,courseVersion:person.course.version}
+  const bookPreview=(body:object=previewBody,status=200)=>call(host.port,tls.a,'/api/v1/patients/book-preview',
+    {...base,...front},body).then(r=>ok(r,status))
+  await bookPreview({...previewBody,courseId:randomUUID()},409)
+  await bookPreview({...previewBody,courseVersion:person.course.version+1},409)
+  const preview=await bookPreview()
+  expect(preview).toMatchObject({...previewBody,status:'COMPARE_BOOK',sourceOrderId:signed.value.orderId})
+  expect(preview.services.length).toBeGreaterThan(0)
+  expect((await db.pool.query('SELECT id FROM visits WHERE patient_id=$1',[person.id])).rowCount).toBe(1)
+  const staleBook=await bookEntry('RETURN-REVIEW',preview.sourceOrderId,preview.sourceVersion+1)()
   expect(staleBook.second).toEqual({status:'NOT_APPLIED',code:'RECHECK_REQUIRED'})
   const returned=staleBook.first.receipt
   expect((await db.pool.query('SELECT deferred_from_visit_id FROM visits WHERE id=$1',
     [returned.value.visitId])).rows[0].deferred_from_visit_id).toBe(firstId)
   visitId=returned.value.visitId
+  expect(await bookPreview()).toEqual({status:'ACTIVE_VISIT',visitId})
   id='/'+visitId
   expect(visitId).not.toBe(firstId)
   const pending=await flow(front,id)
@@ -941,7 +1251,9 @@ it('OC07 six positions from presence to treatment and protected release',async()
   await send(front,{action:'DEFER',visitId,visitVersion:(await flow(front,id)).visitVersion})
   await db.pool.query(`UPDATE clinic_operational_state SET active_window_key='RETURN',
     active_window_snapshot=active_window_snapshot||'{"key":"RETURN"}'::jsonb WHERE id=1`)
-  const confirmBook=bookEntry('RETURN',source.id,source.version)
+  const currentBook=await bookPreview()
+  expect(currentBook).toMatchObject({status:'COMPARE_BOOK',sourceOrderId:source.id,sourceVersion:source.version})
+  const confirmBook=bookEntry('RETURN',currentBook.sourceOrderId,currentBook.sourceVersion)
   const result=await confirmBook()
   expect(result.second).toMatchObject({status:'RECORDED',receipt:{value:{
     sourceOrderId:source.id,requiresMeasurement:true,status:'QUEUED_FOR_BED'}}})
@@ -952,6 +1264,7 @@ it('OC07 six positions from presence to treatment and protected release',async()
   expect(result.second.receipt.value.visitId).toBe(visitId)
   expect((await bookEntry('RETURN',source.id,source.version)()).second).toEqual({status:'NOT_APPLIED',code:'ACTIVE_VISIT'})
   expect((await flow(front,id)).measured).toBe(false)
+  expect((await db.pool.query('SELECT id FROM treatment_sessions WHERE visit_id=$1',[visitId])).rowCount).toBe(0)
   expect((await db.pool.query('SELECT id FROM initial_examinations WHERE course_id=$1',[person.course.id])).rowCount).toBe(1)
   expect((await db.pool.query('SELECT id FROM treatment_orders WHERE visit_id=$1',[visitId])).rowCount).toBe(1)
   const dispatch=await asUser('dispatch','DISPATCH')
@@ -963,7 +1276,7 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const assigned=ok(await sendReferral(dispatch,visitId,{...request,action:'ASSIGN_GUIDE',current:null,recipientId:personId('Hướng dẫn')}))
   const former=await asUser('guide','GUIDE')
   const received=ok(await sendReferral(former,visitId,{...request,action:'START_GUIDE',current:current(assigned.value)}))
-  ok(await measure(former,visitId,{...stamp,version:request.visitVersion,confirmed:true}))
+  ok(await measure(former,visitId,{...stamp,version:request.visitVersion,confirmed:true,reviewRequired:true}))
   const desk2=await asUser('dispatch','DISPATCH')
   const held=await flow(desk2)
   expect(held.plan.options.some((p:{visit:string})=>p.visit===visitId)).toBe(false)
@@ -981,6 +1294,17 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const guide=await asUser('guide2','GUIDE')
   const started=ok(await sendReferral(guide,visitId,{...request,action:'START_GUIDE',current:current(transferred.value)}))
   ok(await sendReferral(guide,visitId,{...request,action:'FINISH_GUIDE',current:current(started.value)}))
+  expect((await flow(await asUser('dispatch','DISPATCH'))).plan.immediate).not.toContainEqual(expect.objectContaining({visit:visitId}))
+  const doctorAfterMeasurement=await asUser('doctor','DOCTOR')
+  expect((await flow(doctorAfterMeasurement)).followUp).toContainEqual(expect.objectContaining({visitId,status:'SCREENING_REVIEW'}))
+  const screening=await flow(doctorAfterMeasurement,id)
+  expect(screening.screeningPending).toBe(true)
+  const resolve={action:'RESOLVE_SCREENING',visitId,visitVersion:screening.visitVersion}
+  await send(await asUser('reception','RECEPTION'),resolve,403)
+  await send(await asUser('doctor2','DOCTOR'),resolve,404)
+  const reviewingDoctor=await asUser('doctor','DOCTOR')
+  await send(reviewingDoctor,resolve)
+  expect((await flow(reviewingDoctor,id)).screeningPending).toBe(false)
   const coordinator=await asUser('dispatch','DISPATCH')
   const plan=(await flow(coordinator)).plan
   expect(plan.immediate,JSON.stringify(plan)).toContainEqual(expect.objectContaining({visit:visitId}))
@@ -1291,6 +1615,18 @@ it('POS-13/29 machine phases, pause approval, monitor handoff and day guard afte
   const front=await asUser('reception','RECEPTION')
   const profile=async(h:object)=>ok(await call(host.port,tls.a,'/api/v1/patients/lookup',{...base,...h},{term:'WEB-MULTI'}))[0]
   const before=await profile(front)
+  expect(before.id).toBe(created.value.id)
+  const day=new Date(state.now+7*3600000).toISOString().slice(0,10)
+  const history=ok(await call(host.port,tls.a,'/api/v1/patients/activity',{...base,...front},
+    {patientId:before.id,from:day,to:day}))
+  const served=history.items.find((v:{visitId:string})=>v.visitId===visitId)
+  expect(served.exam.name).toBeTruthy()
+  expect(served.procedures).toHaveLength(1)
+  expect(served.procedures[0].status).toBe('COMPLETED')
+  const people=served.procedures[0].participants
+  expect(new Set(people.map((p:{name:string})=>p.name)).size).toBeGreaterThanOrEqual(2)
+  expect(people).toContainEqual(expect.objectContaining({role:'MONITOR'}))
+  expect(JSON.stringify(history)).not.toContain('diagnosis')
   expect((await send(front,{...checkin,patientVersion:before.version,courseId:before.course.id,
     courseVersion:before.course.version})).value).toMatchObject({existing:true,visitId})
   await new Promise(resolve=>setTimeout(resolve,cleanAfter-Date.now()+100))
@@ -1491,6 +1827,67 @@ function pair(result:Awaited<ReturnType<typeof call>>){
   expect(result.text).not.toContain(refresh.split('=')[1]!)
   return {...access,Cookie:access.Cookie+'; '+refresh}
 }
+
+it('POS-27-S1/S2 searches across pages and groups three local activity days without hiding earlier visits',async()=>{
+  const {desk,ok}=await workflowClient()
+  const query=(path:string,body:object,headers:object=desk,status=200)=>
+    call(host.port,tls.a,'/api/v1/patients/'+path,{...base,...headers},body).then(r=>ok(r,status))
+  const patientId=randomUUID(),course=randomUUID()
+  await db.pool.query(`INSERT INTO patients(id,internal_code,external_ref_code,display_name,birth_year)
+    SELECT uuidv4(),'PAGE-'||lpad(n::text,4,'0'),'REMOTE-'||n,'Trang mẫu',1999 FROM generate_series(1,1000) n`)
+  await db.pool.query(`INSERT INTO patients(id,internal_code,external_ref_code,display_name,birth_year)
+    VALUES($1,'PAGE-1001','REMOTE-1001','Trang mẫu',1999)`,[patientId])
+  await db.pool.query('INSERT INTO treatment_courses(id,patient_id,course_no) VALUES($1,$2,1)',[course,patientId])
+  await db.pool.query(`INSERT INTO visits(id,patient_id,course_id,session_number_target,status,
+    is_retroactive_backfill,arrived_at,checked_in_by_user_id)
+    SELECT uuidv4(),$1,$2,1,'LEFT_WAITING',true,d,$3 FROM unnest(ARRAY[
+      '2026-12-10T08:00:00+07','2026-12-12T09:00:00+07','2026-12-15T09:00:00+07',
+      '2026-12-21T17:00:00Z','2026-12-22T16:59:59Z']::timestamptz[]) d`,[patientId,course,owner])
+  const first=await query('directory',{term:'trang mau',limit:50})
+  expect(first.items).toHaveLength(50)
+  expect(first.hasMore).toBe(true)
+  expect(new Set(first.items.map((i:{id:string})=>i.id)).size).toBe(50)
+  const end=await query('directory',{term:'trang mau',offset:1000,limit:50})
+  expect(end.hasMore).toBe(false)
+  expect(end.items).toHaveLength(1)
+  expect(end.items[0]).toMatchObject({id:patientId,days:['2026-12-22','2026-12-15','2026-12-12']})
+  expect((await query('lookup',{term:'REMOTE-1001'}))[0].id).toBe(patientId)
+  expect((await query('directory',{term:'PAGE-1001'})).items).toEqual(end.items)
+  const next=await query('directory',{term:'trang mau',afterCode:first.nextCode,limit:50})
+  expect(next.items[0].internalCode).toBe('PAGE-0051')
+  expect(next.items).toEqual((await query('directory',{term:'trang mau',offset:50,limit:50})).items)
+  expect((await query('directory',{term:'trang mau',afterCode:'PAGE-1000'})).items).toEqual(end.items)
+  await query('directory',{afterCode:'PAGE-1000',offset:1},desk,422)
+  await db.pool.query(`INSERT INTO patients(id,internal_code,display_name) VALUES
+    (uuidv4(),'QZ','Ưu tiên mã'),(uuidv4(),'AZ-QZ','Cùng một phần mã'),(uuidv4(),'ZZ-QZ','Mã cuối')`)
+  const exact=await query('directory',{term:'qz',limit:1})
+  expect(exact.nextCode).toBe('QZ')
+  const rest=await query('directory',{term:'qz',afterCode:exact.nextCode})
+  expect(rest.items.map((p:{internalCode:string})=>p.internalCode)).toEqual(['AZ-QZ','ZZ-QZ'])
+  expect(rest.nextCode).toBeNull()
+  const suffixPage={afterCode:'PAGE-1000',limit:1}
+  expect((await query('directory',{term:'ẫu',...suffixPage})).items).toEqual(end.items)
+  expect((await query('directory',{term:'au',...suffixPage})).items).toEqual(end.items)
+  expect((await query('directory',{term:'_%'})).items).toEqual([])
+  expect((await query('directory',{term:'PAGE-%'})).items).toEqual([])
+  const period={patientId,from:'2026-12-10',to:'2026-12-22'}
+  const recent=await query('activity',{...period,limit:2})
+  expect(recent.hasMore).toBe(true)
+  expect(recent.items.map((v:{day:string})=>v.day)).toEqual(['2026-12-22','2026-12-22'])
+  expect((await query('activity',{...period,visitId:recent.items[1].visitId})).items).toEqual([recent.items[1]])
+  expect((await query('activity',{...period,visitId:recent.items[1].visitId,patientId:randomUUID()})).items).toEqual([])
+  const prior=await query('activity',{...period,offset:2})
+  expect(prior.items.map((v:{day:string})=>v.day)).toEqual(['2026-12-15','2026-12-12','2026-12-10'])
+  expect(prior.items[0]).toMatchObject({exam:null,procedures:[]})
+  expect((await query('activity',{...period,to:'2026-12-21'})).items).toEqual(prior.items)
+  await query('activity',{...period,to:'2026-12-09'},desk,422)
+  await query('directory',{term:'',limit:51},desk,422)
+  await query('directory',{rawQr:'RAW'},desk,422)
+  const dispatch=await asUser('dispatch','DISPATCH')
+  await query('directory',{term:'Trang mẫu'},dispatch,403)
+  await query('activity',period,dispatch,403)
+  expect((await db.pool.query('SELECT id FROM visits WHERE patient_id=$1',[patientId])).rowCount).toBe(5)
+},20000)
 
 it('LAN-03-S8/S9 refresh after access expiry preserves idle, rejects replay and isolates another station',async()=>{
   await approveB()

@@ -31,6 +31,8 @@ export interface DispatchConfigurationPort<Tx> {
     preferences: { tieBreakMode: 'CONTINUITY' | 'BALANCE_LOAD'; waitAlertBypasses: number
       waitAlertMinutes: number; overdueReminderMinutes: number }
     policy: null | { id: string; version: number; uses: number; returnDays: number; reviewAfter: number
+      categoryReviewDay?: number | null | undefined
+      clinicalLimitMode?: 'CATEGORY'|'PROCEDURE'|'BOTH'|null|undefined
       exam: number; between: number; cleanup: number; transition: number; move: number
       candidates: number; horizon: number; budgetMs: number; sequence?: 'FIXED' | 'FLEXIBLE'
       concurrentPairs: readonly (readonly [string, string])[] }

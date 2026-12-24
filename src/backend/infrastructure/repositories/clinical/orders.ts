@@ -7,6 +7,26 @@ import type { DiagnosisFact,Execution,UsageHistory } from '../../../domain/clini
 const ms=(column:string)=>'floor(extract(epoch FROM '+column+')*1000)::float8'
 export class PgOrders implements OrderStore {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
+  async categoryOrigins(tx:Tx,patientId:string,courseId:string,now:number){
+    return (await this.resolve(tx).query<Awaited<ReturnType<OrderStore['categoryOrigins']>>[number]>(`
+      WITH confirmations AS (
+        SELECT o.clinical_review->>'primaryGroupId' AS "categoryId",
+          CASE WHEN jsonb_typeof(o.clinical_review->'at')='number'
+            AND o.clinical_review->>'actor'=o.confirmed_by_user_id::text
+            AND nullif(btrim(o.clinical_review->>'source'),'') IS NOT NULL
+            AND nullif(btrim(o.clinical_review->>'employeeId'),'') IS NOT NULL
+          THEN (o.clinical_review->>'at')::float8 END AS "confirmedAt"
+        FROM visits v JOIN treatment_orders o ON o.visit_id=v.id
+        WHERE v.patient_id=$1 AND v.course_id=$2 AND NOT v.is_retroactive_backfill
+          AND o.clinical_review ? 'primaryGroupId' AND NOT (o.clinical_review ? 'sourceOrder')
+      )
+      SELECT "categoryId",CASE WHEN count(*)=count(*) FILTER (WHERE "confirmedAt" BETWEEN 0 AND $3)
+        THEN min("confirmedAt") END AS "confirmedAt",
+        max("confirmedAt") FILTER (WHERE "confirmedAt" BETWEEN 0 AND $3) AS "lastConfirmedAt"
+      FROM confirmations WHERE "categoryId"<>'' GROUP BY "categoryId"
+      ORDER BY "lastConfirmedAt" DESC NULLS LAST,"categoryId"`,
+      [patientId,courseId,now])).rows
+  }
   async recent(tx:Tx,patientId:string){
     return (await this.resolve(tx).query<Awaited<ReturnType<OrderStore['recent']>>[number]>(`
       SELECT t.id,COALESCE((t.dispatch_explanation->'execution'->>'correctedEnd')::float8,${ms('t.actual_treatment_end_at')}) AS at,t.treatment_outcome AS outcome,
@@ -131,6 +151,7 @@ export class PgOrders implements OrderStore {
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[o.orderId,v.id,o.pkg.id,o.pkg,o.sequence,
       o.sequence==='FLEXIBLE'?evidence:null,JSON.stringify(o.items),d.actor,{...evidence,policyVersion:o.policyVersion,scope:o.items.map(i=>i.orderItemId),
         ...(o.primaryGroupId?{primaryGroupId:o.primaryGroupId}:{}),...(o.overlapRuleId?{overlapRuleId:o.overlapRuleId}:{}),
+        ...(o.categoryAssessment?{categoryAssessment:o.categoryAssessment}:{}),
         ...(o.runWithDirect?{runWithDirect:o.runWithDirect}:{})},JSON.stringify(o.runWithDirect?[o.runWithDirect]:[])])
     await db.query(`UPDATE treatment_courses SET version=version+1,status='ACTIVE',default_package_id=$1,total_sessions=$2
       WHERE id=$3 AND patient_id=$4 AND status='PENDING_INITIAL_EXAM'`,[o.pkg.id,o.total,v.courseId,v.patientId])

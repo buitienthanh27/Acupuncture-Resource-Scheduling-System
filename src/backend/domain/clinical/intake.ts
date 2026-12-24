@@ -17,14 +17,20 @@ export interface Patient extends PatientData { id:string; version:number; active
 export const searchKey=(s:string)=>s.trim().replace(/\s+/g,' ').toLocaleLowerCase('vi')
   .normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
 
-export function patientData(raw:PatientData):PatientData {
+export function patientContact(raw:Pick<PatientData,'displayName'|'phone'>) {
   const displayName=raw.displayName.trim().replace(/\s+/g,' ')
-  const internalCode=raw.internalCode.trim().toUpperCase()
   const phone=raw.phone?.trim().replace(/[ .()-]/g,'')
+  requireFact(displayName && displayName.length<=120,'INVALID_PATIENT')
+  requireFact(!phone || /^\+?\d+$/.test(phone) && phone.length<=20,'INVALID_PHONE')
+  return {displayName,phone:phone||undefined}
+}
+
+export function patientData(raw:PatientData):PatientData {
+  const {displayName,phone}=patientContact(raw)
+  const internalCode=raw.internalCode.trim().toUpperCase()
   const ref=raw.externalRefCode?.trim()
   const notes=raw.notesOperational?.trim()
-  requireFact(internalCode && internalCode.length<=32 && displayName && displayName.length<=120,'INVALID_PATIENT')
-  requireFact(!phone || /^\+?\d+$/.test(phone) && phone.length<=20,'INVALID_PHONE')
+  requireFact(internalCode && internalCode.length<=32,'INVALID_PATIENT')
   requireFact(raw.birthYear===undefined || Number.isInteger(raw.birthYear) && raw.birthYear>=1900 && raw.birthYear<=2100,'INVALID_YEAR')
   requireFact((ref?.length??0)<=64 && (notes?.length??0)<=500,'INVALID_PATIENT')
   return {internalCode,displayName,...(phone && {phone}),...(ref && {externalRefCode:ref}),...(notes && {notesOperational:notes}),

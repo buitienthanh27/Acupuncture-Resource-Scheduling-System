@@ -1,5 +1,7 @@
 # OC-07 · Lưu hồ sơ và đối chiếu tiếp nhận
 
+> Các giới hạn bên dưới mô tả mốc 070. Xem [kết quả tiếp theo của 071–072](oc07-patient-directory.md) cho đối chiếu định danh, 5.28 và 6.24.
+
 Nền Git `00d9c70` trên main và thay đổi cục bộ sau mốc đó. Kiểm thử ngày 23/12/2026 trên Windows với dữ liệu giả, hai tài khoản Tiếp nhận, hai phiên độc lập và máy chủ HTTPS thử. PostgreSQL dùng schema tạm trong `clinicflow_test`. Không áp dụng migration trên dữ liệu phòng khám.
 
 ## Yêu cầu và kết quả

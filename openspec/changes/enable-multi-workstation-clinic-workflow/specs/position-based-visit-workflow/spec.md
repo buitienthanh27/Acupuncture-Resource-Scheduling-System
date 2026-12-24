@@ -258,6 +258,7 @@ Cả lượt mới và quay lại SHALL cần xác nhận Đã đo trước phâ
 - **GIVEN** đang cần hỏi bác sĩ và chưa xác nhận đủ điều kiện
 - **WHEN** hết thời gian chờ hoặc người chỉ có quyền tiếp nhận thử xác nhận
 - **THEN** chưa phân giường, xử lý trực tiếp với bác sĩ và điều phối khi cần, không tự duyệt hoặc bắt tạo thông báo
+- **AND** lưu việc đã đo tách khỏi kết luận của bác sĩ. Bác sĩ được giao khám hoặc đã ký chỉ định của chính lượt xác nhận đã xử lý trước khi được xét phân giường.
 
 #### Scenario: POS-09-S4 Kiểm quyền đo lại khi gửi và khi phát lại
 - **GIVEN** nhân viên y tế tại Tiếp nhận được cấp quyền Đo và một lượt đang chờ trong ca do đồng nghiệp tiếp nhận
@@ -448,6 +449,7 @@ Tiếp nhận SHALL được tìm và điền trước qua QR hoặc nhập tay,
 - **GIVEN** Tiếp nhận đã đối chiếu đúng người và bổ sung lần đầu
 - **WHEN** sau đó định thay số đã có
 - **THEN** chỉ người có quyền đính chính và lý do được thay, quyền xem đầy đủ riêng và không cấp quyền xuất
+- **AND** kiểm phiên bản hồ sơ và số không thuộc người khác tại thời điểm lưu. Giữ mã nội bộ, lịch sử và người bệnh. Nhật ký ghi lý do và phiên bản, không ghi số trước hoặc sau khi sửa.
 
 #### Scenario: POS-17-S3 Ảnh và tệp nhỏ
 - **GIVEN** người tiếp nhận có quyền thêm đã chủ động gắn ảnh lần đầu
@@ -777,6 +779,7 @@ Quầy SHALL tìm toàn kho được phép theo mã nội bộ, mã ngoài, căn
 - **GIVEN** hai người có tên hoặc năm sinh giống nhau hoặc dùng chung số, có đủ dữ kiện phân biệt và không xung đột định danh duy nhất
 - **WHEN** quầy so sánh và chủ động xác nhận đây là hai người khác nhau
 - **THEN** cho tạo hồ sơ riêng theo quyền, giữ nguyên lịch sử người cũ, không buộc quản trị duyệt chỉ vì tương đồng
+- **AND** khi số hồ sơ nghi trùng vượt một trang, cho đối chiếu đến trang cuối rồi xác nhận, máy chủ kiểm lại cả tập ứng viên và phiên bản khi ghi
 
 #### Scenario: POS-27-S6 Chưa thể phân biệt hoặc xung đột định danh
 - **GIVEN** số căn cước đã thuộc hồ sơ khác hoặc quầy chưa có đủ dữ kiện phân biệt hai người
@@ -789,6 +792,8 @@ Quầy SHALL tìm toàn kho được phép theo mã nội bộ, mã ngoài, căn
 - **WHEN** quầy mở Lượt hôm nay rồi chuyển bộ lọc
 - **THEN** mặc định thấy lượt chưa xong, có số đếm và chuyển nhanh sang đã xong, đã rời hoặc xem cả ngày
 - **AND** mỗi lượt chỉ một dòng, phân biệt tạm vắng với đang có mặt, mở đúng lượt và giữ bộ lọc, danh sách bệnh nhân vẫn một dòng mỗi người
+- **AND** lượt đã hẹn chuyển ca có mục riêng đến khi khách trở lại, không cộng vào số có mặt
+- **AND** người Tiếp nhận được cấp quyền rõ chỉ đánh dấu nhận nhầm trên lượt của mình trong ca hiện hành khi chưa đo, chưa có phân công, khám, chỉ định hoặc phiên sử dụng giường. Lưu lý do và giữ ID trong nhật ký.
 
 #### Scenario: POS-27-S8 Tạo hồ sơ riêng để tra cứu
 - **GIVEN** quầy có quyền tạo và đã đối chiếu người mới

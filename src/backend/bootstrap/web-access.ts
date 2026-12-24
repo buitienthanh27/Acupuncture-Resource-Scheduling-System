@@ -70,10 +70,10 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
     state:tx=>resources.forTransaction(tx).operations(true),
     claim:(tx,actor,command)=>scope.forTransaction(tx).claim(measurementKey(actor,command)),
     advance:(tx,user)=>resources.forTransaction(tx).advance(user,false),
-    audit:(tx,actor,id,version,now)=>scope.forTransaction(tx).audit({
+    audit:(tx,actor,id,version,now,reviewRequired)=>scope.forTransaction(tx).audit({
       actor:actor.accountId, event:'VISIT_MEASURED', entityType:'visit', entity:id, reason:'MEASURED',
       at:now, before:{version:version-1}, after:{version,station:actor.stationId,position:actor.position,
-        employeeId:actor.employeeId,recordedAt:now},
+        employeeId:actor.employeeId,recordedAt:now,reviewRequired:!!reviewRequired},
     },[]),
     remember:(tx,actor,command,receipt)=>scope.forTransaction(tx).remember(measurementKey(actor,command),receipt),
   })

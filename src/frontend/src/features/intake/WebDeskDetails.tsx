@@ -1,0 +1,297 @@
+import {useEffect,useRef,useState,type FormEvent} from 'react'
+import {DeskModal,useConfirmation} from '../Confirmation'
+import type {Session} from '../resources/resources'
+import type {Job} from '../clinical/types'
+import base from '../resources/Resources.module.css'
+import {clock,commandBody,deskPost,deskProblem,deskRead,deskStamp,displayDay,localDay,states,
+  type Activity,type Book,type DeskState,type Person,type Visit} from './web-desk'
+import s from './WebDesk.module.css'
+
+export function PersonPanel({person,user,state,can,busy,close,onVisit,run,identityUpdated}:{
+  person:Person;user:Session;state:DeskState;can:(action:string)=>boolean;busy:boolean;close:()=>void;
+  onVisit:(id:string)=>void;run:(command:ReturnType<typeof commandBody>)=>Promise<boolean>
+  identityUpdated:(version:number)=>void
+}){
+  const [busyRead,loading]=useState(false),[book,showBook]=useState<Book>(),[note,report]=useState('')
+  const [range,showRange]=useState<string>()
+  const [newYear,setNewYear]=useState(''),[editYear,showYearForm]=useState(false)
+  const [numberMode,showNumberForm]=useState<'ADD'|'CORRECT'>()
+  const {ask,modal}=useConfirmation(busy||busyRead)
+  const previewController=useRef<AbortController|null>(null)
+  const course=person.course
+  const currentVisit=person.currentVisit
+  useEffect(()=>()=>previewController.current?.abort(),[])
+  function checkIn(){
+    return {action:'CHECK_IN',present:true,patientId:person.id,patientVersion:person.version,
+      courseId:course?.id??null,courseVersion:course?.version??null,windowKey:state.windowKey}
+  }
+  async function inspect(){
+    if(!course||previewController.current)return
+    const controller=new AbortController()
+    previewController.current=controller
+    showBook(undefined);loading(true);report('')
+    try{
+      const result=await deskPost<Book>(user,'patients/book-preview',{patientId:person.id,patientVersion:person.version,
+        courseId:course.id,courseVersion:course.version},undefined,controller.signal)
+      if(controller.signal.aborted)return
+      showBook(result)
+      if(result.status==='ACTIVE_VISIT'&&result.visitId)onVisit(result.visitId)
+    }catch(e){if(!controller.signal.aborted)report(deskProblem(e))}
+    finally{previewController.current=null;if(!controller.signal.aborted)loading(false)}
+  }
+  const canEnter=!currentVisit&&state.accepting&&state.windowKey&&person.active&&can('CHECK_IN')
+  const canPreview=can('READ_DETAIL')&&can('REUSE_ORDER')&&course?.status==='ACTIVE'
+  function admit(){
+    ask({title:'Xác nhận có mặt?',message:`${person.displayName} · ${person.internalCode}`,
+      action:'Tiếp nhận',run:()=>void run(commandBody(state,checkIn()))})
+  }
+  return <aside className={s.panel} aria-label="Hồ sơ bệnh nhân">
+    <div className={s.panelHeader}><div><small>{person.internalCode}</small><h2>{person.displayName}</h2></div>
+      <button disabled={busy} onClick={close}>Đóng hồ sơ</button></div>
+    <div className={s.panelBody}>
+      <p>{person.birthDate?displayDay(person.birthDate):person.birthYear??'Chưa rõ năm sinh'}
+        {person.phoneTail&&` · •••• ${person.phoneTail}`}</p>
+      {!!person.needsBirthYear&&<p className={s.subtle}>Có thể bổ sung năm sinh khi xác minh được.</p>}
+      {person.needsBirthYear&&can('SUPPLEMENT_IDENTITY')&&can('LOOKUP')&&
+        (editYear?<form onSubmit={e=>{
+          e.preventDefault()
+          ask({title:'Bổ sung năm sinh?',message:`${person.displayName} · ${person.internalCode}`,
+            action:'Lưu năm sinh',run:()=>void run(commandBody(state,{action:'SUPPLEMENT_IDENTITY',
+              patientId:person.id,patientVersion:person.version,identityChecked:true,birthYear:Number(newYear)})).then(ok=>{
+              if(ok)showYearForm(false)
+            })})
+        }}>
+          <label>Năm sinh đã xác minh<input type="number" required value={newYear} min={1900}
+            max={Number(localDay.format(state.now).slice(0,4))} onChange={e=>setNewYear(e.target.value)}/></label>
+          <div className={s.actions}><button type="submit" disabled={busy}>Lưu năm sinh</button>
+            <button type="button" onClick={()=>showYearForm(false)} disabled={busy}>Hủy</button></div>
+        </form>:<button type="button" onClick={()=>showYearForm(true)} disabled={busy}>Bổ sung năm sinh</button>)}
+      {note&&<p role="alert" className={s.warning}>{note}</p>}
+      {currentVisit&&<div className={s.summary}>
+        <h3>Lượt đang mở</h3>
+        <p>{states[currentVisit.status]??currentVisit.status}</p>
+        <button className={base.primary} onClick={()=>onVisit(currentVisit.id)}>Mở lượt đang có</button>
+      </div>}
+      {course?.progress?.total!=null&&<p>Liệu trình · Đã thực hiện {course.progress.completed}/{course.progress.total} buổi</p>}
+      {person.hasNumber&&person.active&&can('CORRECT_PATIENT_NUMBER')&&can('LOOKUP')&&can('READ_DETAIL')&&
+        <button disabled={busy} onClick={()=>showNumberForm('CORRECT')}>Đính chính căn cước</button>}
+      {person.hasNumber===false&&person.active&&can('SUPPLEMENT_IDENTITY')&&can('LOOKUP')&&can('READ_DETAIL')&&
+        <button disabled={busy} onClick={()=>showNumberForm('ADD')}>Bổ sung căn cước</button>}
+      {canEnter&&<div className={s.actions}>
+        {canPreview&&<button className={base.primary} disabled={busy||busyRead} onClick={()=>void inspect()}>
+          {busyRead?'Đang lấy chỉ định…':'Đối chiếu sổ'}</button>}
+        <button className={!canPreview?base.primary:undefined} disabled={busy||busyRead} onClick={admit}>
+          {canPreview?'Tiếp nhận để rà chỉ định':'Tiếp nhận'}</button>
+      </div>}
+      {book?.status==='RECHECK_REQUIRED'&&<p role="status" className={s.warning}>Chỉ định cần được rà lại. Có thể tiếp nhận để người có quyền kiểm tra.</p>}
+      {book?.status==='COMPARE_BOOK'&&<section className={s.summary} aria-label="Chỉ định để đối chiếu">
+        <h3>Chỉ định trên hồ sơ</h3><p>{book.services.join(' · ')}</p><p>Đã thực hiện {book.completed}/{book.total} buổi</p>
+        <button className={base.primary} disabled={!canEnter||busy} onClick={()=>ask({
+          title:'Đã đối chiếu sổ và có mặt?',message:`${person.displayName} · ${person.internalCode}. Xác nhận nội dung vừa xem khớp sổ đang có.`,
+          action:'Tiếp nhận theo sổ',run:()=>void run(commandBody(state,checkIn(),{action:'REUSE_ORDER',
+            matchedBook:true,sourceOrderId:book.sourceOrderId,sourceVersion:book.sourceVersion})).then(ok=>{if(ok)showBook(undefined)})
+        })}>Đã đối chiếu sổ và tiếp nhận</button>
+      </section>}
+      {can('READ_DETAIL')&&<div className={s.summary}>
+        <h3>Lịch sử đến</h3>
+        <div className={s.actions}>{person.days?.map(day=><button key={day} onClick={()=>showRange(day)}>{displayDay(day)}</button>)}
+          <button onClick={()=>showRange('all')}>Xem theo khoảng ngày</button></div>
+      </div>}
+    </div>
+    {range&&<ActivityView user={user} patientId={person.id} now={state.now} range={range} close={()=>showRange(undefined)}/>}
+    {numberMode&&<NumberForm correcting={numberMode==='CORRECT'} person={person} user={user} state={state}
+      close={()=>showNumberForm(undefined)} saved={version=>{showNumberForm(undefined);identityUpdated(version)}}/>}
+    {modal}
+  </aside>
+}
+
+function NumberForm({person,user,state,correcting,close,saved}:{
+  person:Person;user:Session;state:DeskState;correcting:boolean;close:()=>void;saved:(version:number)=>void
+}){
+  const [number,setNumber]=useState(''),[reason,setReason]=useState(''),[checked,setChecked]=useState(false)
+  const [pending,wait]=useState(false),[error,fail]=useState('')
+  const inFlight=useRef(false)
+  const attempt=useRef<{key:string;body:ReturnType<typeof commandBody>}|null>(null)
+  const ready=/^\d{12}$/.test(number)&&(!correcting||!!reason)&&checked
+  async function submit(event:FormEvent){
+    event.preventDefault()
+    if(!ready||inFlight.current)return
+    inFlight.current=true;wait(true);fail('')
+    const current=attempt.current??{
+      key:crypto.randomUUID(),
+      body:commandBody(state,{action:correcting?'CORRECT_PATIENT_NUMBER':'SUPPLEMENT_IDENTITY',
+        patientId:person.id,patientVersion:person.version,identityChecked:true,nationalId:number,
+        ...(correcting&&{reason})})
+    }
+    attempt.current=current
+    try{
+      const result=await deskPost<{value:{version:number}}>(user,'flow',current.body,current.key)
+      saved(result.value.version)
+    }catch(e){fail(deskProblem(e))}
+    finally{inFlight.current=false;wait(false)}
+  }
+  function dismiss(){
+    if(!inFlight.current)close()
+  }
+  return <DeskModal title={correcting?'Đính chính số căn cước':'Bổ sung số căn cước'} dismiss={dismiss}>
+    <p>{person.displayName} · {person.internalCode}</p>
+    <form className={s.dateForm} onSubmit={e=>void submit(e)}>
+      <label>Số đúng trên giấy tờ<input value={number} maxLength={12} pattern="[0-9]{12}" required
+        inputMode="numeric" autoComplete="off" disabled={pending}
+        onChange={e=>{setNumber(e.target.value);attempt.current=null}}/></label>
+      {correcting&&<label>Lý do<select value={reason} required disabled={pending}
+        onChange={e=>{setReason(e.target.value);attempt.current=null}}>
+        <option value="">Chọn lý do</option><option value="ENTRY_ERROR">Sai sót khi nhập</option>
+        <option value="DOCUMENT_MISMATCH">Giấy tờ đã xác minh khác số đang lưu</option>
+      </select></label>}
+      <label className={s.check}><input type="checkbox" checked={checked} disabled={pending}
+        onChange={e=>setChecked(e.target.checked)}/> Đã đối chiếu người bệnh và giấy tờ</label>
+      {error&&<p className={s.warning} role="alert">{error}</p>}
+      <div className={s.actions}><button type="button" disabled={pending} onClick={dismiss}>Hủy</button>
+        <button disabled={!ready||pending} type="submit">{pending?'Đang lưu…':correcting?'Lưu đính chính':'Lưu số căn cước'}</button></div>
+    </form>
+  </DeskModal>
+}
+
+export function ActivityView({user,patientId,now,range,close,visitId}:{
+  user:Session;patientId:string;now:number;range:string;close:()=>void;visitId?:string
+}){
+  const start=range==='all'?localDay.format(now-30*86400000):range,end=range==='all'?localDay.format(now):range
+  const [from,setFrom]=useState(start),[to,setTo]=useState(end)
+  const [query,setQuery]=useState({from:start,to:end,offset:0}),[result,setResult]=useState<Activity>(),[note,report]=useState('')
+  useEffect(()=>{
+    const controller=new AbortController()
+    void deskPost<Activity>(user,'patients/activity',{patientId,visitId,...query},undefined,controller.signal).then(rows=>{
+      if(!controller.signal.aborted){setResult(rows);report('')}
+    }).catch(e=>{if(!controller.signal.aborted){setResult(undefined);report(deskProblem(e))}})
+    return ()=>controller.abort()
+  },[user,patientId,visitId,query])
+  return <DeskModal title={visitId?'Chi tiết lượt trong lịch sử':'Lịch sử đến và thực hiện'} dismiss={close}>
+    {!visitId&&<form className={s.dateForm} onSubmit={e=>{e.preventDefault();setResult(undefined);setQuery({from,to,offset:0})}}>
+      <div className={s.fields}><label>Từ ngày<input type="date" required value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label>
+        <label>Đến ngày<input type="date" required min={from} value={to} onChange={e=>setTo(e.target.value)}/></label></div>
+      <button type="submit">Xem khoảng ngày</button>
+    </form>}
+    <div className={s.activity}>{note?<p role="alert">{note}</p>:!result?<p role="status">Đang tải lịch sử…</p>:
+      result.items.length===0?<p>Chưa có lượt trong khoảng đã chọn.</p>:<ul className={s.history}>
+        {result.items.map(row=><li key={row.visitId}><strong>{displayDay(row.day)} · {clock.format(row.arrivedAt)}</strong>
+          <span>{states[row.status]??row.status}</span>
+          {row.exam&&<p>Người khám {row.exam.name??'—'} · {clock.format(row.exam.start)}{row.exam.end?`–${clock.format(row.exam.end)}`:''}</p>}
+          {row.procedures.map(p=><div key={p.executionId}><b>{p.name}</b>{p.participants.map((part,index)=>
+            <p key={index}>{part.name} · {clock.format(part.start)}–{clock.format(part.end)}</p>)}</div>)}</li>)}
+      </ul>}</div>
+    <div className={s.pagination}><button onClick={close}>Đóng</button>
+      {!visitId&&<><button disabled={!result||!query.offset} onClick={()=>{setResult(undefined);setQuery({...query,offset:query.offset-25})}}>Trang trước</button>
+      <button disabled={!result?.hasMore} onClick={()=>{setResult(undefined);setQuery({...query,offset:query.offset+25})}}>Trang sau</button></>}</div>
+  </DeskModal>
+}
+
+export function VisitPanel({visit,user,busy,can,close,next,reload,refresh,run}:{
+  visit:{visitId:string;displayName:string;internalCode:string};user:Session;busy:boolean;can:(action:string)=>boolean;
+  close:()=>void;next:()=>void;reload:Job[]|undefined;refresh:()=>void
+  run:(command:ReturnType<typeof commandBody>)=>Promise<boolean>
+}){
+  const [detail,set]=useState<Visit>(),[notice,report]=useState(''),[sending,send]=useState(false)
+  const [correct,setCorrect]=useState(false),[reason,setReason]=useState('')
+  const [systolic,high]=useState(''),[diastolic,low]=useState('')
+  const [reviewRequired,requireReview]=useState(false)
+  const inFlight=useRef(false)
+  const measurementKey=useRef<string|null>(null)
+  const {ask,modal}=useConfirmation(busy||sending)
+  useEffect(()=>{
+    const controller=new AbortController()
+    void deskRead<Visit>(user,'flow/'+visit.visitId,controller.signal).then(row=>{
+      if(!controller.signal.aborted)set(row)
+    }).catch(e=>{if(!controller.signal.aborted){set(undefined);report(deskProblem(e))}})
+    return ()=>controller.abort()
+  },[user,visit.visitId,reload])
+  async function measure(event:FormEvent){
+    event.preventDefault()
+    if(!detail||detail.measured||inFlight.current)return
+    inFlight.current=true;send(true);report('')
+    measurementKey.current??=crypto.randomUUID()
+    try{
+      await deskPost(user,'visits/'+visit.visitId+'/measurement',{...deskStamp(detail),version:detail.visitVersion,
+        confirmed:true,systolic:systolic?Number(systolic):undefined,diastolic:diastolic?Number(diastolic):undefined,
+        reviewRequired:reviewRequired||undefined},measurementKey.current)
+      set({...detail,measured:true})
+      next()
+    }catch(e){report(deskProblem(e))}
+    finally{inFlight.current=false;send(false);refresh()}
+  }
+  async function correctReception(event:FormEvent){
+    event.preventDefault()
+    if(!detail||!reason.trim()||inFlight.current)return
+    inFlight.current=true;send(true);report('')
+    try{
+      const body=commandBody(detail,{action:'CORRECT_OWN_RECEPTION',visitId:visit.visitId,
+        visitVersion:detail.visitVersion,reason:reason.trim()})
+      await deskPost(user,'flow',body,crypto.randomUUID())
+      next()
+    }catch(e){report(deskProblem(e))}
+    finally{inFlight.current=false;send(false);refresh()}
+  }
+  return <aside className={s.panel} aria-label="Chi tiết lượt">
+    <div className={s.panelHeader}><div><small>{visit.internalCode}</small><h2>{visit.displayName}</h2></div>
+      <button disabled={sending} onClick={close}>Đóng lượt</button></div>
+    <div className={s.panelBody}>
+      {notice&&<p role="alert" className={s.warning}>{notice}</p>}
+      {detail?<><p>{states[detail.state]??detail.state} · {detail.measured?'Đã đo huyết áp':'Chưa xác nhận đo huyết áp'}</p>
+        {detail.screeningPending&&<p className={s.warning} role="status">Chờ bác sĩ phụ trách xác nhận sau khi đo.</p>}
+        {detail.reviewStatus&&<p className={s.subtle}>{detail.reviewStatus.status==='DECLINED'?'Bác sĩ không phê duyệt':
+          detail.reviewStatus.status==='READY'?'Đã duyệt · Chờ ký chỉ định':'Chờ xử lý duyệt chuyên môn'}</p>}
+        {detail.state==='PENDING_ORDER_DETAILS'&&detail.prior&&!detail.reviewStatus&&can('REUSE_ORDER')&&
+          <section className={s.summary} aria-label="Chỉ định trước để đối chiếu">
+            <h3>Chỉ định lần trước</h3><p>{detail.prior.services.filter(Boolean).join(' · ')}</p>
+            {detail.prior.total!==null&&<p>Đã thực hiện {detail.prior.completed}/{detail.prior.total} buổi</p>}
+            <button disabled={busy||sending} onClick={()=>{
+              const prior=detail.prior
+              if(!prior)return
+              ask({title:'Xác nhận sổ đang khớp?',message:`${visit.displayName} · ${visit.internalCode}. Dùng chỉ định vừa xem cho lượt đã mở.`,
+                action:'Dùng chỉ định theo sổ',run:()=>void run(commandBody(detail,{action:'REUSE_ORDER',visitId:visit.visitId,
+                  visitVersion:detail.visitVersion,matchedBook:true,sourceOrderId:prior.sourceOrderId,sourceVersion:prior.sourceVersion}))})
+            }}>Dùng chỉ định theo sổ</button>
+          </section>}
+        {!detail.measured&&detail.canMeasure&&can('MEASURE')&&<form onSubmit={e=>void measure(e)}>
+          <div className={s.fields}><label>Tâm thu<input type="number" min={1} max={2147483647} value={systolic}
+            onChange={e=>{high(e.target.value);measurementKey.current=null}}/></label>
+          <label>Tâm trương<input type="number" min={1} max={2147483647} value={diastolic}
+            onChange={e=>{low(e.target.value);measurementKey.current=null}}/></label></div>
+          <p className={s.subtle}>Có thể xác nhận đã đo khi chưa nhập số đo.</p>
+          <label className={s.check}><input type="checkbox" checked={reviewRequired}
+            onChange={e=>{requireReview(e.target.checked);measurementKey.current=null}}/> Cần bác sĩ xem lại</label>
+          <button disabled={busy||sending} className={base.primary}>Xác nhận đã đo</button>
+        </form>}
+        <div className={s.actions}><button disabled={sending} onClick={next}>Khách tiếp theo</button>
+          {can('DEFER')&&detail.reviewStatus?.status==='DECLINED'&&detail.state==='PENDING_ORDER_DETAILS'&&
+            <button disabled={sending||busy} onClick={()=>{
+              const review=detail.reviewStatus!
+              ask({title:'Xác nhận người bệnh đã ra về?',message:visit.internalCode+' · Kết thúc lượt này và giữ kết quả khám.',
+                action:'Xác nhận đã ra về',run:()=>void run(commandBody(detail,{action:'REVIEW_DEPARTURE',visitId:visit.visitId,
+                  visitVersion:detail.visitVersion,reviewId:review.id,reviewVersion:review.version,confirmed:true}))})
+            }}>Người bệnh đã ra về</button>}
+          {can('DEFER')&&detail.reviewStatus?.status!=='DECLINED'&&['WAITING_INITIAL_EXAM','PENDING_EXTERNAL','PENDING_ORDER_DETAILS',
+            'QUEUED_FOR_BED','TEMPORARILY_ABSENT'].includes(detail.state)&&
+            <button disabled={sending||busy} onClick={()=>ask({
+              title:'Hẹn bệnh nhân sang ca khác?',message:`${visit.displayName} · ${visit.internalCode}. Lượt này sẽ chuyển sang Hẹn quay lại.`,
+              action:'Xác nhận hẹn lại',run:()=>void run(commandBody(detail,{action:'DEFER',visitId:visit.visitId,
+                visitVersion:detail.visitVersion}))
+            })}>Hẹn ca khác</button>}
+          {can('CORRECT_OWN_RECEPTION')&&!detail.measured&&
+            ['WAITING_INITIAL_EXAM','PENDING_ORDER_DETAILS','PENDING_EXTERNAL'].includes(detail.state)&&
+            <button disabled={busy||sending} onClick={()=>{setReason('');setCorrect(true)}}>Đánh dấu nhận nhầm</button>}
+        </div>
+      </>:!notice&&<p role="status">Đang tải lượt…</p>}
+    </div>
+    {correct&&<DeskModal title="Đánh dấu nhận nhầm" dismiss={()=>{if(!sending)setCorrect(false)}}>
+      <p>Lượt sẽ được gỡ khỏi danh sách có mặt và lưu lại để đối chiếu.</p>
+      <form className={s.dateForm} onSubmit={e=>void correctReception(e)}>
+        <label>Lý do<input value={reason} required maxLength={255} onChange={e=>setReason(e.target.value)}/></label>
+        {notice&&<p role="alert" className={s.warning}>{notice}</p>}
+        <div className={s.actions}><button type="button" disabled={sending} onClick={()=>setCorrect(false)}>Hủy</button>
+          <button disabled={sending||!reason.trim()}>{sending?'Đang lưu…':'Xác nhận nhận nhầm'}</button></div>
+      </form>
+    </DeskModal>}
+    {modal}
+  </aside>
+}

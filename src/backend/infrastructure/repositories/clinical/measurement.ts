@@ -34,13 +34,13 @@ export class PgMeasurement implements MeasurementPort {
       FOR UPDATE OF v,e`,[visitId,actor.employeeId])
     return result.rows[0] ?? null
   }
-  async save(tx:Tx, value:Measurement, version:number) {
+  async save(tx:Tx, value:Measurement, version:number, reviewRequired?:true) {
     const result = await this.resolve(tx).query(`
       UPDATE visits SET bp_measured_at=$1,bp_recorded_at=$2,bp_actor_id=$3,bp_employee_id=$4,
-        bp_systolic=$5,bp_diastolic=$6,version=version+1,updated_at=clock_timestamp()
+        bp_systolic=$5,bp_diastolic=$6,bp_review_required=$10,version=version+1,updated_at=clock_timestamp()
       WHERE id=$7 AND patient_id=$8 AND version=$9 AND bp_measured_at IS NULL`,
       [new Date(value.measuredAt),new Date(value.recordedAt),value.actorId,value.employeeId,value.systolic,
-        value.diastolic,value.visitId,value.patientId,version])
+        value.diastolic,value.visitId,value.patientId,version,!!reviewRequired])
     if (result.rowCount!==1) throw new DomainError('STALE_REVISION')
   }
 }

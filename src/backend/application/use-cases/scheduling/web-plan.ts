@@ -43,7 +43,7 @@ export async function webInputs(web:WebEligibility,tx:Tx,inputs:Inputs) {
 export class WebPlan {
   constructor(private readonly d:WriteDependencies,private readonly web:WebEligibility){}
   async preview(tx:Tx,manual?:ManualRequest) {
-    const {snapshot:s,programs}=await webInputs(this.web,tx,await readInputs(this.d,tx))
+    const {snapshot:s,programs,categoryNotices}=await webInputs(this.web,tx,await readInputs(this.d,tx))
     const queue=cohort(s)
     if(manual)check(manual.revision===s.revision,'STALE_REVISION')
     const chosen=manual && previewManual(s,manual.choice)
@@ -91,7 +91,7 @@ export class WebPlan {
       closer:v.items.some(i=>i.steps.some(step=>step.stepKind==='CLOSEOUT'&&step.allowCloseoutHandoff)),
     }))
     const {preference,assignments}=staffingSummary(s,result.schedule)
-    return {snapshot:s,selection,summary:{proposal,preference,assignments,mode:s.mode,autoPaused:s.autoResumeRequired,options,asOf:s.asOf,gap,shortfalls,revision:s.revision,immediate,skipped,
+    return {snapshot:s,selection,summary:{proposal,preference,assignments,mode:s.mode,autoPaused:s.autoResumeRequired,options,asOf:s.asOf,gap,shortfalls,revision:s.revision,immediate,skipped,categoryNotices,
       future:result.schedule.filter(p=>p.start>s.asOf),termination:result.termination}}
   }
   async mode(tx:Tx,revision:string,requested?:'AUTO_ASSIGN'|'RECOMMEND_ONLY') {

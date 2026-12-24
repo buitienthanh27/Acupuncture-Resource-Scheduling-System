@@ -15,6 +15,9 @@ export type Bundle=Named & {procedureIds:string[];available:boolean;defaultSessi
   phaseOptions:Record<string,Pair[]>;conditions:{allowed:boolean}[]}
 export type TreatmentTemplate={id:string;groupId:string;version:number;sessions:number|null;available:boolean;procedures:string[];diagnoses:string[];fields:string[]}
 export type Options={previous?:{source:string;code:string}|null;templates:TreatmentTemplate[];timeline:{primaryCode:string;completedAt:number}[];lastCode:string|null;historyRevision:string;reviewRequired:boolean;primaryGroups:Named[];diagnoses:Named[];
+  categoryNotices?:{categoryId:string;origin:string|null;day:number|null;status:'UNKNOWN'|'DUE'}[];
+  currentCategoryId?:string|null;
+  clinicalLimitMode?:'CATEGORY'|'PROCEDURE'|'BOTH';
   packages:Bundle[];methods:Method[];buffers:{between:number;transition:number;cleanup:number}}
 export type Issue={id:string;stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'|'STOP'|'TIME';reason:string;at:number;employee:string;ackAt?:number;ackBy?:string}
 export const issueNames={REFUSED:'Từ chối thủ thuật',DEVICE:'Sự cố thiết bị',HANDOFF:'Cần bàn giao',STOP:'Cần dừng điều trị',TIME:'Thời gian khác dự kiến'}
@@ -28,10 +31,22 @@ export type RecordData={
   query?:{id:string;reason:string;reply:string|null}|null
   earlier?:{id:string;reason:string;reply:string;requestedAt:number;repliedAt:number}[]
 }
+export type ReviewDraft={visitId:string;visitVersion:number;examVersion:number;historyRevision:string;result?:string;
+  packageId:string;diagnosisId:string;total:number;source:string;primaryGroupId?:string;
+  overlapRuleId?:string;runWithDirect?:[string,string];procedures?:string[]}
+export type ReviewStatus={id:string;version:number;status:'OPEN'|'READY'|'RETURNED'|'DECLINED';
+  response:string|null;note:string|null;needsCategory:boolean;needsDiagnosis:boolean;draft:ReviewDraft}
+export type ReviewQueue=Stamp & {enabled:boolean;items:{id:string;version:number;patientName:string;patientCode:string;note:string|null;source:string;
+  category?:{from:string|null;to:string|null};diagnosis?:{before:string|null;code:string;consecutive:number}}[]}
 export type Detail=Stamp & RecordData & {guiding?:boolean;visitId:string;visitVersion:number;examVersion:number;deskCode?:string;deskId:string|null;state:string;
+  categoryNotice?:{status:'DUE'|'UNKNOWN';day:number|null}|null;
+  clinicalReview?:ReviewStatus;
+  mayReviewCategory?:boolean;mayReviewDiagnosis?:boolean;
+  screeningPending?:boolean;
   pressure?:{systolic:number|null;diastolic:number|null;at:number|null};returning?:boolean;total:number|null;completed:number;measured:boolean;options?:Options;sessionVersion:number;sessionStatus:string;steps?:Step[];issues?:Issue[];
   bedCode?:string;cleanAfter:number|null}
 export type BoardVisit={visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean;guidanceDone:boolean;desk:string|null;
+  reviewStatus?:{id:string;version:number;status:string}|null;
   doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null;itemNames:Record<string,string>;methods:string[];signedPair:boolean;issues:Issue[];sessionVersion:number|null;phases:Phase[]}
 export type Bed={id:string;code:string;zone:string;admin:string;state:'READY'|'RESERVED'|'IN_TREATMENT'|'CLEANING'}
 export type Part={kind:string;item:string;employee:string;equipment:string|null;start:number;end:number;busyUntil:number}
@@ -43,6 +58,7 @@ export type Plan={
   assignments:{visit:string;whole:boolean;changes:number;nested:boolean;shared:boolean}[]
   mode:'RECOMMEND_ONLY'|'AUTO_ASSIGN';autoPaused:boolean;options:ManualOption[];revision:string;proposal:string;asOf:number;immediate:Placement[];future:Placement[];
   skipped:{visit:string;reason:string}[];shortfalls:{visit:string;minimumMissingMinutes:number}[];
+  categoryNotices?:{visitId:string;status:'DUE'|'UNKNOWN';day:number|null}[];
   gap:{slot:Slot|null;durationMinutes:number;targetMinutes:number;targetReached:boolean;intakeOpen:boolean;slots:Slot[]}|null;
   termination:string}
 export type Board=Stamp & {outstanding:{visitId:string;sessionVersion:number;bedCode:string;issues:Issue[]}[];start:number|null;end:number|null;cutoff:number|null;accepting:boolean;visits:BoardVisit[];

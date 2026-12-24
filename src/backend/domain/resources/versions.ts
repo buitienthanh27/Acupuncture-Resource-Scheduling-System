@@ -32,6 +32,8 @@ export interface Policy {
   uses: number
   returnDays: number
   reviewAfter: number
+  categoryReviewDay?: number | null | undefined
+  clinicalLimitMode?: 'CATEGORY'|'PROCEDURE'|'BOTH'|null|undefined
   sequence?: 'FIXED' | 'FLEXIBLE'
   concurrentPairs: readonly (readonly [string, string])[]
 }
@@ -95,7 +97,9 @@ export function validateContent(r: Revision) {
     const p = r.data
     check([p.exam, p.between, p.cleanup, p.move, p.horizon, p.candidates, p.uses, p.returnDays, p.reviewAfter]
       .every(positive) && Number.isSafeInteger(p.transition) && p.transition >= 0
-      && Number.isInteger(p.budgetMs) && p.budgetMs >= 50 && p.budgetMs <= 2000, 'INVALID_POLICY')
+      && Number.isInteger(p.budgetMs) && p.budgetMs >= 50 && p.budgetMs <= 2000
+      && (p.categoryReviewDay==null||positive(p.categoryReviewDay))
+      && (p.clinicalLimitMode==null||['CATEGORY','PROCEDURE','BOTH'].includes(p.clinicalLimitMode)), 'INVALID_POLICY')
   }
   check(r.data.concurrentPairs.every(([a, b]) => a !== b), 'INVALID_PAIR')
 }

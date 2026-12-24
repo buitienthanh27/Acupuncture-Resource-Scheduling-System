@@ -1,4 +1,5 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
+import type { recordCategoryDecision } from '../../../domain/clinical/category-review.js'
 import type { ClinicalOption, DiagnosisCatalogPort, TreatmentCatalogPort, TreatmentCatalog } from '../../contracts/resources.js'
 import type { ClinicalReview, DiagnosisFact, DiagnosisVisit, UsageHistory } from '../../../domain/clinical/history.js'
 import type { Visit } from '../../../domain/clinical/intake.js'
@@ -14,6 +15,7 @@ export interface SignedOrder {
   visit:Visit;orderId:string;total:number;pkg:TreatmentCatalog['packages'][number]
   items:ApprovedItem[]
   primaryGroupId?:string;overlapRuleId?:string
+  categoryAssessment?:ReturnType<typeof recordCategoryDecision>
   runWithDirect?:Pair
   sequence:'FIXED'|'FLEXIBLE';policyVersion:number;external:boolean
   diagnosis:DiagnosisFact;code:ClinicalOption;previousId:string|null;review:ClinicalReview|null
@@ -36,6 +38,8 @@ export interface Amendment {
   evidence:object;code:ClinicalOption;diagnosisId:string;review:ClinicalReview|null
 }
 export interface OrderStore extends UsageHistoryPort {
+  categoryOrigins(tx:Tx,patientId:string,courseId:string,now:number):
+    Promise<{categoryId:string;confirmedAt:number|null;lastConfirmedAt:number|null}[]>
   recent(tx:Tx,patientId:string):Promise<{id:string;at:number;methods:string[];staff:string[];primary:string;outcome:string}[]>
   readOrder(tx:Tx,visitId:string,lock?:boolean):Promise<CurrentOrder|null>
   revise(tx:Tx,change:Amendment):Promise<void>

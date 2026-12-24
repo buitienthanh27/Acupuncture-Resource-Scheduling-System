@@ -11,13 +11,14 @@ import type {Session} from '../resources/resources'
 import base from '../resources/Resources.module.css'
 import {Guidance} from './Guidance'
 import {Doctor} from './Doctor'
+import {ReviewQueue} from './ReviewQueue'
 import {CourseRecord,coursePath,doctorTask} from './CourseRecord'
 import {Dispatch} from './Dispatch'
 import {Running} from './Workspace'
 import {ShiftHours} from './ShiftHours'
 import w from './Work.module.css'
 import {Technician} from './Technician'
-import type {Board,Control,Detail,Job,ManualPreview,Preview,Send,Stamp,Station} from './types'
+import type {Board,Control,Detail,Job,ManualPreview,Preview,ReviewQueue as Queue,Send,Stamp,Station} from './types'
 import s from './Clinical.module.css'
 
 const messages:Record<string,string>={
@@ -32,6 +33,12 @@ const messages:Record<string,string>={
   RECHECK_REQUIRED:'Điều kiện đã thay đổi. Cần kiểm tra lại chỉ định và phân công.',
   EMPLOYEE_UNAVAILABLE:'Nhân viên chưa rảnh hoặc không còn đủ năng lực cho toàn bộ pha.',
   INVALID_DATA:'Kiểm tra dữ liệu, nhóm bệnh chính và cặp thủ thuật được phép.',
+  CATEGORY_REVIEW_REQUIRED:'Cần ghi kết quả rà nhóm trước khi ký đổi nhóm bệnh.',
+  CLINICAL_REVIEW_PENDING:'Cần hoàn tất phần duyệt chuyên môn trước khi ký.',
+  REVIEW_ALREADY_OPEN:'Bản chỉ định này đã ở hàng chờ.',
+  REVIEW_NEEDS_NEW_EVIDENCE:'Bổ sung căn cứ mới trước khi gửi lại.',
+  REVIEW_NOT_REQUIRED:'Bản chỉ định này chưa có nội dung cần gửi duyệt.',
+  DIAGNOSIS_REVIEW:'Kiểm tra kết quả rà chuỗi mã, căn cứ và lý do trước khi ký.',
   INVALID_WINDOW:'Giờ mới phải còn trong ngày và không trùng ca kế tiếp.',
   OUTSIDE_WINDOW:'Không đủ thời gian trong ca. Kiểm tra lại lịch làm việc.',
   PROCEDURE_LIMIT:'Có thủ thuật đã đạt giới hạn. Cần bác sĩ rà lại chỉ định.',
@@ -86,6 +93,8 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   const board=position==='DISPATCH'
   const guide=position==='GUIDE'
   const doctor=position==='DOCTOR'
+  const [shared,showShared]=useState(false)
+  const queue=useRead<Queue>(user,doctor?'clinical-reviews':'',items,tick)
   const records=position==='RECORDS'
   const root=useRead<Board|Station>(user,'flow',items,tick)
   const station=!board?root?.data as Station|undefined:undefined
@@ -143,8 +152,9 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   function leave(next:()=>void){
     if(busy)return
     if(!draft||missing)return next()
-    ask({title:board?'Bỏ phân công đang chọn?':isRecord?'Bỏ nội dung hồ sơ?':'Bỏ chỉ định đang nhập?',
-      message:board?'Các lựa chọn và lý do chưa được lưu.':isRecord?'Nội dung chưa gửi sẽ mất khi rời hồ sơ.':'Các thay đổi chưa ký sẽ mất khi chuyển khỏi lượt này.',
+    ask({title:board?'Bỏ phân công đang chọn?':isRecord?'Bỏ nội dung hồ sơ?':shared?'Bỏ kết quả đang nhập?':'Bỏ chỉ định đang nhập?',
+      message:board?'Các lựa chọn và lý do chưa được lưu.':isRecord?'Nội dung chưa gửi sẽ mất khi rời hồ sơ.':
+        shared?'Căn cứ và lý do chưa được lưu.':'Các thay đổi chưa ký sẽ mất khi chuyển khỏi lượt này.',
       action:'Bỏ thay đổi',cancel:'Tiếp tục nhập',danger:true,run:()=>{edit(false);next()}})
   }
   function pick(id:string){
@@ -168,11 +178,18 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
       <div className={s.toolbar}><h1>{title}</h1>
         {board && root?.data && 'plan' in root.data && <span className={s.chip}>{root.data.accepting?'Đang nhận bệnh':'Ngừng nhận'}</span>}
         {root?.data&&<ShiftHours data={root.data} control={stationControl}/>}
+        {doctor&&queue?.data?.enabled&&!shared&&<button className={s.queueButton} disabled={busy}
+          onClick={()=>leave(()=>showShared(true))}>Hàng chờ duyệt · {queue.data.items.length}</button>}
         <button aria-label="Cập nhật danh sách" disabled={busy} onClick={refreshAll}><Icon name="reload"/></button>
       </div>
       {other.length>0&&station&&<Running timers={other} server={station.now} select={pick} disabled={busy}/>}
       {warning&&<div className={s.warning} role="alert">{warning}<button onClick={()=>{report('');refreshAll()}}>Tải lại</button></div>}
-      {!items?(!failed&&<p role="status">Đang cập nhật…</p>):guide?
+      {!items?(!failed&&<p role="status">Đang cập nhật…</p>):doctor&&shared?
+        queue?.data?.enabled?<ReviewQueue queue={queue.data} control={{busy:busy||queue.refreshing,send,refresh:refreshAll}}
+          back={()=>showShared(false)} leave={leave} draft={edit}/>:
+          <div className={s.empty}><p>{queue?.error??'Đang kiểm tra quyền duyệt…'}</p>
+            <button onClick={()=>showShared(false)}>Về Bàn khám</button></div>
+        :guide?
         station?<Guidance jobs={jobs} source={station} control={stationControl}/>:!root?.error&&<p role="status">Đang tải…</p>
         :board?
         root?.data&&'plan' in root.data?<Dispatch viewer={user.id} data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>

@@ -19,9 +19,11 @@ const groups:[string,Key[]][]=[
   ['Rà soát mã bệnh',['reviewAfter']],
   ['Tính toán nâng cao',['horizon','budgetMs','candidates']]
 ]
+const clinicalModes={CATEGORY:'Theo nhóm bệnh',PROCEDURE:'Theo số lần thủ thuật',BOTH:'Kết hợp cả hai'}
 export function VersionSummary({kind,entries}:{kind:Kind;entries:Record<string,string>}){
   const sections:[string,string[]][]=kind==='policies'?
-    [...groups.map(([title,fields]):[string,string[]]=>[title,fields.map(k=>policyLabels[k])]),
+    [['Kiểm điều kiện điều trị',['Chế độ kiểm','Ngày nhắc rà nhóm']],
+      ...groups.map(([title,fields]):[string,string[]]=>[title,fields.map(k=>policyLabels[k])]),
       ['Trình tự thủ thuật',['Thứ tự','Đồng thời']]]:
     [['Nội dung phiên bản',Object.keys(entries)]]
   return <div className={s.versionSummary}>{sections.map(([title,fields])=>
@@ -57,7 +59,11 @@ export function values(f:Form,data:Catalog):Record<string,string> {
     entries['Thủ thuật']=f.data.procedureIds.map(id=>title(data,id)).join(' → ')
     entries['Số buổi']=String(f.data.defaultSessions??'Chưa xác định')
   }
-  if(f.kind==='policies') for(const k of keys) entries[policyLabels[k]]=String(f.data[k])
+  if(f.kind==='policies'){
+    for(const k of keys) entries[policyLabels[k]]=String(f.data[k])
+    entries['Chế độ kiểm']=f.data.clinicalLimitMode?clinicalModes[f.data.clinicalLimitMode]:'Theo cấu hình hiện tại'
+    entries['Ngày nhắc rà nhóm']=String(f.data.categoryReviewDay??'Chưa cấu hình')
+  }
   if('sequence' in f.data){
     entries['Thứ tự']=order(f.data)
     entries['Đồng thời']=f.data.concurrentPairs.map(pair=>pair.map(id=>title(data,id)).join(' + ')).join(', ')||'Không'
@@ -182,12 +188,26 @@ function PackageForm({p,set,data}:{p:Package;set(p:Package):void;data:Catalog}){
 }
 function PolicyForm({p,set,data}:{p:Policy;set(p:Policy):void;data:Catalog}) {
   return <>
+    {data.policies.some(policy=>policy.data.clinicalLimitMode!=null)&&<section className={s.block}>
+      <h3>Kiểm điều kiện điều trị</h3>
+      <label className={s.field}>Chế độ kiểm<select value={p.clinicalLimitMode??'BOTH'}
+        onChange={e=>set({...p,clinicalLimitMode:e.target.value as keyof typeof clinicalModes})}>
+        {Object.entries(clinicalModes).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+      </select></label>
+      <small>Rà chuỗi mã bệnh áp dụng ở cả ba chế độ.</small>
+    </section>}
     {groups.map(([label,list])=><section key={label} className={s.block}><h3>{label}</h3>
       <div className={s.twos}>{list.map(k=><label key={k} className={s.field}>{policyLabels[k]}
         <input type="number" required min={k==='transition'?0:k==='budgetMs'?50:1} max={k==='budgetMs'?2000:undefined}
           value={Number.isNaN(p[k])?'':p[k]} onChange={e=>set({...p,[k]:e.target.valueAsNumber})}/></label>)}</div>
       {list.includes('cleanup') && <small>Đệm đã bao gồm vệ sinh. Không cộng thêm thời gian dọn.</small>}
-      {list.includes('reviewAfter') && <small>Các lượt tiếp theo cần xác nhận chuyên môn. Không tự thay mã bệnh.</small>}
+      {list.includes('reviewAfter')&&<>
+        {(p.categoryReviewDay!=null||data.policies.some(policy=>policy.data.categoryReviewDay!=null))&&
+          <label className={s.field}>Ngày lịch nhắc rà nhóm bệnh chính
+            <input type="number" min="1" required value={Number.isNaN(p.categoryReviewDay)?'':p.categoryReviewDay??''}
+              onChange={e=>set({...p,categoryReviewDay:e.target.valueAsNumber})}/></label>}
+        <small>Tính từ ngày xác nhận nhóm bệnh chính. Mốc này độc lập với số buổi rà mã bệnh.</small>
+      </>}
     </section>)}
     <SequenceForm p={p} data={data} set={v=>set({...p,...v})}/>
   </>

@@ -1,11 +1,12 @@
-import { templateActions } from '../../../domain/identity/templates.js'
+import { selectableActions,templateActions } from '../../../domain/identity/templates.js'
+import type { Position } from '../../../domain/identity/positions.js'
 import type {PoolClient} from 'pg'
 import type {TransactionContext as Tx} from '../../../domain/shared/transaction-context.js'
 import type {AuditEntry,AuditFilter,AuditReader} from '../../../application/ports/reporting.js'
 
 const uuid=/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i
 const role=(s:string)=>['OWNER','ADMIN','TEAM_LEAD'].includes(s)
-const actions=new Set(Object.values(templateActions).flat())
+const actions=new Set((Object.keys(templateActions) as Position[]).flatMap(selectableActions))
 function state(input:unknown,type:string){
   if(!input||typeof input!=='object')return null
   const data=input as Record<string,unknown>

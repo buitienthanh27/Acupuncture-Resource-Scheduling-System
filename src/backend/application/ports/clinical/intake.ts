@@ -28,7 +28,7 @@ export interface Identity { actor:string; epoch:string; key:string; reason:strin
 export interface Action extends Identity { operation:string; payload:unknown }
 export interface Receipt { value:unknown; revision:string; configVersion:number; pending:boolean }
 export interface Authorization {
-  require(tx:Tx,actor:string,permission:'board:read'|'dispatch:evaluate'|'capacity:forecast'|'dispatch:commit'|'dispatch:mode'|'dispatch:approve-bypass'|'queue:wait'|'simulations:run'|'patients:read'|'intake:write'|'diagnosis:confirm'|'diagnosis:review'|'intake:extend'|'intake:gate'|'visits:cancel'|'exam:start'|'exam:complete'|'queue:presence'|'order:verify'|'course:ack-overrun'|'course:close'|'print:operational'|'backfill:write'|'history:preview'|'history:verify'|'history:confirm'|'execution:any'|'execution:ack-overdue'|'execution:approve-resume'|'execution:correct'|
+  require(tx:Tx,actor:string,permission:'board:read'|'dispatch:evaluate'|'capacity:forecast'|'dispatch:commit'|'dispatch:mode'|'dispatch:approve-bypass'|'queue:wait'|'simulations:run'|'patients:read'|'intake:write'|'diagnosis:confirm'|'diagnosis:review'|'category:review'|'intake:extend'|'intake:gate'|'visits:cancel'|'exam:start'|'exam:complete'|'queue:presence'|'order:verify'|'course:ack-overrun'|'course:close'|'print:operational'|'backfill:write'|'history:preview'|'history:verify'|'history:confirm'|'execution:any'|'execution:ack-overdue'|'execution:approve-resume'|'execution:correct'|
     'cleanup:confirm'|'cleanup:reassign'|'incident:approve-transfer'|'incident:transfer'|'scenario-b:approve'|'course:confirm-total',closeout?:boolean):Promise<void>
 }
 export interface AuditPort extends Authorization {
@@ -53,9 +53,9 @@ export interface IntakeDependencies extends PatientDependencies {
   windows:IntakeWindowPort<Tx>
 }
 export interface VisitStore {
-  openCourse(patientId:string):Promise<Course|null>
+  openCourse(patientId:string,lock?:boolean):Promise<Course|null>
   addCourse(course:Course):Promise<void>
-  active(patientId:string):Promise<Visit|null>
+  active(patientId:string,lock?:boolean):Promise<Visit|null>
   deferred(patientId:string,id:string):Promise<Visit|null>
   needsExam(courseId:string):Promise<boolean>
   addVisit(visit:Visit,sessionNumber:number,operator:string,snapshot:object,examId:string|null):Promise<void>

@@ -9,6 +9,7 @@ import { createAppContainer } from '../dist/backend/bootstrap/container.js'
 import { sandbox } from './demo/database.mjs'
 import { localPortal, seedPositions } from './demo/positions.mjs'
 import { demoFixture } from './demo/seed.mjs'
+import { seedPatientDirectory,seedPatientDay } from './demo/patients.mjs'
 
 // Bookmarks for the existing tabbed screens. Keep the original query URLs usable.
 const links = new Map([
@@ -21,9 +22,10 @@ const links = new Map([
 ])
 const desktopOnly = /^\/(?:setup|recover|recovery-code|ops|api\/v1\/(?:auth\/owner|ops\/(?:status|backup-space-threshold|acknowledge|recovery)|system\/startup))(?:\/|$)/i
 
-export async function startLocalWeb({ port = 5173, team = false, dispatch = false, createDb = sandbox, onReminder, password = randomUUID() } = {}) {
+export async function startLocalWeb({ port = 5173, team = false, dispatch = false, patients = false,
+  createDb = sandbox, onReminder, password = randomUUID() } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid web port')
-  const assets = resolve('dist/web')
+  const assets = resolve(process.env.CLINICFLOW_WEB_ASSETS??'dist/web')
   await access(resolve(assets, 'index.html'))
   let app, db, container, portal, host, closing
   const server = createServer((req, res) => {
@@ -61,6 +63,10 @@ export async function startLocalWeb({ port = 5173, team = false, dispatch = fals
     const { installation, bindings, seed } = demoFixture(db)
     await seed(password)
     await seedPositions(db,team,dispatch)
+    if(patients){
+      await seedPatientDirectory(db)
+      await seedPatientDay(db)
+    }
     container = createAppContainer(db.restricted, undefined, installation, { ...bindings, origin, loopbackDemo: true, remind:onReminder??bindings.remind })
     let state = await container.health.startup.read()
     while (state.status === 'STARTING' && !state.retryAllowed) {
@@ -89,7 +95,8 @@ if (import.meta.main) {
   try {
     const team=process.argv.includes('--team')
     const dispatch=process.argv.includes('--dispatch')
-    const local = await startLocalWeb({ port,team,dispatch })
+    const patients=process.argv.includes('--patients')
+    const local = await startLocalWeb({ port,team,dispatch,patients })
     const stop = () => local.close().catch(() => {
       console.error('Chưa dọn được dữ liệu thử. Kiểm tra PostgreSQL.')
       process.exitCode = 1
@@ -100,6 +107,7 @@ if (import.meta.main) {
     console.info(local.origin + '/login')
     console.info('Tài khoản thử   owner (Chủ phòng khám) · admin (Quản trị viên) · leader (Điều phối viên)')
     console.info('Vị trí thử     reception · dispatch · doctor · guide · guide2 · tech · tech2 · records')
+    if(patients) console.info('Thử Bệnh nhân  1.200 hồ sơ · tìm Mẫu danh sách dài · WEB-LARGE-0026 có lịch sử')
     if(dispatch) console.info('Thử điều phối  dispatch (Phân thủ công, Gợi ý, Tự động) · proxy (không đổi chế độ) · 10 lượt, 4 chờ giường · doctor2 chọn Thực hiện thủ thuật')
     else if(team) console.info('Thử theo nhóm  tech bàn giao CF7-04 qua dispatch cho tech2 · CF7-06 đến 10 chờ phân · thêm tech3 và tech4')
     else console.info('Thử chồng pha  dispatch giao CF7-01 → doctor chọn Vai gáy và PKG_EC → dispatch phân → tech2 thực hiện')

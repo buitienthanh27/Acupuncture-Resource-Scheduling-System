@@ -16,9 +16,20 @@ export interface FlowActor extends WorkViewer {
   mayConfirmForOther:boolean
 }
 export type Stamp={key:string;expectedRecoveryEpoch:string;expectedConfigVersion:number}
+export type PatientActivityQuery={patientId:string;from:string;to:string;offset:number;limit:number;visitId?:string|undefined}
+export type DirectoryPage={offset:number;limit:number;afterCode?:string|undefined}
+export type DuplicateReview={displayName:string;phone?:string|undefined;birthYear?:number|undefined;
+  birthDate?:string|undefined;nationalId?:string|undefined;cursor?:string|undefined}
+export type TodayQuery={filter:'OPEN'|'COMPLETED'|'LEFT'|'RETURNING'|'ALL';offset:number}
+export type BookQuery={patientId:string;patientVersion:number;courseId:string;courseVersion:number}
 type Visit={visitId:string;visitVersion:number}
 type RecordVisit=Visit & {courseId:string}
 type Exam=Visit & {examVersion:number}
+export type OrderDraft=Exam & {result?:string|undefined;historyRevision:string;packageId:string;
+  diagnosisId:string;total:number;source:string;primaryGroupId?:string|undefined;overlapRuleId?:string|undefined;
+  runWithDirect?:[string,string]|undefined;procedures?:string[]|undefined}
+export type AssessmentEvidence={source:string;reason:string}
+export type ReviewPart='CATEGORY'|'DIAGNOSIS'
 type Session={visitId:string;sessionVersion:number}
 export type ManualRequest={
   revision:string;choice:{visit:string;bed:string;employee:string|null;machine:string|null;
@@ -26,15 +37,29 @@ export type ManualRequest={
 }
 export type WorkflowChange=Stamp & (
   | {action:'CREATE_PATIENT';internalCode?:string|undefined;displayName:string;birthYear?:number|undefined;phone?:string|undefined;
-      identityChecked?:true|undefined;unknownYear?:true|undefined;distinctFrom?:{id:string;version:number}[]|undefined;next?:IntakeNext}
+      birthDate?:string|undefined;nationalId?:string|undefined;
+      identityChecked?:true|undefined;unknownYear?:true|undefined;distinctFrom?:{id:string;version:number}[]|undefined;
+      reviewProof?:string|undefined;next?:IntakeNext}
+  | {action:'SUPPLEMENT_IDENTITY';patientId:string;patientVersion:number;identityChecked:true;
+      birthYear?:number|undefined;birthDate?:string|undefined;nationalId?:string|undefined}
+  | {action:'CORRECT_PATIENT_NUMBER';patientId:string;patientVersion:number;identityChecked:true;
+      nationalId:string;reason:'ENTRY_ERROR'|'DOCUMENT_MISMATCH'}
+  | (Visit & {action:'CORRECT_OWN_RECEPTION';reason:string})
+  | (Visit & {action:'RESOLVE_SCREENING'})
   | {action:'CHECK_IN';patientId:string;patientVersion:number;courseId:string|null;courseVersion:number|null;
       windowKey:string;present:true;deferredFrom?:string|undefined;next?:IntakeNext}
   | {action:'INTAKE_GATE';windowKey:string;gate:'OPEN'|'PAUSED'}
   | (Exam & {action:'ASSIGN_EXAM';examinerId?:string|undefined;deskId?:string|undefined})
   | (Exam & {action:'START_EXAM'})
   | (Exam & {action:'FINISH_PENDING';result:string})
-  | (Exam & {action:'SIGN_ORDER';result?:string|undefined;historyRevision:string;packageId:string;
-      diagnosisId:string;total:number;source:string;primaryGroupId?:string|undefined;overlapRuleId?:string|undefined;runWithDirect?:[string,string]|undefined;procedures?:string[]|undefined})
+  | (OrderDraft & {action:'SIGN_ORDER';reviewId?:string|undefined;reviewVersion?:number|undefined;
+      review?:{decision:'CONTINUE'|'ADJUST';source:string;reason:string}|undefined;
+      categoryReview?:{expectedGroupId:string;source:string;reason:string}|undefined})
+  | (OrderDraft & {action:'OPEN_CLINICAL_REVIEW';note?:string|undefined})
+  | {action:'DECIDE_CLINICAL_REVIEW';reviewId:string;reviewVersion:number;outcome:'APPROVE'|'RETURN'|'DECLINE';
+      category?:AssessmentEvidence|undefined;diagnosis?:AssessmentEvidence|undefined;part?:ReviewPart|undefined;
+      reason?:string|undefined}
+  | (Visit & {action:'REVIEW_DEPARTURE';reviewId:string;reviewVersion:number;confirmed:true})
   | (Visit & {action:'DEFER'})
   | (Visit & {action:'REUSE_ORDER';matchedBook:true;sourceOrderId:string;sourceVersion:number})
   | {action:'DISPATCH_MODE';revision:string;mode:'AUTO_ASSIGN'|'RECOMMEND_ONLY'}
@@ -73,7 +98,12 @@ export interface FlowApi<Tx> {
   intakeSteps(first:IntakeStep,next:IntakeNext,write:boolean,run:RunIntakeStep):Promise<unknown>
   intakeResult(tx:Tx,actor:FlowActor,input:IntakeStep):Promise<IntakeResult>
   read(tx:Tx,actor:FlowActor,visitId?:string):Promise<unknown>
+  reviews(tx:Tx,actor:FlowActor):Promise<unknown>
   manual(tx:Tx,actor:FlowActor,input:ManualRequest):Promise<unknown>
-  search(tx:Tx,actor:FlowActor,term:string):Promise<unknown>
+  search(tx:Tx,actor:FlowActor,term:string,page?:DirectoryPage):Promise<unknown>
+  duplicates(tx:Tx,actor:FlowActor,input:DuplicateReview):Promise<unknown>
+  today(tx:Tx,actor:FlowActor,input:TodayQuery):Promise<unknown>
+  activity(tx:Tx,actor:FlowActor,query:PatientActivityQuery):Promise<unknown>
+  book(tx:Tx,actor:FlowActor,query:BookQuery):Promise<unknown>
   change(tx:Tx,actor:FlowActor,input:WorkflowChange):Promise<{receipt:{value:unknown};changed:boolean}>
 }

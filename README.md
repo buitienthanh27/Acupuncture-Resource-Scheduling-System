@@ -11,6 +11,8 @@ Chỉ cần `npm.cmd ci` khi cài lần đầu hoặc khi thay lockfile. Lệnh 
 
 Mở [localhost:5173/login](http://localhost:5173/login). Dùng mật khẩu thử in trong terminal. Không nhập dữ liệu thật.
 
+Dùng `npm.cmd run web -- --patients` khi cần review module Bệnh nhân với 1.200 hồ sơ giả. Chọn vị trí Tiếp nhận. Tìm “Mẫu danh sách dài” để thử phân trang, hoặc mở `WEB-LARGE-0026` để xem lịch sử. Trong Lượt hôm nay, `WEB-LARGE-0027` có hai lượt, `WEB-LARGE-0028` tạm vắng và `WEB-LARGE-0029` được hẹn quay lại.
+
 | Tài khoản | Phạm vi |
 |---|---|
 | `owner`, `admin`, `leader` | Chủ phòng khám, Quản trị viên, Điều phối viên quầy |
@@ -82,6 +84,10 @@ Mở ba hồ sơ trình duyệt riêng trên [cùng trang đăng nhập](http://
 
 Cặp và năng lực minh họa chỉ được nạp trong môi trường thử. [Bằng chứng và phạm vi](Docs/process/evidence/oc07-clinical-ui.md).
 
+## Thử hàng chờ duyệt chuyên môn
+
+Bản demo hàng duyệt có lượt giả `CF7-01` đã gửi. Mở cùng địa chỉ [localhost:5173](http://localhost:5173/login) ở hai hồ sơ trình duyệt. Đăng nhập `doctor`, chọn Bàn khám và mở **Hàng chờ duyệt** để xử lý nhóm bệnh. Đăng nhập `doctor2` ở hồ sơ còn lại để xử lý chuỗi mã. Sau khi hoàn tất, `doctor` mở lại lượt và chọn **Ký bản đã duyệt**. Dùng tài khoản `owner` vào **Danh mục → Chính sách** để xem và tạo phiên bản có chế độ kiểm khác. Đổi chính sách trong ca thử làm cũ yêu cầu đang dựa trên phiên bản trước.
+
 ## Thử trả hồ sơ và ghi ra viện
 
 Tiếp tục từ CF7-01 sau khi xác nhận sạch ở phần [Thử chỉ định kết hợp](#thử-chỉ-định-kết-hợp). Dùng các cửa sổ có phiên đăng nhập riêng hoặc lần lượt đăng xuất để đổi người. Tất cả thao tác diễn ra tại [Danh sách công việc](http://localhost:5173/worklist). CF7-05 là mẫu chưa có quyết định kết thúc để kiểm tra trạng thái thiếu căn cứ.
@@ -104,7 +110,7 @@ Tiếp tục từ CF7-01 sau khi xác nhận sạch ở phần [Thử chỉ đ�
 
 ## Kiểm tra
 
-[Kiểm thử API Tiếp nhận OC-07](Docs/process/evidence/oc07-intake-receipts.md) gồm lưu riêng, tạo và nhận, kiểm sổ, ngừng nhận và đối chiếu khi mất phản hồi. Các thao tác này đang ở tầng API. Bản web thử mới dùng migration 070 khi tạo schema thử.
+[Kiểm thử API Tiếp nhận OC-07](Docs/process/evidence/oc07-intake-receipts.md) gồm lưu riêng, tạo và nhận, kiểm sổ, ngừng nhận và đối chiếu khi mất phản hồi. Bản web thử nạp migration 070–076 khi tạo schema mới. Đăng nhập ở vị trí Tiếp nhận để mở Tiếp nhận, Danh sách bệnh nhân và Lượt hôm nay. Xem [luồng Bệnh nhân trên web](Docs/process/evidence/oc07-web-patient-workspace.md), [đo truy vấn hồ sơ](Docs/process/evidence/oc07-patient-directory.md) và [hợp đồng Tiếp nhận](Docs/architecture/03-backend-lld.md#oc-07--tiếp-nhận-trên-web).
 
 | Lệnh | Phạm vi |
 |---|---|
@@ -114,6 +120,7 @@ Tiếp tục từ CF7-01 sau khi xác nhận sạch ở phần [Thử chỉ đ�
 | `npm run test:web` | Trình duyệt trên web local |
 | `npm run test:catalog` | Nhóm bệnh, bệnh chi tiết, phiên bản mẫu, phòng, trạm và máy với PostgreSQL và trình duyệt |
 | `npm run bench:catalog` | [Thử Drizzle và SQL](Docs/process/evidence/oc07-drizzle-pilot.md) trên cùng dữ liệu giả trong schema cô lập của clinicflow_test. Chỉ đo repository, không đổi migration. |
+| `npm run bench:patients` | [Đo truy vấn hồ sơ và lượt hôm nay](Docs/process/evidence/oc07-web-patient-workspace.md) trước và sau 072–073 trên 51.001 hồ sơ và 254.999 lượt giả trong schema tạm. Cần PostgreSQL thử đang chạy. |
 | `npm run test:system` | Tài khoản, mẫu, phiên, lịch, cấu hình, nhật ký và tương tác trình duyệt |
 | `npm run test:layout` | 18 trạng thái ở 21 kích thước, chạm và xoay màn hình |
 | `npm run test:reconnect` | Sai đích, mất mạng, khôi phục nháp đúng phiên và xung đột |

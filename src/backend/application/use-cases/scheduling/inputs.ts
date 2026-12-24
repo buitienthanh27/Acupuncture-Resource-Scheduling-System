@@ -39,6 +39,7 @@ export async function readInputs(d: ReadDependencies, tx: Tx,
       packageVersion: pkg.version, packageFlexible: pkg.sequence === 'FLEXIBLE', orderFlexible: false, items })
   }
   const queue: Demand[] = []
+  const categoryNotices:NonNullable<Inputs['categoryNotices']>=[]
   for (const row of await d.clinical.waiting(tx, shift.key, recheck?.visit)) {
     const { visit, course } = row
     const demand: Demand = { id: visit.id, patient: visit.patientId, version: visit.version,
@@ -51,6 +52,7 @@ export async function readInputs(d: ReadDependencies, tx: Tx,
     if (row.review || visit.state !== (recheck ? 'ALLOCATED' : 'QUEUED_FOR_BED') || course.status !== 'ACTIVE') continue
     try {
       const x = await inspect(d.orders, tx, visit, course, state, false)
+      if(x.categoryNotice)categoryNotices.push({visitId:visit.id,...x.categoryNotice})
       const { order } = x
       demand.orderId = order.id
       demand.orderVersion = order.version
@@ -83,7 +85,7 @@ export async function readInputs(d: ReadDependencies, tx: Tx,
     }
   }
   const { override, mode } = catalog
-  return { programs, reviewAt:await d.clinical.reviewAt(tx), snapshot: {
+  return { programs,categoryNotices, reviewAt:await d.clinical.reviewAt(tx), snapshot: {
     mode, epoch: state.epoch, revision: desk.revision, configVersion: state.configVersion,
     asOf: state.now, shiftEnd: shift.end, originalEnd:shift.originalEnd??shift.end, effectiveCutoff: shift.extension?.until ?? shift.cutoff,
     windowKey: shift.key, accepting: state.accepting, recovery: state.recovery,

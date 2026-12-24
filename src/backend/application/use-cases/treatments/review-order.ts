@@ -1,4 +1,5 @@
 import { phaseApproval } from '../../../domain/clinical/phase-approval.js'
+import { categoryReview } from '../../../domain/clinical/category-review.js'
 import type {TransactionContext as Tx} from '../../../domain/shared/transaction-context.js'
 import {requireFact,type Course,type Visit} from '../../../domain/clinical/intake.js'
 import {diagnosisReview,evaluateOrder,reviewScope,type ReviewItem} from '../../../domain/clinical/history.js'
@@ -7,6 +8,7 @@ import type {Identity} from '../../ports/clinical/intake.js'
 import {current,execute,type VisitTarget} from '../patients/desk-actions.js'
 
 type State=Awaited<ReturnType<OrderDependencies['windows']['current']>>
+type Policy=NonNullable<Awaited<ReturnType<OrderDependencies['resources']['configuration']>>['policy']>
 type Pairs=readonly (readonly [string,string])[]
 function includes(pairs:Pairs,[a,b]:Pair){
   return pairs.some(([x,y])=>x===a&&y===b||x===b&&y===a)
@@ -18,6 +20,15 @@ function supported(items:ApprovedItem[],pkg:Pairs,policy:Pairs){
     if(includes(pkg,ids)&&includes(policy,ids))result.push([a.orderItemId,b.orderItemId])
   }
   return result
+}
+export async function orderCategoryNotice(d:OrderDependencies,tx:Tx,patientId:string,courseId:string,
+  groupId:string|undefined,policy:Policy,now:number){
+  if(!groupId||!policy.categoryReviewDay||policy.clinicalLimitMode==='PROCEDURE')return null
+  const key={patientId,courseId,categoryId:groupId}
+  const origin=(await d.orders.categoryOrigins(tx,patientId,courseId,now)).find(r=>r.categoryId===groupId)
+  const {status,day}=categoryReview(key,[{...key,primary:true,confirmedAt:origin?.confirmedAt??null}],
+    {reviewDay:policy.categoryReviewDay,version:policy.version,mode:policy.clinicalLimitMode??'BOTH'},now)
+  return status==='CURRENT'?null:{status,day}
 }
 export async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:State,lock=true){
   requireFact(['QUEUED_FOR_BED','ALLOCATED','IN_TREATMENT'].includes(v.state),'NOT_WAITING')
@@ -64,7 +75,8 @@ export async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:S
   const ack=order.ack
   const overrun=c.total!==null&&c.completed>=c.total&&!(ack&&ack.courseId===c.id&&ack.visitId===v.id&&
     ack.courseVersion===c.version&&ack.completed===c.completed&&ack.total===c.total)
-  return {order,overlap,policy,catalog,chart,historyRevision,retired,locked,conditions,possible,impacted,affected,scope,
+  const categoryNotice=await orderCategoryNotice(d,tx,v.patientId,c.id,order.evidence.primaryGroupId,policy,state.now)
+  return {order,overlap,policy,catalog,chart,historyRevision,retired,locked,conditions,possible,impacted,affected,scope,categoryNotice,
     changed,overrun,target,needsReview:!!needsReview,decision:code.code===chart.diagnoses[0]?.primaryCode?'CONTINUE':'ADJUST',
     diagnosis:chart.current,code}
 }

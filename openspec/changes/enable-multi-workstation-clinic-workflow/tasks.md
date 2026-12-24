@@ -1,6 +1,6 @@
 # OC-07 · Kế hoạch theo phụ thuộc và mốc đánh giá 15 ngày
 
-**111/253 tasks** · v0.4 · 24/12/2026 · [Backend cục bộ và kết quả kiểm thử](../../../Docs/process/evidence/oc07-backend-2026-12-22.md) · [Web local, máy và phiên](../../../Docs/process/evidence/oc07-web-local-2026-12-22.md) · [Phạm vi thực hiện](../../../Docs/process/records.md#oc07-local-backend-20261222) · [Thiết kế và ảnh hưởng OC-01–06](design.md) · [ADR](adr-index.md) · [Sáu vị trí và đo tại quầy](../../../Docs/process/evidence/oc07-web-positions-2026-12-22.md) · [Luồng sáu vị trí](../../../Docs/process/evidence/oc07-clinical-flow-2026-12-22.md) · [Ngoại lệ, pha máy và khoảng trống](../../../Docs/process/evidence/oc07-treatment-exceptions-2026-12-22.md) · [Bàn khám, Điều phối và thực hiện](../../../Docs/process/evidence/oc07-clinical-ui.md) · [Phân thủ công và tự động](../../../Docs/process/evidence/oc07-dispatch-actions.md) · [Tổng quan và chọn người](../../../Docs/process/evidence/oc07-operational-overview.md) · [Lịch chung và nâng cấp 069](../../../Docs/process/evidence/oc07-shared-calendar.md) · [Bổ sung và chuyển giường](../../../Docs/process/evidence/oc07-remaining-treatment.md) · [Hai báo cáo nội bộ](../../../Docs/process/evidence/oc07-internal-reports.md)
+**126/253 tasks** · v0.4 · 24/12/2026 · [Backend cục bộ và kết quả kiểm thử](../../../Docs/process/evidence/oc07-backend-2026-12-22.md) · [Web local, máy và phiên](../../../Docs/process/evidence/oc07-web-local-2026-12-22.md) · [Phạm vi thực hiện](../../../Docs/process/records.md#oc07-local-backend-20261222) · [Thiết kế và ảnh hưởng OC-01–06](design.md) · [ADR](adr-index.md) · [Sáu vị trí và đo tại quầy](../../../Docs/process/evidence/oc07-web-positions-2026-12-22.md) · [Luồng sáu vị trí](../../../Docs/process/evidence/oc07-clinical-flow-2026-12-22.md) · [Ngoại lệ, pha máy và khoảng trống](../../../Docs/process/evidence/oc07-treatment-exceptions-2026-12-22.md) · [Bàn khám, Điều phối và thực hiện](../../../Docs/process/evidence/oc07-clinical-ui.md) · [Phân thủ công và tự động](../../../Docs/process/evidence/oc07-dispatch-actions.md) · [Tổng quan và chọn người](../../../Docs/process/evidence/oc07-operational-overview.md) · [Lịch chung và nâng cấp 069](../../../Docs/process/evidence/oc07-shared-calendar.md) · [Bổ sung và chuyển giường](../../../Docs/process/evidence/oc07-remaining-treatment.md) · [Hai báo cáo nội bộ](../../../Docs/process/evidence/oc07-internal-reports.md)
 
 **Phần đã kiểm trong POS-29.** Có kiểm thử cho thiếu đệm, mục tiêu mềm 30 phút, cặp MACHINE_RUN và DIRECT được duyệt và chuyển trọn điều trị sang buổi sau. Đã kiểm POS-29-S3 qua API và PostgreSQL, bao gồm hai quầy xác nhận chuyển giường, xác nhận sạch riêng và đếm buổi ở giường cuối. Phần phân quyền, bàn giao và cấu hình còn thiếu trong 4.18, 5.25 và 6.14 vẫn cần kiểm đủ từng kịch bản. 6.20 đã kiểm quyền API trên dữ liệu giả. Đối chiếu [ĐP01–ĐP08 và quy tắc kiêm nhiệm](../../../Docs/requirements/oc07-dispatch-review.md) theo từng mục. [7.51](../../../Docs/process/evidence/oc07-dispatch-751.md) bổ sung kiểm khe ngắn, giờ cá nhân, bác sĩ trực tiếp và sơ đồ giường. [Đối chiếu CSDL và các lỗi tái hiện ngày 23/12](../../../Docs/process/evidence/oc07-data-flow-2026-12-23.md) bổ sung kiểm tra âm, không thay bằng chứng cũ.
 
@@ -55,7 +55,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 | 4.1–4.47 | 47 | Từng use case và unit. Danh tính trước phân công, xác minh trước thực hiện, căn cứ trước báo cáo |
 | 5.1 → 5.12–5.13 → 5.2 và 5.14–5.19 và 5.23–5.28 → 5.3 → các kiểm tra PG còn lại | 28 | Khóa manifest sau khi đủ phần tăng thêm. Thử cơ sở cũ và mới, tranh chấp, mất quyền, khôi phục |
 | 6.1–6.10 và 6.12–6.24 → 6.11 | 24 | HTTP/SSE theo quyền, tệp, chứng thư, kiểm hai máy độc lập. API đạt vẫn chưa tính là UI đạt |
-| 7.1–7.53 | 53 | Rà UX từng chức năng theo ARC-09. Stitch tùy chọn. 7.22–7.27 trước 7.28–7.40, 7.50 trước 7.51, 7.8–7.10 và 7.43 trước 7.52, 7.20–7.21 chạy lại trên toàn bộ sau cùng |
+| 7.1–7.53 | 53 | Rà UX từng chức năng theo ARC-09. Stitch tùy chọn. 7.22–7.27 trước 7.28–7.40, 7.50 trước 7.51. 7.8–7.10 và phần lịch sử Bệnh nhân của 7.43 trước 7.52. Các phần Bàn khám trong 7.43 giữ kiểm riêng. 7.20–7.21 chạy lại trên toàn bộ sau cùng |
 | 8.1–8.25 → 9.1–9.6 | 31 | Bộ cài, kiểm trạm, dữ liệu giả và hoàn tác trước G5/G6. G7 chỉ sau quyết định triển khai riêng |
 
 **Chưa có dự báo đã đo cho website.** Dự báo gốc 282–394,8 giờ của bản 188 việc hết hiệu lực. Đã chốt W1–W9. Cần xác định trường sao chép, thiết bị, năng lực thực, tách việc lớn và đo thử trước lập lịch mới.
@@ -133,7 +133,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 3.3 POS-05-S1 POS-05-S2 Tạo cổng hồ sơ của clinical-operations. Test khóa cùng liệu trình trước trả hoặc duyệt.
 - [x] 3.4 LAN-04-S2 Rà transaction, audit và chống lặp. Fake xác nhận cùng TransactionContext và rollback không phát sự kiện.
 - [ ] 3.5 POS-11-S2 POS-12-S1 Khai báo cổng quyết định và điều kiện điều trị. Test trả đúng người, mã và phiên bản lịch sử.
-- [ ] 3.6 POS-17-S2 POS-17-S3 POS-27-S4 Tách cổng dữ liệu nhận diện, phân biệt ngày đầy đủ, năm và chưa rõ. Test không trả trường ngoài quyền hoặc QR thô.
+- [x] 3.6 POS-17-S2 POS-17-S3 POS-27-S4 Tách cổng dữ liệu nhận diện, phân biệt ngày đầy đủ, năm và chưa rõ. Test không trả trường ngoài quyền hoặc QR thô. [Kiểm thử](../../../Docs/process/evidence/oc07-patient-directory.md)
 - [ ] 3.7 POS-20-S2 POS-21-S5 Khai báo cổng giá, sự kiện khám và thủ thuật. Test đúng nguồn, ID, giờ và người thực.
 - [ ] 3.8 POS-22-S2 POS-22-S4 Nối hợp đồng báo cáo với giao dịch chỉnh giá. Fake lỗi nhắc kỳ buộc rollback cả nhóm.
 - [ ] 3.9 POS-25-S2 POS-26-S2 POS-31-S2 Chốt cổng mẫu, sự kiện sửa kỳ và giá máy. Test không dùng dữ kiện ngoài phiên bản.
@@ -145,7 +145,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 4.2 LAN-03-S1 LAN-03-S2 POS-01-S1 Tạo phiên và đổi vị trí. Unit phiên cũ mất quyền, heartbeat không gia hạn.
 - [x] 4.3 POS-01-S2 POS-06-S3 Giới hạn query danh sách theo người và việc. Unit lọc cả dữ kiện ngoài phạm vi và nhắc việc.
 - [x] 4.4 LAN-04-S1 POS-02-S1 Xử lý tiếp nhận trùng và chuyển đúng lượt. Unit trả ID đang mở khi được phép.
-- [ ] 4.5 POS-02-S2 POS-02-S3 POS-02-S7 Xem trước đúng đợt theo quyền, kiểm lại phiên bản và đối chiếu sổ, sao căn cứ theo phiên bản hoặc đưa về nháp chỉnh. Unit danh sách chờ không nhân đôi, chờ đo và không giữ giường nếu chưa đủ điều kiện.
+- [x] 4.5 POS-02-S2 POS-02-S3 POS-02-S7 Xem trước đúng đợt theo quyền, kiểm lại phiên bản và đối chiếu sổ, sao căn cứ theo phiên bản hoặc đưa về nháp chỉnh. Unit danh sách chờ không nhân đôi, chờ đo và không giữ giường nếu chưa đủ điều kiện. [Kiểm thử](../../../Docs/process/evidence/oc07-patient-directory.md)
 - [x] 4.6 POS-03-S1 POS-03-S3 Giao người khám và bắt đầu. Unit giao việc chưa tính giờ và từ chối người cũ.
 - [x] 4.7 POS-03-S2 Kết thúc thiếu dữ kiện và bổ sung. Unit trả bàn đúng đệm, cập nhật cùng kết quả khám.
 - [x] 4.8 POS-04-S1 POS-04-S2 Xác nhận phần việc cá nhân. Unit lấy người làm từ phiên, từ chối phân công hết hiệu lực.
@@ -158,15 +158,15 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 4.15 POS-08-S4 POS-10-S1 Sao căn cứ đúng hiệu lực sau kiểm sổ hoặc bác sĩ xác minh quên sổ. Unit không sao ngoại lệ buổi trước.
 - [x] 4.16 POS-09-S1 POS-09-S2 POS-09-S4 Xác nhận đo theo ca ở Tiếp nhận và theo phân công ở bác sĩ, Hướng dẫn và làm mới điều phối. Unit từ chối phiên bản sai, thiếu quyền.
 - [ ] 4.17 POS-10-S2 POS-10-S3 Gửi và giải quyết phiếu ngoài. Unit không giữ độc quyền, không lưu tệp hoặc ghi thay.
-- [ ] 4.18 POS-11-S1 POS-11-S3 POS-13-S5 Nối kiểm điều kiện và xác nhận vượt vào duyệt, giao và bắt đầu. Unit không dùng quyết định lượt khác.
-- [ ] 4.19 POS-12-S1 POS-12-S2 Ghi từng quyết định hoặc cả hai nguyên tử. Unit quyền thiếu chỉ thấy phần hợp lệ.
-- [ ] 4.20 POS-12-S3 POS-12-S4 Trả, bổ sung, từ chối hoặc kết thúc khi ra về. Unit cấm gửi vòng và đóng khi chưa về.
+- [ ] 4.18 POS-11-S1 POS-11-S3 POS-13-S5 Nối kiểm điều kiện và xác nhận vượt vào duyệt, giao và bắt đầu. Unit không dùng quyết định lượt khác. [Đã kiểm ba chế độ và đổi cấu hình giữa ký, giữ giường, bắt đầu](../../../Docs/process/evidence/oc07-clinical-ui.md#hàng-chờ-duyệt-và-ba-chế-độ-chính-sách).
+- [x] 4.19 POS-12-S1 POS-12-S2 Ghi từng quyết định hoặc cả hai nguyên tử. Kiểm quyền riêng, cùng phiên bản và giữ phần đã duyệt. [Kiểm Unit, Chromium và PostgreSQL](../../../Docs/process/evidence/oc07-clinical-ui.md#hàng-chờ-duyệt-và-ba-chế-độ-chính-sách).
+- [x] 4.20 POS-12-S3 POS-12-S4 Trả, bổ sung, từ chối hoặc kết thúc khi ra về. Kiểm gửi lại cần căn cứ mới và lệnh ra về chỉ chạy sau khi trả bàn, có xác nhận. [Kiểm Chromium và PostgreSQL](../../../Docs/process/evidence/oc07-clinical-ui.md#hàng-chờ-duyệt-và-ba-chế-độ-chính-sách).
 - [x] 4.21 POS-13-S3 POS-13-S4 Ghi quyết định dừng hẳn. Unit kiểm lý do, quyền riêng và vệ sinh cuối.
 - [ ] 4.22 POS-14-S1 LAN-03-S4 Kết hợp xác nhận với đăng xuất cục bộ. Unit đối chiếu khi mất phản hồi, không lộ cho tài khoản sau.
 - [ ] 4.23 POS-15-S1 POS-15-S2 Tách kết thúc theo nguồn và chuyển viện. Unit giữ số thực, ngày ký, người ghi và việc mở.
 - [ ] 4.24 POS-15-S3 POS-15-S4 POS-15-S5 Xử lý sai lệch liên tiếp và ghi hành chính. Unit kiểm bàn giao đích danh, quyền ra viện riêng và căn cứ.
 - [ ] 4.25 POS-16-S1 POS-16-S2 POS-16-S3 Truy vấn theo dõi đợt mở. Unit lọc đúng ngày và quyền kể cả chưa điều trị.
-- [ ] 4.26 POS-17-S1 POS-17-S2 Tra và ghi nhận số theo quyền. Unit đối chiếu trước ghi, đụng hồ sơ và đính chính.
+- [x] 4.26 POS-17-S1 POS-17-S2 Tra và ghi nhận số theo quyền. Unit đối chiếu trước ghi, đụng hồ sơ và đính chính. Hoàn tất luồng nhập tay. Kiểm thiết bị ở 7.36. [Bằng chứng](../../../Docs/process/evidence/oc07-web-patient-workspace.md)
 - [ ] 4.27 POS-17-S3 POS-17-S4 Ghi, đọc, thay và xóa ảnh. Unit kiểm từng quyền và lịch sử độc lập.
 - [ ] 4.28 POS-18-S1 POS-18-S2 POS-18-S3 Điều chỉnh luồng nhập theo nhóm. Unit giữ đợt dở, tách nguồn ngoài và quyền ghi.
 - [x] 4.29 POS-19-S2 POS-19-S3 Đồng bộ đánh giá thật, mô phỏng, dự báo và giải thích. Ca giả cho cùng thứ tự khi cùng đầu vào. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-operational-overview.md)
@@ -178,7 +178,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 4.35 POS-24-S1 POS-24-S3 LAN-04-S5 Kiểm trạng thái và quyền trên lệnh. Unit từ chối việc mới từ phiên cũ.
 - [ ] 4.36 POS-25-S1 POS-25-S2 Tạo và thay mẫu có phiên bản. Test ký lại đúng phạm vi.
 - [ ] 4.37 POS-26-S1 POS-26-S2 POS-26-S3 Lập danh sách kỳ và chốt tải. Test chạy bù, lặp lệnh và nhắc xuất lại.
-- [ ] 4.38 POS-27-S1 POS-27-S2 POS-27-S5 POS-27-S6 Tìm toàn kho theo quyền, phân trang và mở ba ngày hoạt động tại dòng. Unit không tự gộp khi trùng tên và điện thoại, chỉ tạo người khác sau khi phân biệt đủ, không vượt xung đột định danh duy nhất.
+- [x] 4.38 POS-27-S1 POS-27-S2 POS-27-S5 POS-27-S6 Tìm toàn kho theo quyền, phân trang và mở ba ngày hoạt động tại dòng. Unit không tự gộp khi trùng tên và điện thoại, chỉ tạo người khác sau khi phân biệt đủ, không vượt xung đột định danh duy nhất. [Kiểm thử](../../../Docs/process/evidence/oc07-patient-directory.md)
 - [x] 4.39 POS-28-S1 POS-28-S2 Điều phối giao đích danh, người nhận bắt đầu và hoàn tất hướng dẫn. Test bàn giao đúng tải và không tự ghi thay. [Bằng chứng](../../../Docs/process/evidence/oc07-coordination-workspace.md)
 - [x] 4.40 POS-29-S1 POS-29-S2 POS-29-S3 POS-29-S4 POS-29-S5 Nối dồn lịch với phân công và kiểm lại. Test giữ việc thật, nhân viên tự đặt giờ, Điều phối chỉnh tăng ca, chuyển chiều không lặp khám.
 - [ ] 4.41 POS-30-S1 POS-30-S2 Chuyển trách nhiệm và nhắc tồn. Test chặn bỏ sót hoặc tự chốt. Thử riêng bác sĩ có và thiếu quyền, được và chưa được giao khi không có phòng riêng. Quyền đó không tự cấp ra viện.
@@ -206,7 +206,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 5.13 POS-20-S2 POS-22-S2 Tạo ràng buộc giá phiên bản. PG chặn chồng khoảng, số âm và sửa ngoài phạm vi.
 - [ ] 5.14 POS-17-S2 POS-17-S4 Lưu định danh và ảnh bằng migration bổ sung sau 064 theo G3. PG kiểm quyền và nhật ký không chứa nội dung ảnh.
 - [ ] 5.15 POS-08-S4 POS-11-S2 Kiểm liên kết bản nháp, chỉ định và chu kỳ theo thiết kế bổ sung sau 064. PG giữ lịch sử sau thay mã và đổi phiên bản.
-- [ ] 5.16 POS-12-S1 POS-12-S3 LAN-04-S4 Lưu yêu cầu và kết quả. PG hai bác sĩ tranh quyền chỉ chốt một phiên bản.
+- [x] 5.16 POS-12-S1 POS-12-S3 LAN-04-S4 Lưu yêu cầu và kết quả. PG hai bác sĩ tranh quyền chỉ chốt một phiên bản. [Kiểm 077 và gửi đồng thời](../../../Docs/process/evidence/oc07-clinical-ui.md#hàng-chờ-duyệt-và-ba-chế-độ-chính-sách).
 - [x] 5.17 POS-09-S1 POS-13-S4 Khóa khi nhận suất ngày và duyệt đo. PG không trùng khi bắt đầu song song hoặc phát lại.
 - [x] 5.18 POS-07-S2 POS-19-S2 Kiểm tranh chấp bàn, người và tải giữa khám và điều trị. PG không vượt tải hoặc ghi trùng. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-shared-calendar.md)
 - [ ] 5.19 POS-21-S2 POS-21-S5 Tạo dữ kiện báo cáo theo lần theo thiết kế bổ sung sau 064. PG đối soát với đoạn thật và bàn giao khám.
@@ -218,7 +218,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 5.25 POS-28-S1 POS-29-S2 POS-30-S1 PG thử hai người cùng giao và chuyển pha. Không trùng giữ tài nguyên hoặc bỏ việc.
 - [ ] 5.26 POS-26-S4 POS-18-S5 PG kiểm bổ sung ngày và đính chính khi đã sao chép. Giữ dữ liệu thật, báo cần đối chiếu.
 - [x] 5.27 POS-19-S5 POS-25-S4 POS-29-S11 LAN-04-S6 Kiểm migration trên dữ liệu cũ và mới, hai giao dịch tranh cùng bác sĩ, tải giám sát và giường. Một mục cũ làm hoàn tác cả nhóm, gửi lại không phân đôi. Kiểm nguồn chuyển ca cùng người khác liệu trình, ID tài nguyên sai loại, giữa dự kiến và thực tế khác chủ. Không tạo phiên vượt giờ gốc khi thiếu giờ cá nhân. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-shared-calendar.md)
-- [ ] 5.28 POS-27-S3 POS-27-S4 POS-27-S5 POS-27-S6 PG thử hai quầy tạo đồng thời, mã cũ trùng dải mới, qua năm, chỉ biết năm hoặc chưa rõ. Giữ mã cũ, cấp mã duy nhất và phân biệt được hai người chung điện thoại đã đối chiếu. Chặn cùng định danh duy nhất.
+- [x] 5.28 POS-27-S3 POS-27-S4 POS-27-S5 POS-27-S6 PG thử hai quầy tạo đồng thời, mã cũ trùng dải mới, qua năm, chỉ biết năm hoặc chưa rõ. Giữ mã cũ, cấp mã duy nhất và phân biệt được hai người chung điện thoại đã đối chiếu. Chặn cùng định danh duy nhất. [Kiểm thử](../../../Docs/process/evidence/oc07-patient-directory.md)
 
 ## 6. Bootstrap, presentation và thử kết nối
 
@@ -245,7 +245,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 6.21 POS-26-S3 POS-30-S1 POS-31-S2 Kiểm API chuyển trách nhiệm, tệp kỳ và giá máy. Chặn tải sau thu hồi.
 - [ ] 6.22 POS-26-S5 POS-18-S5 POS-14-S5 Kiểm API lịch, trường sao chép và ghi thay. Trả đúng phạm vi, chặn dữ liệu cũ.
 - [x] 6.23 POS-01-S4 LAN-04-S7 POS-28-S3 POS-19-S5 Thử hai trạm đổi chế độ, thu quyền giữa phiên, bàn giao và bác sĩ nhận đúng bước trực tiếp. Từ chối sai vị trí, không cấp quyền qua tài khoản cũ hoặc sự kiện. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-dispatch-actions.md)
-- [ ] 6.24 POS-02-S1 POS-02-S5 POS-02-S6 POS-02-S7 POS-27-S6 LAN-04-S8 API với hai tài khoản Tiếp nhận độc lập. Kiểm nhận cùng người, mất phản hồi sau mỗi bước, hết ca, chỉ định đổi và thu quyền trước phát lại. Một lượt hoạt động, không ghi chồng hoặc trả dữ liệu ngoài quyền.
+- [x] 6.24 POS-02-S1 POS-02-S5 POS-02-S6 POS-02-S7 POS-27-S6 LAN-04-S8 API với hai tài khoản Tiếp nhận độc lập. Kiểm nhận cùng người, mất phản hồi sau mỗi bước, hết ca, chỉ định đổi và thu quyền trước phát lại. Một lượt hoạt động, không ghi chồng hoặc trả dữ liệu ngoài quyền. [Kiểm thử](../../../Docs/process/evidence/oc07-patient-directory.md)
 
 ## 7. Website React và kiểm tra trải nghiệm theo tác vụ
 
@@ -256,9 +256,9 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 7.5 POS-06-S1 POS-06-S2 LAN-04-S3 ARC-09-S2–S3 Rà bảng, toast, modal, ngăn chi tiết. Kiểm trạng thái nháp, lỗi tại trường, lệch phiên bản, mất mạng, chặn gửi lặp và một thông báo khi SSE trùng kết quả lưu.
 - [x] 7.6 LAN-04-S3 LAN-03-S2 Che nội dung, đồng bộ lại và đối chiếu nháp. Test chỉ giữ nháp đúng phiên và không tự gửi.
 - [x] 7.7 POS-06-S1 POS-06-S2 Dùng Confirmation và khóa đích theo ID. Component kiểm Escape, nhấp ngoài, focus và chặn ghi hai lần.
-- [ ] 7.8 POS-02-S1 POS-02-S3 POS-02-S4 POS-27-S5 POS-27-S6 Rà thao tác Tiếp nhận, Danh sách bệnh nhân và Lượt hôm nay. Thử quét lỗi, tìm toàn kho, trùng tên, trùng lượt, đổi gói và thiếu căn cứ.
-- [ ] 7.9 POS-02-S1 POS-02-S4 POS-02-S5 POS-02-S6 POS-27-S8 LAN-04-S1 LAN-04-S8 Browser kiểm tìm ngay, tạo và nhận, lưu riêng, kết quả một phần và mất phản hồi. Không phải tìm lại, không nhận trùng.
-- [ ] 7.10 POS-02-S2 POS-02-S3 POS-02-S7 Hiển thị bản tóm tắt để đối chiếu sổ và nhận một thao tác, chuyển sai lệch và kết quả kiểm. So lượt thao tác với luồng cũ, không bỏ căn cứ, kiểm chờ đo và hướng dẫn.
+- [x] 7.8 POS-02-S1 POS-02-S3 POS-02-S4 POS-27-S5 POS-27-S6 Rà thao tác nhập tay ở Tiếp nhận, Danh sách bệnh nhân và Lượt hôm nay. Thử tìm toàn kho, trùng tên, trùng lượt, chỉ định thay đổi và thiếu căn cứ. Ca quét lỗi theo 7.36 ở đợt sau. [Bằng chứng](../../../Docs/process/evidence/oc07-web-patient-workspace.md)
+- [x] 7.9 POS-02-S1 POS-02-S4 POS-02-S5 POS-02-S6 POS-27-S8 LAN-04-S1 LAN-04-S8 Browser kiểm tìm ngay, tạo và nhận, lưu riêng, kết quả một phần và mất phản hồi. Không phải tìm lại, không nhận trùng. [Kiểm thử](../../../Docs/process/evidence/oc07-web-patient-workspace.md)
+- [x] 7.10 POS-02-S2 POS-02-S3 POS-02-S7 Hiển thị bản tóm tắt để đối chiếu sổ và nhận một thao tác, chuyển sai lệch và kết quả kiểm. So lượt thao tác với luồng cũ, không bỏ căn cứ, kiểm chờ đo và hướng dẫn. [Bằng chứng](../../../Docs/process/evidence/oc07-web-patient-workspace.md)
 - [x] 7.11 POS-03-S1 POS-03-S2 Rà UX khám. Đủ nhận việc, bắt đầu, bổ sung, bàn giao và lỗi.
 - [x] 7.12 POS-03-S1 POS-03-S3 Làm danh sách và nhận khám. Browser đổi bác sĩ khi nhập không ghi đè. [Bằng chứng](../../../Docs/process/evidence/oc07-record-workspace.md)
 - [x] 7.13 POS-03-S2 POS-03-S4 Làm hoàn thành và bổ sung. Browser trả bàn đúng lúc, quầy nhận đúng lượt.
@@ -280,18 +280,18 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 7.29 POS-08-S2 POS-08-S4 Hiển thị nháp và so sánh trên cùng biểu mẫu. Browser thấy cả mục bị bỏ, không nhầm phạm vi.
 - [ ] 7.30 POS-09-S2 POS-10-S1 Ghi đo và xử lý quên sổ tại đúng lượt. Browser kiểm dữ liệu theo W4, không phải tìm lại.
 - [ ] 7.31 POS-10-S2 POS-12-S3 Hiển thị phiếu ngoài và yêu cầu chung. Browser hai bác sĩ cùng xem, một kết quả.
-- [ ] 7.32 POS-11-S3 POS-12-S1 Hiển thị cảnh báo và hai quyết định. Browser không xác nhận phần thiếu quyền.
+- [x] 7.32 POS-11-S3 POS-12-S1 Hiển thị cảnh báo và hai quyết định. Browser không xác nhận phần thiếu quyền. [Đã kiểm ba chế độ, ký chung và hàng duyệt chia quyền](../../../Docs/process/evidence/oc07-clinical-ui.md#hàng-chờ-duyệt-và-ba-chế-độ-chính-sách).
 - [ ] 7.33 POS-13-S5 POS-14-S1 POS-14-S2 Nối ngoại lệ và máy dùng chung. Browser kiểm lý do ghi thay và xóa phiên đúng máy.
 - [ ] 7.34 POS-15-S1 POS-15-S5 Tách đóng đợt và kiểm giấy. Browser giữ mốc sau đính chính và không bắt duyệt từng buổi.
 - [ ] 7.35 POS-16-S2 POS-18-S2 Nối lọc chưa bắt đầu và quyền nhập. Browser không lẫn hai mốc, không lộ nhóm sai.
-- [ ] 7.36 POS-17-S1 POS-17-S4 Nối QR và ảnh tùy chọn. Desktop kiểm mất đầu đọc, trùng và xóa có lý do.
+- [ ] 7.36 POS-17-S1 POS-17-S4 Nối QR và ảnh tùy chọn. Desktop kiểm mất đầu đọc, trùng và xóa có lý do. Chủ dự án chuyển cả QR và lưu ảnh sang đợt sau.
 - [ ] 7.37 POS-20-S3 POS-21-S4 POS-22-S3 Làm báo cáo giá trị. Browser đối chiếu thiếu giá, chưa phân bổ và tệp trên cùng kỳ.
 - [ ] 7.38 POS-22-S1 POS-22-S2 POS-22-S4 Làm xem trước nhóm và nhắc kỳ. Browser hủy không đổi tổng, lưu đúng kỳ.
 - [x] 7.39 POS-23-S1 POS-23-S2 POS-23-S4 Làm tổng quan. Browser hai kích thước tách kỳ và thời điểm, không đếm đôi. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-operational-overview.md)
 - [ ] 7.40 POS-24-S1 POS-24-S3 Làm cấu hình quy trình. Browser một xác nhận, kiểm phần ẩn và việc cũ.
 - [ ] 7.41 LAN-01-S3 POS-25-S1 POS-27-S2 POS-28-S1 Rà UX luồng web, lịch sử, mẫu và hướng dẫn trên thiết bị đích. Có phiên bản và trạng thái lỗi.
 - [ ] 7.42 POS-26-S1 POS-29-S1 POS-30-S2 POS-31-S1 Rà UX khoảng trống, hồ sơ và báo cáo. Tách quyền và đơn vị đếm.
-- [ ] 7.43 POS-25-S2 POS-27-S2 POS-11-S1 Browser mở ba ngày có hoạt động, mở rộng theo khoảng và trở lại đúng dòng, chọn mẫu và rà ngày 21. Kiểm nháp đúng lượt.
+- [x] 7.43 POS-25-S2 POS-27-S2 POS-11-S1 Browser mở ba ngày có hoạt động, mở rộng theo khoảng và trở lại đúng dòng, chọn mẫu và rà ngày 21. Kiểm nháp đúng lượt. [Bằng chứng Bệnh nhân](../../../Docs/process/evidence/oc07-web-patient-workspace.md) · [Bằng chứng Bàn khám](../../../Docs/process/evidence/oc07-clinical-ui.md)
 - [x] 7.44 POS-28-S1 LAN-01-S3 LAN-03-S5 Browser điện thoại thao tác hướng dẫn và thực hiện. Kiểm phân quyền khi đổi người. [Bằng chứng](../../../Docs/process/evidence/oc07-coordination-workspace.md)
 - [x] 7.45 POS-29-S1 POS-29-S2 POS-28-S2 Browser chọn phòng và xem khoảng. Kiểm lịch thay đổi trước ghi. [Bằng chứng](../../../Docs/process/evidence/oc07-coordination-workspace.md)
 - [ ] 7.46 POS-26-S2 POS-30-S2 POS-31-S1 Browser đối chiếu kỳ và báo cáo ngày. Kiểm thiếu việc và tách giá máy.
@@ -300,7 +300,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 7.49 POS-18-S5 POS-14-S5 Kiểm browser khi sao chép bị từ chối, ghi thay thiếu quyền và đối chiếu lại sau sửa.
 - [x] 7.50 POS-23-S5 POS-06-S4 POS-29-S6 POS-25-S5 POS-19-S5 Rà UX cho ĐP01–ĐP08, cấu hình và duyệt cặp, phân người, bước bác sĩ và các trạng thái bị chặn trước 7.51.
 - [x] 7.51 POS-23-S5 POS-23-S6 POS-23-S7 POS-06-S4 POS-28-S5 POS-28-S6 POS-29-S6 POS-29-S7 POS-29-S11 POS-19-S5 Làm và kiểm browser theo bản duyệt 7.50. Thử năm nhóm, duyệt N lượt, giữ lựa chọn khi đổi phòng hoặc trục, khe ngắn, tăng ca, cùng người và ngoại lệ ở 1440×900 và 1024×768. [Bằng chứng 7.51](../../../Docs/process/evidence/oc07-dispatch-751.md).
-- [ ] 7.52 POS-27-S2 POS-27-S7 POS-27-S8 POS-06-S4 Browser kiểm ba màn hình, số đếm theo lượt và người, lọc chưa xong, tạm vắng, chuyển ca, giữ vị trí. Thử dữ liệu rỗng và hàng nghìn người ở 1440, 1024, 390 và 320 px, zoom 200%, bàn phím, focus, nháp, mất mạng và thu quyền.
+- [x] 7.52 POS-27-S2 POS-27-S7 POS-27-S8 POS-06-S4 Browser kiểm ba màn hình, số đếm theo lượt và người, lọc chưa xong, tạm vắng, chuyển ca, giữ vị trí. Thử dữ liệu rỗng và hàng nghìn người ở 1440, 1024, 390 và 320 px, zoom 200%, bàn phím, focus, nháp, mất mạng và thu quyền. [Bằng chứng Bệnh nhân](../../../Docs/process/evidence/oc07-web-patient-workspace.md) · [POS-06-S4](../../../Docs/process/evidence/oc07-dispatch-751.md)
 - [x] 7.53 POS-32-S1 POS-32-S2 POS-32-S3 Thay tab ngày, thêm tab ra viện, lọc ngày, xem chi tiết và tải Excel. Kiểm trình duyệt nhiều kích thước và trạng thái thiếu dữ liệu.
 
 ## 8. Bộ cài và kiểm chứng tại cơ sở bằng dữ liệu giả

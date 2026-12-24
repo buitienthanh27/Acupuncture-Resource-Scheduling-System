@@ -66,7 +66,8 @@ const service = z.strictObject({ name: string(150), procedureIds: z.array(id).mi
   defaultSessions: positive.nullable(), ...concurrency })
 const policy = z.strictObject({ exam: positive, between: positive, cleanup: positive, transition: z.int32().nonnegative(),
   move: positive, budgetMs: positive.min(50).max(2000), horizon: positive, candidates: positive,
-  uses: positive, returnDays: positive, reviewAfter: positive, ...concurrency })
+  uses: positive, returnDays: positive, reviewAfter: positive, categoryReviewDay:positive.nullish(),
+  clinicalLimitMode:z.enum(['CATEGORY','PROCEDURE','BOTH']).nullish(), ...concurrency })
 export const definitions = {
   procedures: z.strictObject({ code, data: procedure }),
   packages: z.strictObject({ code, data: service }),

@@ -3,7 +3,7 @@ import type { Position } from './positions.js'
 
 // A template is a ceiling. Explicit grants, qualifications and visit ownership still apply.
 export const templateActions:Record<Position,readonly string[]>={
-  RECEPTION:['READ_DETAIL','READ_SHIFT','LOOKUP','CREATE_PATIENT','CHECK_IN','DEFER','MEASURE','REUSE_ORDER','MY_HOURS'],
+  RECEPTION:['READ_DETAIL','READ_SHIFT','LOOKUP','CREATE_PATIENT','SUPPLEMENT_IDENTITY','CHECK_IN','DEFER','MEASURE','REUSE_ORDER','MY_HOURS'],
   DISPATCH:['READ_DETAIL','ACK_ISSUE','READ_SHIFT','REFERRAL_TARGETS','INTAKE_GATE','ASSIGN_EXAM','ASSIGN_GUIDE','ALLOCATE','DISPATCH_MODE','RESUME_AUTO','DEFER','ACK_OVERRUN','INTERRUPT',
     'HANDOFF','PROXY_COMPLETE','OVERTIME','MY_HOURS'],
   DOCTOR:['READ_DETAIL','READ_SHIFT','START_EXAM','SIGN_ORDER','FINISH_PENDING','MEASURE','APPROVE_DAY','REVIEW_CATEGORY',
@@ -22,7 +22,15 @@ export interface Template {
   actions:string[]
 }
 
+// Selectable for explicitly configured templates. Existing accounts keep their
+// original grants and accounts without a template cannot correct a reception.
+export function selectableActions(position:Position):readonly string[]{
+  if(position==='RECEPTION')return [...templateActions.RECEPTION,'CORRECT_OWN_RECEPTION','CORRECT_PATIENT_NUMBER']
+  if(position==='DOCTOR')return [...templateActions.DOCTOR,'REVIEW_DIAGNOSIS']
+  return templateActions[position]
+}
+
 export function checkActions(position:Position,actions:string[]){
-  if(!actions.every(a=>templateActions[position].includes(a)))throw new DomainError('FORBIDDEN')
+  if(!actions.every(a=>selectableActions(position).includes(a)))throw new DomainError('FORBIDDEN')
   if(new Set(actions).size!==actions.length)throw new DomainError('INVALID_DATA')
 }

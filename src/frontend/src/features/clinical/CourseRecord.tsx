@@ -20,6 +20,7 @@ export function coursePath(command:Command){
 }
 
 export function doctorTask(station:Station,status:string){
+  if(status==='SCREENING_REVIEW'&&can(station,'SIGN_ORDER'))return {kind:'EXAM',next:'Xác nhận sau đo'}
   if(status==='PAUSED')return {kind:'PHASE',next:'Duyệt chạy lại máy'}
   if(!station.mayCloseCourse)return null
   if(status==='DETAIL_REQUESTED'&&can(station,'SUBMIT_DETAIL'))return {kind:'RECORD',next:'Cần bổ sung hồ sơ'}

@@ -23,7 +23,8 @@ export class TransactionSecurity {
     if(principal.id!==actor)throw new DomainError('UNAUTHENTICATED')
     return {sessionId:principal.sessionId}
   }
-  async require(tx: Tx, actor: string, permission: Permission, closeout=false) {
+  async require(tx: Tx, actor: string, permission: Permission|'category:review', closeout=false) {
+    if(permission==='category:review')throw new DomainError('FORBIDDEN')
     if(closeout){
       const who=await this.recoveryActor(tx)
       if(who.id!==actor)throw new DomainError('UNAUTHENTICATED')

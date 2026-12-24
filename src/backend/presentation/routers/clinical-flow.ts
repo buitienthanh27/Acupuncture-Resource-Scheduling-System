@@ -9,6 +9,10 @@ import type { BoardEvents } from './board-events.js'
 const id=z.uuid(), version=z.int32().positive(), text=z.string().trim().min(1)
 const visit={visitId:id,visitVersion:version}
 const exam={...visit,examVersion:version}
+const draft={...exam,result:text.max(500).optional(),historyRevision:text.max(128),packageId:id,diagnosisId:id,
+  total:version,source:text.max(120),procedures:z.array(id).min(1).max(32).optional(),
+  primaryGroupId:id.optional(),overlapRuleId:id.optional(),runWithDirect:z.tuple([id,id]).optional()}
+const evidence=z.strictObject({source:text.max(120),reason:text.max(500)})
 const record={...visit,courseId:id}
 const session={visitId:id,sessionVersion:version}
 const phase={...session,stepId:id}
@@ -17,22 +21,41 @@ const manual={
   choice:z.strictObject({visit:id,bed:id,employee:id.nullable(),machine:id.nullable(),
     monitor:id.nullable(),closer:id.nullable(),mover:id.nullable()}),
 }
+const identity={birthYear:version.min(1900).max(2100).optional(),birthDate:z.iso.date().optional(),
+  nationalId:z.string().regex(/^\d{12}$/).optional()}
 const command=z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('CREATE_PATIENT'),internalCode:text.max(32).optional(),displayName:text.max(120),
-    birthYear:version.optional(),phone:text.max(30).optional(),identityChecked:z.literal(true).optional(),
-    unknownYear:z.literal(true).optional(),distinctFrom:z.array(z.strictObject({id,version})).min(1).max(50).optional()})
-    .refine(v=>v.internalCode ? !v.identityChecked && !v.unknownYear && !v.distinctFrom :
-      v.identityChecked && (!!v.birthYear!==!!v.unknownYear)),
+    ...identity,phone:text.max(30).optional(),identityChecked:z.literal(true).optional(),
+    unknownYear:z.literal(true).optional(),distinctFrom:z.array(z.strictObject({id,version})).min(1).max(50).optional(),
+    reviewProof:z.string().regex(/^[\w-]{43}$/).optional()})
+    .refine(v=>!v.reviewProof || !v.distinctFrom)
+    .refine(v=>v.internalCode ? !v.identityChecked && !v.unknownYear && !v.distinctFrom && !v.nationalId && !v.birthDate && !v.reviewProof :
+      v.identityChecked && (!!(v.birthYear || v.birthDate)!==!!v.unknownYear)),
+  z.strictObject({action:z.literal('SUPPLEMENT_IDENTITY'),patientId:id,patientVersion:version,
+    ...identity,identityChecked:z.literal(true)}).refine(v=>!!(v.birthYear || v.birthDate || v.nationalId)),
+  z.strictObject({action:z.literal('CORRECT_PATIENT_NUMBER'),patientId:id,patientVersion:version,
+    nationalId:z.string().regex(/^\d{12}$/),identityChecked:z.literal(true),
+    reason:z.enum(['ENTRY_ERROR','DOCUMENT_MISMATCH'])}),
   z.strictObject({action:z.literal('CHECK_IN'),patientId:id,patientVersion:version,courseId:id.nullable(),
     courseVersion:version.nullable(),windowKey:text.max(48),present:z.literal(true),deferredFrom:id.optional()}),
   z.strictObject({action:z.literal('INTAKE_GATE'),windowKey:text.max(48),gate:z.enum(['OPEN','PAUSED'])}),
   z.strictObject({...exam,action:z.literal('ASSIGN_EXAM'),examinerId:id.optional(),deskId:id.optional()}),
   z.strictObject({...exam,action:z.literal('START_EXAM')}),
   z.strictObject({...exam,action:z.literal('FINISH_PENDING'),result:text.max(500)}),
-  z.strictObject({...exam,action:z.literal('SIGN_ORDER'),result:text.max(500).optional(),historyRevision:text.max(128),
-    packageId:id,diagnosisId:id,total:version,source:text.max(120),procedures:z.array(id).min(1).optional(),
-    primaryGroupId:id.optional(),overlapRuleId:id.optional(),runWithDirect:z.tuple([id,id]).optional()}),
+  z.strictObject({...draft,action:z.literal('SIGN_ORDER'),reviewId:id.optional(),reviewVersion:version.optional(),
+    review:z.strictObject({decision:z.enum(['CONTINUE','ADJUST']),source:text.max(120),reason:text.max(500)}).optional(),
+    categoryReview:evidence.extend({expectedGroupId:id}).optional()})
+    .refine(v=>!!v.reviewId===!!v.reviewVersion&&(!v.reviewId||!v.review&&!v.categoryReview)),
+  z.strictObject({...draft,action:z.literal('OPEN_CLINICAL_REVIEW'),note:text.max(500).optional()}),
+  z.strictObject({action:z.literal('DECIDE_CLINICAL_REVIEW'),reviewId:id,reviewVersion:version,
+    outcome:z.enum(['APPROVE','RETURN','DECLINE']),category:evidence.optional(),diagnosis:evidence.optional(),
+    part:z.enum(['CATEGORY','DIAGNOSIS']).optional(),reason:text.max(500).optional()})
+    .refine(v=>v.outcome==='APPROVE'?!!(v.category||v.diagnosis)&&!v.part&&!v.reason:
+      !!v.part&&!!v.reason&&!v.category&&!v.diagnosis),
   z.strictObject({...visit,action:z.literal('DEFER')}),
+  z.strictObject({...visit,action:z.literal('REVIEW_DEPARTURE'),reviewId:id,reviewVersion:version,confirmed:z.literal(true)}),
+  z.strictObject({...visit,action:z.literal('CORRECT_OWN_RECEPTION'),reason:text.max(255)}),
+  z.strictObject({...visit,action:z.literal('RESOLVE_SCREENING')}),
   z.strictObject({...visit,action:z.literal('APPROVE_DAY'),day:z.iso.date(),total:version.min(2),reason:text.max(500)}),
   z.strictObject({...visit,action:z.literal('ACK_OVERRUN'),courseVersion:version,completed:version,total:version,reason:text.max(500)}),
   z.strictObject({...phase,action:z.literal('REPORT_ISSUE'),category:z.enum(['REFUSED','DEVICE','HANDOFF','STOP','TIME']),reason:text.max(300)}),
@@ -83,6 +106,10 @@ function endpoint(c:z.infer<typeof command>) {
 export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:BoardEvents){
   const router=express.Router({strict:true,caseSensitive:true})
   const json=express.json({limit:'12kb'})
+  router.get('/clinical-reviews',async(_req,res)=>{
+    res.json(await sessions.execute({...res.locals.credential,action:'READ_DETAIL'},false,(tx,actor,s)=>
+      flow.reviews(tx,{...actor,stationId:s.stationId})))
+  })
   router.post(['/flow/intake','/flow/intake-result'],json,async(req,res)=>{
     const key=id.parse(req.get('Idempotency-Key'))
     const {command,next,...stamp}=intakeBody.parse(req.body)
@@ -113,10 +140,40 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
     res.json(await sessions.execute({...res.locals.credential,action:'ALLOCATE'},true,(tx,actor,s)=>
       flow.manual(tx,{...actor,stationId:s.stationId},input)))
   })
+  router.post('/patients/today',json,async(req,res)=>{
+    const input=z.strictObject({filter:z.enum(['OPEN','COMPLETED','LEFT','RETURNING','ALL']).default('OPEN'),
+      offset:z.int32().nonnegative().default(0)}).parse(req.body)
+    res.json(await sessions.execute({...res.locals.credential,action:'READ_DETAIL'},true,(tx,actor,s)=>
+      flow.today(tx,{...actor,stationId:s.stationId},input)))
+  })
+  router.post('/patients/duplicate-review',json,async(req,res)=>{
+    const input=z.strictObject({displayName:text.max(120),phone:text.max(30).optional(),...identity,
+      cursor:z.string().regex(/^[\da-f-]{36}\.[\w-]{43}\.[\w-]{43}$/).optional()}).parse(req.body)
+    res.json(await sessions.execute({...res.locals.credential,action:'LOOKUP'},true,(tx,actor,s)=>
+      flow.duplicates(tx,{...actor,stationId:s.stationId},input)))
+  })
   router.post('/patients/lookup',json,async(req,res)=>{
     const {term}=z.strictObject({term:text.max(120)}).parse(req.body)
     res.json(await sessions.execute({...res.locals.credential,action:'LOOKUP'},true,(tx,actor,s)=>
       flow.search(tx,{...actor,stationId:s.stationId},term)))
+  })
+  router.post('/patients/directory',json,async(req,res)=>{
+    const {term,...page}=z.strictObject({term:z.string().trim().max(120).default(''),afterCode:text.max(32).optional(),
+      offset:z.int32().nonnegative().default(0),limit:version.max(50).default(25)})
+      .refine(p=>!p.afterCode || !p.offset).parse(req.body)
+    res.json(await sessions.execute({...res.locals.credential,action:'LOOKUP'},true,(tx,actor,s)=>
+      flow.search(tx,{...actor,stationId:s.stationId},term,page)))
+  })
+  router.post('/patients/book-preview',json,async(req,res)=>{
+    const query=z.strictObject({patientId:id,patientVersion:version,courseId:id,courseVersion:version}).parse(req.body)
+    res.json(await sessions.execute({...res.locals.credential,action:'LOOKUP'},true,(tx,actor,s)=>
+      flow.book(tx,{...actor,stationId:s.stationId},query)))
+  })
+  router.post('/patients/activity',json,async(req,res)=>{
+    const query=z.strictObject({patientId:id,visitId:id.optional(),from:z.iso.date(),to:z.iso.date(),
+      offset:z.int32().nonnegative().default(0),limit:version.max(50).default(25)}).parse(req.body)
+    res.json(await sessions.execute({...res.locals.credential,action:'LOOKUP'},true,(tx,actor,s)=>
+      flow.activity(tx,{...actor,stationId:s.stationId},query)))
   })
   router.get(['/flow','/flow/:visitId'],async(req,res)=>{
     const visitId=id.optional().parse(req.params.visitId)
@@ -136,7 +193,9 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
     const {command,...stamp}=body.parse(req.body)
     if(req.path!==endpoint(command))throw new DomainError('INVALID_DATA')
     const action=command.action==='MANUAL'||command.action==='ASSIGN_REMAINDER'?'ALLOCATE':
-      command.action==='SUPPLEMENT'?'SIGN_ORDER':command.action==='CLEAN_OLD'?'CLEAN':command.action
+      command.action==='SUPPLEMENT'||command.action==='RESOLVE_SCREENING'||command.action==='OPEN_CLINICAL_REVIEW'?'SIGN_ORDER':
+      command.action==='DECIDE_CLINICAL_REVIEW'?'READ_DETAIL':command.action==='REVIEW_DEPARTURE'?'DEFER':
+      command.action==='CLEAN_OLD'?'CLEAN':command.action
     const result=await sessions.execute({...res.locals.credential,action},true,(tx,actor,s)=>
       flow.change(tx,{...actor,stationId:s.stationId},{...command,...stamp,key}))
     if(result.changed)events.publish()

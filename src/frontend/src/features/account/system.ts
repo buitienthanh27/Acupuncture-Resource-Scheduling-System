@@ -6,6 +6,10 @@ export const positions:Record<string,string>={RECEPTION:'Tiếp nhận',DISPATCH
   GUIDE:'Hướng dẫn',TECHNICIAN:'Kỹ thuật viên',RECORDS:'Hồ sơ'}
 export const labels:Record<string,string>={
   READ_DETAIL:'Xem chi tiết được giao',READ_SHIFT:'Xem ca làm việc',LOOKUP:'Tìm hồ sơ',CREATE_PATIENT:'Tạo hồ sơ bệnh nhân',
+  SUPPLEMENT_IDENTITY:'Bổ sung lần đầu ngày sinh hoặc số căn cước',
+  CORRECT_OWN_RECEPTION:'Đánh dấu lượt do mình nhận nhầm',
+  CORRECT_PATIENT_NUMBER:'Đính chính số căn cước sau đối chiếu',
+  REVIEW_DIAGNOSIS:'Rà soát chuỗi mã bệnh khi ký chỉ định',
   CHECK_IN:'Tiếp nhận',DEFER:'Hẹn lại',MEASURE:'Xác nhận đo huyết áp',REUSE_ORDER:'Dùng lại chỉ định',MY_HOURS:'Chỉnh giờ làm cá nhân',
   REFERRAL_TARGETS:'Xem người có thể nhận việc',INTAKE_GATE:'Mở và ngừng tiếp nhận',ASSIGN_EXAM:'Phân khám',
   DISPATCH_MODE:'Đổi chế độ phân công',RESUME_AUTO:'Cho phép tiếp tục tự động sau sự cố',

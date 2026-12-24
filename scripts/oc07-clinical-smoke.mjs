@@ -11,11 +11,59 @@ const executablePath = [
 ].find(file => file && existsSync(file))
 if (!executablePath) throw new Error('Cần Chrome hoặc Edge, có thể đặt CLINICFLOW_BROWSER')
 const draftHandoff=process.argv.includes('--draft-handoff')
+const categoryReview=process.argv.includes('--category-review')
+const changeCategory=process.argv.includes('--change-category')
+const denyCategory=process.argv.includes('--deny-category')
+const jointReview=process.argv.includes('--joint-review')
+const splitReview=process.argv.includes('--split-review')
+const reviewPreview=process.argv.includes('--review-preview')
+const reviewDeparture=process.argv.includes('--review-departure')
+const policyMode=process.argv.find(a=>a.startsWith('--policy-mode='))?.split('=')[1]
 let fixture
-const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),
-  ...(draftHandoff?{createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
+const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,
+  ...(draftHandoff||categoryReview?{createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
-try {
+clinicalSmoke: try {
+  if(categoryReview&&(denyCategory||jointReview||splitReview||policyMode)){
+    const actions=['READ_DETAIL','START_EXAM','SIGN_ORDER','MEASURE']
+    if(jointReview||splitReview||policyMode)actions.push('REVIEW_CATEGORY','FINISH_PENDING')
+    if(jointReview||policyMode)actions.push('REVIEW_DIAGNOSIS')
+    await fixture.pool.query(`WITH restricted AS (
+      INSERT INTO position_templates (name,position,actions)
+      VALUES ('Quyền ký thử nghiệm','DOCTOR',$1) RETURNING id
+    )
+    UPDATE user_positions p SET template_id=restricted.id FROM restricted,users u
+    WHERE u.id=p.user_id AND u.username='doctor' AND p.position='DOCTOR'`,[actions])
+  }
+  async function publishMode(mode){
+    await fixture.pool.query(`
+      WITH prior AS(UPDATE scheduling_policies SET ended_at=now(),is_active=false WHERE is_active RETURNING *),
+      policy AS (
+        INSERT INTO scheduling_policies SELECT (jsonb_populate_record(NULL::scheduling_policies,to_jsonb(prior)||
+          jsonb_build_object('id',uuidv4(),'version_no',version_no+1,'ended_at',NULL,'is_active',true,
+            'approved_at',now(),'clinical_limit_mode',$1::text))).* FROM prior RETURNING id)
+      UPDATE clinic_operational_state SET config_version=config_version+1,board_revision=board_revision+1
+      WHERE EXISTS(SELECT FROM policy)`,[mode])
+  }
+  if(policyMode)await publishMode(policyMode)
+  if(splitReview){
+    await fixture.pool.query(`
+      INSERT INTO employees(id,code,full_name,job_title,can_examine,can_treat_on_bed,duty_status)
+        VALUES(uuidv4(),'CF7-D3','Bác sĩ mẫu C','Bác sĩ',true,false,'ON_DUTY');
+      INSERT INTO users(id,username,display_name,password_hash,employee_id,must_change_password)
+        SELECT uuidv4(),'doctor3',e.full_name,o.password_hash,e.id,false FROM employees e CROSS JOIN users o
+        WHERE e.code='CF7-D3' AND o.username='owner';
+      INSERT INTO user_positions(user_id,position,employee_id,medical_staff,permissions,granted_by)
+        SELECT u.id,'DOCTOR',u.employee_id,true,'{}',o.id FROM users u CROSS JOIN users o
+        WHERE u.username='doctor3' AND o.username='owner';
+      WITH permission AS (
+        INSERT INTO position_templates(name,position,actions) VALUES
+          ('Rà mã thử nghiệm','DOCTOR',ARRAY['READ_DETAIL','REVIEW_DIAGNOSIS']) RETURNING id
+      )
+      UPDATE user_positions p SET template_id=permission.id FROM permission,users u
+      WHERE p.position='DOCTOR' AND p.user_id=u.id AND u.username IN ('doctor2','doctor3');
+    `)
+  }
   browser = await chromium.launch({executablePath,headless:true})
   console.info('OC-07 · Chromium ' + browser.version())
   const station=async i=>{
@@ -86,10 +134,11 @@ try {
   }
   const [jobs]=await Promise.all([a.login('doctor','DOCTOR'),b.login('dispatch','DISPATCH'),c.login('tech2','TECHNICIAN')])
   const id=jobs.find(j=>j.patientCode==='CF7-01').visitId
-  const write=async(x,state,command)=>{
+  const write=async(x,state,command,key=crypto.randomUUID())=>{
     const auth=await (await x.get('auth/me')).json()
-    return x.request.post(x.origin+'/api/v1/flow',{
-      headers:{Origin:x.origin,'X-CSRF-Token':auth.csrfToken,'Idempotency-Key':crypto.randomUUID()},
+    const path=command.action==='SIGN_ORDER'?'visits/'+command.visitId+'/confirm-order':'flow'
+    return x.request.post(x.origin+'/api/v1/'+path,{
+      headers:{Origin:x.origin,'X-CSRF-Token':auth.csrfToken,'Idempotency-Key':key},
       data:{expectedRecoveryEpoch:state.epoch,expectedConfigVersion:state.configVersion,command}
     })
   }
@@ -123,7 +172,33 @@ try {
   await click(a,'Xác nhận đã đo')
   await confirm(a,'Đã đo')
   await a.page.getByText('Đã xác nhận đo huyết áp',{exact:false}).first().waitFor()
-  await click(a,'Bắt đầu khám')
+  let oldOrder
+  if(categoryReview){
+    const state=await read(a)
+    oldOrder=(await fixture.pool.query(`
+      WITH prior AS (
+        INSERT INTO visits(id,patient_id,course_id,session_number_target,status,arrived_at,
+          intake_window_snapshot,checked_in_by_user_id,cancel_or_stop_reason)
+        SELECT uuidv4(),v.patient_id,v.course_id,1,'LEFT_WAITING',to_timestamp($2::bigint/1000.0),
+          '{"windowKey":"CATEGORY-BROWSER"}',v.checked_in_by_user_id,'SHIFT_CAPACITY_DEFERRED'
+        FROM visits v WHERE v.id=$1 RETURNING id
+      )
+      INSERT INTO treatment_orders(id,visit_id,service_package_id,package_snapshot,ordered_items,confirmed_by_user_id,clinical_review)
+      SELECT uuidv4(),prior.id,(SELECT id FROM service_packages WHERE code='PKG_M'),'{}','[{"orderItemId":"test"}]',u.id,
+        jsonb_build_object('primaryGroupId',g.id,'actor',u.id,'employeeId',u.employee_id,'source','Sổ giả lập','at',$2::bigint)
+      FROM prior CROSS JOIN users u CROSS JOIN condition_groups g WHERE u.username='doctor' AND g.name='Vai gáy'
+      RETURNING id`,[id,state.now-19*86400000])).rows[0]?.id
+    assert.ok(oldOrder)
+  }
+  if(categoryReview){
+    const [start]=await Promise.all([a.page.waitForResponse(r=>r.url()===a.origin+'/api/v1/flow'&&
+      r.request().method()==='POST'&&r.request().postDataJSON().command?.action==='START_EXAM'),click(a,'Bắt đầu khám')])
+    assert.equal(start.status(),200)
+    const response=await a.get('flow/'+id)
+    const detail=await response.json()
+    assert.equal(response.status(),200,detail.error?.code)
+    assert.ok(detail.options,detail.state)
+  }else await click(a,'Bắt đầu khám')
   await a.page.getByLabel('Nhận định của bác sĩ').fill('Khám thử tại bàn')
   if(recovery){
     await click(a,'Lưu kết quả và trả bàn')
@@ -136,11 +211,283 @@ try {
   const {options}=await read(a)
   const group=a.page.getByLabel('Nhóm bệnh chính')
   await group.selectOption({label:'Vai gáy'})
+  if(categoryReview){
+    assert.equal(await a.page.getByText(/Rà nhóm Vai gáy/).count(),0)
+    const state=await read(a)
+    await fixture.pool.query(`UPDATE treatment_orders SET clinical_review=jsonb_set(clinical_review,'{at}',to_jsonb($2::bigint))
+      WHERE id=$1`,[oldOrder,state.now-20*86400000])
+    if(jointReview||splitReview||policyMode){
+      const {id:codeId,code,version}=options.diagnoses[0]
+      await fixture.pool.query(`WITH prior AS (
+        INSERT INTO visits(id,patient_id,course_id,session_number_target,status,arrived_at,
+          intake_window_snapshot,checked_in_by_user_id,is_retroactive_backfill,diagnosis_snapshot)
+        SELECT uuidv4(),v.patient_id,v.course_id,1,'COMPLETED',
+          to_timestamp($2::bigint/1000.0)-entry*interval '1 day',
+          '{"windowKey":"CODE-BROWSER"}',v.checked_in_by_user_id,true,$4
+        FROM visits v CROSS JOIN generate_series(1,$3::int) entry WHERE v.id=$1
+        RETURNING id,arrived_at
+      ), orders AS (
+        INSERT INTO treatment_orders(id,visit_id,service_package_id,package_snapshot,ordered_items,confirmed_by_user_id)
+        SELECT uuidv4(),v.id,o.service_package_id,'{}','[{"orderItemId":"test"}]',o.confirmed_by_user_id
+        FROM prior v CROSS JOIN treatment_orders o WHERE o.id=$5 RETURNING id,visit_id,confirmed_by_user_id
+      )
+      INSERT INTO treatment_sessions(id,visit_id,order_id,primary_employee_id,dispatch_source,
+        actual_started_at,actual_treatment_end_at,status,treatment_outcome)
+      SELECT uuidv4(),o.visit_id,o.id,u.employee_id,'RETROACTIVE',v.arrived_at,
+        v.arrived_at+interval '1 minute','COMPLETED','NORMAL'
+      FROM orders o JOIN prior v ON v.id=o.visit_id JOIN users u ON o.confirmed_by_user_id=u.id`,
+      [id,state.now,options.reviewAfter,{id:codeId,code,version,source:'Dữ liệu thử'},oldOrder])
+      if(policyMode)await fixture.pool.query(`
+        INSERT INTO treatment_session_steps(id,session_id,procedure_version_id,procedure_id,method_snapshot,
+          procedure_execution_id,order_item_id,sequence_no,step_kind,historical_participants,actual_started_at,actual_ended_at,status)
+        SELECT uuidv4(),t.id,m.id,p.id,'{}',uuidv4(),uuidv4(),1,'HISTORICAL',
+          jsonb_build_array(jsonb_build_object('employeeId',t.primary_employee_id,'role','DIRECT')),
+          t.actual_started_at,t.actual_treatment_end_at,'COMPLETED'
+        FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id CROSS JOIN procedures p
+        JOIN procedure_versions m ON m.procedure_id=p.id AND m.status='ACTIVE'
+        WHERE v.patient_id=(SELECT patient_id FROM visits WHERE id=$1)
+          AND v.is_retroactive_backfill AND p.code='ELECTRO_ACUPUNCTURE'
+        ORDER BY t.actual_treatment_end_at,t.id LIMIT (SELECT max(max_procedure_uses) FROM scheduling_policies)
+      `,[id])
+    }
+    await a.page.getByRole('button',{name:'Cập nhật danh sách'}).click()
+    if(policyMode==='PROCEDURE')await a.page.getByText('Rà chuỗi mã bệnh',{exact:true}).waitFor()
+    else await a.page.getByText(/Rà nhóm Vai gáy · Ngày 21\. Mốc xác nhận/).waitFor()
+    assert.equal(await group.inputValue(),options.primaryGroups.find(g=>g.name==='Vai gáy').id)
+    console.info('POS-11-S1 · Không nhắc ngày 20, hiển thị đúng ngày 21 và giữ nhóm đã chọn')
+  }
   await a.page.getByLabel('Mã bệnh').selectOption({index:1})
   await a.page.getByLabel('Căn cứ chỉ định').fill('Sổ thử nghiệm')
   await click(a,'Áp dụng mẫu')
   await a.page.getByText(/Đã áp dụng mẫu Vai gáy/).waitFor()
   assert.equal(await a.page.getByLabel('Gói điều trị').count(),0)
+  if(policyMode){
+    const detail=await read(a),pkg=detail.options.packages.find(p=>p.code==='PKG_EC')
+    assert.equal(detail.options.clinicalLimitMode,policyMode)
+    assert.equal(detail.options.categoryNotices.some(n=>n.status==='DUE'),policyMode!=='PROCEDURE')
+    assert.equal(pkg.conditions.some(n=>!n.allowed),policyMode!=='CATEGORY')
+    assert.equal(detail.options.reviewRequired,true)
+    const proposal={action:'SIGN_ORDER',visitId:id,visitVersion:detail.visitVersion,examVersion:detail.examVersion,
+      result:'Khám thử tại bàn',historyRevision:detail.options.historyRevision,packageId:pkg.id,diagnosisId:options.diagnoses[0].id,
+      primaryGroupId:detail.options.currentCategoryId,total:10,source:'Sổ thử nghiệm'}
+    if(policyMode==='CATEGORY'){
+      const noReview=await write(a,detail,proposal)
+      assert.equal(noReview.status(),409)
+      assert.equal((await noReview.json()).error.code,'DIAGNOSIS_REVIEW')
+    }
+    const response=await write(a,detail,{...proposal,review:{decision:'CONTINUE',source:'Hồ sơ mẫu',reason:'Đã kiểm mã'}})
+    assert.equal(response.status(),policyMode==='CATEGORY'?200:409)
+    if(policyMode!=='CATEGORY')assert.equal((await response.json()).error.code,'PROCEDURE_LIMIT')
+    else{
+      const first=await board()
+      assert.ok(first.plan.categoryNotices.some(n=>n.visitId===id&&n.day===21))
+      assert.ok(first.plan.immediate.some(x=>x.visit===id))
+      const allocate=state=>write(b,state,{action:'ALLOCATE',revision:state.plan.revision,proposal:state.plan.proposal})
+      await publishMode('BOTH')
+      assert.equal((await allocate(first)).status(),409)
+      const blockedPlan=await board()
+      assert.ok(blockedPlan.plan.skipped.some(x=>x.visit===id))
+      await publishMode('CATEGORY')
+      const fresh=await allocate(await board())
+      assert.equal(fresh.status(),200,await fresh.text())
+      const {rows:[assigned]}=await fixture.pool.query(`
+        SELECT s.id,u.username FROM treatment_session_steps s JOIN treatment_sessions t ON t.id=s.session_id
+        JOIN users u ON u.employee_id=s.assigned_employee_id WHERE t.visit_id=$1 ORDER BY s.sequence_no LIMIT 1`,[id])
+      const technician=assigned.username==='tech2'?c:await station(2)
+      if(technician!==c)await technician.login(assigned.username,'TECHNICIAN')
+      await publishMode('PROCEDURE')
+      const detail=await read(technician)
+      assert.equal(detail.categoryNotice,null)
+      const start=await write(technician,detail,{action:'START_STEP',visitId:id,sessionVersion:detail.sessionVersion,stepId:assigned.id})
+      assert.equal(start.status(),409)
+      assert.equal((await start.json()).error.code,'HISTORY_REVIEW')
+      console.info('POS-11 · Đổi chế độ làm cũ phương án, kiểm giới hạn lại trước pha chưa chạy')
+    }
+    console.info('POS-11-S3 · '+policyMode+' hiển thị đúng cảnh báo và chặn đúng tại lệnh ký')
+    break clinicalSmoke
+  }
+  if(splitReview){
+    const [reviewer,racer]=await Promise.all([station(1),station(1)])
+    await Promise.all([reviewer.login('doctor2','DOCTOR'),racer.login('doctor3','DOCTOR')])
+    await a.page.getByLabel('Mã bệnh').selectOption(options.diagnoses[0].id)
+    await click(a,'Gửi duyệt chuyên môn')
+    await confirm(a,'Gửi duyệt')
+    await a.page.getByText('Đang chờ duyệt',{exact:true}).waitFor()
+    const queue=async x=>{
+      const response=await x.get('clinical-reviews')
+      assert.equal(response.status(),200,await response.text())
+      return response.json()
+    }
+    const find=async x=>(await queue(x)).items.find(r=>r.patientCode==='CF7-01')
+    const own=await find(a),other=await find(reviewer)
+    assert.ok(own.category&&!own.diagnosis&&other.diagnosis&&!other.category)
+    assert.equal((await reviewer.get('flow/'+id)).status(),404)
+    assert.equal((await b.get('clinical-reviews')).status(),403)
+    assert.equal((await board()).visits.find(r=>r.visitId===id).bed,null)
+    if(reviewPreview){
+      await browser.close()
+      browser=undefined
+      console.info('ClinicFlow Web · '+demo.origin+'/login · Dữ liệu giả')
+      console.info('CF7-01 đã chờ duyệt. doctor rà nhóm · doctor2 rà mã · doctor ký bản đã duyệt.')
+      console.info('Mật khẩu demo: '+demo.password)
+      await new Promise(resolve=>{
+        process.once('SIGINT',resolve)
+        process.once('SIGTERM',resolve)
+      })
+      break clinicalSmoke
+    }
+    if(reviewDeparture){
+      const refused=await write(reviewer,await queue(reviewer),{action:'DECIDE_CLINICAL_REVIEW',outcome:'DECLINE',
+        reviewId:other.id,reviewVersion:other.version,part:'DIAGNOSIS',reason:'Chưa đủ căn cứ mẫu'})
+      assert.equal(refused.status(),200,await refused.text())
+      const current=await board(),visit=current.visits.find(row=>row.visitId===id)
+      assert.equal(visit.state,'IN_INITIAL_EXAM')
+      assert.equal(visit.reviewStatus.status,'DECLINED')
+      const command={action:'REVIEW_DEPARTURE',visitId:id,visitVersion:visit.version,reviewId:other.id,
+        reviewVersion:visit.reviewStatus.version,confirmed:true}
+      assert.equal((await write(b,current,command)).status(),409)
+      await a.page.getByRole('heading',{name:'Không phê duyệt'}).waitFor()
+      await click(a,'Lưu kết quả và trả bàn')
+      await confirm(a,'Trả bàn')
+      await a.page.getByLabel('Nhận định của bác sĩ').waitFor({state:'hidden'})
+      const left=await board()
+      command.visitVersion=left.visits.find(row=>row.visitId===id).version
+      const key=crypto.randomUUID()
+      const closed=await write(b,left,command,key)
+      assert.equal(closed.status(),200,await closed.text())
+      assert.deepEqual(await (await write(b,left,command,key)).json(),await closed.json())
+      const {rows:[status]}=await fixture.pool.query(`
+        SELECT v.status,c.completed_sessions,c.status AS course,r.status AS review,
+          EXISTS(SELECT FROM treatment_sessions t WHERE t.visit_id=v.id) AS bed,
+          v.cancel_or_stop_reason AS reason
+        FROM visits v JOIN treatment_courses c ON c.id=v.course_id JOIN visit_clinical_reviews r ON r.visit_id=v.id
+        WHERE v.id=$1`,[id])
+      assert.deepEqual(status,{status:'LEFT_WAITING',completed_sessions:0,course:'PENDING_INITIAL_EXAM',review:'DEPARTED',
+        bed:false,reason:'Chưa đủ căn cứ mẫu'})
+      console.info('POS-12-S4 · Từ chối, trả bàn và xác nhận ra về riêng. Gửi lại cùng khóa không cộng lượt')
+      break clinicalSmoke
+    }
+    const approveCode={action:'DECIDE_CLINICAL_REVIEW',outcome:'APPROVE',reviewId:other.id,reviewVersion:other.version,
+      diagnosis:{source:'Sổ rà mã',reason:'Giữ mã theo khám lại'}}
+    const wrong=await write(a,await queue(a),approveCode)
+    assert.equal(wrong.status(),403)
+    await click(a,/^Hàng chờ duyệt/)
+    await a.page.getByRole('region',{name:'Hàng chờ duyệt chuyên môn'}).getByRole('button',{name:/CF7-01/}).click()
+    await a.page.getByLabel('Căn cứ rà nhóm bệnh').fill('Căn cứ mẫu của bác sĩ A')
+    await a.page.getByLabel('Lý do rà nhóm bệnh').fill('Tiếp tục nhóm đang điều trị')
+    await layout(a,'hang-cho-duyet')
+    await click(a,'Ghi kết quả duyệt')
+    await confirm(a,'Ghi kết quả duyệt')
+    await a.page.getByText('Nội dung này đã rời hàng chờ.').waitFor()
+    const remaining=await find(reviewer),status=await queue(reviewer)
+    const returnRequest={action:'DECIDE_CLINICAL_REVIEW',outcome:'RETURN',reviewId:remaining.id,reviewVersion:remaining.version,
+      part:'DIAGNOSIS',reason:'Cần tóm tắt lần đối chiếu mới'}
+    assert.equal((await write(reviewer,status,returnRequest)).status(),200)
+    await click(a,'Về Bàn khám')
+    await a.page.getByText('Cần bổ sung căn cứ',{exact:true}).waitFor()
+    assert.equal(await find(reviewer),undefined)
+    const returned=await read(a)
+    const noEvidence=await write(a,returned,{...returned.clinicalReview.draft,action:'OPEN_CLINICAL_REVIEW'})
+    assert.equal(noEvidence.status(),409)
+    assert.equal((await noEvidence.json()).error.code,'REVIEW_NEEDS_NEW_EVIDENCE')
+    assert.ok(await button(a,'Gửi lại để duyệt').isDisabled())
+    await a.page.getByLabel('Căn cứ bổ sung').fill('Đã đối chiếu sổ mẫu lần thứ hai')
+    await click(a,'Gửi lại để duyệt')
+    await confirm(a,'Gửi duyệt')
+    await a.page.getByText('Đang chờ duyệt',{exact:true}).waitFor()
+    assert.equal(await find(a),undefined)
+    const revised=await find(reviewer)
+    const command={...approveCode,reviewId:revised.id,reviewVersion:revised.version}
+    const responses=await Promise.all([write(reviewer,await queue(reviewer),command),
+      write(racer,await queue(racer),command)])
+    assert.deepEqual(responses.map(r=>r.status()).sort(),[200,409])
+    await button(a,'Ký bản đã duyệt').waitFor()
+    await click(a,'Ký bản đã duyệt')
+    const [signed]=await Promise.all([a.page.waitForResponse(r=>r.url().endsWith('/visits/'+id+'/confirm-order')&&
+      r.request().method()==='POST'),confirm(a,'Ký bản đã duyệt')])
+    assert.equal(signed.status(),200,await signed.text())
+    const {rows:[stored]}=await fixture.pool.query(`
+      SELECT r.status,(o.clinical_review->'categoryAssessment'->>'actorId') AS category,
+        v.diagnosis_review->>'actor' AS diagnosis,o.confirmed_by_user_id AS signer
+      FROM visit_clinical_reviews r JOIN treatment_orders o ON o.visit_id=r.visit_id JOIN visits v ON v.id=r.visit_id
+      WHERE r.id=$1`,[revised.id])
+    assert.equal(stored.status,'USED')
+    assert.equal(stored.category,stored.signer)
+    assert.notEqual(stored.diagnosis,stored.signer)
+    console.info('POS-12-S2/S3 · Hai bác sĩ chia quyền, trả và gửi lại có căn cứ, hai lệnh tranh chấp chỉ duyệt một lần')
+    break clinicalSmoke
+  }
+  if(categoryReview){
+    await group.selectOption({label:'Cổ'})
+    assert.equal(await a.page.getByText(/Rà nhóm Vai gáy/).count(),0)
+    await group.selectOption({label:'Vai gáy'})
+    await a.page.getByText(/Rà nhóm Vai gáy · Ngày 21/).waitFor()
+    assert.equal(await a.page.getByLabel('Căn cứ chỉ định').inputValue(),'Sổ thử nghiệm')
+    assert.equal((await read(a)).visitId,id)
+    assert.deepEqual(errors,[])
+    console.info('POS-25-S2/7.43 · Áp dụng mẫu, đổi nhóm và kiểm nội dung nháp vẫn thuộc đúng lượt')
+    if(changeCategory||denyCategory)await group.selectOption({label:'Cổ'})
+    else await a.page.getByLabel('Ghi kết quả tiếp tục nhóm bệnh').check()
+    if(denyCategory){
+      await a.page.getByText('Đổi nhóm bệnh cần bác sĩ có quyền rà nhóm.').waitFor()
+      assert.equal(await a.page.getByLabel('Căn cứ rà nhóm bệnh').count(),0)
+      assert.ok(await button(a,'Ký chỉ định').isDisabled())
+      const detail=await read(a),newGroup=options.primaryGroups.find(g=>g.name==='Cổ')
+      const request={action:'SIGN_ORDER',visitId:id,visitVersion:detail.visitVersion,examVersion:detail.examVersion,
+        historyRevision:detail.options.historyRevision,packageId:options.packages.find(p=>p.code==='PKG_EC').id,
+        diagnosisId:options.diagnoses[0].id,total:10,result:'Khám thử tại bàn',source:'Sổ thử nghiệm',
+        primaryGroupId:newGroup.id,categoryReview:{expectedGroupId:options.currentCategoryId,source:'Sổ rà',reason:'Thử đổi nhóm'}}
+      assert.equal((await write(a,detail,request)).status(),403)
+      assert.equal((await write(a,detail,{...request,categoryReview:undefined,
+        primaryGroupId:options.currentCategoryId,review:{decision:'CONTINUE',source:'Sổ rà mã',reason:'Thử quyền'}})).status(),403)
+      const stored=await fixture.pool.query('SELECT id FROM treatment_orders WHERE visit_id=$1',[id])
+      assert.equal(stored.rowCount,0)
+      console.info('POS-12 · Thiếu từng quyền bị từ chối, lượt chưa có chỉ định mới')
+      break clinicalSmoke
+    }
+    const evidenceSource='Sổ kiểm tra nhóm'
+    const evidenceReason='Đã đối chiếu kết quả khám lại tại bàn'
+    await a.page.getByLabel('Căn cứ rà nhóm bệnh').fill(evidenceSource)
+    await a.page.getByLabel('Lý do rà nhóm bệnh').fill(evidenceReason)
+    if(jointReview){
+      await a.page.getByRole('region',{name:'Kết quả rà chuỗi mã'}).waitFor()
+      assert.equal((await read(a)).options.consecutive,options.reviewAfter)
+      await a.page.getByLabel('Mã bệnh').selectOption(options.diagnoses[0].id)
+      await a.page.getByLabel('Căn cứ rà chuỗi mã').fill('Sổ rà mã kiểm thử')
+      await a.page.getByLabel('Lý do rà chuỗi mã').fill('Đã rà và giữ mã đang có')
+      await layout(a,'ra-nhom-va-ma')
+    }
+    await click(a,'Ký chỉ định')
+    const [signed]=await Promise.all([
+      a.page.waitForResponse(r=>r.url()===a.origin+'/api/v1/visits/'+id+'/confirm-order'&&r.request().method()==='POST'),
+      confirm(a,'Ký chỉ định')
+    ])
+    assert.equal(signed.status(),200)
+    const result=(await signed.json()).value
+    assert.equal(result.categoryDecision,changeCategory?'CHANGE':'CONTINUE')
+    const {rows:[latest]}=await fixture.pool.query(`SELECT clinical_review->>'primaryGroupId' AS group_id,
+      clinical_review->'categoryAssessment' AS assessment
+      FROM treatment_orders WHERE visit_id=$1`,[id])
+    assert.equal(latest.group_id,options.primaryGroups.find(g=>g.name===(changeCategory?'Cổ':'Vai gáy')).id)
+    assert.equal(latest.assessment.categoryId,options.currentCategoryId)
+    assert.equal(latest.assessment.decision,result.categoryDecision)
+    assert.equal(latest.assessment.source,evidenceSource)
+    assert.equal(latest.assessment.reason,evidenceReason)
+    if(jointReview){
+      const {rows:[visit]}=await fixture.pool.query('SELECT diagnosis_review FROM visits WHERE id=$1',[id])
+      assert.equal(visit.diagnosis_review.decision,'CONTINUE')
+      assert.equal(visit.diagnosis_review.primaryCode,options.diagnoses[0].code)
+      assert.equal(visit.diagnosis_review.source,'Sổ rà mã kiểm thử')
+      assert.equal(visit.diagnosis_review.actor,latest.assessment.actorId)
+      assert.equal(visit.diagnosis_review.reviewedAt,latest.assessment.reviewedAt)
+      console.info('POS-12-S1 · Cùng một lần ký ghi đủ quyết định rà nhóm và rà mã')
+    }
+    const {rowCount}=await fixture.pool.query(`SELECT 1 FROM audit_logs
+      WHERE entity_id=$1 AND action_code='PRIMARY_CATEGORY_REVIEWED' AND reason=$2`,[id,evidenceReason])
+    assert.equal(rowCount,1)
+    console.info('POS-11-S2 · Ký và ghi kết quả '+(changeCategory?'đổi nhóm':'tiếp tục nhóm')+' trong cùng giao dịch')
+    break clinicalSmoke
+  }
   const pair=a.page.getByLabel('Cho phép chồng thủ thuật')
   assert.equal(await pair.isChecked(),false)
   await pair.check()

@@ -16,19 +16,19 @@ export class PgVisitScope implements RepositoryScope<VisitStore>{
   forTransaction(tx:Tx):VisitStore{
     const db=()=>this.resolve(tx)
     return {
-      async openCourse(patientId){
+      async openCourse(patientId,lock=true){
         const result=await db().query<Course>(`SELECT id,patient_id AS "patientId",version,status,
           total_sessions AS total,completed_sessions AS completed,default_package_id AS "packageId"
-          FROM treatment_courses WHERE patient_id=$1 AND status IN ('PENDING_INITIAL_EXAM','ACTIVE') FOR UPDATE`,[patientId])
+          FROM treatment_courses WHERE patient_id=$1 AND status IN ('PENDING_INITIAL_EXAM','ACTIVE')`+(lock?' FOR UPDATE':''),[patientId])
         return result.rows[0]??null
       },
       async addCourse(course){
         await db().query(`INSERT INTO treatment_courses(id,patient_id,course_no)
           SELECT $1,$2,COALESCE(max(course_no),0)+1 FROM treatment_courses WHERE patient_id=$2`,[course.id,course.patientId])
       },
-      async active(patientId){
+      async active(patientId,lock=true){
         const result=await db().query<Visit>(visitFields+` WHERE patient_id=$1
-          AND status NOT IN ('COMPLETED','LEFT_WAITING','INTERRUPTED') FOR UPDATE`,[patientId])
+          AND status NOT IN ('COMPLETED','LEFT_WAITING','INTERRUPTED')`+(lock?' FOR UPDATE':''),[patientId])
         return result.rows[0]??null
       },
       async deferred(patientId,id){

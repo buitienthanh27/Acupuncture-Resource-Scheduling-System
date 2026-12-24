@@ -337,6 +337,41 @@ it('INT-06 visit 43 and 44 have independent reviews, preserve the prior code ver
   await expect(command.execute(user,{...subsequent,historyRevision:fresh.historyRevision})).rejects.toThrow('DIAGNOSIS_REVIEW')
   expect(save).toHaveBeenCalledTimes(1)
 })
+it('POS-11-S2 POS-12-S1 checks each grant and commits category and diagnosis assessments with the signed order',async()=>{
+  const {d,options,input,command,save,catalog}=await orderScenario()
+  const base=await d.resources.configuration(tx)
+  vi.spyOn(d.resources,'configuration').mockResolvedValue({
+    ...base,policy:{...base.policy!,categoryReviewDay:21},
+  })
+  const origins=[{categoryId:'neck',confirmedAt:5,lastConfirmedAt:5}]
+  d.orders.categoryOrigins=vi.fn(async()=>origins)
+  Object.assign(catalog,{primaryGroups:[{id:'neck',name:'Cổ',code:'CO'},{id:'back',name:'Lưng',code:'LUNG'}]})
+  const categoryReview={expectedGroupId:'neck',source:'Sổ khám',reason:'Đã khám lại và xác nhận nhóm Lưng'}
+  const review={decision:'CONTINUE' as const,source:'Hồ sơ điều trị',reason:'Đã rà và giữ mã'}
+  const proposed={...input,primaryGroupId:'back',historyRevision:(await options()).historyRevision}
+  await expect(command.execute(user,{...proposed,review})).rejects.toThrow('CATEGORY_REVIEW_REQUIRED')
+  const both={...proposed,categoryReview,review}
+  for(const denied of ['category:review','diagnosis:review']){
+    vi.mocked(d.security.require).mockImplementation(async(_tx,_actor,permission)=>{
+      if(permission===denied)throw new Error('FORBIDDEN')
+    })
+    await expect(command.execute(user,both)).rejects.toThrow('FORBIDDEN')
+    expect(save).not.toHaveBeenCalled()
+  }
+  vi.mocked(d.security.require).mockResolvedValue(undefined)
+  origins[0]!.confirmedAt=6
+  await expect(command.execute(user,both)).rejects.toThrow('STALE_REVISION')
+  expect(save).not.toHaveBeenCalled()
+  const latest=(await options()).historyRevision
+  await expect(command.execute(user,{...both,historyRevision:latest,categoryReview:{...categoryReview,expectedGroupId:'other'}}))
+    .rejects.toThrow('STALE_REVISION')
+  await command.execute(user,{...both,historyRevision:latest})
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(save).toHaveBeenCalledWith(tx,expect.objectContaining({primaryGroupId:'back',
+    categoryAssessment:expect.objectContaining({categoryId:'neck',decision:'CHANGE',reason:categoryReview.reason}),
+    review:expect.objectContaining({decision:'CONTINUE',reason:review.reason})}))
+})
+
 it('INT-05 verifies every independent occurrence on the server after patient history changes',async()=>{
   const {d,options,input,pkg,command,history,save}=await orderScenario()
   pkg.procedureIds=['E','E']

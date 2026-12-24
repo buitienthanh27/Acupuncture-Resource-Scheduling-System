@@ -61,6 +61,20 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 
 ## OC07-PATIENTS
 
+**Sau mốc `c158a52` · Bệnh nhân.** Chủ dự án chốt [BN09A–BN16A](../requirements/oc07-patient-review.md#7-tám-quyết-định-tiếp-theo). Đối chiếu nhiều trang, ba màn hình tại quầy, xác nhận sau đo và phân quyền nhận nhầm đã kiểm cục bộ. Mốc lịch sử lấy ngày thực đến theo giờ Việt Nam. [Hợp đồng API](../architecture/03-backend-lld.md#oc-07--tiếp-nhận-trên-web) · [Kiểm thử web và phần còn mở](evidence/oc07-web-patient-workspace.md).
+
+**Căn cước tại quầy.** Phòng khám đang nhập tay và có một đầu đọc QR, chưa có mẫu thử đã ẩn thông tin. Chủ dự án chốt làm phần lưu ảnh sau khi xác định quyền giữ và thời hạn lưu. Ưu tiên kiểm luồng nhập tay trước.
+
+**Đính chính căn cước theo BN10A.** Cho Tiếp nhận được cấp quyền riêng thay số sau đối chiếu giấy tờ tại chỗ. Lý do chọn theo nhóm sai sót nhập hoặc sai lệch với giấy tờ đã xác minh. Giữ nguyên hồ sơ, kiểm duy nhất và lưu nhật ký theo phiên bản. [Kiểm thử web và dữ liệu](evidence/oc07-web-patient-workspace.md).
+
+**Nghiệm thu Bệnh nhân.** Chủ dự án chuyển bước quét QR và lưu ảnh sang đợt sau. Tập trung luồng nhập tay, trạng thái lượt và bảo vệ nháp khi gián đoạn. Bản demo 1.200 hồ sơ dùng schema thử riêng. [Cách mở và tài khoản mẫu](../../README.md) · [Kết quả theo kịch bản](evidence/oc07-web-patient-workspace.md).
+
+**Bàn khám · Rà nhóm bệnh.** Mốc nhắc ngày lịch nằm trên phiên bản chính sách, khởi tạo 21. Bàn khám đọc mốc ký sớm nhất theo người, đợt và nhóm được bác sĩ chọn. Đã kiểm hiện cảnh báo và giữ nháp đúng lượt theo 7.43 trên bản dựng riêng. [Bằng chứng](evidence/oc07-clinical-ui.md#rà-nhóm-bệnh-chính-theo-ngày-lịch).
+
+**Bàn khám · Ghi kết quả khi ký.** POS-11-S2 và POS-12-S1 dùng hai quyền, hai căn cứ và hai kết quả riêng trong một giao dịch ký. Giữ mốc gốc của nhóm đã xác nhận. Chỉ tạo mốc của nhóm mới khi bác sĩ đủ quyền xác nhận có căn cứ. [Bằng chứng và phần còn mở](evidence/oc07-clinical-ui.md#ghi-kết-quả-rà-khi-ký-chỉ-định).
+
+**Bàn khám · Hàng chờ duyệt và chế độ chính sách.** 077 thêm hàng duyệt có phiên bản theo lượt và cấu hình ba chế độ. Bác sĩ rà từng phần theo quyền, bác sĩ phụ trách ký bản đủ căn cứ. Quầy xác nhận người bệnh thực sự ra về sau từ chối. [Phạm vi và bằng chứng](evidence/oc07-clinical-ui.md#hàng-chờ-duyệt-và-ba-chế-độ-chính-sách).
+
 **23/12/2026 · Backend Tiếp nhận sau mốc `00d9c70`.** Đã tách lưu người, mở lượt và kiểm sổ theo BN05A–BN06A. Đối chiếu từng bước bằng đúng nội dung ban đầu, không tự gửi tiếp khi thiếu phản hồi. Migration 070 cấp mã tự tăng trên schema web thử. [Hợp đồng API](../architecture/03-backend-lld.md#oc-07--tiếp-nhận-trên-web) · [Bằng chứng và giới hạn](evidence/oc07-intake-receipts.md). BN09–BN16, giao diện Bệnh nhân và dữ liệu căn cước vẫn còn mở.
 
 **23/12/2026 · Chủ dự án chốt BN01A–BN08A trong trao đổi OC-07.** Tám phương án trong [review Bệnh nhân](../requirements/oc07-patient-review.md) chuyển thành yêu cầu web. Tiếp nhận mở ở ô tìm hoặc quét, phân biệt người trùng sau đối chiếu, cho ghi rõ chưa biết năm sinh. Mã mới tự tăng qua năm. Quầy tạo và nhận khách mới có mặt hoặc xác nhận sổ khớp trong một thao tác. Trả kết quả từng bước khi gián đoạn. Danh sách lưu hồ sơ riêng và mở ba ngày hoạt động gần nhất. Lượt hôm nay ưu tiên lượt chưa xong.

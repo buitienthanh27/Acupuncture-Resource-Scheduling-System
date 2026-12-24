@@ -10,7 +10,8 @@ const patient = `v.id AS "visitId",p.internal_code AS "patientCode",p.display_na
 const fromVisits = `FROM visits v JOIN patients p ON p.id=v.patient_id`
 const visit = `SELECT v.id,'VISIT' AS kind,${patient},v.status,v.version,NULL::uuid AS assignee,
   NULL::text AS phase,'{}'::text[] AS services,false AS reminder
-  ${fromVisits} WHERE NOT v.is_retroactive_backfill AND v.status NOT IN ('LEFT_WAITING','COMPLETED','INTERRUPTED')`
+  ${fromVisits} WHERE NOT v.is_retroactive_backfill AND v.status IN ('WAITING_INITIAL_EXAM','IN_INITIAL_EXAM',
+    'PENDING_EXTERNAL','PENDING_ORDER_DETAILS','QUEUED_FOR_BED','TEMPORARILY_ABSENT','ALLOCATED','IN_TREATMENT')`
 
 const exam = `SELECT e.id,'EXAM' AS kind,${patient},e.status,e.version,e.examiner_employee_id AS assignee,
   NULL::text AS phase,'{}'::text[] AS services,false AS reminder

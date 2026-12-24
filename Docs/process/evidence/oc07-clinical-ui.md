@@ -1,5 +1,47 @@
 # OC-07 · Ký chỉ định, phân giường và thực hiện trên web
 
+## Hàng chờ duyệt và ba chế độ chính sách
+
+077 thêm `visit_clinical_reviews` và chế độ kiểm trên từng phiên bản chính sách. Bản gửi duyệt có lượt, phiên bản lịch sử, nội dung và hai phần duyệt độc lập. Hàng chờ chỉ hiện phần còn thiếu thuộc quyền đang dùng. Người mở xem chưa giữ độc quyền. Hai lệnh cùng phiên bản chỉ một lệnh thành công.
+
+Chromium cùng PostgreSQL kiểm bác sĩ A rà nhóm, bác sĩ B trả để bổ sung căn cứ và hai bác sĩ tranh chấp cùng một phần. Phần đã xong vẫn giữ khi gửi lại bản có cùng căn cứ lịch sử. Kết quả giữ người duyệt của từng phần, người khám vẫn là người ký chỉ định chính. Kiểm hai phiên khác quyền, không lộ chi tiết lượt cho bác sĩ duyệt ngoài phân công, chặn quầy xem hàng chuyên môn và chặn giữ giường khi chưa ký. Kiểm hàng chờ ở 1440×900, 1024×768, 390×844 và 320×680.
+
+Ca từ chối xác minh lượt còn mở đến lúc bác sĩ trả bàn và Điều phối xác nhận người bệnh thực sự ra về. Hệ thống giữ nguyên số buổi, giữ đợt mở và trả đúng kết quả khi gửi lặp. Ba chế độ được thử với cùng dữ liệu đã đến ngày rà nhóm, đạt giới hạn số lần thủ thuật và đạt ngưỡng rà chuỗi mã.
+
+| Chế độ | Nhắc rà nhóm | Áp dụng giới hạn thủ thuật | Kiểm chuỗi mã |
+|---|---|---|---|
+| Theo nhóm bệnh | Có | Không | Có |
+| Theo thủ thuật | Không | Có | Có |
+| Kết hợp | Có | Có | Có |
+
+Kịch bản dùng `scripts/oc07-clinical-smoke.mjs --category-review` kèm `--split-review`, `--review-departure` hoặc `--policy-mode=CATEGORY|PROCEDURE|BOTH`. Schema thử chỉ có dữ liệu giả. Luồng duyệt riêng ở đây áp dụng cho bác sĩ đã được giao khám. Việc xác minh phiếu ngoài thuộc POS-10 và đang được theo dõi riêng.
+
+`npm run typecheck`, lint và kiểm kiến trúc năm tầng đạt. Bộ unit, HTTP và frontend đạt 430/430. PostgreSQL đạt 164/164. Kiểm thực tế ở chế độ nhóm cho phép ký, đổi sang kết hợp chặn phân theo phương án cũ. Sau khi xếp hợp lệ, chuyển sang chế độ thủ thuật buộc kiểm lại trước pha chưa chạy.
+
+`EXPLAIN (ANALYZE, BUFFERS)` trên 50.000 yêu cầu giả đã đóng và 250 yêu cầu đang chờ trả đúng 250 dòng. PostgreSQL dùng chỉ mục theo phần duyệt và chỉ mục theo lượt. Một lần đo trên cache nóng dùng 716 khối, 0 khối đọc từ đĩa, thời gian thực thi 1,054 ms. Đây là phép đo truy vấn, chưa gồm mạng và giao diện.
+
+## Ghi kết quả rà khi ký chỉ định
+
+Bàn khám ghi được kết quả tiếp tục nhóm hoặc đổi nhóm trong lần ký của bác sĩ phụ trách. Cảnh báo ngày 21 giữ tính nhắc rà soát. Việc chọn nhóm mới cần căn cứ, lý do và quyền rà nhóm. Giữ lịch sử của nhóm cũ theo người và đợt. Nếu cần rà chuỗi mã trong cùng lượt, bác sĩ nhập căn cứ riêng và cần quyền rà mã. Máy chủ kiểm quyền trước khi ghi, ràng buộc cả hai với phiên bản lịch sử và lưu đồng thời với chỉ định.
+
+Chromium và PostgreSQL trên schema giả kiểm tiếp tục nhóm, đổi nhóm, gửi lệnh trực tiếp khi thiếu quyền và ký chung khi chuỗi mã đã đủ ngưỡng. Ca ký chung đọc lại hai bản ghi có cùng người ký, giờ ký và căn cứ riêng. Kiểm hai nhóm trường ở 1440×900, 1024×768, 390×844 và 320×680. Unit kiểm cả hai hướng thiếu một quyền, mốc nhóm đã đổi trong lúc nhập và gửi nhóm cũ không khớp. Những lệnh bị chặn không lưu chỉ định. Hồi quy sáu vị trí, thu hồi phiên, đổi quyền, SSE và tra cứu Bệnh nhân đạt trên bản dựng riêng.
+
+`npm test` đạt 430/430, `npm run test:pg` đạt 164/164. Kiểm kiểu, lint, kiến trúc năm tầng và kiểm tra OpenSpec đạt. Chạy lại `npm run bench:patients` trên 51.001 hồ sơ và 254.999 lượt giả. Với đợt có 5.004 lượt, truy vấn mốc và lần ký gần nhất trả kết quả giống nhau trước và sau chỉ mục 072–073. Số khối giảm từ 914 còn 175. Trung vị trong lần đo từ 3,125 ms còn 0,684 ms. Truy vấn dùng các chỉ mục sẵn có.
+
+Hồi quy Chromium đạt từ giao khám, đo và ký chỉ định đến phân giường, hai pha cùng chạy, vệ sinh và xác nhận riêng việc ra viện. Bản demo Bệnh nhân tại `localhost:5173` trả HTTP 200. Các ca Bàn khám lần này dùng bản dựng và schema thử riêng.
+
+Ở mốc ký chung ban đầu, luồng dùng các trường có sẵn. Bản 077 nối hàng duyệt và chế độ chính sách như mục trên.
+
+## Rà nhóm bệnh chính theo ngày lịch
+
+076 bổ sung ngày nhắc vào phiên bản chính sách, mặc định 21. Bàn khám hiển thị khi bác sĩ được giao mở lượt và chọn nhóm đã có căn cứ. Lấy mốc xác nhận trực tiếp sớm nhất của đúng người, liệu trình và nhóm. Chỉ định sao lại hoặc dữ liệu nhập bù không tạo mốc mới. Căn cứ thiếu được hiển thị để đối chiếu. Phần quyết định chuyên môn và kiểm tại bước phân công thuộc các đầu việc riêng.
+
+Ca PostgreSQL xác minh phạm vi người, đợt và nhóm, lọc bản sao, dữ liệu nhập bù và nguồn thiếu. Chromium chạy `scripts/oc07-clinical-smoke.mjs --category-review` với bản dựng riêng. Kiểm ngày 20 chưa hiện cảnh báo, ngày 21 hiện mốc xác nhận, chọn mẫu, đổi nhóm và vẫn giữ căn cứ của đúng lượt. Phần lịch sử ở dòng bệnh nhân được kiểm riêng theo 7.43. [Bằng chứng Bệnh nhân](oc07-web-patient-workspace.md).
+
+Toàn bộ PostgreSQL đạt 164/164. Unit, HTTP và frontend đạt 429/429. Ca Chromium từ khám, đo, ký, điều trị song song, vệ sinh giường đến hoàn thiện hồ sơ cũng đạt trên bản dựng kiểm riêng. Tiến độ OC-07 đạt 122/253 mục. Bản review 1.200 hồ sơ ở cổng 5173 giữ bản dựng Bệnh nhân trước khi thêm 076.
+
+`npm run bench:patients` kiểm truy vấn mốc trên 51.001 hồ sơ và 254.999 lượt giả. Với liệu trình có 5.004 lượt, trung vị năm lần là 0,703 ms và 179 khối sau 072–073, so với 3,854 ms và 914 khối trước đó. Kết quả giống nhau. PostgreSQL dùng các chỉ mục hiện có theo đợt, lịch sử bệnh nhân và khóa lượt của chỉ định.
+
 Cập nhật tiếp theo tại [bốn màn hình web và báo cáo KTV](oc07-four-workspaces.md). Kết quả bên dưới là mốc trước khi bổ sung 7.16.
 
 Ngày 23/12/2026 trên Windows, nhánh `main`, nền `e9f2b2c` cùng các thay đổi trong thư mục làm việc. Node.js 24.21.0, PostgreSQL 18 tại máy và Chromium 159.0.8154.113. Chỉ dùng các schema thử tách biệt. [Thao tác thử](../../../README.md#thử-chỉ-định-kết-hợp) · [OpenSpec](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) · [Kiểm điều kiện và phân công 2.30](oc07-overlap.md).

@@ -14,6 +14,8 @@
 
 Giữ SQL tham số hóa qua `pg` và migration SQL làm chuẩn. Giới hạn Drizzle ORM trong Infrastructure của `PgConditions` cho CRUD Nhóm bệnh, Bệnh chi tiết, Phòng và phép đếm trạm của phòng. Luôn lấy đúng `PoolClient` của giao dịch hiện tại từ `PgUnitOfWork`. Không tạo pool, transaction hay migration riêng, không chạy schema push. Giữ SQL cho khóa, quy tắc pha, mẫu, điều phối, báo cáo, chống lặp và nhật ký. Chỉ mở rộng khi có quyết định mới.
 
+Với bảng tăng liên tục, rà đường đọc và ghi khi thêm truy vấn hoặc migration. Đối chiếu chỉ mục sẵn có với điều kiện lọc, JOIN, thứ tự và phân trang. Dùng `EXPLAIN (ANALYZE, BUFFERS)` trên dữ liệu giả đủ lớn trong CSDL thử cô lập, kiểm kết quả trước sau, số khối đọc, dung lượng và chi phí ghi. Không nhân đôi chỉ mục UNIQUE/PK hoặc thêm chỉ mục cho mọi cột. Tách kiểm nâng cấp bảng lớn và ảnh hưởng khóa trước phát hành. Xem `npm run bench:patients` cho hồ sơ và lượt điều trị.
+
 ## UI/UX web bắt buộc cho cả 7 module
 
 - Trước khi thiết kế hay sửa UI, đọc [chuẩn frontend](Docs/design/frontend.md) theo tác vụ và đối chiếu màn tương đương trong Hệ thống. [Stitch](Docs/design/stitch/README.md) chỉ để tham khảo. Chủ động tối ưu số thao tác, độ rõ và tính dễ dùng trong phạm vi nghiệp vụ, dữ liệu và quyền đã chốt. Dùng UI UX Pro Max cho khả năng sử dụng, Taste cho bố cục và chuyển động, Impeccable và SAP để rà độ rõ, mật độ.

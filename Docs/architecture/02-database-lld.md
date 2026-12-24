@@ -1,5 +1,15 @@
 # 02. Database Low-Level Design (LLD) — Thiết Kế Chi Tiết Cơ Sở Dữ Liệu PostgreSQL 18
 
+**Nâng cấp bảng lớn.** Chỉ mục 072 dùng `CREATE INDEX` trong đợt nạp schema thử. Trước G3 phải diễn tập trên bản sao đủ lớn, đo thời gian chặn ghi, dung lượng tạm và khôi phục khi dở dang. Với hệ đang liên tục nhận lượt, tách bước tạo chỉ mục đồng thời khỏi giao dịch migration nếu không có cửa sổ bảo trì, kiểm chỉ mục hợp lệ trước chuyển phiên bản. Đo lại khi đổi phân bố từ khóa, quy mô hoặc tần suất ghi. Theo dõi truy vấn chậm bằng số liệu tổng hợp, tránh lưu tham số nhận diện.
+
+073 thêm chỉ mục một phần theo thời điểm đến của lượt vận hành để lọc một ngày, dùng lại khóa duy nhất của lượt chuyển ca. 074 bổ sung dấu cần bác sĩ rà lại sau đo, người và giờ xác nhận. Các trường mới là dữ liệu theo lượt và tách khỏi số đo. Hai migration này dùng trên schema web thử.
+
+075 thêm hàm đính chính số căn cước dùng khóa chính và khóa duy nhất có sẵn. Hàm kiểm mẫu quyền còn hiệu lực, khóa hồ sơ, kiểm phiên bản, cập nhật số đã có và tăng phiên bản trong cùng giao dịch. Vai trò runtime gọi hàm được cấp quyền riêng và không có quyền cập nhật trực tiếp bảng số.
+
+076 thêm ngày lịch nhắc rà nhóm bệnh lên bản chính sách. Truy vấn mốc dùng dữ liệu phiên bản chỉ định và chỉ mục theo đợt đã có. Mốc yêu cầu bằng chứng ký, cùng bệnh nhân, cùng đợt và nhóm.
+
+> **OC-07 · Hồ sơ web.** Migration 070 giữ mã cũ và cấp mã liên tục. 071 thêm `patients.birth_date` chỉ khi biết đủ ngày, ràng buộc khớp `birth_year`. Hai trường cùng rỗng nghĩa là chưa biết năm. Bảng `patient_national_ids` có PK/FK `patient_id` và UNIQUE `national_id`. Chỉ cấp SELECT, INSERT cho vai trò chạy ứng dụng, API không trả số. Migration 072 bổ sung chỉ mục cho tìm kiếm và lịch sử theo [kiểm tra trên dữ liệu giả](../process/evidence/oc07-patient-directory.md). Chỉ áp dụng cho schema web thử. Chưa chốt triển khai G3 trên CSDL vận hành.
+
 > **OC-07 · [069](../../src/backend/infrastructure/database/migrations/069_reservation_identity.sql)** · Lượt chuyển buổi phải cùng người và cùng liệu trình. Trong `resource_reservations`, bốn cột sinh tự động từ trạng thái, loại và ID bảo vệ liên kết đang giữ tới nhân viên, máy hoặc đúng loại bàn/giường. Không đổi ID đã nhả. Giữ EXCLUDE theo pha, kiểm thêm khác chủ giữa dự kiến và thực tế trong giao dịch. [Kiểm nâng cấp và hai quầy](../process/evidence/oc07-shared-calendar.md).
 
 > **OC-07 · Danh mục và chồng pha.** [065–067](../requirements/oc07-catalog.md) bổ sung nhóm, mẫu có phiên bản, bệnh chi tiết, phòng và `condition_phase_rules` thuộc resources-catalog. Khóa ngoại đến nhóm và hai phiên bản thủ thuật có thứ tự. Mỗi bộ ba chỉ có một bản đang dùng. Đổi quy tắc đóng bản cũ và tạo bản mới. Lưu người duyệt và thời gian. Chỉ định lưu nhóm chính, ID bản quy tắc và cặp mục thực tế trong `treatment_orders.clinical_review`. Khóa ngoại của quy tắc bảo vệ danh mục, dịch vụ kiểm lại tham chiếu trong JSON. Khi thu hồi năng lực chưa đến hạn, khoảng rỗng [t,t) không cấp quyền. Không xóa việc đã làm.

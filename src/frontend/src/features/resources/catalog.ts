@@ -18,6 +18,8 @@ export interface Policy extends Sequence {
   uses: number
   returnDays: number
   reviewAfter: number
+  categoryReviewDay?: number | null | undefined
+  clinicalLimitMode?: 'CATEGORY'|'PROCEDURE'|'BOTH'|null|undefined
 }
 interface Content {
   procedures: Procedure
