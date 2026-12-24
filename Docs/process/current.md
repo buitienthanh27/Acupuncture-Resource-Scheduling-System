@@ -25,6 +25,10 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 
 ## OC07-CATALOG
 
+**24/12/2026 · Sau kiểm thử.** Chủ dự án chốt giữ Drizzle ở đúng ba danh mục theo [OC-07 ADR-0006](../../openspec/changes/enable-multi-workstation-clinic-workflow/adr/0006-catalog-drizzle.md). Các kho khác, kể cả Bệnh nhân, tiếp tục dùng SQL tham số hóa với pg.
+
+**24/12/2026 · Phương án B, POS-25-S9.** Thử Drizzle ORM trên cùng kết nối pg cho CRUD Nhóm bệnh, Bệnh chi tiết và Phòng. Migration SQL là nguồn chuẩn. Giữ nguyên quyền, API, lỗi, phiên bản và giao dịch. Đo số truy vấn, độ trễ và chi phí bảo trì trước khi quyết định mở rộng. [Đối chiếu với SQL](evidence/oc07-drizzle-pilot.md).
+
 **23/12/2026 · Chủ dự án yêu cầu ưu tiên CRUD.** [Nhóm bệnh → Bệnh chi tiết](../requirements/oc07-catalog.md) là quan hệ một–nhiều. Tách khỏi mã bệnh và chính/kèm khi khám. Cho xóa và thêm lại dữ liệu thử, giữ tham chiếu và nhật ký. Làm danh mục trước phần logic, BN09–BN16 để sau. Xem POS-25-S6–S8 và 0.6–0.9 trong [OC-07](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md).
 
 [Bằng chứng 0.6–0.9](evidence/oc07-catalog.md) trên web local với dữ liệu giả. Ở mốc này bộ lập lịch còn chặn một người làm hai pha.
@@ -56,6 +60,8 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 **OC-07 · Rà hồ sơ cuối đợt.** Bàn khám và Hồ sơ dùng chung `/worklist`. Yêu cầu có lý do trở lại đúng bác sĩ đã ký. Bàn giao đổi người phụ trách, hoàn thiện và ghi ra viện có quyền riêng. [Phạm vi và kiểm thử](evidence/oc07-record-workspace.md). Phần đính chính sau chốt vẫn chờ G2.
 
 ## OC07-PATIENTS
+
+**23/12/2026 · Backend Tiếp nhận sau mốc `00d9c70`.** Đã tách lưu người, mở lượt và kiểm sổ theo BN05A–BN06A. Đối chiếu từng bước bằng đúng nội dung ban đầu, không tự gửi tiếp khi thiếu phản hồi. Migration 070 cấp mã tự tăng trên schema web thử. [Hợp đồng API](../architecture/03-backend-lld.md#oc-07--tiếp-nhận-trên-web) · [Bằng chứng và giới hạn](evidence/oc07-intake-receipts.md). BN09–BN16, giao diện Bệnh nhân và dữ liệu căn cước vẫn còn mở.
 
 **23/12/2026 · Chủ dự án chốt BN01A–BN08A trong trao đổi OC-07.** Tám phương án trong [review Bệnh nhân](../requirements/oc07-patient-review.md) chuyển thành yêu cầu web. Tiếp nhận mở ở ô tìm hoặc quét, phân biệt người trùng sau đối chiếu, cho ghi rõ chưa biết năm sinh. Mã mới tự tăng qua năm. Quầy tạo và nhận khách mới có mặt hoặc xác nhận sổ khớp trong một thao tác. Trả kết quả từng bước khi gián đoạn. Danh sách lưu hồ sơ riêng và mở ba ngày hoạt động gần nhất. Lượt hôm nay ưu tiên lượt chưa xong.
 

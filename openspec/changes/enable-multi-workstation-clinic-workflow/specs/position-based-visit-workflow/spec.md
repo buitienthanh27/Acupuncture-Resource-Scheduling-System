@@ -715,6 +715,12 @@ Mỗi bệnh chi tiết SHALL thuộc một nhóm. Mỗi nhóm có một mẫu h
 - **THEN** giường vẫn thuộc đúng phòng, chặn xóa phòng đang dùng và chặn đổi loại máy cho tới khi tháo hợp lệ
 - **AND** có thể sửa máy trống và ngừng dùng với xác nhận, bảo toàn lịch sử
 
+#### Scenario: POS-25-S9 Đối chiếu CRUD và giao dịch dùng chung
+- **GIVEN** cùng bộ dữ liệu thử, cùng quyền và phiên bản cho nhóm bệnh, bệnh chi tiết và phòng
+- **WHEN** chạy cùng thao tác bằng SQL tham số hóa và bằng Drizzle trong các lượt thử độc lập
+- **THEN** dữ liệu, thứ tự, đếm trạm, phiên bản, lỗi trùng mã, liên kết, quyền xóa và xung đột phải giữ nguyên
+- **AND** lệnh SQL và Drizzle trong một giao dịch đọc được thay đổi của nhau, cùng rollback khi lỗi và không ghi trùng khi hai người sửa cùng phiên bản
+
 ### Requirement: POS-26 Xuất hồ sơ theo kỳ
 Hệ thống SHALL lập danh sách xuất theo chính sách có phiên bản, khởi tạo 7 ngày. Cấu hình ngày lịch hoặc ngày thực điều trị, hỗ trợ lịch tuần và ngày nghỉ lễ. Chỉ tổng hợp dịch vụ thực, tách kỳ xuất khỏi sao chép và ra viện. Người có quyền xác nhận xuất đúng phiên bản.
 

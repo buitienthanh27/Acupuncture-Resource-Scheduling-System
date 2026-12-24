@@ -85,7 +85,7 @@ Cấu hình public của SPA MUST không chứa credentials; secrets chỉ đư�
 
 ### Requirement: FND-06 Giữ ranh giới kiến trúc khi bootstrap
 
-Foundation SHALL giữ một backend và ba module đã chốt trong config, dựng boundaries/public contracts, shared transaction interface và PgUnitOfWork thực tế theo 64A. Chưa tạo nghiệp vụ/migration tables hoặc global repository collection. Domain/Application MUST độc lập framework/DB; driver probe riêng chỉ ở tests, readiness production dùng adapter riêng với cùng pg pool configuration. Infrastructure dùng pg, SQL tham số hóa và mapper tường minh theo 73A, không ORM.
+Foundation SHALL giữ một backend, ba module theo config, cổng công khai, giao diện giao dịch chung và PgUnitOfWork theo 64A. Chưa tạo bảng nghiệp vụ hay kho toàn cục. Domain/Application MUST độc lập framework và DB. Probe driver chỉ ở tests. Readiness dùng adapter riêng cùng cấu hình pool pg. Infrastructure dùng pg, SQL tham số hóa và mapper tường minh theo 73A. Chỉ OC-07 POS-25-S9 được thử Drizzle trong PgConditions.
 
 #### Scenario: FND-06-S1 Review solution foundation
 - **GIVEN** source foundation đã được tạo

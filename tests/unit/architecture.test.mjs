@@ -9,6 +9,7 @@ const options = {
   moduleResolution: ts.ModuleResolutionKind.NodeNext,
   paths: { '@db/*': [path.join(root, 'infrastructure/database/*')],
     '@driver': [path.resolve('node_modules/@types/pg/index.d.ts')],
+    '@orm': [path.resolve('node_modules/drizzle-orm/index.d.ts')],
     '@ports/*': [path.join(root, 'application/ports/*')], '@contracts/*': [path.join(root, 'application/contracts/*')] },
   pathsBasePath: process.cwd(),
 }
@@ -35,6 +36,9 @@ it.each([
 
 it.each([
   ['domain/shared/a.ts', "import type { Pool } from 'pg'"],
+  ['infrastructure/repositories/clinical/queries.ts', "import { drizzle } from 'drizzle-orm/node-postgres'"],
+  ['infrastructure/repositories/resources/other.ts', "import { eq } from '@orm'"],
+  ['bootstrap/app.ts', "import { sql } from 'drizzle-orm'"],
   ['domain/shared/a.ts', "export * from '../../infrastructure/database/pg-pool.js'"],
   ['domain/shared/a.ts', "import '../clinical/intake.js'"],
   ['domain/clinical/a.ts', "import '../resources/calendar.js'"],

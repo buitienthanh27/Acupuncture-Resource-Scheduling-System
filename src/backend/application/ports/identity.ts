@@ -32,6 +32,7 @@ export interface AuditWriter {
   historyProof(key:string):Promise<{actor:string;at:number;after:unknown}|null>
 }
 export interface IdempotencyStore {
+  findReceipt(command: Command): Promise<Receipt | null>
   claim(command: Command): Promise<Receipt | null>
   remember(command: Command, result: Receipt): Promise<void>
 }

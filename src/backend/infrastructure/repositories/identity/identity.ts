@@ -21,6 +21,10 @@ function canonical(value: unknown): string {
   return JSON.stringify(value)
 }
 
+function commandDigest(c: Command) {
+  return secrets.digest(canonical([c.operation,c.expectedConfigVersion,c.reason,c.payload]))
+}
+
 export type Binding = (tx: Tx, lock: boolean) => ReturnType<Store['binding']>
 export class PgIdentityScope implements RepositoryScope<Store> {
   constructor(private readonly resolve: (tx: Tx) => PoolClient, private readonly readBinding: Binding) {}
@@ -141,8 +145,17 @@ class Identity implements Store {
       event.at ? new Date(event.at) : null])
   }
 
+  async findReceipt(c: Command) {
+    // A lookup must never reserve an unused key or replay a write.
+    const saved = (await this.db().query<{request_sha256:string;response_body:Receipt;status_code:number}>(`
+      SELECT request_sha256,response_body,status_code FROM idempotency_keys
+      WHERE recovery_epoch=$1 AND actor_user_id=$2 AND key=$3`,[c.epoch,c.actor,c.key])).rows[0]
+    if (!saved) return null
+    if (saved.request_sha256 !== commandDigest(c)) throw new DomainError('IDEMPOTENCY_KEY_REUSED')
+    return saved.status_code ? saved.response_body : null
+  }
   async claim(c: Command) {
-    const digest = secrets.digest(canonical([c.operation,c.expectedConfigVersion,c.reason,c.payload]))
+    const digest = commandDigest(c)
     const values = [c.epoch,c.actor,c.key]
     const result = await this.db().query(`INSERT INTO idempotency_keys
       (recovery_epoch,actor_user_id,key,endpoint,request_sha256,status_code,response_body,expires_at)

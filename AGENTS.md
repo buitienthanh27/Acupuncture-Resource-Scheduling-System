@@ -10,6 +10,10 @@
 - Theo [quy trình](Docs/process/handbook.md) và `karpathy-guidelines`. OpenSpec dùng explore → update/propose → apply → verify theo giai đoạn. Kiểm phạm vi, Git và phụ thuộc trước apply. Không tự commit, push, archive change hay phát hành. Giữ thay đổi khác của người dùng.
 - Kiểm thay đổi bằng test phù hợp. Sửa OpenSpec thì chạy `openspec validate --all --strict --json --no-interactive`, `openspec schema validate intent-driven --json`, `openspec doctor --json` và `node scripts/check-process.mjs`. Ghi quyết định ngắn vào sổ hiện hành, tách bằng chứng theo việc. Ghi rõ phần chưa chạy. Chỉ dùng dữ liệu giả, không ghi bí mật.
 
+## Truy cập dữ liệu · OC-07 phương án B
+
+Giữ SQL tham số hóa qua `pg` và migration SQL làm chuẩn. Giới hạn Drizzle ORM trong Infrastructure của `PgConditions` cho CRUD Nhóm bệnh, Bệnh chi tiết, Phòng và phép đếm trạm của phòng. Luôn lấy đúng `PoolClient` của giao dịch hiện tại từ `PgUnitOfWork`. Không tạo pool, transaction hay migration riêng, không chạy schema push. Giữ SQL cho khóa, quy tắc pha, mẫu, điều phối, báo cáo, chống lặp và nhật ký. Chỉ mở rộng khi có quyết định mới.
+
 ## UI/UX web bắt buộc cho cả 7 module
 
 - Trước khi thiết kế hay sửa UI, đọc [chuẩn frontend](Docs/design/frontend.md) theo tác vụ và đối chiếu màn tương đương trong Hệ thống. [Stitch](Docs/design/stitch/README.md) chỉ để tham khảo. Chủ động tối ưu số thao tác, độ rõ và tính dễ dùng trong phạm vi nghiệp vụ, dữ liệu và quyền đã chốt. Dùng UI UX Pro Max cho khả năng sử dụng, Taste cho bố cục và chuyển động, Impeccable và SAP để rà độ rõ, mật độ.

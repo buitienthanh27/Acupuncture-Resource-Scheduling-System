@@ -10,6 +10,21 @@ function changed(count:number|null) {
 
 export class PgFlow implements FlowStore {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
+  async nextPatientCode(tx:Tx) {
+    const db=this.resolve(tx)
+    // A manual import may have introduced another legacy code after the upgrade.
+    for(;;){
+      const number=(await db.query<{n:string}>("SELECT nextval('patient_number')::text AS n")).rows[0]!.n
+      const code='BN-'+number.padStart(6,'0')
+      if(!(await db.query('SELECT 1 FROM patients WHERE internal_code=$1',[code])).rowCount)return code
+    }
+  }
+  async intakeMatches(tx:Tx,name:string,phone?:string) {
+    return (await this.resolve(tx).query<{id:string;version:number}>(`
+      SELECT id,version FROM patients
+      WHERE clinical_name_key(display_name)=clinical_name_key($1) OR phone_normalized=$2
+      ORDER BY id FOR SHARE`,[name,phone])).rows
+  }
   async visit(tx:Tx,id:string,lock:boolean) {
     const db=this.resolve(tx)
     if(lock){

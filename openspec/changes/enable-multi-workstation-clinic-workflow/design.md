@@ -200,6 +200,8 @@ sequenceDiagram
 
 ### 4. Lớp, dữ liệu và giao dịch
 
+**Phương án B · POS-25-S9.** Giới hạn Drizzle ORM ở ba danh mục của `PgConditions`. Ánh xạ cột có kiểu hỗ trợ kiểm lỗi khi biên dịch nhưng cần kiểm đồng bộ với migration 065–066. Đọc hai cột của beds để đếm trạm trong cùng truy vấn phòng. Giữ SQL cho mẫu, quy tắc, khóa và điều phối. Dùng client hiện tại của PgUnitOfWork, không thêm pool, giao dịch lồng, migration hay đường ghi song song. Giữ cổng Conditions, so sánh dữ liệu, số câu lệnh, p50/p95 và kiểm rollback với bản SQL trước khi cân nhắc mở rộng. Có thể phục hồi repository SQL mà không đổi schema.
+
 Giữ ba module trong một ứng dụng. `domain` chứa quy tắc theo nghiệp vụ. `application/use-cases` có một class cho mỗi lệnh, ports riêng trong `application/ports` và hợp đồng TS thuần tại `application/contracts`. `infrastructure` triển khai pg, quản lý chứng thư và adapter. `presentation` kiểm Express/Zod, ánh xạ DTO, quyền và SSE. `bootstrap/container.ts` truyền phụ thuộc qua constructor, nối host, phiên, điều phối, nhắc việc và các use case. Đối chiếu nhóm mới với `scripts/architecture.mjs` và `tests/unit/architecture.test.mjs`. Không nhân bản cây tầng hoặc chia dịch vụ theo vị trí.
 
 Đề xuất cho G3, tên quan hệ minh họa để kiểm trách nhiệm. Giữ dữ kiện trên bảng gốc nếu có cùng vòng đời. Tách dữ liệu có nhiều phiên bản, phạm vi đọc khác hoặc phải khóa độc lập. Số bảng mới chỉ kết luận sau khi duyệt DDL.

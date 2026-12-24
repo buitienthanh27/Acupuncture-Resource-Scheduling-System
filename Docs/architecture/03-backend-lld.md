@@ -93,6 +93,8 @@ Trước apply, chủ dự án review mapping cùng HLD/LLD, lifecycle transacti
 
 ## 2. Transaction và ownership
 
+**OC-07 · POS-25-S9.** Cổng `Conditions` và kiểu miền giữ nguyên. Chỉ `PgConditions` và ánh xạ bảng trong Infrastructure được nhập Drizzle. CRUD ba danh mục dùng `drizzle` với client lấy từ `resolve(tx)` mỗi lần gọi. SQL trực tiếp vẫn xử lý mẫu, quy tắc, kiểm môi trường thử và các lệnh nghiệp vụ khác. Không giữ client qua giao dịch. Giữ nguyên điều kiện ID và version, tăng phiên bản trong UPDATE và ánh xạ lỗi ràng buộc PostgreSQL về mã lỗi cũ. Chỉ ứng dụng được quyết định quyền xóa trên schema demo. Nếu dừng thử nghiệm, khôi phục truy vấn cũ sau cổng này, bỏ ánh xạ và gói phụ thuộc, không chuyển dữ liệu.
+
 ### 2.1. Module-scoped UnitOfWork
 
 ```typescript
@@ -266,6 +268,20 @@ Nguồn chuẩn cho HTTP, Use Case và React. Chỉ Chủ phòng khám (OWNER), 
 | ops:backup-configure | OWNER, ADMIN | Đề xuất phân quyền chỉnh ngưỡng GB, chỉ nhận số dương và phiên bản, không cấp khóa giải mã |
 
 ## 6. Hop dong HTTP
+
+### OC-07 · Tiếp nhận trên web
+
+Ba đường dẫn dưới đây dùng tiền tố `/api/v1`, phiên web tại Tiếp nhận, kiểm nguồn và CSRF. Gửi `Idempotency-Key` cho bước đầu, thân JSON gồm `expectedRecoveryEpoch`, `expectedConfigVersion`, `command` và khi cần có `next`. Không lưu thông tin nhận diện trong URL, cache hay nhật ký yêu cầu.
+
+| POST | Cách dùng |
+|---|---|
+| `/flow` | Lưu riêng với `CREATE_PATIENT`. Nhánh cấp mã tự động nhận tên, xác nhận `identityChecked`, năm sinh hoặc `unknownYear` và điện thoại tùy chọn. Khi đã so sánh hồ sơ trùng tên hoặc điện thoại, gửi đúng tập `distinctFrom` gồm ID và phiên bản đã đọc. Mã nhập tay trước đây vẫn được hỗ trợ trên đường cũ. |
+| `/flow/intake` | Gửi `CREATE_PATIENT` tự cấp mã rồi `next` là `CHECK_IN` có `windowKey` và `present: true`. Hoặc gửi `CHECK_IN` cho đúng người và đợt đang mở rồi `next` là `REUSE_ORDER` có `sourceOrderId`, `sourceVersion` và `matchedBook: true`. Mỗi `next.key` là UUID riêng. Máy chủ lấy ID và phiên bản đối tượng đích từ kết quả bước đầu. |
+| `/flow/intake-result` | Đối chiếu bằng khóa, nội dung và phiên bản gốc kể cả `next` nếu có. Chỉ đọc kết quả trong phạm vi tài khoản, vị trí, liên kết nhân sự, quyền và kỳ phục hồi còn hợp lệ. Không gửi lại lệnh ghi khi chưa rõ. |
+
+Lệnh ghép trả `first` và `second` riêng. `RECORDED` kèm kết quả đã ghi. `NOT_APPLIED` kèm mã lý do của bước chưa áp dụng. `UNCONFIRMED` nghĩa là chưa tìm được kết quả đã ghi. Sau mất phản hồi, nếu chỉ thấy kết quả đầu thì kiểm tra trạng thái hiện tại và yêu cầu người trực xác nhận trước khi tiếp tục. Không suy ra thao tác đã thất bại. Xem [kịch bản kiểm thử](../process/evidence/oc07-intake-receipts.md).
+
+### Quy ước và các đường dẫn khác
 
 Prefix /api/v1 trừ /health/live, /health/ready và /openapi/v1.json. Chỉ OpenAPI giới hạn ở Development. Các dòng API dưới đây ghi đường dẫn sau prefix, riêng health dùng đường dẫn gốc. Ghi nghiệp vụ cần Idempotency-Key và expectedRecoveryEpoch/expectedVersion/configVersion. Read-only POST evaluate/forecast không tạo idempotency result nghiệp vụ. Auth login/logout/heartbeat/activity và credential issue/reset/change/owner-recovery có lifecycle riêng; không cache secret-bearing response hoặc lưu hash của password request vào idempotency store. JSON lỗi `{ error: { code, message, details }, requestId }`; 401 auth, 403 quyền/scope, 404 missing, 422 invalid, 409 conflict/stale/cleanup/handoff/method blocked, 503 readiness/capacity. Không SQL/cookie/stack.
 

@@ -2,6 +2,8 @@
 
 **23/12/2026.** Chủ dự án chọn mỗi bệnh chi tiết thuộc một nhóm, cho xóa và tạo lại dữ liệu thử. [Trích đoạn số 7](oc07-2026-12-22/7.md) phút 01:15–02:30 nói về một bệnh chính và các bệnh kèm trên lượt. Phút 06:35–07:55 nói về cấu hình phòng. Cấu trúc cha con và ví dụ bên dưới do chủ dự án cung cấp. Chưa có danh mục chuyên môn chuẩn để tự nạp cho cơ sở.
 
+**24/12/2026 · POS-25-S9.** [Thử nghiệm lưu trữ](../../openspec/changes/enable-multi-workstation-clinic-workflow/adr/0006-catalog-drizzle.md) chỉ áp dụng cho ba danh mục. Tiếp tục kiểm thứ tự, phiên bản, nhóm cha, số trạm, quyền và giới hạn xóa thử như trước. [Bằng chứng đối chiếu](../process/evidence/oc07-drizzle-pilot.md).
+
 | Đối tượng | Đối chiếu tại e9f2b2c | Phạm vi kiểm lần này |
 | --- | --- | --- |
 | Nhóm bệnh | Thiếu | Mã bền, tên, ghi chú. Ví dụ Cổ, Vai gáy, Lưng. Quản trị tạo và chỉnh, xem số bệnh con |

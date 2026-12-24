@@ -14,6 +14,7 @@
 | [ADR-0003](adr/0003-record-completion.md) | Proposed | D07 giao đích danh và tách quyền ra viện, kỳ xuất độc lập với rà loại |
 | [ADR-0004](adr/0004-workstation-trust.md) | Proposed | Xác minh thiết bị truy cập website |
 | [ADR-0005](adr/0005-service-valuation.md) | Proposed | Căn cứ tính giá cho từng lần thực hiện. Tạm hoãn tính công |
+| [ADR-0006](adr/0006-catalog-drizzle.md) | Accepted | 24/12/2026 · Phương án B, POS-25-S9. Chỉ thử Drizzle cho ba danh mục trong giao dịch pg hiện có. |
 
 Mã ADR có phạm vi trong OC-07. Chưa thay đổi trạng thái ADR của OC-01–06. Việc lập chỉ mục không phê duyệt quyết định kiến trúc hoặc G1–G7.
 

@@ -25,9 +25,10 @@ export type ManualRequest={
     monitor:string|null;closer:string|null;mover:string|null}
 }
 export type WorkflowChange=Stamp & (
-  | {action:'CREATE_PATIENT';internalCode:string;displayName:string;birthYear?:number|undefined;phone?:string|undefined}
+  | {action:'CREATE_PATIENT';internalCode?:string|undefined;displayName:string;birthYear?:number|undefined;phone?:string|undefined;
+      identityChecked?:true|undefined;unknownYear?:true|undefined;distinctFrom?:{id:string;version:number}[]|undefined;next?:IntakeNext}
   | {action:'CHECK_IN';patientId:string;patientVersion:number;courseId:string|null;courseVersion:number|null;
-      windowKey:string;present:true;deferredFrom?:string|undefined}
+      windowKey:string;present:true;deferredFrom?:string|undefined;next?:IntakeNext}
   | {action:'INTAKE_GATE';windowKey:string;gate:'OPEN'|'PAUSED'}
   | (Exam & {action:'ASSIGN_EXAM';examinerId?:string|undefined;deskId?:string|undefined})
   | (Exam & {action:'START_EXAM'})
@@ -61,9 +62,18 @@ export type WorkflowChange=Stamp & (
   | (RecordVisit & {action:'SUBMIT_DETAIL';queryId:string;reply:string})
   | (RecordVisit & {action:'COMPLETE_RECORD'|'DISCHARGE';recordId:string;recordVersion:number;queryId?:string|undefined;confirmed:true})
 )
+export type IntakeStep=Extract<WorkflowChange,{action:'CREATE_PATIENT'|'CHECK_IN'|'REUSE_ORDER'}>
+export type IntakeNext=
+  | {action:'CHECK_IN';key:string;present:true;windowKey:string}
+  | {action:'REUSE_ORDER';key:string;matchedBook:true;sourceOrderId:string;sourceVersion:number}
+export type IntakeResult={status:'RECORDED';receipt:{value:unknown}}|{status:'UNCONFIRMED'}
+export type RunIntakeStep=(step:IntakeStep,write:boolean,alsoRequire:IntakeStep['action'])=>
+  Promise<(IntakeResult & {status:'RECORDED';changed:boolean})|{status:'UNCONFIRMED'}>
 export interface FlowApi<Tx> {
+  intakeSteps(first:IntakeStep,next:IntakeNext,write:boolean,run:RunIntakeStep):Promise<unknown>
+  intakeResult(tx:Tx,actor:FlowActor,input:IntakeStep):Promise<IntakeResult>
   read(tx:Tx,actor:FlowActor,visitId?:string):Promise<unknown>
   manual(tx:Tx,actor:FlowActor,input:ManualRequest):Promise<unknown>
   search(tx:Tx,actor:FlowActor,term:string):Promise<unknown>
-  change(tx:Tx,actor:FlowActor,input:WorkflowChange):Promise<{receipt:unknown;changed:boolean}>
+  change(tx:Tx,actor:FlowActor,input:WorkflowChange):Promise<{receipt:{value:unknown};changed:boolean}>
 }

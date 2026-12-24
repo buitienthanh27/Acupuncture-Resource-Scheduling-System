@@ -23,6 +23,8 @@ import { ResourcePorts } from '../application/use-cases/resources/read-catalog.j
 import {PgConditions} from '../infrastructure/repositories/resources/pg-conditions.js'
 import { WebPlan } from '../application/use-cases/scheduling/web-plan.js'
 import { VisitWorkflow, requireFlowAction } from '../application/use-cases/patients/visit-workflow.js'
+import { flowCommand, intakeResult } from '../application/use-cases/patients/intake-result.js'
+import { intakeSteps } from '../application/use-cases/patients/intake-steps.js'
 
 export function webEligibility(uow:PgUnitOfWork):Pick<WebClinic,'store'|'availability'|'clinicians'>{
   const db=uow.resolve
@@ -86,6 +88,11 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       return {proposal:summary.proposal,plan:summary.immediate[0]}
     },
     search:(tx,actor,term)=>bind(tx,actor).flow.search(actor,term),
+    intakeSteps,
+    async intakeResult(tx,actor,input){
+      const state=await catalog.forTransaction(tx).operations(true)
+      return intakeResult(identity.scope.forTransaction(tx),state,actor,input)
+    },
     async change(tx,actor,input){
       requireFlowAction(actor,input)
       const {flow,store}=bind(tx,actor)
@@ -95,9 +102,7 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       const visit='visitId' in input?await flow.scoped(tx,actor,input.visitId,true,
         'stepId' in input?input.stepId:undefined):null
       if(visit && 'courseId' in input)check(visit.courseId===input.courseId,'WORK_NOT_FOUND')
-      const command={key:input.key,actor:actor.accountId,epoch:state.epoch,operation:'flow.'+input.action,
-        expectedConfigVersion:input.expectedConfigVersion,reason:input.action,
-        payload:{...input,position:actor.position,employeeId:actor.employeeId}}
+      const command=flowCommand(actor,input)
       const prior=await store.claim(command)
       if(prior)return {receipt:prior,changed:false}
       check(state.configVersion===input.expectedConfigVersion,'STALE_REVISION')

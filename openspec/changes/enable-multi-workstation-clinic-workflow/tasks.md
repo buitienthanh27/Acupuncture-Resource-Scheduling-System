@@ -1,6 +1,6 @@
 # OC-07 · Kế hoạch theo phụ thuộc và mốc đánh giá 15 ngày
 
-**108/252 tasks** · v0.4 · 23/12/2026 · [Backend cục bộ và kết quả kiểm thử](../../../Docs/process/evidence/oc07-backend-2026-12-22.md) · [Web local, máy và phiên](../../../Docs/process/evidence/oc07-web-local-2026-12-22.md) · [Phạm vi thực hiện](../../../Docs/process/records.md#oc07-local-backend-20261222) · [Thiết kế và ảnh hưởng OC-01–06](design.md) · [ADR](adr-index.md) · [Sáu vị trí và đo tại quầy](../../../Docs/process/evidence/oc07-web-positions-2026-12-22.md) · [Luồng sáu vị trí](../../../Docs/process/evidence/oc07-clinical-flow-2026-12-22.md) · [Ngoại lệ, pha máy và khoảng trống](../../../Docs/process/evidence/oc07-treatment-exceptions-2026-12-22.md) · [Bàn khám, Điều phối và thực hiện](../../../Docs/process/evidence/oc07-clinical-ui.md) · [Phân thủ công và tự động](../../../Docs/process/evidence/oc07-dispatch-actions.md) · [Tổng quan và chọn người](../../../Docs/process/evidence/oc07-operational-overview.md) · [Lịch chung và nâng cấp 069](../../../Docs/process/evidence/oc07-shared-calendar.md) · [Bổ sung và chuyển giường](../../../Docs/process/evidence/oc07-remaining-treatment.md) · [Hai báo cáo nội bộ](../../../Docs/process/evidence/oc07-internal-reports.md)
+**111/253 tasks** · v0.4 · 24/12/2026 · [Backend cục bộ và kết quả kiểm thử](../../../Docs/process/evidence/oc07-backend-2026-12-22.md) · [Web local, máy và phiên](../../../Docs/process/evidence/oc07-web-local-2026-12-22.md) · [Phạm vi thực hiện](../../../Docs/process/records.md#oc07-local-backend-20261222) · [Thiết kế và ảnh hưởng OC-01–06](design.md) · [ADR](adr-index.md) · [Sáu vị trí và đo tại quầy](../../../Docs/process/evidence/oc07-web-positions-2026-12-22.md) · [Luồng sáu vị trí](../../../Docs/process/evidence/oc07-clinical-flow-2026-12-22.md) · [Ngoại lệ, pha máy và khoảng trống](../../../Docs/process/evidence/oc07-treatment-exceptions-2026-12-22.md) · [Bàn khám, Điều phối và thực hiện](../../../Docs/process/evidence/oc07-clinical-ui.md) · [Phân thủ công và tự động](../../../Docs/process/evidence/oc07-dispatch-actions.md) · [Tổng quan và chọn người](../../../Docs/process/evidence/oc07-operational-overview.md) · [Lịch chung và nâng cấp 069](../../../Docs/process/evidence/oc07-shared-calendar.md) · [Bổ sung và chuyển giường](../../../Docs/process/evidence/oc07-remaining-treatment.md) · [Hai báo cáo nội bộ](../../../Docs/process/evidence/oc07-internal-reports.md)
 
 **Phần đã kiểm trong POS-29.** Có kiểm thử cho thiếu đệm, mục tiêu mềm 30 phút, cặp MACHINE_RUN và DIRECT được duyệt và chuyển trọn điều trị sang buổi sau. Đã kiểm POS-29-S3 qua API và PostgreSQL, bao gồm hai quầy xác nhận chuyển giường, xác nhận sạch riêng và đếm buổi ở giường cuối. Phần phân quyền, bàn giao và cấu hình còn thiếu trong 4.18, 5.25 và 6.14 vẫn cần kiểm đủ từng kịch bản. 6.20 đã kiểm quyền API trên dữ liệu giả. Đối chiếu [ĐP01–ĐP08 và quy tắc kiêm nhiệm](../../../Docs/requirements/oc07-dispatch-review.md) theo từng mục. [7.51](../../../Docs/process/evidence/oc07-dispatch-751.md) bổ sung kiểm khe ngắn, giờ cá nhân, bác sĩ trực tiếp và sơ đồ giường. [Đối chiếu CSDL và các lỗi tái hiện ngày 23/12](../../../Docs/process/evidence/oc07-data-flow-2026-12-23.md) bổ sung kiểm tra âm, không thay bằng chứng cũ.
 
@@ -24,6 +24,7 @@
 - [x] 0.7 POS-25-S1 POS-25-S6 POS-25-S7 API danh mục và lịch sử mẫu. Thử bản cũ, quyền, chống lặp, nhập sai và lưu phiên bản không tự ký.
 - [x] 0.8 POS-25-S6 POS-25-S7 POS-25-S8 Danh mục trên web, lọc theo nhóm, xem, thêm, sửa, xác nhận xóa. Kiểm trình duyệt với dữ liệu giả ở màn hình rộng và hẹp.
 - [x] 0.9 POS-25-S8 CAT-02 Hoàn thiện sửa và ngừng máy. Kiểm thiết bị đang gắn, đang bận, nháp và xác nhận.
+- [x] 0.10 POS-25-S9 Thử Drizzle trong PgConditions cho ba danh mục trên cùng giao dịch pg. Kiểm quyền, lỗi, cạnh tranh, rollback và [đo so với SQL](../../../Docs/process/evidence/oc07-drizzle-pilot.md).
 
 ## Mốc triển khai đề xuất
 
@@ -43,18 +44,18 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 
 ## Kế hoạch v0.4 · Website và quy trình
 
-[W1–W9](../../../Docs/requirements/oc07-web-review.md#quyết-định-w1w9), [112 mục gốc](../../../Docs/requirements/oc07-decisions.md), [đợt review Điều phối](../../../Docs/process/records.md#oc07-dispatch-20261223) và [BN01A–BN08A](../../../Docs/requirements/oc07-patient-review.md) → 37 yêu cầu, 183 kịch bản trong hai đặc tả → 250 việc. Danh mục thêm 3 kịch bản và 4 việc (0.6–0.9). Phần Bệnh nhân bổ sung 11 kịch bản và 4 việc chưa thực hiện (4.46, 5.28, 6.24, 7.52). Giữ mã việc cũ, bổ sung 0.1–0.5 cho Hệ thống. Chủ dự án đã giao bắt đầu backend và kiểm thử cục bộ trên mốc 053ded3. G2–G4 toàn gói còn mở. Hoàn tất 1.18–1.20 trước duyệt G2/G3 tương ứng, mọi việc mới trong nhóm trước khi qua mốc nhóm. Chốt giao diện từng chức năng trước làm UI, chạy 7.20–7.21 sau cùng.
+[W1–W9](../../../Docs/requirements/oc07-web-review.md#quyết-định-w1w9), [112 mục gốc](../../../Docs/requirements/oc07-decisions.md), [đợt review Điều phối](../../../Docs/process/records.md#oc07-dispatch-20261223) và [BN01A–BN08A](../../../Docs/requirements/oc07-patient-review.md) → 38 yêu cầu, 194 kịch bản trong hai đặc tả và 253 việc. Danh mục có các việc 0.6–0.10, gồm thử nghiệm Drizzle POS-25-S9. Phần Bệnh nhân gồm 4.46, 5.28, 6.24, 7.52. Báo cáo nội bộ có 4.47 và 7.53. Giữ mã việc cũ, bổ sung 0.1–0.5 cho Hệ thống. Chủ dự án đã giao bắt đầu backend và kiểm thử cục bộ trên mốc 053ded3. G2–G4 toàn gói còn mở. Hoàn tất 1.18–1.20 trước duyệt G2/G3 tương ứng, mọi việc mới trong nhóm trước khi qua mốc nhóm. Chốt giao diện từng chức năng trước làm UI, chạy 7.20–7.21 sau cùng.
 
 | Thứ tự | Số việc | Phụ thuộc và đầu ra cần kiểm |
 |---|---:|---|
 | 0.1–0.5 | 5 | Hệ thống và các kiểm tra đăng nhập, phiên, quyền web theo phạm vi đã thực hiện |
-| 0.6–0.9 | 4 | Danh mục cốt lõi, tách phần xác nhận bác sĩ và điều phối sang các bước sau |
+| 0.6–0.10 | 5 | Danh mục cốt lõi và thử nghiệm Drizzle, tách phần xác nhận bác sĩ và điều phối sang các bước sau |
 | 1.1–1.6, 1.13–1.16 và 1.18–1.20 → 1.7–1.10 → 1.17, 1.11 → 1.12 | 20 | G1 nguồn lực, G2 [ca tại cơ sở](../../../Docs/requirements/oc07-review.md), G3 ADR và schema, G4 định danh revision, quyền Apply và rollback |
 | 2.1–2.30 → 3.1–3.10 | 40 | Ma trận quyền, vòng đời, mô hình thời gian và giá, cổng liên module. Không bắt đầu nhóm 2 khi chưa được phép |
-| 4.1–4.46 | 46 | Từng use case và unit. Danh tính trước phân công, xác minh trước thực hiện, căn cứ trước báo cáo |
+| 4.1–4.47 | 47 | Từng use case và unit. Danh tính trước phân công, xác minh trước thực hiện, căn cứ trước báo cáo |
 | 5.1 → 5.12–5.13 → 5.2 và 5.14–5.19 và 5.23–5.28 → 5.3 → các kiểm tra PG còn lại | 28 | Khóa manifest sau khi đủ phần tăng thêm. Thử cơ sở cũ và mới, tranh chấp, mất quyền, khôi phục |
 | 6.1–6.10 và 6.12–6.24 → 6.11 | 24 | HTTP/SSE theo quyền, tệp, chứng thư, kiểm hai máy độc lập. API đạt vẫn chưa tính là UI đạt |
-| 7.1–7.52 | 52 | Rà UX từng chức năng theo ARC-09. Stitch tùy chọn. 7.22–7.27 trước 7.28–7.40, 7.50 trước 7.51, 7.8–7.10 và 7.43 trước 7.52, 7.20–7.21 chạy lại trên toàn bộ sau cùng |
+| 7.1–7.53 | 53 | Rà UX từng chức năng theo ARC-09. Stitch tùy chọn. 7.22–7.27 trước 7.28–7.40, 7.50 trước 7.51, 7.8–7.10 và 7.43 trước 7.52, 7.20–7.21 chạy lại trên toàn bộ sau cùng |
 | 8.1–8.25 → 9.1–9.6 | 31 | Bộ cài, kiểm trạm, dữ liệu giả và hoàn tác trước G5/G6. G7 chỉ sau quyết định triển khai riêng |
 
 **Chưa có dự báo đã đo cho website.** Dự báo gốc 282–394,8 giờ của bản 188 việc hết hiệu lực. Đã chốt W1–W9. Cần xác định trường sao chép, thiết bị, năng lực thực, tách việc lớn và đo thử trước lập lịch mới.
@@ -151,7 +152,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 4.9 POS-04-S3 POS-04-S4 Phân biệt dừng, tiếp tục và ghi thay. Unit giữ ACTUAL và tách người ghi khỏi người làm.
 - [x] 4.10 POS-05-S1 POS-05-S3 Tạo và trả yêu cầu bổ sung có lý do. Unit chỉ đúng người được sửa nguồn và gửi lại.
 - [ ] 4.11 POS-05-S2 POS-05-S4 Xác nhận, ghi ra viện và tái kiểm. Unit không tự đóng liệu trình hoặc sửa số buổi.
-- [ ] 4.12 LAN-04-S2 LAN-04-S3 LAN-04-S8 Đối chiếu riêng kết quả tạo người và nhận lượt khi chưa rõ. Unit trả kết quả cũ đúng quyền, từ chối nội dung khác và kỳ cũ.
+- [x] 4.12 LAN-04-S2 LAN-04-S3 LAN-04-S8 Đối chiếu riêng kết quả tạo người và nhận lượt khi chưa rõ. Unit trả kết quả cũ đúng quyền, từ chối nội dung khác và kỳ cũ. [Bằng chứng](../../../Docs/process/evidence/oc07-intake-receipts.md)
 - [x] 4.13 POS-07-S2 POS-07-S4 Tự ghép, xét lại và can thiệp. Test một cặp hợp lệ không giao cho hai lượt.
 - [ ] 4.14 POS-08-S1 POS-08-S2 Chuyển, ghi và so sánh nháp. Test người chưa nhận không xem được hoặc ký thay.
 - [ ] 4.15 POS-08-S4 POS-10-S1 Sao căn cứ đúng hiệu lực sau kiểm sổ hoặc bác sĩ xác minh quên sổ. Unit không sao ngoại lệ buổi trước.
@@ -185,7 +186,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 4.43 POS-26-S4 POS-26-S5 Lưu lịch và chính sách theo phiên bản. Kiểm ngày đóng, việc thật và kỳ đang chạy.
 - [ ] 4.44 POS-18-S5 POS-14-S5 Tách xác nhận đã nhập phần mềm cũ khỏi ghi thay có căn cứ. Test quyền, phiên bản và sửa sau xác nhận.
 - [x] 4.45 POS-28-S3 POS-28-S4 POS-28-S5 LAN-04-S6 POS-29-S10 Áp điều kiện hướng dẫn, đo, phiên bản và người thật ở mọi chế độ. Duyệt cả nhóm ngay hoặc từ chối cả nhóm, tính lại, không giữ chỗ dự kiến. Kiểm lại trước khi chèn. Tái hiện thiếu FINISH_GUIDE sau START_GUIDE. Chặn giữ giường lẫn bắt đầu, kể cả bản cũ và giao muộn. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-dispatch-actions.md)
-- [ ] 4.46 POS-02-S5 POS-02-S6 POS-02-S7 POS-27-S8 LAN-04-S8 Tách lưu riêng với tạo và nhận. Unit ca ngừng nhận giữa hai bước, có lượt đang mở và sổ vừa đổi. Trả đúng kết quả từng bước, không tạo lại người hoặc thêm lượt.
+- [x] 4.46 POS-02-S5 POS-02-S6 POS-02-S7 POS-27-S8 LAN-04-S8 Tách lưu riêng với tạo và nhận. Unit ca ngừng nhận giữa hai bước, có lượt đang mở và sổ vừa đổi. Trả đúng kết quả từng bước, không tạo lại người hoặc thêm lượt. [Bằng chứng](../../../Docs/process/evidence/oc07-intake-receipts.md)
 - [x] 4.47 POS-32-S1 POS-32-S2 POS-32-S3 Gộp từng lần thực hiện, lọc đợt chờ và đã ra viện. Kiểm API, PostgreSQL, phân quyền, nhật ký và hai tệp Excel.
 
 ## 5. Infrastructure, migration và PostgreSQL 18

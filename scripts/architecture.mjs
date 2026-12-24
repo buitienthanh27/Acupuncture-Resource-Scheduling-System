@@ -75,8 +75,9 @@ export function checkFile(root, file, source, options) {
     if (external) {
       // Use the resolved path so a tsconfig alias cannot hide a database or HTTP driver.
       const resolved = target?.resolvedFileName.replaceAll('\\', '/') ?? ''
-      const driver = resolved.match(/\/node_modules\/(?:@types\/)?(pg|express)\//)?.[1]
+      const driver = resolved.match(/\/node_modules\/(?:@types\/)?(pg|express|drizzle-orm)\//)?.[1]
       if (core || (driver === 'pg' && from.layer !== 'infrastructure')
+        || (driver === 'drizzle-orm' && !/^infrastructure\/repositories\/resources\/(pg-conditions|condition-tables)\.ts$/.test(name.split(path.sep).join('/')))
         || (driver === 'express' && !['presentation', 'bootstrap'].includes(from.layer))) report(node, specifier)
     } else if (!target || !allowed(from, classify(root, target.resolvedFileName))) {
       report(node, specifier)

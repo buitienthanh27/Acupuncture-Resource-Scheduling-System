@@ -1,5 +1,5 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
-import { requireFact as check } from '../../../domain/clinical/intake.js'
+import { patientData, requireFact as check, requireIntake } from '../../../domain/clinical/intake.js'
 import {checkStepSequence,latestInsertion,running,type RunWithDirect} from '../../../domain/clinical/execution.js'
 import {DomainError} from '../../../domain/shared/domain-error.js'
 import { assertExam, assertRecord, assertClarification, assertReuse, assertDayApproval } from '../../../domain/clinical/web-flow.js'
@@ -244,7 +244,20 @@ export class VisitWorkflow {
     switch(i.action){
       case 'CREATE_PATIENT':{
         const {internalCode,displayName,birthYear,phone}=i
-        return (await new CreatePatient(o).execute(user,{internalCode,displayName,birthYear,phone})).value
+        const create=new CreatePatient(o)
+        if(internalCode)return (await create.execute(user,{internalCode,displayName,birthYear,phone})).value
+        check(i.identityChecked && (!!birthYear!==!!i.unknownYear),'INVALID_PATIENT')
+        if(i.next){
+          const state=await o.windows.current(tx,true)
+          check(i.next.action==='CHECK_IN' && requireIntake(state).windowKey===i.next.windowKey,'STALE_REVISION')
+        }
+        const data=patientData({internalCode:await web.store.nextPatientCode(tx),displayName,birthYear,phone})
+        const matches=await web.store.intakeMatches(tx,data.displayName,data.phone)
+        const compared=i.distinctFrom??[]
+        check(compared.length===matches.length && matches.every(m=>
+          compared.some(p=>p.id===m.id && p.version===m.version)),'REVIEW_DUPLICATE')
+        const {value}=await create.execute(user,data,compared)
+        return {...value as {id:string;version:number},internalCode:data.internalCode,needsBirthYear:!birthYear}
       }
       case 'INTAKE_GATE':return (await new ToggleIntakeGate(o).execute(user,i)).value
       case 'CHECK_IN':{
@@ -342,7 +355,8 @@ export class VisitWorkflow {
       check(!review.changed && !review.overrun && !review.affected.hold.length &&
         !review.chart.history.reviewRequired && review.order.items.every(item=>
           review.catalog.methods.some(m=>m.id===item.procedureVersionId)),'RECHECK_REQUIRED')
-      return {visitId:v.visitId,status:active.state,version:active.version,sourceOrderId:source.orderId}
+      return {visitId:v.visitId,status:active.state,version:active.version,sourceOrderId:source.orderId,
+        requiresMeasurement:!v.measured}
     }
     check('examVersion' in i && actor.employeeId && v.examId,'WORK_NOT_FOUND')
     assertExam(v,actor.employeeId,i.examVersion,i.action)

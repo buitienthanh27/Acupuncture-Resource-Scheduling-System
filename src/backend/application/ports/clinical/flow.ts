@@ -25,6 +25,8 @@ export interface BoardVisit {
   phases:{id:string;plannedStart:number;plannedEnd:number;actualStart:number|null;actualEnd:number|null;kind:string;status:string;method:string;employee:string;equipment:string|null;start:number;end:number}[]
 }
 export interface FlowStore {
+  nextPatientCode(tx:Tx):Promise<string>
+  intakeMatches(tx:Tx,name:string,phone?:string):Promise<{id:string;version:number}[]>
   outstanding(tx:Tx):Promise<{visitId:string;sessionVersion:number;bedCode:string;issues:WorkIssue[]}[]>
   issues(tx:Tx,id:string):Promise<WorkIssue[]>
   saveIssues(tx:Tx,id:string,version:number,issues:WorkIssue[]):Promise<void>

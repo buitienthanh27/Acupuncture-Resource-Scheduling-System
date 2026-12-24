@@ -11,6 +11,8 @@ context: |
   Five central layers. resources-catalog, clinical-operations and
   identity-audit-reporting expose ports, never one another's repositories.
   PgUnitOfWork owns the transaction, audits and idempotency. SSE after commit.
+  SQL migrations remain authoritative. Drizzle is restricted to PgConditions
+  CRUD for groups, details and rooms on the existing pg client (POS-25-S9).
   Use synthetic data. No publication, Git writes or deployment without authorization.
 rules:
   proposal:

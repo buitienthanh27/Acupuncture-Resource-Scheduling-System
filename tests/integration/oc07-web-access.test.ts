@@ -62,6 +62,9 @@ beforeAll(async () => {
     await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
     for(const name of ['065_condition_catalog','066_details_rooms','067_condition_phase_rules','068_dispatch_permissions','069_reservation_identity'] as const)
       await client.query(await readMigration(name))
+    await client.query(`INSERT INTO patients(id,internal_code,display_name,created_at)
+      VALUES(uuidv4(),'BN-000123','Mã thử cũ',now()-interval '1 year')`)
+    await client.query(await readMigration('070_patient_number'))
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
       (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
       INSERT INTO condition_phase_rules(id,group_id,machine_version_id,direct_version_id,allow_same_employee,version,approved_by)
@@ -659,6 +662,143 @@ it('POS-05 the record issue belongs to the same visit and course, discharge foll
   await expect(runtime.query('DELETE FROM course_record_queries')).rejects.toMatchObject({code:'42501'})
 })
 
+it('POS-27-S3/S4/S5/S8 two desks create separate patients across an upgrade without opening visits',async()=>{
+  const {desk,stamp,send,ok}=await workflowClient()
+  await approveB()
+  const other=cookies(await api(tls.b,'login',{}, {username:'nurse',password,position:'RECEPTION'}))
+  const one={action:'CREATE_PATIENT',displayName:'Hồ sơ rời A',identityChecked:true,unknownYear:true,phone:'0900000101'}
+  const two={action:'CREATE_PATIENT',displayName:'Hồ sơ rời B',identityChecked:true,birthYear:2000}
+  await send(desk,{...one,birthYear:2000},422)
+  await send(desk,{...two,birthYear:undefined},422)
+  await send(desk,{...two,identityChecked:false},422)
+  await send(desk,{...two,rawQr:'unsupported'},422)
+  const [a,b]=await Promise.all([send(desk,one),call(host.port,tls.b,'/api/v1/flow',
+    {...base,...other,'Idempotency-Key':randomUUID()},{...stamp,command:two}).then(r=>ok(r))])
+  expect(a.value.needsBirthYear).toBe(true)
+  expect(b.value.needsBirthYear).toBe(false)
+  expect(a.value.internalCode).not.toEqual(b.value.internalCode)
+  for(const p of [a,b]){
+    expect(p.value.internalCode).toMatch(/^BN-\d{6}$/)
+    expect(Number(p.value.internalCode.slice(3))).toBeGreaterThan(123)
+  }
+  const shared={...one,birthYear:1980,unknownYear:undefined}
+  await send(desk,shared,409)
+  await send(desk,{...shared,distinctFrom:[{id:a.value.id,version:2}]},409)
+  const c=await send(desk,{...shared,distinctFrom:[{id:a.value.id,version:1}]})
+  const found=ok(await call(host.port,tls.a,'/api/v1/patients/lookup',{...base,...desk},{term:one.phone}))
+  expect(found).toHaveLength(2)
+  expect(found).toEqual(expect.arrayContaining([expect.objectContaining({id:a.value.id,needsBirthYear:true}),
+    expect.objectContaining({id:c.value.id,birthYear:1980,needsBirthYear:false})]))
+  expect(JSON.stringify(found)).not.toContain(one.phone)
+  expect((await db.pool.query('SELECT id FROM visits WHERE patient_id=ANY($1)',[[a.value.id,b.value.id,c.value.id]])).rowCount).toBe(0)
+  expect((await db.pool.query("SELECT display_name FROM patients WHERE internal_code='BN-000123'")).rows[0].display_name).toBe('Mã thử cũ')
+  await send(desk,{action:'CREATE_PATIENT',internalCode:'BN-000123',displayName:'Trùng mã'},409)
+},20000)
+
+it('POS-02-S5/S6 separates creation and admission when the gate closes, never reopens from an old request',async()=>{
+  const {desk,state,flow,send,ok,stamp}=await workflowClient()
+  const key=randomUUID()
+  const command={action:'CREATE_PATIENT',displayName:'Khách thử giữa ca',identityChecked:true,unknownYear:true}
+  const next={action:'CHECK_IN',key:randomUUID(),windowKey:state.windowKey,present:true}
+  const submit=(suffix='',patient=command,k=key,follow=next)=>call(host.port,tls.a,'/api/v1/flow/intake'+suffix,
+    {...base,...desk,'Idempotency-Key':k},{...stamp,command:patient,next:follow})
+  expect(ok(await submit('-result'))).toEqual({first:{status:'UNCONFIRMED'},second:{status:'UNCONFIRMED'}})
+  const execute=web.sessions.execute.bind(web.sessions)
+  const spy=vi.spyOn(web.sessions,'execute').mockImplementationOnce(async(...args)=>{
+    const result=await execute(...args)
+    await db.pool.query("UPDATE clinic_operational_state SET intake_gate_status='PAUSED' WHERE id=1")
+    return result
+  })
+  let patientId:string
+  try{
+    const partial=ok(await submit())
+    expect(partial.first.status).toBe('RECORDED')
+    patientId=partial.first.receipt.value.id
+    expect(partial.second).toEqual({status:'NOT_APPLIED',code:'INTAKE_CLOSED'})
+    expect((await submit('',{...command,displayName:'Đã đóng'},randomUUID(),{...next,key:randomUUID()})).status).toBe(409)
+  }finally{
+    spy.mockRestore()
+    await db.pool.query("UPDATE clinic_operational_state SET intake_gate_status='OPEN' WHERE id=1")
+  }
+  expect(ok(await submit('-result')).first.receipt.value.id).toBe(patientId)
+  expect(ok(await submit()).second.status).toBe('UNCONFIRMED')
+  expect((await submit('',command,key,{...next,key:randomUUID()})).status).toBe(409)
+  expect((await db.pool.query('SELECT id FROM visits WHERE patient_id=$1',[patientId])).rowCount).toBe(0)
+  const arrived=await send(desk,{action:'CHECK_IN',patientId,patientVersion:1,courseId:null,courseVersion:null,
+    windowKey:state.windowKey,present:true})
+  const id=arrived.value.visitId
+  await send(desk,{action:'DEFER',visitId:id,visitVersion:(await flow(desk,'/'+id)).visitVersion})
+  const active={...command,displayName:'Khách thử có mặt'}
+  const key2=randomUUID(),follow={...next,key:randomUUID()}
+  const result=ok(await submit('',active,key2,follow))
+  expect(result.second.receipt.value.status).toBe('WAITING_INITIAL_EXAM')
+  expect(ok(await submit('-result',active,key2,follow))).toEqual(result)
+  expect(ok(await submit('',active,key2,follow))).toEqual(result)
+  const visitId=result.second.receipt.value.visitId
+  expect((await db.pool.query('SELECT id FROM visits WHERE patient_id=$1',[result.first.receipt.value.id])).rows).toEqual([{id:visitId}])
+  await send(desk,{action:'DEFER',visitId,visitVersion:(await flow(desk,'/'+visitId)).visitVersion})
+},20000)
+
+it('LAN-04-S8 lost responses at two reception desks can be reconciled without issuing another command',async()=>{
+  const {flow,desk,state,send,stamp,ok}=await workflowClient()
+  await approveB()
+  const second=cookies(await api(tls.b,'login',{}, {username:'nurse',password,position:'RECEPTION'}))
+  const create={action:'CREATE_PATIENT',internalCode:'TEST-LOST',displayName:'Mẫu đối chiếu'}
+  const key=randomUUID(),visitKey=randomUUID()
+  const read=(command:object,k:string,h:object=desk,peer=tls.a,epoch=stamp.expectedRecoveryEpoch)=>
+    call(host.port,peer,'/api/v1/flow/intake-result',{...base,...h,'Idempotency-Key':k},
+      {...stamp,expectedRecoveryEpoch:epoch,command})
+  const events=vi.spyOn(web.events,'publish')
+  try{
+    expect(ok(await read(create,key))).toEqual({status:'UNCONFIRMED'})
+    expect((await db.pool.query('SELECT key FROM idempotency_keys WHERE key=$1',[key])).rowCount).toBe(0)
+    const saved=await send(desk,create,200,key)
+    const reconciled=await read(create,key)
+    expect(reconciled.headers['cache-control']).toBe('no-store')
+    expect(ok(reconciled)).toEqual({status:'RECORDED',receipt:saved})
+    expect(ok(await read(create,key,second,tls.b))).toEqual({status:'UNCONFIRMED'})
+    expect((await read({...create,displayName:'Khác'},key)).status).toBe(409)
+    expect((await read(create,key,desk,tls.a,randomUUID())).status).toBe(409)
+    const {id,version}=saved.value
+    const input={action:'CHECK_IN',patientId:id,patientVersion:version,courseId:null,courseVersion:null,
+      windowKey:state.windowKey,present:true}
+    expect(ok(await read(input,visitKey))).toEqual({status:'UNCONFIRMED'})
+    expect((await db.pool.query('SELECT id FROM visits WHERE patient_id=$1',[id])).rowCount).toBe(0)
+    expect(events).toHaveBeenCalledTimes(1)
+    const otherKey=randomUUID()
+    const [a,b]=await Promise.all([send(desk,input,200,visitKey),call(host.port,tls.b,'/api/v1/flow',
+      {...base,...second,'Idempotency-Key':otherKey},{...stamp,command:input}).then(r=>ok(r))])
+    expect(a.value.visitId).toBe(b.value.visitId)
+    expect([a,b].filter(r=>r.value.existing)).toHaveLength(1)
+    events.mockClear()
+    expect(ok(await read(input,visitKey))).toEqual({status:'RECORDED',receipt:a})
+    expect(ok(await read(input,otherKey,second,tls.b))).toEqual({status:'RECORDED',receipt:b})
+    expect((await read(input,key)).status).toBe(409)
+    expect((await db.pool.query('SELECT id FROM visits WHERE patient_id=$1',[id])).rows).toEqual([{id:a.value.visitId}])
+    expect(events).not.toHaveBeenCalled()
+    const v=await flow(desk,'/'+a.value.visitId)
+    await send(desk,{action:'DEFER',visitId:a.value.visitId,visitVersion:v.visitVersion})
+    const removed=await db.pool.query(`DELETE FROM user_positions
+      WHERE user_id=(SELECT id FROM users WHERE username='nurse') AND position='RECEPTION' RETURNING *`)
+    expect(removed.rowCount).toBe(1)
+    try{
+      for(const response of [await read(input,otherKey,second,tls.b),
+        await call(host.port,tls.b,'/api/v1/flow',{...base,...second,'Idempotency-Key':otherKey},{...stamp,command:input})]){
+        expect(response.status).toBe(401)
+        expect(response.text).not.toContain(b.value.visitId)
+        expect(response.text).not.toContain(id)
+      }
+    }finally{
+      await db.pool.query('INSERT INTO user_positions SELECT * FROM json_populate_record(NULL::user_positions,$1)',[removed.rows[0]])
+    }
+    const other=await asUser('dispatch','DISPATCH')
+    expect((await read(create,key,other)).status).toBe(403)
+    const denied=await read(input,visitKey)
+    expect(denied.status).toBe(401)
+    expect(denied.text).not.toContain(a.value.visitId)
+  }finally{events.mockRestore()}
+},20000)
+
 it('LAN-04 rollback after saving the patient visit and pair produces no event or receipt, retry commits once',async()=>{
   const {flow,send,state,desk}=await workflowClient()
   const person=(await send(desk,{action:'CREATE_PATIENT',internalCode:'TEST-RETRY',displayName:'Mẫu gửi lại'})).value
@@ -768,9 +908,17 @@ it('OC07 six positions from presence to treatment and protected release',async()
     courseVersion:person.course.version,deferredFrom:firstId}
   await send(front,reentry,409)
   // Simulate the independently opened next shift, without changing the application clock.
-  await db.pool.query(`UPDATE clinic_operational_state SET active_window_key='RETURN',
-    active_window_snapshot=active_window_snapshot||'{"key":"RETURN"}'::jsonb WHERE id=1`)
-  const returned=await send(front,{...reentry,deferredFrom:undefined,windowKey:'RETURN'})
+  await db.pool.query(`UPDATE clinic_operational_state SET active_window_key='RETURN-REVIEW',
+    active_window_snapshot=active_window_snapshot||'{"key":"RETURN-REVIEW"}'::jsonb WHERE id=1`)
+  const bookEntry=(windowKey:string,sourceOrderId:string,sourceVersion:number)=>{
+    const headers={...base,...front,'Idempotency-Key':randomUUID()}
+    const body={...stamp,command:{...reentry,deferredFrom:undefined,windowKey},
+      next:{action:'REUSE_ORDER',matchedBook:true,key:randomUUID(),sourceOrderId,sourceVersion}}
+    return async(suffix='')=>ok(await call(host.port,tls.a,'/api/v1/flow/intake'+suffix,headers,body))
+  }
+  const staleBook=await bookEntry('RETURN-REVIEW',signed.value.orderId,999)()
+  expect(staleBook.second).toEqual({status:'NOT_APPLIED',code:'RECHECK_REQUIRED'})
+  const returned=staleBook.first.receipt
   expect((await db.pool.query('SELECT deferred_from_visit_id FROM visits WHERE id=$1',
     [returned.value.visitId])).rows[0].deferred_from_visit_id).toBe(firstId)
   visitId=returned.value.visitId
@@ -788,6 +936,22 @@ it('OC07 six positions from presence to treatment and protected release',async()
     {...base,...front,'Idempotency-Key':randomUUID()},{...stamp,command:copy})}
   expect(tries.map(r=>r.status).sort(),JSON.stringify(tries.map(r=>r.text))).toEqual([200,409])
   expect((await flow(front,id)).state).toBe('QUEUED_FOR_BED')
+  // A second deferral lets the next desk admit against a valid signed version in one action.
+  const source=(await db.pool.query('SELECT id,version FROM treatment_orders WHERE visit_id=$1',[visitId])).rows[0]
+  await send(front,{action:'DEFER',visitId,visitVersion:(await flow(front,id)).visitVersion})
+  await db.pool.query(`UPDATE clinic_operational_state SET active_window_key='RETURN',
+    active_window_snapshot=active_window_snapshot||'{"key":"RETURN"}'::jsonb WHERE id=1`)
+  const confirmBook=bookEntry('RETURN',source.id,source.version)
+  const result=await confirmBook()
+  expect(result.second).toMatchObject({status:'RECORDED',receipt:{value:{
+    sourceOrderId:source.id,requiresMeasurement:true,status:'QUEUED_FOR_BED'}}})
+  expect(await confirmBook('-result')).toEqual(result)
+  expect(await confirmBook()).toEqual(result)
+  visitId=result.first.receipt.value.visitId
+  id='/'+visitId
+  expect(result.second.receipt.value.visitId).toBe(visitId)
+  expect((await bookEntry('RETURN',source.id,source.version)()).second).toEqual({status:'NOT_APPLIED',code:'ACTIVE_VISIT'})
+  expect((await flow(front,id)).measured).toBe(false)
   expect((await db.pool.query('SELECT id FROM initial_examinations WHERE course_id=$1',[person.course.id])).rowCount).toBe(1)
   expect((await db.pool.query('SELECT id FROM treatment_orders WHERE visit_id=$1',[visitId])).rowCount).toBe(1)
   const dispatch=await asUser('dispatch','DISPATCH')

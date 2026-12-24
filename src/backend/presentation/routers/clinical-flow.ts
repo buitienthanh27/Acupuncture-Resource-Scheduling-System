@@ -18,8 +18,11 @@ const manual={
     monitor:id.nullable(),closer:id.nullable(),mover:id.nullable()}),
 }
 const command=z.discriminatedUnion('action',[
-  z.strictObject({action:z.literal('CREATE_PATIENT'),internalCode:text.max(32),displayName:text.max(120),
-    birthYear:version.optional(),phone:text.max(30).optional()}),
+  z.strictObject({action:z.literal('CREATE_PATIENT'),internalCode:text.max(32).optional(),displayName:text.max(120),
+    birthYear:version.optional(),phone:text.max(30).optional(),identityChecked:z.literal(true).optional(),
+    unknownYear:z.literal(true).optional(),distinctFrom:z.array(z.strictObject({id,version})).min(1).max(50).optional()})
+    .refine(v=>v.internalCode ? !v.identityChecked && !v.unknownYear && !v.distinctFrom :
+      v.identityChecked && (!!v.birthYear!==!!v.unknownYear)),
   z.strictObject({action:z.literal('CHECK_IN'),patientId:id,patientVersion:version,courseId:id.nullable(),
     courseVersion:version.nullable(),windowKey:text.max(48),present:z.literal(true),deferredFrom:id.optional()}),
   z.strictObject({action:z.literal('INTAKE_GATE'),windowKey:text.max(48),gate:z.enum(['OPEN','PAUSED'])}),
@@ -58,6 +61,10 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({...record,action:z.literal('DISCHARGE'),recordId:id,recordVersion:version,confirmed:z.literal(true)}),
 ])
 const body=z.strictObject({expectedRecoveryEpoch:id,expectedConfigVersion:version,command})
+const intakeBody=body.extend({next:z.discriminatedUnion('action',[
+  z.strictObject({action:z.literal('CHECK_IN'),key:id,present:z.literal(true),windowKey:text.max(48)}),
+  z.strictObject({action:z.literal('REUSE_ORDER'),key:id,matchedBook:z.literal(true),sourceOrderId:id,sourceVersion:version}),
+]).optional()})
 
 // Bind the object in the URL to the command before opening an authenticated transaction.
 function endpoint(c:z.infer<typeof command>) {
@@ -76,6 +83,31 @@ function endpoint(c:z.infer<typeof command>) {
 export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:BoardEvents){
   const router=express.Router({strict:true,caseSensitive:true})
   const json=express.json({limit:'12kb'})
+  router.post(['/flow/intake','/flow/intake-result'],json,async(req,res)=>{
+    const key=id.parse(req.get('Idempotency-Key'))
+    const {command,next,...stamp}=intakeBody.parse(req.body)
+    const write=req.path==='/flow/intake'
+    if(command.action!=='CREATE_PATIENT' && command.action!=='CHECK_IN' && command.action!=='REUSE_ORDER')
+      throw new DomainError('INVALID_DATA')
+    const first={...command,...stamp,key}
+    if(!next){
+      if(write)throw new DomainError('INVALID_DATA')
+      res.json(await sessions.execute({...res.locals.credential,action:command.action},true,(tx,actor,s)=>
+        flow.intakeResult(tx,{...actor,stationId:s.stationId},first)))
+      return
+    }
+    const result=await flow.intakeSteps(first,next,write,async(step,apply,alsoRequire)=>{
+      const response=await sessions.execute({...res.locals.credential,action:step.action},true,async(tx,actor,s)=>{
+        if(actor.position!=='RECEPTION'||actor.actions && !actor.actions.includes(alsoRequire))throw new DomainError('FORBIDDEN')
+        const viewer={...actor,stationId:s.stationId}
+        if(apply)return {status:'RECORDED' as const,...await flow.change(tx,viewer,step)}
+        return {...await flow.intakeResult(tx,viewer,step),changed:false}
+      })
+      if(response.changed)events.publish()
+      return response
+    })
+    res.json(result)
+  })
   router.post('/flow/manual-preview',json,async(req,res)=>{
     const input=z.strictObject(manual).parse(req.body)
     res.json(await sessions.execute({...res.locals.credential,action:'ALLOCATE'},true,(tx,actor,s)=>

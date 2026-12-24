@@ -104,6 +104,8 @@ Tiếp tục từ CF7-01 sau khi xác nhận sạch ở phần [Thử chỉ đ�
 
 ## Kiểm tra
 
+[Kiểm thử API Tiếp nhận OC-07](Docs/process/evidence/oc07-intake-receipts.md) gồm lưu riêng, tạo và nhận, kiểm sổ, ngừng nhận và đối chiếu khi mất phản hồi. Các thao tác này đang ở tầng API. Bản web thử mới dùng migration 070 khi tạo schema thử.
+
 | Lệnh | Phạm vi |
 |---|---|
 | `npm run lint` và `npm run typecheck` | Kiến trúc và TypeScript |
@@ -111,6 +113,7 @@ Tiếp tục từ CF7-01 sau khi xác nhận sạch ở phần [Thử chỉ đ�
 | `npm run test:pg` | PostgreSQL trong môi trường thử |
 | `npm run test:web` | Trình duyệt trên web local |
 | `npm run test:catalog` | Nhóm bệnh, bệnh chi tiết, phiên bản mẫu, phòng, trạm và máy với PostgreSQL và trình duyệt |
+| `npm run bench:catalog` | [Thử Drizzle và SQL](Docs/process/evidence/oc07-drizzle-pilot.md) trên cùng dữ liệu giả trong schema cô lập của clinicflow_test. Chỉ đo repository, không đổi migration. |
 | `npm run test:system` | Tài khoản, mẫu, phiên, lịch, cấu hình, nhật ký và tương tác trình duyệt |
 | `npm run test:layout` | 18 trạng thái ở 21 kích thước, chạm và xoay màn hình |
 | `npm run test:reconnect` | Sai đích, mất mạng, khôi phục nháp đúng phiên và xung đột |

@@ -11,7 +11,7 @@ export class SearchPatient {
       requireFact(!(await this.d.windows.current(tx,false)).recovery,'RECOVERY_REQUIRED')
       const matches=await this.d.patients.forTransaction(tx).search(key)
       return matches.map(({patient:p,course})=>({
-        id:p.id,internalCode:p.internalCode,displayName:p.displayName,birthYear:p.birthYear,phoneTail:p.phone?.slice(-4),
+        id:p.id,internalCode:p.internalCode,displayName:p.displayName,birthYear:p.birthYear,needsBirthYear:!p.birthYear,phoneTail:p.phone?.slice(-4),
         active:p.active,version:p.version,historyReviewRequired:p.historyReviewRequired,
         course:course && {id:course.id,status:course.status,version:course.version,
           progress:course.status==='ACTIVE'?nextSession(course):null}
@@ -33,10 +33,11 @@ export class ReadPatient {
 }
 
 interface Target {id:string;expectedVersion:number}
-async function save(d:PatientDependencies,user:Identity,data:PatientData,target:Target|null){
+type Compared={id:string;version:number}
+async function save(d:PatientDependencies,user:Identity,data:PatientData,target:Target|null,distinctFrom?:Compared[]){
   const operation=target?'PATIENT_UPDATED':'PATIENT_CREATED'
   requireFact(user.reason.trim() && user.key && user.actor,'INVALID_COMMAND')
-  const action={...user,operation,payload:{data,target}}
+  const action={...user,operation,payload:{data,target,...(distinctFrom && {distinctFrom})}}
   const result=await d.uow.run(async tx=>{
     const store=d.patients.forTransaction(tx)
     await d.security.require(tx,user.actor,'intake:write')
@@ -58,6 +59,7 @@ async function save(d:PatientDependencies,user:Identity,data:PatientData,target:
     for(const match of await store.candidates([clean])){
       if(existing?.id===match.id) continue
       const conflict=duplicate(clean,match)
+      if(conflict==='REVIEW_DUPLICATE' && distinctFrom?.some(p=>p.id===match.id && p.version===match.version))continue
       if(conflict) requireFact(false,conflict)
     }
     const patient:Patient={...clean,id:existing?.id??d.uid(),active:existing?.active??true,
@@ -66,7 +68,8 @@ async function save(d:PatientDependencies,user:Identity,data:PatientData,target:
     const value={id:patient.id,version:patient.version}
     const receipt={value,pending:false,...await d.revisions.advance(tx,user.actor)}
     await d.security.record(tx,{actor:user.actor,reason:user.reason,event:operation,at:state.now,
-      entityType:'patient',entity:patient.id,before:existing?{id:existing.id,version:existing.version}:null,after:value})
+      entityType:'patient',entity:patient.id,before:existing?{id:existing.id,version:existing.version}:null,
+      after:distinctFrom?.length?{...value,distinctFrom}:value})
     await d.security.remember(tx,action,receipt)
     return {receipt,changed:true}
   })
@@ -78,7 +81,7 @@ async function save(d:PatientDependencies,user:Identity,data:PatientData,target:
 
 export class CreatePatient {
   constructor(private readonly d:PatientDependencies){}
-  execute(user:Identity,data:PatientData){return save(this.d,user,data,null)}
+  execute(user:Identity,data:PatientData,distinctFrom?:Compared[]){return save(this.d,user,data,null,distinctFrom)}
 }
 export class UpdatePatient {
   constructor(private readonly d:PatientDependencies){}

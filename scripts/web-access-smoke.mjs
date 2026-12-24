@@ -244,6 +244,50 @@ try {
   assert.equal((await visit(a)).state,'QUEUED_FOR_BED')
   assert.equal((await visit(a)).measured,false)
   console.info('Hai trạm · tạo hồ sơ, chống trùng, giao khám, bác sĩ ký trực tiếp và quầy nhận lại trạng thái OK')
+
+  // The server commits, but Chromium never receives the response. Reconcile
+  // through the read endpoint, not by repeating the write.
+  const receiptUrl=a.origin+'/api/v1/flow/intake-result'
+  async function receiptFor(body,key,status=200){
+    const {csrfToken}=await (await a.get('auth/me')).json()
+    const response=await a.request.post(receiptUrl,{headers:{Origin:a.origin,
+      'X-CSRF-Token':csrfToken,'Idempotency-Key':key},data:body})
+    assert.equal(response.status(),status)
+    assert.equal(response.headers()['cache-control'],'no-store')
+    if(status!==200)assert.doesNotMatch(await response.text(),/patientId|visitId|internalCode|receipt/i)
+    return response.json()
+  }
+  async function dropConfirmedWrite(command){
+    const url=a.origin+'/api/v1/flow'
+    const key=randomUUID()
+    const {csrfToken}=await (await a.get('auth/me')).json()
+    const body={expectedRecoveryEpoch:open.epoch,expectedConfigVersion:open.configVersion,command}
+    let committed
+    await a.page.route(url,async route=>{
+      const response=await route.fetch()
+      if(response.status()===200)committed=await response.json()
+      await route.abort('connectionreset')
+    },{times:1})
+    const networkError=await a.page.evaluate(async({url,key,csrfToken,body})=>{
+      try{
+        await fetch(url,{method:'POST',mode:'same-origin',headers:{'Content-Type':'application/json',
+          'X-CSRF-Token':csrfToken,'Idempotency-Key':key},body:JSON.stringify(body)})
+        return false
+      }catch(error){return error instanceof TypeError}
+    },{url,key,csrfToken,body})
+    assert.ok(networkError && committed,command.action)
+    const result=await receiptFor(body,key)
+    assert.deepEqual(result,{status:'RECORDED',receipt:committed})
+    return {body,key,value:result.receipt.value}
+  }
+  const saved=await dropConfirmedWrite({action:'CREATE_PATIENT',displayName:'Hồ sơ thử ngắt mạng',
+    identityChecked:true,unknownYear:true})
+  assert.match(saved.value.internalCode,/^BN-\d{6,}$/)
+  const receivedVisit=await dropConfirmedWrite({...presence,patientId:saved.value.id,patientVersion:saved.value.version})
+  const refreshed=await (await a.get('worklist')).json()
+  assert.deepEqual(refreshed.items.filter(i=>i.patientCode===saved.value.internalCode).map(i=>i.visitId),
+    [receivedVisit.value.visitId])
+  console.info('LAN-04-S8 · Chromium mất phản hồi sau lưu người và sau mở lượt, đối chiếu đúng một lượt')
   // POS-01-S5/S6 · same-origin management uses a real desk JWT and the restricted PostgreSQL role.
   const management=await browser.newContext()
   async function loginManager(username){
@@ -279,6 +323,7 @@ try {
   await a.login('nurse','RECEPTION')
   const prior=await (await a.get('auth/me')).json()
   assert.equal(prior.canMeasure,true)
+  await receiptFor(receivedVisit.body,receivedVisit.key,403)
   const oldCookies=await a.page.context().cookies(demo.origin)
   const stream=await fetch(demo.origin+'/api/v1/auth/events',{
     headers:{Origin:demo.origin,Cookie:oldCookies.map(c=>c.name+'='+c.value).join('; ')},signal:AbortSignal.timeout(7000)})

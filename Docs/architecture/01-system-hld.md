@@ -119,7 +119,7 @@ Tổng 26 bảng; số 17 trước đây là nhãn nhóm thực thể không cò
 
 [Backend mục 2](03-backend-lld.md#2-transaction-và-ownership) định nghĩa tx/lock order/revalidation, per-employee monitor count và phân biệt config version với board revision. Scope repositories giới hạn từng module; cùng tx không đồng nghĩa quyền đọc/ghi mọi bảng.
 
-**[67A–74A](../process/records.md#arch-review-q67-q74-20261216).** Catalog sở hữu kỳ kỹ năng, mã logic và các phiên bản. Clinical-operations giữ bằng chứng duyệt theo mục và quan hệ phụ thuộc, kiểm lại hiệu lực tại lúc gán và bắt đầu. Identity-audit-reporting kiểm quyền, ghi vết và đọc snapshot để báo cáo. Tất cả dùng cùng giao dịch pg qua PgUnitOfWork với SQL tham số hóa trong Infrastructure. Không thêm ORM hoặc bảng. Cổng catalog và FK ghép trên bước điều trị cùng bảo vệ cặp thủ thuật và phiên bản.
+**[67A–74A](../process/records.md#arch-review-q67-q74-20261216).** Catalog sở hữu kỳ kỹ năng, mã logic và các phiên bản. Clinical-operations giữ bằng chứng duyệt theo mục và quan hệ phụ thuộc, kiểm lại hiệu lực tại lúc gán và bắt đầu. Identity-audit-reporting kiểm quyền, ghi vết và đọc snapshot để báo cáo. Tất cả dùng cùng giao dịch pg qua PgUnitOfWork với SQL tham số hóa trong Infrastructure. [OC-07 phương án B](../process/current.md#oc07-catalog) cho phép thử Drizzle trong ba danh mục trên cùng kết nối, giữ nguyên các bảng. Cổng catalog và FK ghép trên bước điều trị cùng bảo vệ cặp thủ thuật và phiên bản.
 
 ## 4. Luồng nghiệp vụ
 

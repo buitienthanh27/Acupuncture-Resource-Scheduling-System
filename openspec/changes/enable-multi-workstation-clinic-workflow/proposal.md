@@ -8,6 +8,8 @@
 
 ## What Changes
 
+- POS-25-S9 thử Drizzle ORM trong CRUD Nhóm bệnh, Bệnh chi tiết và Phòng. Đối chiếu SQL thuần trên cùng PostgreSQL, giữ nguyên hành vi API, dữ liệu và phân quyền.
+
 **Trải nghiệm web dùng chung.** Áp dụng [chuẩn frontend](../../../Docs/design/frontend.md) cho bảy module. Tái sử dụng component, thống nhất chuyển động và cách báo kết quả. Review theo tác vụ, quyền và khả năng truy cập. Stitch là nguồn tham khảo tùy chọn. Giữ nguyên phạm vi đã giao và tiêu chí nghiệp vụ.
 
 **Ưu tiên Hệ thống** · [Quyết định hiện hành](../../../Docs/process/current.md#oc07-system). Một lệnh `npm run web`, một địa chỉ `http://localhost:5173` và cùng trang đăng nhập cho mọi vị trí. Thay các cổng thử riêng, giữ kiểm thử nhiều trình duyệt độc lập. Chọn `jsonwebtoken`, hai cookie HttpOnly, PostgreSQL thu hồi phiên và mẫu vai trò tùy chỉnh. Tách gỡ ứng dụng Windows khỏi xóa dữ liệu.

@@ -807,6 +807,8 @@ patient_diagnoses là lịch sử clinical được xác nhận; supersede với
 
 **73A–74A.** Repository dùng pg, SQL tham số hóa và PgUnitOfWork. Application kiểm mọi cặp thủ thuật và phiên bản qua cổng catalog, kể cả JSON và lịch sử. [FK ghép](https://www.postgresql.org/docs/18/ddl-constraints.html#DDL-CONSTRAINTS-FK) bảo vệ thêm các dòng bước ở 040. Tính đúng cặp và quyền dùng phiên bản tại thời điểm nghiệp vụ được kiểm riêng. Không áp tình trạng hiện tại ngược lên lịch sử đã đối chiếu.
 
+**OC-07 POS-25-S9.** Drizzle ánh xạ `condition_groups`, `condition_details`, `clinic_rooms` theo 065–066 và chỉ đọc `beds.id`, `beds.room_zone` để đếm trạm, kể cả phòng trống. Migration SQL quản lý DDL, mặc định, quyền, khóa và ràng buộc. Khi đổi cột hãy kiểm ánh xạ và đối chiếu với PostgreSQL thật. Không dùng Drizzle Kit để đồng bộ schema.
+
 Normal hoặc interrupted finish đều qua AWAITING_CLEANUP với treatment_outcome. Cleanup NORMAL -> COMPLETED; interrupted outcome -> INTERRUPTED terminal. visits.counted_in_course chốt ở finish/interrupt, course_counted_at chỉ ghi một lần dưới course/visit/session lock; bảo lưu=false không cộng buổi. Cleanup cuối đủ thời gian thực kể từ cleanup_started_at hợp lệ và có người xác nhận. Reconfirm không cộng lại. Course pending cho total_sessions NULL; chuyển ACTIVE/COMPLETED bắt buộc có số buổi >=1 và cho phép số thực vượt tổng theo INT-14. Foreign-key cross patient/course/order được repository kiểm dưới aggregate lock; không tin IDs ghép từ client.
 
 ### 3.1. Snapshot ca và phục hồi
