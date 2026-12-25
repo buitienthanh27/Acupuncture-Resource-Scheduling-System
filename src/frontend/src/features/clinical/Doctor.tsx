@@ -1,4 +1,5 @@
 import {useState,useRef} from 'react'
+import RecordDiffViewer, {type DiffField} from '../../components/RecordDiffViewer'
 import {Action,Sheet} from './Workspace'
 import w from './Work.module.css'
 import {useEditorState} from '../account/EditorMemory'
@@ -132,6 +133,18 @@ function Prescription(props:Props & {options:Options}){
   const invalidTotal=!Number.isSafeInteger(+total)||+total<1
   const showTotalError=invalidTotal&&(!!total||!!selected)
   const list=ids.map(id=>options.methods.find(m=>m.procedureId===id)!)
+  const comparison:DiffField[]=[]
+  if(selected){
+    for(const method of options.methods){
+      const inPackage=selected.procedureIds.includes(method.procedureId)
+      const inDraft=ids.includes(method.procedureId)
+      if(!inPackage&&!inDraft)continue
+      const label=inPackage&&inDraft?'Giữ thủ thuật':inDraft?'Thêm thủ thuật':'Bỏ thủ thuật'
+      comparison.push({id:method.procedureId,label,
+        before:inPackage?method.name:null,after:inDraft?method.name:null})
+    }
+  }
+  const changeCount=comparison.filter(field=>field.before!==field.after).length
   const pair=selected?.phaseOptions[primary]?.find(p=>ids.length===2&&p.runWithDirect.every((v,i)=>v===ids[i]))
   const enabled=!!pair&&rule===pair.overlapRuleId
   const synced=data.visitVersion===job.visitVersion&&data.examVersion===job.version
@@ -323,6 +336,12 @@ function Prescription(props:Props & {options:Options}){
           </>}
         </div>
       </div>
+      {changeCount>0&&<details className={w.history}>
+        <summary>So với gói tham chiếu · {changeCount} mục thay đổi</summary>
+        {source.trim()&&<p>Căn cứ chỉ định · {source.trim()}</p>}
+        <RecordDiffViewer title="Thủ thuật thay đổi" fields={comparison} beforeLabel="Trong gói"
+          afterLabel="Trong nháp chưa ký"/>
+      </details>}
     </div>
     <footer className={s.foot}>
       {initial&&can(data,'FINISH_PENDING')&&<button disabled={busy||!fresh||!result.trim()} onClick={()=>ask({

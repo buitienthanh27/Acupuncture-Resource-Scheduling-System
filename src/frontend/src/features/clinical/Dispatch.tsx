@@ -15,7 +15,7 @@ import type {Preview} from './types'
 import {Timeline} from './Timeline'
 import s from './Clinical.module.css'
 
-const groups=['Chờ khám','Chờ xác minh','Chờ đo','Chờ phân giường','Đã phân']
+const groups=['Chờ khám','Chờ xác minh','Chờ đo / bác sĩ','Chờ phân giường','Đã phân']
 const screens=['Bảng điều phối','Lịch tài nguyên','Phòng thủ thuật']
 const reasons:Record<string,string>={MISSING_DEVICE:'Thiếu máy phù hợp',DOCTOR_NEEDED:'Chưa xếp được · Cần bác sĩ trực tiếp',
   CLINICAL_HOLD:'Cần kiểm tra chỉ định',NO_SLOT:'Chưa có lịch phù hợp',
@@ -24,7 +24,7 @@ export function bucket(v:BoardVisit){
   switch(v.state){
     case 'WAITING_INITIAL_EXAM':return 0
     case 'PENDING_ORDER_DETAILS':case 'PENDING_EXTERNAL':return 1
-    case 'QUEUED_FOR_BED':return v.measured?3:2
+    case 'QUEUED_FOR_BED':return v.measured&&!v.screeningPending?3:2
     case 'ALLOCATED':return 4
     default:return -1
   }
@@ -32,12 +32,13 @@ export function bucket(v:BoardVisit){
 function next(v:BoardVisit,board:Board){
   if(v.state==='TEMPORARILY_ABSENT')return 'Tạm vắng'
   if(v.overrun&&!v.overrun.approved)return 'Chờ xác nhận vượt số buổi'
-  if(v.state==='WAITING_INITIAL_EXAM')return v.desk?'Đã có bàn':'Chưa có bàn'
+  if(v.state==='WAITING_INITIAL_EXAM')return v.desk?'Đã giao bàn và bác sĩ':'Chờ ghép bàn và bác sĩ'
   if(v.state==='PENDING_ORDER_DETAILS')return 'Chờ bổ sung chỉ định'
   if(v.state==='PENDING_EXTERNAL')return 'Chờ xác minh'
   if(v.state==='IN_TREATMENT')return v.sessionStatus==='AWAITING_CLEANUP'?'Chờ trả giường':'Đang điều trị'
   if(v.state==='ALLOCATED')return 'Chờ bắt đầu'
   if(!v.measured)return 'Chờ đo huyết áp'
+  if(v.screeningPending)return 'Đã đo · Chờ bác sĩ xác nhận'
   if(v.guiding)return 'Chờ hướng dẫn xong'
   const plan=board.plan
   if(plan?.immediate.some(p=>p.visit===v.visitId))return 'Có thể phân ngay'

@@ -205,6 +205,7 @@ export class VisitWorkflow {
       }
       if(actor.position==='DOCTOR'||actor.position==='TECHNICIAN'){
         return {...shared,personal,start:state.snapshot?.start??null,followUp:await this.web.store.followUp(tx,actor),
+          workPreferences:hours ? {exam:hours.exam,treat:hours.treat} : null,
           ...(actor.position==='DOCTOR'?{mayCloseCourse:actor.mayCloseCourse}:{}),
           ...(actor.position==='TECHNICIAN'&&actor.employeeId?{timers:await this.web.store.timers(tx,actor.employeeId)}:{})}
       }

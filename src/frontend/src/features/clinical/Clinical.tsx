@@ -31,7 +31,7 @@ const MedicalRecords=lazy(()=>import('../../pages/MedicalRecords'))
 const messages:Record<string,string>={
   INVALID_PROXY:'Kiểm tra người thực hiện và giờ hoàn tất trước khi ghi thay.',
   INVALID_ACTUAL_TIME:'Giờ thực tế phải nằm trong khoảng của công đoạn đang thực hiện.',
-  NO_EXAM_PAIR:'Chưa có bàn và bác sĩ cùng trống. Kiểm tra lịch hoặc chọn tự động.',
+  NO_EXAM_PAIR:'Chưa có cặp bàn và bác sĩ phù hợp. Lượt tiếp tục chờ khám. Kiểm tra lịch hoặc đổi lựa chọn.',
   STALE_REVISION:'Dữ liệu đã thay đổi. Kiểm tra bản mới trước khi xác nhận lại.',
   RECORD_NOT_READY:'Hồ sơ chưa đủ điều kiện. Kiểm tra quyết định kết thúc và yêu cầu bổ sung.',
   EXECUTION_REVIEW_PENDING:'Dữ liệu thực hiện đã thay đổi. Kiểm lại trước khi ghi ra viện.',

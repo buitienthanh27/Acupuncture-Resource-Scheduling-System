@@ -4,6 +4,8 @@
 
 ## OC07-FRONTEND
 
+**25/12/2026 · Nhiệm vụ, nháp và chờ đo.** Giờ làm cá nhân hiển thị hai lựa chọn nhận việc hiện hành. Bàn khám đối chiếu mục thêm, bỏ và căn cứ của nháp. Điều phối phân biệt lượt chưa xác nhận đo với lượt đã đo, còn chờ bác sĩ. [Kiểm thử 7.22](evidence/oc07-workspace-readiness.md).
+
 **25/12/2026 · Thao tác trên sáu vị trí.** Xác nhận gắn với đúng lượt và phiên bản. Khi dữ liệu đổi, giữ nháp hợp lệ trong phiên và đối chiếu trước khi ký. Thu hồi phiên gỡ ngay nháp, lớp nổi và thông báo. [Kiểm thử 7.20 và 7.21](evidence/oc07-workspace-ux.md).
 
 **25/12/2026 · Kiến trúc web và kiểm lại Hồ sơ.** Áp dụng [phân lớp frontend ShopeeClone](../architecture/04-frontend-lld.md) cho phần sửa và làm mới của bảy module theo [AGENTS.md](../../AGENTS.md). Trên cùng màn Hồ sơ, mỗi thay đổi EXE-11 sau hoàn thiện cần được đối chiếu riêng. Giữ người, mốc đã ghi và nhắc xuất báo cáo. [Kết quả 7.17 và 7.19](evidence/oc07-record-recheck.md). G2 tại cơ sở vẫn mở.

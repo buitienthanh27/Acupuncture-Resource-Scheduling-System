@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {useConfirmation} from '../Confirmation'
 import {Action,Sheet} from './Workspace'
-import {can,time,type Control,type Stamp} from './types'
+import {can,time,type Control,type Stamp,type Station} from './types'
 import s from './Clinical.module.css'
 
 const minute=60000
@@ -10,7 +10,7 @@ function onDate(day:number,clock:string){
   return Date.parse(date+'T'+clock+':00+07:00')
 }
 
-export function ShiftHours({data,control}:{data:Stamp;control:Control}){
+export function ShiftHours({data,control}:{data:Station;control:Control}){
   const [source,set]=useState<Stamp|null>(null)
   const overtime=data.position==='DISPATCH'
   if(!data.windowKey||!data.start||!data.end||!can(data,overtime?'OVERTIME':'MY_HOURS'))return null
@@ -18,12 +18,14 @@ export function ShiftHours({data,control}:{data:Stamp;control:Control}){
   return <>
     <button disabled={control.busy} onClick={()=>set(data)}>{title}</button>
     {source&&<HoursForm source={source} title={title} overtime={overtime} control={control} close={()=>set(null)}
+      workPreferences={data.workPreferences}
       stale={source.configVersion!==data.configVersion||source.windowKey!==data.windowKey||source.epoch!==data.epoch}/>}
   </>
 }
 
-function HoursForm({source,title,overtime,control,close,stale}:{
+function HoursForm({source,title,overtime,control,close,stale,workPreferences}:{
   source:Stamp;title:string;overtime:boolean;control:Control;close:()=>void;stale:boolean
+  workPreferences:Station['workPreferences']
 }){
   const {ask,modal}=useConfirmation(control.busy)
   const from=source.start!,until=source.end!,original=source.originalEnd??until
@@ -39,6 +41,10 @@ function HoursForm({source,title,overtime,control,close,stale}:{
   }
   return <Sheet title={title} dismiss={close} busy={control.busy}>
     <strong>Ca hiện tại · {time(from)} – {time(until)}</strong>
+    {!overtime&&workPreferences&&<div className={s.info} role="group" aria-label="Lựa chọn nhận việc hiện tại">
+      <span>Nhận khám · {workPreferences.exam?'Bật':'Tắt'}</span>
+      <span> · Nhận điều trị · {workPreferences.treat?'Bật':'Tắt'}</span>
+    </div>}
     <div className={s.fields}>
       {!overtime&&<label>Bắt đầu làm<input type="time" value={start} onChange={e=>inputStart(e.target.value)}/></label>}
       <label>{overtime?'Kết thúc ca lúc':'Làm đến'}<input type="time" value={end} onChange={e=>inputEnd(e.target.value)}/></label>
@@ -46,7 +52,7 @@ function HoursForm({source,title,overtime,control,close,stale}:{
     {stale?<p role="alert">Ca đã thay đổi. Đóng và mở lại để xem giờ mới.</p>:!valid?
       <p role="alert">{overtime?'Chọn giờ sau '+time(until)+' trong ngày.':'Giờ làm phải nằm trong ca và còn hiệu lực.'}</p>:
       overtime?<div className={s.info}>Ngừng nhận lúc <strong>{time(cutoff)}</strong>. Sau {time(original)}, chỉ xếp người đã khai đủ giờ làm, tính cả thời gian đệm.</div>:
-        <p>Chỉ áp dụng cho ca này. Giờ làm riêng không thay đổi trạng thái đi làm.</p>}
+        <p>Giờ làm chỉ áp dụng cho ca này. Trạng thái đi làm và lựa chọn nhận việc được giữ qua ca.</p>}
     <Action busy={control.busy} disabled={stale||!valid} onClick={()=>overtime?ask({title:'Kéo dài ca đến '+time(b)+'?',
       message:'Mốc ngừng nhận chuyển sang '+time(cutoff)+'. Quầy tạm ngừng sẽ giữ nguyên. Giờ làm cá nhân không thay đổi.',
       action:'Xác nhận tăng ca',run:()=>void save()}):void save()}>{overtime?'Xem lại thay đổi':'Lưu giờ làm'}</Action>

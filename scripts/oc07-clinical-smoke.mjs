@@ -22,10 +22,11 @@ const sharedExit=process.argv.includes('--shared-exit')
 const proxyCompletion=process.argv.includes('--proxy-completion')
 const recordRecheck=process.argv.includes('--record-recheck')
 const workspaceUX=process.argv.includes('--workspace-ux')
+const workspaceReadiness=process.argv.includes('--workspace-readiness')
 const paperClosure=process.argv.includes('--paper-closure')
 let fixture
-const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,
-  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX?
+const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
+  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||workspaceReadiness?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -129,6 +130,7 @@ clinicalSmoke: try {
         const err=await r.json().catch(()=>({}))
         if(sequential&&err.error?.code==='STALE_REVISION')return
         if(draftHandoff&&err.error?.code==='WORK_NOT_FOUND')return
+        if(workspaceReadiness&&err.error?.code==='NO_EXAM_PAIR')return
         if(sharedExit&&r.status()===401&&new URL(r.url()).pathname==='/api/v1/auth/logout')return
         console.error('Lỗi khi ghi',r.status(),new URL(r.url()).pathname,err.code??err.error?.code)
       }
@@ -225,6 +227,10 @@ clinicalSmoke: try {
   const patient=x=>x.page.getByRole('region').getByRole('button',{name:/CF7-01/}).first()
   await patient(b).click()
   await patient(a).click()
+  if(workspaceReadiness){
+    const {checkExamPair}=await import('./demo/workspace-readiness.mjs')
+    await checkExamPair({b,board,button,fixture,id})
+  }
   await click(b,'Giao khám')
   await button(a,'Bắt đầu khám').waitFor()
   if(sequential){
@@ -252,9 +258,11 @@ clinicalSmoke: try {
     if(!await button(a,'Xác nhận đã đo').isVisible())await patient(a).click()
     console.info('OK · Đổi người trước khám, ẩn lượt cũ và từ chối bản cũ')
   }
-  await click(a,'Xác nhận đã đo')
-  await confirm(a,'Đã đo')
-  await a.page.getByText('Đã xác nhận đo huyết áp',{exact:false}).first().waitFor()
+  if(!workspaceReadiness){
+    await click(a,'Xác nhận đã đo')
+    await confirm(a,'Đã đo')
+    await a.page.getByText('Đã xác nhận đo huyết áp',{exact:false}).first().waitFor()
+  }
   let oldOrder
   if(categoryReview){
     const state=await read(a)
@@ -368,6 +376,12 @@ clinicalSmoke: try {
   await a.page.getByLabel('Căn cứ chỉ định').fill('Sổ thử nghiệm')
   await click(a,'Áp dụng mẫu')
   await a.page.getByText(/Đã áp dụng mẫu Vai gáy/).waitFor()
+  if(workspaceReadiness){
+    const {checkReadiness}=await import('./demo/workspace-readiness.mjs')
+    await checkReadiness({a,b,station,fixture,id,button,click,confirm,write,read,board})
+    assert.deepEqual(errors,[])
+    break clinicalSmoke
+  }
   if(workspaceUX){
     const {checkClinical}=await import('./demo/workspace-ux.mjs')
     await checkClinical({a,b,c,station,fixture,id,button,errors})

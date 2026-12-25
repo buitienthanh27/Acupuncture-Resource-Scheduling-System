@@ -219,7 +219,7 @@ try {
         }
         await page.setViewportSize({width,height:768})
       }
-      for(const [label,n] of [['Chờ khám',2],['Chờ xác minh',1],['Chờ đo',2],['Đã phân',1],['Chờ phân giường',4]]){
+      for(const [label,n] of [['Chờ khám',2],['Chờ xác minh',1],['Chờ đo / bác sĩ',2],['Đã phân',1],['Chờ phân giường',4]]){
         const filter=button(x,new RegExp('^'+label+'\\s*'+n+'$'))
         await filter.click()
         assert.equal(await queue.getByRole('button',{name:/CF7-/}).count(),n)

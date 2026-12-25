@@ -40,7 +40,7 @@ export interface BoardVisit {
   reviewStatus?:{id:string;version:number;status:string}|null
   overrun?:{courseVersion:number;completed:number;total:number;approved:boolean}|null
   sessionVersion:number|null;issues:WorkIssue[]
-  visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean;guidanceDone:boolean
+  visitId:string;state:string;version:number;since:number;measured:boolean;screeningPending:boolean;guiding:boolean;guidanceDone:boolean
   desk:string|null;doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null
   methods:string[];signedPair:boolean;itemNames:Record<string,string>
   phases:{id:string;plannedStart:number;plannedEnd:number;actualStart:number|null;actualEnd:number|null;kind:string;status:string;method:string;employee:string;equipment:string|null;start:number;end:number}[]

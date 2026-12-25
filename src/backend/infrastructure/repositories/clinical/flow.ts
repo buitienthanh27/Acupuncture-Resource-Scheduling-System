@@ -142,6 +142,7 @@ export class PgFlow implements FlowStore {
     return (await this.resolve(tx).query<BoardVisit>(`SELECT v.id AS "visitId",v.status AS state,v.version,
       floor(extract(epoch FROM coalesce(v.queued_for_bed_at,v.arrived_at))*1000)::float8 AS since,
       v.bp_measured_at IS NOT NULL AS measured, e.exam_desk_id AS desk,e.examiner_employee_id AS doctor,
+      (v.bp_review_required AND v.bp_reviewed_at IS NULL) AS "screeningPending",
       e.version AS "examVersion",t.bed_id AS bed,t.status AS "sessionStatus",
       t.version AS "sessionVersion",coalesce(t.dispatch_explanation->'workIssues','[]'::jsonb) AS issues,
       CASE WHEN c.status='ACTIVE' AND c.completed_sessions>=c.total_sessions
