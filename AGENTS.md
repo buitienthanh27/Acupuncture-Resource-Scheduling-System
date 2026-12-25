@@ -17,6 +17,12 @@ Giữ SQL tham số hóa qua `pg` và migration SQL làm chuẩn. Giới hạn D
 
 Với bảng tăng liên tục, rà đường đọc và ghi khi thêm truy vấn hoặc migration. Đối chiếu chỉ mục sẵn có với điều kiện lọc, JOIN, thứ tự và phân trang. Dùng `EXPLAIN (ANALYZE, BUFFERS)` trên dữ liệu giả đủ lớn trong CSDL thử cô lập, kiểm kết quả trước sau, số khối đọc, dung lượng và chi phí ghi. Không nhân đôi chỉ mục UNIQUE/PK hoặc thêm chỉ mục cho mọi cột. Tách kiểm nâng cấp bảng lớn và ảnh hưởng khóa trước phát hành. Xem `npm run bench:patients` cho hồ sơ và lượt điều trị.
 
+## Kiến trúc frontend web bắt buộc cho cả 7 module
+
+- Theo cấu trúc ShopeeClone tại `E:\DuThanhDuoc\ReactJs-Super\Shopee\ShopeeClone` và [quy tắc web](Docs/design/frontend.md). Trong `src/frontend/src`, mỗi trang dùng `pages/<Page>/<Page>.tsx` và `index.ts` xuất mặc định. Thành phần riêng nằm tại `pages/<Page>/components/<Name>`, thành phần dùng nhiều nơi tại `components/<Name>`. Nhập qua `index.ts`. Giữ primitive của hệ thống tại `shared/ui` và CSS Modules bên cạnh component.
+- Trang ghép giao diện, hook `hooks/useX.ts` điều phối trạng thái, hợp đồng nằm ở `types/<domain>.type.ts`, API ở `apis/<domain>.api.ts` qua `utils/http.ts`. Component không gọi fetch trực tiếp, tự quản token hoặc nhập phần nội bộ của trang khác. Không nhân đôi client, store, shell, quyền hay luồng SSE. Giữ các route và cách nạp trang hiện hành.
+- Khi sửa, áp dụng trong phạm vi đang làm. Kiểm kiểu, ranh giới import, trường hợp stale/mất quyền, hủy yêu cầu và khôi phục focus bằng kiểm thử. Không lưu dữ liệu khám hoặc nháp vào bộ nhớ bền của trình duyệt.
+
 ## UI/UX web bắt buộc cho cả 7 module
 
 - Trước khi thiết kế hay sửa UI, đọc [chuẩn frontend](Docs/design/frontend.md) theo tác vụ và đối chiếu màn tương đương trong Hệ thống. [Stitch](Docs/design/stitch/README.md) chỉ để tham khảo. Chủ động tối ưu số thao tác, độ rõ và tính dễ dùng trong phạm vi nghiệp vụ, dữ liệu và quyền đã chốt. Dùng UI UX Pro Max cho khả năng sử dụng, Taste cho bố cục và chuyển động, Impeccable và SAP để rà độ rõ, mật độ.

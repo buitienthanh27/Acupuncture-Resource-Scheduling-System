@@ -8,7 +8,18 @@ export type ClosureDocument=ClosureDecision & {revision:number;source:'DOCTOR'|'
   previous?:{outcome:ClosureDecision['outcome'];decision:string;destination:string|null;signer:string;signedOn:string}|null}
 export type ClosureWork={visitId:string;patientName:string;patientCode:string;courseNo:number;startedOn:string;completed:number;total:number|null;
   status:'OPEN'|'PAPER'|'CORRECTION_REQUESTED'|'REVIEW_PENDING';discharged:boolean}
+export type ExecutionReview={
+  id:string;procedure:string;reason:string;evidence:string;actor:string;at:number;dates:string[]
+  previous:{employee:string;start:number;end:number};corrected:{employee:string;start:number;end:number}
+  reviewer:string|null;reviewedAt:number|null
+}
+export type RecordHistory={
+  verifiedAt:number|null;verifiedBy:string|null;dischargedAt:number|null;dischargedBy:string|null
+  paperChecks:{revision:number;reviewer:string;at:number}[]
+  reviews:ExecutionReview[]
+}
 export interface FlowVisit {
+  pendingExecutionReview?:boolean
   screeningPending?:boolean
   systolic?:number|null;diastolic?:number|null;measuredAt?:number|null;returning?:boolean
   patientId:string; patientCode?:string; courseId:string; courseVersion:number; visitId:string; version:number
@@ -63,6 +74,8 @@ export interface FlowStore {
   paperSigners(tx:Tx,id?:string):Promise<{id:string;name:string}[]>
   writeClosure(tx:Tx,v:FlowVisit,actor:string,doc:ClosureDecision & {source:ClosureDocument['source'];signedBy:string;
     signedOn:string;reason?:string|undefined}):Promise<void>
+  recordHistory(tx:Tx,v:FlowVisit,actor:string):Promise<RecordHistory>
+  reviewExecution(tx:Tx,v:FlowVisit,actor:string,reviewId:string,closeIfLast:boolean):Promise<void>
   reviewClosure(tx:Tx,v:FlowVisit,actor:string,revision:number,reason?:string):Promise<void>
   clarify(tx:Tx,v:FlowVisit,actor:FlowActor,detail:{reason:string}|{queryId:string;reply:string}):Promise<void>
   record(tx:Tx,v:FlowVisit,actor:FlowActor,action:'COMPLETE_RECORD'|'DISCHARGE'|'COMPLETE_AND_DISCHARGE'):Promise<void>

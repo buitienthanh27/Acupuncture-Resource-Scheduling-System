@@ -20,10 +20,11 @@ const selfResume=process.argv.includes('--self-resume')
 const combinedDischarge=process.argv.includes('--combined-discharge')
 const sharedExit=process.argv.includes('--shared-exit')
 const proxyCompletion=process.argv.includes('--proxy-completion')
+const recordRecheck=process.argv.includes('--record-recheck')
 const paperClosure=process.argv.includes('--paper-closure')
 let fixture
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,
-  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure?
+  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -152,6 +153,12 @@ clinicalSmoke: try {
       if(process.env.CLINICFLOW_SHOTS&&[1440,390].includes(width))await x.page.screenshot({path:process.env.CLINICFLOW_SHOTS+'/'+file+width+'.png'})
     }
     await x.page.setViewportSize(previous)
+  }
+  if(recordRecheck){
+    const {exerciseRecordRecheck}=await import('./demo/record-recheck.mjs')
+    await exerciseRecordRecheck({writer:b,password:demo.password,checker:a,receiver:c,fixture,click,button,confirm,layout})
+    assert.deepEqual(errors,[])
+    break clinicalSmoke
   }
   if(combinedDischarge){
     const {reviewCombinedRecords}=await import('./demo/records.mjs')

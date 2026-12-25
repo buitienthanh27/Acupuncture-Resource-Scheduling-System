@@ -1,4 +1,17 @@
-# 04. Frontend LLD — React 19/Vite 8 trên một màn hình trung tâm Windows
+# 04. Frontend LLD — React 19/Vite 8
+
+## OC-07 · Kiến trúc web hiện hành
+
+Áp dụng [chuẩn ShopeeClone của dự án](../design/frontend.md) và [quy tắc bắt buộc](../../AGENTS.md). Các mô tả Windows phía dưới chỉ dùng để tra cứu lịch sử khi khác quyết định web.
+
+| Phạm vi trong `src/frontend/src` | Trách nhiệm |
+| --- | --- |
+| `pages/<Page>`, `pages/<Page>/components` | Trang và phần riêng, xuất mặc định qua `index.ts`. Nạp theo vị trí qua shell hiện hành. |
+| `components/<Name>`, `shared/ui` | Khối dùng lại giữa các trang và primitive chung. Nhận dữ liệu, callback, trạng thái bận và quyền theo tác vụ. |
+| `hooks/useX.ts` | Trạng thái tương tác, truy vấn phụ thuộc lựa chọn, hủy khi đổi phiên hoặc đổi đối tượng. |
+| `types/*.type.ts`, `apis/*.api.ts`, `utils/http.ts` | Kiểu dữ liệu và API theo miền dùng một client. Truyền phiên bản, khóa chống lặp và thông tin phiên theo luồng hiện có. |
+
+Không nhập ngược từ API sang trang. Giữ kiểm quyền và ràng buộc ở máy chủ. Với Hồ sơ, danh sách và bộ lọc thuộc MedicalRecords, Bàn khám cùng Hồ sơ dùng CourseRecord. Phần so sánh chỉ trình bày dữ kiện trả về. Khi chuyển giao, tải lại theo đúng người và phiên bản trước khi cho ghi.
 
 > **[OC-07 · Bệnh nhân BN01A–BN08A](../requirements/oc07-patient-review.md)** · Phạm vi web đã chốt ngày 23/12/2026. Tiếp nhận ưu tiên tìm, quét và xác nhận trực tiếp. Danh sách bệnh nhân có một dòng mỗi người và mở ba ngày hoạt động gần nhất. Lượt hôm nay có một dòng mỗi lượt, mặc định chưa xong. Các ngoại lệ BN09–BN16 còn lấy ý kiến.
 

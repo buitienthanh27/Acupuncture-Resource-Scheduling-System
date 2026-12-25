@@ -35,7 +35,7 @@ export interface DeskStore {
   changePresence(visit:Visit):Promise<void>
   requireExam(visit:Visit,id:string,actor:string,now:number,reason:string):Promise<void>
   acknowledge(visit:Visit,course:Course,actor:string,at:number,reason:string):Promise<void>
-  hasOpenWork(courseId:string):Promise<boolean>
+  hasOpenWork(courseId:string,mode?:'preview'):Promise<boolean>
   close(course:Course,actor:string,now:number):Promise<void>
 }
 export interface DeskDependencies extends VisitDependencies {

@@ -98,6 +98,7 @@ export type WorkflowChange=Stamp & (
   | (RecordVisit & PaperDecision & {action:'CLOSE_WITH_PAPER';courseVersion:number;recordRecipient:string})
   | (RecordVisit & PaperDecision & {action:'CORRECT_CLOSURE_PAPER';courseVersion:number;revision:number;reason:string})
   | (RecordVisit & {action:'RETURN_CLOSURE_PAPER';recordId:string;recordVersion:number;revision:number;reason:string})
+  | (RecordVisit & {action:'REVIEW_EXECUTION';recordId:string;recordVersion:number;reviewId:string;confirmed:true})
   | (RecordVisit & {action:'REVIEW_CLOSURE_PAPER';recordId:string;recordVersion:number;revision:number;confirmed:true})
   | (RecordVisit & {action:'REQUEST_DETAIL';recordId:string;recordVersion:number;reason:string})
   | (RecordVisit & {action:'SUBMIT_DETAIL';queryId:string;reply:string})

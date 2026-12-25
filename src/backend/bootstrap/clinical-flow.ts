@@ -240,6 +240,8 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
           input.action==='DECIDE_CLINICAL_REVIEW'?{id:input.reviewId,outcome:input.outcome,kind:input.part,employeeId:actor.employeeId}:
           input.action==='REQUEST_ORDER_VERIFICATION'?{kind:input.kind,source:input.source}:
           input.action==='RESOLVE_ORDER_VERIFICATION'?{id:input.verificationId,outcome:input.decision,employeeId:actor.employeeId}:
+          input.action==='REVIEW_EXECUTION'?{courseId:input.courseId,id:input.recordId,reviewId:input.reviewId,
+            version:input.recordVersion+1,status:'EXECUTION_REVIEWED'}:
           recordWrite?{courseId:recordWrite.courseId,id:recordWrite.recordId,version:recordWrite.recordVersion+1,
             status:recordWrite.action==='DISCHARGE'||recordWrite.discharge===true?'DISCHARGED':'RECORD_COMPLETED',
             employeeId:actor.employeeId}:

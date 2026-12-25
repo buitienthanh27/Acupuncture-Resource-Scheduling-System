@@ -187,6 +187,11 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
   await history.focus()
   await records.page.keyboard.press('Enter')
   assert.equal(await history.evaluate(el=>el.parentElement.open),true)
+  const checks=(await get(records,'flow/'+before.visit)).recordHistory.paperChecks
+  assert.equal(checks.length,1)
+  assert.equal(checks[0].revision,2)
+  assert.ok(checks[0].reviewer)
+  await records.page.getByText('Đã kiểm lại giấy · Bản 2',{exact:true}).waitFor()
   await layout(records,'lich-su-ho-so')
   await sendDialog(records,'Xác nhận đã kiểm đính chính','Xác nhận đã kiểm')
   await row(records,dischargePaper).waitFor({state:'detached'})

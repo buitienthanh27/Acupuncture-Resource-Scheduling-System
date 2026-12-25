@@ -20,6 +20,7 @@ function next(row: Candidate) {
       row.status === 'WAITING' ? 'Nhận lượt khám' : 'Ghi nhận kết quả khám'
     case 'GUIDANCE': return row.status === 'ASSIGNED' ? 'Đón người bệnh' : 'Hoàn tất hướng dẫn'
     case 'RECORD': return row.recordReview === 'WAITING' ? 'Chờ bác sĩ bổ sung' :
+      row.recordReview === 'EXECUTION_REVIEW' ? 'Cần kiểm lại thủ thuật' :
       row.recordReview === 'PAPER_WAITING' ? 'Chờ đính chính giấy' :
       row.recordReview === 'PAPER_REVIEW' ? 'Cần kiểm lại giấy' :
       row.recordReview === 'ANSWERED' ? 'Đã có bổ sung' :

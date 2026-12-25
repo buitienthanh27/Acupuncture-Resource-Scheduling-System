@@ -31,7 +31,7 @@ const roleFor={
   DISPATCH:['ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','MANUAL','ASSIGN_REMAINDER','DISPATCH_MODE','RESUME_AUTO','INTAKE_GATE','DEFER','REVIEW_DEPARTURE','CLOSE_WITH_PAPER','CORRECT_CLOSURE_PAPER'],
   DOCTOR:['APPROVE_DAY','START_EXAM','SIGN_ORDER','OPEN_CLINICAL_REVIEW','DECIDE_CLINICAL_REVIEW','RESOLVE_SCREENING','SUPPLEMENT','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','APPROVE_RESUME','RESOLVE_ORDER_VERIFICATION'],
   TECHNICIAN:['REPORT_ISSUE','BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN','CLEAN_OLD'],
-  RECORDS:['REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'],
+  RECORDS:['REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE','REVIEW_EXECUTION','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'],
   GUIDE:['PROXY_COMPLETE'],
 } satisfies Record<FlowActor['position'],WorkflowChange['action'][]>
 
@@ -68,8 +68,10 @@ export function requireFlowAction(actor:FlowActor,input:WorkflowChange) {
   if(input.action==='CLOSE_WITH_PAPER'||input.action==='CORRECT_CLOSURE_PAPER')
     check(actor.actions?.includes(input.action)&&actor.actions.includes('READ_DETAIL'),'FORBIDDEN')
   if(input.action==='APPROVE_RESUME')check(actor.mayApproveResume,'FORBIDDEN')
-  if(['COMPLETE_RECORD','REQUEST_DETAIL','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'].includes(input.action))
+  if(['COMPLETE_RECORD','REQUEST_DETAIL','REVIEW_EXECUTION','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'].includes(input.action))
     check(actor.mayCompleteRecord,'FORBIDDEN')
+  if(input.action==='REVIEW_EXECUTION')check(!actor.actions||actor.actions.includes('READ_DETAIL')&&
+    actor.actions.includes('COMPLETE_RECORD'),'FORBIDDEN')
   if(input.action==='DISCHARGE'||(input.action==='COMPLETE_RECORD'&&input.discharge))
     check(actor.mayRecordDischarge,'FORBIDDEN')
 }
@@ -225,9 +227,11 @@ export class VisitWorkflow {
         services:order.items.map(i=>i.method?.name??null),total:v.total,completed:v.completed}}
     }
     if(actor.position==='RECORDS'){
-      check(!v.discharged||closurePaperPending(v.closure),'WORK_NOT_FOUND')
+      check(!v.discharged||closurePaperPending(v.closure)||v.pendingExecutionReview,'WORK_NOT_FOUND')
       return {...info,recordId:v.recordId,recordVersion:v.recordVersion,query:v.query,decision:v.decision,
         closure:v.closure,discharged:v.discharged,
+        workOpen:!v.discharged&&await o.desk.forTransaction(tx).hasOpenWork(v.courseId,'preview'),
+        recordHistory:await this.web.store.recordHistory(tx,v,actor.accountId),
         earlier:v.query?await this.web.store.earlierExchanges(tx,actor,v):[],
         verified:v.verified,completed:v.completed,total:v.total,mayCompleteRecord:actor.mayCompleteRecord,
         mayRecordDischarge:actor.mayRecordDischarge}
@@ -487,6 +491,13 @@ export class VisitWorkflow {
       return {courseId:v.courseId,visitId:v.visitId,completed:v.completed,total:v.total,version:v.courseVersion+1,
         status:'COMPLETED',at:now,actor:actor.accountId,closureRevision:(v.closure?.revision??0)+1,discharged:v.discharged}
     }
+    if(i.action==='REVIEW_EXECUTION'){
+      check(v.version===i.visitVersion&&v.courseId===i.courseId&&v.recipient===actor.accountId&&
+        v.recordId===i.recordId&&v.recordVersion===i.recordVersion,'STALE_REVISION')
+      check(v.verified&&v.pendingExecutionReview&&i.confirmed,'RECORD_NOT_READY')
+      await web.store.reviewExecution(tx,v,actor.accountId,i.reviewId,v.discharged&&!closurePaperPending(v.closure))
+      return {visitId:v.visitId,reviewId:i.reviewId,discharged:v.discharged,recordVersion:i.recordVersion+1}
+    }
     if(i.action==='RETURN_CLOSURE_PAPER'||i.action==='REVIEW_CLOSURE_PAPER'){
       check(v.version===i.visitVersion&&v.recipient===actor.accountId&&v.recordId===i.recordId&&v.recordVersion===i.recordVersion&&
         v.closure?.source==='SIGNED_PAPER'&&v.closure.revision===i.revision,'STALE_REVISION')
@@ -501,6 +512,7 @@ export class VisitWorkflow {
       return {visitId:v.visitId,awaitingReply:i.action==='REQUEST_DETAIL'}
     }
     if(i.action==='COMPLETE_RECORD'||i.action==='DISCHARGE'){
+      check(!v.pendingExecutionReview,'EXECUTION_REVIEW_PENDING')
       check(!closurePaperPending(v.closure),'CLOSURE_PAPER_PENDING')
       assertRecord(v,actor,i.recordId,i.recordVersion,i.action==='DISCHARGE')
       if(i.action==='COMPLETE_RECORD')check((v.query?.id??undefined)===i.queryId,'STALE_REVISION')

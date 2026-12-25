@@ -16,7 +16,13 @@ export interface ClosedPart {
   id:string; version:number; visit:string; bed:string; code:string; name:string; stepId:string
   method:string; kind:string; segmentId:string; start:number; end:number; employeeId:string
 }
+export type ExecutionFact={employeeId:string;start:number;end:number;segmentId:string}
+export type ExecutionAmendment={
+  visitId:string;stepId:string;sessionId:string;actor:string;reason:string;at:number
+  previous:ExecutionFact;corrected:ExecutionFact;evidence:string;dates:string[]
+}
 export interface ExecutionStore {
+  queueRecordReview(tx:Tx,change:ExecutionAmendment):Promise<void>
   closed(tx:Tx,term:string):Promise<ClosedPart[]>
   load(tx:Tx,id:string,lock:boolean):Promise<RecordOfCare>
   history(tx:Tx,exclude:string,from:number):Promise<Hold[]>

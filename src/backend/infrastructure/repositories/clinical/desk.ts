@@ -136,14 +136,16 @@ export class PgDeskScope implements RepositoryScope<DeskStore>{
           actor,at,reason},v.id,v.version,c.version,c.completed,c.total])
         changed(update.rowCount)
       },
-      async hasOpenWork(courseId){
-        await db().query('SELECT id FROM visits WHERE course_id=$1 ORDER BY id FOR UPDATE',[courseId])
-        await db().query('SELECT id FROM initial_examinations WHERE course_id=$1 ORDER BY id FOR UPDATE',[courseId])
-        await db().query(`SELECT s.id FROM treatment_sessions s JOIN visits v ON s.visit_id=v.id
-          WHERE v.course_id=$1 ORDER BY s.id FOR UPDATE OF s`,[courseId])
-        await db().query(`SELECT r.id FROM resource_reservations r LEFT JOIN initial_examinations e ON e.id=r.initial_exam_id
-          LEFT JOIN treatment_sessions s ON s.id=r.session_id LEFT JOIN visits v ON v.id=s.visit_id
-          WHERE e.course_id=$1 OR v.course_id=$1 ORDER BY r.id FOR UPDATE OF r`,[courseId])
+      async hasOpenWork(courseId,mode){
+        if(mode!=='preview'){
+          await db().query('SELECT id FROM visits WHERE course_id=$1 ORDER BY id FOR UPDATE',[courseId])
+          await db().query('SELECT id FROM initial_examinations WHERE course_id=$1 ORDER BY id FOR UPDATE',[courseId])
+          await db().query(`SELECT s.id FROM treatment_sessions s JOIN visits v ON s.visit_id=v.id
+            WHERE v.course_id=$1 ORDER BY s.id FOR UPDATE OF s`,[courseId])
+          await db().query(`SELECT r.id FROM resource_reservations r LEFT JOIN initial_examinations e ON e.id=r.initial_exam_id
+            LEFT JOIN treatment_sessions s ON s.id=r.session_id LEFT JOIN visits v ON v.id=s.visit_id
+            WHERE e.course_id=$1 OR v.course_id=$1 ORDER BY r.id FOR UPDATE OF r`,[courseId])
+        }
         const work=await db().query(`SELECT 1 FROM visits v LEFT JOIN initial_examinations x ON x.visit_id=v.id
           WHERE v.course_id=$1 AND (v.status NOT IN ('COMPLETED','LEFT_WAITING','INTERRUPTED')
           OR x.status IN ('WAITING','IN_PROGRESS') OR (v.counted_in_course AND v.course_counted_at IS NULL)

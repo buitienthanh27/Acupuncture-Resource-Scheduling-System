@@ -92,6 +92,7 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({...record,...paper,action:z.literal('CLOSE_WITH_PAPER'),courseVersion:version,recordRecipient:id}),
   z.strictObject({...record,...paper,action:z.literal('CORRECT_CLOSURE_PAPER'),courseVersion:version,revision:version,reason:text.max(500)}),
   z.strictObject({...record,action:z.literal('RETURN_CLOSURE_PAPER'),recordId:id,recordVersion:version,revision:version,reason:text.max(500)}),
+  z.strictObject({...record,action:z.literal('REVIEW_EXECUTION'),recordId:id,recordVersion:version,reviewId:id,confirmed:z.literal(true)}),
   z.strictObject({...record,action:z.literal('REVIEW_CLOSURE_PAPER'),recordId:id,recordVersion:version,revision:version,confirmed:z.literal(true)}),
   z.strictObject({...record,action:z.literal('REQUEST_DETAIL'),recordId:id,recordVersion:version,reason:text.max(500)}),
   z.strictObject({...record,action:z.literal('SUBMIT_DETAIL'),queryId:id,reply:text.max(500)}),
@@ -116,6 +117,7 @@ function endpoint(c:z.infer<typeof command>) {
     case 'REQUEST_DETAIL':return '/courses/'+c.courseId+'/issues'
     case 'SUBMIT_DETAIL':return '/courses/'+c.courseId+'/issues/'+c.queryId+'/resubmit'
     case 'COMPLETE_RECORD':return '/courses/'+c.courseId+(c.queryId?'/issues/'+c.queryId+'/verify':'/complete-record')
+    case 'REVIEW_EXECUTION':return '/courses/'+c.courseId+'/review-execution'
     case 'DISCHARGE':return '/courses/'+c.courseId+'/discharge'
     default:return '/flow'
   }
@@ -248,7 +250,7 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
       flow.closureWork(tx,{...actor,stationId:s.stationId},code)))
   })
   router.post(['/flow','/visits/:id/assign-examiner','/visits/:id/confirm-order','/courses/:id/close',
-    '/courses/:id/closure-paper',
+    '/courses/:id/closure-paper','/courses/:id/review-execution',
     '/courses/:id/issues','/courses/:id/issues/:issueId/resubmit','/courses/:id/issues/:issueId/verify',
     '/courses/:id/complete-record','/courses/:id/discharge'],json,async(req,res)=>{
     const key=id.parse(req.get('Idempotency-Key'))
@@ -258,7 +260,7 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
       command.action==='SUPPLEMENT'||command.action==='RESOLVE_SCREENING'||command.action==='OPEN_CLINICAL_REVIEW'?'SIGN_ORDER':
       command.action==='DECIDE_CLINICAL_REVIEW'?'READ_DETAIL':command.action==='REVIEW_DEPARTURE'?'DEFER':
       command.action==='RESOLVE_ORDER_VERIFICATION'?'VERIFY_EXTERNAL_ORDER':
-      command.action==='RETURN_CLOSURE_PAPER'||command.action==='REVIEW_CLOSURE_PAPER'?'COMPLETE_RECORD':
+      command.action==='REVIEW_EXECUTION'||command.action==='RETURN_CLOSURE_PAPER'||command.action==='REVIEW_CLOSURE_PAPER'?'COMPLETE_RECORD':
       command.action==='CLEAN_OLD'?'CLEAN':command.action
     const result=await sessions.execute({...res.locals.credential,action},true,(tx,actor,s)=>
       flow.change(tx,{...actor,stationId:s.stationId},{...command,...stamp,key}))

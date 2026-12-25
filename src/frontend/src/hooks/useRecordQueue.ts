@@ -6,6 +6,7 @@ const filters=[
   {id:'review',label:'Đối chiếu hồ sơ',values:['Đối chiếu hồ sơ','Đã có bổ sung']},
   {id:'reply',label:'Chờ bác sĩ bổ sung',values:['Chờ bác sĩ bổ sung']},
   {id:'paper',label:'Đính chính giấy',values:['Chờ đính chính giấy','Cần kiểm lại giấy']},
+  {id:'execution',label:'Cần kiểm lại thủ thuật',values:['Cần kiểm lại thủ thuật']},
   {id:'discharge',label:'Chờ ghi ra viện',values:['Chờ ghi ra viện']},
 ] as const
 

@@ -3,7 +3,18 @@ export type ClosureOutcome='COMPLETE'|'EARLY_STOP'|'TRANSFER'
 export type ClosureSummary={outcome:ClosureOutcome;decision:string;destination:string|null;signer:string;signedOn:string}
 export type ClosureDocument=ClosureSummary & {source:'DOCTOR'|'SIGNED_PAPER';revision:number;signedBy:string;
   recorder:string;recordedAt:number;correctionReason:string|null;requestReason:string|null;reviewedAt:number|null;previous?:ClosureSummary|null}
+export type ExecutionReview={
+  id:string;procedure:string;reason:string;evidence:string;actor:string;at:number;dates:string[]
+  previous:{employee:string;start:number;end:number};corrected:{employee:string;start:number;end:number}
+  reviewer:string|null;reviewedAt:number|null
+}
+export type RecordHistory={
+  verifiedAt:number|null;verifiedBy:string|null;dischargedAt:number|null;dischargedBy:string|null
+  paperChecks:{revision:number;reviewer:string;at:number}[]
+  reviews:ExecutionReview[]
+}
 export type RecordData={
+  recordHistory?:RecordHistory;workOpen?:boolean
   courseId?:string;courseVersion?:number;recipients?:RecordRecipient[]
   recordId?:string;recordVersion?:number;decision?:string|null;verified?:boolean;discharged?:boolean
   closure?:ClosureDocument|null;mayCloseWithPaper?:boolean;mayCorrectClosurePaper?:boolean;signers?:RecordRecipient[]

@@ -34,6 +34,7 @@ const messages:Record<string,string>={
   NO_EXAM_PAIR:'Chưa có bàn và bác sĩ cùng trống. Kiểm tra lịch hoặc chọn tự động.',
   STALE_REVISION:'Dữ liệu đã thay đổi. Kiểm tra bản mới trước khi xác nhận lại.',
   RECORD_NOT_READY:'Hồ sơ chưa đủ điều kiện. Kiểm tra quyết định kết thúc và yêu cầu bổ sung.',
+  EXECUTION_REVIEW_PENDING:'Dữ liệu thực hiện đã thay đổi. Kiểm lại trước khi ghi ra viện.',
   CLOSURE_PAPER_PENDING:'Hồ sơ cần đối chiếu lại giấy kết thúc trước khi ghi.',
   INVALID_CLOSURE:'Kiểm tra hình thức kết thúc, người ký, ngày ký và nội dung trên bản giấy.',
   REPLY_PENDING:'Đang chờ bác sĩ bổ sung. Chưa thể gửi thêm yêu cầu.',
@@ -152,7 +153,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
         body:JSON.stringify(referral?{...stamp,action,...params}:shift?{...stamp,...command}:measure?{...stamp,...params}:{...stamp,command})})
       if(['SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','DISCHARGE','TRANSFER_RECORD'].includes(action)||
         (action==='COMPLETE_RECORD'&&command.discharge===true)){select('');edit(false)}
-      if(['FINISH_PENDING','REQUEST_DETAIL','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'].includes(action))edit(false)
+      if(['FINISH_PENDING','REQUEST_DETAIL','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER','REVIEW_EXECUTION'].includes(action))edit(false)
       report(message,true)
       return true
     }catch(e){

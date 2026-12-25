@@ -76,6 +76,7 @@ beforeAll(async () => {
     await client.query(await readMigration('078_order_verification'))
     await client.query(await readMigration('079_completion_exit'))
     await client.query(await readMigration('080_course_closure_documents'))
+    await client.query(await readMigration('081_record_execution_reviews'))
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
       (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
       INSERT INTO condition_phase_rules(id,group_id,machine_version_id,direct_version_id,allow_same_employee,version,approved_by)

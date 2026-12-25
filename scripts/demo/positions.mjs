@@ -11,7 +11,7 @@ export async function seedPositions(db,team=false,dispatch=false) {
   try {
     await client.query('BEGIN')
     await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[db.role])
-    for (const migration of ['060_workstations','061_web_configuration','062_visit_assignments','063_browser_access','064_system_admin','065_condition_catalog','066_details_rooms','067_condition_phase_rules','068_dispatch_permissions','069_reservation_identity','070_patient_number','071_patient_identity','072_patient_lookup_indexes','073_patient_today','074_screening_review','075_patient_number_correction','076_category_review_day','077_clinical_reviews','078_order_verification','079_completion_exit','080_course_closure_documents']) {
+    for (const migration of ['060_workstations','061_web_configuration','062_visit_assignments','063_browser_access','064_system_admin','065_condition_catalog','066_details_rooms','067_condition_phase_rules','068_dispatch_permissions','069_reservation_identity','070_patient_number','071_patient_identity','072_patient_lookup_indexes','073_patient_today','074_screening_review','075_patient_number_correction','076_category_review_day','077_clinical_reviews','078_order_verification','079_completion_exit','080_course_closure_documents','081_record_execution_reviews']) {
       await client.query(await readFile('src/backend/infrastructure/database/migrations/'+migration+'.sql','utf8'))
     }
     await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))

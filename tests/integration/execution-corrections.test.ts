@@ -1,3 +1,5 @@
+import {readMigration} from '../migrations.js'
+import {post} from './clinic-api.js'
 import {daily} from './report-fixture.js'
 import {PgExecution} from '../../src/backend/infrastructure/repositories/clinical/execution.js'
 import {PgUnitOfWork} from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
@@ -8,7 +10,8 @@ import {advance,reserve,simulateTime} from './execution-fixture.js'
 
 it('EXE-11 retains the original, rolls back report markers and rejects a concurrent stale correction',async()=>{
   const {visit,sessionId,command,steps,bed,segment}=await reserve()
-  const desk=await sessionFor('corrections','TEAM_LEAD')
+  const password=id()
+  const desk=await sessionFor('corrections','TEAM_LEAD',password)
   simulateTime()
   let version=1
   for(const path of steps){
@@ -26,7 +29,7 @@ it('EXE-11 retains the original, rolls back report markers and rejects a concurr
   expect(before.rows).toHaveLength(3)
   expect(JSON.stringify(before)).not.toMatch(/evidence|phone|externalRef|source|actor_id/i)
   expect((await desk(api.get('/api/v1/dispatch/completed').query({q:'missing-code'})).expect(200)).body.value.rows).toEqual([])
-  const progress=async()=> (await runtime.query('SELECT completed_sessions FROM treatment_courses')).rows[0]
+  const progress=async()=> (await runtime.query('SELECT completed_sessions FROM treatment_courses WHERE id=(SELECT course_id FROM visits WHERE id=$1)',[visit])).rows[0]
   const setup=rows.rows.find(x=>x.step_kind==='SETUP_DIRECT')
   const other=(await runtime.query("SELECT id,code FROM employees WHERE id<>$1 LIMIT 1",[employee])).rows[0]
   const direct=setup.effective_segments[0]
@@ -77,4 +80,32 @@ it('EXE-11 retains the original, rolls back report markers and rejects a concurr
   expect(conflicts).toContainEqual(expect.objectContaining({kind:'STAFF_DIRECT',id:other.id,
     stepId:setup.id,start:direct.start,end:direct.end}))
   expect((await progress()).completed_sessions).toBe(1)
-},18000)
+  // Upgrade the isolated legacy dataset after the original EXE-11 assertions.
+  // Migration 060 revokes sessions, so authenticate the test operator again.
+  await db.tx.run(async ctx=>{
+    const client=db.tx.resolve(ctx)
+    await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",['runtime_'+db.schema])
+    for(const step of ['060_workstations','061_web_configuration','062_visit_assignments','081_record_execution_reviews'] as const)
+      await client.query(await readMigration(step))
+    await client.query(`UPDATE treatment_courses SET status='COMPLETED',completed_at=now(),completed_by_user_id=$2,
+      closure_decision='Test decision',record_completed_at=now(),record_completed_by=$2
+      WHERE id=(SELECT course_id FROM visits WHERE id=$1)`,[visit,operator])
+    await client.query(`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by,status)
+      VALUES(uuidv4(),$1,'RECORDS',$2,$2,'IN_PROGRESS')`,[visit,operator])
+  })
+  const login=await post('/auth/login').send({username:'corrections',password}).expect(200)
+  const again=()=>command('corrections',version+1,{...fields,employeeId:employee,evidence:'POS-05-S4'},id(),r=>
+    r.set('Cookie',login.get('Set-Cookie')![0]!.split(';')[0]!).set('X-CSRF-Token',login.body.csrfToken))
+  await db.pool.query("ALTER TABLE audit_logs ADD CONSTRAINT test_rollback CHECK(action_code<>'EXECUTION_CORRECT') NOT VALID")
+  try{await again().expect(500)}
+  finally{await db.pool.query("ALTER TABLE audit_logs DROP CONSTRAINT test_rollback")}
+  expect((await runtime.query('SELECT FROM course_execution_reviews')).rowCount).toBe(0)
+  const accepted=await again()
+  expect(accepted.status,JSON.stringify(accepted.body.error)).toBe(200)
+  const reviews=await runtime.query(`SELECT r.previous_employee,r.corrected_employee,r.evidence,r.reviewed_at,a.version
+    FROM course_execution_reviews r JOIN visit_work_assignments a ON a.visit_id=r.visit_id`)
+  expect(reviews.rows).toEqual([{previous_employee:other.id,corrected_employee:employee,
+    evidence:'POS-05-S4',reviewed_at:null,version:2}])
+  expect((await affected()).rowCount).toBe(2)
+  expect((await progress()).completed_sessions).toBe(1)
+},30000)

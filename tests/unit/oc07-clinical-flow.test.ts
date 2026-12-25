@@ -93,6 +93,16 @@ it('POS-05 unrelated assignments, early closure and a repeated discharge are blo
   requireFlowAction(actor,input)
 })
 
+it('POS-05-S4 uses record confirmation, not discharge or clinical privileges, for a recheck',()=>{
+  const command={action:'REVIEW_EXECUTION' as const,key:'key',expectedRecoveryEpoch:'epoch',expectedConfigVersion:1,
+    courseId:'c',visitId:'v',visitVersion:1,recordVersion:5,recordId:'assigned',reviewId:'change',confirmed:true as const}
+  const checker={...position,actions:['READ_DETAIL','COMPLETE_RECORD']}
+  requireFlowAction(checker,command)
+  for(const denial of [{position:'TECHNICIAN' as const},{position:'DOCTOR' as const,mayCloseCourse:true},
+    {mayCompleteRecord:false,mayRecordDischarge:true},{actions:['COMPLETE_RECORD']},{actions:['READ_DETAIL','DISCHARGE']}])
+    expect(()=>requireFlowAction({...checker,...denial},command)).toThrow()
+})
+
 it('POS-04/14 pausing preserves actual holds and each resume requires its own authorization',async()=>{
   const holds=[{resource:'bed',phase:'ACTUAL',end:null},{resource:'device',phase:'ACTUAL',end:null}]
   const original=structuredClone(holds)

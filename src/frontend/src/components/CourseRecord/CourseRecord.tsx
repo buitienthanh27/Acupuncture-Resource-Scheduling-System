@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {useEditorState} from '../../features/account/EditorMemory'
 import {useConfirmation} from '../../features/Confirmation'
+import ExecutionReview from '../ExecutionReview'
 import medicalRecordApi from '../../apis/medical-record.api'
 import {Action,Sheet} from '../../features/clinical/Workspace'
 import {ClosureDetails,ClosureFields} from '../../features/clinical/ClosureFields'
@@ -42,11 +43,14 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
   const recipient=data.recipients?.find(person=>person.id===form.recipient)
   const assigned=data.position==='RECORDS'&&recordId===job.id&&recordVersion===job.version
   const paperPending=!!closure&&(!!closure.requestReason||closure.revision>1&&closure.reviewedAt===null)
-  const checking=assigned&&!verified&&!waiting&&!paperPending&&!!decision
+  const pending=data.recordHistory?.reviews.filter(item=>item.reviewedAt===null)??[]
+  const current=pending[0]
+  const reviewExecution=current&&assigned&&verified&&data.mayCompleteRecord&&can(data,'READ_DETAIL')&&can(data,'COMPLETE_RECORD')
+  const checking=assigned&&!current&&!verified&&!waiting&&!paperPending&&!!decision
   const requestMore=checking&&data.mayCompleteRecord&&can(data,'REQUEST_DETAIL')
-  const complete=checking&&data.mayCompleteRecord&&can(data,'COMPLETE_RECORD')
+  const complete=checking&&!data.workOpen&&data.mayCompleteRecord&&can(data,'COMPLETE_RECORD')
   const mayDischarge=data.mayRecordDischarge&&can(data,'DISCHARGE')
-  const discharge=assigned&&verified&&decision&&!waiting&&!discharged&&!paperPending&&mayDischarge
+  const discharge=assigned&&!data.workOpen&&!current&&verified&&decision&&!waiting&&!discharged&&!paperPending&&mayDischarge
   const completeAndDischarge=complete&&mayDischarge
   const canTransfer=assigned&&data.mayCompleteRecord&&can(data,'REFERRAL_TARGETS')&&can(data,'TRANSFER_RECORD')
   const returnPaper=assigned&&data.mayCompleteRecord&&can(data,'COMPLETE_RECORD')&&closure?.source==='SIGNED_PAPER'&&
@@ -80,6 +84,7 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
         {doctor?<div className={s.strip}><strong>{closing?'Đã kết thúc lượt này':'Cần bổ sung'}</strong>
           <span>Đã thực hiện <b>{data.completed}{data.total!==null?' / '+data.total:''} buổi</b></span>
         </div>:<RecordSummary data={data} paperPending={paperPending} waiting={waiting}/>}
+        {!doctor&&current&&<ExecutionReview key={current.id} review={current} count={pending.length}/>}
         {decision&&(doctor?<section><h3>Quyết định kết thúc đợt</h3>
           {closure?<><ClosureDetails value={closure}/><p>{closure.source==='SIGNED_PAPER'?'Theo giấy bác sĩ ký':'Bác sĩ ghi trực tiếp'}
             {' · '+closure.recorder+' · '+when.format(closure.recordedAt)}</p></>:<p>{decision}</p>}</section>:
@@ -107,15 +112,19 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
             onChange={e=>update({...form,text:e.target.value})}/>
         </label>}
         {!doctor&&!returning&&<p className={r.nextStep} role="status">{!decision?'Cần bác sĩ kết thúc đợt trước khi rà soát hồ sơ.':
+          current?(!reviewExecution?'Cần người có quyền hoàn thiện hồ sơ kiểm lại phần thực hiện.':
+            discharged?'Đã ra viện. Kiểm lại phần thực hiện, giữ nguyên người và thời điểm ra viện.':
+              'Kiểm từng thay đổi trước khi ghi ra viện. Nếu cần xuất lại báo cáo, lời nhắc vẫn được giữ.'):
           paperPending?(discharged?'Đợt đã ra viện. Kiểm phần sửa theo giấy gốc. Mốc và người ghi ra viện được giữ.':
             closure?.requestReason?'Chờ Điều phối gửi bản đã sửa.':'Kiểm phần sửa trước khi hoàn thiện hoặc ghi ra viện.'):
           waiting?'Đang chờ bác sĩ đã ký gửi lại. Hồ sơ chưa thể hoàn thiện.':
+          data.workOpen?'Còn việc chưa hoàn tất trong đợt. Đối chiếu lượt khám, điều trị, vệ sinh và tài nguyên trước khi xác nhận.':
           verified?discharge?'Đối chiếu quyết định chuyên môn trước khi ghi ra viện.':'Cần người có quyền ghi ra viện.':
           complete?'Đối chiếu hồ sơ giấy và các buổi đã thực hiện trước khi xác nhận.':'Bạn chưa có quyền hoàn thiện hồ sơ.'}</p>}
         {!doctor&&<RecordTimeline data={data}/>}
       </div>
     </div>
-    {(closing||replying||requestMore||complete||discharge||returnPaper||canTransfer)&&<footer
+    {(closing||replying||requestMore||complete||discharge||returnPaper||reviewExecution||canTransfer)&&<footer
       className={s.foot+' '+(!doctor?r.actionBar:'')} aria-label={doctor?'Thao tác tại bàn khám':'Thao tác hồ sơ'}>
       {canTransfer&&!returning&&<button className={r.transfer} disabled={busy} onClick={()=>transfer(true)}>Bàn giao hồ sơ</button>}
       {closing&&<Action busy={busy} disabled={!recipient||!text} onClick={()=>recipient&&confirm('Kết thúc đợt điều trị?',
@@ -136,6 +145,10 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
           {reviewPaper&&closure&&<Action busy={busy} onClick={()=>confirm('Đã kiểm phần đính chính?',
             'Xác nhận phần thay đổi khớp bản giấy gốc. Giữ các mốc ra viện đã ghi.','Xác nhận đã kiểm',
             {...record,action:'REVIEW_CLOSURE_PAPER',revision:closure.revision,confirmed:true},'Đã kiểm phần đính chính.')}>Xác nhận đã kiểm đính chính</Action>}
+          {reviewExecution&&<Action busy={busy} onClick={()=>confirm('Đã đối chiếu phần thực hiện?',
+            current.procedure+' · '+when.format(current.corrected.start)+'. Xác nhận thay đổi khớp căn cứ. Giữ nguyên các mốc đã ghi.',
+            'Xác nhận đã kiểm',{...record,action:'REVIEW_EXECUTION',reviewId:current.id,confirmed:true},
+            'Đã đối chiếu thủ thuật.')}>Đã đối chiếu thủ thuật</Action>}
           {complete&&(!completeAndDischarge?
             <Action busy={busy} onClick={confirmCompletion}>Hoàn thiện hồ sơ</Action>:
             <><button disabled={busy} onClick={confirmCompletion}>Chỉ hoàn thiện</button>

@@ -1,3 +1,4 @@
+import ExecutionReview from '../ExecutionReview'
 import RecordDiffViewer,{type DiffField} from '../RecordDiffViewer'
 import {dateLabel,outcomes} from '../../features/clinical/ClosureFields'
 import type {ClosureDocument,ClosureSummary} from '../../types/medical-record.type'
@@ -54,13 +55,22 @@ export function ClosureReview({closure,decision}:{closure?:ClosureDocument|null;
 }
 
 export function RecordTimeline({data}:{data:Detail}){
-  const {closure,earlier}=data
+  const {closure,earlier,recordHistory:history}=data
   const events=(earlier??[]).flatMap(item=>[
     {id:item.id+'-request',title:'Yêu cầu bổ sung',at:item.requestedAt,note:item.reason},
     {id:item.id+'-reply',title:'Bác sĩ bổ sung',at:item.repliedAt,note:item.reply},
   ])
   if(closure)events.push({id:'closure',title:closure.revision>1?'Gửi bản đính chính':'Ghi quyết định kết thúc',at:closure.recordedAt,note:closure.recorder})
-  if(closure?.reviewedAt)events.push({id:'review',title:'Đã kiểm lại giấy',at:closure.reviewedAt,note:''})
+  for(const check of history?.paperChecks??[]){
+    events.push({id:'paper-'+check.revision,title:'Đã kiểm lại giấy · Bản '+check.revision,at:check.at,note:check.reviewer})
+  }
+  if(!history?.paperChecks?.length&&closure?.reviewedAt)events.push({id:'review',title:'Đã kiểm lại giấy',at:closure.reviewedAt,note:''})
+  if(history?.verifiedAt)events.push({id:'verified',title:'Hoàn thiện hồ sơ',at:history.verifiedAt,note:history.verifiedBy??''})
+  if(history?.dischargedAt)events.push({id:'discharge',title:'Ghi ra viện',at:history.dischargedAt,note:history.dischargedBy??''})
+  for(const review of history?.reviews??[]){
+    events.push({id:review.id,title:'Đính chính thực hiện',at:review.at,note:review.procedure+' · '+review.actor})
+    if(review.reviewedAt)events.push({id:review.id+'-checked',title:'Đã đối chiếu thủ thuật',at:review.reviewedAt,note:review.reviewer??''})
+  }
   if(!events.length)return null
   return <details className={r.history+' '+r.auditTimeline}>
     <summary><strong>Lịch sử hồ sơ</strong>{earlier?.length?<span>Trao đổi trước đó ({earlier.length})</span>:null}</summary>
@@ -68,5 +78,9 @@ export function RecordTimeline({data}:{data:Detail}){
       <div><strong>{event.title}</strong><time dateTime={new Date(event.at).toISOString()}>{when.format(event.at)}</time></div>
       {event.note&&<p>{event.note}</p>}
     </li>)}</ol>
+    {history?.reviews.filter(item=>item.reviewedAt!==null).map(item=><details key={item.id}>
+      <summary>{item.procedure} · {when.format(item.at)} · {item.reviewer} đã kiểm</summary>
+      <ExecutionReview review={item}/>
+    </details>)}
   </details>
 }

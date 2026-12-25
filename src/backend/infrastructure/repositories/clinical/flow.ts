@@ -1,3 +1,4 @@
+import {confirmExecutionReview,recordHistory} from './record-reviews.js'
 import type { PoolClient } from 'pg'
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
@@ -42,6 +43,8 @@ export class PgFlow implements FlowStore {
       e.exam_desk_id AS "deskId",t.id AS "sessionId",t.version AS "sessionVersion",t.bed_id AS "bedId",
       t.status AS "sessionStatus",o.confirmed_by_user_id AS "signerId",a.recipient_id AS recipient,
       a.version AS "recordVersion",a.id AS "recordId",c.closure_decision AS decision,
+      EXISTS(SELECT FROM course_execution_reviews r WHERE r.course_id=c.id AND r.visit_id=v.id
+        AND r.reviewed_at IS NULL) AS "pendingExecutionReview",
       c.record_completed_at IS NOT NULL AS verified,c.discharge_recorded_at IS NOT NULL AS discharged,
       (SELECT jsonb_build_object('revision',d.revision,'source',d.source,'outcome',d.outcome,'decision',d.decision,
         'destination',d.destination,'signedBy',d.signed_by,'signer',signer.display_name,'signedOn',d.signed_on,
@@ -305,6 +308,12 @@ export class PgFlow implements FlowStore {
     changed((await db.query(`UPDATE visit_work_assignments SET version=version+1
       WHERE visit_id=$1 AND position='RECORDS' AND ended_at IS NULL`,[v.visitId])).rowCount)
   }
+  recordHistory(tx:Tx,v:FlowVisit,actor:string){
+    return recordHistory(this.resolve(tx),v,actor)
+  }
+  reviewExecution(tx:Tx,v:FlowVisit,actor:string,reviewId:string,closeIfLast:boolean){
+    return confirmExecutionReview(this.resolve(tx),v,actor,reviewId,closeIfLast)
+  }
   async reviewClosure(tx:Tx,v:FlowVisit,actor:string,revision:number,reason?:string){
     const db=this.resolve(tx)
     const query=reason?`UPDATE course_closure_documents SET requested_by=$3,requested_at=clock_timestamp(),request_reason=$4
@@ -316,7 +325,7 @@ export class PgFlow implements FlowStore {
       status=CASE WHEN $4 THEN 'DONE' ELSE status END,
       ended_at=CASE WHEN $4 THEN clock_timestamp() ELSE ended_at END
       WHERE id=$1 AND recipient_id=$2 AND version=$3 AND ended_at IS NULL`,
-    [v.recordId,actor,v.recordVersion,v.discharged&&!reason])).rowCount)
+    [v.recordId,actor,v.recordVersion,v.discharged&&!reason&&!v.pendingExecutionReview])).rowCount)
     changed((await db.query('UPDATE treatment_courses SET version=version+1 WHERE id=$1 AND version=$2',
       [v.courseId,v.courseVersion])).rowCount)
   }
@@ -349,6 +358,7 @@ export class PgFlow implements FlowStore {
       FROM recorded WHERE id=$1
       AND status='COMPLETED' AND version=$3 AND closure_decision IS NOT NULL AND discharge_recorded_at IS NULL
       AND (record_completed_at IS NULL)=$4
+      AND NOT EXISTS(SELECT FROM course_execution_reviews r WHERE r.course_id=c.id AND r.reviewed_at IS NULL)
       AND NOT EXISTS(SELECT FROM course_record_queries q WHERE q.course_id=c.id AND q.replied_at IS NULL)
       AND NOT EXISTS (
         SELECT 1 FROM visits v WHERE v.course_id=c.id AND v.status NOT IN ('COMPLETED','INTERRUPTED','LEFT_WAITING'))`,

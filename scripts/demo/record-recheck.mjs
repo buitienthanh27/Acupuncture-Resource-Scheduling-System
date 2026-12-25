@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+
+export async function exerciseRecordRecheck({writer,password,checker,receiver,fixture,click,button,confirm,layout}){
+  const {pool}=fixture
+  for(const name of ['oc07-ready-records','oc07-record-recheck'])
+    await pool.query(await readFile('tests/integration/fixtures/'+name+'.sql','utf8'))
+  const {rows:[source]}=await pool.query(`SELECT v.id AS visit,v.course_id AS course,a.visit_id AS target,
+    st.session_id AS session,st.id AS step,st.effective_segments->0->>'id' AS segment,st.actual_started_at AS start,st.actual_ended_at AS finish,
+    st.assigned_employee_id AS first,e.id AS second,
+    (st.actual_ended_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS day
+    FROM visits v JOIN patients p ON p.id=v.patient_id JOIN visits last ON last.course_id=v.course_id
+    JOIN visit_work_assignments a ON a.visit_id=last.id JOIN treatment_sessions s ON s.visit_id=v.id
+    JOIN treatment_session_steps st ON st.session_id=s.id JOIN employees e ON e.code='CF7-T2' WHERE p.internal_code='POS15-SEPARATE'`)
+  assert.notEqual(source.visit,source.target)
+  await writer.page.goto(writer.origin+'/login')
+  await writer.page.locator('[name=username]').fill('leader')
+  await writer.page.locator('[name=password]').fill(password)
+  await click(writer,'Đăng nhập')
+  await writer.page.waitForURL(writer.origin+'/board')
+  const first={employeeId:source.first,start:+source.start,end:+source.finish}
+  const second={...first,employeeId:source.second}
+  const third={...second,start:first.start+60000}
+  async function amend(previous,corrected,evidence){
+    const auth=await (await writer.get('auth/me')).json()
+    const res=await writer.get('dispatch/completed?q=POS15-SEPARATE')
+    assert.equal(res.status(),200,await res.text())
+    const {value}=await res.json()
+    const segment=value.rows.find(x=>x.segmentId===source.segment)
+    assert.ok(segment)
+    for(const key of ['start','end','employeeId'])assert.equal(segment[key],previous[key])
+    const result=await writer.request.post(writer.origin+'/api/v1/sessions/'+source.session+'/corrections',{
+      headers:{Origin:writer.origin,'X-CSRF-Token':auth.csrfToken,'Idempotency-Key':crypto.randomUUID()},
+      data:{expectedRecoveryEpoch:value.recoveryEpoch,expectedConfigVersion:value.configVersion,
+        reason:'Đối chiếu nhật ký tại giường',data:{visitId:source.visit,bedId:segment.bed,stepId:source.step,
+          segmentId:source.segment,expectedSessionVersion:segment.version,...corrected,evidence}}
+    })
+    assert.equal(result.status(),200,await result.text())
+  }
+  const facts=async()=> (await pool.query(`SELECT record_completed_at,record_completed_by,
+    discharge_recorded_at,discharge_recorded_by,completed_sessions,status,closure_decision
+    FROM treatment_courses WHERE id=$1`,[source.course])).rows[0]
+  const path='flow/'+source.target
+  const row=x=>x.page.getByRole('region',{name:'Danh sách công việc'}).getByRole('button',{name:/POS15-SEPARATE/})
+  const submit=async(name,ok)=>{
+    await click(receiver,name)
+    await confirm(receiver,ok)
+  }
+  const load=async()=> (await receiver.get(path)).json()
+  async function write(x,d,reviewId,key=crypto.randomUUID()){
+    const auth=await (await x.get('auth/me')).json()
+    const {recordId,recordVersion,visitId,visitVersion,courseId}=d
+    const command={recordId,recordVersion,visitId,visitVersion,courseId,confirmed:true,
+      ...reviewId?{action:'REVIEW_EXECUTION',reviewId}:{action:'DISCHARGE'}}
+    return x.request.post(x.origin+'/api/v1/courses/'+courseId+(reviewId?'/review-execution':'/discharge'),{
+      headers:{Origin:x.origin,'X-CSRF-Token':auth.csrfToken,'Idempotency-Key':key},
+      data:{expectedRecoveryEpoch:d.epoch,expectedConfigVersion:d.configVersion,command}})
+  }
+  await Promise.all([checker.login('records','RECORDS'),receiver.login('discharge','RECORDS')])
+  await row(receiver).click()
+  await submit('Chỉ hoàn thiện','Xác nhận hoàn thiện')
+  await button(receiver,'Ghi nhận ra viện').waitFor()
+  const prior=await load()
+  const verified=await facts()
+  assert.ok(verified.record_completed_at)
+  await amend(first,second,'Phiếu đối chiếu A')
+  await amend(second,third,'Phiếu đối chiếu B')
+  assert.equal((await write(receiver,prior)).status(),409)
+  // Keep the original selection. The legacy desk and position portal share the event stream.
+  await receiver.page.getByText('Phiếu đối chiếu A',{exact:true}).waitFor()
+  await receiver.page.getByText('Còn 2 thay đổi cần kiểm',{exact:true}).waitFor()
+  const filter=receiver.page.getByLabel('Trạng thái hồ sơ')
+  await filter.selectOption({label:'Cần kiểm lại thủ thuật'})
+  await row(receiver).filter({hasText:'Cần kiểm lại thủ thuật'}).click()
+  const check='Đã đối chiếu thủ thuật'
+  await receiver.page.getByText('Phiếu đối chiếu A',{exact:true}).waitFor()
+  assert.equal(await button(receiver,'Ghi nhận ra viện').count(),0)
+  const d=await load()
+  assert.equal(d.recordHistory.reviews.length,2)
+  assert.equal(d.recordHistory.verifiedAt,+verified.record_completed_at)
+  assert.equal((await checker.get(path)).status(),404)
+  assert.equal((await write(checker,d,d.recordHistory.reviews[0].id)).status(),404)
+  assert.equal((await write(receiver,d,crypto.randomUUID())).status(),409)
+  await layout(receiver,'doi-chieu-thuc-hien')
+  await filter.selectOption('all')
+  const [receipt]=await Promise.all([
+    receiver.page.waitForResponse(res=>res.request().method()==='POST'&&res.url().endsWith('/review-execution')),
+    submit(check,'Xác nhận đã kiểm')
+  ])
+  assert.equal(receipt.status(),200)
+  const replay=await write(receiver,d,d.recordHistory.reviews[0].id,receipt.request().headers()['idempotency-key'])
+  assert.equal(replay.status(),200)
+  assert.deepEqual(await replay.json(),await receipt.json())
+  await receiver.page.getByText('Phiếu đối chiếu B',{exact:true}).waitFor()
+  assert.equal((await write(receiver,d,d.recordHistory.reviews[0].id)).status(),409)
+  assert.equal(await button(receiver,'Ghi nhận ra viện').count(),0)
+  await submit(check,'Xác nhận đã kiểm')
+  await button(receiver,'Ghi nhận ra viện').waitFor()
+  assert.deepEqual(await facts(),verified)
+  assert.equal((await load()).recordHistory.reviews.filter(r=>r.reviewedAt&&r.reviewer).length,2)
+  console.info('POS-05-S4 · Hai lần sửa của buổi trước, phân công, lọc, chặn ra viện và phiên bản cũ')
+  if(process.argv.includes('--record-race')){
+    const ready=await load()
+    // Block one synthetic patient, then line both commands up behind that lock.
+    // Query only blocker PIDs, never sessions' statements or payloads.
+    const gate=await pool.connect()
+    const dischargeFirst=process.argv.includes('--discharge-first')
+    const correct=()=>amend(third,{...third,end:first.end-60000},'Phiếu đối chiếu C')
+    const discharge=()=>write(receiver,ready)
+    const waitForBlocked=async pid=>{
+      for(let i=0;i<250;i++){
+        const {rows}=await pool.query(`SELECT pid FROM pg_stat_activity
+          WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid))`,[pid])
+        if(rows.length)return rows[0].pid
+        await new Promise(resolve=>setTimeout(resolve,20))
+      }
+      throw new Error('Expected the second record writer to wait on the first')
+    }
+    const jobs=[]
+    try{
+      await gate.query('BEGIN')
+      const {rows:[lock]}=await gate.query(`SELECT pg_backend_pid() AS pid FROM patients p
+        JOIN treatment_courses c ON c.patient_id=p.id WHERE c.id=$1 FOR UPDATE OF p`,[source.course])
+      jobs.push(dischargeFirst?discharge():correct())
+      const blocker=await waitForBlocked(lock.pid)
+      jobs.push(dischargeFirst?correct():discharge())
+      await waitForBlocked(blocker)
+    }finally{
+      await gate.query('ROLLBACK')
+      gate.release()
+    }
+    const response=(await Promise.all(jobs))[dischargeFirst?0:1]
+    assert.equal(response.status(),dischargeFirst?200:409,await response.text())
+    const snapshot=await facts()
+    assert.equal(!!snapshot.discharge_recorded_at,response.status()===200)
+    const active=await load()
+    assert.equal(active.recordHistory.reviews.filter(x=>!x.reviewedAt).length,1)
+    assert.equal(active.recordHistory.reviews[2].evidence,'Phiếu đối chiếu C')
+    const result=await write(receiver,active,active.recordHistory.reviews[2].id)
+    assert.equal(result.status(),200,await result.text())
+    assert.deepEqual(await facts(),snapshot)
+    if(response.status()===409)assert.equal((await write(receiver,await load())).status(),200)
+    assert.equal((await pool.query("SELECT FROM audit_logs WHERE action_code='WEB_DISCHARGE'")).rowCount,1)
+    assert.equal((await receiver.get(path)).status(),404)
+    assert.equal((await facts()).completed_sessions,2)
+    assert.ok((await (await writer.get('reports/daily-executions/pending')).text()).includes(source.day))
+    console.info('POS-05-S4 · Ghi đồng thời, ra viện trả',response.status(),'· 1 lần ra viện, giữ việc kiểm và ngày xuất lại')
+    return
+  }
+  await submit('Ghi nhận ra viện','Xác nhận ra viện')
+  await row(receiver).waitFor({state:'detached'})
+  const original=await facts()
+  assert.ok(original.discharge_recorded_at)
+  await amend(third,{...third,end:first.end-60000},'Phiếu đối chiếu C')
+  await row(receiver).filter({hasText:'Cần kiểm lại thủ thuật'}).click()
+  await receiver.page.getByText('Phiếu đối chiếu C',{exact:true}).waitFor()
+  assert.equal(await button(receiver,'Ghi nhận ra viện').count(),0)
+  const after=await load()
+  assert.equal(after.recordHistory.dischargedAt,+original.discharge_recorded_at)
+  assert.equal(after.recordHistory.dischargedBy,'Hồ sơ có quyền ra viện')
+  assert.equal((await checker.get(path)).status(),404)
+  await receiver.page.locator('summary').filter({hasText:'Lịch sử hồ sơ'}).first().click()
+  await receiver.page.getByText('Ghi ra viện',{exact:true}).waitFor()
+  await layout(receiver,'kiem-lai-sau-ra-vien')
+  await submit(check,'Xác nhận đã kiểm')
+  await row(receiver).waitFor({state:'detached'})
+  assert.deepEqual(await facts(),original)
+  assert.equal((await receiver.get(path)).status(),404)
+  assert.equal((await pool.query("SELECT FROM audit_logs WHERE action_code='WEB_REVIEW_EXECUTION'")).rowCount,3)
+  const pending=await writer.get('reports/daily-executions/pending')
+  assert.equal(pending.status(),200)
+  assert.ok((await pending.text()).includes(source.day))
+  assert.equal((await pool.query("SELECT FROM audit_logs WHERE action_code='EXECUTION_CORRECT'")).rowCount,3)
+  console.info('EXE-11 → POS-05-S4 → RPT-04 · Lệnh thật, sau kiểm vẫn còn nhắc xuất lại ngày liên quan')
+  console.info('POS-05-S4 · Sau ra viện chỉ mở việc rà lại, giữ người, thời điểm, 2 buổi và quyết định')
+}

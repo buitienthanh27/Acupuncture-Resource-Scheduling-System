@@ -1,0 +1,7 @@
+.review{display:grid;gap:var(--cf-gap);min-width:0;overflow-wrap:anywhere}
+.review header{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.review header strong{color:var(--cf-warning);font-size:13px}
+.review dl{margin:0;display:grid;gap:4px}
+.review dl>div{display:grid;grid-template-columns:6em minmax(0,1fr);gap:6px}
+.review dd{margin:0;white-space:pre-wrap}
+.review dt,.review small{color:var(--cf-secondary)}

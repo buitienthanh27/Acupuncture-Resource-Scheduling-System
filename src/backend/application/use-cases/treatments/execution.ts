@@ -369,6 +369,9 @@ export class ExecuteTreatment {
         await o.security.require(tx,user.actor,permission,closeout)
         const replay=await o.security.claim(tx,action)
         if(replay)return {receipt:replay,changed:false}
+        // A correction and a web discharge can target different visits of one course.
+        // Match clinicalFlow.change: operational state before patient and course.
+        if(input.kind==='CORRECT')await o.windows.current(tx,true)
         const original=await store.load(tx,input.sessionId,true)
         const t=structuredClone(original)
         check(t.version===input.expectedSessionVersion&&input.visitId===t.visit&&t.bed===input.bedId,'STALE_REVISION')
@@ -404,7 +407,12 @@ export class ExecuteTreatment {
           employeeId:input.employeeId,recipientId:input.recipientId,moveId:input.moveId,machineId:input.machineId,
           ...correction,alarmId:input.alarmId,pauseId:input.pauseId,at,recordedAt:now}
         const receipt={value,pending:false,...await o.revisions.advance(tx,user.actor)}
-        if(correction)await this.d.invalidateDaily(tx,user.actor,correction.dates,receipt.revision,t.id,now)
+        if(correction){
+          check(input.stepId,'INVALID_STEP')
+          await store.queueRecordReview(tx,{...correction,visitId:t.visit,sessionId:t.id,stepId:input.stepId,
+            actor:user.actor,reason:user.reason,at:now})
+          await this.d.invalidateDaily(tx,user.actor,correction.dates,receipt.revision,t.id,now)
+        }
         await o.security.record(tx,{event:operation,actor:user.actor,at:now,reason:user.reason,entityType:'session',
           entity:t.id,before:{status:original.status,version:t.version},after:{...value,revision:receipt.revision}},closeout)
         await o.security.remember(tx,action,receipt)

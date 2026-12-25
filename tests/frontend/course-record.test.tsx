@@ -147,3 +147,45 @@ it('Chỉ hiển thị tiến độ có căn cứ và giữ nguyên số buổi 
   expect(screen.queryByRole('table')).toBeNull()
   expect(screen.queryByText('Lịch sử hồ sơ')).toBeNull()
 })
+
+it('7.17 Chặn xác nhận sớm khi đợt còn việc mở, giữ quyền trả bổ sung',()=>{
+  const {rerender}=render(view({workOpen:true,mayRecordDischarge:true}))
+  expect(screen.getByText(/Còn việc chưa hoàn tất/)).toBeTruthy()
+  expect(action('Yêu cầu bổ sung')).not.toBeNull()
+  expect(action('Chỉ hoàn thiện')).toBeNull()
+  expect(action('Hoàn thiện và ghi ra viện')).toBeNull()
+  rerender(view({workOpen:true,verified:true,mayRecordDischarge:true}))
+  expect(action('Ghi nhận ra viện')).toBeNull()
+  rerender(view({workOpen:false,verified:true,mayRecordDischarge:true}))
+  expect(action('Ghi nhận ra viện')).not.toBeNull()
+})
+
+it('7.19 Phân biệt hai thay đổi cùng giây, giữ nhắc xuất và yêu cầu đúng quyền kiểm',()=>{
+  const previous={employee:'KTV thử',start:51000,end:56000}
+  const review={id:'change1',procedure:'Thủ thuật thử',actor:'Người sửa',reason:'Đối chiếu sổ',evidence:'Phiếu gốc',
+    previous,corrected:{...previous,end:56001},reviewedAt:null,reviewer:null,at:75000,dates:['2026-12-17','2026-12-18']}
+  const recordHistory={verifiedAt:60000,verifiedBy:'Người kiểm',dischargedAt:null,dischargedBy:null,paperChecks:[],reviews:[review]}
+  const info={verified:true,mayRecordDischarge:true,recordHistory}
+  const submit='Đã đối chiếu thủ thuật'
+  const send=vi.fn()
+  const {rerender}=render(view({...info,actions:['READ_DETAIL','DISCHARGE']},send))
+  expect(action('Ghi nhận ra viện')).toBeNull()
+  expect(action(submit)).toBeNull()
+  expect(screen.getByText(/Cần người có quyền hoàn thiện/)).toBeTruthy()
+  rerender(view({...info,actions:['COMPLETE_RECORD']},send))
+  expect(action(submit)).toBeNull()
+  rerender(view({...info,actions:['READ_DETAIL','COMPLETE_RECORD']},send))
+  const table=screen.getByRole('table',{name:'Đối chiếu thực hiện'})
+  expect(within(table).getByText(/\.001$/)).toBeTruthy()
+  expect(within(table).queryByText('KTV thử')).toBeNull()
+  expect(screen.getByText(/17\/12\/2026, 18\/12\/2026/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:submit}))
+  expect(send).not.toHaveBeenCalled()
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button',{name:'Xác nhận đã kiểm'}))
+  expect(send.mock.calls[0]![1]).toEqual({action:'REVIEW_EXECUTION',visitId:'v',visitVersion:7,courseId:'c',
+    recordId:'r',recordVersion:2,reviewId:'change1',confirmed:true})
+  expect(coursePath(send.mock.calls[0]![1])).toBe('courses/c/review-execution')
+  rerender(view({...info,recordHistory:{...recordHistory,reviews:[{...review,reviewedAt:76000,reviewer:'Hồ sơ A'}]}}))
+  expect(action(submit)).toBeNull()
+  expect(action('Ghi nhận ra viện')).not.toBeNull()
+})

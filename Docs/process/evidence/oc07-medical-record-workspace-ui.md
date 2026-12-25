@@ -30,4 +30,4 @@ Ngày 25/12/2026. Dữ liệu giả, PostgreSQL 18 cô lập, Chrome 159. Phạm
 
 ## Giới hạn và việc tiếp theo
 
-API chỉ trả giấy hiện tại và nội dung của phiên bản liền trước. Chưa có tệp bản gốc để xem trước, tên người kiểm lại và toàn bộ chuỗi bàn giao. Trạng thái được giao chỉ thể hiện quyền hiện tại. Sau khi bàn giao thành công, người cũ không còn thấy chi tiết. Giữ mở 7.17 và 7.19 cho đối chiếu tại cơ sở theo G2 và luồng rà lại dữ liệu thực hiện theo EXE-11, RPT-04. Không suy rộng kết quả kiểm giấy sang các loại đính chính này.
+Tại mốc refactor `1ae6d60`, API chỉ trả giấy hiện tại và nội dung của phiên bản liền trước. Chưa có tệp bản gốc để xem trước, tên người kiểm lại và toàn bộ chuỗi bàn giao. Trạng thái được giao chỉ thể hiện quyền hiện tại. Sau khi bàn giao thành công, người cũ không còn thấy chi tiết. Giữ mở 7.17 và 7.19 cho đối chiếu tại cơ sở theo G2 và luồng rà lại dữ liệu thực hiện theo EXE-11, RPT-04. Không suy rộng kết quả kiểm giấy sang các loại đính chính này. Xem [lần kiểm tiếp theo của 7.17 và 7.19](oc07-record-recheck.md) cho dữ liệu thực hiện và lịch sử người kiểm.

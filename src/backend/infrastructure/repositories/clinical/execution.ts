@@ -1,3 +1,4 @@
+import {queueReview} from './record-reviews.js'
 import type {PoolClient} from 'pg'
 import type {ClosedPart,ExecutionStore,RecordOfCare,Range} from '../../../application/ports/clinical/execution.js'
 import type {BedSegment,Step} from '../../../domain/clinical/execution.js'
@@ -11,6 +12,9 @@ const changed=(a:unknown,b:unknown)=>JSON.stringify(a)!==JSON.stringify(b)
 
 export class PgExecution implements ExecutionStore {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
+  queueRecordReview(tx:Tx,change:Parameters<ExecutionStore['queueRecordReview']>[1]){
+    return queueReview(this.resolve(tx),change)
+  }
   async deadlines(tx:Tx){
     const rows=(await this.resolve(tx).query<{id:string;deadline:number;seen:string[]}>(`
       SELECT st.id,${ms('st.actual_started_at + (upper(st.planned_range) - lower(st.planned_range))')} AS deadline,

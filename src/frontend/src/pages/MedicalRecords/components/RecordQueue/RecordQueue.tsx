@@ -35,7 +35,7 @@ export default function RecordQueue({jobs,selected,busy,pick}:{jobs:readonly Job
     <div className={s.scroll} ref={list}>{visible.map(job=><button className={s.row+' '+r.recordRow}
       key={job.visitId} data-visit={job.visitId} aria-current={job.visitId===selected} disabled={busy} onClick={()=>pick(job.visitId)}>
       <strong>{job.patientName}</strong><small>{job.patientCode}</small>
-      <span data-tone={job.next==='Cần kiểm lại giấy'||job.next.startsWith('Chờ ')?'attention':'normal'}>{job.next}</span>
+      <span data-tone={job.next.startsWith('Cần kiểm lại')||job.next.startsWith('Chờ ')?'attention':'normal'}>{job.next}</span>
     </button>)}
     {!visible.length&&(jobs.length?<EmptyState title="Không tìm thấy hồ sơ" reset={reset}/>:
       <EmptyState title="Chưa có hồ sơ được giao"/>)}</div>

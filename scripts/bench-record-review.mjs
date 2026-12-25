@@ -1,0 +1,59 @@
+// Run after web:build. All SQL is scoped to sandbox(), which owns and drops this schema.
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {sandbox} from './demo/database.mjs'
+import {demoFixture} from './demo/seed.mjs'
+import {seedPositions} from './demo/positions.mjs'
+
+const db=await sandbox()
+try{
+  await demoFixture(db).seed(randomUUID())
+  await seedPositions(db)
+  const client=await db.pool.connect()
+  try{
+    await client.query('BEGIN')
+    const q=(sql,args=[])=>client.query(sql,args)
+    const index='record_jobs_by_visit'
+    const definition=(await q('SELECT indexdef FROM pg_indexes WHERE schemaname=current_schema() AND indexname=$1',[index])).rows[0].indexdef
+    await q('DROP INDEX '+index)
+    await q(`CREATE TEMP TABLE batch AS SELECT uuidv4() AS patient,uuidv4() AS course,uuidv4() AS visit,n
+      FROM generate_series(1,30000) n;
+      INSERT INTO patients(id,internal_code,display_name)
+      SELECT patient,'REC-'||n,'Hồ sơ thử' FROM batch;
+      INSERT INTO treatment_courses(id,patient_id,course_no,default_package_id,total_sessions,completed_sessions,status,started_at)
+      SELECT course,patient,1,p.id,1,1,'COMPLETED',now()-interval '1 day' FROM batch JOIN service_packages p ON p.code='PKG_M';
+      INSERT INTO visits(id,patient_id,course_id,session_number_target,status,arrived_at,checked_in_by_user_id,intake_window_snapshot)
+      SELECT visit,patient,course,1,'COMPLETED',now(),u.id,'{"windowKey":"BENCH"}' FROM batch JOIN users u ON u.username='doctor'`)
+    const insert=`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by,status,assigned_at,ended_at)
+      SELECT uuidv4(),visit,'RECORDS',u.id,u.id,'DONE',now()-interval '1 minute',now()
+      FROM batch JOIN users u ON u.username='records' WHERE n<=$1`
+    await q(insert,[30000])
+    await q('ANALYZE visits; ANALYZE visit_work_assignments')
+    const course=(await q('SELECT course FROM batch WHERE n=5000')).rows[0].course
+    const lookup=`SELECT a.visit_id,a.recipient_id,a.status FROM visits v JOIN visit_work_assignments a ON a.visit_id=v.id
+      WHERE v.course_id=$1 AND a.position='RECORDS' AND a.status<>'CANCELLED'
+      ORDER BY a.ended_at DESC NULLS FIRST,a.assigned_at DESC,a.id DESC LIMIT 1 FOR UPDATE OF a`
+    const result=(await q(lookup,[course])).rows
+    assert.equal(result.length,1)
+    async function measure(label,sql,args){
+      const {rows}=await q('EXPLAIN (ANALYZE,BUFFERS,WAL,FORMAT JSON) '+sql,args)
+      const report=rows[0]['QUERY PLAN'][0],plan=report.Plan
+      console.info(label,{ms:report['Execution Time'],hit:plan['Shared Hit Blocks'],read:plan['Shared Read Blocks'],
+        walBytes:plan['WAL Bytes'],usesNewIndex:JSON.stringify(plan).includes(index)})
+    }
+    for(const step of ['before','after']){
+      if(step==='after'){
+        await q(definition)
+        console.info('index bytes', (await q('SELECT pg_relation_size($1) AS bytes',[index])).rows[0].bytes)
+      }
+      assert.deepEqual((await q(lookup,[course])).rows,result)
+      await measure(step+' lookup',lookup,[course])
+      await q('SAVEPOINT sample')
+      await measure(step+' 1000 inserts',insert,[1000])
+      await q('ROLLBACK TO SAVEPOINT sample')
+    }
+  }finally{
+    await client.query('ROLLBACK')
+    client.release()
+  }
+}finally{await db.close()}

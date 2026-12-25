@@ -12,6 +12,7 @@ export function coursePath(command:{action:string;courseId?:unknown;queryId?:unk
     case 'REQUEST_DETAIL':return course+'/issues'
     case 'SUBMIT_DETAIL':return issue+'/resubmit'
     case 'COMPLETE_RECORD':return command.queryId?issue+'/verify':course+'/complete-record'
+    case 'REVIEW_EXECUTION':return course+'/review-execution'
     case 'DISCHARGE':return course+'/discharge'
   }
 }
