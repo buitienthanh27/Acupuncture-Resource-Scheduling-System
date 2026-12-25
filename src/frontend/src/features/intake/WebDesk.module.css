@@ -43,6 +43,9 @@
 .drawer footer{border:0;border-top:1px solid var(--cf-rule)}
 .drawerBody{overflow:auto;overscroll-behavior:contain;padding:var(--cf-space)}
 .drawerBody fieldset{padding:0;margin:0 0 14px;min-width:0;border:0}
+.fieldError{display:block;margin-top:4px;color:var(--cf-danger);font-weight:500}
+.drawer input:enabled[aria-invalid=true]:not(:focus){border-color:var(--cf-danger)}
+.drawer :is(input,button):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .drawer label.check,.dateForm label.check{display:flex;align-items:center;gap:8px;min-height:44px}
 .dateForm label.check input{width:20px;height:20px;min-height:0}
 .check input{width:20px;min-height:0;height:20px;accent-color:var(--cf-green)}

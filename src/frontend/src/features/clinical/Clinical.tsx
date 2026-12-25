@@ -216,7 +216,8 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
       {other.length>0&&station&&<Running timers={other} server={station.now} select={pick} disabled={busy}/>}
       {warning&&<div className={s.warning} role="alert">{warning}<button onClick={()=>{report('');refreshAll()}}>Tải lại</button></div>}
       {!items?(!failed&&<p role="status">Đang cập nhật…</p>):doctor&&shared?
-        queue?.data&&(queue.data.enabled||queue.data.verificationEnabled)?<ReviewQueue queue={queue.data} viewer={user.id} control={{busy:busy||queue.refreshing,send,refresh:refreshAll}}
+        queue?.data&&(queue.data.enabled||queue.data.verificationEnabled)?<ReviewQueue queue={queue.data} viewer={user.id}
+          refreshing={queue.refreshing} control={{busy,send,refresh:refreshAll}}
           back={()=>showShared(false)} leave={leave} draft={edit}/>:
           <div className={s.empty}><p>{queue?.error??'Đang kiểm tra quyền duyệt…'}</p>
             <button onClick={()=>showShared(false)}>Về Bàn khám</button></div>

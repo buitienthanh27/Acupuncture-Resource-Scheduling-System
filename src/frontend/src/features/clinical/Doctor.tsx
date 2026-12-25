@@ -24,7 +24,7 @@ export function AssessmentFields({subject,value,change}:{subject:string;value:As
 }
 
 function Screening({data,control,job}:Props){
-  const {ask,modal}=useConfirmation(control.busy)
+  const {ask,modal}=useConfirmation(control.busy,[data.visitId,job.visitVersion,data.visitVersion].join(':'))
   const bp=data.pressure
   return <div className={w.vitals}>
     <span>{data.returning?'Quay lại':data.returning===false?'Khám lần đầu':'Lượt khám'}{data.total!=null?' · '+data.completed+'/'+data.total+' buổi':''}</span>
@@ -48,8 +48,8 @@ function Screening({data,control,job}:Props){
 
 function ApproveMachine({control,data,draft,job}:Props){
   const [source,reference]=useState('')
-  const {ask,modal}=useConfirmation(control.busy)
   const step=data.steps?.find(p=>p.pauseId)
+  const {ask,modal}=useConfirmation(control.busy,[data.visitId,data.sessionVersion,step?.id,step?.pauseId].join(':'))
   if(!step||!can(data,'APPROVE_RESUME'))return <div className={s.empty}>Chưa thể duyệt bước này.</div>
   if(step.resumeApproved)return <p className={s.info}>Đã duyệt. Chờ người thực hiện xác nhận chạy lại máy.</p>
   if(step.canApproveResume===false)return <div className={s.fields}>
@@ -97,12 +97,14 @@ function SheetOrFields({children,editing,busy,close}:{children:React.ReactNode;e
 function Prescription(props:Props & {options:Options}){
   const {control,data,options,job,draft}=props
   const {send,busy}=control
-  const {ask,modal}=useConfirmation(busy)
+  const visitRevision=JSON.stringify([data.epoch,data.visitId,data.visitVersion,data.examVersion,options.historyRevision])
+  const {ask,modal}=useConfirmation(busy,JSON.stringify([visitRevision,job.visitVersion,job.version,
+    data.configVersion,data.clinicalReview?.id,data.clinicalReview?.version]))
   // The existing session provider forgets these values on expiry, role change or logout.
   // Never restore a signature choice, even if the doctor and the assignment still match.
   const [form,setForm,restored]=useEditorState('rx-'+data.visitId+'-'+data.state+'-'+data.examVersion,{
     applied:'',result:'',diagnosis:'',primary:'',packageId:'',source:'',total:data.total?.toString()??'',
-    ids:[] as string[],revision:data.configVersion,recordCategory:false,
+    ids:[] as string[],revision:data.configVersion,visitRevision,recordCategory:false,
     categoryEvidence:assessmentDraft,diagnosisEvidence:assessmentDraft
   })
   const {result,diagnosis,primary,packageId,source,total,ids,revision}=form
@@ -127,10 +129,13 @@ function Prescription(props:Props & {options:Options}){
     else run()
   }
   const selected=options.packages.find(p=>p.id===packageId)
+  const invalidTotal=!Number.isSafeInteger(+total)||+total<1
+  const showTotalError=invalidTotal&&(!!total||!!selected)
   const list=ids.map(id=>options.methods.find(m=>m.procedureId===id)!)
   const pair=selected?.phaseOptions[primary]?.find(p=>ids.length===2&&p.runWithDirect.every((v,i)=>v===ids[i]))
   const enabled=!!pair&&rule===pair.overlapRuleId
-  const fresh=revision===data.configVersion && data.visitVersion===job.visitVersion && data.examVersion===job.version
+  const synced=data.visitVersion===job.visitVersion&&data.examVersion===job.version
+  const fresh=revision===data.configVersion&&synced&&form.visitRevision===visitRevision
   const initial=data.state==='IN_INITIAL_EXAM'
   const input={visitId:data.visitId,visitVersion:data.visitVersion,examVersion:data.examVersion}
   const selectedCode=options.diagnoses.find(d=>d.id===diagnosis)
@@ -145,7 +150,7 @@ function Prescription(props:Props & {options:Options}){
   const canAssessDiagnosis=!!data.mayReviewDiagnosis
   const review=data.clinicalReview
   const baseBlocked=busy||!fresh||!selectedCode||!!primary&&!selectedGroup||!selected||!ids.length||!list.every(Boolean)||!source.trim()||
-    (initial&&!result.trim())||!Number.isSafeInteger(+total)||+total<1||!can(data,'SIGN_ORDER')
+    (initial&&!result.trim())||invalidTotal||!can(data,'SIGN_ORDER')
   const blocked=baseBlocked||!!review||
     (wantsCategory&&(!canAssessCategory||!readyAssessment(form.categoryEvidence)))||
     (needsDiagnosis&&(!canAssessDiagnosis||!readyAssessment(form.diagnosisEvidence)))
@@ -195,9 +200,12 @@ function Prescription(props:Props & {options:Options}){
     <div className={s.body}>
       <Screening {...props}/>
       {restored&&fresh&&(result||source||packageId)&&<p className={s.info} role="status">Đã khôi phục nháp. Kiểm tra lại chỉ định và chọn lại cách kết hợp trước khi ký.</p>}
-      {!fresh&&<div className={s.warning} role="alert">Dữ liệu đã thay đổi. Rà lại thông tin trước khi ký.
+      {!synced?<div className={s.warning} role="status">Đang đối chiếu phiên bản lượt khám.</div>:
+        revision!==data.configVersion?<div className={s.warning} role="alert">Dữ liệu đã thay đổi. Rà lại thông tin trước khi ký.
         <button onClick={()=>{update({revision:data.configVersion,primary:'',diagnosis:'',packageId:'',ids:[],
-          recordCategory:false,categoryEvidence:assessmentDraft,diagnosisEvidence:assessmentDraft});approve('');control.refresh()}}>Chọn lại danh mục</button></div>}
+          recordCategory:false,categoryEvidence:assessmentDraft,diagnosisEvidence:assessmentDraft});approve('');control.refresh()}}>Chọn lại danh mục</button></div>:
+        !fresh&&<div className={s.warning} role="alert">Lượt khám đã thay đổi. Đối chiếu lại trước khi tiếp tục.
+          <button disabled={busy} onClick={()=>update({visitRevision})}>Đã đối chiếu lượt khám</button></div>}
       {needsDiagnosis&&!canAssessDiagnosis&&!review&&<p className={s.warning}>Cần gửi bác sĩ được cấp quyền rà chuỗi mã bệnh.</p>}
       {review&&<section className={s.reviewFields} aria-label="Trạng thái yêu cầu duyệt">
         <h3>{review.status==='READY'?'Đã duyệt · Chờ bác sĩ phụ trách ký':
@@ -280,7 +288,10 @@ function Prescription(props:Props & {options:Options}){
             update({applied:'',packageId:e.target.value,ids:p?.procedureIds??[],total:String(data.total??p?.defaultSessions??'')})
             approve('')
           }}><option value="">Chọn gói</option>{options.packages.map(p=><option key={p.id} disabled={!p.available} value={p.id}>{p.name} · {p.code}</option>)}</select></label>
-          <label>Tổng số buổi<input type="number" min={1} value={total} readOnly={data.total!=null} onChange={e=>update({applied:'',total:e.target.value})}/></label>
+          <label>Tổng số buổi<input type="number" min={1} value={total} readOnly={data.total!=null}
+            aria-invalid={showTotalError} aria-describedby={showTotalError?'rx-total-error':undefined}
+            onChange={e=>update({applied:'',total:e.target.value})}/></label>
+          {showTotalError&&<span id="rx-total-error" role="alert" className={s.fieldError}>Nhập số buổi nguyên từ 1 trở lên.</span>}
 
             {editing&&<>
               <p>Danh sách thủ thuật chỉ thay đổi cho lượt này.</p>
@@ -292,7 +303,7 @@ function Prescription(props:Props & {options:Options}){
               <option value="" disabled>Thêm cuối danh sách</option>
               {options.methods.filter(m=>!ids.includes(m.procedureId)).map(m=><option key={m.id} value={m.procedureId}>{m.name}</option>)}
             </select>
-            <button className={b.primary} onClick={()=>edit(false)}>Xong</button>
+            <button className={b.primary} disabled={invalidTotal} onClick={()=>edit(false)}>Xong</button>
             </>}
           </SheetOrFields>}
           {selected&&<>
@@ -318,11 +329,11 @@ function Prescription(props:Props & {options:Options}){
         title:'Kết thúc khám, bổ sung sau?',message:'Lưu nhận định, trả bàn và chuyển lượt sang chờ bổ sung. Phần chỉ định chưa ký sẽ bị bỏ.',
         action:'Trả bàn',run:()=>void send(data,{action:'FINISH_PENDING',...input,result:result.trim()},'Đã trả bàn. Lượt đang chờ bổ sung.')
       })}>Lưu kết quả và trả bàn</button>}
-      {reviseSent&&<button disabled={busy||!reviewNote.trim()} onClick={()=>sendReview(true)}>Gửi lại để duyệt</button>}
+      {reviseSent&&<button disabled={busy||!fresh||!reviewNote.trim()} onClick={()=>sendReview(true)}>Gửi lại để duyệt</button>}
       {(needsDiagnosis||changingCategory||canRecordSameGroup)&&(!reviewFresh||changesRequested)&&
         <button disabled={baseBlocked||enabled&&!fits||changesRequested&&!reviewNote.trim()} onClick={()=>sendReview()}>
           {review?'Gửi bản chỉnh sửa':'Gửi duyệt chuyên môn'}</button>}
-      {review?.status==='READY'?<Action busy={busy} disabled={!reviewFresh} onClick={signReviewed}>
+      {review?.status==='READY'?<Action busy={busy} disabled={!fresh||!reviewFresh} onClick={signReviewed}>
         <Icon name="ready"/>Ký bản đã duyệt</Action>:
         <Action busy={busy} disabled={blocked||enabled&&!fits} onClick={sign}>
           <Icon name="ready"/>{enabled?'Ký chỉ định kết hợp':'Ký chỉ định'}</Action>}

@@ -332,11 +332,16 @@ try{
   await hit(confirm,'Mở khóa tài khoản')
   await owner.getByRole('row').filter({hasText:'Tiếp nhận ca chiều'}).getByText('Hoạt động').waitFor()
   await login(phone,'new.reception',next)
-  await phone.getByRole('heading',{name:'Tiếp nhận',exact:true}).waitFor()
+  const checkReceptionTab=async()=>{
+    await phone.getByRole('heading',{name:'Bệnh nhân',exact:true}).waitFor()
+    await phone.getByRole('tab',{name:'Tiếp nhận',exact:true,selected:true}).waitFor()
+    assert.equal((await (await get(phone,'auth/me')).json()).position,'RECEPTION')
+  }
+  await checkReceptionTab()
   await phone.goto('/change-password')
   await phone.locator('[name=current]').waitFor()
   await phone.goBack()
-  await phone.getByRole('heading',{name:'Tiếp nhận',exact:true}).waitFor()
+  await checkReceptionTab()
   assert.equal(await phone.getByText('Bác sĩ mẫu A').count(),0)
   assert.equal(await phone.getByRole('button',{name:'Chuyển sang Hồ sơ'}).count(),0)
   assert.deepEqual(failures,[])

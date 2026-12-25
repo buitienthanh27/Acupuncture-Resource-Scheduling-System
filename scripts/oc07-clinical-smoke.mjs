@@ -21,10 +21,11 @@ const combinedDischarge=process.argv.includes('--combined-discharge')
 const sharedExit=process.argv.includes('--shared-exit')
 const proxyCompletion=process.argv.includes('--proxy-completion')
 const recordRecheck=process.argv.includes('--record-recheck')
+const workspaceUX=process.argv.includes('--workspace-ux')
 const paperClosure=process.argv.includes('--paper-closure')
 let fixture
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,
-  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck?
+  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -171,6 +172,10 @@ clinicalSmoke: try {
     await exercisePaperClosure({doctor:a,dispatch:b,records:c,station,fixture,click,button,confirm,layout})
     assert.deepEqual(errors,[])
     break clinicalSmoke
+  }
+  if(workspaceUX){
+    const {checkReception}=await import('./demo/workspace-ux.mjs')
+    await checkReception({station,button,errors,demo})
   }
   const [jobs]=await Promise.all([a.login('doctor','DOCTOR'),b.login('dispatch','DISPATCH'),
     c.login(selfResume?'doctor':'tech2','TECHNICIAN')])
@@ -348,12 +353,27 @@ clinicalSmoke: try {
     if(policyMode==='PROCEDURE')await a.page.getByText('Rà chuỗi mã bệnh',{exact:true}).waitFor()
     else await a.page.getByText(/Rà nhóm Vai gáy · Ngày 21\. Mốc xác nhận/).waitFor()
     assert.equal(await group.inputValue(),options.primaryGroups.find(g=>g.name==='Vai gáy').id)
+    // The fixture just changed the clinical history behind an open draft.
+    if((await read(a)).options.historyRevision!==options.historyRevision){
+      const check=button(a,'Đã đối chiếu lượt khám')
+      await check.waitFor()
+      assert.equal(await button(a,'Lưu kết quả và trả bàn').isDisabled(),true)
+      assert.equal(await a.page.getByLabel('Nhận định của bác sĩ').inputValue(),'Khám thử tại bàn')
+      await check.press('Enter')
+      await check.waitFor({state:'detached'})
+    }
     console.info('POS-11-S1 · Không nhắc ngày 20, hiển thị đúng ngày 21 và giữ nhóm đã chọn')
   }
   await a.page.getByLabel('Mã bệnh').selectOption({index:1})
   await a.page.getByLabel('Căn cứ chỉ định').fill('Sổ thử nghiệm')
   await click(a,'Áp dụng mẫu')
   await a.page.getByText(/Đã áp dụng mẫu Vai gáy/).waitFor()
+  if(workspaceUX){
+    const {checkClinical}=await import('./demo/workspace-ux.mjs')
+    await checkClinical({a,b,c,station,fixture,id,button,errors})
+    assert.deepEqual(errors,[])
+    break clinicalSmoke
+  }
   assert.equal(await a.page.getByLabel('Gói điều trị').count(),0)
   if(policyMode){
     const detail=await read(a),pkg=detail.options.packages.find(p=>p.code==='PKG_EC')
@@ -476,8 +496,20 @@ clinicalSmoke: try {
     const remaining=await find(reviewer),status=await queue(reviewer)
     const returnRequest={action:'DECIDE_CLINICAL_REVIEW',outcome:'RETURN',reviewId:remaining.id,reviewVersion:remaining.version,
       part:'DIAGNOSIS',reason:'Cần tóm tắt lần đối chiếu mới'}
-    assert.equal((await write(reviewer,status,returnRequest)).status(),200)
-    await click(a,'Về Bàn khám')
+    // Reproduce a slow SSE refresh while the doctor navigates back to the visit.
+    const resume=Promise.withResolvers()
+    await a.page.route('**/api/v1/clinical-reviews',async route=>{
+      await resume.promise
+      await route.continue()
+    },{times:1})
+    try{
+      assert.equal((await write(reviewer,status,returnRequest)).status(),200)
+      const section=a.page.getByRole('region',{name:'Hàng chờ duyệt chuyên môn'})
+      await section.locator('[aria-busy=true]').waitFor()
+      assert.equal(await button(a,'Về Bàn khám').isEnabled(),true)
+      await click(a,'Về Bàn khám')
+      await section.waitFor({state:'detached'})
+    }finally{resume.resolve()}
     await a.page.getByText('Cần bổ sung căn cứ',{exact:true}).waitFor()
     assert.equal(await find(reviewer),undefined)
     const returned=await read(a)
@@ -724,12 +756,28 @@ clinicalSmoke: try {
   await click(b,'Phòng thủ thuật')
   await click(b,/^Phân giường G/)
   if(sequential){
-    const current=await board()
-    const done=await write(b,current,{action:'ALLOCATE',revision:current.plan.revision,proposal:current.plan.proposal})
-    assert.equal(done.status(),200)
-    const response=b.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/flow'))
-    await confirm(b,'Xác nhận phân giường')
-    const conflict=await response
+    // Hold the real UI command in flight. If the other station writes before the
+    // click, SSE can already have disabled the button and there is no stale POST.
+    const path=b.origin+'/api/v1/flow'
+    const hold=Promise.withResolvers()
+    const delay=async route=>{
+      if(route.request().method()==='POST')await hold.promise
+      await route.continue()
+    }
+    await b.page.route(path,delay)
+    const [pending]=await Promise.all([
+      b.page.waitForRequest(r=>r.method()==='POST'&&r.url()===path),
+      confirm(b,'Xác nhận phân giường')
+    ])
+    try{
+      assert.equal(pending.postDataJSON().command.action,'ALLOCATE')
+      const current=await board()
+      const done=await write(b,current,{action:'ALLOCATE',revision:current.plan.revision,proposal:current.plan.proposal})
+      assert.equal(done.status(),200)
+    }finally{hold.resolve()}
+    const conflict=await pending.response()
+    await b.page.unroute(path,delay)
+    assert.ok(conflict)
     assert.ok([409,422].includes(conflict.status()))
     assert.equal((await conflict.json()).error.code,'STALE_REVISION')
     await b.page.getByRole('alert').filter({hasText:'Dữ liệu đã thay đổi'}).first().waitFor()

@@ -62,8 +62,11 @@ export function Confirmation({value,cancel,accept,blocked}:{value:Decision;cance
   </dialog>,document.body)
 }
 
-export function useConfirmation(busy=false){
-  const [value,ask]=useState<Decision>()
+export function useConfirmation(busy=false,scope?:string){
+  const [pending,ask]=useState<Decision & {scope:string|undefined}>()
+  // A decision captures its command. Never offer it for a different target or revision.
+  const value=pending?.scope===scope?pending:undefined
+  useEffect(()=>{if(pending&&!value)ask(undefined)},[pending,value])
   const submitted=useRef(false)
   function cancel(){if(!busy)ask(undefined)}
   function accept(){
@@ -72,7 +75,7 @@ export function useConfirmation(busy=false){
     ask(undefined)
     value.run()
   }
-  return {ask:(next:Decision)=>{if(!busy&&!value){submitted.current=false;ask(next)}},
+  return {ask:(next:Decision)=>{if(!busy&&!value){submitted.current=false;ask({...next,scope})}},
     modal:value&&<Confirmation value={value} blocked={busy} cancel={cancel} accept={accept}/>}
 }
 

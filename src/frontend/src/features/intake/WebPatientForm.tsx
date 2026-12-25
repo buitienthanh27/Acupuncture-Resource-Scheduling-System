@@ -1,13 +1,14 @@
 import {useEffect,useRef,useState} from 'react'
+import usePatientFieldErrors from '../../hooks/usePatientFieldErrors'
+import type {PatientDraft as Draft} from '../../types/patient.type'
 import {useDrawer} from '../Confirmation'
 import {useEditorState} from '../account/EditorMemory'
 import {ApiError} from '../resources/api'
 import type {Session} from '../resources/resources'
-import {deskPost,deskProblem,displayDay,type DeskState,type Review} from './web-desk'
+import {deskPost,deskProblem,displayDay,localDay,type DeskState,type Review} from './web-desk'
 import base from '../resources/Resources.module.css'
 import s from './WebDesk.module.css'
 
-type Draft={displayName:string;phone:string;birthYear:string;birthDate:string;unknown:boolean}
 const empty:Draft={displayName:'',phone:'',birthYear:'',birthDate:'',unknown:false}
 
 export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,canLookup,canReceive}:{
@@ -15,6 +16,7 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
   save:(draft:object,arrive:boolean)=>Promise<boolean>;lookup:(id:string)=>void;canLookup:boolean;canReceive:boolean
 }){
   const ref=useRef<HTMLDialogElement>(null),running=useRef(false)
+  const nameField=useRef<HTMLInputElement>(null)
   const [draft,set,restored]=useEditorState<Draft>('patients-create-draft',{...empty,displayName:/\p{L}/u.test(term)?term:''})
   const [number,setNumber]=useState('')
   const [review,setReview]=useState<Review|null>(null),[seen,setSeen]=useState(0)
@@ -25,6 +27,7 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
   useEffect(()=>{
     const dialog=ref.current!,trigger=document.activeElement
     dialog.showModal()
+    nameField.current?.focus({preventScroll:true})
     return ()=>{dialog.close();if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus()}
   },[])
   function resetReview(){
@@ -37,8 +40,10 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
   const identity={displayName:draft.displayName.trim(),phone:draft.phone.trim()||undefined,
     birthYear:!draft.unknown && !draft.birthDate && draft.birthYear?Number(draft.birthYear):undefined,
     birthDate:!draft.unknown && draft.birthDate?draft.birthDate:undefined,nationalId:number||undefined}
-  const missing=!identity.displayName||(!draft.unknown&&!identity.birthYear&&!identity.birthDate)
-    || (!!identity.nationalId&&!/^\d{12}$/.test(identity.nationalId))
+  const today=localDay.format(state.now)
+  const {field,errors,touched,prefix,invalid:missing}=usePatientFieldErrors(draft,number,today)
+  const error=(key:keyof typeof errors)=>touched[key]&&errors[key]?
+    <span className={s.fieldError} id={prefix+key} role="alert">{errors[key]}</span>:null
   async function prepare(cursor?:string){
     if(running.current||missing)return
     running.current=true
@@ -82,15 +87,17 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
       <div className={s.drawerBody}>
         {restored&&<p role="status" className={s.subtle}>Đã khôi phục nháp. Nhập lại số căn cước nếu cần và đối chiếu trước khi lưu.</p>}
         <fieldset disabled={busy||loading}>
-          <label>Họ và tên<input autoFocus required maxLength={120} value={draft.displayName} onChange={e=>edit('displayName',e.target.value)}/></label>
-          <label>Điện thoại <small>Không bắt buộc</small><input type="tel" maxLength={30} value={draft.phone} onChange={e=>edit('phone',e.target.value)}/></label>
+          <div><label>Họ và tên<input ref={nameField} {...field('name')} required maxLength={120}
+            value={draft.displayName} onChange={e=>edit('displayName',e.target.value)}/></label>{error('name')}</div>
+          <div><label>Điện thoại <small>Không bắt buộc</small><input {...field('phone')} type="tel" maxLength={30}
+            value={draft.phone} onChange={e=>edit('phone',e.target.value)}/></label>{error('phone')}</div>
           <label className={s.check}><input type="checkbox" checked={draft.unknown} onChange={e=>edit('unknown',e.target.checked)}/> Chưa rõ năm sinh</label>
-          {!draft.unknown&&<div className={s.fields}>
-            <label>Ngày sinh<input type="date" min="1900-01-01" disabled={!!draft.birthYear} value={draft.birthDate} onChange={e=>edit('birthDate',e.target.value)}/></label>
-            <label>Năm sinh<input type="number" min={1900} max={2100} disabled={!!draft.birthDate} value={draft.birthYear} onChange={e=>edit('birthYear',e.target.value)}/></label>
-          </div>}
-          {canLookup&&<label>Số căn cước <small>Không bắt buộc</small><input inputMode="numeric" autoComplete="off"
-            value={number} pattern="[0-9]{12}" maxLength={12} onChange={e=>{setNumber(e.target.value);resetReview()}}/></label>}
+          {!draft.unknown&&<div><div className={s.fields}>
+            <label>Ngày sinh<input {...field('birth')} type="date" min="1900-01-01" max={today} disabled={!!draft.birthYear} value={draft.birthDate} onChange={e=>edit('birthDate',e.target.value)}/></label>
+            <label>Năm sinh<input {...field('birth')} type="number" min={1900} max={today.slice(0,4)} disabled={!!draft.birthDate} value={draft.birthYear} onChange={e=>edit('birthYear',e.target.value)}/></label>
+          </div>{error('birth')}</div>}
+          {canLookup&&<div><label>Số căn cước <small>Không bắt buộc</small><input {...field('number')} inputMode="numeric" autoComplete="off"
+            value={number} pattern="[0-9]{12}" maxLength={12} onChange={e=>{setNumber(e.target.value);resetReview()}}/></label>{error('number')}</div>}
         </fieldset>
         <section data-review tabIndex={-1} aria-label="Đối chiếu hồ sơ nghi trùng">
           {notice&&<p role="alert" className={s.warning}>{notice}</p>}

@@ -114,7 +114,7 @@ export function Guard(){
         prior.current=undefined
         memory.suspended=false
         if(!next.csrfToken||!(delay>0)||current&&(current.recovery!==next.recovery||current.id!==next.id||current.csrfToken!==next.csrfToken||
-          current.roles.join()!==next.roles.join()||current.requiresPasswordChange!==next.requiresPasswordChange)){
+          current.position!==next.position||current.roles.join()!==next.roles.join()||current.requiresPasswordChange!==next.requiresPasswordChange)){
           expired()
           return false
         }

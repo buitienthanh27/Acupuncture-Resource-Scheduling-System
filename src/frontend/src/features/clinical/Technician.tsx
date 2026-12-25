@@ -4,6 +4,7 @@ import {useConfirmation} from '../Confirmation'
 import {can,issueNames,label,time,type Control,type Detail,type Job,type Step} from './types'
 import {Action,duration,Sheet,useClock} from './Workspace'
 import w from './Work.module.css'
+import buttons from '../resources/Resources.module.css'
 import s from './Clinical.module.css'
 
 function title(step:Step){
@@ -134,7 +135,7 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
           disabled={!!next.earliest&&now<next.earliest} onClick={()=>submit('START_STEP','Đã ghi nhận bắt đầu.',next)}>
           Bắt đầu {title(next)}{next.earliest&&now<next.earliest?' · '+duration(next.earliest-now):''}</Action>}
         {can(data,'COMPLETE_STEP')&&live.map((x,i)=><button key={x.id} disabled={control.busy||!x.canFinish}
-          className={!x.canFinish?w.blocked:!next&&!i?w.finish:''} aria-label={'Hoàn tất '+label[x.kind]}
+          className={!x.canFinish?w.blocked:!next&&!i?buttons.primary:''} aria-label={'Hoàn tất '+label[x.kind]}
           onClick={()=>{
             if(x.deadline!==null&&now<x.deadline)review(x)
             else submit('COMPLETE_STEP','Đã hoàn tất bước.',x)

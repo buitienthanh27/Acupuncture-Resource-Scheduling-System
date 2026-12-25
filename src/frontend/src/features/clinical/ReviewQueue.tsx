@@ -10,17 +10,19 @@ const empty={source:'',reason:''}
 const trimmed=(v:typeof empty)=>({source:v.source.trim(),reason:v.reason.trim()})
 type Item=Queue['items'][number]
 
-export function ReviewQueue({queue,viewer,control,back,leave,draft}:{queue:Queue;viewer:string;control:Control;back:()=>void;
+export function ReviewQueue({queue,viewer,control,refreshing,back,leave,draft}:{queue:Queue;viewer:string;control:Control;refreshing:boolean;back:()=>void;
   leave:(next:()=>void)=>void;draft:(dirty:boolean)=>void}){
   const [selected,select]=useState('')
   const item=queue.items.find(row=>row.id===selected)
   const verification=queue.verifications?.find(row=>row.id===selected)
   const count=queue.items.length+(queue.verifications?.length??0)
+  // A background read blocks decisions on stale data, not leaving the queue.
+  const writing=refreshing?{...control,busy:true}:control
   return <section className={s.reviewQueue} aria-label="Hàng chờ duyệt chuyên môn">
     <div className={s.head}><h2>Hàng chờ duyệt</h2><b>{count}</b>
       <button onClick={()=>leave(back)} disabled={control.busy}>Về Bàn khám</button>
     </div>
-    <div className={s.reviewColumns}>
+    <div className={s.reviewColumns} aria-busy={refreshing}>
       <div className={s.list}>
         {queue.items.map(row=><button className={s.row} key={row.id} aria-current={item===row}
           disabled={control.busy} onClick={()=>{if(row.id!==selected)leave(()=>select(row.id))}}>
@@ -33,15 +35,15 @@ export function ReviewQueue({queue,viewer,control,back,leave,draft}:{queue:Queue
         </button>)}
         {!count&&<p className={s.empty}>Chưa có nội dung cần quyền của anh/chị.</p>}
       </div>
-      {verification?<OrderVerification key={verification.id} row={verification} viewer={viewer} control={control} draft={draft}/>:
-        item?<ReviewForm key={item.id} item={item} queue={queue} control={control} draft={draft}/>:
+      {verification?<OrderVerification key={verification.id} row={verification} viewer={viewer} control={writing} draft={draft}/>:
+        item?<ReviewForm key={item.id} item={item} queue={queue} control={writing} draft={draft}/>:
         <p className={s.empty}>{selected?'Nội dung này đã rời hàng chờ.':'Chọn lượt để xem căn cứ và ghi kết quả.'}</p>}
     </div>
   </section>
 }
 
 function ReviewForm({item,queue,control,draft}:{item:Item;queue:Queue;control:Control;draft:(dirty:boolean)=>void}){
-  const {ask,modal}=useConfirmation(control.busy)
+  const {ask,modal}=useConfirmation(control.busy,[item.id,item.version,queue.configVersion].join(':'))
   const [category,setCategory]=useState(empty),[diagnosis,setDiagnosis]=useState(empty)
   const [outcome,setOutcome]=useState<'APPROVE'|'RETURN'|'DECLINE'>('APPROVE')
   const [choice,setPart]=useState<'CATEGORY'|'DIAGNOSIS'>(item.category?'CATEGORY':'DIAGNOSIS')

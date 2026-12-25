@@ -20,6 +20,7 @@ export function useSaveNotice(){
   return [notice,show] as const
 }
 type Notice={id:number;message:string}
+const compact=()=>window.matchMedia('(max-width: 680px)').matches||!!document.querySelector('[data-clinical-workspace]')
 
 function Status({notice,remove}:{notice:Notice;remove:(id:number)=>void}){
   const [hover,over]=useState(false),[focus,inside]=useState(false)
@@ -43,13 +44,14 @@ export function Feedback({children}:{children:ReactNode}){
   useEffect(()=>{update(values=>values.length?[]:values)},[key])
   const notify=useCallback((message:string)=>{
     const next={id:++seq.current,message}
-    update(values=>values.some(v=>v.message===message)?values:[...values,next])
+    const limit=compact()?1:2
+    update(values=>values.some(v=>v.message===message)?values:[...values,next].slice(-limit))
   },[])
   const remove=useCallback((id:number)=>update(values=>values.filter(v=>v.id!==id)),[])
   useEffect(()=>{
     if(!queue.length)return
     const mq=window.matchMedia('(max-width: 680px)')
-    const sync=()=>{pause(!!document.querySelector('dialog[open]'));size(mq.matches||!!document.querySelector('[data-clinical-workspace]'))}
+    const sync=()=>{pause(!!document.querySelector('dialog[open]'));size(compact())}
     const watcher=new MutationObserver(sync)
     watcher.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']})
     mq.addEventListener('change',sync)
@@ -58,7 +60,7 @@ export function Feedback({children}:{children:ReactNode}){
   },[queue.length])
   return <Notify.Provider value={notify}>{children}
     {!paused&&queue.length>0&&<div className={s.stack} data-toast-stack>
-      {queue.slice(0,small?1:2).map(n=><Status key={n.id} notice={n} remove={remove}/>)}
+      {queue.slice(small?-1:-2).map(n=><Status key={n.id} notice={n} remove={remove}/>)}
     </div>}
   </Notify.Provider>
 }
