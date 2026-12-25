@@ -1,0 +1,20 @@
+.viewer{display:grid;min-width:0;gap:var(--cf-gap)}
+.header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--cf-gap)}
+.header>div{display:grid;gap:2px}
+.header p,.empty{color:var(--cf-secondary);font-size:13px}
+.header label{display:flex;align-items:center;gap:var(--cf-gap);min-height:44px;font-size:13px;cursor:pointer}
+.header input[type=checkbox]{width:18px;height:18px;min-height:18px;padding:0;accent-color:var(--cf-green)}
+.table{width:100%;table-layout:fixed;border-collapse:collapse;line-height:1.5;color:var(--cf-text);font-size:14px}
+.table th,.table td{padding:9px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.table td{white-space:pre-wrap}
+.table thead th{background:var(--cf-canvas);font-size:13px}
+.table th:first-child{width:23%}
+.table tbody tr{border-bottom:1px solid var(--cf-rule)}
+.table tr[data-changed=true] td:last-child{background:color-mix(in srgb,var(--cf-success) 7%,var(--cf-surface))}
+.table small{display:block;color:var(--cf-success);font-size:11px;font-weight:600;margin-top:3px}
+.empty{padding:10px 0}
+@media(max-width:520px){
+  .table th,.table td{padding:7px 5px;font-size:12px}
+  .table thead th{font-size:12px}
+  .table th:first-child{width:24%}
+}

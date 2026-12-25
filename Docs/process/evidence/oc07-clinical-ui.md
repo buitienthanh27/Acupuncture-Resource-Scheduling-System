@@ -1,5 +1,33 @@
 # OC-07 · Ký chỉ định, phân giường và thực hiện trên web
 
+## Xác nhận vượt số buổi trên web
+
+POS-13-S5 nối cảnh báo vào chi tiết lượt tại Tiếp nhận và Bảng điều phối. Ví dụ, liệu trình đã đủ 10/10 hiển thị dự kiến 11/10 và vượt 1. Người có quyền tại Điều phối nhập căn cứ và lý do, rồi xác nhận trong modal chung. Lệnh giữ tổng số buổi duyệt, ghi nhật ký, và chỉ có hiệu lực với đúng lượt, đợt và phiên bản tiến độ.
+
+Chromium với PostgreSQL giả kiểm hai trạm, bộ lọc, tình trạng chờ, nút chưa đủ căn cứ, thao tác xác nhận và thông báo tại Tiếp nhận. Kiểm tại 1440×900, 1024×768, 390×844 và 320×680. Tiếp nhận và tài khoản Điều phối thiếu quyền đều bị từ chối. Khi tiến độ đổi phiên bản, xác nhận cũ hết hiệu lực. Sau khi xác nhận lại, phần kiểm sổ mới được dùng cho lượt. Xác nhận không tự giữ giường. Unit kiểm thay lượt, đợt, phiên bản, số đã hoàn tất và tổng duyệt tại cả bước phân và bắt đầu.
+
+Chạy ca `node --env-file=.env scripts/oc07-clinical-smoke.mjs --overrun` bằng bản dựng web thử.
+
+Hồi quy đạt 433/433 kiểm thử unit, HTTP và frontend, cùng 164/164 kiểm thử PostgreSQL. Kiểm kiểu, lint, kiến trúc, OpenSpec và quy trình đều đạt. Bản demo riêng ở cổng 5174 dùng dữ liệu giả và có sẵn lượt BN-001 đang chờ xác nhận.
+
+Đo truy vấn Bảng bằng `EXPLAIN (ANALYZE, BUFFERS)` trên 50.000 lượt lịch sử giả và 250 lượt chờ. Các trường cũ giữ nguyên kết quả, 250 lượt mới trả đúng tiến độ 10/10. Trung vị năm lần chạy tăng từ 3,246 ms lên 6,687 ms khi bổ sung phép nối tiến độ, từ 1.765 lên 2.677 khối bộ đệm. Cả hai dùng cache nóng. Truy vấn tận dụng chỉ mục hiện có và thêm một phép nối đọc, chưa cần migration hay chi phí ghi chỉ mục mới.
+
+## Quên sổ và phiếu ngoài
+
+078 lưu yêu cầu xác minh theo lượt với một bản đang chờ, nguồn, người gửi và kết quả của bác sĩ. Tiếp nhận cần quyền gửi trong mẫu vị trí. Hàng duyệt chỉ hiển thị phiếu cho bác sĩ có quyền xác minh. Ký phiếu ngoài cần thêm quyền ký và xác nhận đã xem bản gốc.
+
+- Quên sổ dùng lại đúng phiên bản chỉ định có hiệu lực sau khi máy chủ kiểm nguồn, lịch sử và điều kiện điều trị. Lệnh gửi lặp trả kết quả của đúng lượt. Chromium xác nhận đo huyết áp ngay trên lượt đó theo W4.
+- Gửi phiếu ngoài trả giữ chỗ khám dự kiến. Hai bác sĩ có thể cùng xem. Bản ký lưu nguồn, người nhập và người xác minh. Phiên nhận bản cũ bị từ chối, không sinh thêm lần khám, lượt hoặc giữ giường.
+- Bác sĩ có thể chuyển chờ khám khi dữ kiện thiếu. Điều phối bị từ chối nếu gửi quyết định thay. Hai lệnh cùng phiên bản chỉ chuyển một lần. Người đã có khám đầu giữ bản ghi đó và nhận một công việc tái khám trên đúng đợt.
+
+Bài Chromium `node --env-file=.env scripts/oc07-clinical-smoke.mjs --verify-order` dùng PostgreSQL giả, kiểm 1440×900, 1024×768, 390×844 và 320×680. Hai bài unit kiểm điều kiện sao lại, quyền và phiên bản cũ. Các kiểm thử chạy trên bản dựng riêng để bản demo đã duyệt vẫn truy cập được.
+
+Đạt 432/432 bài unit, HTTP và frontend, 164/164 PostgreSQL, cùng các ca Chromium về chia quyền, sáu vị trí và luồng Bệnh nhân. Khi hồ sơ cần đối chiếu, chi tiết phiếu vẫn cho bác sĩ chuyển khám. Phần ký theo phiếu được khóa đến khi đủ dữ kiện.
+
+`EXPLAIN (ANALYZE, BUFFERS)` trên 50.000 phiếu giả đã xử lý và 250 phiếu chờ trả đúng 250 dòng. PostgreSQL dùng chỉ mục `visit_order_verification_queue`. Một lần đo cache nóng dùng 917 khối bộ đệm, 0 khối đọc đĩa và 0,807 ms thực thi truy vấn.
+
+Ca `--category-review --unknown-category` xác minh nhóm thiếu nguồn hiện nhắc đối chiếu, trả mốc và số ngày trống và chỉ bác sĩ được giao thấy chi tiết. Hàng chờ chung không đề nghị gửi duyệt tiếp tục khi chưa có nhóm hiện hành đã xác nhận.
+
 ## Hàng chờ duyệt và ba chế độ chính sách
 
 077 thêm `visit_clinical_reviews` và chế độ kiểm trên từng phiên bản chính sách. Bản gửi duyệt có lượt, phiên bản lịch sử, nội dung và hai phần duyệt độc lập. Hàng chờ chỉ hiện phần còn thiếu thuộc quyền đang dùng. Người mở xem chưa giữ độc quyền. Hai lệnh cùng phiên bản chỉ một lệnh thành công.
@@ -14,7 +42,7 @@ Ca từ chối xác minh lượt còn mở đến lúc bác sĩ trả bàn và �
 | Theo thủ thuật | Không | Có | Có |
 | Kết hợp | Có | Có | Có |
 
-Kịch bản dùng `scripts/oc07-clinical-smoke.mjs --category-review` kèm `--split-review`, `--review-departure` hoặc `--policy-mode=CATEGORY|PROCEDURE|BOTH`. Schema thử chỉ có dữ liệu giả. Luồng duyệt riêng ở đây áp dụng cho bác sĩ đã được giao khám. Việc xác minh phiếu ngoài thuộc POS-10 và đang được theo dõi riêng.
+Kịch bản dùng `scripts/oc07-clinical-smoke.mjs --category-review` kèm `--split-review`, `--review-departure` hoặc `--policy-mode=CATEGORY|PROCEDURE|BOTH`. Schema thử chỉ có dữ liệu giả. Luồng duyệt riêng ở đây áp dụng cho bác sĩ đã được giao khám. [Kết quả POS-10](#quên-sổ-và-phiếu-ngoài) ghi riêng cho xác minh sổ và phiếu ngoài.
 
 `npm run typecheck`, lint và kiểm kiến trúc năm tầng đạt. Bộ unit, HTTP và frontend đạt 430/430. PostgreSQL đạt 164/164. Kiểm thực tế ở chế độ nhóm cho phép ký, đổi sang kết hợp chặn phân theo phương án cũ. Sau khi xếp hợp lệ, chuyển sang chế độ thủ thuật buộc kiểm lại trước pha chưa chạy.
 
@@ -92,3 +120,20 @@ Hai lần chạy thử với cảm ứng ban đầu đọc được CLEANING vì
 
 - Giữ 7.12 mở cho bàn giao khi đã có nháp khám. Hiện chỉ cho đổi phân công khi đang chờ khám. 7.15–7.16, 7.45 và 7.51 còn các kịch bản chưa kiểm đủ. Chưa thử trình duyệt với nhiều người bệnh cùng duyệt một nhóm, phòng vừa đầy, khe ngắn ở cuối ca, tăng ca, Kéo hay bàn giao giám sát đang chạy.
 - Không có dữ liệu bệnh nhân thật. Chưa kiểm máy điều trị hoặc thiết bị di động thật, mạng máy chủ ngoài, trình đọc màn hình hay UAT. Vite báo chỉ thị `use client` trong React Router khi đóng gói, build thành công.
+## Tự duyệt chạy lại sau khi đổi trạm
+
+Ngày 24/12/2026, kiểm POS-14-S3 bằng `node --env-file=.env scripts/oc07-clinical-smoke.mjs --self-resume --headed`. Playwright mở Chrome trên máy Windows, dùng PostgreSQL 18 trong schema thử và cổng tạm. Tham khảo cách Smart Weighbridge chạy Playwright trong cửa sổ Electron thật. Cờ `--headed` mở trình duyệt của ClinicFlow Web và đưa trạm đang thao tác lên trước.
+
+- Bác sĩ mẫu ký chỉ định và dùng vị trí thực hiện để bắt đầu công đoạn được giao. Điều phối có quyền ghi thay xác nhận công đoạn thiết lập. PostgreSQL ghi riêng tài khoản ghi, mã nhân viên thực hiện và mã bước.
+- Sau khi người thực hiện tạm dừng máy, cùng bác sĩ mở phiên khác tại Bàn khám. Màn hình giải thích lý do nút duyệt bị ẩn. Kiểm bố cục tại 1440, 1024, 390 và 320 px. Gọi API từ phiên đó trả `403 FORBIDDEN`. So sánh trước và sau xác nhận trạng thái, phiên bản, lịch sử pha, giữ giường và giữ máy.
+- Hồi quy có cửa sổ đạt POS-16-S1–S3, POS-13-S5, tạm dừng rồi chạy lại khi có bác sĩ đủ quyền, và sáu vị trí. Kiểm thử sáu vị trí gồm 1.200 hồ sơ giả, đổi quyền, mất mạng và thu hồi phiên. Chạy lại xác minh sổ và phiếu ngoài, hàng chờ hai bác sĩ và cả ba chế độ giới hạn. Các bài thử đều trả mã thoát 0. Một số bài về đổi chính sách in cảnh báo `Demo update failed` của bộ chạy local. Cảnh báo này chưa có chi tiết nguyên nhân.
+- Chạy lại bốn bài trong bộ Clinical hiện có. Bài trọn luồng có cửa sổ chờ đủ thời gian thực, xác nhận sạch, kết thúc đợt, gửi bổ sung, hoàn thiện, bàn giao hồ sơ và ghi ra viện riêng. Xác nhận hoàn thiện không tự ghi ra viện. Người đã bàn giao mất quyền xem và ghi.
+- Kiểm kiểu, lint, cấu trúc năm tầng, 435 ca unit/HTTP/frontend và 164 ca PostgreSQL đạt ở lần kiểm POS-14-S3. [Bằng chứng POS-15-S4](#hoàn-thiện-hồ-sơ-và-ghi-ra-viện) kiểm tiếp lựa chọn xác nhận gộp của 6.14.
+
+## Hoàn thiện hồ sơ và ghi ra viện
+
+POS-15-S4. Người được giao hồ sơ có cả quyền hoàn thiện và quyền ghi ra viện thấy nút chính **Hoàn thiện và ghi ra viện** cùng lựa chọn **Chỉ hoàn thiện**. Hộp thoại chung yêu cầu đối chiếu hồ sơ, số buổi thực và quyết định đã có. Phương án chỉ hoàn thiện đưa hồ sơ sang **Chờ ghi ra viện**. Hai quyền được kiểm riêng theo vị trí đang dùng.
+
+- Chrome có cửa sổ chạy `node --env-file=.env scripts/oc07-clinical-smoke.mjs --combined-discharge --headed` trên bản dựng và schema thử riêng. Kiểm quyền theo người được giao, hai lựa chọn, Escape và trả focus, thao tác cảm ứng, phản hồi thành công và bố cục ở 1440, 1024, 390 và 320 px. Truy vấn PostgreSQL khẳng định hai mốc cùng thời điểm và người nhập, giữ số buổi, đóng phân công và loại hồ sơ khỏi hàng chờ sau xác nhận gộp.
+- HTTPS và PostgreSQL kiểm thiếu từng quyền, sai người được giao, sai đợt, phiên bản cũ, yêu cầu bổ sung chưa trả hoặc thiếu mã yêu cầu, và xác nhận không hợp lệ. Lỗi thử tại bước kết thúc phân công hoàn tác dữ liệu, nhật ký và biên nhận. Gửi đồng thời hai lệnh cùng khóa trả cùng biên nhận, không ghi thêm lần hai. Sau thu quyền, phiên cũ và phiên mới thiếu quyền đều bị từ chối trước khi xem biên nhận.
+- Hồi quy đạt 435/435 ca unit, HTTP và frontend, 165/165 ca PostgreSQL, kiểm kiểu, lint và cấu trúc năm tầng. Chạy lại đủ bốn bài Clinical, bộ sáu vị trí, POS-13-S5, POS-14-S3 và POS-16. Bài Clinical trọn luồng kiểm tiếp việc bàn giao hồ sơ và ghi ra viện riêng sau khi người chỉ có quyền hoàn thiện đã xác nhận. Bài đổi bác sĩ trước khám đợi POST thành công và phân công mới lên giao diện trước thao tác kế tiếp để tránh đọc phiên bản cũ.

@@ -37,7 +37,8 @@ export class PgVisitScope implements RepositoryScope<VisitStore>{
         return result.rows[0]??null
       },
       async needsExam(courseId){
-        const result=await db().query(`SELECT id FROM initial_examinations WHERE course_id=$1 AND status='COMPLETED'`,[courseId])
+        const result=await db().query(`SELECT id FROM initial_examinations e WHERE course_id=$1 AND status='COMPLETED'
+          AND COALESCE((to_jsonb(e)->>'is_initial')::boolean,true)`,[courseId])
         return !result.rowCount
       },
       async addVisit(v,sessionNumber,operator,snapshot,examId){

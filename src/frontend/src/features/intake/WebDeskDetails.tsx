@@ -193,6 +193,8 @@ export function VisitPanel({visit,user,busy,can,close,next,reload,refresh,run}:{
 }){
   const [detail,set]=useState<Visit>(),[notice,report]=useState(''),[sending,send]=useState(false)
   const [correct,setCorrect]=useState(false),[reason,setReason]=useState('')
+  const [verification,setVerification]=useState<'FORGOT_BOOK'|'OUTSIDE_ORDER'|''>('')
+  const [verificationSource,setVerificationSource]=useState('')
   const [systolic,high]=useState(''),[diastolic,low]=useState('')
   const [reviewRequired,requireReview]=useState(false)
   const inFlight=useRef(false)
@@ -237,6 +239,12 @@ export function VisitPanel({visit,user,busy,can,close,next,reload,refresh,run}:{
     <div className={s.panelBody}>
       {notice&&<p role="alert" className={s.warning}>{notice}</p>}
       {detail?<><p>{states[detail.state]??detail.state} · {detail.measured?'Đã đo huyết áp':'Chưa xác nhận đo huyết áp'}</p>
+        {!!detail.over&&detail.total!=null&&<p className={detail.overrunApproved?s.subtle:s.warning} role="status">
+          Dự kiến {detail.next}/{detail.total} buổi · Vượt {detail.over}.
+          {detail.overrunApproved?' Điều phối đã xác nhận cho lượt này.':' Chờ Điều phối xác nhận cho lượt này.'}
+        </p>}
+        {detail.orderVerification&&<p className={s.warning} role="status">{detail.orderVerification.kind==='FORGOT_BOOK'?
+          'Quên sổ · Chờ bác sĩ xác minh':'Phiếu ngoài · Chờ bác sĩ đối chiếu'}</p>}
         {detail.screeningPending&&<p className={s.warning} role="status">Chờ bác sĩ phụ trách xác nhận sau khi đo.</p>}
         {detail.reviewStatus&&<p className={s.subtle}>{detail.reviewStatus.status==='DECLINED'?'Bác sĩ không phê duyệt':
           detail.reviewStatus.status==='READY'?'Đã duyệt · Chờ ký chỉ định':'Chờ xử lý duyệt chuyên môn'}</p>}
@@ -263,6 +271,9 @@ export function VisitPanel({visit,user,busy,can,close,next,reload,refresh,run}:{
           <button disabled={busy||sending} className={base.primary}>Xác nhận đã đo</button>
         </form>}
         <div className={s.actions}><button disabled={sending} onClick={next}>Khách tiếp theo</button>
+          {detail.mayRequestOrderVerification&&!detail.reviewStatus&&
+            <button disabled={sending||busy} onClick={()=>{setVerification(detail.prior?'FORGOT_BOOK':'OUTSIDE_ORDER');setVerificationSource('')}}>
+              Gửi bác sĩ xác minh</button>}
           {can('DEFER')&&detail.reviewStatus?.status==='DECLINED'&&detail.state==='PENDING_ORDER_DETAILS'&&
             <button disabled={sending||busy} onClick={()=>{
               const review=detail.reviewStatus!
@@ -283,6 +294,24 @@ export function VisitPanel({visit,user,busy,can,close,next,reload,refresh,run}:{
         </div>
       </>:!notice&&<p role="status">Đang tải lượt…</p>}
     </div>
+    {verification&&detail&&<DeskModal title="Gửi yêu cầu xác minh" dismiss={()=>{if(!busy)setVerification('')}}>
+      <form className={s.dateForm} onSubmit={event=>{
+        event.preventDefault()
+        if(!verificationSource.trim()||busy||sending)return
+        void run(commandBody(detail,{action:'REQUEST_ORDER_VERIFICATION',visitId:visit.visitId,visitVersion:detail.visitVersion,
+          kind:verification,source:verificationSource.trim()})).then(ok=>{if(ok)setVerification('')})
+      }}>
+        <label>Trường hợp<select value={verification} onChange={e=>setVerification(e.target.value as typeof verification)}>
+          {detail.prior&&<option value="FORGOT_BOOK">Quên sổ khám</option>}
+          <option value="OUTSIDE_ORDER">Phiếu chỉ định ngoài</option>
+        </select></label>
+        <label>Nguồn đối chiếu<input required maxLength={64} value={verificationSource}
+          onChange={e=>setVerificationSource(e.target.value)}
+          placeholder={verification==='FORGOT_BOOK'?'Thông tin đã đối chiếu tại quầy':'Đơn vị phát hành hoặc mã phiếu'}/></label>
+        <div className={s.actions}><button type="button" disabled={busy} onClick={()=>setVerification('')}>Hủy</button>
+          <button className={base.primary} disabled={busy||sending||!verificationSource.trim()}>Gửi xác minh</button></div>
+      </form>
+    </DeskModal>}
     {correct&&<DeskModal title="Đánh dấu nhận nhầm" dismiss={()=>{if(!sending)setCorrect(false)}}>
       <p>Lượt sẽ được gỡ khỏi danh sách có mặt và lưu lại để đối chiếu.</p>
       <form className={s.dateForm} onSubmit={e=>void correctReception(e)}>

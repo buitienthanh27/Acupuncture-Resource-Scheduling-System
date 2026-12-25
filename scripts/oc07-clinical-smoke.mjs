@@ -1,29 +1,41 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
-import { chromium } from 'playwright-core'
 import { startLocalWeb } from './web.mjs'
 import { sandbox } from './demo/database.mjs'
-
-const executablePath = [
-  process.env.CLINICFLOW_BROWSER,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find(file => file && existsSync(file))
-if (!executablePath) throw new Error('Cần Chrome hoặc Edge, có thể đặt CLINICFLOW_BROWSER')
+import { launchBrowser, showStation } from './demo/browser.mjs'
 const draftHandoff=process.argv.includes('--draft-handoff')
 const categoryReview=process.argv.includes('--category-review')
 const changeCategory=process.argv.includes('--change-category')
 const denyCategory=process.argv.includes('--deny-category')
+const unknownCategory=process.argv.includes('--unknown-category')
 const jointReview=process.argv.includes('--joint-review')
 const splitReview=process.argv.includes('--split-review')
 const reviewPreview=process.argv.includes('--review-preview')
 const reviewDeparture=process.argv.includes('--review-departure')
 const policyMode=process.argv.find(a=>a.startsWith('--policy-mode='))?.split('=')[1]
+const verifyOrder=process.argv.includes('--verify-order')
+const overrun=process.argv.includes('--overrun')
+const overrunPreview=process.argv.includes('--overrun-preview')
+const courseTracking=process.argv.includes('--course-tracking')
+const selfResume=process.argv.includes('--self-resume')
+const combinedDischarge=process.argv.includes('--combined-discharge')
+const sharedExit=process.argv.includes('--shared-exit')
+const proxyCompletion=process.argv.includes('--proxy-completion')
+const paperClosure=process.argv.includes('--paper-closure')
 let fixture
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,
-  ...(draftHandoff||categoryReview?{createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
+  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure?
+    {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
+  let dualEmployee
+  if(selfResume){
+    const {seedDualClinician}=await import('./demo/self-resume.mjs')
+    dualEmployee=await seedDualClinician(fixture)
+  }
+  if(verifyOrder||overrun){
+    const {seedVerification}=await import('./demo/order-verification.mjs')
+    await seedVerification(fixture)
+  }
   if(categoryReview&&(denyCategory||jointReview||splitReview||policyMode)){
     const actions=['READ_DETAIL','START_EXAM','SIGN_ORDER','MEASURE']
     if(jointReview||splitReview||policyMode)actions.push('REVIEW_CATEGORY','FINISH_PENDING')
@@ -64,8 +76,7 @@ clinicalSmoke: try {
       WHERE p.position='DOCTOR' AND p.user_id=u.id AND u.username IN ('doctor2','doctor3');
     `)
   }
-  browser = await chromium.launch({executablePath,headless:true})
-  console.info('OC-07 · Chromium ' + browser.version())
+  browser = await launchBrowser()
   const station=async i=>{
     const origin=demo.origin
     const profile=await browser.newContext(i===2?{hasTouch:true,reducedMotion:'reduce'}:{})
@@ -78,13 +89,16 @@ clinicalSmoke: try {
       headers:{Origin:from,'X-CSRF-Token':csrfToken},data,
     })
     async function login(username,position) {
+      await showStation(page)
       await page.goto(origin+'/login')
       await page.locator('[name=username]').fill(username)
       await page.locator('[name=password]').fill(demo.password)
       const [response]=await Promise.all([
         page.waitForResponse(r=>r.url()===origin+'/api/v1/worklist'),
         page.getByRole('button',{name:'Đăng nhập',exact:true}).click().then(async()=>{
-          if(username==='doctor')await page.getByRole('button',{name:'Chọn Bàn khám'}).click()
+          if(username==='doctor')await page.getByRole('button',{
+            name:position==='TECHNICIAN'?'Chọn Thực hiện thủ thuật':'Chọn Bàn khám',
+          }).click()
         }),
       ])
       assert.equal(response.status(),200)
@@ -113,13 +127,20 @@ clinicalSmoke: try {
         const err=await r.json().catch(()=>({}))
         if(sequential&&err.error?.code==='STALE_REVISION')return
         if(draftHandoff&&err.error?.code==='WORK_NOT_FOUND')return
+        if(sharedExit&&r.status()===401&&new URL(r.url()).pathname==='/api/v1/auth/logout')return
         console.error('Lỗi khi ghi',r.status(),new URL(r.url()).pathname,err.code??err.error?.code)
       }
     })
   }
   const button=(x,name)=>x.page.getByRole('button',{name,exact:typeof name==='string'})
-  const click=(x,name)=>button(x,name).click()
-  const confirm=(x,name)=>x.page.getByRole('alertdialog').getByRole('button',{name,exact:true}).click()
+  const click=async(x,name)=>{
+    await showStation(x.page)
+    await button(x,name).click()
+  }
+  const confirm=async(x,name)=>{
+    await showStation(x.page)
+    await x.page.getByRole('alertdialog').getByRole('button',{name,exact:true}).click()
+  }
   async function layout(x,file){
     if(process.env.CLINICFLOW_SHOTS)await x.page.locator('[data-toast-stack]').waitFor({state:'hidden'})
     const previous=x.page.viewportSize()
@@ -132,11 +153,25 @@ clinicalSmoke: try {
     }
     await x.page.setViewportSize(previous)
   }
-  const [jobs]=await Promise.all([a.login('doctor','DOCTOR'),b.login('dispatch','DISPATCH'),c.login('tech2','TECHNICIAN')])
+  if(combinedDischarge){
+    const {reviewCombinedRecords}=await import('./demo/records.mjs')
+    await reviewCombinedRecords({checker:a,receiver:c,fixture,click,button,confirm,layout})
+    assert.deepEqual(errors,[])
+    break clinicalSmoke
+  }
+  if(paperClosure){
+    const {exercisePaperClosure}=await import('./demo/paper-closure.mjs')
+    await exercisePaperClosure({doctor:a,dispatch:b,records:c,station,fixture,click,button,confirm,layout})
+    assert.deepEqual(errors,[])
+    break clinicalSmoke
+  }
+  const [jobs]=await Promise.all([a.login('doctor','DOCTOR'),b.login('dispatch','DISPATCH'),
+    c.login(selfResume?'doctor':'tech2','TECHNICIAN')])
   const id=jobs.find(j=>j.patientCode==='CF7-01').visitId
   const write=async(x,state,command,key=crypto.randomUUID())=>{
     const auth=await (await x.get('auth/me')).json()
-    const path=command.action==='SIGN_ORDER'?'visits/'+command.visitId+'/confirm-order':'flow'
+    const path=['SIGN_ORDER','REUSE_ORDER'].includes(command.action)?'visits/'+command.visitId+'/confirm-order':
+      command.action==='ASSIGN_EXAM'?'visits/'+command.visitId+'/assign-examiner':'flow'
     return x.request.post(x.origin+'/api/v1/'+path,{
       headers:{Origin:x.origin,'X-CSRF-Token':auth.csrfToken,'Idempotency-Key':key},
       data:{expectedRecoveryEpoch:state.epoch,expectedConfigVersion:state.configVersion,command}
@@ -144,6 +179,35 @@ clinicalSmoke: try {
   }
   const board=async()=>await(await b.get('flow')).json()
   const read=async x=>await(await x.get('flow/'+id)).json()
+  if(proxyCompletion){
+    const {exerciseProxyCompletion}=await import('./demo/proxy-completion.mjs')
+    await exerciseProxyCompletion({fixture,station,b,write,layout})
+    assert.deepEqual(errors,[])
+    break clinicalSmoke
+  }
+  if(courseTracking){
+    const {exerciseCourseTracking}=await import('./demo/course-tracking.mjs')
+    await exerciseCourseTracking({fixture,station,browser,b,demo,layout})
+    break clinicalSmoke
+  }
+  if(overrun){
+    const {exerciseOverrun}=await import('./demo/overrun.mjs')
+    await exerciseOverrun({fixture,station,b,board,write,click,confirm,button,layout,preview:overrunPreview})
+    if(overrunPreview){
+      await browser.close()
+      browser=undefined
+      console.info('ClinicFlow Web · '+demo.origin+'/login · Dữ liệu giả')
+      console.info('BN-001 đang chờ xác nhận vượt 11/10. reception xem tại quầy · dispatch xác nhận trên Bảng.')
+      console.info('Mật khẩu demo: '+demo.password)
+      await new Promise(resolve=>{process.once('SIGINT',resolve);process.once('SIGTERM',resolve)})
+    }
+    break clinicalSmoke
+  }
+  if(verifyOrder){
+    const {exerciseVerification}=await import('./demo/order-verification.mjs')
+    await exerciseVerification({fixture,station,a,b,board,write,click,confirm,button,layout})
+    break clinicalSmoke
+  }
   assert.equal(await button(b,/^Chờ phân giường/).getAttribute('aria-pressed'),'true')
   for(const group of [/^Chờ xác minh/,/^Chờ đo/,/^Đã phân/,/^Chờ khám/])await click(b,group)
   const patient=x=>x.page.getByRole('region').getByRole('button',{name:/CF7-01/}).first()
@@ -155,9 +219,16 @@ clinicalSmoke: try {
     const stale=await read(a)
     const original=(await board()).visits.find(v=>v.visitId===id).doctor
     const assign=async value=>{
+      const trigger=button(b,'Đổi phân công')
+      const prior=await trigger.elementHandle()
       await b.page.getByLabel('Bác sĩ khám').selectOption(value)
       await click(b,'Đổi phân công')
-      await confirm(b,'Đổi phân công')
+      const [written]=await Promise.all([
+        b.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/assign-examiner')),
+        confirm(b,'Đổi phân công')
+      ])
+      assert.equal(written.status(),200,await written.text())
+      await b.page.waitForFunction(element=>!element.isConnected,prior)
     }
     await assign({label:'Bác sĩ mẫu B'})
     await patient(a).waitFor({state:'hidden'})
@@ -211,6 +282,22 @@ clinicalSmoke: try {
   const {options}=await read(a)
   const group=a.page.getByLabel('Nhóm bệnh chính')
   await group.selectOption({label:'Vai gáy'})
+  if(categoryReview&&unknownCategory){
+    await fixture.pool.query("UPDATE treatment_orders SET clinical_review=clinical_review-'source' WHERE id=$1",[oldOrder])
+    await click(a,'Cập nhật danh sách')
+    await a.page.getByRole('status').filter({hasText:'Nhóm Vai gáy cần đối chiếu mốc xác nhận.'}).waitFor()
+    assert.equal(await a.page.getByLabel('Ghi kết quả tiếp tục nhóm bệnh').count(),0)
+    assert.equal(await button(a,'Gửi duyệt chuyên môn').count(),0)
+    assert.equal(await a.page.getByText(/Rà nhóm Vai gáy · Ngày/).count(),0)
+    const current=(await read(a)).options
+    assert.equal(current.currentCategoryId,null)
+    assert.deepEqual(current.categoryNotices,[{categoryId:await group.inputValue(),origin:null,day:null,status:'UNKNOWN'}])
+    const outside=await b.get('flow/'+id)
+    assert.equal(outside.status(),200)
+    assert.equal('options' in await outside.json(),false)
+    console.info('POS-11-S5 · Thiếu nguồn trả UNKNOWN, không suy ngày gốc, không mở thao tác rà sai và không lộ dữ liệu tại Điều phối')
+    break clinicalSmoke
+  }
   if(categoryReview){
     assert.equal(await a.page.getByText(/Rà nhóm Vai gáy/).count(),0)
     const state=await read(a)
@@ -587,6 +674,7 @@ clinicalSmoke: try {
   if(sequential)assert.ok(machine.end<=direct.start)
   else assert.ok(machine.start<=direct.start&&direct.end<=machine.end)
   assert.equal(new Set(allocation.parts.map(p=>p.employee)).size,1)
+  if(selfResume)assert.equal(machine.employee,dualEmployee)
   await click(b,/^Chờ phân giường/)
   await patient(b).click()
   await layout(b,'dispatch')
@@ -662,6 +750,18 @@ clinicalSmoke: try {
     await layout(c,'steps')
     assert.equal(await button(c,'Bắt đầu Trực tiếp').count(),0)
     await step('Bắt đầu Thiết lập')
+    if(sharedExit){
+      const {exerciseSharedExit}=await import('./demo/shared-exit.mjs')
+      await exerciseSharedExit({fixture,station,c,id,click,confirm,patient,read,layout})
+      assert.deepEqual(errors,[])
+      break clinicalSmoke
+    }
+    if(selfResume){
+      const {exerciseSelfResume}=await import('./demo/self-resume.mjs')
+      await exerciseSelfResume({fixture,station,c,id,employee:dualEmployee,read,write,click,confirm,patient,step,board,layout})
+      assert.deepEqual(errors,[])
+      break clinicalSmoke
+    }
     await step('Hoàn tất Thiết lập')
     await step('Bắt đầu Chạy máy')
     if(recovery){

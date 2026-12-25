@@ -4,6 +4,8 @@
 
 ## OC07-FRONTEND
 
+**25/12/2026 · Hồ sơ.** Theo cấu trúc frontend ShopeeClone cho trang [MedicalRecords](../../src/frontend/src/pages/MedicalRecords/MedicalRecords.tsx). Giữ tuyến `/worklist`, dữ liệu theo người được giao, phân quyền và đồng bộ phiên. Đối chiếu hai phiên bản giấy liền kề trong phạm vi API hiện hành. [Thiết kế, kiểm thử và giới hạn](evidence/oc07-medical-record-workspace-ui.md).
+
 **23/12/2026 · Danh mục.** Nhóm bệnh có ba tab riêng. Tác vụ nhóm nằm trong menu, xóa vẫn chỉ dành cho dữ liệu thử đủ điều kiện. Dùng [token chuyển động](../design/frontend.md) và [kiểm thử giao diện Danh mục](evidence/oc07-catalog-workspace.md). Giữ vị trí menu Nguồn lực và phạm vi nghiệp vụ POS-25.
 
 **23/12/2026 · Chủ dự án chốt nguyên tắc web.** Thay điều kiện [chờ Stitch](records.md#ui-stitch-20261216) bằng review UX theo tác vụ trong phạm vi đã giao. Stitch là tham khảo. [Chuẩn frontend](../design/frontend.md) dùng chung component, ưu tiên React Bits phù hợp, quy định màu, Liquid Glass, chuyển động, toast và modal. [ARC-09](../../openspec/specs/architecture-and-development-discipline/spec.md#requirement-arc-09-thiết-kế-và-kiểm-tra-tương-tác-web) và [việc 0.4, nhóm 7](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) kiểm khi triển khai. Phần chờ Stitch trong bằng chứng cũ là trạng thái tại lúc ghi. Đã triển khai và thử quản lý mẫu quyền tại máy. [Đối chiếu Stitch](../design/stitch/oc07-system-review.md).
@@ -74,6 +76,22 @@ Chủ dự án ưu tiên Hệ thống trong bảy module. Thay hai lối thử q
 **Bàn khám · Ghi kết quả khi ký.** POS-11-S2 và POS-12-S1 dùng hai quyền, hai căn cứ và hai kết quả riêng trong một giao dịch ký. Giữ mốc gốc của nhóm đã xác nhận. Chỉ tạo mốc của nhóm mới khi bác sĩ đủ quyền xác nhận có căn cứ. [Bằng chứng và phần còn mở](evidence/oc07-clinical-ui.md#ghi-kết-quả-rà-khi-ký-chỉ-định).
 
 **Bàn khám · Hàng chờ duyệt và chế độ chính sách.** 077 thêm hàng duyệt có phiên bản theo lượt và cấu hình ba chế độ. Bác sĩ rà từng phần theo quyền, bác sĩ phụ trách ký bản đủ căn cứ. Quầy xác nhận người bệnh thực sự ra về sau từ chối. [Phạm vi và bằng chứng](evidence/oc07-clinical-ui.md#hàng-chờ-duyệt-và-ba-chế-độ-chính-sách).
+
+**Quên sổ và phiếu ngoài · POS-10.** Sau mốc `f54319b`, 078 nối Tiếp nhận và Hàng chờ duyệt trên cùng lượt. Người có quyền xác minh chọn dùng bản còn hiệu lực, ký theo phiếu đã đối chiếu hoặc chuyển khám tại chỗ. [Phạm vi và bằng chứng](evidence/oc07-clinical-ui.md#quên-sổ-và-phiếu-ngoài).
+
+**Vượt số buổi · POS-13-S5.** Tiếp nhận nhìn thấy số buổi dự kiến và trạng thái chờ. Điều phối được cấp quyền xác nhận từng lượt theo căn cứ, lý do và phiên bản tiến độ. Luồng dùng kiểm điều kiện hiện có trước khi giữ giường và trước pha mới. [Kiểm thử](evidence/oc07-clinical-ui.md#xác-nhận-vượt-số-buổi-trên-web).
+
+**Theo dõi đợt mở · POS-16.** Chủ dự án chốt chỉ cấp thủ công quyền Theo dõi đợt mở qua mẫu Tiếp nhận được chọn. Tách mốc bắt đầu thật gần nhất và mốc ký chỉ định của đợt chưa bắt đầu. [Thao tác và bằng chứng](evidence/oc07-course-tracking.md).
+
+**POS-14-S3 · Phê duyệt sau tạm dừng.** Bàn khám dùng cùng điều kiện độc lập theo mã nhân viên với lệnh ghi. Đổi máy hoặc vị trí vẫn không mở quyền tự duyệt. Chế độ Playwright có cửa sổ dùng lại bộ kiểm thử trên dữ liệu giả. [Kịch bản và kết quả](evidence/oc07-clinical-ui.md#tự-duyệt-chạy-lại-sau-khi-đổi-trạm).
+
+**POS-15-S4 · Hoàn thiện và ghi ra viện.** Người được giao có thể chọn ghi gộp khi có cả hai quyền trong vị trí đang dùng. Chọn chỉ hoàn thiện giữ hồ sơ trong danh sách chờ ra viện. Lệnh gộp kiểm điều kiện và ghi hai mốc, người nhập, trạng thái phân công, nhật ký và biên nhận cùng giao dịch. [Thao tác và bằng chứng](evidence/oc07-clinical-ui.md#hoàn-thiện-hồ-sơ-và-ghi-ra-viện).
+
+**POS-14-S1 và LAN-03-S4 · Xác nhận rồi rời máy.** Kỹ thuật viên xác nhận đúng công đoạn được giao. Phiên trên máy đó chuyển sang trạng thái hạn chế ngay khi máy chủ nhận yêu cầu chuẩn bị. Mất phản hồi luôn đưa trình duyệt về đăng nhập. Người ban đầu đối chiếu trước khi gửi lại đúng mã. Đăng xuất riêng giữ nguyên công đoạn. [Cách dùng và bài thử](evidence/oc07-shared-exit.md).
+
+**POS-14-S2 · Điều phối ghi thay.** Chi tiết giường lấy người thực hiện từ công đoạn hiện hành. Chỉ vị trí Điều phối được cấp quyền ghi thay mới mở thao tác. Lưu căn cứ, lý do, giờ hoàn tất thực tế và giờ nhập. [Cách dùng và bằng chứng](evidence/oc07-proxy-completion.md).
+
+**7.34 · Kết thúc đợt và đính chính giấy.** Bác sĩ có thể kết thúc sớm với số buổi thực. Điều phối được cấp riêng từng quyền ghi theo giấy hoặc đính chính. Hồ sơ kiểm phần sửa trước khi ghi ra viện. Khi đã ra viện, phiên bản sửa giao lại việc kiểm cho người phụ trách cuối, giữ nguyên người và các mốc đã ghi. [Kiểm Chrome và PostgreSQL](evidence/oc07-closure-paper.md).
 
 **23/12/2026 · Backend Tiếp nhận sau mốc `00d9c70`.** Đã tách lưu người, mở lượt và kiểm sổ theo BN05A–BN06A. Đối chiếu từng bước bằng đúng nội dung ban đầu, không tự gửi tiếp khi thiếu phản hồi. Migration 070 cấp mã tự tăng trên schema web thử. [Hợp đồng API](../architecture/03-backend-lld.md#oc-07--tiếp-nhận-trên-web) · [Bằng chứng và giới hạn](evidence/oc07-intake-receipts.md). BN09–BN16, giao diện Bệnh nhân và dữ liệu căn cước vẫn còn mở.
 

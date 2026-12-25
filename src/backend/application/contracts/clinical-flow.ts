@@ -17,6 +17,8 @@ export interface FlowActor extends WorkViewer {
 }
 export type Stamp={key:string;expectedRecoveryEpoch:string;expectedConfigVersion:number}
 export type PatientActivityQuery={patientId:string;from:string;to:string;offset:number;limit:number;visitId?:string|undefined}
+export type CourseTrackingQuery={filter:'ALL'|'STARTED'|'NOT_STARTED';from:string;to:string;limit:number;
+  after?:{day:string;courseId:string}|undefined}
 export type DirectoryPage={offset:number;limit:number;afterCode?:string|undefined}
 export type DuplicateReview={displayName:string;phone?:string|undefined;birthYear?:number|undefined;
   birthDate?:string|undefined;nationalId?:string|undefined;cursor?:string|undefined}
@@ -24,12 +26,17 @@ export type TodayQuery={filter:'OPEN'|'COMPLETED'|'LEFT'|'RETURNING'|'ALL';offse
 export type BookQuery={patientId:string;patientVersion:number;courseId:string;courseVersion:number}
 type Visit={visitId:string;visitVersion:number}
 type RecordVisit=Visit & {courseId:string}
+export type ClosureOutcome='COMPLETE'|'EARLY_STOP'|'TRANSFER'
+export type ClosureDecision={decision:string;outcome:ClosureOutcome;destination?:string|undefined}
+export type PaperDecision=ClosureDecision & {signedBy:string;signedOn:string;originalSeen:true}
 type Exam=Visit & {examVersion:number}
 export type OrderDraft=Exam & {result?:string|undefined;historyRevision:string;packageId:string;
   diagnosisId:string;total:number;source:string;primaryGroupId?:string|undefined;overlapRuleId?:string|undefined;
   runWithDirect?:[string,string]|undefined;procedures?:string[]|undefined}
 export type AssessmentEvidence={source:string;reason:string}
 export type ReviewPart='CATEGORY'|'DIAGNOSIS'
+export type VerificationKind='FORGOT_BOOK'|'OUTSIDE_ORDER'
+export type VerificationOrder=Pick<OrderDraft,'historyRevision'|'packageId'|'diagnosisId'|'total'|'primaryGroupId'|'procedures'>
 type Session={visitId:string;sessionVersion:number}
 export type ManualRequest={
   revision:string;choice:{visit:string;bed:string;employee:string|null;machine:string|null;
@@ -60,6 +67,10 @@ export type WorkflowChange=Stamp & (
       category?:AssessmentEvidence|undefined;diagnosis?:AssessmentEvidence|undefined;part?:ReviewPart|undefined;
       reason?:string|undefined}
   | (Visit & {action:'REVIEW_DEPARTURE';reviewId:string;reviewVersion:number;confirmed:true})
+  | (Visit & {action:'REQUEST_ORDER_VERIFICATION';kind:VerificationKind;source:string})
+  | (Visit & {action:'RESOLVE_ORDER_VERIFICATION';verificationId:string;verificationVersion:number;
+      decision:'REUSE'|'EXAM'|'SIGN';reason:string;sourceOrderId?:string|undefined;sourceVersion?:number|undefined;
+      originalSeen?:true|undefined;order?:VerificationOrder|undefined})
   | (Visit & {action:'DEFER'})
   | (Visit & {action:'REUSE_ORDER';matchedBook:true;sourceOrderId:string;sourceVersion:number})
   | {action:'DISPATCH_MODE';revision:string;mode:'AUTO_ASSIGN'|'RECOMMEND_ONLY'}
@@ -82,12 +93,19 @@ export type WorkflowChange=Stamp & (
   | (Session & {action:'RESUME_STEP';stepId:string;pauseId:string})
   | (Session & {action:'APPROVE_RESUME';stepId:string;pauseId:string;source:string})
   | (Session & {action:'BED_CONTACT'|'VACATE'|'CLEAN'})
-  | (RecordVisit & {action:'CLOSE_COURSE';courseVersion:number;recordRecipient:string;decision:string})
+  | (RecordVisit & {action:'CLOSE_COURSE';courseVersion:number;recordRecipient:string;decision:string;
+      outcome?:ClosureOutcome|undefined;destination?:string|undefined})
+  | (RecordVisit & PaperDecision & {action:'CLOSE_WITH_PAPER';courseVersion:number;recordRecipient:string})
+  | (RecordVisit & PaperDecision & {action:'CORRECT_CLOSURE_PAPER';courseVersion:number;revision:number;reason:string})
+  | (RecordVisit & {action:'RETURN_CLOSURE_PAPER';recordId:string;recordVersion:number;revision:number;reason:string})
+  | (RecordVisit & {action:'REVIEW_CLOSURE_PAPER';recordId:string;recordVersion:number;revision:number;confirmed:true})
   | (RecordVisit & {action:'REQUEST_DETAIL';recordId:string;recordVersion:number;reason:string})
   | (RecordVisit & {action:'SUBMIT_DETAIL';queryId:string;reply:string})
-  | (RecordVisit & {action:'COMPLETE_RECORD'|'DISCHARGE';recordId:string;recordVersion:number;queryId?:string|undefined;confirmed:true})
+  | (RecordVisit & {action:'COMPLETE_RECORD';recordId:string;recordVersion:number;queryId?:string|undefined;discharge?:true|undefined;confirmed:true})
+  | (RecordVisit & {action:'DISCHARGE';recordId:string;recordVersion:number;confirmed:true})
 )
 export type IntakeStep=Extract<WorkflowChange,{action:'CREATE_PATIENT'|'CHECK_IN'|'REUSE_ORDER'}>
+export type CompletionExit=Extract<WorkflowChange,{action:'COMPLETE_STEP'}>
 export type IntakeNext=
   | {action:'CHECK_IN';key:string;present:true;windowKey:string}
   | {action:'REUSE_ORDER';key:string;matchedBook:true;sourceOrderId:string;sourceVersion:number}
@@ -95,15 +113,21 @@ export type IntakeResult={status:'RECORDED';receipt:{value:unknown}}|{status:'UN
 export type RunIntakeStep=(step:IntakeStep,write:boolean,alsoRequire:IntakeStep['action'])=>
   Promise<(IntakeResult & {status:'RECORDED';changed:boolean})|{status:'UNCONFIRMED'}>
 export interface FlowApi<Tx> {
+  closureWork(tx:Tx,actor:FlowActor,code:string):Promise<unknown>
+  prepareExit(tx:Tx,actor:FlowActor,input:CompletionExit):Promise<void>
+  exitResult(tx:Tx,actor:FlowActor,key:string):Promise<'PENDING'|'RECORDED'|'CHANGED'>
+  finishExit(tx:Tx,actor:FlowActor,key:string):Promise<{changed:boolean}>
   intakeSteps(first:IntakeStep,next:IntakeNext,write:boolean,run:RunIntakeStep):Promise<unknown>
   intakeResult(tx:Tx,actor:FlowActor,input:IntakeStep):Promise<IntakeResult>
   read(tx:Tx,actor:FlowActor,visitId?:string):Promise<unknown>
   reviews(tx:Tx,actor:FlowActor):Promise<unknown>
+  orderVerification(tx:Tx,actor:FlowActor,id:string):Promise<unknown>
   manual(tx:Tx,actor:FlowActor,input:ManualRequest):Promise<unknown>
   search(tx:Tx,actor:FlowActor,term:string,page?:DirectoryPage):Promise<unknown>
   duplicates(tx:Tx,actor:FlowActor,input:DuplicateReview):Promise<unknown>
   today(tx:Tx,actor:FlowActor,input:TodayQuery):Promise<unknown>
   activity(tx:Tx,actor:FlowActor,query:PatientActivityQuery):Promise<unknown>
+  tracking(tx:Tx,actor:FlowActor,query:CourseTrackingQuery):Promise<unknown>
   book(tx:Tx,actor:FlowActor,query:BookQuery):Promise<unknown>
   change(tx:Tx,actor:FlowActor,input:WorkflowChange):Promise<{receipt:{value:unknown};changed:boolean}>
 }

@@ -1,9 +1,10 @@
-import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react'
+import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ReactNode} from 'react'
 import {Link} from 'react-router'
 import mark from '../../app/mark.svg'
 import {useSaveNotice} from '../../shared/ui/Feedback'
 import {useDraft} from '../DraftGuard'
 import {useEditorState} from '../account/EditorMemory'
+import {completeExit} from '../account/completion-exit'
 import {useConfirmation} from '../Confirmation'
 import {Icon} from '../resources/Art'
 import {ApiError,request} from '../resources/api'
@@ -12,19 +13,29 @@ import base from '../resources/Resources.module.css'
 import {Guidance} from './Guidance'
 import {Doctor} from './Doctor'
 import {ReviewQueue} from './ReviewQueue'
-import {CourseRecord,coursePath,doctorTask} from './CourseRecord'
+import {CourseRecord,doctorTask} from '../../components/CourseRecord'
+import {coursePath} from '../../apis/medical-record.api'
+import {PaperCourse} from './PaperCourse'
+import {LoadingSkeleton} from '../../shared/ui/Workspace'
 import {Dispatch} from './Dispatch'
 import {Running} from './Workspace'
 import {ShiftHours} from './ShiftHours'
 import w from './Work.module.css'
 import {Technician} from './Technician'
-import type {Board,Control,Detail,Job,ManualPreview,Preview,ReviewQueue as Queue,Send,Stamp,Station} from './types'
+import {CompletionExitStatus} from './CompletionExitStatus'
+import type {Action,Board,Control,Detail,Job,ManualPreview,Preview,ReviewQueue as Queue,Send,Stamp,Station} from './types'
 import s from './Clinical.module.css'
 
+const MedicalRecords=lazy(()=>import('../../pages/MedicalRecords'))
+
 const messages:Record<string,string>={
+  INVALID_PROXY:'Kiểm tra người thực hiện và giờ hoàn tất trước khi ghi thay.',
+  INVALID_ACTUAL_TIME:'Giờ thực tế phải nằm trong khoảng của công đoạn đang thực hiện.',
   NO_EXAM_PAIR:'Chưa có bàn và bác sĩ cùng trống. Kiểm tra lịch hoặc chọn tự động.',
   STALE_REVISION:'Dữ liệu đã thay đổi. Kiểm tra bản mới trước khi xác nhận lại.',
   RECORD_NOT_READY:'Hồ sơ chưa đủ điều kiện. Kiểm tra quyết định kết thúc và yêu cầu bổ sung.',
+  CLOSURE_PAPER_PENDING:'Hồ sơ cần đối chiếu lại giấy kết thúc trước khi ghi.',
+  INVALID_CLOSURE:'Kiểm tra hình thức kết thúc, người ký, ngày ký và nội dung trên bản giấy.',
   REPLY_PENDING:'Đang chờ bác sĩ bổ sung. Chưa thể gửi thêm yêu cầu.',
   COURSE_WORK_OPEN:'Đợt còn việc chưa hoàn tất. Đối chiếu lại trước khi xác nhận.',
   WORK_NOT_FOUND:'Lượt đã đổi người phụ trách hoặc kết thúc. Danh sách đang được cập nhật.',
@@ -39,9 +50,11 @@ const messages:Record<string,string>={
   REVIEW_NEEDS_NEW_EVIDENCE:'Bổ sung căn cứ mới trước khi gửi lại.',
   REVIEW_NOT_REQUIRED:'Bản chỉ định này chưa có nội dung cần gửi duyệt.',
   DIAGNOSIS_REVIEW:'Kiểm tra kết quả rà chuỗi mã, căn cứ và lý do trước khi ký.',
+  SOURCE_REQUIRED:'Cần bác sĩ đối chiếu phiếu gốc trước khi ký.',
   INVALID_WINDOW:'Giờ mới phải còn trong ngày và không trùng ca kế tiếp.',
   OUTSIDE_WINDOW:'Không đủ thời gian trong ca. Kiểm tra lại lịch làm việc.',
   PROCEDURE_LIMIT:'Có thủ thuật đã đạt giới hạn. Cần bác sĩ rà lại chỉ định.',
+  COURSE_OVERRUN:'Lượt vượt số buổi cần xác nhận lại trước khi phân hoặc bắt đầu.',
   HISTORY_REVIEW:'Cần rà lại lịch sử điều trị trước khi tiếp tục.',
   RECIPIENT_UNAVAILABLE:'Người nhận không còn sẵn sàng. Kiểm tra lại phân công.',
   ALREADY_MEASURED:'Lượt này đã ghi nhận đo huyết áp. Kiểm tra dữ liệu mới.',
@@ -94,9 +107,11 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   const guide=position==='GUIDE'
   const doctor=position==='DOCTOR'
   const [shared,showShared]=useState(false)
+  const [paper,showPaper]=useState(false)
   const queue=useRead<Queue>(user,doctor?'clinical-reviews':'',items,tick)
   const records=position==='RECORDS'
   const root=useRead<Board|Station>(user,'flow',items,tick)
+  const allowedPaper=board&&root?.data?.actions?.some(a=>a==='CLOSE_WITH_PAPER'||a==='CORRECT_CLOSURE_PAPER')
   const station=!board?root?.data as Station|undefined:undefined
   const jobs=[...new Map((items??[]).map(j=>[j.visitId,j])).values()]
   if(!board)for(const next of station?.followUp??[]){
@@ -135,8 +150,9 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
       await request(path,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),
         'X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id},
         body:JSON.stringify(referral?{...stamp,action,...params}:shift?{...stamp,...command}:measure?{...stamp,...params}:{...stamp,command})})
-      if(['SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','DISCHARGE','TRANSFER_RECORD'].includes(action)){select('');edit(false)}
-      if(action==='FINISH_PENDING'||action==='REQUEST_DETAIL')edit(false)
+      if(['SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','DISCHARGE','TRANSFER_RECORD'].includes(action)||
+        (action==='COMPLETE_RECORD'&&command.discharge===true)){select('');edit(false)}
+      if(['FINISH_PENDING','REQUEST_DETAIL','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'].includes(action))edit(false)
       report(message,true)
       return true
     }catch(e){
@@ -152,10 +168,21 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   function leave(next:()=>void){
     if(busy)return
     if(!draft||missing)return next()
-    ask({title:board?'Bỏ phân công đang chọn?':isRecord?'Bỏ nội dung hồ sơ?':shared?'Bỏ kết quả đang nhập?':'Bỏ chỉ định đang nhập?',
-      message:board?'Các lựa chọn và lý do chưa được lưu.':isRecord?'Nội dung chưa gửi sẽ mất khi rời hồ sơ.':
+    ask({title:board&&!paper?'Bỏ phân công đang chọn?':isRecord||paper?'Bỏ nội dung hồ sơ?':shared?'Bỏ kết quả đang nhập?':'Bỏ chỉ định đang nhập?',
+      message:board&&!paper?'Các lựa chọn và lý do chưa được lưu.':isRecord||paper?'Nội dung chưa gửi sẽ mất khi rời hồ sơ.':
         shared?'Căn cứ và lý do chưa được lưu.':'Các thay đổi chưa ký sẽ mất khi chuyển khỏi lượt này.',
       action:'Bỏ thay đổi',cancel:'Tiếp tục nhập',danger:true,run:()=>{edit(false);next()}})
+  }
+  function confirmExit(source:Stamp,command:Action){
+    if(busy||inFlight.current)return
+    inFlight.current=true
+    writing(true)
+    void completeExit(user,crypto.randomUUID(),{command,expectedRecoveryEpoch:source.epoch,
+      expectedConfigVersion:source.configVersion}).catch(()=>{
+      inFlight.current=false
+      writing(false)
+      report('Chưa thể bảo vệ phiên trên trình duyệt này. Kiểm tra cài đặt lưu trữ.')
+    })
   }
   function pick(id:string){
     if(id!==selection)leave(()=>{select(id);report('');edit(false)})
@@ -164,7 +191,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   const stationControl:Control={busy:busy||!!root?.refreshing,send,refresh:refreshAll}
   // A roster refresh for another visit must not disable a tap on the current one.
   const staleVisit=!!detail && (detail.tick!==tick || (!!target && !!source && target.visitVersion>source.visitVersion))
-  const controls:Control={busy:busy||staleVisit,send,refresh:refreshAll}
+  const controls:Control={busy:busy||staleVisit,send,refresh:refreshAll,exit:confirmExit}
   const warning=error||notice||(failed?'Đã ngắt kết nối. Tải lại danh sách để đối chiếu.':root?.error||detail?.error)
   const title=board?'Điều phối điều trị':names[position]
   return <div className={base.shell+' '+s.shell}>
@@ -178,24 +205,32 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
       <div className={s.toolbar}><h1>{title}</h1>
         {board && root?.data && 'plan' in root.data && <span className={s.chip}>{root.data.accepting?'Đang nhận bệnh':'Ngừng nhận'}</span>}
         {root?.data&&<ShiftHours data={root.data} control={stationControl}/>}
-        {doctor&&queue?.data?.enabled&&!shared&&<button className={s.queueButton} disabled={busy}
-          onClick={()=>leave(()=>showShared(true))}>Hàng chờ duyệt · {queue.data.items.length}</button>}
+        {allowedPaper&&<button disabled={busy} onClick={()=>leave(()=>showPaper(!paper))}>
+          {paper?'Về Điều phối':'Giấy kết thúc đợt'}</button>}
+        {doctor&&queue?.data&&(queue.data.enabled||queue.data.verificationEnabled)&&!shared&&<button className={s.queueButton} disabled={busy}
+          onClick={()=>leave(()=>showShared(true))}>Hàng chờ duyệt · {queue.data.items.length+(queue.data.verifications?.length??0)}</button>}
         <button aria-label="Cập nhật danh sách" disabled={busy} onClick={refreshAll}><Icon name="reload"/></button>
       </div>
+      {position==='TECHNICIAN'&&<CompletionExitStatus user={user} busy={busy}/>}
       {other.length>0&&station&&<Running timers={other} server={station.now} select={pick} disabled={busy}/>}
       {warning&&<div className={s.warning} role="alert">{warning}<button onClick={()=>{report('');refreshAll()}}>Tải lại</button></div>}
       {!items?(!failed&&<p role="status">Đang cập nhật…</p>):doctor&&shared?
-        queue?.data?.enabled?<ReviewQueue queue={queue.data} control={{busy:busy||queue.refreshing,send,refresh:refreshAll}}
+        queue?.data&&(queue.data.enabled||queue.data.verificationEnabled)?<ReviewQueue queue={queue.data} viewer={user.id} control={{busy:busy||queue.refreshing,send,refresh:refreshAll}}
           back={()=>showShared(false)} leave={leave} draft={edit}/>:
           <div className={s.empty}><p>{queue?.error??'Đang kiểm tra quyền duyệt…'}</p>
             <button onClick={()=>showShared(false)}>Về Bàn khám</button></div>
         :guide?
         station?<Guidance jobs={jobs} source={station} control={stationControl}/>:!root?.error&&<p role="status">Đang tải…</p>
+        :allowedPaper&&paper?<PaperCourse viewer={user.id} control={stationControl} draft={edit} leave={leave}/>
         :board?
         root?.data&&'plan' in root.data?<Dispatch viewer={user.id} data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
+        :records?<Suspense fallback={<LoadingSkeleton label="Đang tải hồ sơ…"/>}>
+          <MedicalRecords jobs={jobs} selected={selection} target={target} source={source}
+            detailError={!!detail?.error} viewer={user.id} busy={busy} control={controls} draft={edit} pick={pick}/>
+        </Suspense>
         :<div className={s.split+' '+w.columns} data-selected={!!target}>
           <section className={s.list} aria-label="Danh sách công việc">
-            <div className={s.head}><h2>{records?'Hồ sơ được giao':doctor?'Việc tại bàn khám':'Được phân công'}</h2><b>{jobs.length}</b></div>
+            <div className={s.head}><h2>{doctor?'Việc tại bàn khám':'Được phân công'}</h2><b>{jobs.length}</b></div>
             <div className={s.scroll}>{jobs.map(j=><button className={s.row} key={j.visitId} aria-current={j===target}
               disabled={busy} onClick={()=>pick(j.visitId)}>
               <strong>{j.patientName}</strong><small>{j.patientCode}</small>
@@ -204,7 +239,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
             {!jobs.length&&<p className={s.empty}>Chưa có công việc tại vị trí này.</p>}</div>
           </section>
           <section className={s.panel}>
-            {!target?<div className={s.empty}><Icon name={records?'book':doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':records?'Chọn hồ sơ':'Chọn một lượt'}</h2>
+            {!target?<div className={s.empty}><Icon name={doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':'Chọn một lượt'}</h2>
               <p>{missing?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p></div>:
               <><div className={s.head}>
                 <button className={s.back} onClick={()=>pick('')}>Quay lại</button>
@@ -212,7 +247,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
                 <span className={s.chip}>{source?.deskCode||source?.bedCode||target.next}</span>
               </div>
               {source&&source.visitId===target.visitId?
-                isRecord?<CourseRecord key={[target.visitId,source.recordId,source.recordVersion,source.query?.id,source.courseVersion].join(':')}
+                isRecord?<CourseRecord key={[target.visitId,source.recordId,source.recordVersion,source.query?.id,source.courseVersion,source.closure?.requestReason,source.closure?.reviewedAt].join(':')}
                   job={target} data={source} viewer={user.id} draft={edit}
                   control={controls}/>:
                 doctor?<Doctor key={target.visitId} data={source} job={target} control={controls} draft={edit}/>:

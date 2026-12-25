@@ -24,10 +24,13 @@ const exam = `SELECT e.id,'EXAM' AS kind,${patient},e.status,e.version,e.examine
 const referral = `SELECT a.id,CASE WHEN a.position='GUIDE' THEN 'GUIDANCE' ELSE 'RECORD' END AS kind,
   ${patient},a.status,a.version,a.recipient_id AS assignee,NULL::text AS phase,
   CASE WHEN a.position='RECORDS' THEN
+    COALESCE((SELECT CASE WHEN d.request_reason IS NOT NULL THEN 'PAPER_WAITING'
+      WHEN d.revision>1 AND d.reviewed_at IS NULL THEN 'PAPER_REVIEW' END FROM course_closure_documents d
+      WHERE d.course_id=v.course_id ORDER BY d.revision DESC LIMIT 1),
     CASE WHEN EXISTS(SELECT FROM treatment_courses c WHERE c.id=v.course_id AND c.record_completed_at IS NOT NULL)
       THEN 'VERIFIED' ELSE (SELECT CASE WHEN q.replied_at IS NULL THEN 'WAITING' ELSE 'ANSWERED' END
         FROM course_record_queries q WHERE q.visit_id=v.id ORDER BY q.requested_at DESC,q.id LIMIT 1)
-    END
+    END)
   END AS "recordReview",
   CASE WHEN a.position='GUIDE' THEN ARRAY(
     SELECT pv.display_name FROM treatment_orders o

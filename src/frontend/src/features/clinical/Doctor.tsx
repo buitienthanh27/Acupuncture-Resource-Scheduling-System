@@ -52,6 +52,10 @@ function ApproveMachine({control,data,draft,job}:Props){
   const step=data.steps?.find(p=>p.pauseId)
   if(!step||!can(data,'APPROVE_RESUME'))return <div className={s.empty}>Chưa thể duyệt bước này.</div>
   if(step.resumeApproved)return <p className={s.info}>Đã duyệt. Chờ người thực hiện xác nhận chạy lại máy.</p>
+  if(step.canApproveResume===false)return <div className={s.fields}>
+    <h3>{step.method} · Máy đang dừng</h3>
+    <p className={s.info} role="status">Người đã thực hiện công đoạn này không thể tự duyệt chạy lại.</p>
+  </div>
   return <div className={s.body}>
     <div className={s.fields}>
       <h3>{step.method} · Máy đang dừng</h3>
@@ -134,7 +138,8 @@ function Prescription(props:Props & {options:Options}){
   const categoryNotice=options.categoryNotices?.find(notice=>notice.categoryId===selectedGroup?.id)
   const currentCategory=options.primaryGroups.find(g=>g.id===options.currentCategoryId)
   const changingCategory=!!(selectedGroup&&options.currentCategoryId&&selectedGroup.id!==options.currentCategoryId)
-  const wantsCategory=changingCategory||!!(categoryNotice&&form.recordCategory)
+  const canRecordSameGroup=!!categoryNotice&&selectedGroup?.id===options.currentCategoryId
+  const wantsCategory=changingCategory||canRecordSameGroup&&form.recordCategory
   const needsDiagnosis=options.reviewRequired
   const canAssessCategory=!!data.mayReviewCategory
   const canAssessDiagnosis=!!data.mayReviewDiagnosis
@@ -226,7 +231,7 @@ function Prescription(props:Props & {options:Options}){
           {categoryNotice&&<p className={s.warning} role="status">{categoryNotice.status==='DUE'
             ?`Rà nhóm ${selectedGroup?.name} · Ngày ${categoryNotice.day}. Mốc xác nhận ${categoryNotice.origin?.split('-').reverse().join('/')}.`
             :`Nhóm ${selectedGroup?.name} cần đối chiếu mốc xác nhận.`}</p>}
-          {categoryNotice&&!changingCategory&&canAssessCategory&&<label className={s.reviewToggle}>
+          {canRecordSameGroup&&canAssessCategory&&<label className={s.reviewToggle}>
             <input type="checkbox" checked={form.recordCategory} onChange={e=>update({recordCategory:e.target.checked})}/>
             Ghi kết quả tiếp tục nhóm bệnh
           </label>}
@@ -314,7 +319,7 @@ function Prescription(props:Props & {options:Options}){
         action:'Trả bàn',run:()=>void send(data,{action:'FINISH_PENDING',...input,result:result.trim()},'Đã trả bàn. Lượt đang chờ bổ sung.')
       })}>Lưu kết quả và trả bàn</button>}
       {reviseSent&&<button disabled={busy||!reviewNote.trim()} onClick={()=>sendReview(true)}>Gửi lại để duyệt</button>}
-      {(needsDiagnosis||changingCategory||categoryNotice)&&(!reviewFresh||changesRequested)&&
+      {(needsDiagnosis||changingCategory||canRecordSameGroup)&&(!reviewFresh||changesRequested)&&
         <button disabled={baseBlocked||enabled&&!fits||changesRequested&&!reviewNote.trim()} onClick={()=>sendReview()}>
           {review?'Gửi bản chỉnh sửa':'Gửi duyệt chuyên môn'}</button>}
       {review?.status==='READY'?<Action busy={busy} disabled={!reviewFresh} onClick={signReviewed}>

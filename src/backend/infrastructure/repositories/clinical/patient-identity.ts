@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg'
-import type { PatientIdentities, DirectoryRow, ActivityVisit } from '../../../application/ports/clinical/patient-identity.js'
-import type { PatientActivityQuery } from '../../../application/contracts/clinical-flow.js'
+import type { PatientIdentities, DirectoryRow, ActivityVisit, TrackedCourse } from '../../../application/ports/clinical/patient-identity.js'
+import type { CourseTrackingQuery,PatientActivityQuery } from '../../../application/contracts/clinical-flow.js'
 import { PgTreatmentExecutionReader } from './reporting.js'
 import type { IdentityInput, IdentityMatch } from '../../../domain/clinical/patient-identity.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
@@ -77,6 +77,47 @@ export class PgPatientIdentities implements PatientIdentities {
     const ids = visits.slice(0,q.limit).map(v => v.visitId)
     const people = await new PgTreatmentExecutionReader(this.resolve).forVisits(tx,ids)
     return {visits, people}
+  }
+
+  async trackCourses(tx:Tx,q:CourseTrackingQuery,now:number) {
+    return (await this.resolve(tx).query<TrackedCourse>(`
+      WITH active_courses AS MATERIALIZED (
+        SELECT id,patient_id FROM treatment_courses WHERE status='ACTIVE'
+      ), candidates AS MATERIALIZED (
+        SELECT v.id,v.course_id,v.status,v.is_retroactive_backfill
+        FROM active_courses c JOIN visits v ON v.course_id=c.id
+        WHERE v.cancel_or_stop_reason IS DISTINCT FROM 'WRONG_PATIENT_AT_RECEPTION'
+      ), started AS MATERIALIZED (
+        SELECT v.course_id,max(t.actual_started_at) AS at
+        FROM candidates v JOIN treatment_sessions t ON t.visit_id=v.id
+        WHERE t.status<>'CANCELLED' AND t.actual_started_at<=$1
+        GROUP BY v.course_id
+      ), signed AS (
+        SELECT v.course_id,to_timestamp(min(stamp.millis)/1000.0) AS at
+        FROM candidates v JOIN treatment_orders o ON o.visit_id=v.id
+        LEFT JOIN started first ON first.course_id=v.course_id
+        CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(o.clinical_review->'at')='number'
+          THEN (o.clinical_review->>'at')::float8 END AS millis) stamp
+        WHERE first.course_id IS NULL AND $5<>'STARTED' AND NOT v.is_retroactive_backfill
+          AND v.status IN ('QUEUED_FOR_BED','TEMPORARILY_ABSENT','ALLOCATED','IN_TREATMENT','COMPLETED','INTERRUPTED','LEFT_WAITING')
+          AND NOT (o.clinical_review ? 'sourceOrder')
+          AND (o.clinical_review->>'actor'=o.confirmed_by_user_id::text OR
+            (o.amended_at IS NOT NULL AND nullif(btrim(o.clinical_review->>'actor'),'') IS NOT NULL
+             AND o.clinical_review#>>'{trail,-1,actor}'=o.confirmed_by_user_id::text))
+          AND nullif(btrim(o.clinical_review->>'source'),'') IS NOT NULL
+          AND nullif(btrim(o.clinical_review->>'employeeId'),'') IS NOT NULL
+          AND stamp.millis BETWEEN 0 AND extract(epoch FROM $1::timestamptz)*1000
+        GROUP BY v.course_id
+      )
+      SELECT c.id AS "courseId", p.internal_code AS "patientCode", p.display_name AS "patientName",
+        CASE WHEN started.at IS NULL THEN 'NOT_STARTED' ELSE 'STARTED' END AS kind, to_char(anchor.day,'YYYY-MM-DD') AS day
+      FROM active_courses c JOIN patients p ON p.id=c.patient_id AND p.status='ACTIVE'
+      LEFT JOIN started ON started.course_id=c.id LEFT JOIN signed ON signed.course_id=c.id
+      CROSS JOIN LATERAL (SELECT (coalesce(started.at,signed.at) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day) anchor
+      WHERE anchor.day BETWEEN $2::date AND $3::date
+        AND ($5='ALL' OR ($5='STARTED')=(started.at IS NOT NULL))
+        AND ($6::date IS NULL OR (anchor.day,c.id)>($6::date,$7::uuid))
+      ORDER BY anchor.day,c.id LIMIT $4`,[new Date(now),q.from,q.to,q.limit+1,q.filter,q.after?.day,q.after?.courseId])).rows
   }
 
   async directory(tx: Tx, key: string, offset: number, limit: number, showDays: boolean, afterCode?:string) {

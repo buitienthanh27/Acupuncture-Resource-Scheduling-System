@@ -64,11 +64,12 @@ export class WebLogin {
   }
 }
 
-async function current(d: WebDependencies, tx: Tx, credential: WebCredential, exclusive: boolean) {
+async function current(d: WebDependencies, tx: Tx, credential: WebCredential, exclusive: boolean,exit?:string) {
   const ctx = await trustedStation(d, tx, credential.fingerprint, exclusive)
   const session = await ctx.devices.current(credential.digest, ctx.station.id, ctx.station.epoch)
   if (!session || (credential.subject&&credential.subject!==session.id) || session.stationId !== ctx.station.id || session.limited) throw new DomainError('UNAUTHENTICATED')
   validate(session)
+  if(session.completionExitId&&exit!=='logout'&&exit!==session.completionExitId)throw new DomainError('UNAUTHENTICATED')
   const actor = await activePosition(d, tx, ctx, session, session.position)
   if(credential.action && actor.actions && !actor.actions.includes(credential.action))throw new DomainError('FORBIDDEN')
   return { ctx, session, actor }
@@ -78,6 +79,28 @@ async function current(d: WebDependencies, tx: Tx, credential: WebCredential, ex
 // and writes. A background read (including a heartbeat) never touches last_seen_at.
 export class WithWebSession {
   constructor(private readonly d: WebDependencies) {}
+  async prepareExit(credential:WebCredential,key:string,work:(tx:Tx,actor:ActivePosition,stationId:string)=>Promise<void>){
+    const {id,sessionId}=await this.d.uow.run(async tx=>{
+      const {ctx,actor,session}=await current(this.d,tx,credential,true)
+      await work(tx,actor,session.stationId)
+      validate({...session,now:await ctx.devices.now()})
+      await ctx.devices.prepareExit(session.sessionId,key)
+      return session
+    })
+    this.d.revokeStreams(id,sessionId)
+  }
+  async finishExit<T>(credential:WebCredential,key:string,work:(tx:Tx,actor:ActivePosition,stationId:string)=>Promise<T>){
+    const {session,result}=await this.d.uow.run(async tx=>{
+      const {ctx,actor,session}=await current(this.d,tx,credential,true,key)
+      const result=await work(tx,actor,session.stationId)
+      validate({...session,now:await ctx.devices.now()})
+      await ctx.store.revoke(session.id,session.sessionId)
+      await audit(ctx.store,actor,session.stationId,'WEB_LOGOUT',session.now)
+      return {session,result}
+    })
+    this.d.revokeStreams(session.id,session.sessionId)
+    return result
+  }
   async changePassword(credential:WebCredential,password:string,next:string){
     if(next===password||next.length<12||next.length>256)throw new DomainError('INVALID_PASSWORD')
     const id=await this.d.uow.run(async tx=>{
@@ -123,7 +146,7 @@ export class WebLogout {
   constructor(private readonly d: WebDependencies) {}
   async execute(credential: WebCredential) {
     const ended = await this.d.uow.run(async tx => {
-      const { ctx, session, actor } = await current(this.d, tx, credential, true)
+      const { ctx, session, actor } = await current(this.d, tx, credential, true,'logout')
       await ctx.store.revoke(session.id, session.sessionId)
       await audit(ctx.store, actor, session.stationId, 'WEB_LOGOUT', session.now)
       return session

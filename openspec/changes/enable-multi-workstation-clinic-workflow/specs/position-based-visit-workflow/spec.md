@@ -420,7 +420,7 @@ Hệ thống SHALL tách kết thúc điều trị khỏi rà soát hành chính
 - **THEN** Hồ sơ kiểm phần sửa, chặn ra viện nếu chưa ghi, nếu đã ghi thì giữ mốc và người gốc, đánh dấu cần kiểm lại, không buộc duyệt quản trị
 
 ### Requirement: POS-16 Theo dõi liên tục điều trị
-Danh sách theo dõi SHALL chỉ cho tài khoản được cấp riêng lọc theo khoảng trên các đợt mở. Mọi mốc tính theo ngày thực tế Việt Nam. Không tự liên hệ, gán bỏ điều trị, giữ chỗ, đóng đợt hay phát sinh lượt.
+Danh sách SHALL lọc đợt mở theo ngày thực tế Việt Nam và chỉ cho tài khoản có mẫu Tiếp nhận được chọn quyền bằng tay. Mẫu mới và bản sao bỏ chọn quyền này. Thu hồi quyền làm hết hiệu lực phiên và luồng sự kiện của tài khoản dùng mẫu. Danh sách chỉ đọc, không tự liên hệ, đánh dấu bỏ điều trị, giữ chỗ, đóng đợt hay mở lượt.
 
 #### Scenario: POS-16-S1 Đã bắt đầu
 - **GIVEN** buổi gần nhất bắt đầu ngày 10, dừng và bảo lưu, nhập ngày 11

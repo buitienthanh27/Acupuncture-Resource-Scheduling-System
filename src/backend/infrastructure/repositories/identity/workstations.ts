@@ -47,11 +47,17 @@ export class PgWorkstationScope implements RepositoryScope<WorkstationAccessPort
           u.token_version AS version, u.is_active AS active, u.must_change_password AS limited,
           NULL AS "temporaryUntil", ARRAY[]::text[] AS roles, s.active_position AS position,
           s.workstation_id AS "stationId",s.id AS "sessionId",s.revoked_at IS NOT NULL AS revoked,
+          s.completion_exit_id AS "completionExitId",
           ${ms('s.last_seen_at')} AS "lastActivity",${ms('s.expires_at')} AS expires,
           ${ms('clock_timestamp()')} AS now
           FROM user_sessions s JOIN users u ON u.id=s.user_id
           WHERE ${predicate} AND s.permission_version=u.token_version`, args)
         return result.rows[0] ?? null
+      },
+      async prepareExit(session,key){
+        const saved=await db().query(`UPDATE user_sessions SET completion_exit_id=$1
+          WHERE id=$2 AND revoked_at IS NULL AND completion_exit_id IS NULL`,[key,session])
+        if(saved.rowCount!==1)throw new DomainError('UNAUTHENTICATED')
       },
       async positions(accountId, employeeId) {
         return (await db().query(`SELECT p.position,p.permissions,p.medical_staff AS "medicalStaff",t.actions FROM user_positions p

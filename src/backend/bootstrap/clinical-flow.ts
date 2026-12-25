@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { PgPatientIdentities } from '../infrastructure/repositories/clinical/patient-identity.js'
 import type { TransactionContext as Tx } from '../domain/shared/transaction-context.js'
+import { DomainError } from '../domain/shared/domain-error.js'
 import type { FlowActor,FlowApi } from '../application/contracts/clinical-flow.js'
 import type { WebClinic } from '../application/ports/clinical/flow.js'
 import type { OrderDependencies } from '../application/ports/clinical/orders.js'
@@ -11,6 +12,7 @@ import { PgVisitScope } from '../infrastructure/repositories/clinical/visits.js'
 import { PgPatientScope } from '../infrastructure/repositories/clinical/patients.js'
 import { PgOrders } from '../infrastructure/repositories/clinical/orders.js'
 import { PgSharedReviews } from '../infrastructure/repositories/clinical/shared-reviews.js'
+import { PgOrderVerification } from '../infrastructure/repositories/clinical/order-verification.js'
 import { PgDeskScope } from '../infrastructure/repositories/clinical/desk.js'
 import { PgAllocation } from '../infrastructure/repositories/clinical/allocation.js'
 import { PgExecution } from '../infrastructure/repositories/clinical/execution.js'
@@ -20,6 +22,7 @@ import type { PgCatalogScope } from '../infrastructure/repositories/resources/pg
 import { PgWorkingTime } from '../infrastructure/repositories/resources/working-time.js'
 import { PgRecipients } from '../infrastructure/repositories/identity/recipients.js'
 import { PgFlow } from '../infrastructure/repositories/clinical/flow.js'
+import { PgCompletionExits } from '../infrastructure/repositories/clinical/completion-exit.js'
 import { requireFact as check } from '../domain/clinical/intake.js'
 import { ResourcePorts } from '../application/use-cases/resources/read-catalog.js'
 import {PgConditions} from '../infrastructure/repositories/resources/pg-conditions.js'
@@ -27,8 +30,9 @@ import { WebPlan } from '../application/use-cases/scheduling/web-plan.js'
 import { VisitWorkflow, requireFlowAction } from '../application/use-cases/patients/visit-workflow.js'
 import { flowCommand, intakeResult } from '../application/use-cases/patients/intake-result.js'
 import { intakeSteps } from '../application/use-cases/patients/intake-steps.js'
-import { patientActivity } from '../application/use-cases/patients/patient-activity.js'
+import { patientActivity,trackOpenCourses } from '../application/use-cases/patients/patient-activity.js'
 import { authorizeReview,SharedReviews } from '../application/use-cases/treatments/shared-reviews.js'
+import { OrderVerification } from '../application/use-cases/treatments/order-verification.js'
 
 export function webEligibility(uow:PgUnitOfWork):Pick<WebClinic,'store'|'availability'|'clinicians'>{
   const db=uow.resolve
@@ -42,6 +46,7 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
   const db=uow.resolve
   const clinical=new PgClinicalReader(db)
   const dispatch=new PgDispatchCatalog(db)
+  const exits=new PgCompletionExits(db)
   const eligibility=webEligibility(uow)
   // Reviews are transient. After an API restart the desk must review again.
   const reviewKey=randomBytes(32)
@@ -58,7 +63,8 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
     const store=identity.scope.forTransaction(tx)
     const allowed:Record<FlowActor['position'],readonly string[]>={
       RECEPTION:['patients:read','intake:write','visits:cancel'],
-      DISPATCH:['intake:gate','visits:cancel','execution:any',...a.mayAckOverrun?['course:ack-overrun']:[]],
+      DISPATCH:['intake:gate','visits:cancel','execution:any',...a.mayAckOverrun?['course:ack-overrun']:[],
+        ...a.actions?.includes('CLOSE_WITH_PAPER')?['course:close']:[]],
       DOCTOR:['exam:start','exam:complete','diagnosis:confirm','order:verify','course:confirm-total',
         ...a.mayReviewCategory?['category:review']:[],...a.actions?.includes('REVIEW_DIAGNOSIS')?['diagnosis:review']:[],
         ...a.mayCloseCourse?['course:close']:[],...a.mayApproveResume?['execution:approve-resume']:[]],
@@ -88,19 +94,63 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       orders:new PgOrders(db),visits:new PgVisitScope(db),patients:new PgPatientScope(db),desk:new PgDeskScope(db)}
     const deps={orders,clinical,catalog:dispatch,controls:dispatch,allocations:new PgAllocation(db)}
     return {plan:new WebPlan(deps,web),flow:new VisitWorkflow(deps,web,new PgExecution(db),resources),store,resources,
-      reviews:new SharedReviews(orders,web.store,new PgSharedReviews(db))}
+      reviews:new SharedReviews(orders,web.store,new PgSharedReviews(db)),
+      verification:new OrderVerification(orders,web.store,new PgOrderVerification(db))}
   }
-  return {
+  async function findExit(tx:Tx,actor:FlowActor,key:string,lock:boolean){
+    check(actor.position==='TECHNICIAN'&&actor.employeeId&&(!actor.actions||actor.actions.includes('COMPLETE_STEP')),'FORBIDDEN')
+    const {epoch,recovery}=await catalog.forTransaction(tx).operations(lock)
+    check(!recovery,'STALE_REVISION')
+    const intent=await exits.find(tx,actor,epoch,key,lock)
+    check(intent,'WORK_NOT_FOUND')
+    return intent
+  }
+  const api:FlowApi<Tx>={
+    closureWork:(tx,actor,code)=>bind(tx,actor).flow.closureWork(tx,actor,code),
+    async prepareExit(tx,actor,input){
+      requireFlowAction(actor,input)
+      const {flow}=bind(tx,actor)
+      const state=await catalog.forTransaction(tx).operations(true)
+      check(!state.recovery&&state.epoch===input.expectedRecoveryEpoch&&state.configVersion===input.expectedConfigVersion,'STALE_REVISION')
+      const visit=await flow.scoped(tx,actor,input.visitId,true,input.stepId)
+      check(visit.sessionVersion===input.sessionVersion,'STALE_REVISION')
+      check(await exits.prepare(tx,actor,input),'IDEMPOTENCY_KEY_REUSED')
+    },
+    async exitResult(tx,actor,key){
+      const {command}=await findExit(tx,actor,key,false)
+      if(!command)return 'RECORDED'
+      const {flow}=bind(tx,actor)
+      const state=await catalog.forTransaction(tx).operations(false)
+      try{
+        const visit=await flow.scoped(tx,actor,command.visitId,false,command.stepId)
+        return state.configVersion===command.expectedConfigVersion&&visit.sessionVersion===command.sessionVersion?'PENDING':'CHANGED'
+      }catch(error){
+        if(error instanceof DomainError&&error.code==='WORK_NOT_FOUND')return 'CHANGED'
+        throw error
+      }
+    },
+    async finishExit(tx,actor,key){
+      const {command}=await findExit(tx,actor,key,true)
+      check(command,'STALE_REVISION')
+      const result=await api.change(tx,actor,command)
+      check(await exits.complete(tx,key),'STALE_REVISION')
+      return {changed:result.changed}
+    },
     async read(tx,actor,id){
-      const {flow,reviews}=bind(tx,actor)
+      const {flow,reviews,verification}=bind(tx,actor)
       const result=await flow.read(tx,actor,id)
-      if(id&&actor.position==='RECEPTION')return {...result,reviewStatus:await reviews.deskStatus(tx,id)}
+      if(id&&actor.position==='RECEPTION')return {...result,reviewStatus:await reviews.deskStatus(tx,id),
+        orderVerification:await verification.status(tx,id)}
       if(!id||actor.position!=='DOCTOR'||!('options' in result)||!result.options)return result
       const v=await flow.scoped(tx,actor,id,false)
       const clinicalReview=await reviews.detail(tx,actor,v)
       return {...result,clinicalReview}
     },
-    reviews:(tx,actor)=>bind(tx,actor).reviews.list(tx,actor),
+    async reviews(tx,actor){
+      const {reviews,verification}=bind(tx,actor)
+      return {...await reviews.list(tx,actor),...await verification.list(tx,actor)}
+    },
+    orderVerification:(tx,actor,id)=>bind(tx,actor).verification.detail(tx,actor,id),
     async manual(tx,actor,input){
       check(actor.position==='DISPATCH'&&(!actor.actions||actor.actions.includes('READ_DETAIL')),'FORBIDDEN')
       const {summary}=await bind(tx,actor).plan.preview(tx,input)
@@ -114,6 +164,11 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       check(!(await catalog.forTransaction(tx).operations(false)).recovery,'RECOVERY_REQUIRED')
       return patientActivity(tx,actor,query,web.identities,bind(tx,actor).resources)
     },
+    async tracking(tx,actor,query){
+      const state=await catalog.forTransaction(tx).operations(false)
+      check(!state.recovery,'RECOVERY_REQUIRED')
+      return trackOpenCourses(tx,actor,query,web.identities,state.now)
+    },
     intakeSteps,
     async intakeResult(tx,actor,input){
       requireFlowAction(actor,input)
@@ -122,13 +177,15 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
     },
     async change(tx,actor,input){
       requireFlowAction(actor,input)
-      const {flow,store,reviews}=bind(tx,actor)
+      const {flow,store,reviews,verification}=bind(tx,actor)
       const resources=catalog.forTransaction(tx)
       const state=await resources.operations(true)
       check(!state.recovery && input.expectedRecoveryEpoch===state.epoch,'STALE_REVISION')
       if(input.action==='DECIDE_CLINICAL_REVIEW')authorizeReview(actor,input)
       const visit=input.action==='DECIDE_CLINICAL_REVIEW'?await reviews.subjectVisit(tx,input):
+        input.action==='RESOLVE_ORDER_VERIFICATION'?await web.store.visit(tx,input.visitId,true):
         'visitId' in input?await flow.scoped(tx,actor,input.visitId,true,'stepId' in input?input.stepId:undefined):null
+      if(input.action==='RESOLVE_ORDER_VERIFICATION')check(visit,'WORK_NOT_FOUND')
       if(visit && 'courseId' in input)check(visit.courseId===input.courseId,'WORK_NOT_FOUND')
       const command=flowCommand(actor,input)
       const prior=await store.claim(command)
@@ -138,14 +195,18 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
         const review=await reviews.deskStatus(tx,input.visitId)
         check(input.action==='DEFER'?review?.status!=='DECLINED':!review,'CLINICAL_REVIEW_PENDING')
       }
+      if(input.action==='REQUEST_ORDER_VERIFICATION')check(!await reviews.deskStatus(tx,input.visitId),'CLINICAL_REVIEW_PENDING')
       const approved=input.action==='SIGN_ORDER'?await reviews.forSigning(tx,actor,input):null
       const departureReason=input.action==='REVIEW_DEPARTURE'?await reviews.departure(tx,visit!,input):null
+      const user={actor:actor.accountId,key:randomUUID(),epoch:state.epoch,expectedConfigVersion:state.configVersion,
+        reason:departureReason?Array.from(departureReason).slice(0,255).join(''):input.action}
       const value=input.action==='OPEN_CLINICAL_REVIEW'?await reviews.open(tx,actor,visit!,input):
         input.action==='DECIDE_CLINICAL_REVIEW'?await reviews.decide(tx,actor,visit!,input):
-        await flow.execute(tx,actor,input,visit,{actor:actor.accountId,key:randomUUID(),epoch:state.epoch,
-          expectedConfigVersion:state.configVersion,reason:departureReason?
-            Array.from(departureReason).slice(0,255).join(''):input.action},approved??undefined)
+        input.action==='REQUEST_ORDER_VERIFICATION'?await verification.request(tx,actor,visit!,input):
+        input.action==='RESOLVE_ORDER_VERIFICATION'?await verification.resolve(tx,actor,visit!,user,input):
+        await flow.execute(tx,actor,input,visit,user,approved??undefined)
       if(approved)await reviews.consume(tx,approved)
+      if(input.action==='DEFER'&&visit?.state==='PENDING_EXTERNAL')await verification.cancel(tx,actor,visit)
       const current=await resources.operations(false)
       const revision=state.revision===current.revision?await resources.advance(actor.accountId,false):
         {revision:current.revision,configVersion:current.configVersion}
@@ -154,11 +215,15 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       const modeData=changedMode?value as {before:unknown;mode:string;autoPaused:boolean}:null
       const entity=input.action==='MANUAL'?input.choice.visit:visit?.visitId??('patientId' in input?input.patientId:state.snapshot?.key??input.key)
       const identityEdit=input.action==='SUPPLEMENT_IDENTITY'||input.action==='CORRECT_PATIENT_NUMBER'
+      const recordWrite=input.action==='COMPLETE_RECORD'||input.action==='DISCHARGE'?input:null
       await store.audit({actor:actor.accountId,entity,entityType:changedMode?'dispatch':identityEdit?'patient':
         visit||input.action==='MANUAL'?'visit':'intake',event:'WEB_'+input.action,
         at:current.now,reason:departureReason??('reason' in input?input.reason:undefined)??
           (input.action==='COMPLETE_STEP'&&input.earlyReason?input.earlyReason:input.action),
-        before:identityEdit?{version:input.patientVersion}:visit?{version:visit.version,status:visit.state}:modeData?.before??null,
+        before:identityEdit?{version:input.patientVersion}:
+          recordWrite&&visit?{id:recordWrite.recordId,courseId:recordWrite.courseId,version:recordWrite.recordVersion,
+            status:visit.verified?'RECORD_COMPLETED':'RECORD_PENDING'}:
+          visit?{version:visit.version,status:visit.state}:modeData?.before??null,
         after:{position:actor.position,station:actor.stationId,revision:receipt.revision,
           ...input.action==='SUPPLEMENT_IDENTITY'?{birthPrecision:input.birthDate?'DAY':input.birthYear?'YEAR':'UNCHANGED',
             numberAdded:!!input.nationalId,version:input.patientVersion+1}:
@@ -173,9 +238,15 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
           input.action==='PROXY_COMPLETE'?{employeeId:input.employeeId,stepId:input.stepId,source:input.source,
             effectiveAt:input.effectiveAt,recordedAt:current.now}:
           input.action==='DECIDE_CLINICAL_REVIEW'?{id:input.reviewId,outcome:input.outcome,kind:input.part,employeeId:actor.employeeId}:
+          input.action==='REQUEST_ORDER_VERIFICATION'?{kind:input.kind,source:input.source}:
+          input.action==='RESOLVE_ORDER_VERIFICATION'?{id:input.verificationId,outcome:input.decision,employeeId:actor.employeeId}:
+          recordWrite?{courseId:recordWrite.courseId,id:recordWrite.recordId,version:recordWrite.recordVersion+1,
+            status:recordWrite.action==='DISCHARGE'||recordWrite.discharge===true?'DISCHARGED':'RECORD_COMPLETED',
+            employeeId:actor.employeeId}:
           {employeeId:actor.employeeId}}},[])
       await store.remember(command,receipt)
       return {receipt,changed:true}
     },
   }
+  return api
 }

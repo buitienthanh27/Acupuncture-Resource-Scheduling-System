@@ -106,7 +106,11 @@ function TemplatePanel({data,ui,item,mode,change,close}:Props){
       {mode==='new'&&<div className={s.pair}><label>Vị trí<select value={form.position}
         onChange={e=>{copy('');set({...form,position:e.target.value,actions:[]})}}>
         {Object.entries(positions).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
-        <label>Sao chép quyền từ<select value={source} onChange={e=>{copy(e.target.value);set({...form,actions:templateOf(data,e.target.value)?.actions??[]})}}>
+        <label>Sao chép quyền từ<select value={source} onChange={e=>{
+          copy(e.target.value)
+          const actions=templateOf(data,e.target.value)?.actions??[]
+          set({...form,actions:actions.filter(action=>action!=='TRACK_OPEN_COURSES')})
+        }}>
           <option value="">Mẫu trống</option>{data.templates.filter(t=>t.active&&t.position===form.position)
             .map(t=><option value={t.id} key={t.id}>{t.name}</option>)}</select></label></div>}
       <div className={s.between}><h3>Quyền trong mẫu</h3><span>{form.actions.length} / {choices.length}</span></div>
@@ -115,7 +119,8 @@ function TemplatePanel({data,ui,item,mode,change,close}:Props){
         <label className={s.choice} key={a}>
           <input type="checkbox" disabled={!editing||blocked} checked={form.actions.includes(a)}
             onChange={()=>set({...form,actions:toggle(form.actions,a)})}/>
-          {labels[a]??a}{separate.includes(a)&&<small>Quyền riêng</small>}
+          {labels[a]??a}{a==='TRACK_OPEN_COURSES'?<small>Chọn thủ công cho mẫu này</small>:
+            separate.includes(a)&&<small>Quyền riêng</small>}
         </label>)}</div>
       {separate.length>0&&<p>Quyền riêng chỉ có hiệu lực khi được cấp cả trên tài khoản và đủ điều kiện chuyên môn.</p>}
       {mode==='view'&&<>

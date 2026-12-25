@@ -12,12 +12,13 @@ import type {Session} from '../resources/resources'
 import base from '../resources/Resources.module.css'
 import workspace from '../clinical/Clinical.module.css'
 import {WebPatientForm} from './WebPatientForm'
+import {CourseTracking} from './CourseTracking'
 import {ActivityView,PersonPanel,VisitPanel} from './WebDeskDetails'
 import {clock,commandBody,deskPost,deskProblem,deskRead,displayDay,localDay,states,
   type Arrival,type DeskState,type Directory,type Outcome,type Person,type Submission,type Today,type TodayFilter} from './web-desk'
 import s from './WebDesk.module.css'
 
-type Tab='desk'|'people'|'today'
+type Tab='desk'|'people'|'today'|'tracking'
 type HistorySelection={patientId:string;day:string;visitId?:string}
 const filters:Record<TodayFilter,string>={OPEN:'Chưa xong',COMPLETED:'Hoàn tất',LEFT:'Đã rời',RETURNING:'Hẹn quay lại',ALL:'Tất cả'}
 
@@ -61,6 +62,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,account,error,
     return ()=>controller.abort()
   },[user,items,refreshCount])
   const canLookup=can('LOOKUP'),canRead=can('READ_DETAIL')
+  const canTrack=!!(state?.actions?.includes('TRACK_OPEN_COURSES')&&items)
   const afterCode=cursor.at(-1)
   const showDirectory=canLookup&&(tab==='people'||tab==='desk'&&!!term.trim())
   useEffect(()=>{
@@ -132,6 +134,10 @@ export function WebDesk({user,items,failed,refresh,locking,logout,account,error,
         return false
       }
       uncertain(undefined);setCreate(false)
+      if(body.command.action==='REQUEST_ORDER_VERIFICATION'){
+        report('Đã gửi bác sĩ xác minh.',true)
+        return true
+      }
       if(body.command.action==='DEFER'){
         openVisit(undefined)
         showSaved(current=>current?.visitId===body.command.visitId?undefined:current)
@@ -233,7 +239,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,account,error,
       {saved&&<div className={s.saved} role="status"><span>Vừa tiếp nhận <strong>{saved.label}</strong></span>
         <button onClick={()=>viewVisit({visitId:saved.visitId,displayName:saved.label,internalCode:''})}>Mở lượt vừa nhận</button></div>}
       <div className={s.layout}><section className={s.results}>
-        <AnimatedTabs label="Bệnh nhân" value={tab} onChange={changeTab} tabs={[
+        <AnimatedTabs label="Bệnh nhân" value={tab==='tracking'&&!canTrack?'desk':tab} onChange={changeTab} tabs={[
           {id:'desk',label:'Tiếp nhận',content:<>{searchBar}{term.trim()?directoryView:
             <><h2>Còn việc tại quầy</h2>{items?.length?<ul className={s.rows}>{items.map(j=><li key={j.id}>
               <div><strong>{j.patientName}</strong><small>{j.patientCode}</small></div>
@@ -252,7 +258,9 @@ export function WebDesk({user,items,failed,refresh,locking,logout,account,error,
             {today&&pager(()=>{setOffset(Math.max(0,offset-50));setToday(undefined)},()=>{
               setOffset(offset+50);setToday(undefined)
             },offset>0,offset+50<(total??0))}
-          </>}
+          </>},
+          ...(canTrack&&state&&items?[{id:'tracking' as const,label:'Theo dõi đợt mở',
+            content:<CourseTracking user={user} now={state.now} revision={items} requestRevision={refreshCount}/> }]:[])
         ]}/>
       </section>
       {state&&person&&<PersonPanel key={person.id+':'+person.version} person={person} user={user} state={state}

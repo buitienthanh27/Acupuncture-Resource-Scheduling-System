@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow · Sơ đồ và use case OC-07</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102f3b;--dim:#466370;--teal:#006b61;--sea:#0b7165;--wash:#e4f4ee;--line:#cedfdc;--paper:#fcfdfb;--ochre:#934714;font:16px/1.56 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--paper);scroll-padding-top:85px}
+body,h1,h2,h3,p,ol,ul,dl,dd{margin:0}body{font-variant-numeric:tabular-nums}a{color:var(--teal);text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;text-align:left}button,a,input{touch-action:manipulation}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #bb6816;outline-offset:4px}
+.wrap{max-width:1232px;width:92%;margin:auto}
+header{position:sticky;top:0;z-index:5;background:#fcfdfbf7;border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+header .wrap,nav,.brand,.row,.hgroup,.ctrl,.switch,.head,.readmore,.search,.meta,.mark{display:flex;align-items:center;gap:16px}
+header .wrap,.head,.ctrl,.row,.meta{justify-content:space-between}
+header .wrap{min-height:70px}.brand{font-size:21px;letter-spacing:-.65px;font-weight:750;gap:10px;color:var(--ink)}
+.brand svg{width:35px}.brand small{color:var(--dim);font-size:12px;border-left:1px solid var(--line);padding-left:12px;margin-left:3px;letter-spacing:1px}
+nav{gap:25px}nav a,.print{color:var(--dim);font-size:14px;font-weight:600;padding-block:11px}nav a:hover{color:var(--sea)}.print{color:var(--teal);border:1px solid #accbc4;border-radius:10px;padding:9px 14px;background:white}
+.intro{padding:46px 0 40px;background:radial-gradient(ellipse at 85% 16%,#d6f0e8 0%,transparent 55%),linear-gradient(110deg,#eff7f4,#f4f7f1);border-bottom:1px solid var(--line)}
+.kicker,.eyebrow,.smallcaps,.ref,.number{font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--teal);text-transform:uppercase}
+.kicker:before{content:"";display:inline-block;background:#008879;width:24px;height:3px;margin:0 10px 4px 0}
+h1{font-size:clamp(33px,4.15vw,60px);line-height:1.16;letter-spacing:-.045em;margin:10px 0 14px;font-weight:710}
+.lead{font-size:17px;color:var(--dim);max-width:730px}.btn,.open{display:inline-flex;justify-content:center;align-items:center;gap:16px;background:#07584f;color:white;border-radius:10px;padding:13px 19px;font-size:15px;font-weight:600;line-height:1.4}.btn:hover,.open:hover{background:#003f39;text-decoration:none}.btn:after,.open:after,.go:after{content:'↗';font-size:18px;font-weight:500}
+.switch{gap:6px;margin:30px 0 19px;flex-wrap:wrap}.switch button,.roles button{min-height:43px;border:1px solid transparent;font-size:15px;font-weight:600;border-radius:24px;padding:8px 16px;color:#345760}
+button[aria-pressed=true],.switch button[aria-pressed=true],.roles button[aria-pressed=true]{background:var(--ink);color:#fff}.switch button:hover,.roles button:hover{border-color:#488881}
+.path{display:grid;grid-template-columns:repeat(5,1fr);gap:28px}.step{color:var(--ink);display:flex;flex-direction:column;position:relative;padding:17px 20px 19px;background:#fff;border-radius:14px;border:1px solid #bfd7d1;box-shadow:0 3px 10px #113e3605}
+.step:not(:last-child):after{position:absolute;content:'→';font-size:23px;color:#418578;right:-29px;top:calc(50% - 19px);width:29px;text-align:center}
+.step:hover,.diagram:hover{border-color:#168675;text-decoration:none;box-shadow:0 4px 16px #203b3610}.step .meta{color:var(--sea);font-size:13px;line-height:1.2;font-weight:700}.step .meta i{font-size:16px;font-style:normal}.step b{font-size:19px;letter-spacing:-.35px;margin:13px 0 1px;line-height:1.35}.step small{color:var(--dim);font-size:14px}
+.callout{display:grid;grid-template-columns:1fr 2fr;gap:30px;padding:22px 0 0;font-size:15px;color:#244b4c}.callout h3{font-size:18px;line-height:1.36;color:#09554c}
+section.block{padding:49px 0 52px;border-bottom:1px solid var(--line)}h2{font-size:clamp(26px,2.3vw,36px);font-weight:710;letter-spacing:-.9px;line-height:1.25;margin:6px 0 10px}h3{line-height:1.35;letter-spacing:-.3px}
+.note{color:var(--dim);font-size:15px;max-width:770px}.roles{display:flex;flex-wrap:wrap;gap:6px;margin:23px 0 18px}.roles button{border:1px solid var(--line);padding-inline:15px}.roles span{font-size:12px;opacity:.9;margin-left:5px}
+.search{position:relative;gap:8px;width:290px;border-bottom:1.5px solid #799d97}.search input{width:100%;min-width:0;border:0;background:none;padding:11px 3px}.search input::placeholder{color:#546e70}.search svg{width:22px;flex:none}
+#res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#res:empty{display:none}#res button{display:grid;background:#eff6f4;font-size:14px;border-radius:10px;padding:11px 14px}#res button:hover{background:#d3ebe3}#res span{color:var(--teal);font-size:12px}
+.uc{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;margin-top:14px;align-items:stretch}
+.graph{position:relative;display:grid;grid-template-columns:25% 75%;align-items:center;min-height:348px;padding:22px 23px 22px 8px;border-radius:18px;border:1px solid var(--line);background-color:#f3f8f6;background-image:radial-gradient(#cfe3dd .85px,transparent .85px);background-size:16px 16px}
+.actor{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:15px;line-height:1.33;gap:10px;position:relative;left:-6%}.actor svg{width:58px;color:var(--ink)}
+.boundary{display:grid;gap:9px;position:relative;border:1.5px solid #87b3a9;background:#ffffffa6;border-radius:12px;padding:24px 5% 16px 11%}
+.boundary span{position:absolute;top:-12px;left:12px;font-size:13px;background:#f6faf7;padding:0 10px;font-weight:700;color:#48736e}
+.boundary button{position:relative;background:white;min-height:51px;border:1.5px solid #7eaaa3;border-radius:50%;display:block;padding:11px 19px;line-height:1.25;text-align:center;font-size:15px;font-weight:600;z-index:1}
+.boundary button:hover{border-color:var(--teal);box-shadow:0 0 0 2px #badad4}.boundary button[aria-pressed=true]{background:#00695f;color:#fff;border-color:var(--teal)}.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.card{border-radius:18px;background:white;border:1px solid var(--line);padding:25px 28px;display:flex;flex-direction:column;justify-content:center}
+.card h3{font-size:24px;margin:10px 0 15px}.card p{font-size:15px;margin:3px 0 13px}.card .context{font-size:13px;line-height:1.4;color:var(--dim);margin-bottom:1px}.eyebrow{font-size:11px;letter-spacing:1.1px}.card strong{color:var(--sea);font-size:14px}.card strong.warn{color:var(--ochre)}.readmore{border-top:1px solid var(--line);padding-top:14px;margin-top:5px;flex-wrap:wrap;justify-content:space-between;font-size:13px;color:var(--dim)}.go{font-weight:650;display:inline-flex;align-items:center;gap:8px;font-size:15px}
+.diagrams{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:24px}.diagram{background:#fff;border:1px solid var(--line);border-radius:13px;padding:19px 20px;color:var(--ink);display:flex;flex-direction:column;gap:7px}.diagram b{font-size:18px;letter-spacing:-.3px}.diagram small{font-size:14px;color:var(--dim);flex:1}.diagram .meta{font-size:13px;color:var(--teal);font-weight:600}.number{font-size:14px;padding-right:10px;border-right:1px solid var(--line);margin-right:10px}.ref{font-size:11px;letter-spacing:.8px;color:#58717b;margin-top:7px}
+.demoGrid,.sourceGrid{display:grid;grid-template-columns:1fr 2.1fr;gap:38px}.demoGrid .print{margin-top:20px}
+details{border-top:1px solid var(--line);padding:2px 0}summary{display:flex;gap:13px;font-size:17px;cursor:pointer;font-weight:650;align-items:center;list-style:none;padding:17px 0}summary::-webkit-details-marker{display:none}summary:after{content:'+';margin-left:auto;color:var(--teal);font-size:24px;line-height:1}details[open] summary:after{content:'−'}details p{margin:0 0 12px;color:var(--dim);font-size:15px}details .go{margin-bottom:17px}details b{color:var(--ink)}
+.scope{background:#12363f;color:#f6ffff;padding:50px 0}.scope .note,.scope .smallcaps,.scope small{color:#b7d9d6}.scope a{display:inline-block;margin:4px 17px 4px 0;color:#b4f3de;text-decoration:underline;text-underline-offset:4px}.scope p{margin:7px 0 16px;font-size:15px;color:#d5e9eb}.scope b{color:white}.scope h3{font-size:19px}.scope .sources{padding-top:20px;border-top:1px solid #45606b;margin-top:22px;font-size:14px}
+.printonly{display:none}
+@media(max-width:1000px){.brand small,header .print{display:none}.head{align-items:start;flex-direction:column}.path{gap:17px}.step{padding:15px 11px}.step b{font-size:16px}.step:not(:last-child):after{width:19px;right:-19px;font-size:18px}.uc{grid-template-columns:1fr 1fr;gap:14px}.card{padding:20px}.diagrams{grid-template-columns:repeat(2,1fr)}.graph{padding-right:14px}.boundary button{font-size:14px}.actor{font-size:13px}.actor svg{width:46px}.demoGrid,.sourceGrid{grid-template-columns:1fr 1.75fr;gap:20px}}
+@media(max-width:760px){.wrap{width:90%}header{position:relative}header .wrap{align-items:start;flex-direction:column;gap:5px;padding-top:12px}.brand small{display:block}nav{width:100%;gap:8px;justify-content:space-between}nav a{font-size:13px}.intro{padding:26px 0}.lead{font-size:15px}.head{gap:12px}.btn{padding:10px 16px}.switch{margin-top:22px}.switch button,.roles button{font-size:14px;padding:8px 10px}.path,.uc,.callout,.demoGrid,.sourceGrid{grid-template-columns:1fr}.step{display:grid;align-items:center;grid-template-columns:25px 1fr 1.4fr;gap:7px;padding:13px 11px;border-radius:10px}.step b{margin:0;font-size:15px}.step small{font-size:13px}.step .meta i{display:none}.step:not(:last-child):after{right:auto;left:8px;top:auto;bottom:-21px;transform:rotate(90deg)}.callout{gap:9px}.block{padding-block:30px!important}.search{width:100%}.graph{min-height:0;padding:24px 12px 16px 9px}.actor svg{width:38px}.actor{font-size:12px}.boundary{gap:7px}.boundary button{padding:10px 14px;font-size:13px}.card h3{font-size:21px}#res{grid-template-columns:1fr 1fr}.diagrams{gap:10px}.diagram{padding:14px}.diagram b{font-size:16px}.diagram .meta{font-size:12px}.roles span{display:none}:root{scroll-padding-top:15px}}
+@media(max-width:550px){.diagrams{grid-template-columns:1fr}.intro .kicker{font-size:11px}.switch{display:grid;grid-template-columns:1fr 1fr}.switch button{text-align:center}.roles{gap:5px}.roles button{font-size:13px}.step{gap:5px}.meta{gap:4px}.graph{grid-template-columns:26% 74%}.boundary button{padding-inline:10px}}
+@media print{@page{size:A4;margin:13mm}body,:root{font:10pt/1.42 "Segoe UI",Arial,sans-serif;color:#152d34}.wrap{width:100%}header{position:static}.printonly{display:block}nav,.btn,.print,.roles,.uc,.switch,.path,.callout,.search,#res,.go,.scope .sources,.diagram .ref{display:none!important}.intro,.scope,section.block{padding:12pt 0;background:white}.printonly article{break-inside:avoid;padding:7pt 0;border-top:1px solid #ccc}.printonly h3{break-after:avoid;margin:12pt 0 4pt;color:#064f49}.printonly h4{font-size:11pt;margin:0 0 4pt}.printonly p{margin:2pt 0}.diagrams,.demoGrid,.sourceGrid{display:block}.diagram{padding:5pt 0;border:none;border-top:1px solid #ccc;break-inside:avoid}.diagram b,summary{font-size:12pt}.diagram small,.lead,.note,details p,.scope p{font-size:10pt}.scope *{color:#152d34!important}.diagram .meta{float:right;font-size:9pt}.head{display:block}details{break-inside:avoid}summary{padding:5pt}summary:after{display:none}h1,h2{font-size:19pt}h2,.eyebrow{break-after:avoid}.card{break-inside:avoid}}
+@media print{
+  header .wrap{min-height:12mm}
+  .intro .lead,#use-case .head .note,#so-do .note{display:none}
+  #so-do,#demo,#pham-vi{break-before:page}
+  #so-do .diagrams{display:block;margin-top:10pt}
+  #so-do .diagram{display:block;min-height:46pt;padding:7pt 0}
+  #so-do .diagram b,#so-do .diagram small{display:block}
+  #so-do .diagram .meta{float:right}
+  #so-do .diagram .meta>span:last-child{display:none}
+  #so-do .diagram b{font-size:11pt}
+  #so-do .diagram small{font-size:10pt}
+  #pham-vi .sources{display:block!important}
+  #pham-vi .sources a{display:block}
+  #pham-vi .sources small{display:block;margin-top:12pt}
+  #pham-vi .note,#pham-vi .scope p{max-width:none}
+  .intro .printonly{font-size:10.5pt}
+  #demo details p{margin:5pt 0 12pt}
+  #demo summary{font-size:13pt;padding:9pt 0 3pt}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<a class="brand" href="#hanh-trinh"><svg aria-hidden="true" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#00695f"/><path d="M7 18h6v-6h5v12h5v-6h6" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"/><circle cx="23" cy="11" r="3" fill="#a2ecbb"/></svg>ClinicFlow <small>OC-07</small></a>
+<nav aria-label="Mục lục"><a href="#hanh-trinh">Hành trình</a><a href="#use-case">Use case</a><a href="#so-do">12 sơ đồ</a><a href="#demo">Demo</a><a href="#pham-vi">Phạm vi</a></nav><button class="print" onclick="window.print()">In tài liệu</button>
+</div></header>
+<main><section id="hanh-trinh" class="intro"><div class="wrap">
+<div class="kicker">ClinicFlow Web · Tài liệu nghiệp vụ</div>
+<h1>Từ tiếp nhận đến ra viện</h1>
+<p class="printonly">ClinicFlow Web · OC-07 · 25/12/2026<br>Tra cứu theo vị trí, điều kiện và kết quả. Mỗi mã UC dẫn đến một tình huống trong tài liệu này. Mã POS dẫn đến yêu cầu OpenSpec tương ứng. Xem sơ đồ tương tác trong Docs/diagrams/index.html.</p>
+<div class="head"><p class="lead">Chọn một tình huống để theo dõi đường đi của người bệnh. Mở từng bước để xem ai thao tác, điều kiện cần kiểm và cách xử lý khi có ngoại lệ.</p><a class="btn" href="02-hanh-trinh.html" target="_blank" rel="noopener">Xem toàn bộ hành trình</a></div>
+<div class="switch" aria-label="Tình huống" role="group" id="paths"></div>
+<div id="journey" aria-live="polite"></div></div></section>
+<section class="block wrap" id="use-case">
+<div class="head"><div><div class="kicker">39 tình huống · 6 vị trí và 2 nhóm quyền</div><h2>Ai được làm gì?</h2><p class="note">Chọn vị trí rồi chọn một thao tác trong hình. Mỗi thao tác còn phụ thuộc quyền cá nhân, công việc được giao và trạng thái hiện tại.</p></div>
+<label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="find" type="search" aria-label="Tìm thao tác hoặc mã yêu cầu" placeholder="Tìm thao tác hoặc mã POS…" autocomplete="off"></label></div>
+<div id="roles" class="roles" role="group" aria-label="Nhóm người dùng"></div><div id="res" aria-live="polite"></div>
+<div class="uc">
+<div class="graph" id="graph"><svg id="lines" class="lines" aria-hidden="true"></svg>
+<div class="actor"><svg viewBox="0 0 64 96" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><circle cx="32" cy="15" r="12" fill="#d2eee5"/><path d="M32 28V61M7 41H57M32 61 12 90M32 61 52 90"/></svg><b id="who"></b></div>
+<div class="boundary" id="actions" role="group" aria-label="Các thao tác trong ClinicFlow"></div></div>
+<div class="card" id="info" aria-live="polite"></div></div>
+<div class="printonly">
+<h3>1. Tiếp nhận · Quầy tiếp nhận</h3><article><h4>UC1.1 · Tìm đúng bệnh nhân</h4><p><b>Điều kiện · </b>Có dữ liệu nhận diện và quyền tra cứu.</p><p><b>Thao tác và kết quả · </b>Tìm mã, tên hoặc điện thoại. Đối chiếu năm sinh và căn cước nhập tay theo quyền. Mở đúng hồ sơ gốc.</p><p><b>Ngoại lệ · </b>Trùng tên hoặc trùng đuôi điện thoại thì so các ứng viên qua từng trang. Tìm kiếm chưa tạo lượt.</p><small>POS-02 · POS-27 · Sơ đồ 3 · Báo cáo §3.2</small></article><article><h4>UC1.2 · Mở lượt hoặc tạo hồ sơ</h4><p><b>Điều kiện · </b>Bệnh nhân có mặt, ca đang nhận và đã xác định đúng người.</p><p><b>Thao tác và kết quả · </b>Mở lượt còn hoạt động. Nếu chưa có hồ sơ thì nhập thông tin và chọn nhận ngay. Quầy thấy kết quả từng bước.</p><p><b>Ngoại lệ · </b>Ca ngừng nhận thì chỉ lưu hồ sơ. Mất phản hồi thì tra biên nhận trước khi gửi lại. Nhận nhầm cần đúng người tạo, quyền và lý do, trước khi phát sinh việc.</p><small>POS-02 · Sơ đồ 3 · Báo cáo §3.2</small></article><article><h4>UC1.3 · Đón người quay lại</h4><p><b>Điều kiện · </b>Đối chiếu sổ, đợt, phiên bản chỉ định và giới hạn trong ngày.</p><p><b>Thao tác và kết quả · </b>Sổ khớp và chỉ định còn hiệu lực cho phép đi thẳng vào hàng chờ điều trị. Vẫn cần xác nhận đo của lần này.</p><p><b>Ngoại lệ · </b>Quên sổ hoặc sai lệch thì chuyển bác sĩ xác minh. Buổi trước còn chờ vệ sinh thì chưa mở buổi tiếp theo trong ngày.</p><small>POS-02 · POS-13 · Sơ đồ 3 · Báo cáo §3.2</small></article><article><h4>UC1.4 · Xác nhận đã đo</h4><p><b>Điều kiện · </b>Nhân viên y tế có quyền đo, lượt đang chờ tại đúng quầy.</p><p><b>Thao tác và kết quả · </b>Xác nhận Đã đo. Có thể ghi thêm hai số đo. Khi cần xử lý chuyên môn, chuyển bác sĩ phụ trách.</p><p><b>Ngoại lệ · </b>Có thể vào hàng chờ trước. Chưa xác nhận đo thì chưa được qua bước yêu cầu kết quả này.</p><small>POS-09 · Sơ đồ 3 · Báo cáo §3.2</small></article><article><h4>UC1.5 · Theo dõi đợt mở</h4><p><b>Điều kiện · </b>Có quyền đọc Theo dõi đợt mở được cấp riêng.</p><p><b>Thao tác và kết quả · </b>Tách đợt đã điều trị theo lần bắt đầu thực gần nhất và đợt chưa bắt đầu theo ngày ký có căn cứ.</p><p><b>Ngoại lệ · </b>Danh sách chỉ đọc. Chưa quay lại không làm đợt tự kết thúc. Đã kiểm bộ lọc, mục nối dữ liệu nhập còn mở.</p><small>POS-16 · 7.35 · Sơ đồ 3 · Báo cáo §3.2</small></article>
+<h3>2. Điều phối · Bảng điều phối</h3><article><h4>UC2.1 · Giao bàn khám</h4><p><b>Điều kiện · </b>Có lượt cần khám và bàn khám khả dụng.</p><p><b>Thao tác và kết quả · </b>Xem lịch chung, kiểm bác sĩ đủ năng lực, đi làm và nhận khám. Phân bàn theo phương án hợp lệ.</p><p><b>Ngoại lệ · </b>Nếu bác sĩ đang làm thủ thuật trực tiếp thì loại khoảng giờ xung đột. Đổi người giữa lần khám đang diễn ra còn chờ nghiệm thu.</p><small>POS-07 · POS-19 · Sơ đồ 5 · Báo cáo §3.4 · 3.5 · 3.6</small></article><article><h4>UC2.2 · Giao Hướng dẫn</h4><p><b>Điều kiện · </b>Lượt có chỉ định phù hợp, cần người đón.</p><p><b>Thao tác và kết quả · </b>Chọn người nhận đích danh, theo dõi tải. Có thể giao trong lúc chờ đo. Người được giao cần hoàn tất trước khi phân giường.</p><p><b>Ngoại lệ · </b>Bàn giao thì chuyển việc sang người mới và yêu cầu đón lại. Khi không cần hướng dẫn thì bỏ qua bước này.</p><small>POS-28 · Sơ đồ 5 · Báo cáo §3.4 · 3.5 · 3.6</small></article><article><h4>UC2.3 · Phân giường và nhân lực</h4><p><b>Điều kiện · </b>Đã đủ căn cứ, xác nhận đo và hoàn tất hướng dẫn nếu có.</p><p><b>Thao tác và kết quả · </b>Chọn phòng. Phân tay một lượt, duyệt nhóm đề xuất hoặc dùng tự động theo quyền. Đã phân chỉ có nghĩa là giữ nguồn lực.</p><p><b>Ngoại lệ · </b>Nếu giường đổi hoặc một lượt hết điều kiện thì tính lại cả nhóm. Thiếu máy phải chờ. Quyền bật tự động được cấp riêng.</p><small>POS-19 · POS-28 · Sơ đồ 5 · Báo cáo §3.4 · 3.5 · 3.6</small></article><article><h4>UC2.4 · Xử lý cuối ca</h4><p><b>Điều kiện · </b>Có lịch ca, giờ nhân viên, thời lượng từng việc và đệm.</p><p><b>Thao tác và kết quả · </b>Tìm khe đủ giờ, dồn phần chưa chạy hoặc xác nhận tăng ca theo quyền. Mặc định ngừng nhận 20 phút trước cuối ca.</p><p><b>Ngoại lệ · </b>Dự báo bằng 0 chỉ là cảnh báo. Nếu đã khám nhưng chưa thể điều trị, giữ kết quả và xác nhận có mặt lại ở ca sau.</p><small>POS-29 · Sơ đồ 5 · Báo cáo §3.4 · 3.5 · 3.6</small></article><article><h4>UC2.5 · Nhận báo và bàn giao</h4><p><b>Điều kiện · </b>Có thông báo từ giường và quyền xử lý tương ứng.</p><p><b>Thao tác và kết quả · </b>Nhận báo, kiểm nguyên nhân, chọn thao tác xử lý. Khi chuyển người thì kiểm lịch còn lại, ghi lý do và người nhận.</p><p><b>Ngoại lệ · </b>Đã đọc chưa làm dừng công đoạn. Bàn giao chỉ chuyển pha đã chọn. Cần duyệt chuyên môn thì chờ đúng bác sĩ.</p><small>POS-04 · POS-14 · Sơ đồ 7 · Báo cáo §3.4 · 3.5 · 3.6</small></article><article><h4>UC2.6 · Ghi thay công đoạn</h4><p><b>Điều kiện · </b>Quyền riêng và KTV đã báo trực tiếp hoặc Điều phối tự xác minh.</p><p><b>Thao tác và kết quả · </b>Mở chi tiết giường, chọn Công đoạn → Ghi thay. Nhập giờ thật, căn cứ và lý do. Giữ KTV thực hiện và lưu riêng người ghi.</p><p><b>Ngoại lệ · </b>Không chọn lại người thực hiện. Gửi lặp cùng lệnh trả biên nhận cũ. Xong pha cuối vẫn phải trả và vệ sinh giường.</p><small>POS-14 · 7.33 · Sơ đồ 7 · Báo cáo §3.4 · 3.5 · 3.6</small></article><article><h4>UC2.7 · Ghi và đính chính giấy</h4><p><b>Điều kiện · </b>Có giấy bác sĩ ký. Quyền ghi và quyền sửa được cấp tách biệt.</p><p><b>Thao tác và kết quả · </b>Đối chiếu bản gốc, ghi bác sĩ, ngày ký, căn cứ và lý do. Khi đính chính thì tạo phiên bản để Hồ sơ kiểm lại.</p><p><b>Ngoại lệ · </b>Trước ra viện phải kiểm sửa xong. Sau ra viện giữ mốc và người gốc. Bản giấy lưu tại cơ sở.</p><small>POS-15 · 7.34 · Sơ đồ 8 · Báo cáo §3.4 · 3.5 · 3.6</small></article>
+<h3>3. Bác sĩ · Bàn khám</h3><article><h4>UC3.1 · Khám và ký chỉ định</h4><p><b>Điều kiện · </b>Đúng bác sĩ được giao, lượt đã có xác nhận đo. Bác sĩ có quyền đo có thể ghi trên lượt mình phụ trách.</p><p><b>Thao tác và kết quả · </b>Ghi khám, chọn bệnh, mẫu hoặc thủ thuật, tổng buổi và căn cứ. Kiểm phiên bản rồi ký. Trả bàn sau đệm.</p><p><b>Ngoại lệ · </b>Thiếu tổng buổi thì chờ bổ sung trên kết quả đã có. Chưa giữ giường. Nháp cần bác sĩ xác nhận trước khi dùng.</p><small>POS-03 · POS-25 · Sơ đồ 4 · Báo cáo §3.5 · 3.6</small></article><article><h4>UC3.2 · Xác minh sổ hoặc phiếu</h4><p><b>Điều kiện · </b>Bệnh nhân quên sổ, có sai lệch hoặc mang giấy bên ngoài.</p><p><b>Thao tác và kết quả · </b>Đối chiếu chỉ định đang lưu hoặc kiểm giấy gốc theo quyền xác minh. Ghi kết quả để quầy biết đường đi tiếp.</p><p><b>Ngoại lệ · </b>Thiếu căn cứ thì tiếp tục chờ xác minh. Việc đối chiếu giấy bên ngoài cần đúng thẩm quyền.</p><small>POS-10 · Sơ đồ 4 · Báo cáo §3.5 · 3.6</small></article><article><h4>UC3.3 · Rà nhóm và chuỗi mã</h4><p><b>Điều kiện · </b>Đến mốc rà nhóm hoặc đủ ngưỡng lượt hoàn tất liên tiếp cùng mã chính.</p><p><b>Thao tác và kết quả · </b>Ngày lịch 21 là mốc rà nhóm theo khách hàng hiện tại. Chuỗi mã khởi tạo 42 lượt. Lưu kết quả riêng theo từng quyền.</p><p><b>Ngoại lệ · </b>Có thể do hai bác sĩ xử lý. Thiếu quyết định thì chờ, chưa giữ giường. Giữ nhóm thì giữ mốc gốc. Đến hạn không tự đổi mã.</p><small>POS-11 · POS-12 · Sơ đồ 4 · Báo cáo §3.5 · 3.6</small></article><article><h4>UC3.4 · Duyệt kết hợp thủ thuật</h4><p><b>Điều kiện · </b>Đúng nhóm bệnh chính, gói áp dụng và cặp pha có hướng đã duyệt.</p><p><b>Thao tác và kết quả · </b>Xét trên đúng lượt. Với Điện châm và Cứu, chỉ cho chèn vào pha chạy máy nếu đủ giám sát, nguồn lực và đệm.</p><p><b>Ngoại lệ · </b>Hai việc trực tiếp của cùng người không được trùng. Xét người thứ hai hoặc làm tuần tự nếu hợp lệ.</p><small>POS-25 · POS-29 · Sơ đồ 11 · Báo cáo §3.5 · 3.6</small></article><article><h4>UC3.5 · Duyệt buổi trong ngày</h4><p><b>Điều kiện · </b>Có căn cứ chuyên môn cho ngoại lệ nhiều buổi cùng ngày.</p><p><b>Thao tác và kết quả · </b>Xác nhận đúng ngày và tổng số buổi, gồm buổi đầu. Giới hạn chung cho bệnh nhân trên mọi mã và ca.</p><p><b>Ngoại lệ · </b>Buổi cũ phải chốt. Vượt tổng buổi cả đợt là quyết định riêng, cần người có quyền ghi lý do đúng lượt và phiên bản.</p><small>POS-13 · Sơ đồ 6 · Báo cáo §3.5 · 3.6</small></article><article><h4>UC3.6 · Duyệt sau sự cố</h4><p><b>Điều kiện · </b>Bác sĩ khác người thực hiện thật, đang làm, đủ quyền và năng lực.</p><p><b>Thao tác và kết quả · </b>Kiểm căn cứ, xác nhận cho đúng lần dừng. Người phụ trách bước kiểm lại trước khi tiếp tục.</p><p><b>Ngoại lệ · </b>Đổi máy hoặc để người khác ghi hộ không làm đổi danh tính người thực hiện. Dừng lần nữa phải duyệt lại.</p><small>POS-14 · Sơ đồ 7 · Báo cáo §3.5 · 3.6</small></article><article><h4>UC3.7 · Kết thúc đợt sớm</h4><p><b>Điều kiện · </b>Đã giải quyết các lượt, trả giường, vệ sinh và tính buổi.</p><p><b>Thao tác và kết quả · </b>Xác nhận lý do ngừng sớm hoặc chuyển viện. Ví dụ giữ đúng 6/15. Chuyển việc đối chiếu cho Hồ sơ.</p><p><b>Ngoại lệ · </b>Còn việc chưa chốt thì bị chặn. Quyết định chuyên môn chưa đồng nghĩa với đã ghi ra viện.</p><small>POS-15 · 7.34 · Sơ đồ 8 · Báo cáo §3.5 · 3.6</small></article>
+<h3>4. Hướng dẫn · Danh sách được giao</h3><article><h4>UC4.1 · Đón người bệnh</h4><p><b>Điều kiện · </b>Điều phối đã giao đích danh.</p><p><b>Thao tác và kết quả · </b>Mở việc của mình và bấm Đón người bệnh. Tải hướng dẫn gắn với người nhận.</p><p><b>Ngoại lệ · </b>Sau khi bàn giao, người mới cần đón lại. Người cũ không còn được xác nhận việc đã chuyển.</p><small>POS-28 · Sơ đồ 5 · Báo cáo §3.2 · 3.5</small></article><article><h4>UC4.2 · Ghi nhận đã đo</h4><p><b>Điều kiện · </b>Có quyền đo, liên kết y tế phù hợp và đang được giao lượt.</p><p><b>Thao tác và kết quả · </b>Xác nhận đã đo cho đúng lượt, ghi số đo khi có. Chuyển bác sĩ khi cần quyết định chuyên môn.</p><p><b>Ngoại lệ · </b>Việc được giao hướng dẫn tự nó chưa cấp quyền đo hoặc thực hiện thủ thuật.</p><small>POS-09 · POS-28 · Sơ đồ 3 · Báo cáo §3.2 · 3.5</small></article><article><h4>UC4.3 · Hoàn tất hướng dẫn</h4><p><b>Điều kiện · </b>Đã đón và thực hiện xong hướng dẫn.</p><p><b>Thao tác và kết quả · </b>Xác nhận hoàn tất, giảm tải đúng người. Lượt được xem xét phân giường khi các điều kiện khác đã đủ.</p><p><b>Ngoại lệ · </b>Gửi lặp không giảm tải hai lần. Hoàn tất hướng dẫn chưa bắt đầu thủ thuật.</p><small>POS-28 · Sơ đồ 5 · Báo cáo §3.2 · 3.5</small></article>
+<h3>5. Kỹ thuật viên · Công việc tại giường</h3><article><h4>UC5.1 · Bắt đầu công đoạn</h4><p><b>Điều kiện · </b>Đúng bệnh nhân, giường và pha được giao. Đủ điều kiện tại thời điểm làm.</p><p><b>Thao tác và kết quả · </b>Chọn Bắt đầu khi thực sự làm. Đồng hồ dựa trên mốc máy chủ. Bước điều trị đầu tiên tiêu một suất ngày.</p><p><b>Ngoại lệ · </b>Đề xuất, giữ giường hoặc chỉ mới nằm giường đều chưa tiêu suất. Không dùng lại quyền của người đã bàn giao.</p><small>POS-04 · POS-13 · Sơ đồ 6 · Báo cáo §3.1 · 3.5</small></article><article><h4>UC5.2 · Xác nhận từng pha</h4><p><b>Điều kiện · </b>Pha đang thuộc trách nhiệm của mình.</p><p><b>Thao tác và kết quả · </b>Xem đồng hồ từng pha, đối chiếu thực tế và xác nhận xong. Nếu có bàn giao, giữ đủ các đoạn tham gia.</p><p><b>Ngoại lệ · </b>Đến hạn là lời nhắc. Khi tải lại, đồng hồ được khôi phục theo giờ bắt đầu. Chưa xác nhận thì chưa tự hoàn tất.</p><small>POS-04 · Sơ đồ 6 · Báo cáo §3.1 · 3.5</small></article><article><h4>UC5.3 · Báo sự cố tại giường</h4><p><b>Điều kiện · </b>Đang phụ trách việc chưa xong và có quyền báo.</p><p><b>Thao tác và kết quả · </b>Báo lỗi máy, từ chối, cần dừng hoặc bàn giao. Theo dõi Điều phối nhận báo và xử lý riêng.</p><p><b>Ngoại lệ · </b>Gửi thông báo chưa nhả giường. Khi cần duyệt chạy tiếp, giữ tài nguyên và đợi bác sĩ đủ điều kiện.</p><small>POS-04 · POS-14 · Sơ đồ 7 · Báo cáo §3.1 · 3.5</small></article><article><h4>UC5.4 · Trả và vệ sinh giường</h4><p><b>Điều kiện · </b>Đã hoàn tất hoặc có quyết định dừng hợp lệ.</p><p><b>Thao tác và kết quả · </b>Trả giường, xác nhận vệ sinh. Chốt buổi đủ điều kiện một lần. Khi đổi giường, vẫn xử lý giường cũ riêng.</p><p><b>Ngoại lệ · </b>Đã nằm nhưng chưa bắt đầu vẫn cần vệ sinh. Bảo lưu sau khi bắt đầu giữ lịch sử, mất suất ngày và chưa cộng tiến độ.</p><small>POS-13 · POS-29 · Sơ đồ 6 · Báo cáo §3.1 · 3.5</small></article><article><h4>UC5.5 · Xác nhận và đăng xuất</h4><p><b>Điều kiện · </b>Phần việc đang chọn đã làm xong trên máy dùng chung.</p><p><b>Thao tác và kết quả · </b>Chọn hành động gộp. Hệ thống ghi việc và kết thúc đúng phiên. Người dùng kế tiếp đăng nhập độc lập.</p><p><b>Ngoại lệ · </b>Mất phản hồi thì ẩn dữ liệu. Tài khoản gốc trở lại đúng ngữ cảnh để tra biên nhận. Đăng xuất riêng không hoàn tất việc.</p><small>POS-14 · 4.22 · Sơ đồ 10 · Báo cáo §3.1 · 3.5</small></article>
+<h3>6. Hồ sơ · Đợt được giao</h3><article><h4>UC6.1 · Kiểm và yêu cầu bổ sung</h4><p><b>Điều kiện · </b>Đúng người được giao và có căn cứ cần đối chiếu.</p><p><b>Thao tác và kết quả · </b>Kiểm dữ liệu, chọn mục sai lệch, yêu cầu người ký bổ sung rồi kiểm lại phần trả lời. Việc đủ thông tin không cần xác nhận lặp mỗi buổi.</p><p><b>Ngoại lệ · </b>Còn yêu cầu chưa xử lý thì chặn hoàn thiện. Bàn giao phải giữ lịch sử và chuyển quyền xử lý.</p><small>POS-05 · POS-15 · Sơ đồ 8 · Báo cáo §3.6</small></article><article><h4>UC6.2 · Hoàn thiện hồ sơ</h4><p><b>Điều kiện · </b>Đã có quyết định chuyên môn hợp lệ, đủ căn cứ và người được giao có quyền hoàn thiện.</p><p><b>Thao tác và kết quả · </b>Đối chiếu số buổi thực, ký xác nhận hoàn thiện. Đợt chuyển sang chờ ghi ra viện.</p><p><b>Ngoại lệ · </b>Hồ sơ không tự quyết định ngừng điều trị. Chỉ có quyền hoàn thiện thì dừng ở trạng thái chờ.</p><small>POS-15 · 6.14 · Sơ đồ 8 · Báo cáo §3.6</small></article><article><h4>UC6.3 · Ghi ra viện</h4><p><b>Điều kiện · </b>Đúng đối tượng, có quyền ghi ra viện và đủ điều kiện.</p><p><b>Thao tác và kết quả · </b>Ghi người xác nhận và thời điểm. Người có cả hai quyền có thể hoàn thiện và ghi ra viện trong một lần xác nhận.</p><p><b>Ngoại lệ · </b>Bản giấy đã sửa phải được kiểm trước khi ghi. Sau khi ghi, báo cáo dùng ngày ra viện thay cho ngày hoàn thiện.</p><small>POS-15 · POS-32 · Sơ đồ 8 · Báo cáo §3.6</small></article><article><h4>UC6.4 · Kiểm lại bản đính chính</h4><p><b>Điều kiện · </b>Điều phối đã đối chiếu bản gốc và gửi phiên bản sửa theo quyền.</p><p><b>Thao tác và kết quả · </b>Kiểm đúng phần thay đổi. Sau ra viện, việc quay về người phụ trách cuối để rà soát.</p><p><b>Ngoại lệ · </b>Giữ nguyên người và mốc ra viện cũ. Không ghi ra viện lần hai.</p><small>POS-15 · 7.34 · Sơ đồ 8 · Báo cáo §3.6</small></article><article><h4>UC6.5 · Xem trước kỳ xuất</h4><p><b>Điều kiện · </b>Có lịch làm việc và cấu hình cách đếm ngày.</p><p><b>Thao tác và kết quả · </b>Xem trước kỳ khởi tạo 7 ngày theo ngày lịch hoặc ngày điều trị thực. Nhiều lượt trong một ngày thực chỉ tính một ngày.</p><p><b>Ngoại lệ · </b>Còn mở phần chốt kỳ lẻ, xuất lại và đối chiếu sao chép sang phần mềm cũ. Kỳ này độc lập với rà bệnh và ra viện.</p><small>POS-26 · 7.46 · Sơ đồ 9 · Báo cáo §3.6</small></article>
+<h3>7. Quản lý · Chủ phòng khám hoặc Quản trị viên theo quyền</h3><article><h4>UC7.1 · Quản lý tài khoản</h4><p><b>Điều kiện · </b>Có quyền quản lý trong phạm vi cơ sở.</p><p><b>Thao tác và kết quả · </b>Tạo hoặc chỉnh mẫu cho một vị trí, chọn từng quyền, gán cho tài khoản đủ điều kiện. Người kiêm nhiệm chọn vị trí đang dùng.</p><p><b>Ngoại lệ · </b>Thu hồi quyền làm mất hiệu lực phiên bị ảnh hưởng. Tài khoản quản trị không mặc nhiên được làm nghiệp vụ y tế.</p><small>POS-01 · Sơ đồ 10 · Báo cáo §3.1 · 3.3</small></article><article><h4>UC7.2 · Kiểm phiên và nhật ký</h4><p><b>Điều kiện · </b>Được phép xem hoặc thu hồi phiên.</p><p><b>Thao tác và kết quả · </b>Xem phiên đăng nhập, truy vết người thao tác và thu hồi theo quyền. Phân biệt người nhập và người thực hiện.</p><p><b>Ngoại lệ · </b>Phiên nghỉ 30 phút, tối đa 10 giờ. Tác vụ nền không làm kéo dài phiên.</p><small>POS-01 · Sơ đồ 10 · Báo cáo §3.1 · 3.3</small></article><article><h4>UC7.3 · Thiết lập danh mục</h4><p><b>Điều kiện · </b>Có quyền quản lý dữ liệu tương ứng.</p><p><b>Thao tác và kết quả · </b>Khai báo nhóm bệnh, bệnh chi tiết, mẫu theo phiên bản, thủ thuật, các pha và quy tắc kết hợp.</p><p><b>Ngoại lệ · </b>Mẫu là điểm khởi đầu. Thay mẫu không tự sửa chỉ định đã ký. Cặp pha phải đúng chiều và nhóm chính.</p><small>POS-25 · Sơ đồ 11 · Báo cáo §3.1 · 3.3</small></article><article><h4>UC7.4 · Khai báo nguồn lực</h4><p><b>Điều kiện · </b>Có quyền quản lý nguồn lực hoặc lịch tương ứng.</p><p><b>Thao tác và kết quả · </b>Khai phòng, bàn, giường, máy, nhân viên, lịch, năng lực và tải. Người mới mặc định Nghỉ. Đặt Đi làm và nhiệm vụ phù hợp trước khi xếp.</p><p><b>Ngoại lệ · </b>Khi chuyển Nghỉ cần lý do. Loại việc mới, giữ phần đang chạy cho tới khi hoàn tất hoặc bàn giao. Đăng nhập không chấm công.</p><small>POS-07 · POS-19 · Sơ đồ 11 · Báo cáo §3.1 · 3.3</small></article>
+<h3>8. Báo cáo · Người có quyền xem hoặc xuất báo cáo</h3><article><h4>UC8.1 · Xem Tổng quan vận hành</h4><p><b>Điều kiện · </b>Có quyền xem và chọn kỳ.</p><p><b>Thao tác và kết quả · </b>Đối chiếu lượt, người duy nhất, buổi, thời gian chờ và công suất trong kỳ. Xem hàng chờ, giường đang dùng theo mốc hiện tại.</p><p><b>Ngoại lệ · </b>Thiếu lịch sử khả dụng thì công suất chưa xác định. Tách người tạm vắng khỏi số có mặt.</p><small>POS-23 · 7.39 · Sơ đồ 9 · Báo cáo §3.7</small></article><article><h4>UC8.2 · Xuất Báo cáo ngày</h4><p><b>Điều kiện · </b>Chọn ngày kết thúc thực tế theo giờ Việt Nam và có quyền tương ứng.</p><p><b>Thao tác và kết quả · </b>Lọc người hoặc thủ thuật, mở chi tiết, xuất Excel. Mỗi lần thực hiện một dòng, gồm các đoạn tham gia của từng người.</p><p><b>Ngoại lệ · </b>Bàn giao không nhân dòng. Lọc theo một người vẫn thấy đồng nghiệp cùng làm. Không cộng khoảng dừng.</p><small>POS-32 · Sơ đồ 9 · Báo cáo §3.7</small></article><article><h4>UC8.3 · Tra bệnh nhân ra viện</h4><p><b>Điều kiện · </b>Được xem đợt chờ hoặc đã ghi ra viện.</p><p><b>Thao tác và kết quả · </b>Chọn kỳ theo mốc đúng trạng thái, xem từng đợt. Xuất hai trang tính liên kết bằng mã đợt khi có quyền.</p><p><b>Ngoại lệ · </b>Đợt chờ lọc theo ngày hoàn thiện. Đợt đã ra viện lọc theo ngày ghi ra viện. Báo cáo này không cấp giấy ra viện.</p><small>POS-32 · Sơ đồ 9 · Báo cáo §3.7</small></article>
+</div></section>
+<section class="block wrap" id="so-do"><div class="kicker">Thư viện Archify</div><h2>12 sơ đồ nghiệp vụ</h2>
+<p class="printonly">Mục lục các sơ đồ HTML. Xem 01 và 02 trước khi đi sâu vào một vị trí cụ thể.</p>
+<p class="note">Bắt đầu với bản đồ 01, xem trình tự 02 rồi chọn một nhánh cần kiểm tra. Mỗi sơ đồ mở trong thẻ riêng. Cuộn xuống để đọc ghi chú, dùng kính lúp để tìm bước hoặc chọn <b>Export</b> để lưu hình.</p>
+<div class="diagrams"><a class="diagram" href="01-ban-do-chuc-nang.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">01</span>Bản đồ chức năng</span><span aria-hidden="true">↗</span></span><b>Bảy phân hệ</b><small>Từ cấu hình cơ sở đến số liệu báo cáo.</small><span class="ref">POS-01 · 25 · 32</span></a>
+<a class="diagram" href="02-hanh-trinh.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">02</span>Sơ đồ trình tự</span><span aria-hidden="true">↗</span></span><b>Một đợt điều trị</b><small>Theo việc chuyển giữa sáu vị trí qua nhiều lượt.</small><span class="ref">POS-02 → 05 · 15</span></a>
+<a class="diagram" href="03-tiep-nhan.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">03</span>Luồng thao tác</span><span aria-hidden="true">↗</span></span><b>Tiếp nhận và quay lại</b><small>Phân biệt hồ sơ, lượt và điều kiện dùng lại chỉ định.</small><span class="ref">POS-02 · 09 · 10</span></a>
+<a class="diagram" href="04-ban-kham.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">04</span>Luồng thao tác</span><span aria-hidden="true">↗</span></span><b>Bàn khám</b><small>Ký chỉ định, bổ sung và duyệt theo từng quyền.</small><span class="ref">POS-03 · 11 · 12</span></a>
+<a class="diagram" href="05-dieu-phoi.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">05</span>Luồng thao tác</span><span aria-hidden="true">↗</span></span><b>Điều phối và Hướng dẫn</b><small>Xem chỗ trống, giao người và duyệt phương án.</small><span class="ref">POS-19 · 28 · 29</span></a>
+<a class="diagram" href="06-vong-doi-buoi.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">06</span>Sơ đồ trạng thái</span><span aria-hidden="true">↗</span></span><b>Vòng đời một buổi</b><small>Phân biệt mất suất ngày, bảo lưu và tính buổi.</small><span class="ref">POS-13</span></a>
+<a class="diagram" href="07-su-co-tai-giuong.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">07</span>Sơ đồ trình tự</span><span aria-hidden="true">↗</span></span><b>Sự cố tại giường</b><small>Báo, nhận, duyệt chạy lại và bàn giao đúng pha.</small><span class="ref">POS-04 · 14</span></a>
+<a class="diagram" href="08-ho-so-ra-vien.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">08</span>Luồng thao tác</span><span aria-hidden="true">↗</span></span><b>Kết thúc đợt và ra viện</b><small>Đối chiếu, đính chính giấy và ghi ra viện.</small><span class="ref">POS-05 · 15 · 7.34</span></a>
+<a class="diagram" href="09-bao-cao.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">09</span>Luồng dữ liệu</span><span aria-hidden="true">↗</span></span><b>Từ sự kiện đến báo cáo</b><small>Lọc theo đúng mốc thời gian và đơn vị đếm.</small><span class="ref">POS-23 · 32</span></a>
+<a class="diagram" href="10-phien-va-quyen.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">10</span>Luồng thao tác</span><span aria-hidden="true">↗</span></span><b>Phiên và phân quyền</b><small>Đổi vị trí, thu hồi phiên và rời máy dùng chung.</small><span class="ref">POS-01 · 14</span></a>
+<a class="diagram" href="11-danh-muc.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">11</span>Luồng thao tác</span><span aria-hidden="true">↗</span></span><b>Danh mục và xếp pha</b><small>Khi nào Cứu được xếp trong lúc chạy Điện châm?</small><span class="ref">POS-25 · 29</span></a>
+<a class="diagram" href="12-use-case.html" target="_blank" rel="noopener"><span class="meta"><span><span class="number">12</span>Bản đồ use case</span><span aria-hidden="true">↗</span></span><b>Sáu vị trí vận hành</b><small>Xác định người nhận việc và mục tiêu từng vị trí.</small><span class="ref">POS-01 → 05 · 28</span></a></div></section>
+<section class="block wrap demoGrid" id="demo"><div><div class="kicker">Diễn tập trên dữ liệu giả</div><h2>Năm ca nên thử</h2><p class="note">Mỗi ca dùng dữ liệu ban đầu riêng. Dùng các phiên độc lập để thấy việc chuyển giữa người giao và người nhận. Đây là kết quả mong đợi khi diễn tập.</p><button class="print" onclick="window.print()">In 39 use case và 5 ca thử</button></div>
+<div><details open><summary><span class="number">01</span>Vì sao bốn lượt chờ chỉ xếp được hai?</summary><p>Dùng bộ 10 lượt mẫu. CF7-06 cần bác sĩ trực tiếp làm Kéo, CF7-07 cần Xoa bóp. Kiểm giường đề xuất trước và sau khi chọn Phân 2 lượt.</p><p><b>Điểm cần kiểm</b> · Khi lịch còn trống, hai lượt trên được giữ chỗ. CF7-08 thiếu máy phù hợp, CF7-09 còn chờ hướng dẫn. Đã phân chưa làm đồng hồ điều trị chạy.</p><a class="go" href="05-dieu-phoi.html" target="_blank" rel="noopener">Mở sơ đồ 05</a></details>
+<details><summary><span class="number">02</span>Bàn giao Hướng dẫn giữa hai người</summary><p>Trên bộ mẫu ban đầu, giao CF7-07 cho người thứ nhất. Sau khi đón, chuyển sang người thứ hai và mở lại hai phiên.</p><p><b>Điểm cần kiểm</b> · Người cũ mất quyền, người mới đón lại. Hoàn tất chỉ làm thay đổi tải và điều kiện xếp. Thử nghiệm này độc lập với ca phân hai lượt.</p><a class="go" href="05-dieu-phoi.html" target="_blank" rel="noopener">Mở sơ đồ 05</a></details>
+<details><summary><span class="number">03</span>Một lần bảo lưu và một lần chưa bắt đầu</summary><p>So hai lượt thử cùng dùng giường. Một người dừng sau khi đã bắt đầu và được bảo lưu. Người kia rời giường trước bước đầu.</p><p><b>Điểm cần kiểm</b> · Cả hai phải vệ sinh giường. Chỉ lượt đã bắt đầu dùng suất trong ngày. Cả hai chưa tăng tiến độ đợt. Thủ thuật đã hoàn tất được giữ trong lịch sử.</p><a class="go" href="06-vong-doi-buoi.html" target="_blank" rel="noopener">Mở sơ đồ 06</a></details>
+<details><summary><span class="number">04</span>Sửa giấy trước và sau ra viện</summary><p>Dùng đợt 6/15 đã hết việc tại giường. Ghi theo giấy ký và thử đính chính ở hai thời điểm bằng tài khoản đúng quyền.</p><p><b>Điểm cần kiểm</b> · Trước khi ghi ra viện, Hồ sơ phải kiểm bản sửa. Sau khi ghi thì giao kiểm lại cho người phụ trách cuối và giữ nguyên người, mốc ra viện gốc.</p><a class="go" href="08-ho-so-ra-vien.html" target="_blank" rel="noopener">Mở sơ đồ 08</a></details>
+<details><summary><span class="number">05</span>Một thủ thuật có hai người làm</summary><p>Bàn giao giữa một lần thực hiện. Mở Báo cáo ngày, lọc theo người đầu rồi đối chiếu tệp Excel với nhật ký.</p><p><b>Điểm cần kiểm</b> · Một dòng vẫn chứa cả hai người với đoạn giờ thực tế. Tạm dừng không cộng thời lượng. Báo cáo ra viện nhóm theo đợt và có hai trang tính.</p><a class="go" href="09-bao-cao.html" target="_blank" rel="noopener">Mở sơ đồ 09</a></details></div></section>
+<section class="scope" id="pham-vi"><div class="wrap"><div class="sourceGrid"><div><div class="smallcaps">Đối chiếu ngày 25/12/2026</div><h2>Phạm vi và căn cứ</h2><p class="note">OC-07 đang kiểm tại máy. Checklist đối chiếu có 138/253 mục đã đánh dấu. Đây là số đầu việc, không phải tỷ lệ sẵn sàng phát hành.</p><p>Trang này mô tả luồng nghiệp vụ. Ví dụ minh họa không đại diện cho bệnh nhân thật. Các số UC là chỉ mục của tài liệu.</p></div>
+<div><h3>Những mốc cần phân biệt</h3>
+<p><b>7 ngày</b> là giá trị khởi tạo cho kỳ xuất hồ sơ, theo ngày lịch hoặc ngày thực điều trị. <b>Ngày 21</b> nhắc bác sĩ rà nhóm bệnh chính theo ngày lịch. <b>42 lượt</b> là ngưỡng khởi tạo để rà chuỗi cùng mã chính. Các mốc này không tự đóng đợt.</p>
+<p><b>Cập nhật 7.34</b> · Báo cáo chức năng dừng ở 7.33. Sổ quyết định và checklist tại máy đã ghi nhận kết thúc sớm, chuyển viện và đính chính giấy trước hoặc sau ra viện. Sơ đồ 08 đã tính đến thay đổi này.</p>
+<h3>Phần cần đối chiếu tiếp</h3>
+<p><b>Chủ phòng khám và người phụ trách hồ sơ</b> · Xác nhận mô hình kiêm nhiệm khi không có phòng riêng, nháp qua Hồ sơ, nhắc cuối ngày, mẫu xuất và cách đối chiếu với phần mềm cũ. Chưa giả định tự đồng bộ hai hệ thống.</p>
+<p><b>Nhóm triển khai</b> · Đối chiếu nhập lịch sử theo nhóm, công tắc cấu hình khi có việc dở, chuyển người giữa lúc khám, kiểm đồng thời nhiều trạm và nghiệm thu thực địa. Mô phỏng, nhập Excel, phiếu dự phòng và nhập bù là đường hỗ trợ, chưa bao phủ trọn các kịch bản OC-07.</p>
+<p><b>Để sau</b> · QR và ảnh căn cước, tổng hợp giá trị dịch vụ, phân bổ công và vật tư. Tài liệu này chưa xác nhận triển khai VPS hay nghiệm thu tại phòng khám.</p>
+</div></div>
+<div class="sources"><b>Nguồn trong dự án</b><div>
+<a href="../process/oc07-bao-cao-chuc-nang.md">Báo cáo chức năng §1–6</a>
+<a href="../process/current.md">Quyết định hiện hành</a>
+<a href="../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md">Checklist OC-07</a>
+<a href="../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md">Kịch bản POS</a>
+<a href="../../README.md">Hướng dẫn chạy demo</a>
+</div><small>Đối chiếu bản làm việc tại máy với tài liệu gốc ở f54319b. Nguồn từng nút của Archify trỏ tới bản gốc. Cập nhật tại máy được giải thích riêng ở trên. Nội dung tiếng Việt, một số nút điều khiển Archify dùng tiếng Anh.</small></div></div></section>
+</main>
+<script>
+const roles=[
+ {
+  "head": [
+   "Tiếp nhận",
+   "Quầy tiếp nhận",
+   "3.2"
+  ],
+  "items": [
+   [
+    "Tìm đúng bệnh nhân",
+    "3",
+    "POS-02 · POS-27",
+    "Có dữ liệu nhận diện và quyền tra cứu.",
+    "Tìm mã, tên hoặc điện thoại. Đối chiếu năm sinh và căn cước nhập tay theo quyền. Mở đúng hồ sơ gốc.",
+    "Trùng tên hoặc trùng đuôi điện thoại thì so các ứng viên qua từng trang. Tìm kiếm chưa tạo lượt."
+   ],
+   [
+    "Mở lượt hoặc tạo hồ sơ",
+    "3",
+    "POS-02",
+    "Bệnh nhân có mặt, ca đang nhận và đã xác định đúng người.",
+    "Mở lượt còn hoạt động. Nếu chưa có hồ sơ thì nhập thông tin và chọn nhận ngay. Quầy thấy kết quả từng bước.",
+    "Ca ngừng nhận thì chỉ lưu hồ sơ. Mất phản hồi thì tra biên nhận trước khi gửi lại. Nhận nhầm cần đúng người tạo, quyền và lý do, trước khi phát sinh việc."
+   ],
+   [
+    "Đón người quay lại",
+    "3",
+    "POS-02 · POS-13",
+    "Đối chiếu sổ, đợt, phiên bản chỉ định và giới hạn trong ngày.",
+    "Sổ khớp và chỉ định còn hiệu lực cho phép đi thẳng vào hàng chờ điều trị. Vẫn cần xác nhận đo của lần này.",
+    "Quên sổ hoặc sai lệch thì chuyển bác sĩ xác minh. Buổi trước còn chờ vệ sinh thì chưa mở buổi tiếp theo trong ngày."
+   ],
+   [
+    "Xác nhận đã đo",
+    "3",
+    "POS-09",
+    "Nhân viên y tế có quyền đo, lượt đang chờ tại đúng quầy.",
+    "Xác nhận Đã đo. Có thể ghi thêm hai số đo. Khi cần xử lý chuyên môn, chuyển bác sĩ phụ trách.",
+    "Có thể vào hàng chờ trước. Chưa xác nhận đo thì chưa được qua bước yêu cầu kết quả này."
+   ],
+   [
+    "Theo dõi đợt mở",
+    "3",
+    "POS-16 · 7.35",
+    "Có quyền đọc Theo dõi đợt mở được cấp riêng.",
+    "Tách đợt đã điều trị theo lần bắt đầu thực gần nhất và đợt chưa bắt đầu theo ngày ký có căn cứ.",
+    "Danh sách chỉ đọc. Chưa quay lại không làm đợt tự kết thúc. Đã kiểm bộ lọc, mục nối dữ liệu nhập còn mở."
+   ]
+  ]
+ },
+ {
+  "head": [
+   "Điều phối",
+   "Bảng điều phối",
+   "3.4 · 3.5 · 3.6"
+  ],
+  "items": [
+   [
+    "Giao bàn khám",
+    "5",
+    "POS-07 · POS-19",
+    "Có lượt cần khám và bàn khám khả dụng.",
+    "Xem lịch chung, kiểm bác sĩ đủ năng lực, đi làm và nhận khám. Phân bàn theo phương án hợp lệ.",
+    "Nếu bác sĩ đang làm thủ thuật trực tiếp thì loại khoảng giờ xung đột. Đổi người giữa lần khám đang diễn ra còn chờ nghiệm thu."
+   ],
+   [
+    "Giao Hướng dẫn",
+    "5",
+    "POS-28",
+    "Lượt có chỉ định phù hợp, cần người đón.",
+    "Chọn người nhận đích danh, theo dõi tải. Có thể giao trong lúc chờ đo. Người được giao cần hoàn tất trước khi phân giường.",
+    "Bàn giao thì chuyển việc sang người mới và yêu cầu đón lại. Khi không cần hướng dẫn thì bỏ qua bước này."
+   ],
+   [
+    "Phân giường và nhân lực",
+    "5",
+    "POS-19 · POS-28",
+    "Đã đủ căn cứ, xác nhận đo và hoàn tất hướng dẫn nếu có.",
+    "Chọn phòng. Phân tay một lượt, duyệt nhóm đề xuất hoặc dùng tự động theo quyền. Đã phân chỉ có nghĩa là giữ nguồn lực.",
+    "Nếu giường đổi hoặc một lượt hết điều kiện thì tính lại cả nhóm. Thiếu máy phải chờ. Quyền bật tự động được cấp riêng."
+   ],
+   [
+    "Xử lý cuối ca",
+    "5",
+    "POS-29",
+    "Có lịch ca, giờ nhân viên, thời lượng từng việc và đệm.",
+    "Tìm khe đủ giờ, dồn phần chưa chạy hoặc xác nhận tăng ca theo quyền. Mặc định ngừng nhận 20 phút trước cuối ca.",
+    "Dự báo bằng 0 chỉ là cảnh báo. Nếu đã khám nhưng chưa thể điều trị, giữ kết quả và xác nhận có mặt lại ở ca sau."
+   ],
+   [
+    "Nhận báo và bàn giao",
+    "7",
+    "POS-04 · POS-14",
+    "Có thông báo từ giường và quyền xử lý tương ứng.",
+    "Nhận báo, kiểm nguyên nhân, chọn thao tác xử lý. Khi chuyển người thì kiểm lịch còn lại, ghi lý do và người nhận.",
+    "Đã đọc chưa làm dừng công đoạn. Bàn giao chỉ chuyển pha đã chọn. Cần duyệt chuyên môn thì chờ đúng bác sĩ."
+   ],
+   [
+    "Ghi thay công đoạn",
+    "7",
+    "POS-14 · 7.33",
+    "Quyền riêng và KTV đã báo trực tiếp hoặc Điều phối tự xác minh.",
+    "Mở chi tiết giường, chọn Công đoạn → Ghi thay. Nhập giờ thật, căn cứ và lý do. Giữ KTV thực hiện và lưu riêng người ghi.",
+    "Không chọn lại người thực hiện. Gửi lặp cùng lệnh trả biên nhận cũ. Xong pha cuối vẫn phải trả và vệ sinh giường."
+   ],
+   [
+    "Ghi và đính chính giấy",
+    "8",
+    "POS-15 · 7.34",
+    "Có giấy bác sĩ ký. Quyền ghi và quyền sửa được cấp tách biệt.",
+    "Đối chiếu bản gốc, ghi bác sĩ, ngày ký, căn cứ và lý do. Khi đính chính thì tạo phiên bản để Hồ sơ kiểm lại.",
+    "Trước ra viện phải kiểm sửa xong. Sau ra viện giữ mốc và người gốc. Bản giấy lưu tại cơ sở."
+   ]
+  ]
+ },
+ {
+  "head": [
+   "Bác sĩ",
+   "Bàn khám",
+   "3.5 · 3.6"
+  ],
+  "items": [
+   [
+    "Khám và ký chỉ định",
+    "4",
+    "POS-03 · POS-25",
+    "Đúng bác sĩ được giao, lượt đã có xác nhận đo. Bác sĩ có quyền đo có thể ghi trên lượt mình phụ trách.",
+    "Ghi khám, chọn bệnh, mẫu hoặc thủ thuật, tổng buổi và căn cứ. Kiểm phiên bản rồi ký. Trả bàn sau đệm.",
+    "Thiếu tổng buổi thì chờ bổ sung trên kết quả đã có. Chưa giữ giường. Nháp cần bác sĩ xác nhận trước khi dùng."
+   ],
+   [
+    "Xác minh sổ hoặc phiếu",
+    "4",
+    "POS-10",
+    "Bệnh nhân quên sổ, có sai lệch hoặc mang giấy bên ngoài.",
+    "Đối chiếu chỉ định đang lưu hoặc kiểm giấy gốc theo quyền xác minh. Ghi kết quả để quầy biết đường đi tiếp.",
+    "Thiếu căn cứ thì tiếp tục chờ xác minh. Việc đối chiếu giấy bên ngoài cần đúng thẩm quyền."
+   ],
+   [
+    "Rà nhóm và chuỗi mã",
+    "4",
+    "POS-11 · POS-12",
+    "Đến mốc rà nhóm hoặc đủ ngưỡng lượt hoàn tất liên tiếp cùng mã chính.",
+    "Ngày lịch 21 là mốc rà nhóm theo khách hàng hiện tại. Chuỗi mã khởi tạo 42 lượt. Lưu kết quả riêng theo từng quyền.",
+    "Có thể do hai bác sĩ xử lý. Thiếu quyết định thì chờ, chưa giữ giường. Giữ nhóm thì giữ mốc gốc. Đến hạn không tự đổi mã."
+   ],
+   [
+    "Duyệt kết hợp thủ thuật",
+    "11",
+    "POS-25 · POS-29",
+    "Đúng nhóm bệnh chính, gói áp dụng và cặp pha có hướng đã duyệt.",
+    "Xét trên đúng lượt. Với Điện châm và Cứu, chỉ cho chèn vào pha chạy máy nếu đủ giám sát, nguồn lực và đệm.",
+    "Hai việc trực tiếp của cùng người không được trùng. Xét người thứ hai hoặc làm tuần tự nếu hợp lệ."
+   ],
+   [
+    "Duyệt buổi trong ngày",
+    "6",
+    "POS-13",
+    "Có căn cứ chuyên môn cho ngoại lệ nhiều buổi cùng ngày.",
+    "Xác nhận đúng ngày và tổng số buổi, gồm buổi đầu. Giới hạn chung cho bệnh nhân trên mọi mã và ca.",
+    "Buổi cũ phải chốt. Vượt tổng buổi cả đợt là quyết định riêng, cần người có quyền ghi lý do đúng lượt và phiên bản."
+   ],
+   [
+    "Duyệt sau sự cố",
+    "7",
+    "POS-14",
+    "Bác sĩ khác người thực hiện thật, đang làm, đủ quyền và năng lực.",
+    "Kiểm căn cứ, xác nhận cho đúng lần dừng. Người phụ trách bước kiểm lại trước khi tiếp tục.",
+    "Đổi máy hoặc để người khác ghi hộ không làm đổi danh tính người thực hiện. Dừng lần nữa phải duyệt lại."
+   ],
+   [
+    "Kết thúc đợt sớm",
+    "8",
+    "POS-15 · 7.34",
+    "Đã giải quyết các lượt, trả giường, vệ sinh và tính buổi.",
+    "Xác nhận lý do ngừng sớm hoặc chuyển viện. Ví dụ giữ đúng 6/15. Chuyển việc đối chiếu cho Hồ sơ.",
+    "Còn việc chưa chốt thì bị chặn. Quyết định chuyên môn chưa đồng nghĩa với đã ghi ra viện."
+   ]
+  ]
+ },
+ {
+  "head": [
+   "Hướng dẫn",
+   "Danh sách được giao",
+   "3.2 · 3.5"
+  ],
+  "items": [
+   [
+    "Đón người bệnh",
+    "5",
+    "POS-28",
+    "Điều phối đã giao đích danh.",
+    "Mở việc của mình và bấm Đón người bệnh. Tải hướng dẫn gắn với người nhận.",
+    "Sau khi bàn giao, người mới cần đón lại. Người cũ không còn được xác nhận việc đã chuyển."
+   ],
+   [
+    "Ghi nhận đã đo",
+    "3",
+    "POS-09 · POS-28",
+    "Có quyền đo, liên kết y tế phù hợp và đang được giao lượt.",
+    "Xác nhận đã đo cho đúng lượt, ghi số đo khi có. Chuyển bác sĩ khi cần quyết định chuyên môn.",
+    "Việc được giao hướng dẫn tự nó chưa cấp quyền đo hoặc thực hiện thủ thuật."
+   ],
+   [
+    "Hoàn tất hướng dẫn",
+    "5",
+    "POS-28",
+    "Đã đón và thực hiện xong hướng dẫn.",
+    "Xác nhận hoàn tất, giảm tải đúng người. Lượt được xem xét phân giường khi các điều kiện khác đã đủ.",
+    "Gửi lặp không giảm tải hai lần. Hoàn tất hướng dẫn chưa bắt đầu thủ thuật."
+   ]
+  ]
+ },
+ {
+  "head": [
+   "Kỹ thuật viên",
+   "Công việc tại giường",
+   "3.1 · 3.5"
+  ],
+  "items": [
+   [
+    "Bắt đầu công đoạn",
+    "6",
+    "POS-04 · POS-13",
+    "Đúng bệnh nhân, giường và pha được giao. Đủ điều kiện tại thời điểm làm.",
+    "Chọn Bắt đầu khi thực sự làm. Đồng hồ dựa trên mốc máy chủ. Bước điều trị đầu tiên tiêu một suất ngày.",
+    "Đề xuất, giữ giường hoặc chỉ mới nằm giường đều chưa tiêu suất. Không dùng lại quyền của người đã bàn giao."
+   ],
+   [
+    "Xác nhận từng pha",
+    "6",
+    "POS-04",
+    "Pha đang thuộc trách nhiệm của mình.",
+    "Xem đồng hồ từng pha, đối chiếu thực tế và xác nhận xong. Nếu có bàn giao, giữ đủ các đoạn tham gia.",
+    "Đến hạn là lời nhắc. Khi tải lại, đồng hồ được khôi phục theo giờ bắt đầu. Chưa xác nhận thì chưa tự hoàn tất."
+   ],
+   [
+    "Báo sự cố tại giường",
+    "7",
+    "POS-04 · POS-14",
+    "Đang phụ trách việc chưa xong và có quyền báo.",
+    "Báo lỗi máy, từ chối, cần dừng hoặc bàn giao. Theo dõi Điều phối nhận báo và xử lý riêng.",
+    "Gửi thông báo chưa nhả giường. Khi cần duyệt chạy tiếp, giữ tài nguyên và đợi bác sĩ đủ điều kiện."
+   ],
+   [
+    "Trả và vệ sinh giường",
+    "6",
+    "POS-13 · POS-29",
+    "Đã hoàn tất hoặc có quyết định dừng hợp lệ.",
+    "Trả giường, xác nhận vệ sinh. Chốt buổi đủ điều kiện một lần. Khi đổi giường, vẫn xử lý giường cũ riêng.",
+    "Đã nằm nhưng chưa bắt đầu vẫn cần vệ sinh. Bảo lưu sau khi bắt đầu giữ lịch sử, mất suất ngày và chưa cộng tiến độ."
+   ],
+   [
+    "Xác nhận và đăng xuất",
+    "10",
+    "POS-14 · 4.22",
+    "Phần việc đang chọn đã làm xong trên máy dùng chung.",
+    "Chọn hành động gộp. Hệ thống ghi việc và kết thúc đúng phiên. Người dùng kế tiếp đăng nhập độc lập.",
+    "Mất phản hồi thì ẩn dữ liệu. Tài khoản gốc trở lại đúng ngữ cảnh để tra biên nhận. Đăng xuất riêng không hoàn tất việc."
+   ]
+  ]
+ },
+ {
+  "head": [
+   "Hồ sơ",
+   "Đợt được giao",
+   "3.6"
+  ],
+  "items": [
+   [
+    "Kiểm và yêu cầu bổ sung",
+    "8",
+    "POS-05 · POS-15",
+    "Đúng người được giao và có căn cứ cần đối chiếu.",
+    "Kiểm dữ liệu, chọn mục sai lệch, yêu cầu người ký bổ sung rồi kiểm lại phần trả lời. Việc đủ thông tin không cần xác nhận lặp mỗi buổi.",
+    "Còn yêu cầu chưa xử lý thì chặn hoàn thiện. Bàn giao phải giữ lịch sử và chuyển quyền xử lý."
+   ],
+   [
+    "Hoàn thiện hồ sơ",
+    "8",
+    "POS-15 · 6.14",
+    "Đã có quyết định chuyên môn hợp lệ, đủ căn cứ và người được giao có quyền hoàn thiện.",
+    "Đối chiếu số buổi thực, ký xác nhận hoàn thiện. Đợt chuyển sang chờ ghi ra viện.",
+    "Hồ sơ không tự quyết định ngừng điều trị. Chỉ có quyền hoàn thiện thì dừng ở trạng thái chờ."
+   ],
+   [
+    "Ghi ra viện",
+    "8",
+    "POS-15 · POS-32",
+    "Đúng đối tượng, có quyền ghi ra viện và đủ điều kiện.",
+    "Ghi người xác nhận và thời điểm. Người có cả hai quyền có thể hoàn thiện và ghi ra viện trong một lần xác nhận.",
+    "Bản giấy đã sửa phải được kiểm trước khi ghi. Sau khi ghi, báo cáo dùng ngày ra viện thay cho ngày hoàn thiện."
+   ],
+   [
+    "Kiểm lại bản đính chính",
+    "8",
+    "POS-15 · 7.34",
+    "Điều phối đã đối chiếu bản gốc và gửi phiên bản sửa theo quyền.",
+    "Kiểm đúng phần thay đổi. Sau ra viện, việc quay về người phụ trách cuối để rà soát.",
+    "Giữ nguyên người và mốc ra viện cũ. Không ghi ra viện lần hai."
+   ],
+   [
+    "Xem trước kỳ xuất",
+    "9",
+    "POS-26 · 7.46",
+    "Có lịch làm việc và cấu hình cách đếm ngày.",
+    "Xem trước kỳ khởi tạo 7 ngày theo ngày lịch hoặc ngày điều trị thực. Nhiều lượt trong một ngày thực chỉ tính một ngày.",
+    "Còn mở phần chốt kỳ lẻ, xuất lại và đối chiếu sao chép sang phần mềm cũ. Kỳ này độc lập với rà bệnh và ra viện."
+   ]
+  ]
+ },
+ {
+  "head": [
+   "Quản lý",
+   "Chủ phòng khám hoặc Quản trị viên theo quyền",
+   "3.1 · 3.3"
+  ],
+  "items": [
+   [
+    "Quản lý tài khoản",
+    "10",
+    "POS-01",
+    "Có quyền quản lý trong phạm vi cơ sở.",
+    "Tạo hoặc chỉnh mẫu cho một vị trí, chọn từng quyền, gán cho tài khoản đủ điều kiện. Người kiêm nhiệm chọn vị trí đang dùng.",
+    "Thu hồi quyền làm mất hiệu lực phiên bị ảnh hưởng. Tài khoản quản trị không mặc nhiên được làm nghiệp vụ y tế."
+   ],
+   [
+    "Kiểm phiên và nhật ký",
+    "10",
+    "POS-01",
+    "Được phép xem hoặc thu hồi phiên.",
+    "Xem phiên đăng nhập, truy vết người thao tác và thu hồi theo quyền. Phân biệt người nhập và người thực hiện.",
+    "Phiên nghỉ 30 phút, tối đa 10 giờ. Tác vụ nền không làm kéo dài phiên."
+   ],
+   [
+    "Thiết lập danh mục",
+    "11",
+    "POS-25",
+    "Có quyền quản lý dữ liệu tương ứng.",
+    "Khai báo nhóm bệnh, bệnh chi tiết, mẫu theo phiên bản, thủ thuật, các pha và quy tắc kết hợp.",
+    "Mẫu là điểm khởi đầu. Thay mẫu không tự sửa chỉ định đã ký. Cặp pha phải đúng chiều và nhóm chính."
+   ],
+   [
+    "Khai báo nguồn lực",
+    "11",
+    "POS-07 · POS-19",
+    "Có quyền quản lý nguồn lực hoặc lịch tương ứng.",
+    "Khai phòng, bàn, giường, máy, nhân viên, lịch, năng lực và tải. Người mới mặc định Nghỉ. Đặt Đi làm và nhiệm vụ phù hợp trước khi xếp.",
+    "Khi chuyển Nghỉ cần lý do. Loại việc mới, giữ phần đang chạy cho tới khi hoàn tất hoặc bàn giao. Đăng nhập không chấm công."
+   ]
+  ]
+ },
+ {
+  "head": [
+   "Báo cáo",
+   "Người có quyền xem hoặc xuất báo cáo",
+   "3.7"
+  ],
+  "items": [
+   [
+    "Xem Tổng quan vận hành",
+    "9",
+    "POS-23 · 7.39",
+    "Có quyền xem và chọn kỳ.",
+    "Đối chiếu lượt, người duy nhất, buổi, thời gian chờ và công suất trong kỳ. Xem hàng chờ, giường đang dùng theo mốc hiện tại.",
+    "Thiếu lịch sử khả dụng thì công suất chưa xác định. Tách người tạm vắng khỏi số có mặt."
+   ],
+   [
+    "Xuất Báo cáo ngày",
+    "9",
+    "POS-32",
+    "Chọn ngày kết thúc thực tế theo giờ Việt Nam và có quyền tương ứng.",
+    "Lọc người hoặc thủ thuật, mở chi tiết, xuất Excel. Mỗi lần thực hiện một dòng, gồm các đoạn tham gia của từng người.",
+    "Bàn giao không nhân dòng. Lọc theo một người vẫn thấy đồng nghiệp cùng làm. Không cộng khoảng dừng."
+   ],
+   [
+    "Tra bệnh nhân ra viện",
+    "9",
+    "POS-32",
+    "Được xem đợt chờ hoặc đã ghi ra viện.",
+    "Chọn kỳ theo mốc đúng trạng thái, xem từng đợt. Xuất hai trang tính liên kết bằng mã đợt khi có quyền.",
+    "Đợt chờ lọc theo ngày hoàn thiện. Đợt đã ra viện lọc theo ngày ghi ra viện. Báo cáo này không cấp giấy ra viện."
+   ]
+  ]
+ }
+],paths=[["Khám lần đầu","Khi nào có thể đưa người bệnh vào điều trị?","Chỉ định đã ký, lượt đã xác nhận đo và hướng dẫn đã xong nếu được giao. Điều phối kiểm lại nguồn lực trước khi giữ giường. Kỹ thuật viên xác nhận lúc thực sự bắt đầu.",[[3,"Tiếp nhận","Tạo hoặc mở lượt"],[4,"Bàn khám","Đã đo, khám và ký"],[5,"Điều phối","Hướng dẫn nếu cần"],[6,"Điều trị","Xác nhận từng pha"],[8,"Hồ sơ","Cuối đợt, ghi ra viện"]]],["Quay lại","Khi nào bỏ qua bước khám lại?","Có sổ khớp chỉ định đúng đợt và còn hiệu lực thì đi vào hàng chờ. Nếu quên sổ, sai lệch hoặc chỉ định cần rà, bác sĩ phải xác minh. Mỗi lượt đều cần xác nhận đo.",[[3,"Tìm hồ sơ","Mở lượt mới"],[4,"Đối chiếu","Kiểm sổ và căn cứ"],[3,"Hàng chờ","Xác nhận đã đo"],[5,"Phân giường","Kiểm lại điều kiện"],[6,"Buổi tiếp","Theo dõi tiến độ"]]],["Sự cố tại giường","Báo sự cố rồi, máy đã dừng chưa?","Báo và nhận tin chỉ ghi nhận thông tin. Trong ví dụ có tạm dừng, bác sĩ khác người thực hiện phải đủ quyền và năng lực để duyệt đúng lần dừng. KTV kiểm lại trước khi chạy tiếp.",[[7,"KTV báo","Đúng công đoạn"],[7,"Điều phối","Nhận và xử lý"],[6,"Tạm dừng","Giữ tài nguyên"],[7,"Bác sĩ khác","Duyệt theo căn cứ"],[7,"KTV tiếp tục","Kiểm tra lại"]]],["Kết thúc sớm","Dừng ở buổi 6 của 15 thì hồ sơ ghi bao nhiêu?","Giữ 6/15 và lý do thực tế. Bác sĩ xác nhận hoặc Điều phối được ghi theo giấy đã ký. Hoàn thiện và ghi ra viện cần hai quyền riêng, có thể gộp khi cùng người có đủ quyền.",[[6,"Chốt buổi","Vệ sinh xong"],[8,"Kết thúc đợt","Giữ đúng 6/15"],[8,"Kiểm hồ sơ","Bổ sung nếu thiếu"],[8,"Ra viện","Ghi theo quyền"],[9,"Báo cáo","Lọc theo ngày ghi"]]]],atlas=[{"title":"Bảy phân hệ","type":"Bản đồ chức năng","note":"Từ cấu hình cơ sở đến số liệu báo cáo.","refs":"POS-01 · 25 · 32","file":"01-ban-do-chuc-nang.html"},{"title":"Một đợt điều trị","type":"Sơ đồ trình tự","note":"Theo việc chuyển giữa sáu vị trí qua nhiều lượt.","refs":"POS-02 → 05 · 15","file":"02-hanh-trinh.html"},{"title":"Tiếp nhận và quay lại","type":"Luồng thao tác","note":"Phân biệt hồ sơ, lượt và điều kiện dùng lại chỉ định.","refs":"POS-02 · 09 · 10","file":"03-tiep-nhan.html"},{"title":"Bàn khám","type":"Luồng thao tác","note":"Ký chỉ định, bổ sung và duyệt theo từng quyền.","refs":"POS-03 · 11 · 12","file":"04-ban-kham.html"},{"title":"Điều phối và Hướng dẫn","type":"Luồng thao tác","note":"Xem chỗ trống, giao người và duyệt phương án.","refs":"POS-19 · 28 · 29","file":"05-dieu-phoi.html"},{"title":"Vòng đời một buổi","type":"Sơ đồ trạng thái","note":"Phân biệt mất suất ngày, bảo lưu và tính buổi.","refs":"POS-13","file":"06-vong-doi-buoi.html"},{"title":"Sự cố tại giường","type":"Sơ đồ trình tự","note":"Báo, nhận, duyệt chạy lại và bàn giao đúng pha.","refs":"POS-04 · 14","file":"07-su-co-tai-giuong.html"},{"title":"Kết thúc đợt và ra viện","type":"Luồng thao tác","note":"Đối chiếu, đính chính giấy và ghi ra viện.","refs":"POS-05 · 15 · 7.34","file":"08-ho-so-ra-vien.html"},{"title":"Từ sự kiện đến báo cáo","type":"Luồng dữ liệu","note":"Lọc theo đúng mốc thời gian và đơn vị đếm.","refs":"POS-23 · 32","file":"09-bao-cao.html"},{"title":"Phiên và phân quyền","type":"Luồng thao tác","note":"Đổi vị trí, thu hồi phiên và rời máy dùng chung.","refs":"POS-01 · 14","file":"10-phien-va-quyen.html"},{"title":"Danh mục và xếp pha","type":"Luồng thao tác","note":"Khi nào Cứu được xếp trong lúc chạy Điện châm?","refs":"POS-25 · 29","file":"11-danh-muc.html"},{"title":"Sáu vị trí vận hành","type":"Bản đồ use case","note":"Xác định người nhận việc và mục tiêu từng vị trí.","refs":"POS-01 → 05 · 28","file":"12-use-case.html"}]
+const el=s=>document.getElementById(s),num=n=>String(n).padStart(2,'0')
+const href=(n,html,cls='')=>'<a class="'+cls+'" target="_blank" rel="noopener" href="'+atlas[n-1].file+'">'+html+'</a>'
+const toggle=(id,i)=>el(id).querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+function tab(id,entries,select){
+ el(id).replaceChildren()
+ entries.forEach((text,i)=>{let b=document.createElement('button');b.innerHTML=text;b.onclick=()=>select(i);el(id).append(b)})
+}
+function route(i){
+ toggle('paths',i)
+ let [,question,answer,steps]=paths[i]
+ el('journey').innerHTML='<div class="path">'+steps.map(([d,t,s],j)=>href(d,'<span class="meta">'+num(j+1)+'<i aria-hidden="true">↗</i></span><b>'+t+'</b><small>'+s+'</small>','step')).join('')+'</div><div class="callout"><h3>'+question+'</h3><p>'+answer+'</p></div>'
+}
+let actor=0,action=0
+function draw(){
+ const base=el('lines').getBoundingClientRect(),a=document.querySelector('.actor svg').getBoundingClientRect()
+ const start=(a.right-base.left)+' '+(a.top+a.height*.43-base.top)
+ el('lines').innerHTML=Array.from(el('actions').querySelectorAll('button'),(b,j)=>{
+ const rect=b.getBoundingClientRect(),y=rect.top-base.top+rect.height/2,x=rect.left-base.left
+ return '<path d="M'+start+' L'+x+' '+y+'" stroke="'+(j===action?'#006b61':'#799e9c')+'" stroke-width="'+(j===action?'2':'1.25')+'"/>'
+ }).join('')
+}
+function detail(i){
+ action=i
+ toggle('actions',i)
+ const g=roles[actor], [title,n,source,before,how,exception]=g.items[i]
+ el('info').innerHTML='<div class="eyebrow">UC'+(actor+1)+'.'+(i+1)+' · '+source+'</div><h3>'+title+'</h3><strong>Điều kiện</strong><p>'+before+'</p><strong>Thao tác và kết quả</strong><p>'+how+'</p><strong class="warn">Ngoại lệ cần lưu ý</strong><p>'+exception+'</p><p class="context">'+g.head[1]+' · Báo cáo §'+g.head[2]+'</p><div class="readmore">'+href(+n,'Sơ đồ '+num(+n)+' · '+atlas[n-1].title,'go')+'</div>'
+ draw()
+}
+function select(k,i=0){
+ el('find').value='';el('res').replaceChildren()
+ actor=k;toggle('roles',k)
+ const g=roles[k]
+ el('who').textContent=g.head[0]
+ tab('actions',g.items.map(a=>a[0]),j=>{detail(j);if(matchMedia('(max-width:760px)').matches)el('info').scrollIntoView({block:'nearest'})})
+ el('actions').insertAdjacentHTML('afterbegin','<span>ClinicFlow Web</span>')
+ detail(i)
+}
+const key=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d').replace(/[^a-z0-9]+/g,' ').trim()
+el('find').addEventListener('input',e=>{
+ let q=key(e.target.value);el('res').replaceChildren();if(!q)return
+ let matches=[]
+ for(let i=0;i<roles.length;i++){
+  const g=roles[i]
+  g.items.forEach((a,j)=>{
+   let title=key(a[0]),full=key('UC'+(i+1)+'.'+(j+1)+' '+g.head[0]+' '+a.join(' '))
+   if(full.includes(q))matches.push({i,j,rank:title.includes(q)?0:1,t:'<span>'+g.head[0]+' · '+a[2]+'</span><b>'+a[0]+'</b>'})
+  })
+ }
+ matches.sort((a,b)=>a.rank-b.rank)
+ tab('res',matches.map(m=>m.t),j=>{let m=matches[j];select(m.i,m.j);el('actions').querySelectorAll('button')[m.j].focus({preventScroll:true});el('graph').scrollIntoView({block:'start'})})
+ if(!matches.length)el('res').innerHTML='<p class="note">Chưa tìm thấy. Thử “giường”, “đo” hoặc “POS-15”.</p>'
+})
+tab('paths',paths.map(p=>p[0]),route)
+tab('roles',roles.map(g=>g.head[0]+' <span>'+g.items.length+'</span>'),i=>select(i))
+route(0);select(0)
+new ResizeObserver(draw).observe(el('graph'))
+document.fonts.ready.then(draw)
+let closed=[]
+window.addEventListener('beforeprint',()=>{closed=[...document.querySelectorAll('details:not([open])')];closed.forEach(e=>e.open=true)})
+window.addEventListener('afterprint',()=>{closed.forEach(e=>e.open=false)})
+</script>
+</body>
+</html>

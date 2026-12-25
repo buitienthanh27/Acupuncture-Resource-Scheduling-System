@@ -1,18 +1,24 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
-import type { FlowActor, TodayQuery } from '../../contracts/clinical-flow.js'
+import type { ClosureDecision, FlowActor, TodayQuery } from '../../contracts/clinical-flow.js'
 import type { PatientIdentities } from './patient-identity.js'
 
 export type RecordExchange={id:string;reason:string;reply:string;requestedAt:number;repliedAt:number}
+export type ClosureDocument=ClosureDecision & {revision:number;source:'DOCTOR'|'SIGNED_PAPER';signedBy:string;signer:string;
+  signedOn:string;recordedAt:number;recorder:string;correctionReason:string|null;requestReason:string|null;reviewedAt:number|null;
+  previous?:{outcome:ClosureDecision['outcome'];decision:string;destination:string|null;signer:string;signedOn:string}|null}
+export type ClosureWork={visitId:string;patientName:string;patientCode:string;courseNo:number;startedOn:string;completed:number;total:number|null;
+  status:'OPEN'|'PAPER'|'CORRECTION_REQUESTED'|'REVIEW_PENDING';discharged:boolean}
 export interface FlowVisit {
   screeningPending?:boolean
   systolic?:number|null;diastolic?:number|null;measuredAt?:number|null;returning?:boolean
-  patientId:string; courseId:string; courseVersion:number; visitId:string; version:number
+  patientId:string; patientCode?:string; courseId:string; courseVersion:number; visitId:string; version:number
   state:string; windowKey:string; measured:boolean; courseStatus:string; completed:number; total:number|null
   examId:string|null; examVersion:number|null; examinerId:string|null; deskId:string|null
   sessionId:string|null; sessionVersion:number|null; bedId:string|null; sessionStatus:string|null
   signerId:string|null; recipient:string|null; recordVersion:number|null; recordId:string|null
   overrunApproved:boolean
   decision:string|null; verified:boolean; discharged:boolean
+  closure?:ClosureDocument|null
   query:{id:string;reason:string;reply:string|null;signerId:string}|null
 }
 export interface Availability {
@@ -21,6 +27,7 @@ export interface Availability {
 export type WorkIssue={id:string;stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'|'STOP'|'TIME';reason:string;at:number;employee:string;ackAt?:number;ackBy?:string}
 export interface BoardVisit {
   reviewStatus?:{id:string;version:number;status:string}|null
+  overrun?:{courseVersion:number;completed:number;total:number;approved:boolean}|null
   sessionVersion:number|null;issues:WorkIssue[]
   visitId:string;state:string;version:number;since:number;measured:boolean;guiding:boolean;guidanceDone:boolean
   desk:string|null;doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null
@@ -52,8 +59,13 @@ export interface FlowStore {
   copyOrder(tx:Tx,v:FlowVisit,source:string,version:number,actor:string,now:number):Promise<void>
   endGuidance(tx:Tx,id:string):Promise<void>
   close(tx:Tx,v:FlowVisit,actor:FlowActor,recipient:string,decision:string):Promise<void>
+  closureWork(tx:Tx,code:string,mayClose:boolean,mayCorrect:boolean):Promise<ClosureWork[]>
+  paperSigners(tx:Tx,id?:string):Promise<{id:string;name:string}[]>
+  writeClosure(tx:Tx,v:FlowVisit,actor:string,doc:ClosureDecision & {source:ClosureDocument['source'];signedBy:string;
+    signedOn:string;reason?:string|undefined}):Promise<void>
+  reviewClosure(tx:Tx,v:FlowVisit,actor:string,revision:number,reason?:string):Promise<void>
   clarify(tx:Tx,v:FlowVisit,actor:FlowActor,detail:{reason:string}|{queryId:string;reply:string}):Promise<void>
-  record(tx:Tx,v:FlowVisit,actor:FlowActor,discharge:boolean):Promise<void>
+  record(tx:Tx,v:FlowVisit,actor:FlowActor,action:'COMPLETE_RECORD'|'DISCHARGE'|'COMPLETE_AND_DISCHARGE'):Promise<void>
   earlierExchanges(tx:Tx,actor:FlowActor,visit:FlowVisit):Promise<RecordExchange[]>
   followUp(tx:Tx,actor:FlowActor):Promise<{visitId:string;patientCode:string;patientName:string;status:string}[]>
 }

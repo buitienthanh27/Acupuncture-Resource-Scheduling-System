@@ -6,6 +6,7 @@ import {ApiError,request} from '../resources/api'
 import {type Session} from '../resources/resources'
 import {useConfirmation} from '../Confirmation'
 import {Frame,useLogout,write} from './Session'
+import {unlockAfterLogin} from './completion-exit'
 import base from '../resources/Resources.module.css'
 import s from './Desk.module.css'
 
@@ -94,6 +95,7 @@ export function Auth({mode}:{mode:Mode}){
       try{
         if(login){
           const next=await write<{requiresPasswordChange:boolean;recovery?:boolean;position?:string}>('auth/login',{username,password})
+          unlockAfterLogin()
           if(import.meta.env.MODE==='web'&&next.position){
             navigate('/worklist',{replace:true,state:{choose:true}})
             return

@@ -10,6 +10,9 @@ export const labels:Record<string,string>={
   CORRECT_OWN_RECEPTION:'Đánh dấu lượt do mình nhận nhầm',
   CORRECT_PATIENT_NUMBER:'Đính chính số căn cước sau đối chiếu',
   REVIEW_DIAGNOSIS:'Rà soát chuỗi mã bệnh khi ký chỉ định',
+  REQUEST_ORDER_VERIFICATION:'Gửi lượt quên sổ hoặc phiếu ngoài',
+  VERIFY_EXTERNAL_ORDER:'Xác minh sổ và phiếu chỉ định ngoài',
+  TRACK_OPEN_COURSES:'Theo dõi đợt mở',
   CHECK_IN:'Tiếp nhận',DEFER:'Hẹn lại',MEASURE:'Xác nhận đo huyết áp',REUSE_ORDER:'Dùng lại chỉ định',MY_HOURS:'Chỉnh giờ làm cá nhân',
   REFERRAL_TARGETS:'Xem người có thể nhận việc',INTAKE_GATE:'Mở và ngừng tiếp nhận',ASSIGN_EXAM:'Phân khám',
   DISPATCH_MODE:'Đổi chế độ phân công',RESUME_AUTO:'Cho phép tiếp tục tự động sau sự cố',
@@ -22,6 +25,7 @@ export const labels:Record<string,string>={
   REPORT_ISSUE:'Báo Điều phối',ACK_ISSUE:'Nhận báo cáo từ KTV',
   BED_CONTACT:'Ghi nhận dùng giường',VACATE:'Rời giường',CLEAN:'Vệ sinh giường',TRANSFER_RECORD:'Bàn giao hồ sơ',
   REQUEST_DETAIL:'Yêu cầu bổ sung',COMPLETE_RECORD:'Hoàn thiện hồ sơ',DISCHARGE:'Ghi nhận ra viện',RECORD_DISCHARGE:'Ghi nhận ra viện',
+  CLOSE_WITH_PAPER:'Kết thúc đợt theo giấy bác sĩ ký',CORRECT_CLOSURE_PAPER:'Đính chính giấy kết thúc đợt',
 }
 export const personalAction=(key:string)=>key==='CONFIRM_FOR_OTHER'?'PROXY_COMPLETE':key==='RECORD_DISCHARGE'?'DISCHARGE':key
 export const match=(value:string,key:string)=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d')

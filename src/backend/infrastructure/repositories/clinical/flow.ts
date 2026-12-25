@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
-import type { FlowVisit, BoardVisit,FlowStore,RecordExchange,WorkIssue } from '../../../application/ports/clinical/flow.js'
+import type { ClosureWork,FlowVisit, BoardVisit,FlowStore,RecordExchange,WorkIssue } from '../../../application/ports/clinical/flow.js'
 import type { FlowActor, TodayQuery } from '../../../application/contracts/clinical-flow.js'
 
 function changed(count:number|null) {
@@ -28,7 +28,7 @@ export class PgFlow implements FlowStore {
       await db.query('SELECT id FROM initial_examinations WHERE visit_id=$1 FOR UPDATE',[id])
       await db.query('SELECT id FROM visit_work_assignments WHERE visit_id=$1 AND ended_at IS NULL ORDER BY id FOR UPDATE',[id])
     }
-    const result=await db.query<FlowVisit>(`SELECT v.id AS "visitId",v.patient_id AS "patientId",v.version,
+    const result=await db.query<FlowVisit>(`SELECT v.id AS "visitId",v.patient_id AS "patientId",p.internal_code AS "patientCode",v.version,
       c.id AS "courseId",c.version AS "courseVersion",c.completed_sessions AS completed,c.total_sessions AS total,
       v.status AS state,v.intake_window_snapshot->>'windowKey' AS "windowKey",v.bp_measured_at IS NOT NULL AS measured,
       (v.bp_review_required AND v.bp_reviewed_at IS NULL) AS "screeningPending",
@@ -43,9 +43,19 @@ export class PgFlow implements FlowStore {
       t.status AS "sessionStatus",o.confirmed_by_user_id AS "signerId",a.recipient_id AS recipient,
       a.version AS "recordVersion",a.id AS "recordId",c.closure_decision AS decision,
       c.record_completed_at IS NOT NULL AS verified,c.discharge_recorded_at IS NOT NULL AS discharged,
+      (SELECT jsonb_build_object('revision',d.revision,'source',d.source,'outcome',d.outcome,'decision',d.decision,
+        'destination',d.destination,'signedBy',d.signed_by,'signer',signer.display_name,'signedOn',d.signed_on,
+        'recordedAt',floor(extract(epoch FROM d.recorded_at)*1000),'recorder',recorder.display_name,
+        'correctionReason',d.correction_reason,'requestReason',d.request_reason,
+        'previous',(SELECT jsonb_build_object('outcome',prev.outcome,'decision',prev.decision,'destination',prev.destination,
+          'signer',u.display_name,'signedOn',prev.signed_on) FROM course_closure_documents prev
+          JOIN users u ON u.id=prev.signed_by WHERE prev.course_id=d.course_id AND prev.revision=d.revision-1),
+        'reviewedAt',floor(extract(epoch FROM d.reviewed_at)*1000))
+       FROM course_closure_documents d JOIN users signer ON signer.id=d.signed_by JOIN users recorder ON recorder.id=d.recorded_by
+       WHERE d.course_id=c.id AND d.visit_id=v.id ORDER BY d.revision DESC LIMIT 1) AS closure,
       (SELECT jsonb_build_object('id',q.id,'reason',q.reason,'reply',q.reply,'signerId',q.signer_id)
        FROM course_record_queries q WHERE q.visit_id=v.id ORDER BY q.requested_at DESC,q.id LIMIT 1) AS query
-      FROM visits v JOIN treatment_courses c ON c.id=v.course_id AND c.patient_id=v.patient_id
+      FROM visits v JOIN patients p ON p.id=v.patient_id JOIN treatment_courses c ON c.id=v.course_id AND c.patient_id=v.patient_id
       LEFT JOIN initial_examinations e ON e.visit_id=v.id AND e.status<>'CANCELLED'
       LEFT JOIN treatment_orders o ON o.visit_id=v.id
       LEFT JOIN treatment_sessions t ON t.visit_id=v.id AND t.status<>'CANCELLED' AND t.dispatch_source<>'RETROACTIVE'
@@ -131,6 +141,12 @@ export class PgFlow implements FlowStore {
       v.bp_measured_at IS NOT NULL AS measured, e.exam_desk_id AS desk,e.examiner_employee_id AS doctor,
       e.version AS "examVersion",t.bed_id AS bed,t.status AS "sessionStatus",
       t.version AS "sessionVersion",coalesce(t.dispatch_explanation->'workIssues','[]'::jsonb) AS issues,
+      CASE WHEN c.status='ACTIVE' AND c.completed_sessions>=c.total_sessions
+        AND v.status IN ('WAITING_INITIAL_EXAM','IN_INITIAL_EXAM','PENDING_EXTERNAL','PENDING_ORDER_DETAILS','QUEUED_FOR_BED')
+        AND t.id IS NULL THEN jsonb_build_object('courseVersion',c.version,'completed',c.completed_sessions,
+          'total',c.total_sessions,'approved',COALESCE(v.course_overrun_ack @> jsonb_build_object('visitId',v.id,
+            'courseId',c.id,'courseVersion',c.version,'completed',c.completed_sessions,'total',c.total_sessions),false))
+      END AS overrun,
       CASE WHEN review.id IS NOT NULL THEN jsonb_build_object('id',review.id,'version',review.version,'status',
         CASE WHEN review.status='OPEN' AND (NOT review.needs_category OR review.category IS NOT NULL)
           AND (NOT review.needs_diagnosis OR review.diagnosis IS NOT NULL) THEN 'READY' ELSE review.status END)
@@ -156,7 +172,7 @@ export class PgFlow implements FlowStore {
           (upper(s.planned_range)-lower(s.planned_range)),upper(s.planned_range)))*1000)) ORDER BY s.sequence_no)
         FROM treatment_session_steps s JOIN procedure_versions pv ON pv.id=s.procedure_version_id
         WHERE s.session_id=t.id AND s.status<>'SKIPPED'),'[]'::jsonb) AS phases
-      FROM visits v
+      FROM visits v JOIN treatment_courses c ON c.id=v.course_id AND c.patient_id=v.patient_id
       LEFT JOIN initial_examinations e ON e.visit_id=v.id AND e.status<>'CANCELLED'
       LEFT JOIN visit_clinical_reviews review ON review.visit_id=v.id AND review.status IN ('OPEN','RETURNED','DECLINED')
       LEFT JOIN treatment_orders o ON o.visit_id=v.id
@@ -236,8 +252,8 @@ export class PgFlow implements FlowStore {
     changed((await db.query(`UPDATE visits v SET diagnosis_snapshot=p.diagnosis_snapshot,patient_diagnosis_id=p.patient_diagnosis_id,
       queued_for_bed_at=$3,status='QUEUED_FOR_BED',version=v.version+1,updated_at=$3
       FROM treatment_orders o JOIN visits p ON p.id=o.visit_id WHERE v.id=$1 AND o.id=$2 AND p.course_id=v.course_id
-      AND p.patient_id=v.patient_id AND v.status='PENDING_ORDER_DETAILS' AND v.version=$4`,
-      [v.visitId,source,stamp,v.version])).rowCount)
+      AND p.patient_id=v.patient_id AND v.status=$5 AND v.version=$4`,
+    [v.visitId,source,stamp,v.version,v.state])).rowCount)
   }
   async close(tx:Tx,v:FlowVisit,actor:FlowActor,recipient:string,decision:string){
     const db=this.resolve(tx)
@@ -245,6 +261,64 @@ export class PgFlow implements FlowStore {
       AND closure_decision IS NULL AND completed_by_user_id=$3`,[v.courseId,decision,actor.accountId])).rowCount)
     await db.query(`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by)
       VALUES(uuidv4(),$1,'RECORDS',$2,$3)`,[v.visitId,recipient,actor.accountId])
+  }
+  async closureWork(tx:Tx,code:string,mayClose:boolean,mayCorrect:boolean){
+    const result=await this.resolve(tx).query<ClosureWork>(`SELECT v.id AS "visitId",p.display_name AS "patientName",
+      p.internal_code AS "patientCode",c.course_no AS "courseNo",
+      (c.started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS "startedOn",
+      c.completed_sessions AS completed,c.total_sessions AS total,
+      c.discharge_recorded_at IS NOT NULL AS discharged,
+      CASE WHEN c.status='ACTIVE' THEN 'OPEN' WHEN d.request_reason IS NOT NULL THEN 'CORRECTION_REQUESTED'
+        WHEN d.revision>1 AND d.reviewed_at IS NULL THEN 'REVIEW_PENDING' ELSE 'PAPER' END AS status
+      FROM patients p JOIN treatment_courses c ON c.patient_id=p.id
+      LEFT JOIN LATERAL (SELECT * FROM course_closure_documents WHERE course_id=c.id ORDER BY revision DESC LIMIT 1) d ON true
+      JOIN LATERAL (SELECT id,status FROM visits WHERE course_id=c.id AND NOT is_retroactive_backfill
+        AND (CASE WHEN d.visit_id IS NOT NULL THEN id=d.visit_id ELSE status<>'LEFT_WAITING' END)
+        ORDER BY arrived_at DESC,id DESC LIMIT 1) v ON true
+      WHERE p.internal_code=$1 AND (($2 AND c.status='ACTIVE' AND v.status IN ('COMPLETED','INTERRUPTED'))
+        OR ($3 AND c.status='COMPLETED' AND d.source='SIGNED_PAPER'))
+      ORDER BY c.started_at DESC,c.id`,[code,mayClose,mayCorrect])
+    return result.rows
+  }
+  async paperSigners(tx:Tx,id?:string){
+    return (await this.resolve(tx).query<{id:string;name:string}>(`SELECT u.id,u.display_name AS name
+      FROM user_positions p JOIN users u ON u.id=p.user_id JOIN employees e ON e.id=p.employee_id
+      WHERE p.position='DOCTOR' AND e.can_examine AND ($1::uuid IS NULL OR u.id=$1)
+      ORDER BY u.display_name,u.id`,[id??null])).rows
+  }
+  async writeClosure(tx:Tx,v:FlowVisit,actor:string,doc:Parameters<FlowStore['writeClosure']>[3]){
+    const db=this.resolve(tx)
+    const revision=(v.closure?.revision??0)+1
+    await db.query(`INSERT INTO course_closure_documents
+      (course_id,visit_id,revision,source,outcome,decision,destination,signed_by,signed_on,recorded_by,correction_reason)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,[v.courseId,v.visitId,revision,doc.source,doc.outcome,doc.decision,
+      doc.destination??null,doc.signedBy,doc.signedOn,actor,doc.reason??null])
+    if(revision===1)return
+    changed((await db.query(`UPDATE treatment_courses SET closure_decision=$1,version=version+1
+      WHERE id=$2 AND version=$3 AND status='COMPLETED'`,[doc.decision,v.courseId,v.courseVersion])).rowCount)
+    if(v.discharged){
+      await db.query(`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by)
+        SELECT uuidv4(),visit_id,position,recipient_id,$2 FROM visit_work_assignments
+        WHERE id=$1 AND status='DONE'
+        ON CONFLICT (visit_id,position) WHERE ended_at IS NULL DO NOTHING`,[v.recordId,actor])
+    }
+    changed((await db.query(`UPDATE visit_work_assignments SET version=version+1
+      WHERE visit_id=$1 AND position='RECORDS' AND ended_at IS NULL`,[v.visitId])).rowCount)
+  }
+  async reviewClosure(tx:Tx,v:FlowVisit,actor:string,revision:number,reason?:string){
+    const db=this.resolve(tx)
+    const query=reason?`UPDATE course_closure_documents SET requested_by=$3,requested_at=clock_timestamp(),request_reason=$4
+      WHERE course_id=$1 AND revision=$2 AND request_reason IS NULL`:
+      `UPDATE course_closure_documents SET reviewed_by=$3,reviewed_at=clock_timestamp()
+      WHERE course_id=$1 AND revision=$2 AND revision>1 AND reviewed_at IS NULL AND request_reason IS NULL`
+    changed((await db.query(query,reason?[v.courseId,revision,actor,reason]:[v.courseId,revision,actor])).rowCount)
+    changed((await db.query(`UPDATE visit_work_assignments SET version=version+1,
+      status=CASE WHEN $4 THEN 'DONE' ELSE status END,
+      ended_at=CASE WHEN $4 THEN clock_timestamp() ELSE ended_at END
+      WHERE id=$1 AND recipient_id=$2 AND version=$3 AND ended_at IS NULL`,
+    [v.recordId,actor,v.recordVersion,v.discharged&&!reason])).rowCount)
+    changed((await db.query('UPDATE treatment_courses SET version=version+1 WHERE id=$1 AND version=$2',
+      [v.courseId,v.courseVersion])).rowCount)
   }
   async clarify(tx:Tx,v:FlowVisit,actor:FlowActor,detail:{reason:string}|{queryId:string;reply:string}) {
     const db=this.resolve(tx)
@@ -261,17 +335,24 @@ export class PgFlow implements FlowStore {
     changed((await db.query(`UPDATE visit_work_assignments SET version=version+1 WHERE id=$1
       AND version=$2 AND ended_at IS NULL`,[v.recordId,v.recordVersion])).rowCount)
   }
-  async record(tx:Tx,v:FlowVisit,actor:FlowActor,discharge:boolean) {
+  async record(tx:Tx,v:FlowVisit,actor:FlowActor,action:Parameters<FlowStore['record']>[3]) {
     const db=this.resolve(tx)
-    const cols=discharge?'discharge_recorded_at=clock_timestamp(),discharge_recorded_by=$2':
-      'record_completed_at=clock_timestamp(),record_completed_by=$2'
-    changed((await db.query(`UPDATE treatment_courses c SET ${cols},version=version+1 WHERE id=$1
+    const complete=action!=='DISCHARGE'
+    const discharge=action!=='COMPLETE_RECORD'
+    changed((await db.query(`WITH recorded AS (SELECT clock_timestamp() AS at)
+      UPDATE treatment_courses c SET
+        record_completed_at=CASE WHEN $4 THEN recorded.at ELSE c.record_completed_at END,
+        record_completed_by=CASE WHEN $4 THEN $2 ELSE c.record_completed_by END,
+        discharge_recorded_at=CASE WHEN $5 THEN recorded.at ELSE c.discharge_recorded_at END,
+        discharge_recorded_by=CASE WHEN $5 THEN $2 ELSE c.discharge_recorded_by END,
+        version=version+1
+      FROM recorded WHERE id=$1
       AND status='COMPLETED' AND version=$3 AND closure_decision IS NOT NULL AND discharge_recorded_at IS NULL
-      AND (record_completed_at IS NOT NULL)=$4
+      AND (record_completed_at IS NULL)=$4
       AND NOT EXISTS(SELECT FROM course_record_queries q WHERE q.course_id=c.id AND q.replied_at IS NULL)
       AND NOT EXISTS (
         SELECT 1 FROM visits v WHERE v.course_id=c.id AND v.status NOT IN ('COMPLETED','INTERRUPTED','LEFT_WAITING'))`,
-      [v.courseId,actor.accountId,v.courseVersion,discharge])).rowCount)
+      [v.courseId,actor.accountId,v.courseVersion,complete,discharge])).rowCount)
     changed((await db.query(`UPDATE visit_work_assignments SET version=version+1,status=$1,
       ended_at=CASE WHEN $1='DONE' THEN clock_timestamp() END WHERE id=$2 AND recipient_id=$3 AND version=$4 AND ended_at IS NULL`,
       [discharge?'DONE':'IN_PROGRESS',v.recordId,actor.accountId,v.recordVersion])).rowCount)
@@ -304,8 +385,9 @@ export class PgFlow implements FlowStore {
           WHERE prior.patient_id=p.id AND prior.id<>v.id AND (done.actual_started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=
           (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)>=COALESCE((SELECT max(total) FROM patient_day_limits
             WHERE patient_id=p.id AND treatment_day=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date),1)))
-      OR ($1='DOCTOR' AND o.confirmed_by_user_id=$2 AND v.status='COMPLETED' AND c.status='ACTIVE' AND t.status='COMPLETED'
-        AND NOT EXISTS(SELECT 1 FROM visits n WHERE n.course_id=c.id AND n.arrived_at>v.arrived_at))
+      OR ($1='DOCTOR' AND o.confirmed_by_user_id=$2 AND v.status IN ('COMPLETED','INTERRUPTED') AND c.status='ACTIVE'
+        AND t.status IN ('COMPLETED','INTERRUPTED') AND NOT EXISTS(SELECT 1 FROM visits n WHERE n.course_id=c.id
+          AND n.status<>'LEFT_WAITING' AND (n.arrived_at,n.id)>(v.arrived_at,v.id)))
       OR ($1='DOCTOR' AND (
         EXISTS(SELECT 1 FROM course_record_queries q WHERE q.visit_id=v.id AND q.signer_id=$2 AND q.replied_at IS NULL)
         OR ($4 AND o.confirmed_by_user_id=$2 AND t.status='IN_PROGRESS' AND

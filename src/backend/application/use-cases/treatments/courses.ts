@@ -10,7 +10,8 @@ export class AcknowledgeCourseOverrun {
       const v=current(input,visit)
       const progress=nextSession(course)
       requireFact(progress.completed===input.completed && progress.total===input.total && progress.over>0,'STALE_REVISION')
-      requireFact(!['IN_TREATMENT','ALLOCATED','TEMPORARILY_ABSENT'].includes(v.state),'NOT_WAITING')
+      requireFact(['WAITING_INITIAL_EXAM','IN_INITIAL_EXAM','PENDING_EXTERNAL','PENDING_ORDER_DETAILS','QUEUED_FOR_BED']
+        .includes(v.state),'NOT_WAITING')
       return async state=>{
         requireFact(state.windowKey===v.windowKey,'OUTSIDE_WINDOW')
         await repo.acknowledge(v,course,user.actor,state.now,user.reason)

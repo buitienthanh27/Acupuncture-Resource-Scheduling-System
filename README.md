@@ -100,6 +100,10 @@ Tiếp tục từ CF7-01 sau khi xác nhận sạch ở phần [Thử chỉ đ�
 
 [Xem phạm vi kiểm thử và phần chưa nghiệm thu](Docs/process/evidence/oc07-record-workspace.md).
 
+### Kết thúc sớm và đính chính giấy
+
+Sau khi đã khởi động PostgreSQL thử và build web, chạy `node --env-file=.env scripts/oc07-clinical-smoke.mjs --paper-closure --headed`. Bộ thử tạo riêng ba đợt và gán hai quyền giấy chỉ trong schema giả. Chrome chuyển giữa Bác sĩ, Điều phối và Hồ sơ để diễn tập kết thúc ở 6/15 buổi, trả giấy, kiểm lại trước ra viện và đính chính sau ra viện. [Phạm vi 7.34](Docs/process/evidence/oc07-closure-paper.md)
+
 ## Thử Hệ thống
 
 Đăng nhập `owner` rồi mở [Hệ thống](http://localhost:5173/users). Thử tạo một mẫu cho Hướng dẫn, gán cho `guide` đang đăng nhập ở cửa sổ riêng tư và quan sát phiên cũ bị thu hồi. [Cấu hình](http://localhost:5173/settings) có lịch tuần, ngày nghỉ và ví dụ cách tính kỳ. [Phiên đăng nhập](http://localhost:5173/sessions) dành riêng cho Chủ. Tài khoản thử và thay đổi chỉ tồn tại trong lần chạy này.
@@ -127,6 +131,19 @@ Tiếp tục từ CF7-01 sau khi xác nhận sạch ở phần [Thử chỉ đ�
 | `npm run test:roles` | Sáu vị trí trên cùng website, đổi quyền và thu hồi phiên |
 | `npm run test:flow` | Luồng nghiệp vụ OC-07 qua API |
 | `npm run test:clinical` | Chromium với ba phiên độc lập, ký tuần tự hoặc kết hợp, xung đột, máy tạm dừng và vệ sinh. Có chờ đệm theo đồng hồ thật. |
+
+**Xem kiểm thử tự động trên màn hình.** Khi PostgreSQL thử đã chạy và có bản build web, truyền `--headed` vào kịch bản muốn xem. Playwright mở Chrome hoặc Edge và chuyển cửa sổ theo trạm đang thao tác. Dùng schema giả riêng trong `clinicflow_test` và cổng tạm.
+
+```powershell
+node --env-file=.env scripts/web-access-smoke.mjs --headed
+node --env-file=.env scripts/oc07-clinical-smoke.mjs --course-tracking --headed
+node --env-file=.env scripts/oc07-clinical-smoke.mjs --self-resume --headed
+node --env-file=.env scripts/oc07-clinical-smoke.mjs --combined-discharge --headed
+node --env-file=.env scripts/oc07-clinical-smoke.mjs --shared-exit --headed
+node --env-file=.env scripts/oc07-clinical-smoke.mjs --proxy-completion --headed
+```
+
+Kịch bản tìm bản build tại `dist/web`. Nếu đã dựng vào thư mục khác, đặt `CLINICFLOW_WEB_ASSETS` trỏ tới thư mục đó trước khi chạy.
 
 ## Tra cứu
 

@@ -132,18 +132,19 @@ export class ConfirmOrder {
           requireFact(method&&await d.resources.procedurePair(tx,procedureId,method.id,false),'STALE_REVISION')
           items.push({orderItemId:d.uid(),procedureId,procedureVersionId:method.id,requestedOrder:items.length+1,method,dependsOn:[]})
         }
-        requireFact(!input.primaryGroupId||catalog.primaryGroups?.some(g=>g.id===input.primaryGroupId),'INVALID_DATA')
+        const primaryGroupId=input.primaryGroupId??(external?currentCategoryId??undefined:undefined)
+        requireFact(!primaryGroupId||catalog.primaryGroups?.some(g=>g.id===primaryGroupId),'INVALID_DATA')
         const oldGroup=currentCategoryId
-        const changingGroup=!!(oldGroup&&input.primaryGroupId&&input.primaryGroupId!==oldGroup)
+        const changingGroup=!!(oldGroup&&primaryGroupId&&primaryGroupId!==oldGroup)
         let categoryAssessment=input.approved?.category??undefined
         if(input.categoryReview){
           await d.security.require(tx,user.actor,'category:review')
-          requireFact(oldGroup&&input.categoryReview.expectedGroupId===oldGroup&&input.primaryGroupId,'STALE_REVISION')
+          requireFact(oldGroup&&input.categoryReview.expectedGroupId===oldGroup&&primaryGroupId,'STALE_REVISION')
           categoryAssessment=recordCategoryDecision(
-            {patientId:v.patientId,courseId:course.id,categoryId:oldGroup},input.primaryGroupId,
+            {patientId:v.patientId,courseId:course.id,categoryId:oldGroup},primaryGroupId,
             {accountId:user.actor,employeeId:input.employeeId,mayReviewCategory:true},input.categoryReview,state.now)
         }
-        requireFact(!changingGroup||categoryAssessment?.confirmation?.categoryId===input.primaryGroupId,'CATEGORY_REVIEW_REQUIRED')
+        requireFact(!changingGroup||categoryAssessment?.confirmation?.categoryId===primaryGroupId,'CATEGORY_REVIEW_REQUIRED')
         requireFact(!!input.runWithDirect===!!input.overlapRuleId,'INVALID_DATA')
         let runWithDirect:Pair|undefined
         if(input.runWithDirect){
@@ -180,13 +181,13 @@ export class ConfirmOrder {
         }
         const orderId=d.uid()
         await d.orders.save(tx,{...(runWithDirect?{runWithDirect}:{}),visit:next.visit,orderId,pkg,items,sequence:next.sequence,policyVersion:policy.version,
-          ...(input.primaryGroupId?{primaryGroupId:input.primaryGroupId}:{}),...(input.overlapRuleId?{overlapRuleId:input.overlapRuleId}:{}),
+          ...(primaryGroupId?{primaryGroupId}:{}),...(input.overlapRuleId?{overlapRuleId:input.overlapRuleId}:{}),
           ...(categoryAssessment?{categoryAssessment}:{}),
           diagnosis:confirmed,previousId:confirmed.supersedesId,code,review:decision,total:input.total,external})
         if(categoryAssessment&&!input.approved)await d.security.record(tx,{
           actor:user.actor,entityType:'visit',entity:v.id,event:'PRIMARY_CATEGORY_REVIEWED',at:state.now,
           reason:categoryAssessment.reason,before:{groupId:categoryAssessment.categoryId},
-          after:{primaryGroupId:input.primaryGroupId,outcome:categoryAssessment.decision,source:categoryAssessment.source,
+          after:{primaryGroupId,outcome:categoryAssessment.decision,source:categoryAssessment.source,
             employeeId:input.employeeId,policyVersion:policy.version},
         })
         return {orderId,visitId:v.id,courseId:course.id,status:next.visit.state,version:next.visit.version,

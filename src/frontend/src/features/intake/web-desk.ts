@@ -25,7 +25,10 @@ export type Activity={items:{visitId:string;day:string;status:string;arrivedAt:n
   exam:{name:string|null;start:number;end:number|null}|null;
   procedures:{executionId:string;name:string;status:string;participants:{name:string;start:number;end:number}[]}[]}[];hasMore:boolean}
 export type Visit=Stamp & {visitId:string;visitVersion:number;state:string;measured:boolean;screeningPending?:boolean;
+  total?:number|null;next?:number;over?:number;overrunApproved?:boolean;
   reviewStatus?:{id:string;version:number;status:string}|null;
+  orderVerification?:{kind:'FORGOT_BOOK'|'OUTSIDE_ORDER';source:string}|null;
+  mayRequestOrderVerification?:boolean;
   prior?:{sourceOrderId:string;sourceVersion:number;services:(string|null)[];total:number|null;completed:number}|null}
 type Saved={id?:string;internalCode?:string;visitId?:string;status?:string;requiresMeasurement?:boolean}
 type Step={status:'RECORDED';receipt:{value:Saved}}|{status:'UNCONFIRMED'}|{status:'NOT_APPLIED';code:string}
@@ -38,7 +41,7 @@ export const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Min
 export const displayDay=(day:string)=>day.split('-').reverse().join('/')
 export const states:Record<string,string>={
   WAITING_INITIAL_EXAM:'Chờ khám',IN_INITIAL_EXAM:'Đang khám',PENDING_ORDER_DETAILS:'Chờ chỉ định',
-  PENDING_EXTERNAL:'Chờ đối chiếu sổ',QUEUED_FOR_BED:'Chờ giường',TEMPORARILY_ABSENT:'Tạm vắng',
+  PENDING_EXTERNAL:'Chờ xác minh sổ hoặc phiếu',QUEUED_FOR_BED:'Chờ giường',TEMPORARILY_ABSENT:'Tạm vắng',
   ALLOCATED:'Đã phân giường',IN_TREATMENT:'Đang điều trị',COMPLETED:'Hoàn tất',
   INTERRUPTED:'Đã dừng',LEFT_WAITING:'Đã rời',RETURNING:'Hẹn quay lại'
 }

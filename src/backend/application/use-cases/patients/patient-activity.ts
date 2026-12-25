@@ -1,9 +1,20 @@
-import type { FlowActor, PatientActivityQuery } from '../../contracts/clinical-flow.js'
+import type { CourseTrackingQuery,FlowActor,PatientActivityQuery } from '../../contracts/clinical-flow.js'
 import type { PatientIdentities } from '../../ports/clinical/patient-identity.js'
 import type { ResourceMetricsPort, TreatmentCatalogPort } from '../../contracts/resources.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { requireFact } from '../../../domain/clinical/intake.js'
-import { dayNumber } from '../../../domain/shared/clinic-date.js'
+import { clinicDate,dayNumber } from '../../../domain/shared/clinic-date.js'
+
+export async function trackOpenCourses(tx:Tx,actor:FlowActor,q:CourseTrackingQuery,
+  identities:Pick<PatientIdentities,'trackCourses'>,now:number) {
+  requireFact(actor.position==='RECEPTION'&&actor.actions?.includes('TRACK_OPEN_COURSES'),'FORBIDDEN')
+  const asOf=clinicDate(now)
+  requireFact(dayNumber(q.from)<=dayNumber(q.to),'INVALID_DATA')
+  const rows=await identities.trackCourses(tx,q,now)
+  const items=rows.slice(0,q.limit).map(row=>({...row,days:dayNumber(asOf)-dayNumber(row.day)}))
+  const last=items.at(-1)
+  return {asOf,items,next:rows.length>q.limit&&last?{day:last.day,courseId:last.courseId}:null}
+}
 
 export async function patientActivity(tx:Tx, actor:FlowActor, q:PatientActivityQuery,
   identities:PatientIdentities, resources:ResourceMetricsPort<Tx> & Pick<TreatmentCatalogPort<Tx>,'historyOptions'>) {

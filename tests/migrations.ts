@@ -4,7 +4,7 @@ type Migration = '001_extensions' | '010_resources_catalog' | '020_identity_audi
   | '030_intake_diagnoses' | '031_exam_reservations' | '040_treatment_execution' | '060_workstations'
   | '061_web_configuration' | '062_visit_assignments' | '063_browser_access'
   | '065_condition_catalog' | '066_details_rooms' | '067_condition_phase_rules' | '068_dispatch_permissions'
-  | '069_reservation_identity' | '070_patient_number' | '071_patient_identity' | '072_patient_lookup_indexes' | '073_patient_today' | '074_screening_review' | '075_patient_number_correction' | '076_category_review_day' | '077_clinical_reviews'
+  | '069_reservation_identity' | '070_patient_number' | '071_patient_identity' | '072_patient_lookup_indexes' | '073_patient_today' | '074_screening_review' | '075_patient_number_correction' | '076_category_review_day' | '077_clinical_reviews' | '078_order_verification' | '079_completion_exit' | '080_course_closure_documents'
 
 export function readMigration(name: Migration) {
   return readFile(`src/backend/infrastructure/database/migrations/${name}.sql`, 'utf8')

@@ -1,5 +1,9 @@
 import { requireFact } from './intake.js'
 
+export function closurePaperPending(closure:{revision:number;requestReason:string|null;reviewedAt:number|null}|null|undefined){
+  return !!closure&&(!!closure.requestReason||(closure.revision>1&&closure.reviewedAt===null))
+}
+
 export interface Clinician {
   id:string;canExamine:boolean;employment:string;duty:string;pending:string|null
 }
@@ -52,9 +56,13 @@ export function assertReuse(visit:{state:string;courseStatus:string;total:number
     source.employeeId,'RECHECK_REQUIRED')
 }
 
-export function assertApprover(actor:string,signer:string|null,employee:string,assigned:string|null,
+export function mayApproveResume(actor:string,signer:string|null,employee:string,assigned:string|null,
   participants:readonly (string|null)[],permitted:boolean) {
-  requireFact(permitted && signer===actor && assigned!==employee && !participants.includes(employee),'FORBIDDEN')
+  return permitted && signer===actor && assigned!==employee && !participants.includes(employee)
+}
+
+export function assertApprover(...args:Parameters<typeof mayApproveResume>) {
+  requireFact(mayApproveResume(...args),'FORBIDDEN')
 }
 
 export function assertPhase(employee:string|null,current:string|null,version:number,expected:number,
@@ -68,7 +76,7 @@ export function assertClarification(v:{courseStatus:string;state:string;decision
   recordId:string|null;recordVersion:number|null;recipient:string|null;signerId:string|null;
   query:{id:string;signerId:string;reply:string|null}|null},actor:{accountId:string;mayCloseCourse:boolean;mayCompleteRecord:boolean},
   command:{action:'REQUEST_DETAIL';recordId:string;recordVersion:number}|{action:'SUBMIT_DETAIL';queryId:string}) {
-  requireFact(v.state==='COMPLETED' && v.courseStatus==='COMPLETED' && v.decision?.trim() && !v.verified &&
+  requireFact(['COMPLETED','INTERRUPTED'].includes(v.state) && v.courseStatus==='COMPLETED' && v.decision?.trim() && !v.verified &&
     v.signerId && v.recordId && v.recipient,'RECORD_NOT_READY')
   if(command.action==='REQUEST_DETAIL') {
     requireFact(actor.mayCompleteRecord && v.recipient===actor.accountId,'FORBIDDEN')
@@ -87,6 +95,6 @@ export function assertRecord(v:{courseStatus:string;state:string;decision:string
   requireFact(v.recipient===actor.accountId,'WORK_NOT_FOUND')
   requireFact(discharge?actor.mayRecordDischarge:actor.mayCompleteRecord,'FORBIDDEN')
   requireFact(v.recordId===recordId && v.recordVersion===version && !v.discharged,'STALE_REVISION')
-  requireFact(v.courseStatus==='COMPLETED' && v.state==='COMPLETED' && v.decision?.trim() &&
+  requireFact(v.courseStatus==='COMPLETED' && ['COMPLETED','INTERRUPTED'].includes(v.state) && v.decision?.trim() &&
     v.query?.reply!==null && v.verified===discharge,'RECORD_NOT_READY')
 }

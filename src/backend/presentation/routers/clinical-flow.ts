@@ -14,8 +14,11 @@ const draft={...exam,result:text.max(500).optional(),historyRevision:text.max(12
   primaryGroupId:id.optional(),overlapRuleId:id.optional(),runWithDirect:z.tuple([id,id]).optional()}
 const evidence=z.strictObject({source:text.max(120),reason:text.max(500)})
 const record={...visit,courseId:id}
+const closure={decision:text.max(255),outcome:z.enum(['COMPLETE','EARLY_STOP','TRANSFER']),destination:text.max(120).optional()}
+const paper={...closure,signedBy:id,signedOn:z.iso.date(),originalSeen:z.literal(true)}
 const session={visitId:id,sessionVersion:version}
 const phase={...session,stepId:id}
+const completeStep=z.strictObject({...phase,action:z.literal('COMPLETE_STEP'),earlyReason:text.max(300).optional()})
 const manual={
   revision:z.string().regex(/^\d+$/),
   choice:z.strictObject({visit:id,bed:id,employee:id.nullable(),machine:id.nullable(),
@@ -54,6 +57,14 @@ const command=z.discriminatedUnion('action',[
       !!v.part&&!!v.reason&&!v.category&&!v.diagnosis),
   z.strictObject({...visit,action:z.literal('DEFER')}),
   z.strictObject({...visit,action:z.literal('REVIEW_DEPARTURE'),reviewId:id,reviewVersion:version,confirmed:z.literal(true)}),
+  z.strictObject({...visit,action:z.literal('REQUEST_ORDER_VERIFICATION'),kind:z.enum(['FORGOT_BOOK','OUTSIDE_ORDER']),source:text.max(64)}),
+  z.strictObject({...visit,action:z.literal('RESOLVE_ORDER_VERIFICATION'),verificationId:id,verificationVersion:version,
+    decision:z.enum(['REUSE','EXAM','SIGN']),reason:text.max(255),sourceOrderId:id.optional(),sourceVersion:version.optional(),
+    originalSeen:z.literal(true).optional(),order:z.strictObject({
+      historyRevision:draft.historyRevision,packageId:id,diagnosisId:id,total:version,
+      primaryGroupId:draft.primaryGroupId,procedures:draft.procedures,
+    }).optional()}).refine(v=>v.decision==='REUSE'?!!(v.sourceOrderId&&v.sourceVersion)&&!v.order:
+      !v.sourceOrderId&&!v.sourceVersion&&(v.decision==='SIGN')===!!v.order),
   z.strictObject({...visit,action:z.literal('CORRECT_OWN_RECEPTION'),reason:text.max(255)}),
   z.strictObject({...visit,action:z.literal('RESOLVE_SCREENING')}),
   z.strictObject({...visit,action:z.literal('APPROVE_DAY'),day:z.iso.date(),total:version.min(2),reason:text.max(500)}),
@@ -71,16 +82,21 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('MANUAL'),...manual,proposal:text.max(128),reason:text.max(500)}),
   z.strictObject({action:z.literal('ALLOCATE'),revision:z.string().regex(/^\d+$/),proposal:text.max(128)}),
   z.strictObject({...phase,action:z.enum(['START_STEP','PAUSE_STEP'])}),
-  z.strictObject({...phase,action:z.literal('COMPLETE_STEP'),earlyReason:text.max(300).optional()}),
+  completeStep,
   z.strictObject({...phase,action:z.literal('PROXY_COMPLETE'),employeeId:id,effectiveAt:z.int().positive(),
     reason:text.max(255),source:z.enum(['STAFF_REPORT','DIRECT_OBSERVATION'])}),
   z.strictObject({...phase,action:z.literal('RESUME_STEP'),pauseId:id}),
   z.strictObject({...phase,action:z.literal('APPROVE_RESUME'),pauseId:id,source:text.max(120)}),
   z.strictObject({...session,action:z.enum(['BED_CONTACT','VACATE','CLEAN'])}),
-  z.strictObject({...record,action:z.literal('CLOSE_COURSE'),courseVersion:version,recordRecipient:id,decision:text.max(255)}),
+  z.strictObject({...record,...closure,outcome:closure.outcome.optional(),action:z.literal('CLOSE_COURSE'),courseVersion:version,recordRecipient:id}),
+  z.strictObject({...record,...paper,action:z.literal('CLOSE_WITH_PAPER'),courseVersion:version,recordRecipient:id}),
+  z.strictObject({...record,...paper,action:z.literal('CORRECT_CLOSURE_PAPER'),courseVersion:version,revision:version,reason:text.max(500)}),
+  z.strictObject({...record,action:z.literal('RETURN_CLOSURE_PAPER'),recordId:id,recordVersion:version,revision:version,reason:text.max(500)}),
+  z.strictObject({...record,action:z.literal('REVIEW_CLOSURE_PAPER'),recordId:id,recordVersion:version,revision:version,confirmed:z.literal(true)}),
   z.strictObject({...record,action:z.literal('REQUEST_DETAIL'),recordId:id,recordVersion:version,reason:text.max(500)}),
   z.strictObject({...record,action:z.literal('SUBMIT_DETAIL'),queryId:id,reply:text.max(500)}),
-  z.strictObject({...record,action:z.literal('COMPLETE_RECORD'),queryId:id.optional(),recordId:id,recordVersion:version,confirmed:z.literal(true)}),
+  z.strictObject({...record,action:z.literal('COMPLETE_RECORD'),queryId:id.optional(),recordId:id,recordVersion:version,
+    confirmed:z.literal(true),discharge:z.literal(true).optional()}),
   z.strictObject({...record,action:z.literal('DISCHARGE'),recordId:id,recordVersion:version,confirmed:z.literal(true)}),
 ])
 const body=z.strictObject({expectedRecoveryEpoch:id,expectedConfigVersion:version,command})
@@ -95,6 +111,8 @@ function endpoint(c:z.infer<typeof command>) {
     case 'ASSIGN_EXAM':return '/visits/'+c.visitId+'/assign-examiner'
     case 'SIGN_ORDER':case 'REUSE_ORDER':return '/visits/'+c.visitId+'/confirm-order'
     case 'CLOSE_COURSE':return '/courses/'+c.courseId+'/close'
+    case 'CLOSE_WITH_PAPER':case 'CORRECT_CLOSURE_PAPER':case 'RETURN_CLOSURE_PAPER':case 'REVIEW_CLOSURE_PAPER':
+      return '/courses/'+c.courseId+'/closure-paper'
     case 'REQUEST_DETAIL':return '/courses/'+c.courseId+'/issues'
     case 'SUBMIT_DETAIL':return '/courses/'+c.courseId+'/issues/'+c.queryId+'/resubmit'
     case 'COMPLETE_RECORD':return '/courses/'+c.courseId+(c.queryId?'/issues/'+c.queryId+'/verify':'/complete-record')
@@ -106,9 +124,37 @@ function endpoint(c:z.infer<typeof command>) {
 export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:BoardEvents){
   const router=express.Router({strict:true,caseSensitive:true})
   const json=express.json({limit:'12kb'})
+  const exitBody=body.extend({command:completeStep})
+  router.post('/flow/completion-exit',json,async(req,res)=>{
+    const key=id.parse(req.get('Idempotency-Key'))
+    const {command,...stamp}=exitBody.parse(req.body)
+    await sessions.prepareExit({...res.locals.credential,action:'COMPLETE_STEP'},key,(tx,actor,stationId)=>
+      flow.prepareExit(tx,{...actor,stationId},{...command,...stamp,key}))
+    res.sendStatus(204)
+  })
+  router.get('/flow/completion-exit/:id',async(req,res)=>{
+    const key=id.parse(req.params.id)
+    const status=await sessions.execute({...res.locals.credential,action:'COMPLETE_STEP'},false,(tx,actor,s)=>
+      flow.exitResult(tx,{...actor,stationId:s.stationId},key))
+    res.json({status})
+  })
+  router.post('/flow/completion-exit/:id/confirm',json,async(req,res)=>{
+    const key=id.parse(req.params.id)
+    z.strictObject({}).parse(req.body)
+    const result=await sessions.finishExit({...res.locals.credential,action:'COMPLETE_STEP'},key,(tx,actor,stationId)=>
+      flow.finishExit(tx,{...actor,stationId},key))
+    if(result.changed)events.publish()
+    res.locals.browser.clear()
+    res.sendStatus(204)
+  })
   router.get('/clinical-reviews',async(_req,res)=>{
     res.json(await sessions.execute({...res.locals.credential,action:'READ_DETAIL'},false,(tx,actor,s)=>
       flow.reviews(tx,{...actor,stationId:s.stationId})))
+  })
+  router.get('/clinical-reviews/orders/:id',async(req,res)=>{
+    const requestId=id.parse(req.params.id)
+    res.json(await sessions.execute({...res.locals.credential,action:'VERIFY_EXTERNAL_ORDER'},false,(tx,actor,s)=>
+      flow.orderVerification(tx,{...actor,stationId:s.stationId},requestId)))
   })
   router.post(['/flow/intake','/flow/intake-result'],json,async(req,res)=>{
     const key=id.parse(req.get('Idempotency-Key'))
@@ -175,6 +221,16 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
     res.json(await sessions.execute({...res.locals.credential,action:'LOOKUP'},true,(tx,actor,s)=>
       flow.activity(tx,{...actor,stationId:s.stationId},query)))
   })
+  router.get('/patients/treatment-follow-up',async(req,res)=>{
+    const {afterDay,afterCourse,...range}=z.strictObject({filter:z.enum(['ALL','STARTED','NOT_STARTED']).default('ALL'),
+      from:z.iso.date(),to:z.iso.date(),limit:z.coerce.number().int().min(1).max(50).default(25),
+      afterDay:z.iso.date().optional(),afterCourse:id.optional()})
+      .refine(q=>!!q.afterDay===!!q.afterCourse).parse(req.query)
+    const query={...range,...(afterDay&&afterCourse?{after:{day:afterDay,courseId:afterCourse}}:{})}
+    res.set('Cache-Control','no-store')
+    res.json(await sessions.execute({...res.locals.credential,action:'TRACK_OPEN_COURSES'},false,(tx,actor,s)=>
+      flow.tracking(tx,{...actor,stationId:s.stationId},query)))
+  })
   router.get(['/flow','/flow/:visitId'],async(req,res)=>{
     const visitId=id.optional().parse(req.params.visitId)
     res.json(await sessions.execute({...res.locals.credential,action:'READ_DETAIL'},false,(tx,actor,s)=>
@@ -186,7 +242,13 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
       return flow.read(tx,{...actor,stationId:s.stationId})
     }))
   })
+  router.get('/courses/closure-work',async(req,res)=>{
+    const code=text.max(32).parse(req.query.code)
+    res.json(await sessions.execute({...res.locals.credential,action:'READ_DETAIL'},false,(tx,actor,s)=>
+      flow.closureWork(tx,{...actor,stationId:s.stationId},code)))
+  })
   router.post(['/flow','/visits/:id/assign-examiner','/visits/:id/confirm-order','/courses/:id/close',
+    '/courses/:id/closure-paper',
     '/courses/:id/issues','/courses/:id/issues/:issueId/resubmit','/courses/:id/issues/:issueId/verify',
     '/courses/:id/complete-record','/courses/:id/discharge'],json,async(req,res)=>{
     const key=id.parse(req.get('Idempotency-Key'))
@@ -195,6 +257,8 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
     const action=command.action==='MANUAL'||command.action==='ASSIGN_REMAINDER'?'ALLOCATE':
       command.action==='SUPPLEMENT'||command.action==='RESOLVE_SCREENING'||command.action==='OPEN_CLINICAL_REVIEW'?'SIGN_ORDER':
       command.action==='DECIDE_CLINICAL_REVIEW'?'READ_DETAIL':command.action==='REVIEW_DEPARTURE'?'DEFER':
+      command.action==='RESOLVE_ORDER_VERIFICATION'?'VERIFY_EXTERNAL_ORDER':
+      command.action==='RETURN_CLOSURE_PAPER'||command.action==='REVIEW_CLOSURE_PAPER'?'COMPLETE_RECORD':
       command.action==='CLEAN_OLD'?'CLEAN':command.action
     const result=await sessions.execute({...res.locals.credential,action},true,(tx,actor,s)=>
       flow.change(tx,{...actor,stationId:s.stationId},{...command,...stamp,key}))

@@ -22,11 +22,13 @@ export interface Template {
   actions:string[]
 }
 
-// Selectable for explicitly configured templates. Existing accounts keep their
-// original grants and accounts without a template cannot correct a reception.
+// Extra actions are selectable only. Adding one here never modifies default
+// actions, existing templates, position grants or sessions.
 export function selectableActions(position:Position):readonly string[]{
-  if(position==='RECEPTION')return [...templateActions.RECEPTION,'CORRECT_OWN_RECEPTION','CORRECT_PATIENT_NUMBER']
-  if(position==='DOCTOR')return [...templateActions.DOCTOR,'REVIEW_DIAGNOSIS']
+  if(position==='RECEPTION')return [...templateActions.RECEPTION,'CORRECT_OWN_RECEPTION','CORRECT_PATIENT_NUMBER',
+    'REQUEST_ORDER_VERIFICATION','TRACK_OPEN_COURSES']
+  if(position==='DOCTOR')return [...templateActions.DOCTOR,'REVIEW_DIAGNOSIS','VERIFY_EXTERNAL_ORDER']
+  if(position==='DISPATCH')return [...templateActions.DISPATCH,'CLOSE_WITH_PAPER','CORRECT_CLOSURE_PAPER']
   return templateActions[position]
 }
 

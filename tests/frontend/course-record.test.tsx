@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import {afterEach,expect,it,vi} from 'vitest'
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react'
-import {CourseRecord,coursePath,doctorTask} from '../../src/frontend/src/features/clinical/CourseRecord'
-import type {Detail,Job} from '../../src/frontend/src/features/clinical/types'
+import {CourseRecord,doctorTask} from '../../src/frontend/src/components/CourseRecord'
+import {coursePath} from '../../src/frontend/src/apis/medical-record.api'
+import RecordQueue from '../../src/frontend/src/pages/MedicalRecords/components/RecordQueue'
+import type {ClosureDocument,Detail,Job} from '../../src/frontend/src/features/clinical/types'
 
 afterEach(cleanup)
 const item:Job={id:'r',version:2,kind:'RECORD',visitId:'v',visitVersion:7,status:'ASSIGNED',patientCode:'BN-01',
@@ -22,7 +24,8 @@ it('Giữ đúng quyền và đúng phân công khi có người thay, thiếu c
   const {rerender}=render(view({actions:['READ_DETAIL']}))
   for(const changes of [{recordId:'other'},{recordVersion:3},{decision:null},{query},{mayCompleteRecord:false},{actions:['READ_DETAIL']}]){
     rerender(view(changes))
-    for(const name of ['Yêu cầu bổ sung','Hoàn thiện hồ sơ','Ghi nhận ra viện'])expect(action(name)).toBeNull()
+    for(const name of ['Yêu cầu bổ sung','Hoàn thiện hồ sơ','Hoàn thiện và ghi ra viện','Ghi nhận ra viện'])
+      expect(action(name)).toBeNull()
   }
   rerender(view({verified:true}))
   expect(action('Ghi nhận ra viện')).toBeNull()
@@ -36,7 +39,8 @@ it('Giữ đúng quyền và đúng phân công khi có người thay, thiếu c
 it('Xác nhận đúng phiên bản trả lời, không tự ghi ra viện kể cả khi có cả hai quyền',()=>{
   const send=vi.fn()
   render(view({query:{...query,reply:'Đã bổ sung'},mayRecordDischarge:true},send))
-  fireEvent.click(screen.getByRole('button',{name:'Hoàn thiện hồ sơ'}))
+  expect(action('Hoàn thiện và ghi ra viện')).not.toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'Chỉ hoàn thiện'}))
   expect(send).not.toHaveBeenCalled()
   const dialog=screen.getByRole('alertdialog')
   fireEvent.click(within(dialog).getByRole('button',{name:'Xác nhận hoàn thiện'}))
@@ -82,4 +86,64 @@ it('Giữ trao đổi cũ ở phần thu gọn và chỉ xác nhận câu trả 
   fireEvent.click(screen.getByRole('button',{name:'Hoàn thiện hồ sơ'}))
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button',{name:'Xác nhận hoàn thiện'}))
   expect(send.mock.calls[0]![1].queryId).toBe(query.id)
+})
+
+it('Lọc hồ sơ được giao theo trạng thái và tên không dấu, gửi đúng lượt được chọn',()=>{
+  const pick=vi.fn()
+  const submitted={...item,id:'r2',visitId:'v2',patientName:'Nguyễn Thị An',patientCode:'BN-02',next:'Cần kiểm lại giấy'}
+  render(<RecordQueue jobs={[item,submitted]} selected="v" busy={false} pick={pick}/>)
+  fireEvent.change(screen.getByLabelText('Tìm hồ sơ'),{target:{value:'nguyen thi'}})
+  expect(screen.queryByRole('button',{name:/BN-01/})).toBeNull()
+  expect(screen.getByText('Hồ sơ đang mở nằm ngoài bộ lọc.')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toBe('1 trong 2 hồ sơ')
+  fireEvent.change(screen.getByLabelText('Trạng thái hồ sơ'),{target:{value:'discharge'}})
+  expect(screen.getByText('Không tìm thấy hồ sơ')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'Xóa bộ lọc'}))
+  fireEvent.click(screen.getByRole('button',{name:/BN-02/}))
+  expect(pick).toHaveBeenCalledWith('v2')
+})
+
+it('So sánh đúng trường giấy thay đổi và giữ quyền kiểm sau ra viện',()=>{
+  const before={outcome:'EARLY_STOP' as const,decision:'Căn cứ cũ',destination:null,signer:'Bác sĩ A',signedOn:'2026-12-25'}
+  const closure:ClosureDocument={...before,source:'SIGNED_PAPER',revision:2,signedBy:'doctor-a',recordedAt:1000,
+    recorder:'Điều phối A',decision:'Căn cứ đã sửa',correctionReason:'Đối chiếu lại giấy',requestReason:null,
+    reviewedAt:null,previous:before}
+  const send=vi.fn()
+  render(view({closure,completed:6,total:15,verified:true,discharged:true,mayRecordDischarge:true},send))
+  const table=screen.getByRole('table',{name:'So sánh đính chính'})
+  expect(within(table).getByText('Căn cứ cũ')).toBeTruthy()
+  expect(within(table).getByText('Căn cứ đã sửa')).toBeTruthy()
+  expect(within(table).queryByText('Bác sĩ A')).toBeNull()
+  expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('6 / 15 buổi')
+  fireEvent.click(screen.getByRole('checkbox',{name:'Chỉ hiện thay đổi'}))
+  expect(within(table).getAllByText('Bác sĩ A')).toHaveLength(2)
+  expect(action('Ghi nhận ra viện')).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'Xác nhận đã kiểm đính chính'}))
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button',{name:'Xác nhận đã kiểm'}))
+  expect(send.mock.calls[0]![1]).toMatchObject({action:'REVIEW_CLOSURE_PAPER',revision:2,recordVersion:2})
+})
+
+it('Khi mất quyền trả giấy, không dùng nội dung nháp để gửi yêu cầu bổ sung khác',()=>{
+  const closure:ClosureDocument={source:'SIGNED_PAPER',revision:1,signedBy:'doctor',signer:'Bác sĩ thử',
+    signedOn:'2026-12-25',outcome:'EARLY_STOP',decision:'Đã đối chiếu',destination:null,recordedAt:1000,
+    recorder:'Điều phối thử',correctionReason:null,requestReason:null,reviewedAt:null}
+  const send=vi.fn()
+  const {rerender}=render(view({closure},send))
+  fireEvent.click(screen.getByRole('button',{name:'Trả giấy để đính chính'}))
+  fireEvent.change(screen.getByRole('textbox'),{target:{value:'Nội dung trên giấy'}})
+  rerender(view({closure,actions:['REQUEST_DETAIL']},send))
+  expect(action('Gửi yêu cầu')).toBeNull()
+  expect(action('Trả giấy để đính chính')).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'Yêu cầu bổ sung'}))
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('')
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('Chỉ hiển thị tiến độ có căn cứ và giữ nguyên số buổi vượt kế hoạch',()=>{
+  const {rerender}=render(view({completed:11,total:10}))
+  expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('11 / 10 buổi')
+  rerender(view({total:null,closure:null}))
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.queryByText('Lịch sử hồ sơ')).toBeNull()
 })

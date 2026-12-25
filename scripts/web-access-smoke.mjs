@@ -1,24 +1,16 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { chromium } from 'playwright-core'
 import { startLocalWeb } from './web.mjs'
+import { launchBrowser, showStation } from './demo/browser.mjs'
 import { sandbox } from './demo/database.mjs'
 import { seedPatientDirectory,seedPatientDay } from './demo/patients.mjs'
 
-const executablePath = [
-  process.env.CLINICFLOW_BROWSER,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find(file => file && existsSync(file))
-if (!executablePath) throw new Error('Cần Chrome hoặc Edge, có thể đặt CLINICFLOW_BROWSER')
 let database
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),
   createDb:async()=>database=await sandbox()})
 let browser
 try {
-  browser = await chromium.launch({executablePath,headless:true})
-  console.info('OC-07 · Chromium ' + browser.version())
+  browser = await launchBrowser()
   const [a,b] = await Promise.all([0,1].map(async i=>{
     const origin=demo.origin
     const profile=await browser.newContext()
@@ -31,6 +23,7 @@ try {
       headers:{Origin:from,'X-CSRF-Token':csrfToken},data,
     })
     async function login(username,position) {
+      await showStation(page)
       await page.goto(origin+'/login')
       await page.locator('[name=username]').fill(username)
       await page.locator('[name=password]').fill(demo.password)
@@ -88,6 +81,16 @@ try {
       }
     }
   }
+  async function picture(page,name){
+    if(!process.env.CLINICFLOW_SHOTS)return
+    const prior=page.viewportSize()
+    try{
+      for(const width of [1440,390]){
+        await page.setViewportSize({width,height:width===1440?900:844})
+        await page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SHOTS+'/'+name+width+'.png'})
+      }
+    }finally{await page.setViewportSize(prior)}
+  }
   const rows=await a.login('reception','RECEPTION')
   assert.equal(rows.filter(r=>r.patientCode.startsWith('CF7-')).length,4)
   assert.ok(rows.every(r=>r.kind==='VISIT'&&r.services.length===0))
@@ -96,13 +99,16 @@ try {
   assert.equal(dispatch.filter(r=>r.reminder).length,1)
   assert.equal((await (await a.get('auth/me')).json()).position,'RECEPTION')
   console.info('Tiếp nhận, Điều phối · hai phiên độc lập trên cùng nguồn OK')
+  await showStation(a.page)
   await a.page.getByRole('heading',{name:'Bệnh nhân',exact:true}).waitFor()
+  await picture(a.page,'benh-nhan-tiep-nhan')
   const queryBox=a.page.getByRole('searchbox',{name:'Tìm bệnh nhân'})
   await queryBox.fill('CF7-01')
   await a.page.getByRole('button',{name:'Mở hồ sơ CF7-01'}).click()
   await a.page.getByRole('region',{name:'Hồ sơ bệnh nhân'}).or(a.page.getByRole('complementary',{name:'Hồ sơ bệnh nhân'})).waitFor()
   await a.page.getByRole('button',{name:'Xem theo khoảng ngày'}).click()
   await a.page.getByRole('dialog',{name:'Lịch sử đến và thực hiện'}).waitFor()
+  await picture(a.page,'benh-nhan-lich-su')
   await a.page.keyboard.press('Escape')
   await a.page.getByRole('button',{name:'Mở lượt đang có'}).click()
   await a.page.getByRole('complementary',{name:'Chi tiết lượt'}).waitFor()
@@ -187,13 +193,18 @@ try {
   await a.page.getByRole('button',{name:/^Tất cả /}).click()
   await a.page.getByText(/WEB-LARGE-0027/).first().waitFor()
   assert.equal(await a.page.getByText(/WEB-LARGE-0027/).count(),2)
+  await picture(a.page,'benh-nhan-luot-hom-nay')
   await a.page.getByRole('tab',{name:'Danh sách bệnh nhân'}).click()
+  await queryBox.fill('Mẫu danh sách dài')
+  await a.page.getByRole('button',{name:'Mở hồ sơ WEB-LARGE-0001'}).waitFor()
+  await picture(a.page,'benh-nhan-danh-sach')
   await queryBox.fill('Không có hồ sơ cho từ khóa thử 731')
   await a.page.getByText('Chưa tìm thấy hồ sơ',{exact:true}).waitFor()
   await queryBox.fill('')
   await a.page.getByRole('tab',{name:'Tiếp nhận',exact:true}).click()
   await a.page.getByRole('button',{name:'Tạo và tiếp nhận',exact:true}).click()
   const recovering=a.page.getByRole('dialog',{name:'Tạo và tiếp nhận'})
+  await picture(a.page,'benh-nhan-tao-va-tiep-nhan')
   const draftName='Mẫu giữ nháp khi mất mạng'
   const draftNumber='000000005282'
   await recovering.getByRole('textbox',{name:'Họ và tên'}).fill(draftName)

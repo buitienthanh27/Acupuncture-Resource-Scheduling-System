@@ -32,8 +32,8 @@ export function Running({timers,server,select,disabled}:{timers:Timer[];server:n
   </div>
 }
 
-export function Action({busy,children,disabled,className='',...rest}:ButtonHTMLAttributes<HTMLButtonElement>&{busy:boolean}){
-  return <button {...rest} type="button" className={b.primary+' '+className} disabled={busy||disabled} aria-busy={busy}>
+export function Action({busy,children,disabled,type='button',className='',...rest}:ButtonHTMLAttributes<HTMLButtonElement>&{busy:boolean}){
+  return <button {...rest} type={type} className={b.primary+' '+className} disabled={busy||disabled} aria-busy={busy}>
     {busy?'Đang ghi…':children}
   </button>
 }

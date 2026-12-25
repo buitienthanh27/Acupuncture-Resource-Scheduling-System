@@ -15,7 +15,7 @@ import type { DeskDependencies } from '../../src/backend/application/ports/clini
 import { ConfirmOrder, ReadOrderOptions } from '../../src/backend/application/use-cases/treatments/orders.js'
 import { lockedOrderGuard,ReadOrderReview,ReviewOrder } from '../../src/backend/application/use-cases/treatments/review-order.js'
 import { ConfirmPatientDiagnosis } from '../../src/backend/application/use-cases/treatments/diagnoses.js'
-import type { OrderDependencies } from '../../src/backend/application/ports/clinical/orders.js'
+import type { CurrentOrder,OrderDependencies } from '../../src/backend/application/ports/clinical/orders.js'
 import { VisitWorkflow } from '../../src/backend/application/use-cases/patients/visit-workflow.js'
 import { StartInitialExam,FinishExamPendingDetails } from '../../src/backend/application/use-cases/examinations/initial-exams.js'
 
@@ -428,7 +428,8 @@ async function reviewing(){
   const approved={id:'o',version:2,sequence:'FIXED',pkg:{...pkg,concurrentPairs:[['E','B']]},code:{id:'old',code:'D'},
     items:[{orderItemId:'a',procedureId:'E',procedureVersionId:'v1',requestedOrder:1,dependsOn:[]},
       {orderItemId:'b',procedureId:'B',procedureVersionId:'v2',requestedOrder:2,dependsOn:[]}],
-    evidence:{historyChanged:false},started:[] as string[],pairs:[] as string[][],diagnosisId:'old-record',ack:null}
+    evidence:{historyChanged:false},started:[] as string[],pairs:[] as string[][],diagnosisId:'old-record',
+    ack:null as CurrentOrder['ack']}
   const policy={version:2,reviewAfter:42,uses:21,returnDays:7,concurrentPairs:[['E','B']]}
   catalog.methods.push({...catalog.methods[0]!,procedureId:'B',id:'v2'})
   const revise=vi.fn()
@@ -460,6 +461,28 @@ it('INT-05/11/14/15 guards check patient, unstarted work, changed policy, overru
   policy.reviewAfter=1
   chart.diagnoses.push({patientId:'p',visitId:'prior',status:'COMPLETED',primaryCode:'D',catalogId:'old',completedAt:90})
   await expect(guard('START')).rejects.toThrow('HISTORY_REVIEW')
+})
+
+it('POS-13-S5 commits and starts only with the acknowledgement of this visit, course and current progress',async()=>{
+  const {guard,current,approved,course}=await reviewing()
+  course.completed=10
+  const valid={visitId:current.id,courseId:course.id,courseVersion:course.version,completed:10,total:10}
+  for(const ack of [
+    {...valid,visitId:'another-visit'},{...valid,courseId:'another-course'},
+    {...valid,courseVersion:course.version+1},{...valid,completed:9},{...valid,total:11},
+  ]){
+    approved.ack=ack
+    current.state='QUEUED_FOR_BED'
+    await expect(guard('COMMIT')).rejects.toThrow('COURSE_OVERRUN')
+    current.state='ALLOCATED'
+    await expect(guard('START')).rejects.toThrow('COURSE_OVERRUN')
+  }
+  approved.ack=valid
+  expect(await guard('START')).toHaveLength(2)
+  current.state='QUEUED_FOR_BED'
+  expect(await guard('COMMIT')).toHaveLength(2)
+  course.version++
+  await expect(guard('COMMIT')).rejects.toThrow('COURSE_OVERRUN')
 })
 it('INT-11 validates Scenario B against the package and policy, invalidates dependent approvals and preserves independent items',async()=>{
   const {read,d,active,course,approved,policy,revise}=await reviewing()

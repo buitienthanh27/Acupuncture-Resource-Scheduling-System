@@ -9,6 +9,7 @@
 - Giữ 5 tầng chung trong `src/backend`, hợp đồng công khai giữa các miền, chỉ chủ bảng ghi. Giao dịch dùng `PgUnitOfWork`, khóa và kiểm lại quyền, chống lặp và ghi nhật ký trong giao dịch, phát SSE sau commit. Xem [kiến trúc](Docs/architecture/03-backend-lld.md) đúng phần cần sửa.
 - Theo [quy trình](Docs/process/handbook.md) và `karpathy-guidelines`. OpenSpec dùng explore → update/propose → apply → verify theo giai đoạn. Kiểm phạm vi, Git và phụ thuộc trước apply. Không tự commit, push, archive change hay phát hành. Giữ thay đổi khác của người dùng.
 - Kiểm thay đổi bằng test phù hợp. Sửa OpenSpec thì chạy `openspec validate --all --strict --json --no-interactive`, `openspec schema validate intent-driven --json`, `openspec doctor --json` và `node scripts/check-process.mjs`. Ghi quyết định ngắn vào sổ hiện hành, tách bằng chứng theo việc. Ghi rõ phần chưa chạy. Chỉ dùng dữ liệu giả, không ghi bí mật.
+- Sau mỗi đầu việc, rà và chạy lại bộ kiểm thử liên quan đã có. Chỉ đánh dấu hoàn thành khi các kịch bản cần thiết đều đạt. Báo kết quả, phần còn vướng và đầu việc kế tiếp. Khi cần xem trực tiếp, chạy lại kịch bản Playwright trong Chrome hoặc Edge có cửa sổ trên dữ liệu thử cô lập.
 
 ## Truy cập dữ liệu · OC-07 phương án B
 

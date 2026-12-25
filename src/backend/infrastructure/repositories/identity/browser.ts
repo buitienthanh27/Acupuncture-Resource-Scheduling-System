@@ -19,7 +19,7 @@ export class PgTokens implements TokenStore {
       floor(extract(epoch FROM s.expires_at)*1000)::float8 AS expires,
       floor(extract(epoch FROM s.last_seen_at)*1000)::float8+$2::float8 AS "idleUntil",
       ${key==='refresh'?'r.used_at IS NOT NULL':'false'} AS used,
-      (u.is_active AND s.revoked_at IS NULL AND s.recovery_epoch=o.recovery_epoch AND NOT o.recovery_review_required
+      (u.is_active AND s.revoked_at IS NULL AND s.completion_exit_id IS NULL AND s.recovery_epoch=o.recovery_epoch AND NOT o.recovery_review_required
       AND (s.workstation_id IS NULL OR (w.revoked_at IS NULL AND w.expires_at>clock_timestamp()
         AND w.recovery_epoch=o.recovery_epoch AND s.permission_version=u.token_version AND NOT u.must_change_password)))
       AS valid FROM user_sessions s ${join}

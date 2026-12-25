@@ -73,6 +73,9 @@ beforeAll(async () => {
     await client.query(await readMigration('075_patient_number_correction'))
     await client.query(await readMigration('076_category_review_day'))
     await client.query(await readMigration('077_clinical_reviews'))
+    await client.query(await readMigration('078_order_verification'))
+    await client.query(await readMigration('079_completion_exit'))
+    await client.query(await readMigration('080_course_closure_documents'))
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
       (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
       INSERT INTO condition_phase_rules(id,group_id,machine_version_id,direct_version_id,allow_same_employee,version,approved_by)
@@ -1938,3 +1941,97 @@ it('LAN-03-S9 rejects malformed JWTs and blocks refresh after logout, permission
   await db.pool.query("UPDATE user_sessions SET last_seen_at=now()-interval '31 minutes' WHERE token_sha256=$1",[digest(idle)])
   expect((await api(tls.a,'refresh',idle,{})).status).toBe(401)
 })
+
+it('POS-15-S4 assigned staff need both rights for atomic completion and discharge, even on retry',async()=>{
+  await db.pool.query(await readFile('tests/integration/fixtures/oc07-ready-records.sql','utf8'))
+  const {flow,send,stamp}=await workflowClient()
+  const {rows:[target]}=await db.pool.query(`
+    SELECT v.id AS "visitId",v.course_id AS "courseId",a.id AS "recordId",a.recipient_id AS "recipient",
+      a.version AS "recordVersion",v.version AS "visitVersion"
+    FROM patients p JOIN visits v ON v.patient_id=p.id JOIN visit_work_assignments a ON a.visit_id=v.id
+    WHERE p.internal_code='POS15-BOTH'`)
+  const {recipient,...reference}=target
+  const initial={...reference,action:'COMPLETE_RECORD',confirmed:true,discharge:true}
+  const key=randomUUID()
+  const read=async()=> (await db.pool.query(`
+    SELECT c.version,c.completed_sessions,c.closure_decision,c.record_completed_at,c.record_completed_by,
+      c.discharge_recorded_at,c.discharge_recorded_by,a.status,a.version AS assignment_version,a.ended_at
+    FROM treatment_courses c JOIN visits v ON v.course_id=c.id
+    JOIN visit_work_assignments a ON a.visit_id=v.id WHERE a.id=$1`,[reference.recordId])).rows[0]
+  const before=await read()
+  expect(before).toMatchObject({status:'ASSIGNED',completed_sessions:1,record_completed_at:null,discharge_recorded_at:null})
+  const change=(grants:string[])=>db.pool.query(
+    "UPDATE user_positions SET permissions=$1 WHERE user_id=$2 AND position='RECORDS'",[grants,recipient])
+  await send(await asUser('records','RECORDS'),initial,403,key)
+  try{
+    for(const grant of ['COMPLETE_RECORD','RECORD_DISCHARGE']){
+      await change([grant])
+      await send(await asUser('discharge','RECORDS'),initial,403,key)
+    }
+  }finally{await change(['COMPLETE_RECORD','RECORD_DISCHARGE'])}
+  await send(await asUser('doctor','DOCTOR'),initial,403,key)
+  const checker=await asUser('discharge','RECORDS')
+  const {rows:[unassigned]}=await db.pool.query(`
+    SELECT v.id FROM visits v JOIN patients p ON p.id=v.patient_id WHERE p.internal_code='POS15-CHECK'`)
+  await send(checker,{...initial,visitId:unassigned.id},404,key)
+  await send(checker,{...initial,recordVersion:reference.recordVersion+1},409,key)
+  await send(checker,{...initial,courseId:randomUUID()},404,key)
+  await send(checker,{...initial,confirmed:false},422,key)
+  await send(checker,{...initial,discharge:'true'},422,key)
+  const queryId=randomUUID()
+  await db.pool.query(`INSERT INTO course_record_queries(id,course_id,visit_id,requested_by,reason,signer_id)
+    SELECT $1,$2,$3,$4,'Đối chiếu giấy thử',id FROM users WHERE username='doctor'`,
+  [queryId,reference.courseId,reference.visitId,recipient])
+  const combined={...initial,queryId}
+  await send(checker,combined,409,key)
+  expect(await read()).toEqual(before)
+  await db.pool.query("UPDATE course_record_queries SET reply='Đã đối chiếu',replied_at=clock_timestamp() WHERE id=$1",[queryId])
+  await send(checker,initial,409,key)
+
+  // Fail after the course update, while ending the assignment.
+  await db.pool.query(`
+    CREATE FUNCTION test_fail_record_end() RETURNS trigger LANGUAGE plpgsql AS $test$
+    BEGIN
+      IF NEW.status='DONE' THEN RAISE EXCEPTION 'synthetic assignment failure'; END IF;
+      RETURN NEW;
+    END;
+    $test$;
+    CREATE TRIGGER test_fail_record_end BEFORE UPDATE ON visit_work_assignments
+      FOR EACH ROW EXECUTE FUNCTION test_fail_record_end()`)
+  try{
+    expect(await send(checker,combined,503,key)).toEqual({error:{code:'UNAVAILABLE'}})
+    expect(await read()).toEqual(before)
+    expect((await db.pool.query('SELECT 1 FROM audit_logs WHERE entity_id=$1',[reference.visitId])).rowCount).toBe(0)
+    expect((await db.pool.query('SELECT 1 FROM idempotency_keys WHERE key=$1',[key])).rowCount).toBe(0)
+  }finally{
+    await db.pool.query('DROP TRIGGER test_fail_record_end ON visit_work_assignments; DROP FUNCTION test_fail_record_end()')
+  }
+  const path='/api/v1/courses/'+reference.courseId+'/issues/'+queryId+'/verify'
+  const commit=()=>call(host.port,tls.a,path,{...base,...checker,'Idempotency-Key':key},{...stamp,command:combined})
+  const [first,retry]=await Promise.all([commit(),commit()])
+  const saved=JSON.parse(first.text)
+  expect(first.status,first.text).toBe(200)
+  expect(retry.status,retry.text).toBe(200)
+  expect(JSON.parse(retry.text)).toEqual(saved)
+  expect(saved.value).toEqual({visitId:reference.visitId,verified:true,discharged:true,recordVersion:reference.recordVersion+1})
+  await send(checker,combined,409)
+  await send(checker,{...combined,discharge:undefined},409,key)
+  expect(await items(checker)).not.toContainEqual(expect.objectContaining({patientCode:'POS15-BOTH'}))
+  await flow(checker,'/'+reference.visitId,404)
+  const after=await read()
+  expect(after).toMatchObject({status:'DONE',version:before.version+1,assignment_version:reference.recordVersion+1,
+    completed_sessions:before.completed_sessions,closure_decision:before.closure_decision,
+    record_completed_by:recipient,discharge_recorded_by:recipient})
+  expect(after.record_completed_at).toBeInstanceOf(Date)
+  expect(after.discharge_recorded_at).toEqual(after.record_completed_at)
+  expect(after.ended_at.getTime()).toBeGreaterThanOrEqual(after.discharge_recorded_at.getTime())
+  expect((await db.pool.query('SELECT actor_user_id,action_code,after_state FROM audit_logs WHERE entity_id=$1',
+    [reference.visitId])).rows).toMatchObject([{actor_user_id:recipient,action_code:'WEB_COMPLETE_RECORD',
+    after_state:{id:reference.recordId,courseId:reference.courseId,version:reference.recordVersion+1,status:'DISCHARGED'}}])
+  await change(['COMPLETE_RECORD'])
+  try{
+    await send(checker,combined,401,key)
+    await send(await asUser('discharge','RECORDS'),combined,403,key)
+    expect(await read()).toEqual(after)
+  }finally{await change(['COMPLETE_RECORD','RECORD_DISCHARGE'])}
+},30000)

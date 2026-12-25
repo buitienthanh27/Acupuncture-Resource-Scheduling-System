@@ -4,6 +4,7 @@ import {EditorMemory,type DraftScope} from './EditorMemory'
 import {ApiError,request} from '../resources/api'
 import {roles,type Session} from '../resources/resources'
 import {useConfirmation} from '../Confirmation'
+import {exitLock,exitLocked} from './completion-exit'
 import sign from './SignIn.module.css'
 import mark from '../../app/mark.svg'
 import base from '../resources/Resources.module.css'
@@ -78,7 +79,7 @@ export function Guard(){
   const [memory]=useState<DraftScope>(()=>({values:new Map(),suspended:false}))
   const prior=useRef<Session|undefined>(undefined)
   const [who,set]=useState<Session>()
-  const [state,change]=useState<'checking'|'ready'|'expired'|'lost'|'login'>('checking')
+  const [state,change]=useState<'checking'|'ready'|'expired'|'lost'|'login'|'leaving'>('checking')
   const [attempt,retry]=useState(0)
   const context=useMemo(()=>who?{...who,profile}:undefined,[who])
   const location=useLocation()
@@ -86,7 +87,7 @@ export function Guard(){
     let live=true,recheck=false,lastActivity=0
     let running:Promise<boolean>|undefined
     let current:Session|undefined,timer:number|undefined
-    function hide(next:'lost'|'login'|'expired'){
+    function hide(next:'lost'|'login'|'expired'|'leaving'){
       if(!live)return
       live=false
       memory.suspended=next==='lost'&&!!(current||prior.current)
@@ -96,6 +97,7 @@ export function Guard(){
       set(undefined)
       change(next)
     }
+    if(exitLocked()){hide('login');return}
     function expired(){hide('expired')}
     async function check(active:boolean){
       try{
@@ -153,7 +155,13 @@ export function Guard(){
       }
     }
     const offline=()=>hide('lost')
+    const leaving=()=>hide('leaving')
+    const lockedElsewhere=(event:StorageEvent)=>{
+      if(event.key===exitLock&&event.newValue==='1')hide('login')
+    }
     if(import.meta.env.MODE==='web')window.addEventListener('offline',offline)
+    window.addEventListener(exitLock,leaving)
+    window.addEventListener('storage',lockedElsewhere)
     const tick=window.setInterval(passive,10000)
     window.addEventListener('clinicflow-check-session',passive)
     window.addEventListener('focus',passive)
@@ -166,6 +174,8 @@ export function Guard(){
       live=false
       window.clearTimeout(timer)
       window.removeEventListener('offline',offline)
+      window.removeEventListener(exitLock,leaving)
+      window.removeEventListener('storage',lockedElsewhere)
       window.clearInterval(tick)
       window.removeEventListener('clinicflow-check-session',passive)
       window.removeEventListener('focus',passive)
@@ -196,7 +206,8 @@ export function Guard(){
     return <EditorMemory.Provider value={memory}><Outlet context={context}/></EditorMemory.Provider>
   }
   return <Frame note="Quầy điều phối">
-    {state==='checking'?<p role="status">Đang kiểm tra phiên…</p>:state==='lost'?<>
+    {state==='leaving'?<p role="status">Đang xác nhận và đăng xuất…</p>:
+      state==='checking'?<p role="status">Đang kiểm tra phiên…</p>:state==='lost'?<>
       <h1>Chưa thể kiểm tra phiên</h1><p>Dữ liệu đã được ẩn. Kiểm tra kết nối rồi thử lại.</p>
       <button className={base.primary} onClick={()=>{change('checking');retry(n=>n+1)}}>Thử lại</button>
     </>:<>

@@ -3,7 +3,9 @@ import {useEditorState} from '../account/EditorMemory'
 import {useConfirmation} from '../Confirmation'
 import w from './Work.module.css'
 import {GuideAssignment} from './Guidance'
+import {CourseOverrun} from './CourseOverrun'
 import {IssuePanel} from './IssuePanel'
+import {ProxyCompletion} from './ProxyCompletion'
 import {Action,duration,Sheet,useClock} from './Workspace'
 import {Equipment,Status} from '../resources/Art'
 import b from '../resources/Resources.module.css'
@@ -29,6 +31,7 @@ export function bucket(v:BoardVisit){
 }
 function next(v:BoardVisit,board:Board){
   if(v.state==='TEMPORARILY_ABSENT')return 'Tạm vắng'
+  if(v.overrun&&!v.overrun.approved)return 'Chờ xác nhận vượt số buổi'
   if(v.state==='WAITING_INITIAL_EXAM')return v.desk?'Đã có bàn':'Chưa có bàn'
   if(v.state==='PENDING_ORDER_DETAILS')return 'Chờ bổ sung chỉ định'
   if(v.state==='PENDING_EXTERNAL')return 'Chờ xác minh'
@@ -75,6 +78,7 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
   const stage=useRef<HTMLDivElement>(null)
   const [manual,setManual]=useEditorState('dispatch-manual-visit','')
   const [drawer,open]=useState<'visit'|'gaps'|'alerts'|'absent'|'due'|null>(null)
+  const [proxyStep,chooseProxy]=useState<string|null>(null)
   function inspect(id:string){choose(id);open('visit')}
   useEffect(()=>{
     if(screen!==1&&selection)stage.current?.querySelector('button[aria-current=true]')?.scrollIntoView({block:'nearest'})
@@ -233,7 +237,8 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
             </div>}
         </div>
         <footer className={w.reviewBar} data-revision={plan?.revision} aria-busy={control.busy}>
-          {active?.state==='WAITING_INITIAL_EXAM'?<><strong>{caption(active.visitId)}</strong><Assignment key={selection+active.examVersion} v={active} data={data} control={control}/></>:<>
+          {active?.state==='WAITING_INITIAL_EXAM'?<><strong>{caption(active.visitId)}</strong><Assignment key={selection+active.examVersion} v={active} data={data} control={control}/>
+            {active.overrun&&<button onClick={()=>inspect(active.visitId)}>Xem chi tiết</button>}</>:<>
             {selectedPlan?<div><strong>{summary(selectedPlan)}</strong>
               <small>{time(selectedPlan.start)} – {time(selectedPlan.release)} · {immediate.includes(selectedPlan)?'Đề xuất ngay':'Xếp sau'}{plan?.termination==='CANDIDATE_LIMIT'?' · Đã giới hạn tìm kiếm':''}{hasOverlap(selectedPlan)?' · Kết hợp':''}</small></div>:
               <div><strong>{active?caption(selection):plan?'Chưa có lượt phân ngay':'Kiểm tra ca và chính sách'}</strong>
@@ -285,6 +290,8 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
     {drawer==='visit'&&<Sheet title={active?caption(selection):'Lượt đã thay đổi'} dismiss={()=>open(null)} busy={control.busy}>
       {!active?<p>Kiểm tra lại danh sách hiện tại.</p>:<>
         <strong>{[location(current?.bed??active.bed),next(active,data)].filter(Boolean).join(' · ')}</strong>
+        <CourseOverrun key={active.visitId+'/'+active.overrun?.courseVersion} visit={active} data={data}
+          control={control} caption={caption(active.visitId)}/>
         {categoryNotice&&<p className={s.info}>{categoryNotice.status==='DUE'?
           'Nhắc bác sĩ rà nhóm bệnh · Ngày '+categoryNotice.day:'Bác sĩ cần đối chiếu mốc nhóm bệnh.'}</p>}
         {active.reviewStatus&&<p className={s.info}>{active.reviewStatus.status==='DECLINED'?'Bác sĩ không phê duyệt':
@@ -304,13 +311,21 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
         {assigned&&<small>{assigned.whole?'Một người phụ trách trọn lượt':assigned.changes+' lần đổi người giữa các thủ thuật'} · Khi ngang nhau, ưu tiên {plan?.preference==='BALANCE_LOAD'?'cân bằng tải':'người từng phục vụ'}</small>}
         {active.signedPair&&<p className={s.info}>{current?(hasOverlap(current)?'Kết hợp trong pha máy':'Phương án tuần tự'):'Có chỉ định kết hợp'}</p>}
         {employees.size===1&&<strong>{name(details[0]!.employee)}</strong>}
-        {details.toSorted((a,b)=>a.start-b.start).map((p,i)=><div key={i} className={w.slot}>
+        {details.toSorted((a,b)=>a.start-b.start).map((p,i)=><div key={'id' in p?p.id:i} className={w.slot}>
           <strong>{p.method} · {phaseName(p)}</strong>
           <small>Kế hoạch · {time('plannedStart' in p?p.plannedStart:p.start)} – {time('plannedEnd' in p?p.plannedEnd:p.end)}{employees.size>1?' · '+name(p.employee):''}</small>
           {'actualStart' in p&&p.actualStart!==null&&<span>Thực tế · {time(p.actualStart)} – {p.actualEnd?time(p.actualEnd):p.status==='PAUSED'?'Tạm dừng':'Đang làm'}
             {p.actualEnd&&p.actualEnd-p.actualStart<p.plannedEnd-p.plannedStart?' · Hoàn tất sớm':''}</span>}
+          {'id' in p&&p.status==='IN_PROGRESS'&&active.sessionStatus==='IN_PROGRESS'&&data.mayConfirmForOther&&
+            can(data,'PROXY_COMPLETE')&&!(p.kind==='MACHINE_RUN'&&active.phases.some(x=>x.kind==='DIRECT'&&['IN_PROGRESS','PAUSED'].includes(x.status)))&&
+            <div><button disabled={control.busy} aria-label={'Ghi thay '+p.method+' · '+phaseName(p)}
+              onClick={()=>chooseProxy(p.id)}>Ghi thay</button></div>}
         </div>)}
         {tail>0&&<small>Đệm cuối lượt · {tail} phút</small>}
+        {proxyStep&&data.mayConfirmForOther&&can(data,'PROXY_COMPLETE')&&
+          <ProxyCompletion key={active.visitId+'/'+proxyStep} data={data} visit={active} stepId={proxyStep}
+            viewer={viewer} caption={caption(active.visitId)} location={location(active.bed)}
+            control={control} close={()=>chooseProxy(null)}/>}
       </>}
     </Sheet>}
     {modal}

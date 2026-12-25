@@ -76,6 +76,7 @@ function Exceptions({data,control,steps,close}:{data:Detail;control:Control;step
 
 export function Technician({data,job,control}:{data:Detail;job:Job;control:Control}){
   const [early,review]=useState<Step|null>(null)
+  const [leaving,leave]=useState(false),[exitId,chooseExit]=useState('')
   const [reason,note]=useState(''),[error,fail]=useState(false)
   const {ask,modal}=useConfirmation(control.busy)
   const [show,open]=useEditorState('report-open-'+data.visitId,false)
@@ -83,6 +84,9 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
   const {visitId,sessionVersion,steps=[],cleanAfter}=data
   const pending=steps.filter(x=>['IN_PROGRESS','PLANNED','PAUSED'].includes(x.status)).sort((a,b)=>a.planned-b.planned)
   const live=pending.filter(active).sort((a,b)=>Number(b.canFinish)-Number(a.canFinish))
+  const finishable=live.filter(x=>x.canFinish)
+  const exitStep=finishable.length===1?finishable[0]:finishable.find(x=>x.id===exitId)
+  const earlyExit=exitStep?.deadline!=null&&now<exitStep.deadline
   const paused=pending.find(x=>x.status==='PAUSED')
   const next=pending.find(x=>x.status==='PLANNED'&&ready(x,now))
   const run=live.find(x=>x.kind==='MACHINE_RUN')
@@ -135,9 +139,30 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
             if(x.deadline!==null&&now<x.deadline)review(x)
             else submit('COMPLETE_STEP','Đã hoàn tất bước.',x)
           }}>{x.canFinish?'Hoàn tất '+title(x):'Chờ hoàn tất '+(live.find(p=>p.kind==='DIRECT')?.method??'thủ thuật trực tiếp')+' để kết thúc máy'}</button>)}
+        {control.exit&&can(data,'COMPLETE_STEP')&&finishable.length>0&&
+          <button disabled={control.busy} onClick={()=>{chooseExit('');note('');leave(true)}}>Xác nhận và đăng xuất</button>}
         {menu&&<button className={w.more} disabled={control.busy} onClick={()=>open(true)}>Thêm thao tác</button>}
       </>}
     </div>
+    {leaving&&<Sheet title="Xác nhận và đăng xuất" busy={control.busy} dismiss={()=>{note('');leave(false)}}>
+      <strong>{job.patientCode} · {data.bedCode}</strong>
+      <p>Chỉ xác nhận công đoạn đã hoàn tất. Phiên trên máy này sẽ kết thúc.</p>
+      <fieldset className={s.fields} disabled={control.busy}>
+        {finishable.length>1?<label>Công đoạn
+          <select value={exitStep?.id??''} onChange={e=>{chooseExit(e.target.value);note('')}}>
+            <option value="">Chọn công đoạn đã hoàn tất</option>
+            {finishable.map(step=><option value={step.id} key={step.id}>{title(step)}</option>)}
+          </select>
+        </label>:exitStep&&<strong>{title(exitStep)}</strong>}
+        {!finishable.length&&<p role="status">Công đoạn đã thay đổi. Kiểm tra lại trước khi xác nhận.</p>}
+        {earlyExit&&<label>Lý do hoàn tất sớm
+          <textarea maxLength={300} value={reason} onChange={e=>note(e.target.value)}/>
+        </label>}
+        <Action busy={control.busy} disabled={!exitStep||earlyExit&&!reason.trim()}
+          onClick={()=>exitStep&&control.exit?.(data,{action:'COMPLETE_STEP',visitId,sessionVersion,stepId:exitStep.id,
+            ...(earlyExit?{earlyReason:reason.trim()}:{})})}>Xác nhận và đăng xuất</Action>
+      </fieldset>
+    </Sheet>}
     {early&&<Sheet title="Hoàn tất trước giờ dự kiến?" busy={control.busy} dismiss={dismiss}>
       <strong>{job.patientCode} · {data.bedCode} · {title(early)}</strong>
       {current?<fieldset className={s.fields} disabled={control.busy}>

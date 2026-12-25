@@ -24,6 +24,10 @@ function fixture() {
       const user = sessions.get(hash)
       return user?.stationId === id ? { ...user, now } : null
     },
+    prepareExit:async(id,key)=>{
+      const user=[...sessions.values()].find(s=>s.sessionId===id)!
+      user.completionExitId=key
+    },
     positions: async () => granted ? [
       { position: 'RECEPTION', permissions: [], medicalStaff: false },
       { position: 'RECORDS', permissions: ['COMPLETE_RECORD'], medicalStaff: false },
@@ -38,7 +42,8 @@ function fixture() {
     },
     issue: async row => {
       sessions.set(row.digest, { ...owner, id: row.user, roles: [], position: row.position, employeeId: null,
-        stationId: row.stationId, expires: row.expires, sessionId: 's' + ++uid, lastActivity: now, version: row.version })
+        stationId: row.stationId, expires: row.expires, sessionId: 's' + ++uid, lastActivity: now, version: row.version,
+        completionExitId:null })
     },
   }
   const audit = vi.fn(), touch = vi.fn(), revokeStreams = vi.fn()
@@ -128,4 +133,29 @@ it('LAN-02-S3 LAN-03-S2 loads current grants on every request and rejects pre-re
   await expect(f.read(user)).rejects.toThrow('FORBIDDEN')
   f.restore()
   await expect(f.read(user)).rejects.toThrow('STATION_NOT_AUTHORIZED')
+})
+
+it('LAN-03-S4 prepared exit blocks reads and other intents until the original operation ends',async()=>{
+  const f=fixture()
+  await f.register(a)
+  await f.register(b)
+  const original=await f.login(a), otherDesk=await f.login(b)
+  const session=f.sessions.get(original.digest)!
+  const access=new WithWebSession(f.deps)
+  const prepare=vi.fn()
+  const commit=vi.fn(async()=>({changed:true}))
+  await access.prepareExit(original,'attempt',prepare)
+  expect(prepare).toHaveBeenCalledOnce()
+  expect(f.revokeStreams).toHaveBeenCalledExactlyOnceWith('u',session.sessionId)
+  await expect(f.read(original)).rejects.toThrow('UNAUTHENTICATED')
+  await expect(access.finishExit(original,'other-key',commit)).rejects.toThrow('UNAUTHENTICATED')
+  expect(commit).not.toHaveBeenCalled()
+  await expect(access.finishExit(original,'attempt',async()=>{throw new Error('write failed')})).rejects.toThrow('write failed')
+  expect(session.revoked).toBe(false)
+  expect(session.completionExitId).toBe('attempt')
+  expect(await access.finishExit(original,'attempt',commit)).toEqual({changed:true})
+  await expect(access.finishExit(original,'attempt',commit)).rejects.toThrow('UNAUTHENTICATED')
+  expect(commit).toHaveBeenCalledOnce()
+  expect((await f.read(otherDesk)).accountId).toBe('u')
+  expect(f.audit.mock.calls.filter(([row])=>row.event==='WEB_LOGOUT')).toHaveLength(1)
 })

@@ -1,4 +1,83 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { showStation } from './browser.mjs'
+
+export async function reviewCombinedRecords({checker,receiver,fixture,click,button,confirm,layout}){
+  await fixture.pool.query(await readFile('tests/integration/fixtures/oc07-ready-records.sql','utf8'))
+  const row=(station,code)=>station.page.locator('section[aria-label="Danh sách công việc"] button').filter({hasText:code})
+  await checker.login('records','RECORDS')
+  await row(checker,'POS15-CHECK').click()
+  await button(checker,'Hoàn thiện hồ sơ').waitFor()
+  assert.equal(await button(checker,'Hoàn thiện và ghi ra viện').count(),0)
+  assert.equal(await row(checker,'POS15-BOTH').count(),0)
+  console.info('POS-15-S4 · Tài khoản chỉ có quyền hoàn thiện thấy đúng hồ sơ được giao')
+
+  await receiver.login('discharge','RECORDS')
+  await row(receiver,'POS15-BOTH').click()
+  const combined=button(receiver,'Hoàn thiện và ghi ra viện')
+  const completeOnly=button(receiver,'Chỉ hoàn thiện')
+  await combined.waitFor()
+  await completeOnly.waitFor()
+  const search=receiver.page.getByLabel('Tìm hồ sơ')
+  await search.fill('POS15-SEPARATE')
+  await receiver.page.getByText('Hồ sơ đang mở nằm ngoài bộ lọc.').waitFor()
+  await receiver.page.getByRole('region',{name:'Chi tiết hồ sơ'}).getByText(/POS15-BOTH/).waitFor()
+  await search.clear()
+  assert.ok(await combined.evaluate(element=>getComputedStyle(element).transitionDuration.split(',').every(value=>parseFloat(value)===0)))
+  await layout(receiver,'hoan-thien-va-ra-vien')
+  await click(receiver,'Hoàn thiện và ghi ra viện')
+  const dialog=receiver.page.getByRole('alertdialog',{name:'Hoàn thiện và ghi ra viện?'})
+  await dialog.waitFor()
+  await dialog.getByText(/đối chiếu đủ hồ sơ.*quyết định ra viện/i).waitFor()
+  await receiver.page.keyboard.press('Escape')
+  await dialog.waitFor({state:'detached'})
+  assert.ok(await combined.evaluate(el=>el===document.activeElement))
+  const read=async code=> (await fixture.pool.query(`
+    SELECT v.id AS visit_id,a.status,u.username,c.completed_sessions,c.record_completed_at,c.discharge_recorded_at,
+      c.record_completed_by=c.discharge_recorded_by AS same_person
+    FROM patients p JOIN treatment_courses c ON c.patient_id=p.id JOIN visits v ON v.course_id=c.id
+    JOIN visit_work_assignments a ON a.visit_id=v.id JOIN users u ON u.id=c.record_completed_by
+    WHERE p.internal_code=$1`,[code])).rows[0]
+  assert.equal(await read('POS15-BOTH'),undefined)
+  await receiver.page.setViewportSize({width:390,height:844})
+  await showStation(receiver.page)
+  await combined.tap()
+  const [saved]=await Promise.all([
+    receiver.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/complete-record')),
+    confirm(receiver,'Xác nhận hoàn thiện và ra viện')
+  ])
+  assert.equal(saved.status(),200,await saved.text())
+  assert.equal(saved.request().postDataJSON().command.discharge,true)
+  const {value}=await saved.json()
+  assert.equal(value.verified,true)
+  assert.equal(value.discharged,true)
+  await row(receiver,'POS15-BOTH').waitFor({state:'detached'})
+  await receiver.page.getByText('Đã hoàn thiện hồ sơ và ghi ra viện.',{exact:true}).waitFor()
+  const record=await read('POS15-BOTH')
+  assert.equal(record.visit_id,value.visitId)
+  assert.equal(record.status,'DONE')
+  assert.equal(record.username,'discharge')
+  assert.equal(record.same_person,true)
+  assert.equal(record.completed_sessions,1)
+  assert.ok(record.record_completed_at instanceof Date)
+  assert.deepEqual(record.discharge_recorded_at,record.record_completed_at)
+  console.info('POS-15-S4 · Một lần xác nhận lưu hai mốc, cùng người nhập, giữ số buổi, hồ sơ rời danh sách')
+
+  await row(receiver,'POS15-SEPARATE').tap()
+  await click(receiver,'Chỉ hoàn thiện')
+  const [savedSeparately]=await Promise.all([
+    receiver.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/complete-record')),
+    confirm(receiver,'Xác nhận hoàn thiện')
+  ])
+  assert.equal(savedSeparately.status(),200,await savedSeparately.text())
+  assert.equal((await savedSeparately.json()).value.discharged,false)
+  await row(receiver,'POS15-SEPARATE').filter({hasText:'Chờ ghi ra viện'}).waitFor({state:'attached'})
+  const separate=await read('POS15-SEPARATE')
+  assert.equal(separate.status,'IN_PROGRESS')
+  assert.ok(separate.record_completed_at instanceof Date)
+  assert.equal(separate.discharge_recorded_at,null)
+  console.info('POS-15-S4 · Chỉ hoàn thiện giữ hồ sơ ở Chờ ghi ra viện')
+}
 
 // Continue the real clinical run after cleanup. Independent browser sessions, no SQL shortcuts.
 export async function reviewRecords({station,doctor,tech,id,click,button,confirm,layout,errors}){
@@ -20,7 +99,25 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   }
   async function submit(x,name,accept=name){
     await click(x,name)
+    const screenshot={
+      'Kết thúc và giao hồ sơ':'xac-nhan-ket-thuc',
+      'Hoàn thiện hồ sơ':'xac-nhan-hoan-thien',
+      'Chuyển hồ sơ':'xac-nhan-ban-giao',
+      'Ghi nhận ra viện':'xac-nhan-ra-vien',
+    }[name]
+    if(screenshot&&process.env.CLINICFLOW_SHOTS){
+      await x.page.getByRole('alertdialog').waitFor()
+      await captureDialog(x,screenshot)
+    }
     await confirm(x,accept)
+  }
+  async function captureDialog(x,file){
+    const original=x.page.viewportSize()
+    for(const [width,height] of [[1440,900],[390,844]]){
+      await x.page.setViewportSize({width,height})
+      await x.page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SHOTS+'/'+file+width+'.png'})
+    }
+    await x.page.setViewportSize(original)
   }
   const decision='Quyết định chuyên môn mẫu'
   const reason='Đối chiếu mục kết thúc đợt'
@@ -29,6 +126,7 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   await desk.page.getByText('Chưa có quyết định kết thúc').waitFor()
   assert.equal(await button(desk,'Hoàn thiện hồ sơ').count(),0)
   assert.equal(await button(desk,'Yêu cầu bổ sung').count(),0)
+  await layout(desk,'thieu-quyet-dinh')
   await row(doctor).click()
   const before=await read(doctor)
   assert.equal(before.completed,1)
@@ -51,6 +149,7 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   await reasonBox.fill(reason)
   await desk.page.getByRole('button',{name:/CF7-05/}).click()
   await desk.page.getByRole('alertdialog').waitFor()
+  if(process.env.CLINICFLOW_SHOTS)await captureDialog(desk,'giu-nhap')
   await desk.page.keyboard.press('Escape')
   assert.equal(await reasonBox.inputValue(),reason)
   await layout(desk,'record-request')
@@ -58,6 +157,7 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   await row(desk).filter({hasText:'Chờ bác sĩ bổ sung'}).waitFor()
   await desk.page.getByText(reason,{exact:true}).waitFor()
   assert.equal(await button(desk,'Hoàn thiện hồ sơ').count(),0)
+  await layout(desk,'cho-bac-si')
   await row(doctor).click()
   await doctor.page.getByText(reason,{exact:true}).waitFor()
   await denied(other)
@@ -101,6 +201,8 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   assert.equal(checked.completed,before.completed)
   await click(desk,'Bàn giao hồ sơ')
   await desk.page.getByLabel('Người nhận bàn giao').selectOption({label:'Hồ sơ có quyền ra viện'})
+  await layout(desk,'ban-giao-ho-so')
+  if(process.env.CLINICFLOW_SHOTS)await captureDialog(desk,'ban-giao-ho-so')
   await submit(desk,'Chuyển hồ sơ','Xác nhận bàn giao')
   await gone(desk)
   await denied(desk)

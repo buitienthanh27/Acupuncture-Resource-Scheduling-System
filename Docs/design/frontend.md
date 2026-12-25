@@ -4,6 +4,8 @@
 
 ## 1. Từ thao tác đến giao diện
 
+Với phần giao diện mới hoặc đang chỉnh, áp dụng cách tổ chức của `E:\DuThanhDuoc\ReactJs-Super\Shopee\ShopeeClone`. Trang nằm ở `src/frontend/src/pages/<TênTrang>` với `index.ts` và `components/<TênComponent>` cho thành phần chỉ dùng tại trang. Thành phần dùng chung nằm ở `src/frontend/src/components`. Tách hook vào `hooks`, hợp đồng kiểu vào `types/*.type.ts`, lời gọi theo miền vào `apis/*.api.ts` và dùng một client HTTP tại `utils/http.ts`. Xem [MedicalRecords](../../src/frontend/src/pages/MedicalRecords/MedicalRecords.tsx). Tái sử dụng khung điều hướng, phiên, quyền, SSE và các primitive giao diện ClinicFlow đang có.
+
 - Xác định ai làm, đối tượng nào, mục tiêu, thao tác thường gặp, kết quả và đường phục hồi. Giữ người dùng ở ngữ cảnh hiện tại khi có thể. Một hành động chính cho mỗi vùng làm việc. Không yêu cầu lý do hoặc xác nhận lặp nếu nghiệp vụ không cần.
 - [Stitch](stitch/README.md) là tham khảo tùy chọn. Chủ động sửa màn hình mẫu nếu tiêu đề lặp, danh sách cụt, nhầm người, sai quyền, mất nháp hoặc thiếu trạng thái. Ghi ngắn điều chỉnh có tác động. Chỉ thay đổi nghiệp vụ, quyền hoặc phạm vi khi được chốt.
 - Dùng Impeccable để rà độ rõ và phản hồi, UI UX Pro Max để rà bàn phím, cảm ứng, tương phản và đáp ứng, Taste để tinh chỉnh bố cục, chất liệu và chuyển động, SAP Fiori để rà thứ bậc và mật độ dữ liệu. Loại gợi ý trang quảng bá, thẻ thống kê trang trí, hiệu ứng lặp và chữ hướng dẫn dài.

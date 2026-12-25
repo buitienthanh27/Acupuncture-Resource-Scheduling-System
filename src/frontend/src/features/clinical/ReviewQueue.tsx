@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {useConfirmation} from '../Confirmation'
 import buttons from '../resources/Resources.module.css'
 import {AssessmentFields} from './Doctor'
+import {OrderVerification,verificationLabel} from './OrderVerification'
 import type {Control, ReviewQueue as Queue} from './types'
 import s from './Clinical.module.css'
 
@@ -9,12 +10,14 @@ const empty={source:'',reason:''}
 const trimmed=(v:typeof empty)=>({source:v.source.trim(),reason:v.reason.trim()})
 type Item=Queue['items'][number]
 
-export function ReviewQueue({queue,control,back,leave,draft}:{queue:Queue;control:Control;back:()=>void;
+export function ReviewQueue({queue,viewer,control,back,leave,draft}:{queue:Queue;viewer:string;control:Control;back:()=>void;
   leave:(next:()=>void)=>void;draft:(dirty:boolean)=>void}){
   const [selected,select]=useState('')
   const item=queue.items.find(row=>row.id===selected)
+  const verification=queue.verifications?.find(row=>row.id===selected)
+  const count=queue.items.length+(queue.verifications?.length??0)
   return <section className={s.reviewQueue} aria-label="Hàng chờ duyệt chuyên môn">
-    <div className={s.head}><h2>Hàng chờ duyệt</h2><b>{queue.items.length}</b>
+    <div className={s.head}><h2>Hàng chờ duyệt</h2><b>{count}</b>
       <button onClick={()=>leave(back)} disabled={control.busy}>Về Bàn khám</button>
     </div>
     <div className={s.reviewColumns}>
@@ -24,9 +27,14 @@ export function ReviewQueue({queue,control,back,leave,draft}:{queue:Queue;contro
           <strong>{row.patientName}</strong><small>{row.patientCode}</small>
           <span>{[row.category?'Rà nhóm bệnh':null,row.diagnosis?'Rà chuỗi mã':null].filter(Boolean).join(' · ')}</span>
         </button>)}
-        {!queue.items.length&&<p className={s.empty}>Chưa có nội dung cần quyền của anh/chị.</p>}
+        {queue.verifications?.map(row=><button className={s.row} key={row.id} aria-current={verification===row}
+          disabled={control.busy} onClick={()=>{if(row.id!==selected)leave(()=>select(row.id))}}>
+          <strong>{row.patientName}</strong><small>{row.patientCode}</small><span>{verificationLabel[row.kind]}</span>
+        </button>)}
+        {!count&&<p className={s.empty}>Chưa có nội dung cần quyền của anh/chị.</p>}
       </div>
-      {item?<ReviewForm key={item.id} item={item} queue={queue} control={control} draft={draft}/>:
+      {verification?<OrderVerification key={verification.id} row={verification} viewer={viewer} control={control} draft={draft}/>:
+        item?<ReviewForm key={item.id} item={item} queue={queue} control={control} draft={draft}/>:
         <p className={s.empty}>{selected?'Nội dung này đã rời hàng chờ.':'Chọn lượt để xem căn cứ và ghi kết quả.'}</p>}
     </div>
   </section>
