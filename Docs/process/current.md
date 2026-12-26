@@ -6,6 +6,10 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-437
+
+**26/12/2026 · Xuất hồ sơ theo kỳ.** W2, POS-26-S1–S3. Tính kỳ theo phiên bản khi mở, chỉ lấy dịch vụ thực. Chỉ xác nhận đã lưu đúng bản khi có bằng chứng. Sửa xuyên kỳ giữ bản cũ và nhắc xuất lại cả hai kỳ đã xác nhận. Mốc rà loại bệnh W3A và việc nhập sang phần mềm cũ W9 độc lập. [Phạm vi và kiểm thử 4.37](evidence/oc07-record-period-exports.md).
+
 ## OC07-39
 
 **26/12/2026 · Dữ liệu theo phiên bản.** Mẫu đã ký giữ đúng nguồn. Sửa lần thực hiện lưu ngày hoàn tất cũ và mới để rà kỳ theo phiên bản đã xuất. W8A tách giá máy có chứng cứ, theo giờ bắt đầu thật, khỏi giá đã gồm trong thủ thuật. Chỉ Chủ và Quản trị được đọc khi bật tính năng. [Kiểm thử 3.9 và các bước còn lại](evidence/oc07-versioned-ports.md).

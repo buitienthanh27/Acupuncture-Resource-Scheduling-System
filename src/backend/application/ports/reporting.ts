@@ -5,6 +5,35 @@ import type {KpiInput} from '../../domain/reporting/kpis.js'
 import type {DischargeFilter,DischargeRow,ExecutionParticipant,DailyFilter,TreatmentExecutionReader,ClinicalMetricsReader,ReportPeriod} from '../contracts/reporting.js'
 import type {CapacityHistoryReader,ResourceMetricsPort,TreatmentCatalogPort} from '../contracts/resources.js'
 import type {Audit} from './identity.js'
+import type {PeriodContent,PeriodCourseKey,PeriodWindow,RecordPeriodReader,RecordPeriodSnapshot} from '../contracts/reporting.js'
+
+export type PeriodOperation='LIST'|'ISSUE'|'DOWNLOAD'|'CONFIRM'
+export interface PeriodVersion extends RecordPeriodSnapshot,PeriodWindow {
+  readonly contentId:string
+}
+export interface PeriodFile extends PeriodVersion {
+  readonly actor:string;readonly sessionId:string;readonly requestId:string
+  readonly sha256:string;readonly bytes:Uint8Array;readonly saved:boolean
+}
+export interface PeriodArchive {
+  // Metadata only. One row per issued interval, with the last confirmed revision if any.
+  history(tx:Tx,key:PeriodCourseKey,epoch:string):Promise<readonly {
+    latest:PeriodVersion;confirmed:PeriodVersion|null
+  }[]>
+  issued(tx:Tx,id:string):Promise<PeriodFile|null>
+  byRequest(tx:Tx,actor:string,requestId:string):Promise<PeriodFile|null>
+  // Append only. An issue and its audit share a transaction. Serialize on the course.
+  insert(tx:Tx,file:PeriodFile):Promise<void>
+  confirm(tx:Tx,id:string):Promise<void>
+}
+export interface PeriodDependencies extends Pick<ReportDependencies,'uow'|'read'|'state'|'record'|'sha256'|'id'> {
+  // Must check the current position, action and course assignment, including replays.
+  authorize(tx:Tx,actor:string,key:PeriodCourseKey,action:PeriodOperation,lock:boolean):Promise<{sessionId:string}>
+  clinical:RecordPeriodReader<Tx>
+  archive:PeriodArchive
+  write(content:PeriodContent,signal:AbortSignal):Promise<Uint8Array>
+  trustedPeriodSave(proof:SaveAttestation):boolean
+}
 
 export type ReportPermission='reports:daily-execution:export'|'reports:read'|'reports:service-values:read'|'audit:read'
 export interface DischargeReader {

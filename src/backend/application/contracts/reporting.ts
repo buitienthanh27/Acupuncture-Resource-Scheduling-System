@@ -10,6 +10,28 @@ export interface RecordPeriodSnapshot {
   readonly epoch:string;readonly revision:string;readonly patientId:string;readonly courseId:string
   readonly id:string;readonly periodVersion:number;readonly start:string;readonly end:string
 }
+export interface PeriodCourseKey {readonly patientId:string;readonly courseId:string}
+export interface PeriodService extends PeriodCourseKey {
+  readonly id:string;readonly kind:'EXAM'|'TREATMENT';readonly completedAt:number;readonly version:number
+}
+export interface PeriodPolicyPin {
+  readonly version:number;readonly days:number;readonly basis:'CALENDAR'|'TREATMENT'
+}
+export interface PeriodWindow {
+  readonly start:string;readonly end:string;readonly policy:PeriodPolicyPin
+  readonly status:'DUE'|'FINAL'
+}
+export interface PeriodContent extends PeriodWindow,PeriodCourseKey {
+  readonly presentDays:readonly string[]
+  readonly services:readonly PeriodService[]
+  readonly missing:readonly {day:string;code:string}[]
+}
+export interface RecordPeriodReader<Tx> {
+  // The caller has checked this course. The clinical owner resolves facts in the same snapshot.
+  periods(tx:Tx,key:PeriodCourseKey,asOf:number,pinned:readonly PeriodWindow[]):Promise<{
+    periods:readonly PeriodContent[];corrections:readonly RecordPeriodCorrection[]
+  }>
+}
 export interface ServiceSnapshot {readonly epoch:string;readonly revision:string}
 // Clinical evidence identifies a use, independent of the number of employees involved.
 export interface MachineUseFact extends ServiceSnapshot {

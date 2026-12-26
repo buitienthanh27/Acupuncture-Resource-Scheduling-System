@@ -1,6 +1,20 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { ClosureDecision, FlowActor, TodayQuery } from '../../contracts/clinical-flow.js'
 import type { PatientIdentities } from './patient-identity.js'
+import type {PeriodCourseKey,PeriodPolicyPin,PeriodService,RecordPeriodCorrection} from '../../contracts/reporting.js'
+
+export interface PeriodSource extends PeriodCourseKey {
+  startedOn:string;closedOn:string|null
+  // Each change applies to periods opened on/after this clinic date, never retroactively.
+  policies:readonly (PeriodPolicyPin & {from:string})[]
+  services:readonly PeriodService[]
+  presentDays:readonly string[]
+  missing:readonly {day:string;code:string}[]
+  corrections:readonly RecordPeriodCorrection[]
+}
+export interface PeriodFacts {
+  course(tx:Tx,key:PeriodCourseKey,asOf:number):Promise<PeriodSource|null>
+}
 
 export type RecordExchange={id:string;reason:string;reply:string;requestedAt:number;repliedAt:number}
 export type ClosureDocument=ClosureDecision & {revision:number;source:'DOCTOR'|'SIGNED_PAPER';signedBy:string;signer:string;

@@ -1,14 +1,8 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
-import { chromium } from 'playwright-core'
+import { launchBrowser, showStation } from './demo/browser.mjs'
+import { capture } from './demo/workspace-readiness.mjs'
 import { startLocalWeb } from './web.mjs'
 
-const executablePath = [
-  process.env.CLINICFLOW_BROWSER,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find(file => file && existsSync(file))
-if (!executablePath) throw new Error('Cần Chrome hoặc Edge, có thể đặt CLINICFLOW_BROWSER')
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
 let browser
 const failures=[]
@@ -26,7 +20,7 @@ const shot=async(page,name)=>{
   }
 }
 try{
-  browser=await chromium.launch({executablePath,headless:true})
+  browser=await launchBrowser()
   async function screen(width=1440,height=900){
     const context=await browser.newContext({baseURL:origin,viewport:{width,height}})
     const page=await context.newPage()
@@ -255,15 +249,30 @@ try{
   console.info('SSE updated second browser, exactly one notice in writer')
   await other.goto('/simulation')
   await other.getByText('Chức năng đã tắt').waitFor()
+  await showStation(owner)
   await hit(owner,'Kỳ xuất hồ sơ')
+  const periodShot=async(name,target)=>{
+    if(process.env.CLINICFLOW_SHOTS)await capture(owner,'437-'+name,target)
+  }
+  await periodShot('settings',owner.getByText('7 ngày lịch',{exact:true}))
   await hit(owner,'Chỉnh kỳ xuất')
-  await dialog.getByText(/Đến hạn ngày 07 · 7 buổi/).waitFor()
+  const byCalendar=dialog.getByText(/Đến hạn ngày 07 · 7 buổi/)
+  await byCalendar.waitFor()
+  await periodShot('calendar',byCalendar)
+  await dialog.getByLabel('Số ngày').fill('0')
+  assert.equal(await dialog.getByRole('button',{name:'Lưu cấu hình'}).isDisabled(),true)
+  await periodShot('invalid',dialog.getByRole('alert'))
+  await dialog.getByLabel('Số ngày').fill('7')
   await dialog.getByLabel('Ngày điều trị thực').check()
-  await dialog.getByText(/Đến hạn ngày 08 · 8 buổi/).waitFor()
+  const byTreatment=dialog.getByText(/Đến hạn ngày 08 · 8 buổi/)
+  await byTreatment.waitFor()
+  await periodShot('treatment',byTreatment)
   await shot(owner,'period')
   await hit(dialog,'Lưu cấu hình')
+  await periodShot('confirm',confirm)
   await hit(confirm,'Lưu cấu hình')
   await owner.getByText('7 ngày điều trị thực',{exact:true}).waitFor()
+  await periodShot('saved',owner.getByText('7 ngày điều trị thực',{exact:true}))
   await other.goto('/settings')
   await other.getByRole('heading',{name:'Cấu hình nghiệp vụ'}).waitFor()
   await hit(other,'Lịch làm việc và ngày nghỉ')
@@ -315,8 +324,12 @@ try{
   await phone.waitForURL('/worklist')
   await phone.getByRole('heading',{name:'Chọn vị trí làm việc'}).waitFor()
   await shot(phone,'positions')
+  const doctorAction=async name=>{
+    await phone.getByRole('button',{name:/Menu tài khoản/}).click()
+    await phone.getByRole('menuitem',{name,exact:true}).click()
+  }
   await hit(phone,'Chọn Bàn khám')
-  await hit(phone,'Chuyển sang Hồ sơ')
+  await doctorAction('Chuyển sang Hồ sơ')
   await phone.getByRole('heading',{name:'Hồ sơ',exact:true}).waitFor()
   await shot(phone,'worklist')
   await phone.locator('a[href="/change-password"]').click()
@@ -329,7 +342,7 @@ try{
   await login(phone,'doctor',own)
   await phone.getByRole('heading',{name:'Chọn vị trí làm việc'}).waitFor()
   await hit(phone,'Chọn Bàn khám')
-  await hit(phone,'Đăng xuất')
+  await doctorAction('Đăng xuất')
   await hit(phone.getByRole('alertdialog'),'Đăng xuất')
   await phone.waitForURL('/login')
   await login(phone,'new.reception',next)

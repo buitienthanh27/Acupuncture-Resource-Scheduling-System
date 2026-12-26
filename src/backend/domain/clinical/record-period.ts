@@ -28,6 +28,22 @@ export function openRecordPeriod(course: CourseKey, start: string, policy: Perio
   return { patientId: course.patientId, courseId: course.courseId, start, policy: { ...policy } } as const
 }
 
+// Both single evaluations and catch-up supply the Nth distinct treatment day, if reached.
+export function recordPeriodBounds(period: ReturnType<typeof openRecordPeriod>,through:string,
+  closedOn:string|null,nthTreatmentDay:string|null){
+  const {policy,start}=period
+  const available=dayNumber(through)-dayNumber(start)+1
+  requireFact(available>0,'INVALID_PERIOD_RANGE')
+  // An extremely long configured duration must not overflow the date range.
+  const due=policy.basis==='CALENDAR'
+    ? policy.days<=available?addDays(start,policy.days-1):null
+    : nthTreatmentDay
+  const full=due!==null&&due<=through
+  const end=full?due:through
+  return {end,status:full?'DUE' as const:closedOn!==null?'FINAL' as const:'OPEN' as const,
+    nextStart:full&&closedOn!==end?addDays(end,1):null}
+}
+
 // Evaluate one period at a time. When catching up, the caller advances by nextStart
 // and supplies the policy in effect for that opening. This does not record an export.
 export function evaluateRecordPeriod(period: ReturnType<typeof openRecordPeriod>,
@@ -51,16 +67,8 @@ export function evaluateRecordPeriod(period: ReturnType<typeof openRecordPeriod>
     if (row.kind === 'TREATMENT') treatmentDates.add(date)
   }
 
-  const due = policy.basis === 'CALENDAR'
-    ? addDays(start, policy.days - 1)
-    : [...treatmentDates].sort()[policy.days - 1] ?? null
-  const full = due !== null && due <= through
-  const end = full ? due : through
-  const serviceIds = [...services.values()].filter(row => clinicDate(row.completedAt) <= end)
+  const bounds=recordPeriodBounds(period,through,closedOn,[...treatmentDates].sort()[policy.days-1]??null)
+  const serviceIds = [...services.values()].filter(row => clinicDate(row.completedAt) <= bounds.end)
     .sort((a, b) => a.completedAt - b.completedAt || a.id.localeCompare(b.id)).map(row => row.id)
-  return {
-    ...period, end, serviceIds,
-    status: full ? 'DUE' as const : closedOn !== null ? 'FINAL' as const : 'OPEN' as const,
-    nextStart: full && closedOn !== end ? addDays(end, 1) : null,
-  }
+  return {...period,...bounds,serviceIds}
 }
