@@ -186,3 +186,23 @@ button.toggle.toggle{display:none}
 .tabs i{position:absolute;bottom:0;left:0;width:33.33333%;height:3px;background:var(--teal);border-radius:3px;transition:transform var(--motion-base) ease-out}
 .tabs button{white-space:normal}
 @media(prefers-reduced-motion:reduce){.tabs i{transition:none}}
+
+.cleanup{display:grid;gap:8px;width:100%}
+.cleanup>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
+.cleanup time{font-size:clamp(28px,6vw,36px);font-weight:650;line-height:1.2;color:var(--cf-green);font-variant-numeric:tabular-nums}
+.cleanup small{color:var(--cf-secondary)}
+.interrupt button{color:var(--cf-danger)}
+.issue .stop.stop{background:var(--cf-danger);color:white;border-color:var(--cf-danger)}
+.issue .decisions{border:none;padding:0;margin:0;display:grid;gap:6px;min-width:0}
+.decisions legend{font-size:14px;margin-bottom:6px}
+.issue .decisions label{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;background:white;border:1px solid var(--cf-rule);color:var(--cf-text);padding:8px 10px;border-radius:var(--cf-radius);cursor:pointer}
+.issue .decisions label:has(:checked){border-color:var(--cf-green);background:var(--cf-tint)}
+.issue .decisions input[type=radio]{width:18px;height:18px;min-height:18px;accent-color:var(--cf-green);flex:none}
+.history summary{min-height:44px}
+
+.turnover{display:grid;gap:8px;padding:16px;border-radius:12px;background:var(--cf-canvas);line-height:1.45}
+.turnover strong{font-size:14px}
+.turnover p{color:var(--cf-secondary)}
+.cleanup{padding:6px 2px;gap:12px}
+.cleanup time{font-size:clamp(32px,10vw,42px);letter-spacing:-.03em}
+.taskBody .tasks:empty{display:none}

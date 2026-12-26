@@ -1,3 +1,4 @@
+import LocalDateField from '../../components/LocalDateField'
 import {useEffect,useId,useState} from 'react'
 import {useConfirmation} from '../Confirmation'
 import {request} from '../resources/api'
@@ -14,7 +15,7 @@ const vietnamTime=new Intl.DateTimeFormat('sv-SE',{
   timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',
 })
 const inputTime=(at:number)=>vietnamTime.format(at).replace(' ','T')
-const displayTime=(at:number)=>vietnamTime.format(at)
+const displayTime=(at:number)=>vietnamTime.format(at).replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1')
 
 export function ProxyCompletion({data,visit,stepId,viewer,caption,location,control,close}:{
   data:Board;visit:BoardVisit;stepId:string;viewer:string;caption:string;location:string;control:Control;close:()=>void
@@ -71,8 +72,8 @@ export function ProxyCompletion({data,visit,stepId,viewer,caption,location,contr
           {Object.entries(sources).map(([key,name])=><option key={key} value={key}>{name}</option>)}
         </select></label>
         <label>Giờ hoàn tất thực tế (giờ Việt Nam)
-          <input type="datetime-local" step="1" min={inputTime(Math.floor(earliest/1000)*1000+1000)}
-            max={inputTime(Math.floor(now/1000)*1000)} value={ended} onChange={e=>setEnded(e.target.value)}
+          <LocalDateField type="datetime-local" step="1" min={inputTime(Math.floor(earliest/1000)*1000+1000)}
+            max={inputTime(Math.floor(now/1000)*1000)} value={ended} onValue={value=>setEnded(value)}
             aria-invalid={invalidTime} aria-describedby={errorId}/>
         </label>
         <div id={errorId} role={invalidTime?'alert':undefined}>

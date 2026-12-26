@@ -184,3 +184,11 @@
  .shell>header>strong img{width:30px}
  .shell>header a{max-width:clamp(98px,42vw,180px)}
 }
+
+.receipts{display:grid;gap:6px;flex:none;max-height:30%;overflow:auto}
+.receipts>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:#fff2de;color:#824305;padding:8px 12px;border-radius:var(--cf-radius)}
+.receipts>div[data-state=RECORDED]{background:var(--cf-tint);color:var(--cf-success)}
+.receipts>div[data-state=CHANGED],.receipts>div[data-state=UNKNOWN]{color:#204c73;background:#eaf2fb}
+.receipts p{margin:0}
+.receipts span{display:inline-grid;place-items:center;border-radius:50%;border:1.5px solid currentColor;width:21px;height:21px;margin-right:8px;font-weight:bold}
+.receipts button{margin-left:auto;min-height:44px}

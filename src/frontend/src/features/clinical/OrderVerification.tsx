@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useState} from 'react'
 import {useConfirmation} from '../Confirmation'
 import {request} from '../resources/api'
@@ -65,28 +66,28 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
         <h3>Chỉ định theo phiếu</h3>
         <label className={s.reviewToggle}><input type="checkbox" checked={original} onChange={e=>{seen(e.target.checked);draft(true)}}/>
           Đã đối chiếu phiếu gốc</label>
-        <label>Gói điều trị<select value={packageId} onChange={e=>{
+        <label>Gói điều trị<SearchSelect value={packageId} onChange={e=>{
           const id=e.target.value
           const pkg=options.packages.find(p=>p.id===id)
           setPackage(id);setProcedures(pkg?.procedureIds??[]);setTotal(String(pkg?.defaultSessions??''));draft(true)
-        }}><option value="">Chọn gói</option>{options.packages.map(p=><option key={p.id} value={p.id} disabled={!p.available}>{p.name}</option>)}</select></label>
+        }}><option value="">Chọn gói</option>{options.packages.map(p=><option key={p.id} value={p.id} disabled={!p.available}>{p.name}</option>)}</SearchSelect></label>
         {selected&&<>
           <ol>{procedures.map(id=><li key={id} className={s.line}>
             <span>{options.methods.find(m=>m.procedureId===id)?.name}</span>
             <button onClick={()=>{setProcedures(procedures.filter(value=>value!==id));draft(true)}}>Bỏ</button>
           </li>)}</ol>
-          <label>Thêm thủ thuật<select value="" onChange={e=>{setProcedures([...procedures,e.target.value]);draft(true)}}>
+          <label>Thêm thủ thuật<SearchSelect value="" onChange={e=>{setProcedures([...procedures,e.target.value]);draft(true)}}>
             <option value="">Chọn thủ thuật trên phiếu</option>
             {options.methods.filter(m=>!procedures.includes(m.procedureId)).map(m=>
               <option key={m.procedureId} value={m.procedureId}>{m.name}</option>)}
-          </select></label>
+          </SearchSelect></label>
         </>}
-        {options.primaryGroups.length>0&&<label>Nhóm bệnh chính<select value={group} onChange={e=>{setGroup(e.target.value);draft(true)}}>
+        {options.primaryGroups.length>0&&<label>Nhóm bệnh chính<SearchSelect value={group} onChange={e=>{setGroup(e.target.value);draft(true)}}>
           <option value="">Chưa ghi nhóm bệnh</option>
-          {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
-        <label>Mã bệnh<select value={diagnosis} onChange={e=>{setDiagnosis(e.target.value);draft(true)}}>
+          {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</SearchSelect></label>}
+        <label>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>{setDiagnosis(e.target.value);draft(true)}}>
           <option value="">Chọn mã đã đối chiếu</option>{options.diagnoses.map(d=><option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
-        </select></label>
+        </SearchSelect></label>
         <label>Tổng số buổi<input type="number" min="1" readOnly={data.total!==null} value={data.total??total}
           onChange={e=>{setTotal(e.target.value);draft(true)}}/></label>
         {options.reviewRequired&&<p className={s.warning}>Cần rà chuỗi mã tại Bàn khám trước khi ký lượt này.</p>}

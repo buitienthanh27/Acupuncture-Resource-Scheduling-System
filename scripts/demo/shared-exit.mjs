@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { showStation } from './browser.mjs'
 
-export async function exerciseSharedExit({fixture,station,c,id,click,confirm,patient,read,layout}){
+export async function exerciseSharedExit({fixture,station,c,id,click,confirm,patient,read,write,layout}){
   const other=await station(1)
   await other.login('tech2','TECHNICIAN')
   const step=(await read(c)).steps.find(s=>s.kind==='SETUP_DIRECT')
@@ -10,7 +10,7 @@ export async function exerciseSharedExit({fixture,station,c,id,click,confirm,pat
     SELECT p.status,p.actual_ended_at,p.effective_segments,t.bed_id,t.version
     FROM treatment_session_steps p JOIN treatment_sessions t ON t.id=p.session_id WHERE p.id=$1`,
   [step.id])).rows[0]
-  const original=await load()
+  let original=await load()
   const loginTitle=c.page.getByRole('heading',{name:'Đăng nhập hệ thống'})
   await click(c,'Đăng xuất')
   await confirm(c,'Đăng xuất')
@@ -19,6 +19,22 @@ export async function exerciseSharedExit({fixture,station,c,id,click,confirm,pat
   await c.login('tech2','TECHNICIAN')
   await patient(c).tap()
   console.info('POS-14-S1 · Đăng xuất riêng giữ nguyên công đoạn đang chạy')
+
+  await click(c,'Xác nhận và đăng xuất')
+  const staleSheet=c.page.getByRole('dialog',{name:'Xác nhận và đăng xuất'})
+  const originalDetail=await read(other)
+  const report=await write(other,originalDetail,{action:'REPORT_ISSUE',visitId:id,sessionVersion:originalDetail.sessionVersion,
+    stepId:step.id,category:'TIME',reason:'Đối chiếu mốc thử tại máy khác'})
+  assert.equal(report.status(),200,await report.text())
+  await staleSheet.getByRole('alert').filter({hasText:'Công đoạn hoặc phân công đã thay đổi'}).waitFor()
+  assert.ok(await staleSheet.getByRole('button',{name:'Xác nhận và đăng xuất'}).isDisabled())
+  await layout(c,'roi-may-ban-cu')
+  await staleSheet.getByRole('button',{name:'Xem dữ liệu mới'}).click()
+  await staleSheet.waitFor({state:'detached'})
+  const changed=await load()
+  assert.deepEqual(changed,{...original,version:original.version+1})
+  original=changed
+  console.info('POS-14-S1 · Phiên bản công đoạn đổi từ máy khác, xác nhận cũ bị khóa')
 
   const path='**/api/v1/flow/completion-exit/*/confirm'
   let release
@@ -41,8 +57,10 @@ export async function exerciseSharedExit({fixture,station,c,id,click,confirm,pat
   try{
     firstUrl=(await atCommit).url()
     await c.page.getByText('Đang xác nhận và đăng xuất…',{exact:true}).waitFor()
+    await c.page.getByText(/đăng nhập lại bằng tài khoản vừa thao tác để đối chiếu/).waitFor()
     assert.equal(await c.page.locator('[data-clinical-workspace]').count(),0)
     assert.equal(await c.page.getByText(reason,{exact:true}).count(),0)
+    await layout(c,'roi-may-an-du-lieu')
     assert.equal((await c.get('flow/'+id)).status(),401)
     assert.equal((await c.get('auth/csrf')).status(),401)
     assert.equal((await c.post('refresh',{},auth.csrfToken)).status(),401)
@@ -69,7 +87,7 @@ export async function exerciseSharedExit({fixture,station,c,id,click,confirm,pat
     await c.page.reload()
     await c.page.getByRole('heading',{name:'Thực hiện thủ thuật'}).waitFor()
     assert.equal(await patient(c).count(),0)
-    assert.equal(await c.page.getByText(/Yêu cầu xác nhận trước khi rời máy|Công đoạn đã được ghi trước khi rời máy/).count(),0)
+    assert.equal(await c.page.getByText(/Chưa ghi nhận công đoạn|Đã ghi nhận công đoạn/).count(),0)
     const browserState=await c.page.evaluate(()=>JSON.stringify({localStorage,sessionStorage}))
     assert.doesNotMatch(browserState,new RegExp(reason+'|CF7-01|'+step.id+'|'+id))
     await c.login('tech2','TECHNICIAN')
@@ -78,6 +96,8 @@ export async function exerciseSharedExit({fixture,station,c,id,click,confirm,pat
     assert.deepEqual(await status.json(),{status:expectedStatus})
   }
   await successor('PENDING')
+  await c.page.getByRole('button',{name:'Gửi lại và đăng xuất'}).waitFor()
+  await layout(c,'roi-may-chua-ghi')
   console.info('LAN-03-S4 · Mất kết nối trước khi gửi lệnh ghi. Người sau không đọc hoặc gửi lại được. Tài khoản ban đầu thấy chưa ghi')
 
   // Fail the last database write of the combined operation in this disposable schema.
@@ -139,12 +159,13 @@ export async function exerciseSharedExit({fixture,station,c,id,click,confirm,pat
   }
   assert.equal((await other.get('auth/me')).status(),200)
   await successor('RECORDED')
-  await c.page.getByText('Công đoạn đã được ghi trước khi rời máy.',{exact:true}).waitFor()
+  await c.page.getByText('Đã ghi nhận công đoạn',{exact:true}).waitFor()
   assert.equal(await c.page.getByRole('button',{name:'Gửi lại và đăng xuất'}).count(),0)
+  await layout(c,'roi-may-da-ghi')
   const reopened=await c.page.context().newPage()
   try{
     await reopened.goto(c.origin+'/worklist')
-    await reopened.getByText('Công đoạn đã được ghi trước khi rời máy.',{exact:true}).waitFor()
+    await reopened.getByText('Đã ghi nhận công đoạn',{exact:true}).waitFor()
     await reopened.getByRole('button',{name:'Đã xem',exact:true}).click()
   }finally{await reopened.close()}
   assert.deepEqual(await load(),final)

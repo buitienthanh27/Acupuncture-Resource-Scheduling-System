@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useEditorState} from './EditorMemory'
 import {useState} from 'react'
 import {Drawer} from '../dispatch/Workspace'
@@ -106,13 +107,13 @@ function TemplatePanel({data,ui,item,mode,change,close}:Props){
       {mode==='new'&&<div className={s.pair}><label>Vị trí<select value={form.position}
         onChange={e=>{copy('');set({...form,position:e.target.value,actions:[]})}}>
         {Object.entries(positions).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
-        <label>Sao chép quyền từ<select value={source} onChange={e=>{
+        <label>Sao chép quyền từ<SearchSelect value={source} onChange={e=>{
           copy(e.target.value)
           const actions=templateOf(data,e.target.value)?.actions??[]
           set({...form,actions:actions.filter(action=>action!=='TRACK_OPEN_COURSES')})
         }}>
           <option value="">Mẫu trống</option>{data.templates.filter(t=>t.active&&t.position===form.position)
-            .map(t=><option value={t.id} key={t.id}>{t.name}</option>)}</select></label></div>}
+            .map(t=><option value={t.id} key={t.id}>{t.name}</option>)}</SearchSelect></label></div>}
       <div className={s.between}><h3>Quyền trong mẫu</h3><span>{form.actions.length} / {choices.length}</span></div>
       {editing&&<div data-no-dirty><Search label="Tìm quyền" value={query} onChange={search}/></div>}
       <div className={s.options}>{choices.filter(a=>match(labels[a]??a,query)).map(a=>

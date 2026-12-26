@@ -206,7 +206,10 @@ export function Guard(){
     return <EditorMemory.Provider value={memory}><Outlet context={context}/></EditorMemory.Provider>
   }
   return <Frame note="Quầy điều phối">
-    {state==='leaving'?<p role="status">Đang xác nhận và đăng xuất…</p>:
+    {state==='leaving'?<>
+      <p role="status">Đang xác nhận và đăng xuất…</p>
+      <p>Nếu chưa thấy kết quả, đăng nhập lại bằng tài khoản vừa thao tác để đối chiếu.</p>
+    </>:
       state==='checking'?<p role="status">Đang kiểm tra phiên…</p>:state==='lost'?<>
       <h1>Chưa thể kiểm tra phiên</h1><p>Dữ liệu đã được ẩn. Kiểm tra kết nối rồi thử lại.</p>
       <button className={base.primary} onClick={()=>{change('checking');retry(n=>n+1)}}>Thử lại</button>

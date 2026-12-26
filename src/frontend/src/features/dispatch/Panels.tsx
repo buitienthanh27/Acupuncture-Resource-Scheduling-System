@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useState,type ReactNode} from 'react'
 import {Link} from 'react-router'
 import {clock,hour,localDay,waiting} from '../intake/desk'
@@ -120,8 +121,8 @@ function StationDetails({ui,feedback}:Props){
     {a&&<><p>Phụ trách · {who(b,a.primary)}</p><p>Kế hoạch {hour(a.start)} – {hour(a.finish)}</p></>}
     {b.machines.filter(m=>m.location===bed.id).map(m=><p key={m.id}>{m.code} · {m.name} · {management[m.admin]}</p>)}
     {permitted?<><Note warn>Chỉ thay nhân viên nghỉ khi có người phù hợp cùng giờ. Giữ nguyên phiên, giường và chỉ định.</Note>
-      <label>Nhân viên nghỉ<select value={departed} onChange={e=>{pick(e.target.value);verify(false)}}>
-        {absent.map(e=><option key={e.id} value={e.id}>{e.name} · {availability(e)}</option>)}</select></label>
+      <label>Nhân viên nghỉ<SearchSelect value={departed} onChange={e=>{pick(e.target.value);verify(false)}}>
+        {absent.map(e=><option key={e.id} value={e.id}>{e.name} · {availability(e)}</option>)}</SearchSelect></label>
       <label className={s.check}><input type="checkbox" checked={verified} onChange={e=>verify(e.target.checked)}/>
         Tôi đã kiểm tra thực tế và xác nhận {v.code} chưa sử dụng {bed.code}.</label>
       <Reason value={reason} change={change} label="Lý do thay nhân viên"/></>:

@@ -26,7 +26,7 @@ function Status({notice,remove}:{notice:Notice;remove:(id:number)=>void}){
   const [hover,over]=useState(false),[focus,inside]=useState(false)
   useEffect(()=>{
     if(hover||focus)return
-    const timer=window.setTimeout(()=>remove(notice.id),4000)
+    const timer=window.setTimeout(()=>remove(notice.id),3000)
     return ()=>window.clearTimeout(timer)
   },[notice,remove,hover,focus])
   return <div className={s.toast} role="status" onPointerEnter={()=>over(true)} onPointerLeave={()=>over(false)}

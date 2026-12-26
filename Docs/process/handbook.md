@@ -12,6 +12,10 @@
 
 Ưu tiên [quyết định đang áp dụng](current.md). `records.md` chỉ là chỉ mục tra cứu cũ. Tra một mục lịch sử theo mã khi cần xác minh.
 
+## Triển khai riêng cho phòng khám
+
+Áp dụng [quy tắc đối chiếu và bàn giao YHCT](yhct-vietnam.md) cho cả bảy module. Tra nguồn chính thống trước để xác định điều kiện áp dụng. Sau đó bám sát ghi âm, quyết định đã chốt và kịch bản OpenSpec của khách hàng. Truy vết ràng buộc dữ liệu và kiểm thử từ thao tác đầu đến kết quả lưu. Sau mỗi đợt thiết kế hoặc triển khai, gửi báo cáo để chủ dự án duyệt theo từng màn hình và chức năng. Kiểm thử đạt và khách hàng phê duyệt là hai mốc riêng.
+
 ## Quyền quyết định
 
 Chủ dự án kiêm nhiệm phân tích, thiết kế, phát triển, kiểm thử và vận hành. Codex thực hiện các bước local được giao, tập hợp bằng chứng và tiếp tục sang bước kế tiếp trong phạm vi đã cho phép. Quyết định quan trọng thiếu dữ kiện, thay đổi scope đáng kể và hành động ngoài phạm vi cần được hỏi riêng.

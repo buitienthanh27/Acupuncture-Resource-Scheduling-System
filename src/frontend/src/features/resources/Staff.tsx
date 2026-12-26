@@ -1,3 +1,5 @@
+import LocalDateField from '../../components/LocalDateField'
+import SearchSelect from '../../components/SearchSelect'
 import { useEffect, useState } from 'react'
 import { access, editEmployee, newEmployee, qualificationHistory, type Duty, type Employee,
   type Skill, type Staffing, type Term } from './administration'
@@ -64,8 +66,8 @@ function Qualifications({member,ui,now,reasonReady}:{member:Employee;ui:Controls
   },[selected,valid,id,values,fromTime,until,reasonReady])
   if(failed) return <p role="alert" className={s.warning}>Chưa đọc được năng lực. Đóng và mở lại để thử lại.</p>
   return <>
-    <label className={s.field}>Thủ thuật đã duyệt<select value={id} onChange={e=>{choose(e.target.value);show(undefined);selectPeriod()}}>
-      {procedures.map(p=><option key={p.id} value={p.procedureId!}>{p.code} · {p.data.name}</option>)}</select></label>
+    <label className={s.field}>Thủ thuật đã duyệt<SearchSelect value={id} onChange={e=>{choose(e.target.value);show(undefined);selectPeriod()}}>
+      {procedures.map(p=><option key={p.id} value={p.procedureId!}>{p.code} · {p.data.name}</option>)}</SearchSelect></label>
     {terms?.map(t=><div key={t.start} className={s.summary}>
       <strong>{t.start===t.end?'Đã rút':t.start>now?'Sắp hiệu lực':t.end!==null && t.end<=now?'Hết hiệu lực':'Đang hiệu lực'}</strong>
       <p>{t.skills.map(k=>skills[k]).join(' · ')}</p>
@@ -81,8 +83,8 @@ function Qualifications({member,ui,now,reasonReady}:{member:Employee;ui:Controls
     <h3>Kỹ năng được duyệt</h3>
     <div className={s.twos}>{(Object.keys(skills) as Skill[]).map(k=><label key={k} className={s.choice}>
       <input type="checkbox" checked={values.includes(k)} onChange={e=>select(e.target.checked?[...values,k]:values.filter(v=>v!==k))}/>{skills[k]}</label>)}</div>
-    {!selected&&<label className={s.field}>Hiệu lực từ<input type="datetime-local" required value={start} onChange={e=>from(e.target.value)}/></label>}
-    <label className={s.field}>Kết thúc (có thể để trống)<input type="datetime-local" value={end} onChange={e=>to(e.target.value)}/></label>
+    {!selected&&<label className={s.field}>Hiệu lực từ<LocalDateField type="datetime-local" required value={start} onValue={value=>from(value)}/></label>}
+    <label className={s.field}>Kết thúc (có thể để trống)<LocalDateField type="datetime-local" value={end} onValue={value=>to(value)}/></label>
     <small>Giờ Việt Nam · Khoảng mới có thể bắt đầu ngay khi khoảng trước kết thúc.</small>
     {(invalid || conflict) && <p role="alert" className={s.warning}>{invalid?'Kết thúc phải sau thời điểm bắt đầu.':'Trùng khoảng kỹ năng đã duyệt.'}</p>}
     </>}
@@ -181,8 +183,8 @@ export function Staff({data,ui}:Props) {
         onClick={()=>pick({mode:'profile'})}><Icon name="plus"/>Thêm nhân viên</button>}</PageHeader>
       {!selection && <Feedback ui={ui}/>}
       <Search query={query} set={search} label="Tìm theo mã hoặc tên nhân viên">
-        <select aria-label="Lọc chức danh" value={job} onChange={e=>filter(e.target.value)}><option value="">Tất cả chức danh</option>
-          {[...new Set(data.employees.map(e=>e.jobTitle))].map(t=><option key={t}>{t}</option>)}</select>
+        <SearchSelect aria-label="Lọc chức danh" value={job} onChange={e=>filter(e.target.value)}><option value="">Tất cả chức danh</option>
+          {[...new Set(data.employees.map(e=>e.jobTitle))].map(t=><option key={t}>{t}</option>)}</SearchSelect>
         <select aria-label="Lọc trực" value={duty} onChange={e=>show(e.target.value)}><option value="">Mọi trạng thái trực</option>
           {[...new Set(data.employees.map(status))].map(t=><option key={t}>{t}</option>)}</select>
       </Search>

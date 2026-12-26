@@ -69,6 +69,23 @@ try{
   await dialog.getByText(/Chọn nhân viên liên kết/).waitFor()
   assert.equal(await dialog.getByRole('button',{name:'Tạo tài khoản'}).isEnabled(),false)
   await shot(owner,'position')
+  const staffField=dialog.locator('[name=employeeId]')
+  await staffField.press('Enter')
+  const staffPicker=owner.getByRole('dialog',{name:'Nhân viên liên kết',exact:true})
+  await staffPicker.getByRole('combobox').fill('khong-co-nguoi-nay')
+  await staffPicker.getByRole('status').waitFor()
+  await staffPicker.getByRole('combobox').fill('')
+  if(process.env.CLINICFLOW_SCREEN_DIR){
+    for(const [width,height] of [[1440,900],[390,844]]){
+      await owner.setViewportSize({width,height})
+      await owner.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SCREEN_DIR+'/chon-nhan-vien'+width+'.png'})
+    }
+    await owner.setViewportSize({width:1440,height:900})
+  }
+  await owner.keyboard.press('Escape')
+  await staffPicker.waitFor({state:'detached'})
+  assert.equal(await staffField.inputValue(),'')
+  assert.equal(await dialog.locator('[name=username]').inputValue(),'clinic.guide')
   await owner.keyboard.press('Escape')
   await confirm.waitFor()
   assert.ok(await confirm.getByRole('button',{name:'Tiếp tục nhập'}).evaluate(b=>b===document.activeElement))

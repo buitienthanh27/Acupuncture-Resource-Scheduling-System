@@ -5,10 +5,7 @@ import { Icon } from './Art'
 import s from './Resources.module.css'
 
 export const format = new Intl.DateTimeFormat('vi-VN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})
-export const matchText=(value:string,query:string)=>{
-  const norm=(t:string)=>t.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d')
-  return norm(value).includes(norm(query))
-}
+export {match as matchText} from '../../utils/search'
 export function PageHeader({title,children}:{title:string;children?:ReactNode}){
   return <div className={s.heading}><h1>{title}</h1>{children}</div>
 }

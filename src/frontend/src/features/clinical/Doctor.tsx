@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useState,useRef} from 'react'
 import RecordDiffViewer, {type DiffField} from '../../components/RecordDiffViewer'
 import {Action,Sheet} from './Workspace'
@@ -244,11 +245,11 @@ function Prescription(props:Props & {options:Options}){
           <h3>{initial?'Kết quả khám':'Bổ sung chỉ định'}</h3>
           {initial&&<label>Nhận định của bác sĩ<textarea ref={noteField} rows={3} maxLength={500} value={result}
             placeholder="Ghi nhận kết quả khám thực tế" onChange={e=>update({result:e.target.value})}/></label>}
-          <label>Nhóm bệnh chính<select value={primary} onChange={e=>{update({
+          <label>Nhóm bệnh chính<SearchSelect value={primary} onChange={e=>{update({
             primary:e.target.value,applied:'',recordCategory:false,categoryEvidence:assessmentDraft
           });approve('')}}>
             <option value="">Chưa chọn · Chỉ làm tuần tự</option>
-            {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+            {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</SearchSelect></label>
           {categoryNotice&&<p className={s.warning} role="status">{categoryNotice.status==='DUE'
             ?`Rà nhóm ${selectedGroup?.name} · Ngày ${categoryNotice.day}. Mốc xác nhận ${categoryNotice.origin?.split('-').reverse().join('/')}.`
             :`Nhóm ${selectedGroup?.name} cần đối chiếu mốc xác nhận.`}</p>}
@@ -269,12 +270,12 @@ function Prescription(props:Props & {options:Options}){
               if(next.length<=500){update({result:next});noteField.current?.focus()}
             }} disabled={result.length+field.length+4>500}>+ {field}</button>)}
           </div>}
-          <label>Mã bệnh<select value={diagnosis} onChange={e=>update({diagnosis:e.target.value,diagnosisEvidence:assessmentDraft})}>
+          <label>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>update({diagnosis:e.target.value,diagnosisEvidence:assessmentDraft})}>
             <option value="">Chọn mã đã đối chiếu</option>
             {codes.length>0&&<optgroup label="Gợi ý từ mẫu">{codes.map(d=>
               <option value={d.id} key={d.id}>{d.code} · {d.name}</option>)}</optgroup>}
             {options.diagnoses.filter(d=>!codes.includes(d)).map(d=><option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
-          </select></label>
+          </SearchSelect></label>
           {needsDiagnosis&&canAssessDiagnosis&&!review&&<section className={s.reviewFields} aria-label="Kết quả rà chuỗi mã">
             <h3>Rà chuỗi mã bệnh</h3>
             <p>{selectedCode?(selectedCode.code===options.lastCode?`Tiếp tục mã ${selectedCode.code}`:
@@ -296,11 +297,11 @@ function Prescription(props:Props & {options:Options}){
             {match?<><p>{match.name} · {data.total??template.sessions??match.defaultSessions??'Chưa có số'} buổi</p>
               <button onClick={applyTemplate}>Áp dụng mẫu</button></>:<p>{!template.available?'Kiểm tra lại phiên bản thủ thuật.':matches.length?'Có nhiều gói khớp, chọn một gói bên dưới.':'Chưa có gói khớp thứ tự thủ thuật.'}</p>}
           </div>}
-          <label>Gói điều trị<select value={packageId} onChange={e=>{
+          <label>Gói điều trị<SearchSelect value={packageId} onChange={e=>{
             const p=options.packages.find(x=>x.id===e.target.value)
             update({applied:'',packageId:e.target.value,ids:p?.procedureIds??[],total:String(data.total??p?.defaultSessions??'')})
             approve('')
-          }}><option value="">Chọn gói</option>{options.packages.map(p=><option key={p.id} disabled={!p.available} value={p.id}>{p.name} · {p.code}</option>)}</select></label>
+          }}><option value="">Chọn gói</option>{options.packages.map(p=><option key={p.id} disabled={!p.available} value={p.id}>{p.name} · {p.code}</option>)}</SearchSelect></label>
           <label>Tổng số buổi<input type="number" min={1} value={total} readOnly={data.total!=null}
             aria-invalid={showTotalError} aria-describedby={showTotalError?'rx-total-error':undefined}
             onChange={e=>update({applied:'',total:e.target.value})}/></label>
@@ -312,10 +313,10 @@ function Prescription(props:Props & {options:Options}){
               <span>{i+1}. {m.name}</span><small>{m.totalMinutes} phút</small>
               {editing&&<button aria-label={'Bỏ '+m.name} onClick={()=>resetItems(ids.filter(id=>id!==m.procedureId))}>Bỏ</button>}
             </div>)}
-            <select aria-label="Thêm thủ thuật" value="" onChange={e=>resetItems([...ids,e.target.value])}>
+            <SearchSelect aria-label="Thêm thủ thuật" value="" onChange={e=>resetItems([...ids,e.target.value])}>
               <option value="" disabled>Thêm cuối danh sách</option>
               {options.methods.filter(m=>!ids.includes(m.procedureId)).map(m=><option key={m.id} value={m.procedureId}>{m.name}</option>)}
-            </select>
+            </SearchSelect>
             <button className={b.primary} disabled={invalidTotal} onClick={()=>edit(false)}>Xong</button>
             </>}
           </SheetOrFields>}

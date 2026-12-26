@@ -2,7 +2,15 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-YHCT
+
+**26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
+
 ## OC07-FRONTEND
+
+**26/12/2026 · Nhập nhanh và đối chiếu.** Cả bảy module ưu tiên chọn từ dữ liệu đúng quyền, tìm không dấu, giữ nguyên chứng từ và quyết định cần xác nhận. Web dùng ngày/tháng/năm, có đường thao tác bằng chạm. [Rà soát POS-33 và ảnh 7.24](evidence/oc07-quick-fields.md).
+
+**26/12/2026 · Dừng lượt, rời máy và sửa giấy.** Điều phối có quyền dừng theo lượt từ chi tiết giường. Đối chiếu trạng thái thật sau mất phản hồi. Rời máy gắn với đúng công đoạn, tài khoản và phiên bản đã chọn. Đính chính giấy kết thúc giữ mốc ra viện gốc. [Kiểm thử 7.24 và hướng dẫn duyệt](evidence/oc07-interruption-exit-paper.md).
 
 **25/12/2026 · Nhiệm vụ, nháp và chờ đo.** Giờ làm cá nhân hiển thị hai lựa chọn nhận việc hiện hành. Bàn khám đối chiếu mục thêm, bỏ và căn cứ của nháp. Điều phối phân biệt lượt chưa xác nhận đo với lượt đã đo, còn chờ bác sĩ. [Kiểm thử 7.22](evidence/oc07-workspace-readiness.md).
 

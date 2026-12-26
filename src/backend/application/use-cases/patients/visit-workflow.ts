@@ -2,7 +2,7 @@ import type { TransactionContext as Tx } from '../../../domain/shared/transactio
 import { patientData, requireFact as check, requireIntake, searchKey, nextSession } from '../../../domain/clinical/intake.js'
 import { checkSeparatePerson, identityFields } from '../../../domain/clinical/patient-identity.js'
 import { clinicDate } from '../../../domain/shared/clinic-date.js'
-import {checkStepSequence,latestInsertion,running,type RunWithDirect} from '../../../domain/clinical/execution.js'
+import {checkStepSequence,lastDirect,latestInsertion,running,type RunWithDirect} from '../../../domain/clinical/execution.js'
 import {DomainError} from '../../../domain/shared/domain-error.js'
 import { assertExam, assertRecord, assertClarification, assertReuse, assertDayApproval, mayApproveResume, closurePaperPending } from '../../../domain/clinical/web-flow.js'
 import type { BookQuery, DirectoryPage, DuplicateReview, FlowActor, TodayQuery, WorkflowChange } from '../../contracts/clinical-flow.js'
@@ -345,7 +345,14 @@ export class VisitWorkflow {
     })
     const bed=t.beds.find(b=>b.bed===t.bed && !b.confirmed)
     const bedCode=(await o.resources.roster(tx)).beds.find(b=>b.id===t.bed)?.code
+    const cleaner=t.status==='AWAITING_CLEANUP'&&bed&&!bed.cleaning?
+      bed.cleaner??lastDirect(t.steps)?.employee??(t.start===null?t.primary:null):null
+    // A completed direct phase can still hold the cleaner through the configured transition.
+    const cleanupReadyAt=cleaner&&cleaner===actor.employeeId?Math.max(0,...t.ranges.filter(range=>
+      range.phase==='ACTUAL'&&range.kind==='STAFF_DIRECT'&&range.resource===cleaner&&!range.released&&
+      range.end!==null&&range.end>state.now).map(range=>range.end!)):0
     return {...info,sessionVersion:t.version,sessionStatus:t.status,guiding,bedId:t.bed,bedCode,steps,categoryNotice,
+      cleanupReadyAt:cleanupReadyAt||null,
       awaitingPlan:!!t.notes.awaitingPlan,
       priorCleanups:t.beds.filter(b=>b.bed!==t.bed&&!b.confirmed&&b.cleaner===actor.employeeId)
         .map(b=>({reservationId:b.id,bedId:b.bed,cleanAfter:b.cleaning!+b.minimum!*60000+b.pausedMs})),

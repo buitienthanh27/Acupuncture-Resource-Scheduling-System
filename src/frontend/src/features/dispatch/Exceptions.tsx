@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useState} from 'react'
 import {read} from '../resources/api'
 import {date} from '../intake/desk'
@@ -26,17 +27,17 @@ export function Transfer({ui,a,act}:Controls){
   return <div className={c.box}>
     <Note warn>Giường hỏng · {paused?'Tạm dừng máy trước khi chuyển. ':''}
       {a.transferTarget&&!approved?'Giường đã duyệt không còn trống hoặc đã thay đổi. Chọn và xác nhận lại đích.':'Giường cũ vẫn cần vệ sinh sau khi chuyển.'}</Note>
-    <label>Chuyển từ {bedName(b,a.bed)} đến<select value={target?.id??''} onChange={e=>{pick(e.target.value);set('');swap('')}}>
+    <label>Chuyển từ {bedName(b,a.bed)} đến<SearchSelect value={target?.id??''} onChange={e=>{pick(e.target.value);set('');swap('')}}>
       <option value="" disabled>{options.length?'Chọn giường trống':'Chưa có giường phù hợp'}</option>
-      {options.map(x=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></label>
+      {options.map(x=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</SearchSelect></label>
     {target&&(target!==approved?<ClinicalSource ui={ui}>{(employeeId,source)=>act('Duyệt chuyển giường','transfer-approval',
       {...fields,employeeId,source},{reason:true,fixed:true,disabled:!employeeId||!source,summary:target.code+' · '+who(b,employeeId)})}</ClinicalSource>:
       <>
         <StaffChoice ui={ui} label="Người thực hiện chuyển" value={employee} choose={set}
           ids={b.employees.filter(e=>e.canTreat&&working(e)&&(live?live.employee===e.id:!e.busy)).map(e=>e.id)}/>
-        {required&&<label>Máy tại giường đích<select value={machine} onChange={e=>swap(e.target.value)}>
+        {required&&<label>Máy tại giường đích<SearchSelect value={machine} onChange={e=>swap(e.target.value)}>
           <option value="">{machines.length?'Chọn máy thay':'Chưa có máy phù hợp'}</option>
-          {machines.map(x=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</select></label>}
+          {machines.map(x=><option key={x.id} value={x.id}>{x.code} · {x.name}</option>)}</SearchSelect></label>}
         {act('Ghi nhận chuyển giường','transfer-bed',{...fields,employeeId:employee,...required?{replacementId:machine}:{}},
           {disabled:!employee||!!required&&!machine||paused,to:target.id,reason:true,primary:true,
             summary:target.code+' · '+who(b,employee)+' '+(device(b,machine)??'')})}
@@ -62,12 +63,12 @@ export function Amendment({ui,a,act}:Controls){
   const valid=id?limit?.procedureId===method?.procedureId&&limit?.allowed:!!selected||a.review||a.orderChanged
   return <details className={c.box}><summary>Cập nhật chỉ định</summary>
     <p>Giữ phần đã thực hiện. Kiểm lại toàn bộ phần chưa làm theo cấu hình đang áp dụng.</p>
-    {removable.length>0&&<label>Bỏ mục chưa bắt đầu<select value={removed} onChange={e=>remove(e.target.value)}>
+    {removable.length>0&&<label>Bỏ mục chưa bắt đầu<SearchSelect value={removed} onChange={e=>remove(e.target.value)}>
       <option value="">Giữ nguyên các mục</option>
-      {removable.map((x,n)=><option key={x.id} value={x.item}>{n+1} · {x.name}</option>)}</select></label>}
-    <label>Thủ thuật bổ sung<select value={id} onChange={e=>{pick(e.target.value);show(undefined)}}>
+      {removable.map((x,n)=><option key={x.id} value={x.item}>{n+1} · {x.name}</option>)}</SearchSelect></label>}
+    <label>Thủ thuật bổ sung<SearchSelect value={id} onChange={e=>{pick(e.target.value);show(undefined)}}>
       <option value="">Không thêm thủ thuật</option>
-      {b.methods?.map(x=><option key={x.id} value={x.id}>{x.name} · {x.totalMinutes} phút</option>)}</select></label>
+      {b.methods?.map(x=><option key={x.id} value={x.id}>{x.name} · {x.totalMinutes} phút</option>)}</SearchSelect></label>
     {id&&(limit?<Note warn={!limit.allowed}>Đã dùng {limit.methodCount}/{limit.limit} · Chính sách v{limit.policyVersion}
       {!limit.allowed&&(limit.blockedUntil?' · Xét lại từ '+date(limit.blockedUntil):limit.reason==='ALTERNATIVE_REQUIRED'?' · Cần hoàn tất một thủ thuật khác trước khi tính thời gian chờ.':' · Chưa đủ điều kiện, kiểm tra lịch sử và chỉ định.')}</Note>:
       <p>Đang kiểm tra giới hạn…</p>)}

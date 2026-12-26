@@ -45,3 +45,8 @@
   .actionBar .transfer{margin:0}
 }
 @media(max-width:760px){.content{gap:12px}.content :is(select,textarea){font-size:16px}}
+
+.states{display:flex;gap:4px 12px;flex-wrap:wrap;color:var(--cf-secondary);font-size:13px}
+.states strong{color:var(--cf-warning)}
+.reviewContent .summary{gap:6px}
+.actionBar button[aria-haspopup=menu]{flex:0 0 44px;margin-right:auto}

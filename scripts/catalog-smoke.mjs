@@ -253,7 +253,26 @@ try {
   await click('Thêm trạm')
   await modal.locator('#code').fill('TR01')
   await modal.locator('#name').fill('Giường thử')
-  await modal.getByLabel('Phòng').selectOption('P01')
+  const roomField=modal.getByLabel('Phòng')
+  await roomField.press('Enter')
+  const roomPicker=page.getByRole('dialog',{name:'Phòng',exact:true})
+  const searchRoom=roomPicker.getByRole('combobox')
+  await searchRoom.fill('phong moi')
+  await searchRoom.press('Escape')
+  await roomPicker.waitFor({state:'detached'})
+  assert.equal(await modal.locator('#code').inputValue(),'TR01')
+  assert.ok(await roomField.evaluate(el=>el===document.activeElement))
+  await roomField.press('p')
+  await searchRoom.fill('p01')
+  if(process.env.CLINICFLOW_SCREEN_DIR){
+    for(const [width,height] of [[1440,900],[390,844]]){
+      await page.setViewportSize({width,height})
+      await page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SCREEN_DIR+'/chon-phong'+width+'.png'})
+    }
+    await page.setViewportSize({width:1440,height:900})
+  }
+  await searchRoom.press('Enter')
+  assert.equal(await roomField.inputValue(),'P01')
   await click('Thêm trạm',modal)
   await modal.waitFor({state:'hidden'})
   const linked=(await read()).rooms.find(r=>r.code==='P01')

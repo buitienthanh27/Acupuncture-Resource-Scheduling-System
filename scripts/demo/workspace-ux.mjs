@@ -190,7 +190,8 @@ async function checkExpiry({page,origin},demo,dialog,patient,open,toast){
     assert.equal(await toast.isVisible(),true)
     await open.press('Enter')
     await patient.fill('Nháp thử nghiệm chưa gửi')
-    assert.ok(await dialog.evaluate(n=>n.getAnimations().some(a=>a.playState==='paused')))
+    // pause() resolves on the animation frame after the listener runs.
+    await page.waitForFunction(()=>document.querySelector('dialog[open]')?.getAnimations().some(a=>a.playState==='paused'))
     await toast.waitFor({state:'detached'})
     const result=await owner.request.delete(sessions+'/'+session.id,{headers,data:{}})
     assert.equal(result.status(),204)

@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {PhaseRules,type PhaseRule} from './PhaseRules'
 import {access} from './administration'
@@ -46,11 +47,11 @@ function TemplateSummary({value,data}:{value:Template;data:ConditionCatalog}){
 function TemplateChoices({label,rows,ids,set}:{label:string;rows:Revision<'procedures'|'diagnosis-codes'>[]
   ids:string[];set:(next:string[])=>void}){
   return <div className={s.field}>
-    <label>{label}<select aria-label={label} value="" onChange={e=>set([...ids,e.target.value])}>
+    <label>{label}<SearchSelect aria-label={label} value="" onChange={e=>set([...ids,e.target.value])}>
       <option disabled value="">Chọn để thêm</option>
       {rows.filter(r=>r.status==='ACTIVE'&&!ids.includes(r.id)).map(r=>
         <option key={r.id} value={r.id}>{r.code} · {r.data.name}</option>)}
-    </select></label>
+    </SearchSelect></label>
     {ids.map((id,n)=><div key={id} className={c.choice}><span>{n+1}. {lookup(rows,id)}</span>
       {n>0&&<button type="button" data-edit aria-label={'Đưa lên '+lookup(rows,id)}
         onClick={()=>{const next=ids.filter(x=>x!==id);next.splice(n-1,0,id);set(next)}}>↑</button>}
@@ -110,14 +111,14 @@ function Edit({ui,data,selection,close,remember}:Props&{selection:Selection;clos
     {mode==='withdraw'&&current&&<TemplateSummary value={current} data={source}/>}
     {mode==='publish'&&<>
       <small>Gợi ý cho bác sĩ khi lập chỉ định. Bản đã ký được giữ nguyên.</small>
-      {source.packages.length>0&&<label className={s.field}>Thêm nhanh từ gói<select value="" onChange={e=>{
+      {source.packages.length>0&&<label className={s.field}>Thêm nhanh từ gói<SearchSelect value="" onChange={e=>{
         const pack=source.packages.find(p=>p.id===e.target.value)
         if(!pack)return
         const ids=pack.data.procedureIds.map(id=>source.procedures.find(r=>r.status==='ACTIVE'&&r.procedureId===id)?.id)
         if(ids.every((id):id is string=>!!id))choose([...new Set([...procedures,...ids])])
         if(!sessions&&pack.data.defaultSessions)count(String(pack.data.defaultSessions))
       }}><option value="" disabled>Chọn gói</option>{source.packages.map(p=><option key={p.id} value={p.id}
-        disabled={!p.data.procedureIds.every(id=>source.procedures.some(x=>x.status==='ACTIVE'&&x.procedureId===id))}>{p.data.name}</option>)}</select></label>}
+        disabled={!p.data.procedureIds.every(id=>source.procedures.some(x=>x.status==='ACTIVE'&&x.procedureId===id))}>{p.data.name}</option>)}</SearchSelect></label>}
       <TemplateChoices label="Thủ thuật theo thứ tự" rows={source.procedures} ids={procedures} set={choose}/>
       {!procedures.length&&<small>Chọn ít nhất một thủ thuật đang áp dụng.</small>}
       <label className={s.field}>Số buổi dự kiến<input type="number" min="1" value={sessions} onChange={e=>count(e.target.value)}/></label>

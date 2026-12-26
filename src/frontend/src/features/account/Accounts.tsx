@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useEditorState} from './EditorMemory'
 import {useState} from 'react'
 import {DeskModal} from '../Confirmation'
@@ -33,10 +34,10 @@ export function Accounts(){
     {data&&<List rows={rows} empty="Không tìm thấy tài khoản phù hợp."
       columns={['Tài khoản','Nhân viên liên kết','Vai trò / Vị trí','Trạng thái','Thao tác']}
       filters={<><Search label="Tìm tên, tài khoản, mã NV" value={query} onChange={search}/>
-        <select aria-label="Vai trò hoặc vị trí" value={scope} onChange={e=>position(e.target.value)}>
+        <SearchSelect aria-label="Vai trò hoặc vị trí" value={scope} onChange={e=>position(e.target.value)}>
           <option value="">Vai trò, vị trí</option>{Object.entries({...roles,...positions})
             .map(([k,v])=><option key={k} value={k}>{v}</option>)}
-        </select>
+        </SearchSelect>
         <select aria-label="Trạng thái tài khoản" value={filter} onChange={e=>select(e.target.value)}>
           <option value="">Trạng thái</option>
           {['Hoạt động','Đã khóa','Chờ đổi mật khẩu','Mật khẩu tạm hết hạn'].map(v=><option key={v}>{v}</option>)}
@@ -117,11 +118,11 @@ function ProfilePanel({item,edit,data,ui,close,change,give}:Panel&{data:Director
         readOnly={!!item} aria-invalid={duplicate} onChange={e=>set({...form,username:e.target.value})}/>
         {duplicate&&<small role="alert">Tên đăng nhập đã được sử dụng.</small>}</label>
       <label>Họ tên hiển thị<input name="displayName" maxLength={120} required value={form.displayName} onChange={e=>set({...form,displayName:e.target.value})}/></label>
-      <label>Nhân viên liên kết<select name="employeeId" value={form.employeeId??''} onChange={e=>set({...form,employeeId:e.target.value||null,
+      <label>Nhân viên liên kết<SearchSelect name="employeeId" value={form.employeeId??''} onChange={e=>set({...form,employeeId:e.target.value||null,
         grants:form.grants.map(g=>({...g,medicalStaff:false,permissions:[]}))})}>
         <option value="">Chưa liên kết</option>{data.employees.filter(e=>e.id===form.employeeId||e.employment==='ACTIVE'&&
           !data.accounts.some(a=>a.id!==item?.id&&a.employeeId===e.id)).map(e=><option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}
-      </select>{error&&<small role="alert">{error}</small>}</label>
+      </SearchSelect>{error&&<small role="alert">{error}</small>}</label>
       <fieldset><legend>Vai trò tại quầy</legend><div className={s.pair}>{['ADMIN','TEAM_LEAD'].map(r=>
         <label className={s.choice} key={r}><input type="checkbox" checked={form.roles.includes(r)} disabled={!!form.grants.length}
           onChange={()=>set({...form,roles:toggle(form.roles,r)})}/>{roles[r]}</label>)}</div></fieldset>
@@ -136,11 +137,11 @@ function ProfilePanel({item,edit,data,ui,close,change,give}:Panel&{data:Director
         const t=templateOf(data,g.templateId)
         const special=data.personalGrants[g.position]??[]
         return <section key={g.position}><h3>{positions[g.position]}</h3>
-          <label>Mẫu phân quyền<select value={g.templateId??''} onChange={e=>{
+          <label>Mẫu phân quyền<SearchSelect value={g.templateId??''} onChange={e=>{
             const next=templateOf(data,e.target.value)
             update({...g,templateId:next?.id??null,templateVersion:next?.version??null})
           }}><option value="">Theo vị trí</option>{data.templates.filter(a=>a.position===g.position&&(a.active||a.id===g.templateId))
-            .map(a=><option key={a.id} value={a.id} disabled={!a.active}>{a.name}{!a.active?' · Đã ngừng':''}</option>)}</select></label>
+            .map(a=><option key={a.id} value={a.id} disabled={!a.active}>{a.name}{!a.active?' · Đã ngừng':''}</option>)}</SearchSelect></label>
           {special.includes('MEASURE')&&<label className={s.choice}><input type="checkbox" disabled={!person} checked={g.medicalStaff}
             onChange={()=>update({...g,medicalStaff:!g.medicalStaff,permissions:g.permissions.filter(k=>k!=='MEASURE')})}/>
             Đã xác minh là nhân viên y tế</label>}

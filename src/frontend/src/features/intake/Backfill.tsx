@@ -1,4 +1,6 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react'
+import LocalDateField from '../../components/LocalDateField'
+import SearchSelect from '../../components/SearchSelect'
+import {useEffect,useId,useRef,useState,type FormEvent} from 'react'
 import {Link,useOutletContext} from 'react-router'
 import {Drawer} from '../dispatch/Workspace'
 import {IntakeTabs} from './IntakeTabs'
@@ -33,19 +35,21 @@ function Codes({options}:{options:Code[]}){
   })}</>
 }
 function Entries({visit:v,options:o,update}:{visit:Visit;options:Options;update(changes:Partial<Visit>):void}){
+  const confirmerList=useId()
   function patch(index:number,change:Partial<Visit['items'][number]>){
     update({items:v.items.map((it,i)=>index===i?{...it,...change}:it)})
   }
   return <>
     <div className={b.pair}>
       <label>Mã phiếu<input required maxLength={100} value={v.reference} onChange={e=>update({reference:e.target.value})}/></label>
-      <label>Liệu trình<select required value={v.courseId} onChange={e=>update({courseId:e.target.value})}>
+      <label>Liệu trình<SearchSelect required value={v.courseId} onChange={e=>update({courseId:e.target.value})}>
         <option value="">Chọn đợt theo phiếu</option>{o.courses.map(c=><option key={c.id} value={c.id}>Đợt {c.number} · {c.completed}/{c.total} buổi{c.status==='COMPLETED'?' · Đã đóng':''}</option>)}
-      </select></label>
-      <label>Người xác nhận trên phiếu<input required maxLength={100} value={v.originalConfirmer} onChange={e=>update({originalConfirmer:e.target.value})}/></label>
+      </SearchSelect></label>
+      <label>Người xác nhận trên phiếu<input list={confirmerList} required maxLength={100} value={v.originalConfirmer} onChange={e=>update({originalConfirmer:e.target.value})}/></label>
+      <datalist id={confirmerList}>{o.employees.filter(e=>e.name.length<=100).map(e=><option key={e.code} value={e.name}>{e.code}</option>)}</datalist>
       <label>Căn cứ xác nhận<input required maxLength={100} value={v.sourceRef} onChange={e=>update({sourceRef:e.target.value})}/></label>
-      <label>Mã bệnh<select required value={v.diagnosis} onChange={e=>update({diagnosis:e.target.value})}>
-        <option value="">Chọn theo chứng từ</option><Codes options={o.diagnoses}/></select></label>
+      <label>Mã bệnh<SearchSelect required value={v.diagnosis} onChange={e=>update({diagnosis:e.target.value})}>
+        <option value="">Chọn theo chứng từ</option><Codes options={o.diagnoses}/></SearchSelect></label>
       <label>Kết quả buổi<select required value={v.outcome} onChange={e=>update({outcome:e.target.value})}>
         <option value="">Chọn kết quả thực tế</option><option>Hoàn tất</option><option>Gián đoạn tính buổi</option><option>Gián đoạn bảo lưu</option>
       </select></label>
@@ -59,19 +63,19 @@ function Entries({visit:v,options:o,update}:{visit:Visit;options:Options;update(
           {v.items.length>1&&<button type="button" onClick={()=>update({items:v.items.filter((_,j)=>i!==j)})}>Bỏ thủ thuật {i+1}</button>}
         </header>
         <div className={b.pair}>
-          <label>Thủ thuật<select required value={item.method} onChange={e=>patch(i,{method:e.target.value})}>
-            <option value="">Chọn đúng mã trên phiếu</option><Codes options={o.methods}/></select></label>
+          <label>Thủ thuật<SearchSelect required value={item.method} onChange={e=>patch(i,{method:e.target.value})}>
+            <option value="">Chọn đúng mã trên phiếu</option><Codes options={o.methods}/></SearchSelect></label>
           <label>Kết quả thủ thuật<select required value={item.outcome} onChange={e=>patch(i,{outcome:e.target.value})}>
             <option value="">Chọn kết quả</option><option>Hoàn tất</option><option>Gián đoạn</option></select></label>
-          <label>Bắt đầu thực tế<input type="datetime-local" required value={item.start} onChange={e=>patch(i,{start:e.target.value})}/></label>
-          <label>Kết thúc thực tế<input type="datetime-local" required value={item.end} onChange={e=>patch(i,{end:e.target.value})}/></label>
+          <label>Bắt đầu thực tế<LocalDateField type="datetime-local" required value={item.start} onValue={value=>patch(i,{start:value})}/></label>
+          <label>Kết thúc thực tế<LocalDateField type="datetime-local" required value={item.end} onValue={value=>patch(i,{end:value})}/></label>
         </div>
         {item.people.map((p,j)=><div className={b.people} key={j}>
-          <label>Nhân viên {j+1}<select required value={p.code} onChange={e=>change(j,{code:e.target.value})}>
+          <label>Nhân viên {j+1}<SearchSelect required value={p.code} onChange={e=>change(j,{code:e.target.value})}>
             <option value="">Chọn người thực hiện</option>{o.employees.map(e=>
               <option key={e.code} disabled={item.people.some((x,n)=>j!==n&&x.code===e.code)} value={e.code}>
                 {e.code} · {e.name}{e.employment==='ACTIVE'?'':' · Đã nghỉ'}
-              </option>)}</select></label>
+              </option>)}</SearchSelect></label>
           <label>Vai trò {j+1}<select required value={p.role} onChange={e=>change(j,{role:e.target.value})}>
             <option value="">Chọn vai trò</option><option>Trực tiếp</option><option>Giám sát</option><option>Cả hai</option></select></label>
           {item.people.length>1&&<button type="button" onClick={()=>patch(i,{people:item.people.filter((_,k)=>k!==j)})}>Bỏ người {j+1}</button>}

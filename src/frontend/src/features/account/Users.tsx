@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useState,useRef,type FormEvent} from 'react'
 import {Link,useOutletContext} from 'react-router'
 import {ApiError,request} from '../resources/api'
@@ -111,9 +112,9 @@ function Manage({user}:{user:Session}){
         <label>Họ tên hiển thị<input required name="displayName" maxLength={120} defaultValue={editor?.displayName}/></label>
         <fieldset><legend>Vai trò tại quầy</legend>{['ADMIN','TEAM_LEAD'].map(code=>
           <label className={s.check} key={code}><input name="roles" type="checkbox" value={code} defaultChecked={editor?.roles.includes(code)}/>{roles[code]}</label>)}</fieldset>
-        <label>Nhân viên liên kết<select name="employeeId" defaultValue={editor?.employeeId??''}>
+        <label>Nhân viên liên kết<SearchSelect name="employeeId" defaultValue={editor?.employeeId??''}>
           <option value="">Chưa liên kết</option>
-          {data.employees.map(e=><option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}</select></label>
+          {data.employees.map(e=><option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}</SearchSelect></label>
         {editor&&<label>Trạng thái tài khoản<select name="status" defaultValue={editor.active?'ACTIVE':'LOCKED'}>
           <option value="ACTIVE">Hoạt động</option><option value="LOCKED">Đã khóa</option></select></label>}
         <p>Liên kết nhân viên không thay đổi trạng thái đi làm.</p>{issue}

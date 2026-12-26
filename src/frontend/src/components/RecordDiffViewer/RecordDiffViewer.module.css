@@ -13,8 +13,12 @@
 .table tr[data-changed=true] td:last-child{background:color-mix(in srgb,var(--cf-success) 7%,var(--cf-surface))}
 .table small{display:block;color:var(--cf-success);font-size:11px;font-weight:600;margin-top:3px}
 .empty{padding:10px 0}
-@media(max-width:520px){
-  .table th,.table td{padding:7px 5px;font-size:12px}
-  .table thead th{font-size:12px}
-  .table th:first-child{width:24%}
+@media(max-width:600px){
+  .table,.table tbody,.table tr,.table td,.table th:first-child{display:block;width:100%;box-sizing:border-box}
+  .table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .table tbody th,.table td{padding:8px;line-height:1.55}
+  .table tbody th{background:var(--cf-canvas)}
+  .table small{display:inline;margin-inline-start:8px}
+  .table td:before{display:block;content:attr(data-label);color:var(--cf-secondary);font-weight:600;font-size:12px}
+  .table tbody tr{padding:4px 0}
 }

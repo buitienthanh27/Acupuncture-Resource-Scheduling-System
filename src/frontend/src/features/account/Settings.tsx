@@ -1,3 +1,4 @@
+import LocalDateField from '../../components/LocalDateField'
 import {useEditorState} from './EditorMemory'
 import {Link} from 'react-router'
 import {Drawer} from '../dispatch/Workspace'
@@ -158,7 +159,7 @@ function CalendarEditor({target,data,ui,close}:{target:Target;data:Schedule;ui:U
   }
   return <Drawer restored={restored} title={weekday?'Chỉnh lịch '+day:'Ngày nghỉ và mở bù'} close={close} busy={ui.busy} feedback={ui.feedback}
     footer={<button className={s.primary} disabled={conflict||bad||duplicate||(!weekday&&!date)||!reason.trim()||ui.busy||ui.uncertain} onClick={commit}>Lưu lịch</button>}>
-    <div className={s.form}>{restored&&<p role="status">{conflict?'Lịch đã đổi. So sánh lịch hiện tại với nháp bên dưới và đóng để tải lại.':'Đã khôi phục nháp. Kiểm tra lại trước khi lưu.'}</p>}{!weekday&&<label>Ngày áp dụng<input type="date" value={date} readOnly={!!existing} onChange={e=>setDate(e.target.value)}/>
+    <div className={s.form}>{restored&&<p role="status">{conflict?'Lịch đã đổi. So sánh lịch hiện tại với nháp bên dưới và đóng để tải lại.':'Đã khôi phục nháp. Kiểm tra lại trước khi lưu.'}</p>}{!weekday&&<label>Ngày áp dụng<LocalDateField type="date" value={date} readOnly={!!existing} onValue={value=>setDate(value)}/>
       {duplicate&&<small role="alert">Ngày đã có lịch riêng. Chọn Chỉnh trên dòng tương ứng.</small>}</label>}
       <label>Áp dụng<select value={mode} onChange={e=>select(e.target.value)}>
         <option value="off">Nghỉ cả ngày</option><option value="custom">Mở ca riêng</option>

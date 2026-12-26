@@ -1,3 +1,5 @@
+import SearchSelect from '../../components/SearchSelect'
+import LocalDateField from '../../components/LocalDateField'
 import {useState} from 'react'
 import {useNavigate,useOutletContext} from 'react-router'
 import type {DeskSession} from '../account/Session'
@@ -73,11 +75,11 @@ export function Daily({revision,initial,save}:{revision:number;initial:string|nu
       <button className={base.primary} disabled={!ready} onClick={()=>save(filter)}>Lưu Excel</button></header>
     <ReportFilters open={expanded} label={dirty?'Chưa áp dụng':emp||method?'Đang lọc':'Cả ngày'} toggle={()=>expand(!expanded)}/>
     <form className={s.filters} onSubmit={e=>{e.preventDefault();preview(filters(date,emp,method))}}>
-      <label>Ngày thực hiện<input lang="vi" required type="date" value={date} onChange={e=>change(e.target.value)}/></label>
-      <label>Nhân viên<select value={emp} onChange={e=>select(e.target.value)}><option value="">Tất cả nhân viên</option>
-        {data?.employees.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select></label>
-      <label>Thủ thuật<select value={method} onChange={e=>pick(e.target.value)}><option value="">Tất cả thủ thuật</option>
-        {data?.procedures.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select></label>
+      <label>Ngày thực hiện<LocalDateField lang="vi" required type="date" value={date} onValue={value=>change(value)}/></label>
+      <label>Nhân viên<SearchSelect value={emp} onChange={e=>select(e.target.value)}><option value="">Tất cả nhân viên</option>
+        {data?.employees.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</SearchSelect></label>
+      <label>Thủ thuật<SearchSelect value={method} onChange={e=>pick(e.target.value)}><option value="">Tất cả thủ thuật</option>
+        {data?.procedures.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</SearchSelect></label>
       <button type="button" disabled={!date} onClick={()=>{select('');pick('');preview({date})}}>Xóa lọc</button>
       <button type="submit">Xem trước</button>
     </form>

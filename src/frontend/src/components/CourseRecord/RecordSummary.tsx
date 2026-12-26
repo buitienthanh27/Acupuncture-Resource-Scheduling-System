@@ -16,12 +16,10 @@ export function RecordSummary({data,paperPending,waiting}:{data:Detail;paperPend
     closure?.reviewedAt?'Đã kiểm đính chính':null
   const progressText=completed+(total!==null?' / '+total:'')+' buổi'
   return <section className={r.summary} aria-label="Tóm tắt hồ sơ">
-    <dl className={r.facts}>
-      <div><dt>Điều trị</dt><dd>{course}</dd></div>
-      <div><dt>Hồ sơ</dt><dd>{record}</dd></div>
-      {paper&&<div><dt>Đính chính</dt><dd data-attention={paperPending}>{paper}</dd></div>}
-      <div><dt>Phân công</dt><dd>Đã giao cho bạn</dd></div>
-    </dl>
+    <div className={r.states}>
+      <span>{course}</span><span>{record}</span>{paper&&<strong>{paper}</strong>}
+      <span>Đã giao cho bạn</span>
+    </div>
     <div className={r.progressRow}>
       <p>Tiến độ liệu trình <strong>{progressText}</strong></p>
       {total!==null&&total>0&&<progress aria-label="Tiến độ liệu trình" aria-valuetext={progressText}

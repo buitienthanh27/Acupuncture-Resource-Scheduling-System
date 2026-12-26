@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useState,type ReactNode} from 'react'
 import {Link} from 'react-router'
 import {createPortal} from 'react-dom'
@@ -124,8 +125,8 @@ function Running({ui,act,step}:Controls&{step:Step}){
     {machine&&<details className={c.box}><summary>Sự cố máy · {device(b,step.machine)}</summary>
       {b.machines.some(m=>m.id===step.machine&&m.admin==='ACTIVE')&&act('Báo hỏng và tạm dừng','incidents',
         {incident:'MACHINE',machineId:step.machine,stepId:step.id},{danger:true,reason:true,summary})}
-      {alternatives.length?<><label>Máy cùng loại tại giường<select value={replacement} onChange={e=>swap(e.target.value)}>
-        <option value="">Chọn máy thay</option>{alternatives.map(m=><option key={m.id} value={m.id}>{m.code} · {m.name}</option>)}</select></label>
+      {alternatives.length?<><label>Máy cùng loại tại giường<SearchSelect value={replacement} onChange={e=>swap(e.target.value)}>
+        <option value="">Chọn máy thay</option>{alternatives.map(m=><option key={m.id} value={m.id}>{m.code} · {m.name}</option>)}</SearchSelect></label>
         {act('Thay máy hỏng','swap-machine',{machineId:step.machine,replacementId:replacement,stepId:step.id},
           {reason:true,danger:true,disabled:!replacement,summary:device(b,step.machine)+' → '+device(b,replacement)})}</>:
         <Note warn>Chưa có máy phù hợp tại giường. Báo người điều phối và người phụ trách chuyên môn tại phòng.</Note>}

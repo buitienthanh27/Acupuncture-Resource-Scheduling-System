@@ -1,3 +1,4 @@
+import LocalDateField from '../../components/LocalDateField'
 import {useState} from 'react'
 import {Drawer} from '../dispatch/Workspace'
 import s from '../account/Desk.module.css'
@@ -49,8 +50,8 @@ export function Discharges({revision,save}:{revision:number;save:(filter:Dischar
     <ReportFilters open={expanded} toggle={()=>expand(!expanded)}
       label={draft!==filter?'Chưa áp dụng':filter.from===filter.to?day(filter.from):day(filter.from)+' – '+day(filter.to)}/>
     <form className={s.filters} onSubmit={e=>{e.preventDefault();if(!invalid)show(1)}}>
-      <label>Từ ngày<input required type="date" value={draft.from} onChange={e=>edit({...draft,from:e.target.value})}/></label>
-      <label>Đến ngày<input required type="date" value={draft.to} aria-invalid={invalid} onChange={e=>edit({...draft,to:e.target.value})}/></label>
+      <label>Từ ngày<LocalDateField required type="date" value={draft.from} onValue={value=>edit({...draft,from:value})}/></label>
+      <label>Đến ngày<LocalDateField required type="date" value={draft.to} aria-invalid={invalid} onValue={value=>edit({...draft,to:value})}/></label>
       <label>Trạng thái<select aria-label="Trạng thái" value={draft.status} onChange={e=>edit({...draft,status:e.target.value as DischargeFilter['status']})}>
         <option value="ALL">Tất cả</option><option value="WAITING">Chờ ra viện</option><option value="DISCHARGED">Đã ra viện</option>
       </select></label>

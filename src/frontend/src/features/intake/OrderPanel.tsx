@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import { useEffect,useRef,useState } from 'react'
 import { ApiError,read,session } from '../resources/api'
 import { Summary } from '../resources/Panel'
@@ -76,11 +77,11 @@ export function OrderPanel({ui,data,user,visit:v,back}:Props & {visit:Visit;back
   const ready=valid&&(!completing||v.examId&&result.trim())&&diagnosis&&employeeId&&clinicalReason.trim()&&source.trim()&&(!o.reviewRequired||decision&&reason.trim()&&evidence.trim())
   if(stage==='package') return <section>{header}
     <h3 tabIndex={-1} ref={heading}>1 · Gói và thủ thuật</h3>
-    <label className={b.field}>Gói đã duyệt<select value={packageId} onChange={e=>{
+    <label className={b.field}>Gói đã duyệt<SearchSelect value={packageId} onChange={e=>{
       const p=o.packages.find(r=>r.id===e.target.value)
       choose(e.target.value);permit(false);count(String(v.total??p?.defaultSessions??''))
     }}><option value="">Chọn gói theo chỉ định</option>{o.packages.map(p=><option key={p.id} value={p.id}>
-      {p.name} · Bản {p.version}</option>)}</select></label>
+      {p.name} · Bản {p.version}</option>)}</SearchSelect></label>
     {!o.packages.length&&<p className={b.warning}>Chưa có gói được duyệt.</p>}
     {pkg&&<>
       <label className={b.field}>Số buổi được duyệt<input type="number" min={1} step={1} value={total} readOnly={v.total!==null}
@@ -121,10 +122,10 @@ export function OrderPanel({ui,data,user,visit:v,back}:Props & {visit:Visit;back
         ...(completing?{exam:{examId:v.examId,result}}:{}),externalVerified:external,review:o.reviewRequired?{decision,reason,source:evidence}:null},reason:external?'Xác minh y lệnh ngoài':'Xác nhận chỉ định',
         message:v.internalCode+' · Đã vào hàng chờ giường'})
     }}>
-      <label className={b.field}>Mã bệnh chính<select required value={diagnosisId} onChange={e=>{select(e.target.value);decide('');note('');proof('')}}>
-        <option value="">Chọn theo hồ sơ</option>{o.diagnoses.map(d=><option key={d.id} value={d.id}>{d.code} · {d.name} · Bản {d.version}</option>)}</select></label>
-      <label className={b.field}>Người xác nhận chuyên môn<select required value={employeeId} onChange={e=>staff(e.target.value)}>
-        <option value="">Chọn người xác nhận</option>{data.examiners.map(e=><option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}</select></label>
+      <label className={b.field}>Mã bệnh chính<SearchSelect required value={diagnosisId} onChange={e=>{select(e.target.value);decide('');note('');proof('')}}>
+        <option value="">Chọn theo hồ sơ</option>{o.diagnoses.map(d=><option key={d.id} value={d.id}>{d.code} · {d.name} · Bản {d.version}</option>)}</SearchSelect></label>
+      <label className={b.field}>Người xác nhận chuyên môn<SearchSelect required value={employeeId} onChange={e=>staff(e.target.value)}>
+        <option value="">Chọn người xác nhận</option>{data.examiners.map(e=><option key={e.id} value={e.id}>{e.code} · {e.name}</option>)}</SearchSelect></label>
       <label className={b.field}>{external?'Tham chiếu y lệnh ngoài':'Nguồn xác nhận'}<input required value={source}
         maxLength={external?64:120} onChange={e=>refer(e.target.value)}/></label>
       {completing&&<label className={b.field}>Kết quả khám<textarea required value={result} rows={2} maxLength={1500} onChange={e=>record(e.target.value)}/></label>}

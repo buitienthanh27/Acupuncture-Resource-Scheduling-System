@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {EmptyState} from '../../shared/ui/Workspace'
 import {Icon} from './Art'
 import {useState} from 'react'
@@ -53,12 +54,12 @@ function RuleEditor({data,ui,group,remember,edit,close}:Props&{edit:Edit;close()
     danger={!!retire} invalid={stale||(!retire&&(!one||!two||duplicate||same===row?.allowSameEmployee))} commit={commit}>
     {stale&&<p role="alert">Danh mục đã thay đổi. Mở lại để đối chiếu.</p>}
     {row?<p>{title(source,machine)} → {title(source,direct)}</p>:<>
-      <label className={s.field}>Thủ thuật chạy máy<select value={machine} onChange={e=>setMachine(e.target.value)}>
+      <label className={s.field}>Thủ thuật chạy máy<SearchSelect value={machine} onChange={e=>setMachine(e.target.value)}>
         <option value="">Chọn thủ thuật nền</option>
-        {machines.map(m=><option key={m.id} value={m.id}>{title(source,m.id)}</option>)}</select></label>
-      <label className={s.field}>Thủ thuật chèn<select value={direct} onChange={e=>setDirect(e.target.value)}>
+        {machines.map(m=><option key={m.id} value={m.id}>{title(source,m.id)}</option>)}</SearchSelect></label>
+      <label className={s.field}>Thủ thuật chèn<SearchSelect value={direct} onChange={e=>setDirect(e.target.value)}>
         <option value="">Chọn thao tác trực tiếp</option>
-        {hands.map(m=><option key={m.id} value={m.id}>{title(source,m.id)}</option>)}</select></label>
+        {hands.map(m=><option key={m.id} value={m.id}>{title(source,m.id)}</option>)}</SearchSelect></label>
     </>}
     {retire?<p>Ngừng đề xuất cặp này. Giữ việc đã bắt đầu và lịch sử phê duyệt.</p>:<>
       <label className={s.choice}><input type="checkbox" checked={same} onChange={e=>allow(e.target.checked)}/>

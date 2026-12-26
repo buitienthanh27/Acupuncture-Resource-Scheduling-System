@@ -1,3 +1,4 @@
+import LocalDateField from '../../components/LocalDateField'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {DeskModal,useConfirmation} from '../Confirmation'
 import type {Session} from '../resources/resources'
@@ -168,8 +169,8 @@ export function ActivityView({user,patientId,now,range,close,visitId}:{
   },[user,patientId,visitId,query])
   return <DeskModal title={visitId?'Chi tiết lượt trong lịch sử':'Lịch sử đến và thực hiện'} dismiss={close}>
     {!visitId&&<form className={s.dateForm} onSubmit={e=>{e.preventDefault();setResult(undefined);setQuery({from,to,offset:0})}}>
-      <div className={s.fields}><label>Từ ngày<input type="date" required value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label>
-        <label>Đến ngày<input type="date" required min={from} value={to} onChange={e=>setTo(e.target.value)}/></label></div>
+      <div className={s.fields}><label>Từ ngày<LocalDateField type="date" required value={from} max={to} onValue={value=>setFrom(value)}/></label>
+        <label>Đến ngày<LocalDateField type="date" required min={from} value={to} onValue={value=>setTo(value)}/></label></div>
       <button type="submit">Xem khoảng ngày</button>
     </form>}
     <div className={s.activity}>{note?<p role="alert">{note}</p>:!result?<p role="status">Đang tải lịch sử…</p>:

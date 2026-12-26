@@ -157,8 +157,11 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
       report(message,true)
       return true
     }catch(e){
-      report(e instanceof ApiError && e.status<500?(messages[e.code]??'Thao tác chưa được chấp nhận. Đối chiếu lại trạng thái hiện tại.'):
-        'Chưa nhận được phản hồi. Hãy kiểm tra trạng thái mới trước khi thực hiện lại.')
+      if(e instanceof ApiError&&e.status<500)report(messages[e.code]??'Thao tác chưa được chấp nhận. Đối chiếu lại trạng thái hiện tại.')
+      // These forms own their pending receipt and retire it only after a fresh read.
+      else if(!['INTERRUPT','CLOSE_WITH_PAPER','CORRECT_CLOSURE_PAPER'].includes(action)){
+        report('Chưa nhận được phản hồi. Hãy kiểm tra trạng thái mới trước khi thực hiện lại.')
+      }
       return false
     }finally{
       inFlight.current=false
@@ -223,7 +226,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
             <button onClick={()=>showShared(false)}>Về Bàn khám</button></div>
         :guide?
         station?<Guidance jobs={jobs} source={station} control={stationControl}/>:!root?.error&&<p role="status">Đang tải…</p>
-        :allowedPaper&&paper?<PaperCourse viewer={user.id} control={stationControl} draft={edit} leave={leave}/>
+        :allowedPaper&&paper?<PaperCourse jobs={jobs} viewer={user.id} control={stationControl} draft={edit} leave={leave}/>
         :board?
         root?.data&&'plan' in root.data?<Dispatch viewer={user.id} data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
         :records?<Suspense fallback={<LoadingSkeleton label="Đang tải hồ sơ…"/>}>

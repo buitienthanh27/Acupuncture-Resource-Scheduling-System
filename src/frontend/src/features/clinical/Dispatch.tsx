@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useRef,useState} from 'react'
 import {useEditorState} from '../account/EditorMemory'
 import {useConfirmation} from '../Confirmation'
@@ -6,6 +7,7 @@ import {GuideAssignment} from './Guidance'
 import {CourseOverrun} from './CourseOverrun'
 import {IssuePanel} from './IssuePanel'
 import {ProxyCompletion} from './ProxyCompletion'
+import VisitInterruption from '../../components/VisitInterruption'
 import {Action,duration,Sheet,useClock} from './Workspace'
 import {Equipment,Status} from '../resources/Art'
 import b from '../resources/Resources.module.css'
@@ -35,7 +37,8 @@ function next(v:BoardVisit,board:Board){
   if(v.state==='WAITING_INITIAL_EXAM')return v.desk?'Đã giao bàn và bác sĩ':'Chờ ghép bàn và bác sĩ'
   if(v.state==='PENDING_ORDER_DETAILS')return 'Chờ bổ sung chỉ định'
   if(v.state==='PENDING_EXTERNAL')return 'Chờ xác minh'
-  if(v.state==='IN_TREATMENT')return v.sessionStatus==='AWAITING_CLEANUP'?'Chờ trả giường':'Đang điều trị'
+  if(v.state==='IN_TREATMENT')return v.sessionStatus==='AWAITING_CLEANUP'?
+    v.treatmentOutcome?.startsWith('INTERRUPTED')?'Đã dừng · Chờ trả giường':'Chờ trả giường':'Đang điều trị'
   if(v.state==='ALLOCATED')return 'Chờ bắt đầu'
   if(!v.measured)return 'Chờ đo huyết áp'
   if(v.screeningPending)return 'Đã đo · Chờ bác sĩ xác nhận'
@@ -54,10 +57,10 @@ function Assignment({v,data,control}:{v:BoardVisit;data:Board;control:Control}){
   const {ask,modal}=useConfirmation(control.busy)
   if(!can(data,'ASSIGN_EXAM')||!v.examVersion)return null
   return <div className={s.line}>
-    <select aria-label="Bác sĩ khám" value={examinerId} onChange={e=>person(e.target.value)}>
-      <option value="">Tự tìm bác sĩ</option>{data.doctors.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>
-    <select aria-label="Bàn khám" value={deskId} onChange={e=>desk(e.target.value)}>
-      <option value="">Tự tìm bàn</option>{data.desks.map(d=><option key={d.id} value={d.id}>{d.code}</option>)}</select>
+    <SearchSelect aria-label="Bác sĩ khám" value={examinerId} onChange={e=>person(e.target.value)}>
+      <option value="">Tự tìm bác sĩ</option>{data.doctors.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</SearchSelect>
+    <SearchSelect aria-label="Bàn khám" value={deskId} onChange={e=>desk(e.target.value)}>
+      <option value="">Tự tìm bàn</option>{data.desks.map(d=><option key={d.id} value={d.id}>{d.code}</option>)}</SearchSelect>
     <button className={b.primary} disabled={control.busy} onClick={()=>{
       const run=()=>void control.send(data,{action:'ASSIGN_EXAM',visitId:v.visitId,visitVersion:v.version,examVersion:v.examVersion,
         ...(examinerId?{examinerId}:{}),...(deskId?{deskId}:{})},'Đã giao lượt khám.')
@@ -192,10 +195,10 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
       <section className={s.panel}>
         <div className={s.head}>
           <h2>{screen===1?'Lịch trong ca':screen===2?'Phòng thủ thuật':'Sơ đồ giường'}</h2>
-          <select aria-label="Lọc phòng" value={room} onChange={e=>zone(e.target.value)}>
+          <SearchSelect aria-label="Lọc phòng" value={room} onChange={e=>zone(e.target.value)}>
             <option value="">Tất cả phòng</option>
             {[...new Set(data.beds.map(x=>x.zone).filter(Boolean))].sort().map(x=><option key={x}>{x}</option>)}
-          </select>
+          </SearchSelect>
           {screen===1&&<select aria-label="Trục thời gian" value={axis} onChange={e=>scale(e.target.value)}>
             <option value="bed">Giường</option><option value="staff">Nhân viên</option><option value="machine">Máy</option>
           </select>}
@@ -276,10 +279,10 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
     {drawer==='gaps'&&<Sheet title="Khoảng có thể xếp" dismiss={()=>open(null)}>
       {plan?.gap&&!plan.gap.intakeOpen&&<p className={s.warning}>Đã ngừng nhận mới. Chỉ xem xét các lượt trong ca.</p>}
       {!!offers.length&&<label className={s.fields}>Lọc theo gói
-        <select value={packageIds.has(program)?program:''} onChange={e=>filterProgram(e.target.value)}>
+        <SearchSelect value={packageIds.has(program)?program:''} onChange={e=>filterProgram(e.target.value)}>
           <option value="">Tất cả gói phù hợp</option>
           {data.programs.filter(p=>packageIds.has(p.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        </SearchSelect>
       </label>}
       {!offers.length&&<p>Chưa xác định được khoảng đủ nguồn lực.</p>}
       {visibleOffers.map(x=><div className={w.slot} key={[x.bed,x.start,x.end,x.packageId].join('/')}>
@@ -308,6 +311,7 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
           <GuideAssignment key={active.visitId} board={data} visit={active} viewer={viewer}
             caption={caption(active.visitId)} control={control} done={()=>open(null)}/>}
         {active.issues.toReversed().map(i=><IssuePanel key={i.id} data={data} control={control} v={active} issue={i}/>)}
+        <VisitInterruption key={active.visitId} data={data} visit={active} control={control} patient={caption(active.visitId)}>
         {current&&<span>{time(current.start)} – {time(current.release)} · Dự kiến {Math.ceil((current.release-current.start)/60000)} phút</span>}
         {assigned&&<small>{assigned.whole?'Một người phụ trách trọn lượt':assigned.changes+' lần đổi người giữa các thủ thuật'} · Khi ngang nhau, ưu tiên {plan?.preference==='BALANCE_LOAD'?'cân bằng tải':'người từng phục vụ'}</small>}
         {active.signedPair&&<p className={s.info}>{current?(hasOverlap(current)?'Kết hợp trong pha máy':'Phương án tuần tự'):'Có chỉ định kết hợp'}</p>}
@@ -323,6 +327,7 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
               onClick={()=>chooseProxy(p.id)}>Ghi thay</button></div>}
         </div>)}
         {tail>0&&<small>Đệm cuối lượt · {tail} phút</small>}
+        </VisitInterruption>
         {proxyStep&&data.mayConfirmForOther&&can(data,'PROXY_COMPLETE')&&
           <ProxyCompletion key={active.visitId+'/'+proxyStep} data={data} visit={active} stepId={proxyStep}
             viewer={viewer} caption={caption(active.visitId)} location={location(active.bed)}

@@ -2,33 +2,46 @@ import {useEffect,useState} from 'react'
 import {useConfirmation} from '../Confirmation'
 import type {Session} from '../resources/resources'
 import {completeExit,dismissExit,exitKeys,exitResult} from '../account/completion-exit'
+import {ApiError} from '../../utils/http'
 import s from './Clinical.module.css'
 
 type Result={key:string;status:Awaited<ReturnType<typeof exitResult>>['status']}
 
 export function CompletionExitStatus({user,busy}:{user:Session;busy:boolean}){
-  const [results,set]=useState<Result[]>([])
+  const [check,read]=useState(0)
+  const [receipt,set]=useState<{user:string;items:Result[];offline:boolean}>()
+  const mine=receipt?.user===user.id?receipt:undefined
+  const results=mine?.items??[]
   const [sending,send]=useState(false)
   const [failed,fail]=useState(false)
   const {ask,modal}=useConfirmation(busy||sending)
   useEffect(()=>{
-    let active=true
+    let active=true,offline=false
     void Promise.all(exitKeys().map(async key=>{
-      try{return {key,...await exitResult(key,user)}}catch{return null}
-    })).then(values=>{if(active)set(values.filter(r=>r!==null))})
+      try{return {key,...await exitResult(key,user)}}catch(error){
+        if(error instanceof TypeError||error instanceof ApiError&&error.status>=500||error instanceof DOMException&&error.name==='TimeoutError')offline=true
+        return null
+      }
+    })).then(values=>{if(active)set({user:user.id,items:values.filter(r=>r!==null),offline})})
     return ()=>{active=false}
-  },[user])
+  },[user,check])
 
-  if(!results.length)return null
+  if(!results.length&&!mine?.offline)return null
   function dismiss(key:string){
     dismissExit(key)
-    set(old=>old.filter(x=>x.key!==key))
+    set(old=>old&&{...old,items:old.items.filter(x=>x.key!==key)})
   }
-  return <div className={s.body}>
-    {results.map(({key,status})=><div className={s.info} key={key}>
-      <p role="status">{status==='RECORDED'?'Công đoạn đã được ghi trước khi rời máy.':
-        status==='CHANGED'?'Công đoạn đã thay đổi. Kiểm tra lại công việc hiện tại.':
-        'Yêu cầu xác nhận trước khi rời máy chưa được ghi.'}</p>
+  return <div className={s.receipts}>
+    {mine?.offline&&<div role="alert" data-state="UNKNOWN">
+      <strong><span aria-hidden="true">?</span>Chưa thể kiểm tra trạng thái</strong>
+      <button disabled={busy||sending} onClick={()=>read(n=>n+1)}>Kiểm tra lại</button>
+    </div>}
+    {results.map(({key,status})=><div data-state={status} key={key}>
+      <p role="status">
+        <span aria-hidden="true">{status==='RECORDED'?'✓':status==='CHANGED'?'↻':'!'}</span>
+        <strong>{status==='RECORDED'?'Đã ghi nhận công đoạn':status==='CHANGED'?'Công đoạn đã thay đổi':'Chưa ghi nhận công đoạn'}</strong>
+        {status==='CHANGED'&&' · Kiểm tra lại công việc hiện tại.'}
+      </p>
       {status==='PENDING'&&<button disabled={busy||sending} onClick={()=>ask({
         title:'Gửi lại xác nhận và đăng xuất?',action:'Gửi lại và đăng xuất',
         message:'Chỉ tiếp tục nếu công đoạn đã thực sự hoàn tất. Hệ thống sẽ đối chiếu yêu cầu đã lưu.',

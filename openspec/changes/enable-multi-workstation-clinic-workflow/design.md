@@ -336,6 +336,10 @@ Migration 081 sau 080 lưu từng lần sửa EXE-11 sau hoàn thiện trong `co
 
 #### Quy tắc giao diện dùng chung
 
+POS-33 áp dụng cho cả bảy module, kể cả màn hình đã có. Dùng chung bộ chọn tìm không dấu từ danh sách có quyền và trường ngày theo [chuẩn nhập nhanh](../../../Docs/design/frontend.md#nhập-nhanh-và-đối-chiếu). Giữ nguyên phạm vi tra mã, ID, ISO, quyền, thứ tự, phiên bản, xác nhận và API. Tên người ký trên chứng từ và người nhập là hai vai trò khác nhau.
+
+Mục tiêu duyệt tại quầy là nhận diện bệnh nhân và giường trong 2 giây, biết bước tiếp trong 3 giây, bắt đầu khi đủ điều kiện trong 1 lần nhấn, hoàn tất thông thường trong 1–2 lần và mở lịch sử trong 1 lần. Đo trên công việc đang mở với nhân viên phòng khám. Kiểm riêng trường hợp ngoại lệ có bước xác nhận. Trên điện thoại mục tiêu vùng chạm chính từ 44 × 44 px, luồng chính không cuộn ngang, có lý do gần nút khóa. Không suy thời gian thao tác thực tế từ ảnh.
+
 Theo [Frontend LLD](../../../Docs/architecture/04-frontend-lld.md), [chuẩn web](../../../Docs/design/frontend.md) và UI-09/10. Dùng [Stitch](../../../Docs/design/stitch/README.md) làm tham khảo khi có. Rà mục tiêu, quyền, nháp, lỗi, bàn phím và trạng thái trước khi hiện thực từng chức năng được giao.
 
 Giữ shell, biến màu và thời gian dùng chung, một vùng toast, một cơ chế xác nhận, ngăn chi tiết có bảo vệ nháp. Tách mã nghiệp vụ khỏi component dùng chung. Kiểm React Bits bản TypeScript + CSS trước khi tự viết hiệu ứng, chỉ tích hợp sau khi kiểm điều kiện sử dụng và tương tác. Giữ nền đặc cho dữ liệu. Không lặp phản hồi khi SSE phát cùng thay đổi. Không trì hoãn thu hồi bằng animation.

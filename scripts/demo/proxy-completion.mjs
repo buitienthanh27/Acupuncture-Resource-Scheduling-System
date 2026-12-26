@@ -60,7 +60,8 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   await form.getByRole('alert').filter({hasText:'Nhập giờ sau'}).waitFor()
   await form.getByLabel('Lý do ghi thay').fill(reason)
   assert.ok(await save.isDisabled())
-  await time.fill(endedLocal)
+  const shown=endedLocal.slice(0,10).split('-').reverse().join('/')+' '+endedLocal.slice(11)
+  await time.fill(shown)
   assert.equal(await save.isEnabled(),true)
   await layout(recorder,'dieu-phoi-ghi-thay')
   for(const width of [1440,1024,390,320]){
@@ -73,7 +74,9 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   await dialog.getByText(new RegExp(actors.performer)).waitFor()
   await recorder.page.keyboard.press('Escape')
   assert.ok(await save.evaluate(el=>el===document.activeElement))
-  assert.equal(await time.inputValue(),endedLocal)
+  assert.equal(await time.inputValue(),shown)
+  const storedTime=await form.locator('input[type=datetime-local]').inputValue()
+  assert.equal(Date.parse(storedTime+'+07:00'),ended)
   assert.deepEqual(await snapshot(),initial)
   await save.tap()
   const [saved]=await Promise.all([

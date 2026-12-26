@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useState,type ReactNode} from 'react'
 import {Gate} from '../intake/IntakePanel'
 import {clock,hour} from '../intake/desk'
@@ -48,9 +49,9 @@ export function CapacityPanel({ui,feedback}:{ui:BoardUI;feedback:ReactNode}){
     {ui.stale?<Note warn>Dữ liệu đã thay đổi. Tải lại để xem dự báo.</Note>:configure?<><h3>Cơ cấu gói của khách mới</h3>
       {!mix.length&&<Note warn>Chưa có gói đủ dữ liệu. Kiểm tra danh mục đã duyệt.</Note>}
       {mix.map((x,i)=><div key={i} className={s.mix}>
-        <label>Gói {i+1}<select value={x.packageId} onChange={e=>edit(mix.map((y,j)=>i===j?{...y,packageId:e.target.value}:y))}>
+        <label>Gói {i+1}<SearchSelect value={x.packageId} onChange={e=>edit(mix.map((y,j)=>i===j?{...y,packageId:e.target.value}:y))}>
           {b.packages.map(p=><option value={p.id} key={p.id} disabled={mix.some((k,j)=>i!==j&&k.packageId===p.id)}>
-            {p.name} · {p.minutes} phút</option>)}</select></label>
+            {p.name} · {p.minutes} phút</option>)}</SearchSelect></label>
         <label>Tỷ lệ (%)<input type="number" min={1} max={100} value={x.weight||''}
           onChange={e=>edit(mix.map((y,j)=>i===j?{...y,weight:Number(e.target.value)}:y))}/></label>
         <button aria-label={'Bỏ gói '+(i+1)} disabled={mix.length===1} onClick={()=>edit(mix.filter((_,j)=>j!==i))}><Icon name="close"/></button>

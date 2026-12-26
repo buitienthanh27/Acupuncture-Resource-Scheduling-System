@@ -7,6 +7,9 @@ context: |
   on the server. Never infer medical privileges, duty or performer from a login.
   See Docs/process/current.md for the current decisions. Look up by requirement
   ID. Do not load historical Windows decisions as current instructions.
+  Follow Docs/process/yhct-vietnam.md. Check official Vietnamese sources first
+  for applicable constraints. Base custom workflows on relevant client recording
+  excerpts and approved decisions. Flag conflicts before changing business rules.
   Node.js 24, Express, strict TypeScript, Zod, pg, PostgreSQL 18, React 19, Vite 8.
   Five central layers. resources-catalog, clinical-operations and
   identity-audit-reporting expose ports, never one another's repositories.
@@ -20,6 +23,7 @@ rules:
   specs:
     - Use gherkin-authoring. Give each requirement and scenario a stable ID.
     - Include observable permission, failure and retry outcomes where relevant.
+    - Trace affected records, actors, versions, timestamps and invariants across the workflow.
   design:
     - Use c4-diagrams when boundaries or flows change. Specify public contracts, table owner, transaction, security, failure and recovery.
     - For UI, follow Docs/design/frontend.md and ARC-09. Review shared components, React Bits fit, motion, feedback and accessibility. Stitch references are optional.
@@ -28,3 +32,4 @@ rules:
   tasks:
     - Order by dependencies, link requirements and scenarios, specify observable verification, keep tasks small.
     - Preserve pending work and separate runtime evidence from plans.
+    - Deliver a screen-by-screen review with images, functions, permissions, test results and outstanding decisions after design and implementation.

@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import type {Ask} from '../Confirmation'
 import { useState } from 'react'
 import { Summary } from '../resources/Panel'
@@ -87,12 +88,12 @@ export function VisitPanel({ui,data,user,visit:v,ask}:Props & {visit:Visit;ask:A
       <div className={s.pair}>{Object.entries(options).map(([k,text])=>
         <button key={k} type="button" aria-pressed={mode===k} onClick={()=>{change(k);set('');verify(false)}}>{text}</button>)}</div>
       {mode==='start'&&<>
-        <label className={b.field}>Bàn khám<select required value={deskId} onChange={e=>desk(e.target.value)}>
+        <label className={b.field}>Bàn khám<SearchSelect required value={deskId} onChange={e=>desk(e.target.value)}>
           <option value="">Chọn bàn</option>{data.desks.map(d=><option key={d.id} value={d.id} disabled={!d.available||taken(d.id)}>
-            {d.code} · {d.name}{!d.available||taken(d.id)?' · Chưa trống':''}</option>)}</select></label>
-        <label className={b.field}>Người trực tiếp khám<select required value={examinerId} onChange={e=>examiner(e.target.value)}>
+            {d.code} · {d.name}{!d.available||taken(d.id)?' · Chưa trống':''}</option>)}</SearchSelect></label>
+        <label className={b.field}>Người trực tiếp khám<SearchSelect required value={examinerId} onChange={e=>examiner(e.target.value)}>
           <option value="">Chọn người khám</option>{data.examiners.map(p=><option key={p.id} value={p.id} disabled={!p.available||taken(p.id)}>
-            {p.code} · {p.name}{!p.available?' · Không trực':taken(p.id)?' · Đang bận':''}</option>)}</select></label>
+            {p.code} · {p.name}{!p.available?' · Không trực':taken(p.id)?' · Đang bận':''}</option>)}</SearchSelect></label>
         <p>{data.examMinutes?'Thời lượng dự kiến '+data.examMinutes+' phút.':'Chưa có chính sách khám được duyệt.'}</p>
       </>}
       {mode==='finish'&&<>

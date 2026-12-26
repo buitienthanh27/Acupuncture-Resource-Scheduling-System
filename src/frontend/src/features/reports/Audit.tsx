@@ -1,3 +1,5 @@
+import SearchSelect from '../../components/SearchSelect'
+import LocalDateField from '../../components/LocalDateField'
 import {useEffect,useState,type FormEvent} from 'react'
 import {Link,useOutletContext} from 'react-router'
 import {SystemNav} from '../account/SystemLayout'
@@ -122,17 +124,17 @@ export function Audit(){
           {[query.actorId,query.action,query.entityType].some(Boolean)?' · Đã lọc':''}</span>
       </button>}
       <form id="audit-filters" className={s.filters} onSubmit={apply}>
-        <label>Từ ngày<input type="date" required value={draft.start} onChange={e=>edit({...draft,start:e.target.value})}/></label>
-        <label>Đến ngày<input type="date" required value={draft.end} onChange={e=>edit({...draft,end:e.target.value})}/></label>
-        <label>Người thao tác<select value={draft.actorId} onChange={e=>edit({...draft,actorId:e.target.value})}>
+        <label>Từ ngày<LocalDateField type="date" required value={draft.start} onValue={value=>edit({...draft,start:value})}/></label>
+        <label>Đến ngày<LocalDateField type="date" required value={draft.end} onValue={value=>edit({...draft,end:value})}/></label>
+        <label>Người thao tác<SearchSelect value={draft.actorId} onChange={e=>edit({...draft,actorId:e.target.value})}>
           <option value="">Tất cả</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.displayName} · {a.username}</option>)}
-        </select></label>
-        <label>Hành động<select value={draft.action} onChange={e=>edit({...draft,action:e.target.value})}>
+        </SearchSelect></label>
+        <label>Hành động<SearchSelect value={draft.action} onChange={e=>edit({...draft,action:e.target.value})}>
           <option value="">Tất cả</option>{Object.entries(actions).map(([key,name])=><option key={key} value={key}>{name}</option>)}
-        </select></label>
-        <label>Đối tượng<select value={draft.entityType} onChange={e=>edit({...draft,entityType:e.target.value})}>
+        </SearchSelect></label>
+        <label>Đối tượng<SearchSelect value={draft.entityType} onChange={e=>edit({...draft,entityType:e.target.value})}>
           <option value="">Tất cả</option>{Object.entries(entities).map(([key,name])=><option key={key} value={key}>{name}</option>)}
-        </select></label>
+        </SearchSelect></label>
         <button className={base.primary}>Lọc</button>
         <button type="button" onClick={()=>{const clean=filters();edit(clean);set(clean);warn(false);refresh();expand(false)}}>Đặt lại</button>
       </form>

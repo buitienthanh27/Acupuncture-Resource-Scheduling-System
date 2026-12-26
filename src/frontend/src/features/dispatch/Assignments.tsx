@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useRef,useState} from 'react'
 import {clock,hour} from '../intake/desk'
 import base from '../resources/Resources.module.css'
@@ -95,10 +96,10 @@ export function Manual({ui,v,feedback}:Props&{v:Patient}){
     }finally{if(!op.signal.aborted)run(false)}
   }
   function employee(key:'employee'|'closer'|'monitor'|'mover',label:string){
-    return <label>{label}<select value={draft[key]} onChange={e=>choose(key,e.target.value)}>
+    return <label>{label}<SearchSelect value={draft[key]} onChange={e=>choose(key,e.target.value)}>
       <option value="">Tự chọn theo lịch trống</option>
       {b.employees.map(x=><option key={x.id} value={x.id} disabled={!x.canTreat||!working(x)||
-        (key==='monitor'&&!x.monitorLimit)}>{x.name} · {availability(x)}{v.prior.includes(x.id)?' · Từng phục vụ':''}</option>)}</select></label>
+        (key==='monitor'&&!x.monitorLimit)}>{x.name} · {availability(x)}{v.prior.includes(x.id)?' · Từng phục vụ':''}</option>)}</SearchSelect></label>
   }
   return <Drawer title="Phân công thủ công" wide sub={titleOf(v)} close={()=>ui.open()} feedback={feedback} busy={ui.busy}
     footer={<><button disabled={!draft.bed||busy||blocked} onClick={()=>void preview()}>{busy?'Đang kiểm tra…':'Kiểm tra lịch'}</button>
@@ -107,20 +108,20 @@ export function Manual({ui,v,feedback}:Props&{v:Patient}){
           exceptions:earlier.map(id=>({earlier:id,later:v.id,reason:reasons[id]}))}})}>Xác nhận phân công</button></>}>
     <h3>{v.items.map(i=>i.name+' · '+i.minutes+' phút').join(' + ')}</h3>
     <div className={s.pair}>
-      <label>Giường điều trị<select value={draft.bed} onChange={e=>choose('bed',e.target.value)}>
+      <label>Giường điều trị<SearchSelect value={draft.bed} onChange={e=>choose('bed',e.target.value)}>
         <option value="">Chọn giường</option>
         {b.beds.filter(x=>x.kind==='TREATMENT_BED').map(x=>{
           const ok=x.state==='READY'&&x.admin==='ACTIVE'
           return <option key={x.id} value={x.id} disabled={!ok}>{x.code} · {ok?'Sẵn sàng':'Chưa sẵn sàng'}</option>
-        })}</select></label>
+        })}</SearchSelect></label>
       {employee('employee','Nhân viên trực tiếp')}
       {!!devices.length&&<>
-        <label>Máy điều trị<select value={draft.machine} onChange={e=>choose('machine',e.target.value)}>
+        <label>Máy điều trị<SearchSelect value={draft.machine} onChange={e=>choose('machine',e.target.value)}>
           <option value="">Tự chọn máy phù hợp</option>
           {b.machines.filter(m=>devices.includes(m.device)).map(x=><option key={x.id} value={x.id}
             disabled={x.admin!=='ACTIVE'||(x.mobility==='FIXED_TO_STATION'&&x.location!==draft.bed)}>
             {x.code} · {x.mobility==='PORTABLE_POOL'?'Di động':x.location?bedName(b,x.location):'Chưa gắn'}{x.occupied?' · Đang bận':''}
-          </option>)}</select></label>
+          </option>)}</SearchSelect></label>
         {employee('monitor','Người giám sát')}{employee('closer','Người kết thúc')}
         {machine?.mobility==='PORTABLE_POOL'&&machine.location!==draft.bed&&employee('mover','Người chuyển máy')}
       </>}

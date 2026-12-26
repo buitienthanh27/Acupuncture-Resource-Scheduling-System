@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useRef,useState} from 'react'
 import {ApiError,read,session} from '../resources/api'
 import b from '../resources/Resources.module.css'
@@ -70,11 +71,11 @@ export function ReviewPanel({ui,data,user,visit:v,back}:Props & {visit:Visit;bac
         {i.started?<p>Đã bắt đầu · Giữ nguyên</p>:<>
           <p className={i.retired||i.limited?b.warning:undefined}>{i.retired?'Đã ngừng sử dụng':i.limited?
             'Vượt giới hạn sử dụng':scope.has(i.id)?'Chờ duyệt lại':'Đã duyệt'}</p>
-          <label className={b.field}>Thủ thuật sau rà soát<select value={selected[i.id]??''} onChange={e=>{
+          <label className={b.field}>Thủ thuật sau rà soát<SearchSelect value={selected[i.id]??''} onChange={e=>{
             set({...selected,[i.id]:e.target.value});permit([]);confirm(false)
           }}><option value="">{i.retired||i.limited?'Chọn thủ thuật thay thế':'Giữ nguyên'}</option>
             {r.methods.filter(m=>m.id!==i.versionId).map(m=><option key={m.id} value={m.id}>{m.name} · Bản {m.version}</option>)}
-          </select></label></>}
+          </SearchSelect></label></>}
       </div>)}
       {r.pairs.some(pair=>pair.some(id=>scope.has(id)))&&<p className={b.warning}>Phê duyệt làm đồng thời cũ của cặp bị ảnh hưởng sẽ mất hiệu lực.</p>}
       {user.roles.some(role=>role==='OWNER'||role==='ADMIN')&&!replacements.length&&r.possible.map(pair=>

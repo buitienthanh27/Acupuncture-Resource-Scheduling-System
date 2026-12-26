@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useState,type ReactNode} from 'react'
 import type {Active} from './dispatch'
 import type {BoardUI} from './useBoard'
@@ -9,9 +10,9 @@ export type Action=(title:string,path:string,fields?:object,options?:{
 export type Controls={ui:BoardUI;a:Active;act:Action}
 export function StaffChoice({ui,label,value,choose,ids}:{ui:BoardUI;label:string;value:string;choose:(x:string)=>void;ids:string[]}){
   const people=ui.board.employees.filter(e=>ids.includes(e.id))
-  return <label>{label}<select value={value} onChange={e=>choose(e.target.value)}>
+  return <label>{label}<SearchSelect value={value} onChange={e=>choose(e.target.value)}>
     <option value="">{people.length?'Chọn nhân viên':'Chưa có người phù hợp'}</option>
-    {people.map(e=><option key={e.id} value={e.id}>{e.name} · {e.code}</option>)}</select></label>
+    {people.map(e=><option key={e.id} value={e.id}>{e.name} · {e.code}</option>)}</SearchSelect></label>
 }
 
 export function ClinicalSource({ui,children}:{ui:BoardUI;children:(employeeId:string,source:string)=>ReactNode}){

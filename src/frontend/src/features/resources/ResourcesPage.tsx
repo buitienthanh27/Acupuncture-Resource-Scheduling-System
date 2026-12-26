@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import { useRef, useState, type ReactNode } from 'react'
 import {EmptyState,LoadingSkeleton} from '../../shared/ui/Workspace'
 import {DataTable,PageHeader,Search} from './Panel'
@@ -137,10 +138,10 @@ export function ResourcesPage() {
                 <Icon name={i ? 'list' : 'grid'} />{name}</button>)}</div>}
           </div>
           {!empty && <Search label={'Tìm ' + label} placeholder={'Tìm theo mã hoặc tên ' + label} query={query} set={search}>
-            {!machinesTab && <select aria-label="Khu vực" value={zone} onChange={e => area(e.target.value)}>
+            {!machinesTab && <SearchSelect aria-label="Khu vực" value={zone} onChange={e => area(e.target.value)}>
               <option value="">Tất cả khu vực</option>
               {[...new Set(data.beds.map(b => b.zone))].sort(compare.compare).map(z => <option key={z} value={z}>{data.rooms?.find(r=>r.code===z)?.name??z}</option>)}
-            </select>}
+            </SearchSelect>}
             <select aria-label="Trạng thái" value={status} onChange={e => filter(e.target.value)}>
               <option value="">Tất cả trạng thái</option>
               {machinesTab ? [...new Set(data.machines.map(machineStatus))].map(m => <option key={m}>{m}</option>) :

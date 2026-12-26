@@ -1,3 +1,4 @@
+import LocalDateField from '../../components/LocalDateField'
 import {useEffect,useMemo,useState,type FormEvent} from 'react'
 import {EmptyState,LoadingSkeleton} from '../../shared/ui/Workspace'
 import {ApiError} from '../resources/api'
@@ -53,9 +54,9 @@ export function CourseTracking({user,now,revision,requestRevision}:{user:Session
   if(current?.forbidden)return <EmptyState title="Vị trí hiện tại thiếu quyền theo dõi đợt mở."/>
   return <section aria-label="Theo dõi đợt mở">
     <form className={s.searchBar+' '+s.trackingFilters} onSubmit={apply}>
-      <label>Từ ngày mốc<input type="date" required value={dates.from} onChange={e=>setDates({...dates,from:e.target.value})}
+      <label>Từ ngày mốc<LocalDateField type="date" required value={dates.from} onValue={value=>setDates({...dates,from:value})}
         aria-invalid={invalid}/></label>
-      <label>Đến ngày mốc<input type="date" required value={dates.to} onChange={e=>setDates({...dates,to:e.target.value})}
+      <label>Đến ngày mốc<LocalDateField type="date" required value={dates.to} onValue={value=>setDates({...dates,to:value})}
         aria-invalid={invalid}/></label>
       <button>Áp dụng</button>
     </form>

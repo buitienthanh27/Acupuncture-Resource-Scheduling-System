@@ -25,7 +25,7 @@ export default function RecordDiffViewer({title,fields,beforeLabel='Trước đ�
       <thead><tr><th scope="col">Trường</th><th scope="col">{beforeLabel}</th><th scope="col">{afterLabel}</th></tr></thead>
       <tbody>{visible.map(field=><tr key={field.id} data-changed={field.before!==field.after}>
         <th scope="row">{field.label}{field.before!==field.after&&<small>Đã đổi</small>}</th>
-        <td>{field.before??'—'}</td><td>{field.after??'—'}</td>
+        <td data-label={beforeLabel}>{field.before??'—'}</td><td data-label={afterLabel}>{field.after??'—'}</td>
       </tr>)}</tbody>
     </table>:<p role="status" className={s.empty}>Không có khác biệt trong các trường hiển thị.</p>}
   </section>

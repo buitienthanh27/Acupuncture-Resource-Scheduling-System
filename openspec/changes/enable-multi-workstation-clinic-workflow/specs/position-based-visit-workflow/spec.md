@@ -955,3 +955,21 @@ Web SHALL giữ Dashboard vận hành, thay Thực hiện trong ngày bằng Bá
 - **GIVEN** một tài khoản thiếu hoặc bị thu hồi quyền báo cáo ngày
 - **WHEN** gọi trực tiếp danh sách, chi tiết hay đường tải Excel
 - **THEN** không trả dữ liệu trái quyền và không ghi nhận đã xuất thành công
+
+### Requirement: POS-33 Nhập nhanh và đối chiếu ngay tại việc đang làm
+Web SHALL cho người dùng chọn và tìm dữ liệu tham chiếu đã có trong phạm vi được phép. Hệ thống MUST giữ nguyên dữ liệu nguồn, quyền, khóa phiên bản và các bước xác nhận có hậu quả.
+
+#### Scenario: POS-33-S1 Chọn dữ liệu nhanh
+- **GIVEN** trường có danh sách bác sĩ, nhân viên, phòng, thủ thuật hoặc đối tượng tương ứng
+- **WHEN** người dùng gõ tên, mã hiển thị có hoặc không dấu, dùng bàn phím hoặc chạm
+- **THEN** chọn đúng giá trị hợp lệ, không gửi form khi tìm hoặc hủy, không chọn mục bị khóa hay mục đã đổi. Trường không có nguồn và căn cứ gốc được nhập theo thực tế.
+
+#### Scenario: POS-33-S2 Thời gian và xử lý ngoại lệ
+- **GIVEN** người dùng chọn ngày ký hoặc xem bước điều trị và vệ sinh
+- **WHEN** đổi thiết bị, kích thước hoặc ngôn ngữ trình duyệt
+- **THEN** ngày hiển thị dd/MM/yyyy, giờ HH:mm hoặc HH:mm:ss để đối chiếu. Mỗi đồng hồ đang chạy hiện riêng. Chờ vệ sinh thấy thời gian cạnh nút khóa. Hết thời gian không tự ghi. Dừng lượt không chọn sẵn cách tính buổi và vẫn cần xác nhận.
+
+#### Scenario: POS-33-S3 Đọc lại đúng kết quả
+- **GIVEN** trạm khác đã cập nhật hoặc phản hồi ghi bị mất
+- **WHEN** người có quyền đối chiếu bước trước khi đăng xuất hoặc giấy kết thúc đợt
+- **THEN** phân biệt đã ghi, chưa ghi và chưa rõ. Khóa xác nhận cũ, cho mở dữ liệu mới, bỏ cảnh báo tạm khi đã đối chiếu đúng lần gửi. Giữ bản gốc, người và mốc ra viện. Trên điện thoại đối chiếu từng cặp trước và sau.

@@ -1,3 +1,5 @@
+import SearchSelect from '../SearchSelect'
+import {ActionMenu} from '../../shared/ui/Workspace'
 import {useEffect,useRef,useState} from 'react'
 import {useEditorState} from '../../features/account/EditorMemory'
 import {useConfirmation} from '../../features/Confirmation'
@@ -81,6 +83,16 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
   return <>
     <div className={s.body}>
       <div className={r.content+' '+(!doctor?r.reviewContent:'')}>
+        {!doctor&&!returning&&<p className={r.nextStep} role="status">{!decision?'Cần bác sĩ kết thúc đợt trước khi rà soát hồ sơ.':
+          current?(!reviewExecution?'Cần người có quyền hoàn thiện hồ sơ kiểm lại phần thực hiện.':
+            discharged?'Đã ra viện. Kiểm lại phần thực hiện, giữ nguyên người và thời điểm ra viện.':
+              'Kiểm từng thay đổi trước khi ghi ra viện. Nếu cần xuất lại báo cáo, lời nhắc vẫn được giữ.'):
+          paperPending?(discharged?'Đợt đã ra viện. Kiểm phần sửa theo giấy gốc. Mốc và người ghi ra viện được giữ.':
+            closure?.requestReason?'Chờ Điều phối gửi bản đã sửa.':'Kiểm phần sửa trước khi hoàn thiện hoặc ghi ra viện.'):
+          waiting?'Đang chờ bác sĩ đã ký gửi lại. Hồ sơ chưa thể hoàn thiện.':
+          data.workOpen?'Còn việc chưa hoàn tất trong đợt. Đối chiếu lượt khám, điều trị, vệ sinh và tài nguyên trước khi xác nhận.':
+          verified?discharge?'Đối chiếu quyết định chuyên môn trước khi ghi ra viện.':'Cần người có quyền ghi ra viện.':
+          complete?'Đối chiếu hồ sơ giấy và các buổi đã thực hiện trước khi xác nhận.':'Bạn chưa có quyền hoàn thiện hồ sơ.'}</p>}
         {doctor?<div className={s.strip}><strong>{closing?'Đã kết thúc lượt này':'Cần bổ sung'}</strong>
           <span>Đã thực hiện <b>{data.completed}{data.total!==null?' / '+data.total:''} buổi</b></span>
         </div>:<RecordSummary data={data} paperPending={paperPending} waiting={waiting}/>}
@@ -99,10 +111,10 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
           <ClosureFields outcome={form.outcome} destination={form.destination} busy={busy} mayComplete={mayFinish}
             change={(outcome,destination)=>update({...form,outcome,destination})}/>
           <label>Người nhận hồ sơ
-            <select value={form.recipient} disabled={busy} onChange={e=>update({...form,recipient:e.target.value})}>
+            <SearchSelect value={form.recipient} disabled={busy} onChange={e=>update({...form,recipient:e.target.value})}>
               <option value="">Chọn người phụ trách</option>
               {data.recipients?.map(person=><option value={person.id} key={person.id}>{person.name}</option>)}
-            </select>
+            </SearchSelect>
           </label>
           {!data.recipients?.length&&<p role="status">Chưa có người đủ quyền nhận hồ sơ.</p>}
         </>}
@@ -111,22 +123,14 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
           <textarea ref={field} rows={4} disabled={busy} required maxLength={closing?255:500} value={form.text}
             onChange={e=>update({...form,text:e.target.value})}/>
         </label>}
-        {!doctor&&!returning&&<p className={r.nextStep} role="status">{!decision?'Cần bác sĩ kết thúc đợt trước khi rà soát hồ sơ.':
-          current?(!reviewExecution?'Cần người có quyền hoàn thiện hồ sơ kiểm lại phần thực hiện.':
-            discharged?'Đã ra viện. Kiểm lại phần thực hiện, giữ nguyên người và thời điểm ra viện.':
-              'Kiểm từng thay đổi trước khi ghi ra viện. Nếu cần xuất lại báo cáo, lời nhắc vẫn được giữ.'):
-          paperPending?(discharged?'Đợt đã ra viện. Kiểm phần sửa theo giấy gốc. Mốc và người ghi ra viện được giữ.':
-            closure?.requestReason?'Chờ Điều phối gửi bản đã sửa.':'Kiểm phần sửa trước khi hoàn thiện hoặc ghi ra viện.'):
-          waiting?'Đang chờ bác sĩ đã ký gửi lại. Hồ sơ chưa thể hoàn thiện.':
-          data.workOpen?'Còn việc chưa hoàn tất trong đợt. Đối chiếu lượt khám, điều trị, vệ sinh và tài nguyên trước khi xác nhận.':
-          verified?discharge?'Đối chiếu quyết định chuyên môn trước khi ghi ra viện.':'Cần người có quyền ghi ra viện.':
-          complete?'Đối chiếu hồ sơ giấy và các buổi đã thực hiện trước khi xác nhận.':'Bạn chưa có quyền hoàn thiện hồ sơ.'}</p>}
         {!doctor&&<RecordTimeline data={data}/>}
       </div>
     </div>
     {(closing||replying||requestMore||complete||discharge||returnPaper||reviewExecution||canTransfer)&&<footer
       className={s.foot+' '+(!doctor?r.actionBar:'')} aria-label={doctor?'Thao tác tại bàn khám':'Thao tác hồ sơ'}>
-      {canTransfer&&!returning&&<button className={r.transfer} disabled={busy} onClick={()=>transfer(true)}>Bàn giao hồ sơ</button>}
+      {canTransfer&&!returning&&((requestMore||complete||discharge||returnPaper||reviewExecution)?
+        <ActionMenu label="Thêm thao tác hồ sơ" disabled={busy} actions={[{label:'Bàn giao hồ sơ',run:()=>transfer(true)}]}/>:
+        <button className={r.transfer} disabled={busy} onClick={()=>transfer(true)}>Bàn giao hồ sơ</button>)}
       {closing&&<Action busy={busy} disabled={!recipient||!text} onClick={()=>recipient&&confirm('Kết thúc đợt điều trị?',
         'Giao hồ sơ cho '+recipient.name+'. Bước này chưa ghi ra viện.','Kết thúc và giao hồ sơ',
         {...ref,action:'CLOSE_COURSE',courseVersion,recordRecipient:recipient.id,decision:text,outcome:form.outcome,
@@ -136,15 +140,15 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
         {...ref,action:'SUBMIT_DETAIL',queryId:query.id,reply:text},'Đã gửi lại hồ sơ.')}>Gửi bổ sung</Action>}
       {returning?<><button disabled={busy} onClick={cancelRequest}>Hủy</button>
         <Action busy={busy} disabled={!text} onClick={()=>form.paper&&closure?
-          confirm('Trả giấy để đính chính?','Điều phối sẽ đối chiếu bản gốc. Hồ sơ chờ bản sửa.','Gửi yêu cầu',
+          confirm('Yêu cầu sửa?','Điều phối sẽ đối chiếu bản gốc. Hồ sơ chờ bản sửa.','Gửi yêu cầu',
             {...record,action:'RETURN_CLOSURE_PAPER',revision:closure.revision,reason:text},'Đã chuyển yêu cầu đính chính.'):
           confirm('Yêu cầu bổ sung?','Chuyển lý do đến bác sĩ đã ký. Hồ sơ sẽ chờ phản hồi.','Gửi yêu cầu',
             {...record,action:'REQUEST_DETAIL',reason:text},'Đã chuyển yêu cầu đến bác sĩ.')}>Gửi yêu cầu</Action></>:
         <>{requestMore&&<button disabled={busy} onClick={()=>update({...form,text:'',returning:true,paper:false})}>Yêu cầu bổ sung</button>}
-          {returnPaper&&<button disabled={busy} onClick={()=>update({...form,text:'',returning:true,paper:true})}>Trả giấy để đính chính</button>}
+          {returnPaper&&<button disabled={busy} onClick={()=>update({...form,text:'',returning:true,paper:true})}>Yêu cầu sửa</button>}
           {reviewPaper&&closure&&<Action busy={busy} onClick={()=>confirm('Đã kiểm phần đính chính?',
             'Xác nhận phần thay đổi khớp bản giấy gốc. Giữ các mốc ra viện đã ghi.','Xác nhận đã kiểm',
-            {...record,action:'REVIEW_CLOSURE_PAPER',revision:closure.revision,confirmed:true},'Đã kiểm phần đính chính.')}>Xác nhận đã kiểm đính chính</Action>}
+            {...record,action:'REVIEW_CLOSURE_PAPER',revision:closure.revision,confirmed:true},'Đã kiểm phần đính chính.')}>Xác nhận bản sửa</Action>}
           {reviewExecution&&<Action busy={busy} onClick={()=>confirm('Đã đối chiếu phần thực hiện?',
             current.procedure+' · '+when.format(current.corrected.start)+'. Xác nhận thay đổi khớp căn cứ. Giữ nguyên các mốc đã ghi.',
             'Xác nhận đã kiểm',{...record,action:'REVIEW_EXECUTION',reviewId:current.id,confirmed:true},
@@ -185,10 +189,10 @@ function Transfer({data,patient,viewer,control,dismiss}:Pick<Props,'data'|'viewe
     <strong>{patient}</strong>
     {error?<div role="alert">Chưa tải được người nhận. <button onClick={()=>{fail(false);retry(n=>n+1)}}>Thử lại</button></div>:
       !targets?<p role="status">Đang tải người nhận…</p>:!targets.length?<p>Chưa có người khác đủ quyền nhận hồ sơ.</p>:
-        <label>Người nhận bàn giao<select value={id} disabled={control.busy} onChange={e=>choose(e.target.value)}>
+        <label>Người nhận bàn giao<SearchSelect value={id} disabled={control.busy} onChange={e=>choose(e.target.value)}>
           <option value="">Chọn người nhận</option>
           {targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-        </select></label>}
+        </SearchSelect></label>}
     <Action busy={control.busy} disabled={!target} onClick={()=>target&&ask({title:'Chuyển hồ sơ cho '+target.name+'?',
       message:patient+'. Bạn sẽ mất quyền xem hồ sơ này sau khi chuyển.',action:'Xác nhận bàn giao',
       run:()=>void control.send(data,{action:'TRANSFER_RECORD',visitId:data.visitId,visitVersion:data.visitVersion,

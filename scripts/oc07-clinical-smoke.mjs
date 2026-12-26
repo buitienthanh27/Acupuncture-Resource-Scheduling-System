@@ -23,10 +23,11 @@ const proxyCompletion=process.argv.includes('--proxy-completion')
 const recordRecheck=process.argv.includes('--record-recheck')
 const workspaceUX=process.argv.includes('--workspace-ux')
 const workspaceReadiness=process.argv.includes('--workspace-readiness')
+const interruptWorkspace=process.argv.includes('--interrupt-workspace')
 const paperClosure=process.argv.includes('--paper-closure')
 let fixture
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
-  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||workspaceReadiness?
+  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -82,7 +83,7 @@ clinicalSmoke: try {
   browser = await launchBrowser()
   const station=async i=>{
     const origin=demo.origin
-    const profile=await browser.newContext(i===2?{hasTouch:true,reducedMotion:'reduce'}:{})
+    const profile=await browser.newContext(i===2?{hasTouch:true,reducedMotion:'reduce'}:{hasTouch:paperClosure})
     const page=await profile.newPage()
     page.setDefaultTimeout(12000)
     await page.setViewportSize(i?{width:1024,height:768}:{width:1440,height:900})
@@ -153,7 +154,7 @@ clinicalSmoke: try {
       await x.page.evaluate(()=>document.fonts.ready.then(()=>undefined))
       assert.deepEqual(await x.page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,main section')].filter(
         e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>[e.tagName,e.clientWidth,e.scrollWidth])),[],file+' '+width)
-      if(process.env.CLINICFLOW_SHOTS&&[1440,390].includes(width))await x.page.screenshot({path:process.env.CLINICFLOW_SHOTS+'/'+file+width+'.png'})
+      if(process.env.CLINICFLOW_SHOTS&&[1440,390].includes(width))await x.page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SHOTS+'/'+file+width+'.png'})
     }
     await x.page.setViewportSize(previous)
   }
@@ -821,7 +822,7 @@ clinicalSmoke: try {
     await step('Bắt đầu Thiết lập')
     if(sharedExit){
       const {exerciseSharedExit}=await import('./demo/shared-exit.mjs')
-      await exerciseSharedExit({fixture,station,c,id,click,confirm,patient,read,layout})
+      await exerciseSharedExit({fixture,station,c,id,click,confirm,patient,read,write,layout})
       assert.deepEqual(errors,[])
       break clinicalSmoke
     }
@@ -893,6 +894,18 @@ clinicalSmoke: try {
       await step('Bắt đầu Trực tiếp')
       await button(c,'Hoàn tất Trực tiếp').waitFor()
       assert.ok(await button(c,'Hoàn tất Chạy máy').isDisabled())
+      if(interruptWorkspace){
+        const [completed]=await Promise.all([
+          c.page.waitForResponse(r=>r.url()===c.origin+'/api/v1/flow'&&r.request().method()==='POST'&&
+            r.request().postDataJSON()?.command?.action==='COMPLETE_STEP'),
+          step('Hoàn tất Trực tiếp'),
+        ])
+        assert.equal(completed.status(),200)
+        const {exerciseInterruptWorkspace}=await import('./demo/interrupt-workspace.mjs')
+        await exerciseInterruptWorkspace({fixture,b,c,id,allocation,click,confirm,step,button,board,layout})
+        assert.deepEqual(errors,[])
+        break clinicalSmoke
+      }
       const running=async()=> (await read(c)).steps.filter(s=>s.status==='IN_PROGRESS').map(s=>[s.id,s.started,s.deadline])
       const clocks=await running()
       assert.equal(clocks.length,2)

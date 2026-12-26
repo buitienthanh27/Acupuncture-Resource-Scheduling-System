@@ -44,11 +44,13 @@ export type Detail=Stamp & RecordData & {guiding?:boolean;visitId:string;visitVe
   mayReviewCategory?:boolean;mayReviewDiagnosis?:boolean;
   screeningPending?:boolean;
   pressure?:{systolic:number|null;diastolic:number|null;at:number|null};returning?:boolean;total:number|null;completed:number;measured:boolean;options?:Options;sessionVersion:number;sessionStatus:string;steps?:Step[];issues?:Issue[];
-  bedCode?:string;cleanAfter:number|null}
+  bedCode?:string;cleanAfter:number|null;cleanupReadyAt?:number|null}
 export type BoardVisit={visitId:string;state:string;version:number;since:number;measured:boolean;screeningPending:boolean;guiding:boolean;guidanceDone:boolean;desk:string|null;
   reviewStatus?:{id:string;version:number;status:string}|null;
   overrun?:{courseVersion:number;completed:number;total:number;approved:boolean}|null;
-  doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null;itemNames:Record<string,string>;methods:string[];signedPair:boolean;issues:Issue[];sessionVersion:number|null;phases:Phase[]}
+  doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null;
+  treatmentOutcome:'NORMAL'|'INTERRUPTED_PRESERVED'|'INTERRUPTED_COUNTED'|null;
+  itemNames:Record<string,string>;methods:string[];signedPair:boolean;issues:Issue[];sessionVersion:number|null;phases:Phase[]}
 export type Bed={id:string;code:string;zone:string;admin:string;state:'READY'|'RESERVED'|'IN_TREATMENT'|'CLEANING'}
 export type Part={kind:string;item:string;employee:string;equipment:string|null;start:number;end:number;busyUntil:number}
 export type Placement={visit:string;bed:string;start:number;release:number;parts:Part[]}

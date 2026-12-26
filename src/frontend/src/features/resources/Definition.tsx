@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import type { Catalog, Procedure, Step, Package, Policy, Kind, Revision } from './catalog'
 import { useState } from 'react'
 import { Icon } from './Art'
@@ -154,9 +155,9 @@ function ProcedureForm({p,set,data}:{p:Procedure;set(p:Procedure):void;data:Cata
 function SequenceForm({p,set,data}:{p:Package|Policy;set(v:Pick<Policy,'sequence'|'concurrentPairs'>):void;data:Catalog}) {
   const ids=[...new Set('procedureIds' in p?p.procedureIds:active(data).map(r=>r.procedureId))]
   const [a,left]=useState(''),[b,right]=useState('')
-  const choices=(value:string,pick:(v:string)=>void,label:string)=><select aria-label={label} value={value}
+  const choices=(value:string,pick:(v:string)=>void,label:string)=><SearchSelect aria-label={label} value={value}
     onChange={e=>pick(e.target.value)}><option value="">{label}</option>
-    {ids.map(id=><option value={id} key={id}>{title(data,id)}</option>)}</select>
+    {ids.map(id=><option value={id} key={id}>{title(data,id)}</option>)}</SearchSelect>
   const valid=a && b && a!==b && ids.includes(a) && ids.includes(b) && !p.concurrentPairs.some(pair=>pair.includes(a)&&pair.includes(b))
   return <div className={s.stack}>
     <label className={s.field}>Thứ tự thực hiện<select value={p.sequence}
@@ -177,9 +178,9 @@ function PackageForm({p,set,data}:{p:Package;set(p:Package):void;data:Catalog}){
     <div className={s.split}><div className={s.stack}>
       <label className={s.field}>Số buổi mặc định (có thể để trống)<input type="number" min="1" value={p.defaultSessions??''}
         onChange={e=>set({...p,defaultSessions:e.target.value?+e.target.value:null})}/></label>
-      <label className={s.field}>Thêm thủ thuật<select value="" onChange={e=>update([...p.procedureIds,e.target.value])}>
+      <label className={s.field}>Thêm thủ thuật<SearchSelect value="" onChange={e=>update([...p.procedureIds,e.target.value])}>
         <option value="" disabled>Chọn thủ thuật đã duyệt</option>
-        {active(data).map(r=><option key={r.id} value={r.procedureId}>{r.data.name} · {r.data.totalMinutes} phút</option>)}</select></label>
+        {active(data).map(r=><option key={r.id} value={r.procedureId}>{r.data.name} · {r.data.totalMinutes} phút</option>)}</SearchSelect></label>
       {p.procedureIds.map((id,i)=><div className={s.heading} key={i}><strong>{i+1}. {title(data,id)}</strong>
         <Position i={i} n={p.procedureIds.length} change={delta=>update(move(p.procedureIds,i,delta))}/></div>)}
     </div><Timeline parts={p.procedureIds.map(id=>[title(data,id),byId(data,id)?.data.totalMinutes??0])}/></div>

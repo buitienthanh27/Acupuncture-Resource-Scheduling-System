@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useState} from 'react'
 import {EmptyState} from '../../shared/ui/Workspace'
 import {Icon} from './Art'
@@ -62,8 +63,8 @@ function EntryEditor({ui,data,close,target}:Props&{target:Target;close():void}){
     action={row?'Lưu thay đổi':title} commit={commit} optionalReason
     invalid={stale||conflict||!name.trim()||(!row&&!/^[A-Z0-9_-]{1,32}$/.test(code))}>
     {stale&&<p role="alert">Dữ liệu đã thay đổi. Mở lại để xem phiên bản hiện tại.</p>}
-    {disease&&<label className={s.field}>Nhóm bệnh<select value={groupId} onChange={e=>select(e.target.value)}>
-      {source.groups.filter(g=>g.active).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
+    {disease&&<label className={s.field}>Nhóm bệnh<SearchSelect value={groupId} onChange={e=>select(e.target.value)}>
+      {source.groups.filter(g=>g.active).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</SearchSelect></label>}
     <label className={s.field}>Mã {label}<input value={code} maxLength={32} required readOnly={!!row}
       onChange={e=>setCode(e.target.value.trim().toUpperCase())}/></label>
     {!row&&<small>Dùng chữ A–Z, số, gạch ngang hoặc gạch dưới.</small>}

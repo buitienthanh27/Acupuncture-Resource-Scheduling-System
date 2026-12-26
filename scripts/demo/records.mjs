@@ -199,7 +199,11 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   assert.equal(checked.verified,true)
   assert.equal(checked.mayRecordDischarge,false)
   assert.equal(checked.completed,before.completed)
-  await click(desk,'Bàn giao hồ sơ')
+  const more=desk.page.getByRole('button',{name:'Thêm thao tác hồ sơ'})
+  if(await more.isVisible()){
+    await more.click()
+    await desk.page.getByRole('menuitem',{name:'Bàn giao hồ sơ'}).click()
+  }else await click(desk,'Bàn giao hồ sơ')
   await desk.page.getByLabel('Người nhận bàn giao').selectOption({label:'Hồ sơ có quyền ra viện'})
   await layout(desk,'ban-giao-ho-so')
   if(process.env.CLINICFLOW_SHOTS)await captureDialog(desk,'ban-giao-ho-so')

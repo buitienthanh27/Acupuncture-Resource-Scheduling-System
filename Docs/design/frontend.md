@@ -4,6 +4,8 @@
 
 ## 1. Từ thao tác đến giao diện
 
+Trước khi dựng luồng, áp dụng [quy tắc đối chiếu YHCT và báo cáo từng màn hình](../process/yhct-vietnam.md). Lấy công việc thực tế của khách làm điểm xuất phát cho thao tác, cách gọi và thứ tự xử lý trong giới hạn đã xác minh. Sau mỗi đợt thiết kế và mỗi phần đã triển khai, gửi ảnh hoặc bản xem được, hướng dẫn từng chức năng, quyền, kết quả, ngoại lệ và điểm cần chủ dự án duyệt. Dán nhãn rõ bản thiết kế, ảnh kiểm thử và nội dung chưa chạy.
+
 Với phần giao diện mới hoặc đang chỉnh, áp dụng cách tổ chức của `E:\DuThanhDuoc\ReactJs-Super\Shopee\ShopeeClone`. Trang nằm ở `src/frontend/src/pages/<TênTrang>` với `index.ts` và `components/<TênComponent>` cho thành phần chỉ dùng tại trang. Thành phần dùng chung nằm ở `src/frontend/src/components`. Tách hook vào `hooks`, hợp đồng kiểu vào `types/*.type.ts`, lời gọi theo miền vào `apis/*.api.ts` và dùng một client HTTP tại `utils/http.ts`. Xem [MedicalRecords](../../src/frontend/src/pages/MedicalRecords/MedicalRecords.tsx). Tái sử dụng khung điều hướng, phiên, quyền, SSE và các primitive giao diện ClinicFlow đang có.
 
 - Xác định ai làm, đối tượng nào, mục tiêu, thao tác thường gặp, kết quả và đường phục hồi. Giữ người dùng ở ngữ cảnh hiện tại khi có thể. Một hành động chính cho mỗi vùng làm việc. Không yêu cầu lý do hoặc xác nhận lặp nếu nghiệp vụ không cần.
@@ -30,6 +32,16 @@ Dùng một bộ biến CSS theo vai trò cho cả ứng dụng và các lớp m
 - Dùng Be Vietnam Pro, Segoe UI dự phòng. Nội dung 14px, tiêu đề trang 24px, số thời gian thẳng cột. Lưới khoảng cách 4/8px, vùng thao tác cảm ứng tối thiểu 44×44px. Nút chính, phụ, dạng chữ và nguy hiểm dùng cùng chiều cao 40px trên desktop, bo 8px, cùng hành vi focus, nhấn và chờ.
 - Khung bảng lấp đầy phần còn lại, cuộn trong thân, giữ tiêu đề và chân trang. Thử 0, 3 và nhiều dòng. Không bịa dòng, giữ nền trắng khi ít bản ghi. Đổi trang giữ shell và sidebar, chỉ cập nhật vùng cần đổi. Giữ bộ lọc, vị trí cuộn và mục chọn khi còn đúng người và quyền.
 
+### Nhập nhanh và đối chiếu
+
+Áp dụng khi rà lại màn hình cũ và khi phát triển mới cho cả bảy module. Hệ thống kiểm điều kiện, người dùng nhìn thấy đúng đối tượng, việc tiếp theo và điều cần chú ý.
+
+- Dữ liệu tham chiếu dùng [SearchSelect](../../src/frontend/src/components/SearchSelect). Lọc tại chỗ theo tên hoặc mã được phép hiển thị, có hoặc không dấu. Tôn trọng nhóm, mục khóa, phiên bản và ID. Đổi quyền, hết phiên hoặc nguồn thay đổi phải hủy lựa chọn cũ. Không dùng dòng đầu thay quyết định của người dùng. Các trạng thái ngắn và quyết định cần so sánh được chọn trực tiếp. Trường mở có thể gợi ý giá trị từng dùng khi đúng nghĩa và phạm vi.
+- Bàn phím theo [W3C APG](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/). Khi focus ở trường, gõ hoặc nhấn Enter để mở, ↑ ↓ để tìm, Enter chọn và Escape hủy rồi trả focus. Không chiếm phím toàn cục hay xác nhận khi đang gõ tiếng Việt. Trên điện thoại, chạm để mở danh sách phía dưới, chạm mục để chọn, chỉ mở bàn phím khi cần tìm. Vùng chạm chính tối thiểu 44 × 44 px.
+- Dùng [LocalDateField](../../src/frontend/src/components/LocalDateField) để nhập ngày/tháng/năm, giờ 24 h, có lịch. Ví dụ 05/06/2026 là ngày 5 tháng 6. Hợp đồng giữ ISO và mốc Việt Nam. Nhật ký chi tiết dùng HH:mm:ss khi cần đối chiếu, đếm ngược dùng mm:ss.
+- Ưu tiên một nút chính đúng quyền. Giữ nhận diện và các đồng hồ đang chạy, đặt thời gian chờ ngay cạnh nút khóa. Lịch sử mở theo nhu cầu, so sánh theo từng trường trên màn hình hẹp. Trạng thái đã ghi, chưa ghi, chưa rõ phải khác nhau bằng chữ, biểu tượng và hành động. Khi chưa rõ, đọc lại đúng đối tượng và phiên bản. Không tự ghi lại hay ngầm xác nhận.
+- Kiểm cả dữ liệu trống, trùng tên, chọn bằng chạm, hủy, lưu nháp, mất quyền và mạng. Không dùng thao tác điền thẳng của automation thay cho kiểm tương tác bộ chọn. Mục tiêu thời gian nhận diện cần đo với nhân viên thật.
+
 ## 3. Quy tắc phản hồi
 
 | Tình huống | Đặt phản hồi ở đâu | Ví dụ |
@@ -42,7 +54,7 @@ Dùng một bộ biến CSS theo vai trò cho cả ứng dụng và các lớp m
 | Quyết định có hậu quả, bỏ nháp | Modal chung, nêu đối tượng, tác động và hành động cụ thể | Khóa tài khoản? Các phiên của tài khoản này sẽ kết thúc. |
 | Hết phiên, đổi người, mất quyền | Ẩn dữ liệu ngay, dừng luồng cũ, dọn thông báo và lớp nổi, chuyển sang trạng thái an toàn | Cần đăng nhập lại. |
 
-**Toast.** Một vùng thông báo dùng chung. Desktop ở góc trên phải dưới thanh công cụ, cách biên 16px. Mobile đặt phía trên thanh dưới và bàn phím, chừa vùng an toàn. Không che nút, dòng đang chọn hay focus. Khi modal đang mở, phản hồi liên quan ở trong modal, tin khác chờ. Tối đa hai toast desktop, một trên mobile. Gộp theo sự kiện, không phát lại do F5, đổi trang hay SSE. Tin thường tự ẩn sau 4 giây, tạm dừng khi hover hoặc focus, có nút đóng. Việc bắt buộc xử lý luôn còn ở màn hình. Dùng `role="status"` cho tin thường, `role="alert"` chỉ khi thật sự khẩn. Không đọc lặp, không hiện tên bệnh nhân, mã định danh hoặc bí mật trong toast.
+**Toast.** Một vùng thông báo dùng chung. Desktop ở góc trên phải dưới thanh công cụ, cách biên 16px. Mobile đặt phía trên thanh dưới và bàn phím, chừa vùng an toàn. Không che nút, dòng đang chọn hay focus. Khi modal đang mở, phản hồi liên quan ở trong modal, tin khác chờ. Tối đa hai toast desktop, một trên mobile. Gộp theo sự kiện, không phát lại do F5, đổi trang hay SSE. Tin thường tự ẩn sau 3 giây, tạm dừng khi hover hoặc focus, có nút đóng. Việc bắt buộc xử lý luôn còn ở màn hình. Dùng `role="status"` cho tin thường, `role="alert"` chỉ khi thật sự khẩn. Không đọc lặp, không hiện tên bệnh nhân, mã định danh hoặc bí mật trong toast.
 
 **Modal và drawer.** Tái sử dụng [Confirmation, useConfirmation và useDrawer](../../src/frontend/src/features/Confirmation.tsx). Form dài mở trong drawer, phần đầu và nút lưu cố định. Modal xác nhận nằm giữa, focus ban đầu ở lựa chọn an toàn, Tab trong lớp trên cùng, trả focus về nguồn khi đóng. Escape và nhấp ngoài chỉ hủy lớp trên, không xác nhận thay. Không đóng vì kéo chuột từ trong ra ngoài. Có nháp thì hỏi bỏ nháp. Đang ghi thì chặn đóng và gửi lại. Mất quyền ưu tiên che dữ liệu tức thời, kể cả đang chạy hiệu ứng.
 

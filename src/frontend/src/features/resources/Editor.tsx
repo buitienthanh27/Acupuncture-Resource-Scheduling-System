@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useDrawer} from '../Confirmation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError, history } from './api'
@@ -96,6 +97,7 @@ export function Editor({ value: d, data, change, manage, busy, blocked, feedback
     }
   }, [])
 
+  const locations=[...new Set(data.machines.flatMap(m=>m.storageZone?[m.storageZone]:[]))]
   function field(key: 'code' | 'zone' | 'name' | 'device', label: string, max: number, options?: string[]) {
     const error = (attempted || d[key]) && errors[key]
     const list = options ? key + '-list' : undefined
@@ -183,13 +185,13 @@ export function Editor({ value: d, data, change, manage, busy, blocked, feedback
             {field('name', machine ? 'Tên máy' : 'Tên trạm', 100)}
             {machine && field('device', 'Loại thiết bị', 32, data.machines.map(m => m.device))}
             {!machine&&data.rooms?<label className={s.field}>Phòng
-              <select required value={d.zone} onChange={e=>patch({zone:e.target.value})}>
+              <SearchSelect required value={d.zone} onChange={e=>patch({zone:e.target.value})}>
                 <option value="">Chọn phòng</option>
                 {data.rooms.map(r=><option key={r.id} value={r.code}>{r.name} · {r.code}</option>)}
-              </select>
+              </SearchSelect>
               {!data.rooms.length&&<small>Thêm phòng trong Nguồn lực trước khi lập trạm.</small>}
               {attempted&&errors.zone&&<small role="alert">Chọn phòng cho trạm.</small>}
-            </label>:field('zone', machine ? 'Vị trí cất máy' : 'Khu vực', 64, machine ? [] : data.beds.map(b => b.zone))}
+            </label>:field('zone', machine ? 'Vị trí cất máy' : 'Khu vực', 64, machine ? locations : data.beds.map(b => b.zone))}
             {creating && <small>{machine ? 'Máy mới chưa gắn vào trạm.' : 'Trạm mới sẽ nằm cuối khu vực sau khi lưu.'}</small>}
             {(creating || bed || d.mode==='editMachine') && <small>Nhật ký · {command(d, data, bed).reason}</small>}
           </>}
@@ -200,13 +202,13 @@ export function Editor({ value: d, data, change, manage, busy, blocked, feedback
             </div>
             <div className={s.field}>
               <label htmlFor="install">{current ? 'Chọn máy thay thế' : 'Chọn máy cố định'} <em>*</em></label>
-              <select id="install" required value={d.install} aria-describedby="machine-help"
+              <SearchSelect id="install" required value={d.install} aria-describedby="machine-help"
                 aria-invalid={!!(attempted || d.install) && !!errors.install} onChange={e => patch({ install: e.target.value })}>
                 <option value="">Chọn máy cố định còn trống</option>
                 {data.machines.filter(m => m.id !== current?.id || m.id === d.install)
                   .sort((a,b) => Number(available(b)) - Number(available(a)) || a.code.localeCompare(b.code, 'vi', { numeric: true }))
                   .map(m => <option key={m.id} value={m.id} disabled={!available(m)}>{m.code} · {m.name} ({choice(m, data)})</option>)}
-              </select>
+              </SearchSelect>
               <small id="machine-help">{(attempted || d.install) && errors.install ?
                 <span role="alert">{errors.install}</span> : current ? 'Giữ máy hiện tại cho tới khi xác nhận thành công.' : 'Chỉ gắn máy cố định đang trống.'}</small>
             </div>
@@ -217,7 +219,8 @@ export function Editor({ value: d, data, change, manage, busy, blocked, feedback
           {d.mode === 'detach' && <>
             <p className={s.hint}>Tháo {current?.code} khỏi {bed?.code}. Lịch sử gắn máy được giữ nguyên.</p>
             <label className={s.field}>Vị trí cất máy
-              <input required maxLength={64} value={d.storage ?? ''} onChange={e=>patch({ storage:e.target.value })} />
+              <datalist id="storage-zones">{locations.map(zone=><option key={zone} value={zone}/>)}</datalist>
+              <input list="storage-zones" required maxLength={64} value={d.storage ?? ''} onChange={e=>patch({ storage:e.target.value })} />
               {attempted && errors.zone && <small role="alert">{errors.zone}</small>}
             </label>
           </>}

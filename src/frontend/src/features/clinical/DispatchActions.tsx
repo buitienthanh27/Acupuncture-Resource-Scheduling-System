@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useState} from 'react'
 import {useEditorState} from '../account/EditorMemory'
 import {useConfirmation,type Ask} from '../Confirmation'
@@ -117,24 +118,24 @@ export function ManualAssignment({data,control,visit,caption,preview,close,draft
       })()})
   }
   function person(key:'employee'|'monitor'|'closer'|'mover',title:string){
-    return <label>{title}<select value={choice[key]??''} onChange={e=>change({[key]:e.target.value||null})}>
+    return <label>{title}<SearchSelect value={choice[key]??''} onChange={e=>change({[key]:e.target.value||null})}>
       <option value="">Chọn người phù hợp theo lịch</option>
       {(key==='employee'?staff:data.technicians).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-    </select></label>
+    </SearchSelect></label>
   }
   return <Sheet title="Phân thủ công" dismiss={dismiss} busy={control.busy}>
     <div className={w.patient}><strong>{caption}</strong><small>{patient?.methods.join(' · ')}</small></div>
     {!option||!patient||!can(data,'ALLOCATE')?<p role="alert" className={s.warning}>Lượt không còn chờ phân hoặc quyền đã thay đổi. Kiểm tra lại bảng.</p>:<>
       <fieldset disabled={control.busy} className={w.fields}>
-        <label>Phòng và giường<select value={bed?.id??''} onChange={e=>change({bed:e.target.value,machine:null})}>
+        <label>Phòng và giường<SearchSelect value={bed?.id??''} onChange={e=>change({bed:e.target.value,machine:null})}>
           <option value="">{beds.length?'Chọn giường trống':'Chưa có giường trống'}</option>
           {beds.map(b=><option key={b.id} value={b.id}>{b.zone} / {b.code}</option>)}
-        </select></label>
+        </SearchSelect></label>
         {person('employee',option.doctor?'Bác sĩ trực tiếp':'Người thực hiện')}
-        {option.machineRequired&&!missing&&<label>Máy điều trị<select value={choice.machine??''} onChange={e=>change({machine:e.target.value||null,mover:null})}>
+        {option.machineRequired&&!missing&&<label>Máy điều trị<SearchSelect value={choice.machine??''} onChange={e=>change({machine:e.target.value||null,mover:null})}>
           <option value="">Chọn máy phù hợp theo lịch</option>
           {machines.map(m=><option key={m.id} value={m.id}>{m.code} · {m.name}</option>)}
-        </select></label>}
+        </SearchSelect></label>}
         {(option.monitor||option.closer||option.machineRequired)&&<details>
           <summary>Phân người theo công đoạn</summary>
           {option.monitor&&person('monitor','Giám sát máy')}

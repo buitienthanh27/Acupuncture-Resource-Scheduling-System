@@ -28,8 +28,7 @@ export const labels:Record<string,string>={
   CLOSE_WITH_PAPER:'Kết thúc đợt theo giấy bác sĩ ký',CORRECT_CLOSURE_PAPER:'Đính chính giấy kết thúc đợt',
 }
 export const personalAction=(key:string)=>key==='CONFIRM_FOR_OTHER'?'PROXY_COMPLETE':key==='RECORD_DISCHARGE'?'DISCHARGE':key
-export const match=(value:string,key:string)=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d')
-  .includes(key.trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d'))
+export {match} from '../../utils/search'
 export function toggle(values:string[],key:string){
   return values.includes(key)?values.filter(k=>k!==key):[...values,key]
 }

@@ -1,3 +1,4 @@
+import LocalDateField from '../../components/LocalDateField'
 import {useRef,useEffect,useState} from 'react'
 import {Link} from 'react-router'
 import {DeskModal} from '../Confirmation'
@@ -58,10 +59,10 @@ function Period({applied,current,apply,change}:{applied:Range;current:Range|null
     <label>Phạm vi<select value={mode} onChange={e=>{choose(e.target.value as Scope);warn(false)}}>
       {scopes.map(x=><option key={x} disabled={x==='Ca hiện tại'&&!current}>{x}</option>)}
     </select></label>
-    {mode==='Cả ngày'?<label>Ngày báo cáo<input type="date" value={date} required onChange={e=>setDate(e.target.value)}/></label>:
+    {mode==='Cả ngày'?<label>Ngày báo cáo<LocalDateField type="date" value={date} required onValue={value=>setDate(value)}/></label>:
       mode==='Ca hiện tại'?<p>{current?stamp(current):'Chưa có ca hiện tại'}</p>:<>
-      <label>Từ<input type="datetime-local" required value={from} onChange={e=>start(e.target.value)}/></label>
-      <label>Đến (không gồm)<input type="datetime-local" required value={to} onChange={e=>end(e.target.value)}/></label>
+      <label>Từ<LocalDateField type="datetime-local" required value={from} onValue={value=>start(value)}/></label>
+      <label>Đến (không gồm)<LocalDateField type="datetime-local" required value={to} onValue={value=>end(value)}/></label>
     </>}
     <button type="submit" className={base.primary}>Áp dụng</button>
     {error&&<p role="alert" className={s.alert}>Chọn khoảng thời gian có mốc kết thúc sau mốc bắt đầu.</p>}

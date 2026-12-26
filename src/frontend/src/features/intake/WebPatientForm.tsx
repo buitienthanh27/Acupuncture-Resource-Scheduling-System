@@ -1,3 +1,4 @@
+import LocalDateField from '../../components/LocalDateField'
 import {useEffect,useRef,useState} from 'react'
 import usePatientFieldErrors from '../../hooks/usePatientFieldErrors'
 import type {PatientDraft as Draft} from '../../types/patient.type'
@@ -93,7 +94,7 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
             value={draft.phone} onChange={e=>edit('phone',e.target.value)}/></label>{error('phone')}</div>
           <label className={s.check}><input type="checkbox" checked={draft.unknown} onChange={e=>edit('unknown',e.target.checked)}/> Chưa rõ năm sinh</label>
           {!draft.unknown&&<div><div className={s.fields}>
-            <label>Ngày sinh<input {...field('birth')} type="date" min="1900-01-01" max={today} disabled={!!draft.birthYear} value={draft.birthDate} onChange={e=>edit('birthDate',e.target.value)}/></label>
+            <label>Ngày sinh<LocalDateField {...field('birth')} type="date" min="1900-01-01" max={today} disabled={!!draft.birthYear} value={draft.birthDate} onValue={value=>edit('birthDate',value)}/></label>
             <label>Năm sinh<input {...field('birth')} type="number" min={1900} max={today.slice(0,4)} disabled={!!draft.birthDate} value={draft.birthYear} onChange={e=>edit('birthYear',e.target.value)}/></label>
           </div>{error('birth')}</div>}
           {canLookup&&<div><label>Số căn cước <small>Không bắt buộc</small><input {...field('number')} inputMode="numeric" autoComplete="off"

@@ -77,7 +77,7 @@ function Exceptions({data,control,steps,close}:{data:Detail;control:Control;step
 
 export function Technician({data,job,control}:{data:Detail;job:Job;control:Control}){
   const [early,review]=useState<Step|null>(null)
-  const [leaving,leave]=useState(false),[exitId,chooseExit]=useState('')
+  const [exitVersion,leave]=useState<number|null>(null),[exitId,chooseExit]=useState('')
   const [reason,note]=useState(''),[error,fail]=useState(false)
   const {ask,modal}=useConfirmation(control.busy)
   const [show,open]=useEditorState('report-open-'+data.visitId,false)
@@ -86,7 +86,8 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
   const pending=steps.filter(x=>['IN_PROGRESS','PLANNED','PAUSED'].includes(x.status)).sort((a,b)=>a.planned-b.planned)
   const live=pending.filter(active).sort((a,b)=>Number(b.canFinish)-Number(a.canFinish))
   const finishable=live.filter(x=>x.canFinish)
-  const exitStep=finishable.length===1?finishable[0]:finishable.find(x=>x.id===exitId)
+  const exitChanged=exitVersion!==sessionVersion||!finishable.length||!!exitId&&!finishable.some(x=>x.id===exitId)
+  const exitStep=exitChanged?undefined:finishable.find(x=>x.id===exitId)
   const earlyExit=exitStep?.deadline!=null&&now<exitStep.deadline
   const paused=pending.find(x=>x.status==='PAUSED')
   const next=pending.find(x=>x.status==='PLANNED'&&ready(x,now))
@@ -96,6 +97,10 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
   function close(){review(null);note('');fail(false)}
   const dismiss=()=>reason.trim()?ask({title:'Bỏ lý do hoàn tất sớm?',message:'Công đoạn vẫn đang chạy.',action:'Bỏ thay đổi',danger:true,run:close}):close()
   const cleaning=data.sessionStatus==='AWAITING_CLEANUP'
+  const cleanupWait=cleaning&&!cleanAfter&&data.cleanupReadyAt?Math.max(0,data.cleanupReadyAt-now):0
+  const wait=cleanAfter?Math.max(0,cleanAfter-now):cleanupWait
+  const readyAt=cleanAfter??data.cleanupReadyAt
+  const mayClean=can(data,cleanAfter?'CLEAN':'VACATE')
   const menu=!cleaning&&pending.length>0&&(can(data,'REPORT_ISSUE')||run&&can(data,'PAUSE_STEP'))
   function submit(action:string,message:string,step?:Step){
     void control.send(data,{action,visitId,sessionVersion,...(step?{stepId:step.id}:{}),
@@ -105,6 +110,14 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
     <div className={s.body+' '+w.taskBody}>
       {data.categoryNotice&&<p className={s.info}>{data.categoryNotice.status==='DUE'?
         'Có nhắc rà nhóm bệnh cho bác sĩ phụ trách.':'Bác sĩ cần đối chiếu mốc nhóm bệnh.'}</p>}
+      {cleaning&&<section className={w.turnover}>
+        <small>{job.patientCode} · {data.bedCode}</small>
+        <h2>{cleanAfter?'Vệ sinh giường':'Chờ trả giường'}</h2>
+        <p>{cleanAfter?'Chỉ xác nhận khi giường đã sạch.':'Chờ người bệnh rời giường trước khi bắt đầu vệ sinh.'}</p>
+        {readyAt&&wait>0?<strong>{cleanAfter?'Xác nhận từ ':'Bắt đầu từ '}{new Date(readyAt).toLocaleTimeString('vi-VN',{
+          timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',second:'2-digit'
+        })}</strong>:null}
+      </section>}
       <div className={w.tasks}>
         {live.map(step=><TimerCard key={step.id} step={step} now={now}/>)}
         {paused&&<p className={s.warning}>{paused.method} đã tạm dừng · {status(paused,now)}</p>}
@@ -115,20 +128,27 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
       </div>
       {run&&direct&&<p className={s.info}>{ready(direct,now)?'Tiếp tục giám sát '+run.method+' khi làm '+direct.method+'.':
         'Chưa thể chèn '+direct.method+'. Kiểm tra lại sau khi thu máy.'}</p>}
-      {cleaning?<h2>{cleanAfter?'Đang vệ sinh · '+duration(cleanAfter-now):'Chờ người bệnh rời giường'}</h2>:
+      {cleaning?null:
         data.guiding?<p className={s.info}>Chờ hoàn tất hướng dẫn trước khi bắt đầu công đoạn tiếp theo.</p>:
         !pending.length||(!next&&!live.length&&!paused)?<p className={s.info}>Chờ công đoạn trước hoặc kiểm tra lại phân công.</p>:null}
-      <h3>Tiến độ · {steps.filter(x=>x.status==='COMPLETED').length}/{steps.length}</h3>
+      <details className={w.history} key={cleaning?'cleanup':'work'} open={!cleaning}>
+        <summary>{cleaning?'Công đoạn đã xong':'Tiến độ'} · {steps.filter(x=>x.status==='COMPLETED').length}/{steps.length}</summary>
       <ol className={w.progress}>{steps.toSorted((a,b)=>a.planned-b.planned).map(step=>
         <li key={step.id} data-active={active(step)||step===next} data-done={step.status==='COMPLETED'}>
           <span>{title(step)}</span><small>{status(step,now)}</small>
-        </li>)}</ol>
+        </li>)}</ol></details>
       {data.issues?.map(i=><p key={i.id} className={s.info}>{issueNames[i.category]} · {i.ackAt?'Điều phối đã nhận lúc '+time(i.ackAt):'Đã gửi lúc '+time(i.at)}</p>)}
     </div>
     <div className={w.actionBar} aria-label={'Thao tác cho '+job.patientCode}>
-      {cleaning?<Action busy={control.busy} disabled={!!cleanAfter&&now<cleanAfter||!can(data,cleanAfter?'CLEAN':'VACATE')}
+      {cleaning?<div className={w.cleanup}>
+        <div>
+          <strong>{cleanAfter?'Đang vệ sinh':wait?'Có thể vệ sinh sau':'Chờ người bệnh rời giường'}</strong>
+          {wait>0&&<time role="timer">{duration(wait)}</time>}
+        </div>
+        {!mayClean?<small>Chưa có quyền xác nhận bước này.</small>:wait===0&&cleanAfter?<small>Kiểm tra giường trước khi xác nhận.</small>:null}
+        <Action busy={control.busy} disabled={wait>0||!mayClean}
         onClick={()=>submit(cleanAfter?'CLEAN':'VACATE',cleanAfter?'Đã xác nhận sạch.':'Đã ghi nhận bắt đầu vệ sinh.')}>
-        {cleanAfter?'Xác nhận sạch':'Đã rời giường · Bắt đầu vệ sinh'}</Action>:<>
+        {cleanAfter?'Xác nhận sạch':'Đã rời giường · Bắt đầu vệ sinh'}</Action></div>:<>
         {paused?.resumeApproved&&can(data,'RESUME_STEP')&&<Action busy={control.busy}
           onClick={()=>submit('RESUME_STEP','Đã ghi nhận chạy lại máy.',paused)}>Chạy lại máy</Action>}
         {next&&can(data,'START_STEP')&&<Action busy={control.busy} aria-label={'Bắt đầu '+label[next.kind]}
@@ -141,21 +161,26 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
             else submit('COMPLETE_STEP','Đã hoàn tất bước.',x)
           }}>{x.canFinish?'Hoàn tất '+title(x):'Chờ hoàn tất '+(live.find(p=>p.kind==='DIRECT')?.method??'thủ thuật trực tiếp')+' để kết thúc máy'}</button>)}
         {control.exit&&can(data,'COMPLETE_STEP')&&finishable.length>0&&
-          <button disabled={control.busy} onClick={()=>{chooseExit('');note('');leave(true)}}>Xác nhận và đăng xuất</button>}
+          <button disabled={control.busy} onClick={()=>{
+            chooseExit(finishable.length===1?finishable[0]!.id:'')
+            note('')
+            leave(sessionVersion)
+          }}>Xác nhận và đăng xuất</button>}
         {menu&&<button className={w.more} disabled={control.busy} onClick={()=>open(true)}>Thêm thao tác</button>}
       </>}
     </div>
-    {leaving&&<Sheet title="Xác nhận và đăng xuất" busy={control.busy} dismiss={()=>{note('');leave(false)}}>
+    {exitVersion!==null&&<Sheet title="Xác nhận và đăng xuất" busy={control.busy} dismiss={()=>{note('');leave(null)}}>
       <strong>{job.patientCode} · {data.bedCode}</strong>
       <p>Chỉ xác nhận công đoạn đã hoàn tất. Phiên trên máy này sẽ kết thúc.</p>
       <fieldset className={s.fields} disabled={control.busy}>
-        {finishable.length>1?<label>Công đoạn
+        {exitChanged?<><p role="alert">Công đoạn hoặc phân công đã thay đổi.</p>
+          <button type="button" onClick={()=>{leave(null);chooseExit('');note('');control.refresh()}}>Xem dữ liệu mới</button></>:
+          finishable.length>1?<label>Công đoạn
           <select value={exitStep?.id??''} onChange={e=>{chooseExit(e.target.value);note('')}}>
             <option value="">Chọn công đoạn đã hoàn tất</option>
             {finishable.map(step=><option value={step.id} key={step.id}>{title(step)}</option>)}
           </select>
         </label>:exitStep&&<strong>{title(exitStep)}</strong>}
-        {!finishable.length&&<p role="status">Công đoạn đã thay đổi. Kiểm tra lại trước khi xác nhận.</p>}
         {earlyExit&&<label>Lý do hoàn tất sớm
           <textarea maxLength={300} value={reason} onChange={e=>note(e.target.value)}/>
         </label>}
