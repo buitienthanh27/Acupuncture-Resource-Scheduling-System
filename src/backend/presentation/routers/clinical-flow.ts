@@ -116,6 +116,8 @@ const intakeBody=body.extend({next:z.discriminatedUnion('action',[
 // Bind the object in the URL to the command before opening an authenticated transaction.
 function endpoint(c:z.infer<typeof command>) {
   switch(c.action){
+    case 'REQUEST_DRAFT':case 'RECALL_DRAFT':case 'SUBMIT_DRAFT':case 'CLARIFY_DRAFT':
+      return '/visits/'+c.visitId+'/drafts'
     case 'ASSIGN_EXAM':return '/visits/'+c.visitId+'/assign-examiner'
     case 'SIGN_ORDER':case 'REUSE_ORDER':return '/visits/'+c.visitId+'/confirm-order'
     case 'CLOSE_COURSE':return '/courses/'+c.courseId+'/close'
@@ -256,7 +258,7 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
     res.json(await sessions.execute({...res.locals.credential,action:'READ_DETAIL'},false,(tx,actor,s)=>
       flow.closureWork(tx,{...actor,stationId:s.stationId},code)))
   })
-  router.post(['/flow','/visits/:id/assign-examiner','/visits/:id/confirm-order','/courses/:id/close',
+  router.post(['/flow','/visits/:id/drafts','/visits/:id/assign-examiner','/visits/:id/confirm-order','/courses/:id/close',
     '/courses/:id/closure-paper','/courses/:id/review-execution',
     '/courses/:id/issues','/courses/:id/issues/:issueId/resubmit','/courses/:id/issues/:issueId/verify',
     '/courses/:id/complete-record','/courses/:id/discharge'],json,async(req,res)=>{

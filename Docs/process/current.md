@@ -6,6 +6,10 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-515-612
+
+**26/12/2026 · Chỉ định và API theo lượt.** Giữ phiên bản chỉ định trước khi sửa. Đối chiếu mốc nhóm theo người, đợt và nhóm chính với người ký ban đầu. Bốn thao tác nháp đi qua `POST /api/v1/visits/:id/drafts`. Triển khai migration 084, API và web cùng đợt. [Hướng dẫn và kiểm thử 5.15, 6.12](evidence/oc07-order-revisions.md).
+
 ## OC07-729
 
 **26/12/2026 · Nháp theo sổ.** Bác sĩ có thể tự nhập hoặc chuyển đích danh cho Hồ sơ. Bác sĩ đối chiếu phần thêm, bỏ và thứ tự trước khi ký bản hiện hành. Khi có chỉ định trước còn hiệu lực, chọn rõ áp dụng một buổi hay đến hết đợt. Giữ tổng số buổi và lịch sử. [Kiểm thử và hướng dẫn duyệt 2.11, 4.14, 7.29](evidence/oc07-order-draft.md).

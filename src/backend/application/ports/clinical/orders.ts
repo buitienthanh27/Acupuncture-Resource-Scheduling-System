@@ -12,6 +12,7 @@ export interface Chart {
   history:UsageHistory
 }
 export interface SignedOrder {
+  orderScope?:{orderId:string;version:number;duration:'VISIT'|'COURSE'}
   resumeOrder?:{orderId:string;version:number}
   draftVersion?:number
   visit:Visit;orderId:string;total:number;pkg:TreatmentCatalog['packages'][number]

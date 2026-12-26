@@ -9,16 +9,25 @@ export class PgOrders implements OrderStore {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
   async categoryOrigins(tx:Tx,patientId:string,courseId:string,now:number){
     return (await this.resolve(tx).query<Awaited<ReturnType<OrderStore['categoryOrigins']>>[number]>(`
-      WITH confirmations AS (
+      WITH issued AS (
+        SELECT coalesce(first.clinical_review,o.clinical_review) AS clinical_review,
+          coalesce(first.signer_id,o.confirmed_by_user_id) AS confirmed_by_user_id
+        FROM visits v JOIN treatment_orders o ON o.visit_id=v.id
+        LEFT JOIN LATERAL (
+          SELECT r.signer_id,r.clinical_review FROM treatment_order_revisions r
+          WHERE r.order_id=o.id AND r.version<o.version AND r.patient_id=v.patient_id AND r.course_id=v.course_id
+          ORDER BY r.version LIMIT 1
+        ) first ON o.version>1
+        WHERE v.patient_id=$1 AND v.course_id=$2 AND NOT v.is_retroactive_backfill
+      ), confirmations AS (
         SELECT o.clinical_review->>'primaryGroupId' AS "categoryId",
           CASE WHEN jsonb_typeof(o.clinical_review->'at')='number'
             AND o.clinical_review->>'actor'=o.confirmed_by_user_id::text
             AND nullif(btrim(o.clinical_review->>'source'),'') IS NOT NULL
             AND nullif(btrim(o.clinical_review->>'employeeId'),'') IS NOT NULL
           THEN (o.clinical_review->>'at')::float8 END AS "confirmedAt"
-        FROM visits v JOIN treatment_orders o ON o.visit_id=v.id
-        WHERE v.patient_id=$1 AND v.course_id=$2 AND NOT v.is_retroactive_backfill
-          AND o.clinical_review ? 'primaryGroupId' AND NOT (o.clinical_review ? 'sourceOrder')
+        FROM issued o
+        WHERE o.clinical_review ? 'primaryGroupId' AND NOT (o.clinical_review ? 'sourceOrder')
       )
       SELECT "categoryId",CASE WHEN count(*)=count(*) FILTER (WHERE "confirmedAt" BETWEEN 0 AND $3)
         THEN min("confirmedAt") END AS "confirmedAt",
@@ -150,7 +159,7 @@ export class PgOrders implements OrderStore {
       (id,visit_id,service_package_id,package_snapshot,sequence_mode,reorder_permission,ordered_items,confirmed_by_user_id,clinical_review,concurrent_pairs)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[o.orderId,v.id,o.pkg.id,o.pkg,o.sequence,
       o.sequence==='FLEXIBLE'?evidence:null,JSON.stringify(o.items),d.actor,{...evidence,policyVersion:o.policyVersion,
-        ...(o.resumeOrder?{resumeOrder:o.resumeOrder}:{}),...(o.draftVersion?{draftVersion:o.draftVersion}:{}),scope:o.items.map(i=>i.orderItemId),
+        ...(o.orderScope?{orderScope:o.orderScope}:{}),...(o.resumeOrder?{resumeOrder:o.resumeOrder}:{}),...(o.draftVersion?{draftVersion:o.draftVersion}:{}),scope:o.items.map(i=>i.orderItemId),
         ...(o.primaryGroupId?{primaryGroupId:o.primaryGroupId}:{}),...(o.overlapRuleId?{overlapRuleId:o.overlapRuleId}:{}),
         ...(o.categoryAssessment?{categoryAssessment:o.categoryAssessment}:{}),
         ...(o.runWithDirect?{runWithDirect:o.runWithDirect}:{})},JSON.stringify(o.runWithDirect?[o.runWithDirect]:[])])

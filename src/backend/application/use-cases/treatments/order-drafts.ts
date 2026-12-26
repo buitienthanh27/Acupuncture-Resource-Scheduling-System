@@ -87,5 +87,6 @@ export class OrderDrafts {
     check(a.position==='DOCTOR'&&has(a,'SIGN_ORDER'),'FORBIDDEN')
     check(row.doctorId===a.accountId&&row.examId===v.examId,'WORK_NOT_FOUND')
     checkDraftReady(row,configVersion)
+    return row.status==='SUBMITTED'?row.version:undefined
   }
 }

@@ -15,7 +15,7 @@ import {Guidance} from './Guidance'
 import {Doctor} from './Doctor'
 import {ReviewQueue} from './ReviewQueue'
 import {CourseRecord,doctorTask} from '../../components/CourseRecord'
-import {coursePath} from '../../apis/medical-record.api'
+import {sendClinical} from '../../apis/clinical.api'
 import {PaperCourse} from './PaperCourse'
 import {LoadingSkeleton} from '../../shared/ui/Workspace'
 import {Dispatch} from './Dispatch'
@@ -143,17 +143,9 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
     inFlight.current=true
     writing(true)
     report('')
-    const {action,visitId,...params}=command
-    const shift=action==='OVERTIME'||action==='MY_HOURS'||action==='WORK_PREFERENCES'
-    const measure=action==='MEASURE'
-    const referral=['ASSIGN_GUIDE','START_GUIDE','FINISH_GUIDE','TRANSFER_RECORD'].includes(action)
-    const path=referral?'visits/'+visitId+'/referrals':shift?'shift/current':action==='SIGN_ORDER'?'visits/'+visitId+'/confirm-order':measure?'visits/'+visitId+'/measurement':
-      action==='ASSIGN_EXAM'?'visits/'+visitId+'/assign-examiner':coursePath(command)??'flow'
-    const stamp={expectedRecoveryEpoch:source.epoch,expectedConfigVersion:source.configVersion}
+    const {action}=command
     try{
-      await request(path,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),
-        'X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id},
-        body:JSON.stringify(referral?{...stamp,action,...params}:shift?{...stamp,...command}:measure?{...stamp,...params}:{...stamp,command})})
+      await sendClinical(user,source,command)
       if(['SUBMIT_DRAFT','CLARIFY_DRAFT','SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','DISCHARGE','TRANSFER_RECORD'].includes(action)||
         (action==='COMPLETE_RECORD'&&command.discharge===true)){select('');edit(false)}
       if(['FINISH_PENDING','REQUEST_DETAIL','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER','REVIEW_EXECUTION'].includes(action))edit(false)

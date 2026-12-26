@@ -55,7 +55,7 @@ BEGIN
   END LOOP;
 END $demo$;
 
-UPDATE treatment_orders o SET service_package_id=g.id,
+UPDATE treatment_orders o SET version=o.version+1,service_package_id=g.id,
   package_snapshot=jsonb_build_object('id',g.id,'version',g.version,'sequence','FIXED'),
   ordered_items=jsonb_build_array(jsonb_build_object('procedureId',i.procedure_id,'procedureVersionId',pv.id,
     'orderItemId',uuidv4(),'requestedOrder',1))

@@ -79,6 +79,12 @@ beforeAll(async () => {
     await client.query(await readMigration('081_record_execution_reviews'))
     await client.query(await readMigration('082_workbook_permissions'))
     await client.query(await readMigration('083_order_drafts'))
+    const signedOrders='SELECT * FROM treatment_orders ORDER BY id'
+    const legacyOrders=(await client.query(signedOrders)).rows
+    expect(legacyOrders.length).toBeGreaterThan(0)
+    await client.query(await readMigration('084_order_revisions'))
+    expect((await client.query(signedOrders)).rows).toEqual(legacyOrders)
+    expect((await client.query('SELECT * FROM treatment_order_revisions')).rowCount).toBe(0)
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
       (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
       INSERT INTO condition_phase_rules(id,group_id,machine_version_id,direct_version_id,allow_same_employee,version,approved_by)
@@ -393,6 +399,7 @@ it('POS-09-S2/S3 LAN-04-S2/S3 authenticates, scopes and deduplicates the confirm
   expect((await measure(doctor,id,{...body,confirmed:false})).status).toBe(422)
   expect((await measure(doctor,id,{...body,systolic:0})).status).toBe(422)
   expect((await measure(doctor,id,{...body,actorId:worker})).status).toBe(422)
+  expect((await measure(doctor,id,{...body,visitId:visit(2)})).status).toBe(422)
   expect((await measure(doctor,id,{...body,expectedRecoveryEpoch:randomUUID()})).status).toBe(409)
   expect((await measure(doctor,id,{...body,version:2})).status).toBe(409)
   await web.administration.register.execute(adminDigest,tls.b.fingerprint,Date.now()+3600000)
@@ -629,7 +636,9 @@ async function workflowClient(){
     const visit='/visits/'+command.visitId
     const course='/courses/'+command.courseId
     const issue=course+'/issues/'+command.queryId
+    const drafts=visit+'/drafts'
     const paths:Record<string,string>={ASSIGN_EXAM:visit+'/assign-examiner',
+      REQUEST_DRAFT:drafts,RECALL_DRAFT:drafts,SUBMIT_DRAFT:drafts,CLARIFY_DRAFT:drafts,
       SIGN_ORDER:visit+'/confirm-order',REUSE_ORDER:visit+'/confirm-order',CLOSE_COURSE:course+'/close',
       REQUEST_DETAIL:course+'/issues',SUBMIT_DETAIL:issue+'/resubmit',DISCHARGE:course+'/discharge',
       COMPLETE_RECORD:command.queryId?issue+'/verify':course+'/complete-record'}
@@ -797,12 +806,13 @@ it('POS-11-S1/S4 preserves the earliest signed primary group in the same course 
     await db.pool.query(`INSERT INTO treatment_orders(id,visit_id,service_package_id,package_snapshot,ordered_items,confirmed_by_user_id,clinical_review)
       VALUES(uuidv4(),$1,(SELECT id FROM service_packages WHERE code='PKG_M'),'{}','[{"orderItemId":"test"}]',$2,$3)`,
     [visit,owner,evidence])
+    return visit
   }
   await confirmation(otherCourse,primary,signed-20000)
   await confirmation(course,primary,signed-10000,'COPY')
   await confirmation(course,primary,signed-5000,'IMPORT')
   await confirmation(course,primary,signed+20000)
-  await confirmation(course,primary,signed)
+  const original=await confirmation(course,primary,signed)
   await confirmation(course,otherGroup,signed,'UNVERIFIED')
   const orders=new PgOrders(uow.resolve)
   const origins=await uow.run(tx=>orders.categoryOrigins(tx,patient,course,now))
@@ -812,6 +822,10 @@ it('POS-11-S1/S4 preserves the earliest signed primary group in the same course 
     {categoryId:otherGroup,confirmedAt:null,lastConfirmedAt:null},
   ])
   expect(await uow.run(tx=>orders.categoryOrigins(tx,randomUUID(),course,now))).toEqual([])
+  // The next reviewer may be a different doctor. That must not erase the original category or date.
+  await db.pool.query(`UPDATE treatment_orders SET version=version+1,amended_at=now(),
+    confirmed_by_user_id=(SELECT id FROM users WHERE username='doctor2') WHERE visit_id=$1`,[original])
+  expect(await uow.run(tx=>orders.categoryOrigins(tx,patient,course,now))).toEqual(origins)
 })
 
 it('POS-27-S7 puts deferred returns outside the present count and excludes reception corrections',async()=>{
@@ -1184,13 +1198,14 @@ it('LAN-04 rollback after saving the patient visit and pair produces no event or
 })
 
 it('POS-07 two arrivals cannot share the desk, reassignment revokes the former doctor before start',async()=>{
-  const {flow,desk,state,send}=await workflowClient()
+  const {flow,desk,state,send,stamp}=await workflowClient()
   const patients=await Promise.all(['P1','P2'].map(async code=>(await send(desk,{
     action:'CREATE_PATIENT',internalCode:'WEB-'+code,displayName:'Hai người trùng tên',birthYear:code==='P1'?1981:1982})).value))
   const visits=await Promise.all(patients.map(async p=>(await send(desk,{action:'CHECK_IN',patientId:p.id,patientVersion:p.version,
     present:true,windowKey:state.windowKey,courseId:null,courseVersion:null})).value))
   expect(visits.filter(v=>v.assigned)).toHaveLength(1)
   const first=visits.find(v=>v.assigned),second=visits.find(v=>!v.assigned)
+  await send(desk,{action:'ASSIGN_EXAM',visitId:first.visitId,visitVersion:1,examVersion:1},403)
   const dispatcher=await asUser('dispatch','DISPATCH')
   const {doctors}=await flow(dispatcher)
   const target=async(visitId:string)=>{
@@ -1199,6 +1214,11 @@ it('POS-07 two arrivals cannot share the desk, reassignment revokes the former d
   }
   const previous=await target(first.visitId)
   const another=doctors.find((d:{name:string})=>d.name==='Bác sĩ mẫu B')
+  const swapped=await call(host.port,tls.a,'/api/v1/visits/'+second.visitId+'/assign-examiner',
+    {...base,...dispatcher,'Idempotency-Key':randomUUID()},
+    {...stamp,command:{action:'ASSIGN_EXAM',...previous,examinerId:another.id}})
+  expect(swapped.status).toBe(422)
+  expect(await target(first.visitId)).toEqual(previous)
   await send(dispatcher,{action:'ASSIGN_EXAM',...await target(second.visitId),examinerId:another.id},409)
   await send(dispatcher,{action:'ASSIGN_EXAM',...previous,examinerId:another.id})
   const original=await asUser('doctor','DOCTOR')
@@ -1211,6 +1231,46 @@ it('POS-07 two arrivals cannot share the desk, reassignment revokes the former d
   const reception=await asUser('reception','RECEPTION')
   for(const {visitId} of visits)await send(reception,{action:'DEFER',visitId,visitVersion:(await flow(reception,'/'+visitId)).visitVersion})
 })
+
+// Exercise the storage boundary on the actual signed order, then leave the workflow fixture untouched.
+async function checkOrderRevisions(visitId:string,version:number){
+  const c=await db.pool.connect()
+  try{
+    await c.query('BEGIN')
+    const original=(await c.query(`SELECT v.patient_id,v.course_id,v.patient_diagnosis_id,v.diagnosis_snapshot,
+      o.version,o.id,o.ordered_items,o.confirmed_by_user_id,o.clinical_review FROM treatment_orders o
+      JOIN visits v ON v.id=o.visit_id WHERE v.id=$1`,[visitId])).rows[0]
+    const newCode=randomUUID(),newDiagnosis=randomUUID()
+    await c.query(`INSERT INTO diagnosis_codes(id,code,version,display_name,status,approved_by_user_id,approved_at)
+      VALUES($1,'CODE-515',2,'Mã thay thế mẫu','ACTIVE',$2,now())`,[newCode,owner])
+    await c.query('SET LOCAL ROLE '+role)
+    await c.query(`UPDATE patient_diagnoses SET effective_to=effective_from+interval '1 second',version=version+1 WHERE id=$1`,
+      [original.patient_diagnosis_id])
+    await c.query(`INSERT INTO patient_diagnoses(id,patient_id,diagnosis_code_id,confirmed_by_employee_id,confirmed_by_user_id,
+      effective_from,reason,source_ref,supersedes_id)
+      SELECT $1,patient_id,$2,confirmed_by_employee_id,confirmed_by_user_id,effective_to,'Đã rà','Sổ mới',id
+      FROM patient_diagnoses WHERE id=$3`,[newDiagnosis,newCode,original.patient_diagnosis_id])
+    await c.query('UPDATE treatment_orders SET version=version+1,amended_at=now() WHERE id=$1',[original.id])
+    await c.query(`UPDATE visits SET patient_diagnosis_id=$2,diagnosis_snapshot=$3 WHERE id=$1`,
+      [visitId,newDiagnosis,{id:newCode,code:'CODE-515',version:2}])
+    await c.query('UPDATE treatment_orders SET version=version+1,amended_at=now() WHERE id=$1',[original.id])
+    const rows=(await c.query(`SELECT h.*,d.status AS draft_status FROM treatment_order_revisions h
+      JOIN visit_order_drafts d ON d.visit_id=h.visit_id AND d.version=h.draft_version
+      WHERE order_id=$1 ORDER BY h.version`,[original.id])).rows
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({visit_id:visitId,patient_id:original.patient_id,course_id:original.course_id,
+      version:original.version,draft_version:version,draft_status:'SUBMITTED',signer_id:original.confirmed_by_user_id,
+      diagnosis_id:original.patient_diagnosis_id,diagnosis_snapshot:original.diagnosis_snapshot,
+      clinical_review:original.clinical_review,ordered_items:original.ordered_items})
+    expect(rows[1]).toMatchObject({version:original.version+1,diagnosis_id:newDiagnosis,diagnosis_snapshot:{id:newCode,version:2}})
+    await expect(c.query('DELETE FROM treatment_order_revisions WHERE order_id=$1',[original.id])).rejects.toMatchObject({code:'42501'})
+  }finally{
+    await c.query('ROLLBACK')
+    c.release()
+  }
+  expect((await db.pool.query('SELECT version FROM treatment_orders WHERE visit_id=$1',[visitId])).rows[0].version).toBe(1)
+  expect((await db.pool.query('SELECT 1 FROM treatment_order_revisions WHERE visit_id=$1',[visitId])).rowCount).toBe(0)
+}
 
 // Set CLINICFLOW_WAIT_CLEAN=1 to verify release and discharge against real server time.
 it('OC07 six positions from presence to treatment and protected release',async()=>{
@@ -1280,7 +1340,13 @@ it('OC07 six positions from presence to treatment and protected release',async()
   order.historyRevision=enabled.options.historyRevision
   await send(await physician(),{...transfer,recipientId:randomUUID()},409)
   const once=randomUUID()
-  const dispatched=await send(await physician(),transfer,200,once)
+  const sender=await physician()
+  for(const route of ['/flow','/visits/'+randomUUID()+'/drafts','/visits/'+visitId+'/confirm-order']){
+    const rejected=await call(host.port,tls.a,'/api/v1'+route,{...base,...sender,'Idempotency-Key':once},{...stamp,command:transfer})
+    expect(rejected.status,rejected.text).toBe(422)
+  }
+  expect((await db.pool.query('SELECT 1 FROM visit_order_drafts WHERE visit_id=$1',[visitId])).rowCount).toBe(0)
+  const dispatched=await send(sender,transfer,200,once)
   expect(await send(await physician(),transfer,200,once)).toEqual(dispatched)
   await flow(await other(),id,404)
   expect((await flow(await other())).assignedDrafts).toEqual([])
@@ -1291,6 +1357,9 @@ it('OC07 six positions from presence to treatment and protected release',async()
   await send(await other(),reply,404)
   await send(await helper(),order,403)
   await send(await helper(),{...reply,orderScope:{duration:'VISIT'}},422)
+  await send(await helper(),{...reply,recipientId:randomUUID()},422)
+  await send(await helper(),{...reply,originalSeen:false},422)
+  await send(await helper(),{...reply,entry:{...entry,source:''}},422)
   await send(await physician(),order,409)
   await send(await helper(),{...examRef,action:'CLARIFY_DRAFT',draftVersion:1,reason:'Sổ mờ'})
   await flow(await helper(),id,404)
@@ -1309,7 +1378,16 @@ it('OC07 six positions from presence to treatment and protected release',async()
   expect((await flow(await physician(),id)).bookDraft).toMatchObject({status:'SUBMITTED',version:6,entry})
   expect((await db.pool.query('SELECT id FROM treatment_orders WHERE visit_id=$1',[visitId])).rowCount).toBe(0)
   await send(await physician(),{...order,draftVersion:2},409)
+  // PostgreSQL also rejects mismatched draft references when the HTTP boundary is bypassed.
+  for(const [version,username] of [[2,'doctor'],[6,'doctor2']] as const){
+    await expect(runtime.query(`INSERT INTO treatment_orders(id,visit_id,ordered_items,confirmed_by_user_id,clinical_review)
+      SELECT uuidv4(),$1,'[{}]',id,jsonb_build_object('draftVersion',$2::int) FROM users WHERE username=$3`,
+      [visitId,version,username])).rejects.toMatchObject({code:'23514'})
+  }
   const signed=await send(await physician(),{...order,draftVersion:6})
+  await checkOrderRevisions(visitId,6)
+  await expect(runtime.query(`UPDATE treatment_orders SET version=version+1,
+    clinical_review=clinical_review-'draftVersion' WHERE visit_id=$1`,[visitId])).rejects.toMatchObject({code:'23514'})
   await send(await helper(),draftReply,409)
   expect((await db.pool.query('SELECT status FROM visit_order_drafts WHERE visit_id=$1 ORDER BY version',[visitId]))
     .rows.map(d=>d.status)).toEqual(['REQUESTED','UNCLEAR','REQUESTED','RECALLED','REQUESTED','SUBMITTED'])

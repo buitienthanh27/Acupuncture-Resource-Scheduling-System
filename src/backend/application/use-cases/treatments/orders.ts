@@ -187,7 +187,7 @@ export class ConfirmOrder {
         // A temporary change to procedures must not retire the still effective diagnosis.
         if(temporary)requireFact(chart.current?.catalogId===code.id&&
           (!primaryGroupId||primaryGroupId===(currentCategoryId??input.basis?.primaryGroupId)),'RECHECK_REQUIRED')
-        await d.orders.save(tx,{...(temporary?{resumeOrder:nextOrder}:{}),
+        await d.orders.save(tx,{...(input.orderScope?{orderScope:input.orderScope}:{}),...(temporary?{resumeOrder:nextOrder}:{}),
           ...(input.draftVersion?{draftVersion:input.draftVersion}:{}),...(runWithDirect?{runWithDirect}:{}),visit:next.visit,orderId,pkg,items,sequence:next.sequence,policyVersion:policy.version,
           ...(primaryGroupId?{primaryGroupId}:{}),...(input.overlapRuleId?{overlapRuleId:input.overlapRuleId}:{}),
           ...(categoryAssessment?{categoryAssessment}:{}),

@@ -57,7 +57,14 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
   await page.getByRole('listbox').getByRole('option',{name:'Hồ sơ',exact:true}).click()
   await click(a,'Chuyển nháp')
   await capture(page,'729-chuyen',page.getByRole('alertdialog'))
-  await confirm(a,'Chuyển nháp')
+  const submitDraft=async(station,name)=>{
+    const [response]=await Promise.all([
+      station.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/visits/'+id+'/drafts')),
+      confirm(station,name)])
+    assert.equal(response.status(),200,await response.text())
+    assert.equal((await response.json()).value.visitId,id)
+  }
+  await submitDraft(a,'Chuyển nháp')
   await page.getByText(/Chờ nhập · Hồ sơ/).waitFor()
   assert.ok(await button(a,'Ký chỉ định').isDisabled())
   await showStation(duty.page)
@@ -82,7 +89,7 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
   await signed.check()
   await capture(duty.page,'729-nhap',signed.locator('..'))
   await click(duty,'Gửi bác sĩ')
-  await confirm(duty,'Gửi bác sĩ')
+  await submitDraft(duty,'Gửi bác sĩ')
   await task.waitFor({state:'hidden'})
   assert.equal((await duty.get('flow/'+id)).status(),404)
   await showStation(page)
@@ -105,9 +112,10 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
   const value=(await response.json()).value
   assert.equal(value.total,10)
   const db=fixture.pool
-  const signedRow=(await db.query(`SELECT v.patient_id AS "patientId",v.course_id AS "courseId",o.id,o.clinical_review->>'draftVersion' AS version
+  const signedRow=(await db.query(`SELECT v.patient_id AS "patientId",v.course_id AS "courseId",o.id,o.clinical_review->>'draftVersion' AS version,o.clinical_review->'orderScope' AS scope
     FROM visits v JOIN treatment_orders o ON o.visit_id=v.id WHERE v.id=$1`,[id])).rows[0]
   assert.equal(signedRow.version,'2')
+  assert.deepEqual(signedRow.scope,{...state.orderBase,duration:temporary?'VISIT':'COURSE'})
   // Stand in for the end of the visit. Read the real next-book query against the saved version.
   await db.query("UPDATE visits SET status='COMPLETED' WHERE id=$1",[id])
   const repo=new PgFlow(()=>db)

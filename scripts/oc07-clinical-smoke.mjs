@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {capture} from './demo/workspace-readiness.mjs'
 import { startLocalWeb } from './web.mjs'
 import { sandbox } from './demo/database.mjs'
 import { launchBrowser, showStation } from './demo/browser.mjs'
@@ -235,6 +236,7 @@ clinicalSmoke: try {
     await checkExamPair({b,board,button,fixture,id})
   }
   await showStation(b.page)
+  if(bookDraft)await capture(b.page,'612-giao-kham',button(b,'Giao khám'))
   const [matched]=await Promise.all([
     b.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/assign-examiner')),
     touchDispatch?button(b,'Giao khám').tap():button(b,'Giao khám').click()
@@ -269,17 +271,28 @@ clinicalSmoke: try {
   }
   if(!workspaceReadiness){
     await click(a,'Xác nhận đã đo')
-    await confirm(a,'Đã đo')
-    await a.page.getByText('Đã xác nhận đo huyết áp',{exact:false}).first().waitFor()
+    if(bookDraft)await capture(a.page,'612-do',a.page.getByRole('alertdialog'))
+    const [measured]=await Promise.all([
+      a.page.waitForResponse(r=>r.url().endsWith('/visits/'+id+'/measurement')&&r.request().method()==='POST'),
+      confirm(a,'Đã đo')])
+    assert.equal(measured.status(),200)
+    const seen=a.page.getByText('Đã xác nhận đo huyết áp',{exact:false}).first()
+    await seen.waitFor()
+    if(bookDraft){
+      const stored=await fixture.pool.query(`SELECT v.bp_measured_at FROM visits v JOIN users u
+        ON v.bp_actor_id=u.id AND v.bp_employee_id=u.employee_id WHERE v.id=$1 AND u.username='doctor'
+        AND v.bp_systolic IS NULL AND v.bp_diastolic IS NULL`,[id])
+      assert.ok(stored.rows[0]?.bp_measured_at)
+      await capture(a.page,'612-da-do',seen)
+    }
   }
   if(bookDraft){
     const {prepareBook}=await import('./demo/book-draft.mjs')
     await prepareBook(fixture,id)
   }
-  let oldOrder
-  if(categoryReview){
-    const state=await read(a)
-    oldOrder=(await fixture.pool.query(`
+  // Insert independent historical confirmations. Do not edit a signed order to age it.
+  async function previousCategory(when,source){
+    return (await fixture.pool.query(`
       WITH prior AS (
         INSERT INTO visits(id,patient_id,course_id,session_number_target,status,arrived_at,
           intake_window_snapshot,checked_in_by_user_id,cancel_or_stop_reason)
@@ -289,12 +302,12 @@ clinicalSmoke: try {
       )
       INSERT INTO treatment_orders(id,visit_id,service_package_id,package_snapshot,ordered_items,confirmed_by_user_id,clinical_review)
       SELECT uuidv4(),prior.id,(SELECT id FROM service_packages WHERE code='PKG_M'),'{}','[{"orderItemId":"test"}]',u.id,
-        jsonb_build_object('primaryGroupId',g.id,'actor',u.id,'employeeId',u.employee_id,'source','Sổ giả lập','at',$2::bigint)
+        jsonb_build_object('primaryGroupId',g.id,'actor',u.id,'employeeId',u.employee_id,'source',$3::text,'at',$2::bigint)
       FROM prior CROSS JOIN users u CROSS JOIN condition_groups g WHERE u.username='doctor' AND g.name='Vai gáy'
-      RETURNING id`,[id,state.now-19*86400000])).rows[0]?.id
-    assert.ok(oldOrder)
+      RETURNING id`,[id,when,source])).rows[0]?.id
   }
   if(categoryReview){
+    assert.ok(await previousCategory((await read(a)).now-19*86400000,unknownCategory?null:'Sổ giả lập'))
     const [start]=await Promise.all([a.page.waitForResponse(r=>r.url()===a.origin+'/api/v1/flow'&&
       r.request().method()==='POST'&&r.request().postDataJSON().command?.action==='START_EXAM'),click(a,'Bắt đầu khám')])
     assert.equal(start.status(),200)
@@ -316,9 +329,10 @@ clinicalSmoke: try {
   const group=a.page.getByLabel('Nhóm bệnh chính')
   await group.selectOption({label:'Vai gáy'})
   if(categoryReview&&unknownCategory){
-    await fixture.pool.query("UPDATE treatment_orders SET clinical_review=clinical_review-'source' WHERE id=$1",[oldOrder])
     await click(a,'Cập nhật danh sách')
-    await a.page.getByRole('status').filter({hasText:'Nhóm Vai gáy cần đối chiếu mốc xác nhận.'}).waitFor()
+    const missingOrigin=a.page.getByRole('status').filter({hasText:'Nhóm Vai gáy cần đối chiếu mốc xác nhận.'})
+    await missingOrigin.waitFor()
+    await capture(a.page,'515-thieu-moc',missingOrigin)
     assert.equal(await a.page.getByLabel('Ghi kết quả tiếp tục nhóm bệnh').count(),0)
     assert.equal(await button(a,'Gửi duyệt chuyên môn').count(),0)
     assert.equal(await a.page.getByText(/Rà nhóm Vai gáy · Ngày/).count(),0)
@@ -334,8 +348,8 @@ clinicalSmoke: try {
   if(categoryReview){
     assert.equal(await a.page.getByText(/Rà nhóm Vai gáy/).count(),0)
     const state=await read(a)
-    await fixture.pool.query(`UPDATE treatment_orders SET clinical_review=jsonb_set(clinical_review,'{at}',to_jsonb($2::bigint))
-      WHERE id=$1`,[oldOrder,state.now-20*86400000])
+    const oldOrder=await previousCategory(state.now-20*86400000,'Sổ giả lập')
+    assert.ok(oldOrder)
     if(jointReview||splitReview||policyMode){
       const {id:codeId,code,version}=options.diagnoses[0]
       await fixture.pool.query(`WITH prior AS (
@@ -619,6 +633,7 @@ clinicalSmoke: try {
     const evidenceReason='Đã đối chiếu kết quả khám lại tại bàn'
     await a.page.getByLabel('Căn cứ rà nhóm bệnh').fill(evidenceSource)
     await a.page.getByLabel('Lý do rà nhóm bệnh').fill(evidenceReason)
+    if(!jointReview)await capture(a.page,changeCategory?'515-doi':'515-giu',a.page.getByLabel('Căn cứ rà nhóm bệnh'))
     if(jointReview){
       await a.page.getByRole('region',{name:'Kết quả rà chuỗi mã'}).waitFor()
       assert.equal((await read(a)).options.consecutive,options.reviewAfter)
@@ -628,6 +643,7 @@ clinicalSmoke: try {
       await layout(a,'ra-nhom-va-ma')
     }
     await click(a,'Ký chỉ định')
+    if(!jointReview)await capture(a.page,changeCategory?'515-ky-doi':'515-ky-giu',a.page.getByRole('alertdialog'))
     const [signed]=await Promise.all([
       a.page.waitForResponse(r=>r.url()===a.origin+'/api/v1/visits/'+id+'/confirm-order'&&r.request().method()==='POST'),
       confirm(a,'Ký chỉ định')

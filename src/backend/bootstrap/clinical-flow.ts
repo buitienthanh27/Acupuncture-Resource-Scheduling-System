@@ -213,8 +213,8 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       if(input.action==='REQUEST_ORDER_VERIFICATION')check(!await reviews.deskStatus(tx,input.visitId),'CLINICAL_REVIEW_PENDING')
       if(input.action==='REQUEST_DRAFT'||input.action==='RECALL_DRAFT')
         check(!await reviews.deskStatus(tx,input.visitId),'CLINICAL_REVIEW_PENDING')
-      if(input.action==='SIGN_ORDER'||input.action==='OPEN_CLINICAL_REVIEW')
-        await drafts.checkSignature(tx,actor,visit!,state.configVersion,input.draftVersion)
+      const signedDraft=input.action==='SIGN_ORDER'||input.action==='OPEN_CLINICAL_REVIEW'
+        ?await drafts.checkSignature(tx,actor,visit!,state.configVersion,input.draftVersion):undefined
       const approved=input.action==='SIGN_ORDER'?await reviews.forSigning(tx,actor,input):null
       const departureReason=input.action==='REVIEW_DEPARTURE'?await reviews.departure(tx,visit!,input):null
       const user={actor:actor.accountId,key:randomUUID(),epoch:state.epoch,expectedConfigVersion:state.configVersion,
@@ -225,7 +225,7 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
         input.action==='DECIDE_CLINICAL_REVIEW'?await reviews.decide(tx,actor,visit!,input):
         input.action==='REQUEST_ORDER_VERIFICATION'?await verification.request(tx,actor,visit!,input):
         input.action==='RESOLVE_ORDER_VERIFICATION'?await verification.resolve(tx,actor,visit!,user,input):
-        await flow.execute(tx,actor,input,visit,user,approved??undefined)
+        await flow.execute(tx,actor,input.action==='SIGN_ORDER'?{...input,draftVersion:signedDraft}:input,visit,user,approved??undefined)
       if(approved)await reviews.consume(tx,approved)
       if(input.action==='DEFER'&&visit?.state==='PENDING_EXTERNAL')await verification.cancel(tx,actor,visit)
       const current=await resources.operations(false)
