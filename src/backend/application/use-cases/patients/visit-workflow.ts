@@ -557,7 +557,7 @@ export class VisitWorkflow {
     }
     check(v.state==='IN_INITIAL_EXAM'?!!i.result:!i.result,'INVALID_EXAM_TRANSITION')
     return (await new ConfirmOrder(o).execute(user,{...target,historyRevision:i.historyRevision,
-      packageId:i.packageId,total:i.total,employeeId:actor.employeeId,diagnosisId:i.diagnosisId,source:i.source,
+      packageId:i.packageId,templateId:i.templateId,total:i.total,employeeId:actor.employeeId,diagnosisId:i.diagnosisId,source:i.source,
       basis:v.courseStatus==='ACTIVE'?await web.store.lastOrder(tx,v):null,
       orderScope:i.orderScope,draftVersion:i.draftVersion,
       clinicalReason:'DOCTOR_CONFIRMED',allowReorder:false,externalVerified:false,review:i.review??null,

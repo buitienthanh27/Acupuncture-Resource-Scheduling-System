@@ -1,7 +1,7 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { recordCategoryDecision } from '../../../domain/clinical/category-review.js'
 import type { ClinicalOption, DiagnosisCatalogPort, TreatmentCatalogPort, TreatmentCatalog } from '../../contracts/resources.js'
-import type { ClinicalReview, DiagnosisFact, DiagnosisVisit, UsageHistory } from '../../../domain/clinical/history.js'
+import type { ClinicalReview, DiagnosisFact, DiagnosisVisit, UsageHistory, evaluateOrder } from '../../../domain/clinical/history.js'
 import type { Visit } from '../../../domain/clinical/intake.js'
 import type { DeskDependencies } from './desk.js'
 import type { UsageHistoryPort } from './intake.js'
@@ -11,11 +11,15 @@ export interface Chart {
   current:DiagnosisFact|null
   history:UsageHistory
 }
+export type OrderProgram=TreatmentCatalog['packages'][number]|{
+  id:null;version:0;sequence:'FIXED';procedureIds:readonly string[];concurrentPairs?:never
+}
 export interface SignedOrder {
+  template?:{id:string;groupId:string;version:number}
   orderScope?:{orderId:string;version:number;duration:'VISIT'|'COURSE'}
   resumeOrder?:{orderId:string;version:number}
   draftVersion?:number
-  visit:Visit;orderId:string;total:number;pkg:TreatmentCatalog['packages'][number]
+  visit:Visit;orderId:string;total:number;pkg:OrderProgram
   items:ApprovedItem[]
   primaryGroupId?:string;overlapRuleId?:string
   categoryAssessment?:ReturnType<typeof recordCategoryDecision>
@@ -51,6 +55,10 @@ export interface OrderStore extends UsageHistoryPort {
   progress(tx:Tx,patientId:string):Promise<{id:string;number:number;completed:number;total:number|null;version:number;status:string}[]>
   chart(tx:Tx,patientId:string):Promise<Chart>
   save(tx:Tx,order:SignedOrder):Promise<void>
+}
+export interface OrderEligibilityPort {
+  (dependencies:OrderDependencies,tx:Tx,patientId:string,visitId:string,orderVersion:number,
+    phase:'COMMIT'|'START',effectiveAt?:number):Promise<ReturnType<typeof evaluateOrder>>
 }
 export interface OrderDependencies extends DeskDependencies {
   orders:OrderStore

@@ -50,7 +50,7 @@ export interface Course {
 export function checkCourse(c:Course) {
   requireFact(Number.isSafeInteger(c.completed) && c.completed>=0,'INVALID_COUNT')
   if(c.total!==null) requireFact(Number.isSafeInteger(c.total) && c.total>0,'INVALID_TOTAL')
-  if(c.status==='ACTIVE'||c.status==='COMPLETED') requireFact(c.total!==null && c.packageId,'MISSING_COURSE_DETAILS')
+  if(c.status==='ACTIVE'||c.status==='COMPLETED') requireFact(c.total!==null,'MISSING_COURSE_DETAILS')
   if(c.status==='PENDING_INITIAL_EXAM') requireFact(c.completed===0,'INVALID_COUNT')
 }
 export function openCourse(courses:readonly Course[],patientId:string) {

@@ -159,7 +159,7 @@ export class PgOrders implements OrderStore {
       (id,visit_id,service_package_id,package_snapshot,sequence_mode,reorder_permission,ordered_items,confirmed_by_user_id,clinical_review,concurrent_pairs)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[o.orderId,v.id,o.pkg.id,o.pkg,o.sequence,
       o.sequence==='FLEXIBLE'?evidence:null,JSON.stringify(o.items),d.actor,{...evidence,policyVersion:o.policyVersion,
-        ...(o.orderScope?{orderScope:o.orderScope}:{}),...(o.resumeOrder?{resumeOrder:o.resumeOrder}:{}),...(o.draftVersion?{draftVersion:o.draftVersion}:{}),scope:o.items.map(i=>i.orderItemId),
+        ...(o.template?{template:o.template}:{}),...(o.orderScope?{orderScope:o.orderScope}:{}),...(o.resumeOrder?{resumeOrder:o.resumeOrder}:{}),...(o.draftVersion?{draftVersion:o.draftVersion}:{}),scope:o.items.map(i=>i.orderItemId),
         ...(o.primaryGroupId?{primaryGroupId:o.primaryGroupId}:{}),...(o.overlapRuleId?{overlapRuleId:o.overlapRuleId}:{}),
         ...(o.categoryAssessment?{categoryAssessment:o.categoryAssessment}:{}),
         ...(o.runWithDirect?{runWithDirect:o.runWithDirect}:{})},JSON.stringify(o.runWithDirect?[o.runWithDirect]:[])])

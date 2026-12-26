@@ -38,17 +38,22 @@ type Props={catalog:BookCatalog;packageId:string;ids:string[];total:string;fixed
   change:(id:string,ids:string[],total:string)=>void;finish?:()=>void}
 export default function BookFields({catalog,packageId,ids,total,fixed,editing,change,finish}:Props){
   const invalid=!Number.isSafeInteger(+total)||+total<1
+  const showError=invalid&&!!(total||packageId)
   return <>
-    <label>Gói điều trị<SearchSelect value={packageId} onChange={e=>{
-      const p=catalog.packages.find(x=>x.id===e.target.value)
-      change(e.target.value,p?.procedureIds??[],fixed?total:String(p?.defaultSessions??''))
-    }}><option value="">Chọn gói</option>{catalog.packages.map(p=>
-      <option key={p.id} disabled={'available' in p?!p.available:!p.procedureIds.every(id=>catalog.methods.some(m=>m.procedureId===id))}
-        value={p.id}>{p.name} · {p.code}</option>)}</SearchSelect></label>
-    <label>Tổng số buổi<input type="number" min={1} value={total} readOnly={fixed}
-      aria-invalid={invalid&&!!(total||packageId)} aria-describedby={invalid?'rx-total-error':undefined}
-      onChange={e=>change(packageId,ids,e.target.value)}/></label>
-    {invalid&&!!(total||packageId)&&<span id="rx-total-error" role="alert" className={s.error}>Nhập số buổi nguyên từ 1 trở lên.</span>}
+    <div className={s.fieldPair}>
+      <label>Gói điều trị<SearchSelect value={packageId} onChange={e=>{
+        const p=catalog.packages.find(x=>x.id===e.target.value)
+        change(e.target.value,p?.procedureIds??ids,fixed||!p?total:String(p.defaultSessions??''))
+      }}><option value="">Không dùng gói</option>{catalog.packages.map(p=>
+        <option key={p.id} disabled={'available' in p?!p.available:!p.procedureIds.every(id=>catalog.methods.some(m=>m.procedureId===id))}
+          value={p.id}>{p.name} · {p.code}</option>)}</SearchSelect></label>
+      <div className={s.total}>
+        <label>Tổng số buổi<input type="number" min={1} value={total} readOnly={fixed}
+          aria-invalid={showError} aria-describedby={showError?'rx-total-error':undefined}
+          onChange={e=>change(packageId,ids,e.target.value)}/></label>
+        {showError&&<span id="rx-total-error" role="alert" className={s.error}>Nhập số buổi nguyên từ 1 trở lên.</span>}
+      </div>
+    </div>
     {editing&&<>
       {ids.map((id,i)=>{
         const m=catalog.methods.find(m=>m.procedureId===id)

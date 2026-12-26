@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright-core'
+import { capture } from './demo/workspace-readiness.mjs'
 import { startLocalWeb } from './web.mjs'
 
 const executablePath = [
@@ -15,7 +16,7 @@ const failures=[]
 const origin=demo.origin
 
 try {
-  browser=await chromium.launch({executablePath,headless:true})
+  browser=await chromium.launch({executablePath,headless:!process.argv.includes('--headed')})
   const page=await browser.newPage({baseURL:origin,viewport:{width:1440,height:900}})
   page.setDefaultTimeout(7000)
   page.on('pageerror',e=>failures.push(e.message))
@@ -162,6 +163,15 @@ try {
   await modal.waitFor({state:'hidden'})
   assert.ok(await button('Thao tác nhóm').evaluate(b=>document.activeElement===b),'return focus on Escape')
   await page.emulateMedia({reducedMotion:'no-preference'})
+  await capture(page,'3523-mau-ngung',button('Lịch sử mẫu'))
+  await click('Lịch sử mẫu')
+  await modal.getByText('10 buổi dự kiến',{exact:true}).waitFor()
+  await modal.getByText('12 buổi dự kiến',{exact:true}).waitFor()
+  await capture(page,'3523-lich-su-mau',modal.getByRole('heading',{name:'Lịch sử mẫu'}))
+  await click('Đóng',modal)
+  const retired=(await read()).templates.filter(row=>row.groupId===group.id)
+  assert.deepEqual(retired.map(v=>[v.version,v.sessions,!!v.endedAt]),[[2,12,true],[1,10,true]])
+  console.info('POS-25-S1 · Sau ngừng áp dụng, lịch sử vẫn đủ hai phiên bản')
   const baseline=await read()
   const once={kind:'group',code:'VAI',name:'Vai gáy thử',notes:''}
   const key=crypto.randomUUID()

@@ -2,12 +2,12 @@ import {checkOrderScope} from '../../../domain/clinical/order-draft.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
 import { assertExam } from '../../../domain/clinical/web-flow.js'
-import { categoryReview,recordCategoryDecision } from '../../../domain/clinical/category-review.js'
+import { categoryNoticeFor,recordCategoryDecision } from '../../../domain/clinical/category-review.js'
 import type { FlowActor, OrderDraft, ReviewPart, WorkflowChange } from '../../contracts/clinical-flow.js'
 import type { FlowStore,FlowVisit } from '../../ports/clinical/flow.js'
 import type { OrderDependencies } from '../../ports/clinical/orders.js'
 import type { SharedReview,SharedReviewStore } from '../../ports/clinical/shared-reviews.js'
-import { evaluate } from './orders.js'
+import { diagnosisTarget,evaluate,selectedTemplate,treatmentProgram } from './orders.js'
 
 type Open=Extract<WorkflowChange,{action:'OPEN_CLINICAL_REVIEW'}>
 type Decide=Extract<WorkflowChange,{action:'DECIDE_CLINICAL_REVIEW'}>
@@ -19,7 +19,7 @@ function permitted(actor:FlowActor,part:ReviewPart){
 }
 function draftFields(i:OrderDraft):OrderDraft{
   return {visitId:i.visitId,visitVersion:i.visitVersion,examVersion:i.examVersion,historyRevision:i.historyRevision,
-    draftVersion:i.draftVersion,orderScope:i.orderScope,result:i.result,packageId:i.packageId,diagnosisId:i.diagnosisId,total:i.total,source:i.source,
+    draftVersion:i.draftVersion,orderScope:i.orderScope,result:i.result,packageId:i.packageId,templateId:i.templateId,diagnosisId:i.diagnosisId,total:i.total,source:i.source,
     primaryGroupId:i.primaryGroupId,overlapRuleId:i.overlapRuleId,runWithDirect:i.runWithDirect,procedures:i.procedures}
 }
 const waiting=(r:SharedReview,p:ReviewPart)=>p==='CATEGORY'?r.needsCategory&&!r.category:r.needsDiagnosis&&!r.diagnosis
@@ -47,18 +47,18 @@ export class SharedReviews {
     check(visit?.id===v.visitId&&course?.id===v.courseId,'STALE_REVISION')
     const state=await this.d.windows.current(tx,true)
     check(!state.recovery,'RECOVERY_REQUIRED')
-    const current=await evaluate(this.d,tx,owner,visit,course,state)
+    const current=await evaluate(this.d,tx,owner,visit,course,state,!!draft.templateId)
     check(draft.historyRevision===current.historyRevision,'STALE_REVISION')
     const {catalog,currentCategoryId,categoryOrigins,chart,policy}=current
+    treatmentProgram(catalog,draft)
+    selectedTemplate(catalog,draft)
     const code=catalog.diagnoses.find(x=>x.id===draft.diagnosisId)
     const group=catalog.primaryGroups?.find(x=>x.id===draft.primaryGroupId)
     check(code&&(!draft.primaryGroupId||group),'STALE_REVISION')
     const subject=currentCategoryId?{patientId:v.patientId,courseId:v.courseId,categoryId:currentCategoryId}:null
     const origin=categoryOrigins.find(x=>x.categoryId===currentCategoryId)
-    const notice=policy.categoryReviewDay&&policy.clinicalLimitMode!=='PROCEDURE'&&subject&&group&&origin
-      ?categoryReview(subject,[{...subject,primary:true,confirmedAt:origin.confirmedAt}],
-        {version:policy.version,mode:policy.clinicalLimitMode??'BOTH',reviewDay:policy.categoryReviewDay},state.now):null
-    const needsCategory=!!(subject&&group&&(subject.categoryId!==group.id||notice?.status==='DUE'||notice?.status==='UNKNOWN'))
+    const notice=subject&&group?categoryNoticeFor(subject,origin?.confirmedAt??null,policy,state.now):null
+    const needsCategory=!!(subject&&group&&(subject.categoryId!==group.id||notice))
     return {current,state,subject,group,code,needsCategory,needsDiagnosis:current.review.required,
       context:{examinerId:examiner,categoryFrom:catalog.primaryGroups?.find(x=>x.id===currentCategoryId)?.name??null,
         categoryTo:group?.name??null,lastCode:chart.diagnoses[0]?.primaryCode??null,code:code.code,
@@ -108,7 +108,7 @@ export class SharedReviews {
     }
     if(i.diagnosis){
       check(waiting(r,'DIAGNOSIS')&&current.review.required,'STALE_REVISION')
-      next.diagnosis={...current.target,primaryCode:code.code,catalogId:code.id,
+      next.diagnosis={...diagnosisTarget({id:v.visitId,patientId:v.patientId},current.historyRevision,code),
         actor:actor.accountId,reviewedAt:state.now,decision:context.lastCode===code.code?'CONTINUE':'ADJUST',...i.diagnosis}
     }
     await this.store.update(tx,next)

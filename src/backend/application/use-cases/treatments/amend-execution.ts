@@ -71,7 +71,7 @@ export class AmendSessionOrder {
         holds.push({phase:h.phase,id:h.resource,kind:h.kind,stepId:h.step??h.id,start:h.start,end:h.end})
       const demand:Demand={id:t.visit,patient:t.patient,windowKey:t.window,queued:clock.now,version:visit.version,
         courseVersion:0,orderId:t.order,orderVersion:order.version,diagnosisVersion:order.code.version,
-        packageId:order.pkg.id,packageVersion:order.pkg.version,orderFlexible:false,packageFlexible:false,
+        packageId:order.pkg.id??'',packageVersion:order.pkg.version,orderFlexible:false,packageFlexible:false,
         bypasses:0,guard:'ELIGIBLE',prior:[],previousPrimary:t.primary,waitUntil:null,needsExam:false,items:program}
       const plans=placements({...snapshot,asOf,holds,beds:[{...station,state:'READY'}]},demand,holds,snapshot.shiftEnd,
         {left:policy.candidates,limited:false})

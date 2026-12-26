@@ -41,7 +41,7 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
   const changesGroup=!!options?.currentCategoryId&&group!==options.currentCategoryId
   const usesPackage=selected?.procedureIds.every((id,n)=>id===procedures[n])&&selected.procedureIds.length===procedures.length
   const blockedPackage=!!usesPackage&&!!selected?.conditions.some(c=>!c.allowed)
-  const signable=(!data.orderBase||duration)&&original&&selected?.available&&procedures.length&&!blockedPackage&&diagnosis&&
+  const signable=(!data.orderBase||duration)&&original&&(!packageId||selected?.available)&&procedures.length&&!blockedPackage&&diagnosis&&
     Number.isSafeInteger(sessions)&&sessions>0&&!options?.reviewRequired&&!changesGroup
   function resolve(decision:'REUSE'|'EXAM'|'SIGN'){
     if(!reason.trim()||(decision==='SIGN'&&!signable)||(decision==='REUSE'&&!data.prior))return
@@ -53,7 +53,7 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
         verificationVersion:data.version,visitId:data.visitId,visitVersion:data.visitVersion,decision,reason:reason.trim(),
         ...(decision==='REUSE'&&data.prior?{sourceOrderId:data.prior.orderId,sourceVersion:data.prior.version}:{}),
         ...(decision==='SIGN'&&options?{originalSeen:true,order:{historyRevision:options.historyRevision,
-          packageId,diagnosisId:diagnosis,total:sessions,procedures,
+          packageId:packageId||null,diagnosisId:diagnosis,total:sessions,procedures,
           ...(data.orderBase?{orderScope:{...data.orderBase,duration}}:{}),...(group?{primaryGroupId:group}:{})}}:{})},'Đã ghi kết quả xác minh.')
       if(sent)draft(false)
     }})
@@ -73,9 +73,9 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
         <label>Gói điều trị<SearchSelect value={packageId} onChange={e=>{
           const id=e.target.value
           const pkg=options.packages.find(p=>p.id===id)
-          setPackage(id);setProcedures(pkg?.procedureIds??[]);setTotal(String(pkg?.defaultSessions??''));draft(true)
-        }}><option value="">Chọn gói</option>{options.packages.map(p=><option key={p.id} value={p.id} disabled={!p.available}>{p.name}</option>)}</SearchSelect></label>
-        {selected&&<>
+          setPackage(id);if(pkg){setProcedures(pkg.procedureIds);setTotal(String(pkg.defaultSessions??''))}draft(true)
+        }}><option value="">Không dùng gói</option>{options.packages.map(p=><option key={p.id} value={p.id} disabled={!p.available}>{p.name}</option>)}</SearchSelect></label>
+        <>
           <ol>{procedures.map(id=><li key={id} className={s.line}>
             <span>{options.methods.find(m=>m.procedureId===id)?.name}</span>
             <button onClick={()=>{setProcedures(procedures.filter(value=>value!==id));draft(true)}}>Bỏ</button>
@@ -85,7 +85,7 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
             {options.methods.filter(m=>!procedures.includes(m.procedureId)).map(m=>
               <option key={m.procedureId} value={m.procedureId}>{m.name}</option>)}
           </SearchSelect></label>
-        </>}
+        </>
         {options.primaryGroups.length>0&&<label>Nhóm bệnh chính<SearchSelect value={group} onChange={e=>{setGroup(e.target.value);draft(true)}}>
           <option value="">Chưa ghi nhóm bệnh</option>
           {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</SearchSelect></label>}

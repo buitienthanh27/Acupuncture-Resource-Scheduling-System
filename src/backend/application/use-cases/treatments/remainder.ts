@@ -45,7 +45,7 @@ export class PlanRemainder {
     if(!items.length||items.length!==pending.length)return waiting('WAIT_REVIEW')
     const choice=remainder(s,t,{id:v.visitId,patient:v.patientId,windowKey:t.window,queued:s.asOf,version:v.version,
       courseVersion:v.courseVersion,orderId:t.order,orderVersion:t.orderVersion,diagnosisVersion:order.code.version,
-      packageId:order.pkg.id,packageVersion:order.pkg.version,orderFlexible:false,packageFlexible:false,
+      packageId:order.pkg.id??'',packageVersion:order.pkg.version,orderFlexible:false,packageFlexible:false,
       bypasses:0,guard:'ELIGIBLE',prior:[],previousPrimary:t.primary,waitUntil:null,needsExam:false,items})
     if(choice.status!=='READY')return waiting(choice.status)
     const {plan,cleaner}=choice

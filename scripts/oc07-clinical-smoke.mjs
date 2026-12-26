@@ -4,6 +4,7 @@ import { startLocalWeb } from './web.mjs'
 import { sandbox } from './demo/database.mjs'
 import { launchBrowser, showStation } from './demo/browser.mjs'
 const draftHandoff=process.argv.includes('--draft-handoff')
+const unbundledOrder=process.argv.includes('--unbundled-order')
 const categoryReview=process.argv.includes('--category-review')
 const changeCategory=process.argv.includes('--change-category')
 const denyCategory=process.argv.includes('--deny-category')
@@ -30,7 +31,7 @@ const interruptWorkspace=process.argv.includes('--interrupt-workspace')
 const paperClosure=process.argv.includes('--paper-closure')
 let fixture
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
-  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
+  ...(unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -38,6 +39,18 @@ clinicalSmoke: try {
   if(selfResume){
     const {seedDualClinician}=await import('./demo/self-resume.mjs')
     dualEmployee=await seedDualClinician(fixture)
+  }
+  if(unbundledOrder){
+    await fixture.pool.query(`
+      INSERT INTO condition_templates(id,group_id,version,fields,sessions,notes,created_by)
+        SELECT uuidv4(),g.id,1,'{}',2,'Mẫu dữ liệu giả',u.id
+        FROM condition_groups g CROSS JOIN users u WHERE g.name='Cổ' AND u.username='owner';
+      INSERT INTO condition_template_items(template_id,item_order,procedure_version_id)
+        SELECT t.id,CASE WHEN p.code='MASSAGE' THEN 1 ELSE 2 END,v.id FROM condition_templates t
+        JOIN condition_groups g ON g.id=t.group_id
+        CROSS JOIN procedures p JOIN procedure_versions v ON v.procedure_id=p.id
+        WHERE g.name='Cổ' AND v.status='ACTIVE' AND p.code IN ('MASSAGE','MOXIBUSTION');
+    `)
   }
   if(verifyOrder||overrun){
     const {seedVerification}=await import('./demo/order-verification.mjs')
@@ -86,7 +99,9 @@ clinicalSmoke: try {
   browser = await launchBrowser()
   const station=async i=>{
     const origin=demo.origin
-    const profile=await browser.newContext(i===2?{hasTouch:true,reducedMotion:'reduce'}:{hasTouch:paperClosure||(touchDispatch&&i===1)})
+    const profile=await browser.newContext(i===2?{hasTouch:true,reducedMotion:'reduce'}:{
+      hasTouch:paperClosure||(touchDispatch&&i===1)||(unbundledOrder&&i===0)
+    })
     const page=await profile.newPage()
     page.setDefaultTimeout(12000)
     await page.setViewportSize(i?{width:1024,height:768}:{width:1440,height:900})
@@ -327,7 +342,68 @@ clinicalSmoke: try {
   }
   const {options}=await read(a)
   const group=a.page.getByLabel('Nhóm bệnh chính')
-  await group.selectOption({label:'Vai gáy'})
+  await group.selectOption({label:unbundledOrder?'Cổ':'Vai gáy'})
+  if(unbundledOrder){
+    const template=options.templates.find(t=>t.groupId===options.primaryGroups.find(g=>g.name==='Cổ').id)
+    const desired=template.procedures.map(id=>options.methods.find(m=>m.id===id))
+    assert.equal(desired.length,2)
+    assert.equal(options.packages.some(p=>p.procedureIds.join()===desired.map(m=>m.procedureId).join()),false)
+    const diagnosis=a.page.getByLabel('Mã bệnh')
+    await diagnosis.press('Enter')
+    const search=a.page.getByRole('combobox',{name:'Tìm trong danh sách'})
+    await search.fill(options.diagnoses[0].code)
+    await search.press('ArrowDown')
+    await search.press('Enter')
+    assert.equal(await diagnosis.inputValue(),options.diagnoses[0].id)
+    await a.page.setViewportSize({width:390,height:844})
+    await group.tap()
+    await a.page.getByRole('listbox').getByRole('option',{name:/^Cổ/}).tap()
+    assert.equal(await group.inputValue(),template.groupId)
+    await a.page.getByLabel('Căn cứ chỉ định').fill('Sổ khám mẫu')
+    const fields=[['Nhóm bệnh chính','Mã bệnh'],['Gói điều trị','Tổng số buổi']]
+    for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,680]]){
+      await a.page.setViewportSize({width,height})
+      for(const [first,second] of fields){
+        const left=await a.page.getByLabel(first).boundingBox()
+        const right=await a.page.getByLabel(second).boundingBox()
+        assert.ok(left&&right)
+        assert.ok(Math.abs(left.height-right.height)<=1,first+' · khác chiều cao ở '+width)
+        if(width>=1024){
+          assert.ok(Math.abs(left.y-right.y)<=1&&left.x+left.width<=right.x,first+' · lệch hàng ở '+width)
+        }else{
+          assert.ok(Math.abs(left.x-right.x)<=1&&left.y+left.height<=right.y,first+' · lệch cột ở '+width)
+        }
+      }
+    }
+    await a.page.setViewportSize({width:1440,height:900})
+    console.info('Bàn khám · Hai cặp trường cùng hàng trên desktop, thẳng cột trên mobile')
+    await capture(a.page,'3523-mau-co',a.page.getByLabel('Tổng số buổi'))
+    await click(a,'Áp dụng mẫu')
+    const applied=a.page.getByText(/Đã áp dụng mẫu Cổ · v1/)
+    await applied.waitFor()
+    assert.equal(await a.page.getByText(/Gói tham chiếu/).count(),0)
+    const lastMethod=a.page.getByRole('listitem').filter({hasText:desired.at(-1).name}).last()
+    await capture(a.page,'3523-khong-goi',lastMethod)
+    await click(a,'Ký chỉ định')
+    await capture(a.page,'3523-ky',a.page.getByRole('alertdialog'))
+    const [response]=await Promise.all([
+      a.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/confirm-order')),
+      confirm(a,'Ký chỉ định')
+    ])
+    assert.equal(response.status(),200,await response.text())
+    const {rows:[signed]}=await fixture.pool.query(`
+      SELECT o.service_package_id,c.default_package_id,o.ordered_items,o.clinical_review->'template' AS template
+      FROM treatment_orders o JOIN visits v ON v.id=o.visit_id JOIN treatment_courses c ON c.id=v.course_id
+      WHERE o.visit_id=$1`,[id])
+    assert.equal(signed.service_package_id,null)
+    assert.equal(signed.default_package_id,null)
+    assert.deepEqual(signed.template,{id:template.id,version:1,groupId:template.groupId})
+    assert.deepEqual(signed.ordered_items.map(i=>i.procedureVersionId),template.procedures)
+    assert.equal((await board()).visits.find(v=>v.visitId===id).state,'QUEUED_FOR_BED')
+    assert.deepEqual(errors,[])
+    console.info('Q98 · Áp dụng mẫu không có gói tương ứng, ký và chuyển đúng lượt sang chờ phân giường')
+    break clinicalSmoke
+  }
   if(categoryReview&&unknownCategory){
     await click(a,'Cập nhật danh sách')
     const missingOrigin=a.page.getByRole('status').filter({hasText:'Nhóm Vai gáy cần đối chiếu mốc xác nhận.'})
@@ -362,8 +438,11 @@ clinicalSmoke: try {
         RETURNING id,arrived_at
       ), orders AS (
         INSERT INTO treatment_orders(id,visit_id,service_package_id,package_snapshot,ordered_items,confirmed_by_user_id)
-        SELECT uuidv4(),v.id,o.service_package_id,'{}','[{"orderItemId":"test"}]',o.confirmed_by_user_id
-        FROM prior v CROSS JOIN treatment_orders o WHERE o.id=$5 RETURNING id,visit_id,confirmed_by_user_id
+        SELECT uuidv4(),v.id,o.service_package_id,'{}',jsonb_build_array(jsonb_build_object(
+          'orderItemId',uuidv4(),'procedureId',m.procedure_id,'procedureVersionId',m.id,'requestedOrder',1)),o.confirmed_by_user_id
+        FROM prior v CROSS JOIN treatment_orders o
+        CROSS JOIN procedure_versions m JOIN procedures p ON p.id=m.procedure_id
+        WHERE o.id=$5 AND m.status='ACTIVE' AND p.code='ELECTRO_ACUPUNCTURE' RETURNING id,visit_id,confirmed_by_user_id
       )
       INSERT INTO treatment_sessions(id,visit_id,order_id,primary_employee_id,dispatch_source,
         actual_started_at,actual_treatment_end_at,status,treatment_outcome)
@@ -374,10 +453,11 @@ clinicalSmoke: try {
       if(policyMode)await fixture.pool.query(`
         INSERT INTO treatment_session_steps(id,session_id,procedure_version_id,procedure_id,method_snapshot,
           procedure_execution_id,order_item_id,sequence_no,step_kind,historical_participants,actual_started_at,actual_ended_at,status)
-        SELECT uuidv4(),t.id,m.id,p.id,'{}',uuidv4(),uuidv4(),1,'HISTORICAL',
+        SELECT uuidv4(),t.id,m.id,p.id,'{}',uuidv4(),(o.ordered_items->0->>'orderItemId')::uuid,1,'HISTORICAL',
           jsonb_build_array(jsonb_build_object('employeeId',t.primary_employee_id,'role','DIRECT')),
           t.actual_started_at,t.actual_treatment_end_at,'COMPLETED'
-        FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id CROSS JOIN procedures p
+        FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id JOIN treatment_orders o ON o.id=t.order_id
+        CROSS JOIN procedures p
         JOIN procedure_versions m ON m.procedure_id=p.id AND m.status='ACTIVE'
         WHERE v.patient_id=(SELECT patient_id FROM visits WHERE id=$1)
           AND v.is_retroactive_backfill AND p.code='ELECTRO_ACUPUNCTURE'
@@ -640,10 +720,11 @@ clinicalSmoke: try {
       await a.page.getByLabel('Mã bệnh').selectOption(options.diagnoses[0].id)
       await a.page.getByLabel('Căn cứ rà chuỗi mã').fill('Sổ rà mã kiểm thử')
       await a.page.getByLabel('Lý do rà chuỗi mã').fill('Đã rà và giữ mã đang có')
-      await layout(a,'ra-nhom-va-ma')
+      await capture(a.page,'3523-ra-nhom-va-ma',a.page.getByRole('region',{name:'Kết quả rà chuỗi mã'}))
     }
     await click(a,'Ký chỉ định')
     if(!jointReview)await capture(a.page,changeCategory?'515-ky-doi':'515-ky-giu',a.page.getByRole('alertdialog'))
+    if(jointReview)await capture(a.page,'3523-ky-hai-quyet-dinh',a.page.getByRole('alertdialog'))
     const [signed]=await Promise.all([
       a.page.waitForResponse(r=>r.url()===a.origin+'/api/v1/visits/'+id+'/confirm-order'&&r.request().method()==='POST'),
       confirm(a,'Ký chỉ định')
@@ -660,9 +741,15 @@ clinicalSmoke: try {
     assert.equal(latest.assessment.source,evidenceSource)
     assert.equal(latest.assessment.reason,evidenceReason)
     if(jointReview){
-      const {rows:[visit]}=await fixture.pool.query('SELECT diagnosis_review FROM visits WHERE id=$1',[id])
+      const {rows:[visit]}=await fixture.pool.query('SELECT diagnosis_review,patient_id,course_id FROM visits WHERE id=$1',[id])
       assert.equal(visit.diagnosis_review.decision,'CONTINUE')
       assert.equal(visit.diagnosis_review.primaryCode,options.diagnoses[0].code)
+      assert.equal(visit.diagnosis_review.catalogId,options.diagnoses[0].id)
+      assert.equal(visit.diagnosis_review.historyRevision,signed.request().postDataJSON().command.historyRevision)
+      assert.equal(visit.diagnosis_review.patientId,visit.patient_id)
+      assert.equal(visit.diagnosis_review.visitId,id)
+      assert.equal(latest.assessment.patientId,visit.patient_id)
+      assert.equal(latest.assessment.courseId,visit.course_id)
       assert.equal(visit.diagnosis_review.source,'Sổ rà mã kiểm thử')
       assert.equal(visit.diagnosis_review.actor,latest.assessment.actorId)
       assert.equal(visit.diagnosis_review.reviewedAt,latest.assessment.reviewedAt)

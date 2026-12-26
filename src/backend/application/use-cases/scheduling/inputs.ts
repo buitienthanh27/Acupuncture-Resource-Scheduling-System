@@ -61,7 +61,7 @@ export async function readInputs(d: ReadDependencies, tx: Tx,
         demand.allowSameEmployee=x.overlap.allowSameEmployee
       }
       demand.diagnosisVersion = order.code.version
-      demand.packageId = order.pkg.id
+      demand.packageId = order.pkg.id??''
       demand.packageVersion = order.pkg.version
       demand.orderFlexible = order.sequence === 'FLEXIBLE'
       demand.packageFlexible = order.pkg.sequence === 'FLEXIBLE'

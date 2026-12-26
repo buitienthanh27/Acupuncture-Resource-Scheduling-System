@@ -41,6 +41,14 @@ export function categoryReview(key: CategoryKey, history: readonly CategoryFact[
     status: day === null ? 'UNKNOWN' as const : day >= policy.reviewDay ? 'DUE' as const : 'CURRENT' as const }
 }
 
+export function categoryNoticeFor(key:CategoryKey,confirmedAt:number|null,
+  policy:{categoryReviewDay?:number|null|undefined;clinicalLimitMode?:CategoryPolicy['mode']|null|undefined;version:number},now:number){
+  if(!policy.categoryReviewDay||policy.clinicalLimitMode==='PROCEDURE')return null
+  const review=categoryReview(key,[{...key,primary:true,confirmedAt}],
+    {version:policy.version,mode:policy.clinicalLimitMode??'BOTH',reviewDay:policy.categoryReviewDay},now)
+  return review.status==='CURRENT'?null:{...review,status:review.status}
+}
+
 export function recordCategoryDecision(current: CategoryKey, nextCategoryId: string,
   doctor: { accountId: string; employeeId: string | null; mayReviewCategory: boolean },
   evidence: { source: string; reason: string }, now: number) {

@@ -33,7 +33,7 @@ type BookEntry={packageId?:string|undefined;diagnosisId?:string|undefined;primar
   procedures:string[];total?:number|undefined;source?:string|undefined}
 type OrderScope={orderId:string;version:number;duration:'VISIT'|'COURSE'}
 type Exam=Visit & {examVersion:number}
-export type OrderDraft=Exam & {draftVersion?:number|undefined;orderScope?:OrderScope|undefined;result?:string|undefined;historyRevision:string;packageId:string;
+export type OrderDraft=Exam & {draftVersion?:number|undefined;orderScope?:OrderScope|undefined;result?:string|undefined;historyRevision:string;packageId?:string|null|undefined;templateId?:string|undefined;
   diagnosisId:string;total:number;source:string;primaryGroupId?:string|undefined;overlapRuleId?:string|undefined;
   runWithDirect?:[string,string]|undefined;procedures?:string[]|undefined}
 export type AssessmentEvidence={source:string;reason:string}

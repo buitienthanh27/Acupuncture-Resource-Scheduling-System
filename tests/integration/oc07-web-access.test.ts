@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, afterEach, expect, it, vi } from 'vite
 import { readMigration } from '../migrations.js'
 import { call, certificates, hostConfig } from '../web-certificates.js'
 import { composeWebAccess } from '../../src/backend/bootstrap/web-access.js'
+import { PgConditions } from '../../src/backend/infrastructure/repositories/resources/pg-conditions.js'
 import { PgFlow } from '../../src/backend/infrastructure/repositories/clinical/flow.js'
 import { PgOrders } from '../../src/backend/infrastructure/repositories/clinical/orders.js'
 import { PgClinicalReader } from '../../src/backend/infrastructure/repositories/clinical/scheduling.js'
@@ -85,6 +86,12 @@ beforeAll(async () => {
     await client.query(await readMigration('084_order_revisions'))
     expect((await client.query(signedOrders)).rows).toEqual(legacyOrders)
     expect((await client.query('SELECT * FROM treatment_order_revisions')).rowCount).toBe(0)
+    const stepSnapshot="SELECT to_jsonb(s)-'order_version' AS data FROM treatment_session_steps s ORDER BY id"
+    const previousSteps=(await client.query(stepSnapshot)).rows
+    expect(previousSteps.length).toBeGreaterThan(0)
+    await client.query(await readMigration('085_signed_order_items'))
+    expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
+    expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(0)
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
       (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
       INSERT INTO condition_phase_rules(id,group_id,machine_version_id,direct_version_id,allow_same_employee,version,approved_by)
@@ -787,27 +794,30 @@ it('POS-27-S3 sequence survives a year boundary and skips a collision introduced
 })
 
 it('POS-11-S1/S4 preserves the earliest signed primary group in the same course and flags missing facts',async()=>{
-  const patient=randomUUID(),course=randomUUID(),otherCourse=randomUUID()
+  const patient=randomUUID(),course=randomUUID(),otherCourse=randomUUID(),namesake=randomUUID(),namesakeCourse=randomUUID()
   const {id:primary}=(await db.pool.query("SELECT id FROM condition_groups WHERE code='PAIR-A'")).rows[0]
   const {id:otherGroup}=(await db.pool.query("SELECT id FROM condition_groups WHERE code='PAIR-B'")).rows[0]
   const signed=Date.parse('2025-01-10T14:00:00+07:00')
   const now=Date.parse('2025-01-30T14:00:00+07:00')
-  await db.pool.query("INSERT INTO patients(id,internal_code,display_name) VALUES($1,'CAT-ORIGIN','Mốc nhóm mẫu')",[patient])
+  await db.pool.query(`INSERT INTO patients(id,internal_code,display_name,birth_year) VALUES
+    ($1,'CAT-ORIGIN','Mốc nhóm mẫu',1990),($2,'CAT-OTHER','Mốc nhóm mẫu',1990)`,[patient,namesake])
   await db.pool.query(`INSERT INTO treatment_courses(id,patient_id,course_no,status) VALUES
-    ($1,$3,1,'PENDING_INITIAL_EXAM'),($2,$3,2,'CANCELLED')`,[course,otherCourse,patient])
-  async function confirmation(targetCourse:string,group:string,when:number,variation?:'COPY'|'IMPORT'|'UNVERIFIED'){
+    ($1,$3,1,'PENDING_INITIAL_EXAM'),($2,$3,2,'CANCELLED'),($4,$5,1,'PENDING_INITIAL_EXAM')`,
+    [course,otherCourse,patient,namesakeCourse,namesake])
+  async function confirmation(targetCourse:string,group:string,when:number,variation?:'COPY'|'IMPORT'|'UNVERIFIED',person=patient){
     const visit=randomUUID()
     const evidence={...(variation==='UNVERIFIED'?{}:{source:'Sổ mẫu'}),primaryGroupId:group,actor:owner,
       employeeId:employee,at:when,...(variation==='COPY'?{sourceOrder:randomUUID()}: {})}
     await db.pool.query(`INSERT INTO visits(id,patient_id,course_id,session_number_target,status,arrived_at,
       intake_window_snapshot,checked_in_by_user_id,is_retroactive_backfill)
       VALUES($1,$2,$3,1,'COMPLETED',$4,'{"windowKey":"CATEGORY-TEST"}',$5,$6)`,
-    [visit,patient,targetCourse,new Date(when),owner,variation==='IMPORT'])
+    [visit,person,targetCourse,new Date(when),owner,variation==='IMPORT'])
     await db.pool.query(`INSERT INTO treatment_orders(id,visit_id,service_package_id,package_snapshot,ordered_items,confirmed_by_user_id,clinical_review)
       VALUES(uuidv4(),$1,(SELECT id FROM service_packages WHERE code='PKG_M'),'{}','[{"orderItemId":"test"}]',$2,$3)`,
     [visit,owner,evidence])
     return visit
   }
+  await confirmation(namesakeCourse,primary,signed-40000,undefined,namesake)
   await confirmation(otherCourse,primary,signed-20000)
   await confirmation(course,primary,signed-10000,'COPY')
   await confirmation(course,primary,signed-5000,'IMPORT')
@@ -821,7 +831,10 @@ it('POS-11-S1/S4 preserves the earliest signed primary group in the same course 
     {categoryId:primary,confirmedAt:signed,lastConfirmedAt:signed+20000},
     {categoryId:otherGroup,confirmedAt:null,lastConfirmedAt:null},
   ])
-  expect(await uow.run(tx=>orders.categoryOrigins(tx,randomUUID(),course,now))).toEqual([])
+  expect(await uow.run(tx=>orders.categoryOrigins(tx,namesake,course,now))).toEqual([])
+  expect(await uow.run(tx=>orders.categoryOrigins(tx,namesake,namesakeCourse,now))).toEqual([
+    {categoryId:primary,confirmedAt:signed-40000,lastConfirmedAt:signed-40000},
+  ])
   // The next reviewer may be a different doctor. That must not erase the original category or date.
   await db.pool.query(`UPDATE treatment_orders SET version=version+1,amended_at=now(),
     confirmed_by_user_id=(SELECT id FROM users WHERE username='doctor2') WHERE visit_id=$1`,[original])
@@ -1377,14 +1390,41 @@ it('OC07 six positions from presence to treatment and protected release',async()
   await flow(await helper(),id,404)
   expect((await flow(await physician(),id)).bookDraft).toMatchObject({status:'SUBMITTED',version:6,entry})
   expect((await db.pool.query('SELECT id FROM treatment_orders WHERE visit_id=$1',[visitId])).rowCount).toBe(0)
-  await send(await physician(),{...order,draftVersion:2},409)
+  const signerAfterDraft=await physician()
+  await send(signerAfterDraft,{...order,draftVersion:2},409)
   // PostgreSQL also rejects mismatched draft references when the HTTP boundary is bypassed.
   for(const [version,username] of [[2,'doctor'],[6,'doctor2']] as const){
     await expect(runtime.query(`INSERT INTO treatment_orders(id,visit_id,ordered_items,confirmed_by_user_id,clinical_review)
       SELECT uuidv4(),$1,'[{}]',id,jsonb_build_object('draftVersion',$2::int) FROM users WHERE username=$3`,
       [visitId,version,username])).rejects.toMatchObject({code:'23514'})
   }
-  const signed=await send(await physician(),{...order,draftVersion:6})
+  const group=enabled.options.primaryGroups.find((g:{code:string})=>g.code==='PAIR-A').id
+  const wrongGroup=enabled.options.primaryGroups.find((g:{code:string})=>g.code==='PAIR-B').id
+  const method=enabled.options.methods.find((m:{procedureId:string})=>m.procedureId===bundle.procedureIds[0])
+  const conditions=new PgConditions(db.tx.resolve)
+  const template=await db.tx.run(tx=>conditions.publish(tx,group,{
+    fields:['Nhận định mẫu'],sessions:1,notes:'Mẫu đơn thủ thuật',procedures:[method.id],diagnoses:[]},owner))
+  const manual={...order,packageId:null,primaryGroupId:group,templateId:template.id,procedures:[method.procedureId],draftVersion:6}
+  await send(signerAfterDraft,{...manual,primaryGroupId:wrongGroup},409)
+  await send(signerAfterDraft,{...manual,procedures:[]},422)
+  const signed=await send(signerAfterDraft,manual)
+  const stored=async()=> (await db.pool.query(`SELECT o.service_package_id,o.ordered_items,o.clinical_review->'template' AS template,
+    c.default_package_id,c.total_sessions FROM treatment_orders o JOIN visits v ON v.id=o.visit_id
+    JOIN treatment_courses c ON c.id=v.course_id WHERE o.id=$1`,[signed.value.orderId])).rows[0]
+  const originalOrder=await stored()
+  expect(originalOrder).toMatchObject({service_package_id:null,default_package_id:null,total_sessions:1,
+    template:{id:template.id,groupId:group,version:1},
+    ordered_items:[{procedureId:method.procedureId,procedureVersionId:method.id}]})
+  const v2=await db.tx.run(async tx=>{
+    await conditions.withdraw(tx,group)
+    return conditions.publish(tx,group,{fields:['Nhận định cập nhật'],sessions:3,notes:'Mẫu thay thế',
+      procedures:[method.id],diagnoses:[]},owner)
+  })
+  expect(v2.version).toBe(2)
+  await db.tx.run(tx=>conditions.withdraw(tx,group))
+  const versions=await db.tx.run(tx=>conditions.templates(tx,group))
+  expect(versions.map(v=>[v.id,v.version,!!v.endedAt])).toEqual([[v2.id,2,true],[template.id,1,true]])
+  expect(await stored()).toEqual(originalOrder)
   await checkOrderRevisions(visitId,6)
   await expect(runtime.query(`UPDATE treatment_orders SET version=version+1,
     clinical_review=clinical_review-'draftVersion' WHERE visit_id=$1`,[visitId])).rejects.toMatchObject({code:'23514'})
@@ -1512,6 +1552,21 @@ it('OC07 six positions from presence to treatment and protected release',async()
   let tech=await asUser(who,'TECHNICIAN')
   const reserved=await flow(tech,id)
   const stepId=reserved.steps[0].id
+  const linked=(await db.pool.query(`SELECT s.order_version,
+    o.clinical_review->'template' AS template, s.order_item_id
+    FROM treatment_session_steps s JOIN treatment_sessions t ON t.id=s.session_id
+    JOIN treatment_orders o ON o.id=t.order_id WHERE s.id=$1`,[stepId])).rows[0]
+  expect(linked).toMatchObject({order_version:1,template:{id:template.id,version:1}})
+  for(const [foreignItem,version] of [[randomUUID(),1],[linked.order_item_id,2]]){
+    await expect(runtime.query(`INSERT INTO treatment_session_steps
+      (id,session_id,order_item_id,order_version,procedure_id,procedure_version_id,method_snapshot,
+      procedure_execution_id,sequence_no,step_kind,assigned_employee_id,planned_range)
+      SELECT uuidv4(),session_id,$2,$3,procedure_id,procedure_version_id,method_snapshot,
+        uuidv4(),99,step_kind,assigned_employee_id,planned_range FROM treatment_session_steps WHERE id=$1`,
+      [stepId,foreignItem,version])).rejects.toMatchObject({code:'23514'})
+  }
+  await expect(runtime.query('UPDATE treatment_session_steps SET order_item_id=uuidv4() WHERE id=$1',
+    [stepId])).rejects.toMatchObject({code:'23514'})
   const session=async()=>({visitId,sessionVersion:(await flow(tech,id)).sessionVersion})
   const startStep={action:'START_STEP',stepId,...await session()}
   await send(tech,{...startStep,employeeId:employee},422)

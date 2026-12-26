@@ -133,12 +133,12 @@ function Prescription(props:Props & {options:Options}){
   const match=matches.find(p=>p.id===packageId)??(matches.length===1?matches[0]:undefined)
   const codes=options.diagnoses.filter(d=>template?.diagnoses.includes(d.id))
   function applyTemplate(){
-    if(!match||!template)return
+    if(!template||!suggested.length||!suggested.every(Boolean))return
     const run=()=>{
-      update({applied:template.id,packageId:match.id,ids:[...match.procedureIds],total:String(data.total??template.sessions??match.defaultSessions??'')})
+      update({applied:template.id,packageId:match?.id??'',ids:suggested.filter(id=>id!==undefined),total:String(data.total??template.sessions??match?.defaultSessions??'')})
       approve('')
     }
-    if(packageId)ask({title:'Thay phương án đang chọn?',message:'Đặt lại gói, số buổi đề xuất và thủ thuật. Giữ nhận định, mã bệnh và căn cứ.',action:'Áp dụng mẫu',run})
+    if(ids.length)ask({title:'Áp dụng mẫu liệu trình?',message:'Thay danh sách thủ thuật và số buổi đề xuất.',action:'Áp dụng mẫu',run})
     else run()
   }
   const selected=options.packages.find(p=>p.id===packageId)
@@ -173,7 +173,7 @@ function Prescription(props:Props & {options:Options}){
   const canAssessCategory=!!data.mayReviewCategory
   const canAssessDiagnosis=!!data.mayReviewDiagnosis
   const review=data.clinicalReview
-  const baseBlocked=!!needBook||!!data.orderBase&&!duration||busy||!fresh||!selectedCode||!!primary&&!selectedGroup||!selected||!ids.length||!list.every(Boolean)||!source.trim()||
+  const baseBlocked=!!needBook||!!data.orderBase&&!duration||busy||!fresh||!selectedCode||!!primary&&!selectedGroup||!!packageId&&!selected||!!form.applied&&template?.id!==form.applied||!ids.length||!list.every(Boolean)||!source.trim()||
     (initial&&!result.trim())||invalidTotal||!can(data,'SIGN_ORDER')
   const blocked=baseBlocked||!!review||
     (wantsCategory&&(!canAssessCategory||!readyAssessment(form.categoryEvidence)))||
@@ -184,7 +184,7 @@ function Prescription(props:Props & {options:Options}){
   const fits=needs<=minutes
   const prescription={...input,...(book?{draftVersion:book.version}:{}),
     ...(data.orderBase&&duration?{orderScope:{...data.orderBase,duration}}:{}),historyRevision:options.historyRevision,diagnosisId:diagnosis,source:source.trim(),
-    packageId,total:+total,procedures:ids,...(initial?{result:result.trim()}:{}),...(primary?{primaryGroupId:primary}:{}),
+    packageId:packageId||null,...(form.applied?{templateId:form.applied}:{}),total:+total,procedures:ids,...(initial?{result:result.trim()}:{}),...(primary?{primaryGroupId:primary}:{}),
     ...(enabled?{overlapRuleId:rule,runWithDirect:pair.runWithDirect}:{})}
   const changesRequested=review?.status==='RETURNED'||review?.status==='DECLINED'
   const reviewFresh=review?.draft.historyRevision===options.historyRevision
@@ -220,6 +220,10 @@ function Prescription(props:Props & {options:Options}){
         ...(needsDiagnosis?{review:{decision:label.code===options.lastCode?'CONTINUE':'ADJUST',...cleanAssessment(form.diagnosisEvidence)}}:{})},
         data.measured?'Đã ký và chuyển sang chờ phân giường.':'Đã ký. Chờ xác nhận đo huyết áp.')})
   }
+  const templateAction=template&&form.applied!==template.id&&<div key={template.id} className={w.template}>
+    <strong>Mẫu {selectedGroup?.name} · v{template.version}</strong>
+    {template.available?<button onClick={applyTemplate}>Áp dụng mẫu</button>:<small>Cần kiểm lại phiên bản thủ thuật.</small>}
+  </div>
   return <>
     <div className={s.body}>
       <Screening {...props}/>
@@ -248,8 +252,8 @@ function Prescription(props:Props & {options:Options}){
         {review.draft.historyRevision!==options.historyRevision&&<p className={s.warning}>Lịch sử hoặc cấu hình đã đổi. Kiểm tra rồi gửi bản mới.</p>}
         {review.status!=='READY'&&<button onClick={()=>{
           const r=review.draft
-          update({result:r.result??'',diagnosis:r.diagnosisId,primary:r.primaryGroupId??'',packageId:r.packageId,source:r.source,
-            total:String(r.total),ids:r.procedures??options.packages.find(p=>p.id===r.packageId)?.procedureIds??[],applied:''})
+          update({result:r.result??'',diagnosis:r.diagnosisId,primary:r.primaryGroupId??'',packageId:r.packageId??'',source:r.source,
+            total:String(r.total),ids:r.procedures??options.packages.find(p=>p.id===r.packageId)?.procedureIds??[],applied:r.templateId??''})
           approve('')
         }}>Mở nội dung đã gửi</button>}
         {changesRequested&&<label>Căn cứ bổ sung<textarea value={reviewNote} maxLength={500} onChange={e=>{
@@ -259,83 +263,86 @@ function Prescription(props:Props & {options:Options}){
       {options.timeline.length>0&&<details className={w.history}><summary>Lịch sử đã ghi nhận · {options.timeline.length} lượt</summary>
         {options.timeline.map((row,i)=><p key={i}>{new Date(row.completedAt).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} · {row.primaryCode}</p>)}
       </details>}
-      <div className={s.form}>
-        <div className={s.fields}>
+      <div className={w.prescription}>
+        <section className={s.fields}>
           <h3>{initial?'Kết quả khám':'Bổ sung chỉ định'}</h3>
           {initial&&<label>Nhận định của bác sĩ<textarea ref={noteField} rows={3} maxLength={500} value={result}
             placeholder="Ghi nhận kết quả khám thực tế" onChange={e=>update({result:e.target.value})}/></label>}
-          <label>Nhóm bệnh chính<SearchSelect value={primary} onChange={e=>{update({
-            primary:e.target.value,applied:'',recordCategory:false,categoryEvidence:assessmentDraft
-          });approve('')}}>
-            <option value="">Chưa chọn · Chỉ làm tuần tự</option>
-            {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</SearchSelect></label>
-          {categoryNotice&&<p className={s.warning} role="status">{categoryNotice.status==='DUE'
-            ?`Rà nhóm ${selectedGroup?.name} · Ngày ${categoryNotice.day}. Mốc xác nhận ${categoryNotice.origin?.split('-').reverse().join('/')}.`
-            :`Nhóm ${selectedGroup?.name} cần đối chiếu mốc xác nhận.`}</p>}
-          {canRecordSameGroup&&canAssessCategory&&<label className={s.reviewToggle}>
-            <input type="checkbox" checked={form.recordCategory} onChange={e=>update({recordCategory:e.target.checked})}/>
-            Ghi kết quả tiếp tục nhóm bệnh
-          </label>}
-          {changingCategory&&!canAssessCategory&&!review&&<p className={s.warning}>Đổi nhóm bệnh cần bác sĩ có quyền rà nhóm.</p>}
-          {wantsCategory&&canAssessCategory&&!review&&<section className={s.reviewFields} aria-label="Kết quả rà nhóm bệnh">
-            <h3>{changingCategory?`Đổi ${currentCategory?.name??'nhóm đã xác nhận'} sang ${selectedGroup?.name}`:
-              `Tiếp tục nhóm ${selectedGroup?.name}`}</h3>
-            <AssessmentFields subject="nhóm bệnh" value={form.categoryEvidence}
-              change={categoryEvidence=>update({categoryEvidence})}/>
-          </section>}
+          <div className={w.fieldPair}>
+            <div className={s.fields}>
+              <label>Nhóm bệnh chính<SearchSelect value={primary} onChange={e=>{update({
+                primary:e.target.value,applied:'',recordCategory:false,categoryEvidence:assessmentDraft
+              });approve('')}}>
+                <option value="">Chưa chọn · Chỉ làm tuần tự</option>
+                {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</SearchSelect></label>
+              {categoryNotice&&<p className={s.warning} role="status">{categoryNotice.status==='DUE'
+                ?`Rà nhóm ${selectedGroup?.name} · Ngày ${categoryNotice.day}. Mốc xác nhận ${categoryNotice.origin?.split('-').reverse().join('/')}.`
+                :`Nhóm ${selectedGroup?.name} cần đối chiếu mốc xác nhận.`}</p>}
+              {canRecordSameGroup&&canAssessCategory&&<label className={s.reviewToggle}>
+                <input type="checkbox" checked={form.recordCategory} onChange={e=>update({recordCategory:e.target.checked})}/>
+                Ghi kết quả tiếp tục nhóm bệnh
+              </label>}
+              {changingCategory&&!canAssessCategory&&!review&&<p className={s.warning}>Đổi nhóm bệnh cần bác sĩ có quyền rà nhóm.</p>}
+              {wantsCategory&&canAssessCategory&&!review&&<section className={s.reviewFields} aria-label="Kết quả rà nhóm bệnh">
+                <h3>{changingCategory?`Đổi ${currentCategory?.name??'nhóm đã xác nhận'} sang ${selectedGroup?.name}`:
+                  `Tiếp tục nhóm ${selectedGroup?.name}`}</h3>
+                <AssessmentFields subject="nhóm bệnh" value={form.categoryEvidence}
+                  change={categoryEvidence=>update({categoryEvidence})}/>
+              </section>}
+            </div>
+            <div className={s.fields}>
+              <label>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>update({diagnosis:e.target.value,diagnosisEvidence:assessmentDraft})}>
+                <option value="">Chọn mã đã đối chiếu</option>
+                {codes.length>0&&<optgroup label="Gợi ý từ mẫu">{codes.map(d=>
+                  <option value={d.id} key={d.id}>{d.code} · {d.name}</option>)}</optgroup>}
+                {options.diagnoses.filter(d=>!codes.includes(d)).map(d=><option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
+              </SearchSelect></label>
+              {needsDiagnosis&&canAssessDiagnosis&&!review&&<section className={s.reviewFields} aria-label="Kết quả rà chuỗi mã">
+                <h3>Rà chuỗi mã bệnh</h3>
+                <p>{selectedCode?(selectedCode.code===options.lastCode?`Tiếp tục mã ${selectedCode.code}`:
+                  `Đổi từ ${options.lastCode??'mã đã ghi nhận'} sang ${selectedCode.code}`):'Chọn mã đã đối chiếu để ghi kết quả.'}</p>
+                <AssessmentFields subject="chuỗi mã" value={form.diagnosisEvidence}
+                  change={diagnosisEvidence=>update({diagnosisEvidence})}/>
+              </section>}
+            </div>
+          </div>
           {initial&&template&&template.fields.length>0&&<div className={w.quick}>
             {template.fields.map(field=><button key={field} onClick={()=>{
               const next=(result?result+'\n':'')+field+' — '
               if(next.length<=500){update({result:next});noteField.current?.focus()}
             }} disabled={result.length+field.length+4>500}>+ {field}</button>)}
           </div>}
-          <label>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>update({diagnosis:e.target.value,diagnosisEvidence:assessmentDraft})}>
-            <option value="">Chọn mã đã đối chiếu</option>
-            {codes.length>0&&<optgroup label="Gợi ý từ mẫu">{codes.map(d=>
-              <option value={d.id} key={d.id}>{d.code} · {d.name}</option>)}</optgroup>}
-            {options.diagnoses.filter(d=>!codes.includes(d)).map(d=><option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
-          </SearchSelect></label>
-          {needsDiagnosis&&canAssessDiagnosis&&!review&&<section className={s.reviewFields} aria-label="Kết quả rà chuỗi mã">
-            <h3>Rà chuỗi mã bệnh</h3>
-            <p>{selectedCode?(selectedCode.code===options.lastCode?`Tiếp tục mã ${selectedCode.code}`:
-              `Đổi từ ${options.lastCode??'mã đã ghi nhận'} sang ${selectedCode.code}`):'Chọn mã đã đối chiếu để ghi kết quả.'}</p>
-            <AssessmentFields subject="chuỗi mã" value={form.diagnosisEvidence}
-              change={diagnosisEvidence=>update({diagnosisEvidence})}/>
-          </section>}
           <label>Căn cứ chỉ định<input value={source} maxLength={120} onChange={e=>update({source:e.target.value})} placeholder="Sổ khám hoặc kết quả đã đối chiếu"/></label>
           {options.previous?.source&&options.previous.code===selectedCode?.code&&!source&&
             <button onClick={()=>update({source:options.previous!.source})}>Dùng lại căn cứ đã đối chiếu · {options.previous.source}</button>}
-        </div>
-        <div className={s.fields}>
-          <div className={s.line}><h3>Liệu trình</h3>
-            {selected&&<button onClick={()=>edit(true)}>Điều chỉnh liệu trình</button>}
+        </section>
+        <section className={`${s.fields} ${w.treatment}`}>
+          <div className={w.treatmentHead}><h3>Liệu trình</h3>
+            {(selected||form.applied)&&<button onClick={()=>edit(true)}>Điều chỉnh liệu trình</button>}
+            {!selected&&!form.applied&&!editing&&templateAction}
           </div>
-          {(!selected||editing)&&<SheetOrFields editing={editing} busy={busy} close={()=>edit(false)}>
-          {template&&form.applied!==template.id&&<div key={template.id} className={w.template}>
-            <strong>Mẫu {options.primaryGroups.find(g=>g.id===primary)?.name} · v{template.version}</strong>
-            {match?<><p>{match.name} · {data.total??template.sessions??match.defaultSessions??'Chưa có số'} buổi</p>
-              <button onClick={applyTemplate}>Áp dụng mẫu</button></>:<p>{!template.available?'Kiểm tra lại phiên bản thủ thuật.':matches.length?'Có nhiều gói khớp, chọn một gói bên dưới.':'Chưa có gói khớp thứ tự thủ thuật.'}</p>}
-          </div>}
-          <BookFields catalog={options} packageId={packageId} ids={ids} total={total} fixed={data.total!=null}
-            editing={editing} change={(packageId,ids,total)=>{update({packageId,ids,total,applied:''});approve('')}}
-            finish={()=>edit(false)}/>
+          {(!selected&&!form.applied||editing)&&<SheetOrFields editing={editing} busy={busy} close={()=>edit(false)}>
+            {editing&&templateAction}
+            <BookFields catalog={options} packageId={packageId} ids={ids} total={total} fixed={data.total!=null}
+              editing={editing} change={(packageId,ids,total)=>{update({packageId,ids,total,applied:''});approve('')}}
+              finish={()=>edit(false)}/>
           </SheetOrFields>}
-          {selected&&<>
+          {(selected||form.applied)&&<>
             <div className={w.summary}>
               {template&&form.applied===template.id&&<small>Đã áp dụng mẫu {selectedGroup?.name} · v{template.version}</small>}
-              {form.applied!==template?.id&&<small>Gói tham chiếu · {selected.name}</small>}
-              <strong>{form.applied===template?.id?selected.name:'Liệu trình đã điều chỉnh'} · {total||'Chưa đặt số'} buổi</strong>
+              {selected&&form.applied!==template?.id&&<small>Gói tham chiếu · {selected.name}</small>}
+              <strong>{selected&&form.applied===template?.id?selected.name:'Thủ thuật đã chọn'} · {total||'Chưa đặt số'} buổi</strong>
             </div>
             <ol className={w.methods}>{list.map(m=>m&&<li key={m.id}>{m.name}<small>{m.totalMinutes} phút</small></li>)}</ol>
             {!ids.length&&<p className={s.warning}>Thêm ít nhất một thủ thuật trước khi ký.</p>}
-            {selected.conditions.some(c=>!c.allowed)&&<p className={s.warning}>Gói gốc có thủ thuật chạm giới hạn. Kiểm tra lại các mục trên lượt.</p>}
+            {selected?.conditions.some(c=>!c.allowed)&&<p className={s.warning}>Gói gốc có thủ thuật chạm giới hạn. Kiểm tra lại các mục trên lượt.</p>}
             {pair&&fits?<div className={s.permit}>
               <label><input type="checkbox" checked={enabled} onChange={e=>approve(e.target.checked?pair.overlapRuleId:'')}/>
                 Cho phép chồng thủ thuật</label>
               <small>{list[1]?.name} khi {list[0]?.name} đang chạy máy. {enabled?'Đã chọn cho lượt này.':'Mặc định thực hiện tuần tự.'}</small>
             </div>:data.orderBase?<small>Tuần tự · {pair?'Không đủ thời gian chèn':'Chưa có cặp phù hợp'}</small>:<p className={s.info}>{!primary?'Chọn nhóm bệnh chính để kiểm tra cặp.':pair?'Không đủ thời gian chạy máy kể cả đệm.':'Nhóm bệnh và thứ tự này chưa có cặp được phép.'} Xếp tuần tự.</p>}
           </>}
-        </div>
+        </section>
       </div>
       {data.orderBase&&!review&&<OrderScope value={duration} change={v=>{chooseScope(v);draft(true)}}/>}
       {changeCount>0&&<details className={w.history}>

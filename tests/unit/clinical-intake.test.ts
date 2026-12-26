@@ -24,12 +24,12 @@ it('INT-01 normalizes minimal identity and reports possible duplicates without m
   expect(()=>patientData({...a,internalCode:' '})).toThrow('INVALID_PATIENT')
   expect(()=>patientData({...a,phone:'123xxx'})).toThrow('INVALID_PHONE')
 })
-it('INT-02/03 pending is nullable, active requires a total and package, one open course only',()=>{
+it('INT-02/03 pending is nullable, active requires a total, not a package, with one open course only',()=>{
   checkCourse(pending)
   expect(()=>checkCourse({...pending,completed:1})).toThrow('INVALID_COUNT')
   expect(()=>checkCourse({...active,total:null})).toThrow('MISSING_COURSE_DETAILS')
   expect(()=>checkCourse({...active,total:0})).toThrow('INVALID_TOTAL')
-  expect(()=>checkCourse({...active,packageId:null})).toThrow('MISSING_COURSE_DETAILS')
+  expect(()=>checkCourse({...active,packageId:null})).not.toThrow()
   expect(()=>openCourse([pending,active],'p')).toThrow('OPEN_COURSE_CONFLICT')
   expect(openCourse([{...pending,status:'CANCELLED'},active],'p')).toBe(active)
   expect(nextSession(active)).toEqual({completed:3,total:10,next:4,over:0})

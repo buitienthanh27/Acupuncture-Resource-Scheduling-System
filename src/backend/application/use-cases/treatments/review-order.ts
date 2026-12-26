@@ -1,9 +1,9 @@
 import { phaseApproval } from '../../../domain/clinical/phase-approval.js'
-import { categoryReview } from '../../../domain/clinical/category-review.js'
+import { categoryNoticeFor } from '../../../domain/clinical/category-review.js'
 import type {TransactionContext as Tx} from '../../../domain/shared/transaction-context.js'
 import {requireFact,type Course,type Visit} from '../../../domain/clinical/intake.js'
 import {diagnosisReview,evaluateOrder,reviewScope,type ReviewItem} from '../../../domain/clinical/history.js'
-import type {OrderDependencies,Pair,ApprovedItem} from '../../ports/clinical/orders.js'
+import type {OrderDependencies,OrderEligibilityPort,Pair,ApprovedItem} from '../../ports/clinical/orders.js'
 import type {Identity} from '../../ports/clinical/intake.js'
 import {current,execute,type VisitTarget} from '../patients/desk-actions.js'
 
@@ -26,9 +26,8 @@ export async function orderCategoryNotice(d:OrderDependencies,tx:Tx,patientId:st
   if(!groupId||!policy.categoryReviewDay||policy.clinicalLimitMode==='PROCEDURE')return null
   const key={patientId,courseId,categoryId:groupId}
   const origin=(await d.orders.categoryOrigins(tx,patientId,courseId,now)).find(r=>r.categoryId===groupId)
-  const {status,day}=categoryReview(key,[{...key,primary:true,confirmedAt:origin?.confirmedAt??null}],
-    {reviewDay:policy.categoryReviewDay,version:policy.version,mode:policy.clinicalLimitMode??'BOTH'},now)
-  return status==='CURRENT'?null:{status,day}
+  const notice=categoryNoticeFor(key,origin?.confirmedAt??null,policy,now)
+  return notice?{status:notice.status,day:notice.day}:null
 }
 export async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:State,lock=true){
   requireFact(['QUEUED_FOR_BED','ALLOCATED','IN_TREATMENT'].includes(v.state),'NOT_WAITING')
@@ -82,9 +81,8 @@ export async function inspect(d:OrderDependencies,tx:Tx,v:Visit,c:Course,state:S
 }
 
 // Caller keeps the transaction through allocation/start and binds the plan to this exact order version.
-export async function lockedOrderGuard(d:OrderDependencies,tx:Tx,patientId:string,visitId:string,orderVersion:number,phase:'COMMIT'|'START',effectiveAt?:number){
-  return (await lockedOrder(d,tx,patientId,visitId,orderVersion,phase,effectiveAt)).conditions
-}
+export const lockedOrderGuard:OrderEligibilityPort=async(d,tx,patientId,visitId,orderVersion,phase,effectiveAt)=>
+  (await lockedOrder(d,tx,patientId,visitId,orderVersion,phase,effectiveAt)).conditions
 export async function lockedOrder(d:OrderDependencies,tx:Tx,patientId:string,visitId:string,orderVersion:number,phase:'COMMIT'|'START',effectiveAt?:number){
   const patient=await d.patients.forTransaction(tx).get(patientId,true)
   requireFact(patient?.active&&!patient.historyReviewRequired,'HISTORY_REVIEW')

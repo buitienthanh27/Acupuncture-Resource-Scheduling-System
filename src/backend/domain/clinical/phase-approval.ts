@@ -9,7 +9,7 @@ interface Directory {
 
 // Every check uses the signed primary group and immutable revision, never a diagnosis name or a secondary group.
 export function phaseApproval(directory:Directory,policyPairs:readonly Pair[],
-  pkg:{id:string;concurrentPairs?:readonly Pair[]},items:readonly Method[],
+  pkg:{id:string|null;concurrentPairs?:readonly Pair[]},items:readonly Method[],
   proof:{primaryGroupId?:string;overlapRuleId?:string}){
   const [machine,direct]=items
   if(items.length!==2||!machine||!direct||!proof.primaryGroupId||!proof.overlapRuleId||

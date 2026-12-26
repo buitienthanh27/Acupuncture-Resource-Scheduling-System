@@ -296,8 +296,10 @@
 .shell[data-web=true] .office :is(.heading,.drawer footer,.panelHead) button { border-radius:8px;font-size:14px;min-height:40px;padding-block:8px }
 .shell[data-web=true] .office button.primary:enabled:hover { background:var(--primary-hover) }
 .shell[data-web=true] .office button.primary:enabled:active { background:var(--primary-press) }
-.shell[data-web=true] .drawer[open] { animation:cf-open-panel var(--motion-panel) var(--ease-open) }
-.shell[data-web=true] .drawer[open][data-wide=true] { animation:cf-open-dialog var(--motion-dialog) var(--ease-open) }
+@media (prefers-reduced-motion: no-preference) {
+  .shell[data-web=true] .drawer[open] { animation:cf-open-panel var(--motion-panel) var(--ease-open) }
+  .shell[data-web=true] .drawer[open][data-wide=true] { animation:cf-open-dialog var(--motion-dialog) var(--ease-open) }
+}
 @media(pointer:coarse),(max-width:920px){
   .shell[data-web=true] .office :is(.heading,.drawer footer,.panelHead) button { min-height:44px;min-width:44px }
 }

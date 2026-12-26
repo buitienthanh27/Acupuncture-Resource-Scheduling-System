@@ -54,7 +54,6 @@
 .start{margin-top:8vh!important}
 .start svg,.empty svg{width:40px;height:40px;color:var(--teal)}
 .body{padding:clamp(14px,2vw,28px)}
-.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
 .fields,.fields label,.step{display:flex;flex-direction:column;gap:15px;min-width:0}
 .fields label{font-size:13px;font-weight:600;gap:6px}
 .fields label :is(input,textarea,select){font-weight:400}
@@ -112,7 +111,6 @@
 .track i{position:absolute;bottom:2px;height:5px;background:#086358;border-radius:3px;min-width:2px}
 .track [data-proposed=true] i{background:#bb771b}
 @media(max-width:1120px){
- .form{gap:16px}
  .shell .metrics button{padding:8px;font-size:13px}
  .main{padding:10px;gap:9px}
  .line,.head,.foot{gap:7px}
@@ -121,7 +119,6 @@
  .map{padding:10px;gap:9px;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr))}
 }
 @media(max-width:950px){
- .form{grid-template-columns:minmax(0,1fr)}
  .shell .metrics button{flex-direction:column;text-align:center}
  .nav span{display:none}
 }
