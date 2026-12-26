@@ -1,3 +1,6 @@
+import BookTransfer from '../../components/BookTransfer'
+import BookFields,{OrderScope} from '../../components/BookFields'
+import type {Duration} from '../../types/order-draft.type'
 import SearchSelect from '../../components/SearchSelect'
 import {useState,useRef} from 'react'
 import RecordDiffViewer, {type DiffField} from '../../components/RecordDiffViewer'
@@ -100,7 +103,15 @@ function Prescription(props:Props & {options:Options}){
   const {control,data,options,job,draft}=props
   const {send,busy}=control
   const visitRevision=JSON.stringify([data.epoch,data.visitId,data.visitVersion,data.examVersion,options.historyRevision])
-  const {ask,modal}=useConfirmation(busy,JSON.stringify([visitRevision,job.visitVersion,job.version,
+  const [scope,setScope]=useState<{id:string;version:number;duration:Duration}|null>(null)
+  const chooseScope=(value:Duration|'')=>setScope(data.orderBase&&value?
+    {id:data.orderBase.orderId,version:data.orderBase.version,duration:value}:null)
+  const duration=scope&&scope.id===data.orderBase?.orderId&&scope.version===data.orderBase.version?scope.duration:''
+  const [appliedDraft,acceptDraft]=useState(0)
+  const book=data.bookDraft
+  const needBook=book&&book.status!=='RECALLED'&&(book.status!=='SUBMITTED'||appliedDraft!==book.version||book.configVersion!==data.configVersion)
+  const scopeLabel=duration==='VISIT'?'Chỉ buổi này':'Từ buổi này đến hết đợt'
+  const {ask,modal}=useConfirmation(busy,JSON.stringify([book?.version,data.orderBase,visitRevision,job.visitVersion,job.version,
     data.configVersion,data.clinicalReview?.id,data.clinicalReview?.version]))
   // The existing session provider forgets these values on expiry, role change or logout.
   // Never restore a signature choice, even if the doctor and the assignment still match.
@@ -132,7 +143,6 @@ function Prescription(props:Props & {options:Options}){
   }
   const selected=options.packages.find(p=>p.id===packageId)
   const invalidTotal=!Number.isSafeInteger(+total)||+total<1
-  const showTotalError=invalidTotal&&(!!total||!!selected)
   const list=ids.map(id=>options.methods.find(m=>m.procedureId===id)!)
   const comparison:DiffField[]=[]
   if(selected){
@@ -163,7 +173,7 @@ function Prescription(props:Props & {options:Options}){
   const canAssessCategory=!!data.mayReviewCategory
   const canAssessDiagnosis=!!data.mayReviewDiagnosis
   const review=data.clinicalReview
-  const baseBlocked=busy||!fresh||!selectedCode||!!primary&&!selectedGroup||!selected||!ids.length||!list.every(Boolean)||!source.trim()||
+  const baseBlocked=!!needBook||!!data.orderBase&&!duration||busy||!fresh||!selectedCode||!!primary&&!selectedGroup||!selected||!ids.length||!list.every(Boolean)||!source.trim()||
     (initial&&!result.trim())||invalidTotal||!can(data,'SIGN_ORDER')
   const blocked=baseBlocked||!!review||
     (wantsCategory&&(!canAssessCategory||!readyAssessment(form.categoryEvidence)))||
@@ -172,8 +182,8 @@ function Prescription(props:Props & {options:Options}){
   const minutes=list[0]?.steps[1]?.durationMinutes??0
   const needs=(list[1]?.totalMinutes??0)+Math.max(transition,between)
   const fits=needs<=minutes
-  const resetItems=(next:string[])=>{update({ids:next,applied:''});approve('')}
-  const prescription={...input,historyRevision:options.historyRevision,diagnosisId:diagnosis,source:source.trim(),
+  const prescription={...input,...(book?{draftVersion:book.version}:{}),
+    ...(data.orderBase&&duration?{orderScope:{...data.orderBase,duration}}:{}),historyRevision:options.historyRevision,diagnosisId:diagnosis,source:source.trim(),
     packageId,total:+total,procedures:ids,...(initial?{result:result.trim()}:{}),...(primary?{primaryGroupId:primary}:{}),
     ...(enabled?{overlapRuleId:rule,runWithDirect:pair.runWithDirect}:{})}
   const changesRequested=review?.status==='RETURNED'||review?.status==='DECLINED'
@@ -195,7 +205,7 @@ function Prescription(props:Props & {options:Options}){
     const code=options.diagnoses.find(d=>d.id===rx.diagnosisId)?.code
     const order=rx.procedures??options.packages.find(p=>p.id===rx.packageId)?.procedureIds??[]
     const methods=order.map(id=>options.methods.find(m=>m.procedureId===id)?.name).filter(Boolean)
-    ask({title:'Ký bản chỉ định đã duyệt?',message:[job.patientCode,group,code,rx.total+' buổi',methods.join(' → ')].filter(Boolean).join(' · '),
+    ask({title:'Ký bản chỉ định đã duyệt?',message:[job.patientCode,group,code,rx.total+' buổi',methods.join(' → '),rx.orderScope&&(rx.orderScope.duration==='VISIT'?'Chỉ buổi này':'Từ buổi này đến hết đợt')].filter(Boolean).join(' · '),
       action:'Ký bản đã duyệt',run:()=>void send(data,{...rx,action:'SIGN_ORDER',reviewId:review.id,reviewVersion:review.version},
         'Đã ký bản chỉ định đã duyệt.')})
   }
@@ -204,7 +214,7 @@ function Prescription(props:Props & {options:Options}){
     const label=selectedCode!
     ask({title:'Ký chỉ định điều trị?',message:job.patientName+' · '+job.patientCode+' · '+label.code+' · '+(selectedGroup?selectedGroup.name+' · ':'')+total+
       ' buổi. '+list.map(m=>m.name).join(' → ')+'. '+(enabled?'Cho phép chèn khi máy chạy, nếu đủ điều kiện.':'Thực hiện tuần tự.')+
-      (wantsCategory?' Ghi kết quả rà nhóm.':'')+(needsDiagnosis?' Ghi kết quả rà chuỗi mã.':''),
+      (data.orderBase?'\n'+scopeLabel+'.':'')+(wantsCategory?' Ghi kết quả rà nhóm.':'')+(needsDiagnosis?' Ghi kết quả rà chuỗi mã.':''),
       action:'Ký chỉ định',run:()=>void send(data,{...prescription,action:'SIGN_ORDER',
         ...(wantsCategory?{categoryReview:{expectedGroupId:options.currentCategoryId,...cleanAssessment(form.categoryEvidence)}}:{}),
         ...(needsDiagnosis?{review:{decision:label.code===options.lastCode?'CONTINUE':'ADJUST',...cleanAssessment(form.diagnosisEvidence)}}:{})},
@@ -220,6 +230,15 @@ function Prescription(props:Props & {options:Options}){
           recordCategory:false,categoryEvidence:assessmentDraft,diagnosisEvidence:assessmentDraft});approve('');control.refresh()}}>Chọn lại danh mục</button></div>:
         !fresh&&<div className={s.warning} role="alert">Lượt khám đã thay đổi. Đối chiếu lại trước khi tiếp tục.
           <button disabled={busy} onClick={()=>update({visitRevision})}>Đã đối chiếu lượt khám</button></div>}
+      <BookTransfer {...props} fresh={fresh} applied={appliedDraft===book?.version}
+        entry={{procedures:ids,...(packageId?{packageId}:{}),...(diagnosis?{diagnosisId:diagnosis}:{}),
+          ...(primary?{primaryGroupId:primary}:{}),...(source.trim()?{source:source.trim()}:{}),...(!invalidTotal?{total:+total}:{})}}
+        apply={(e,version)=>{
+          update({diagnosis:e.diagnosisId??'',primary:e.primaryGroupId??'',source:e.source??'',packageId:e.packageId??'',
+            total:String(data.total??e.total??''),ids:e.procedures,applied:'',recordCategory:false,
+            categoryEvidence:assessmentDraft,diagnosisEvidence:assessmentDraft})
+          approve('');chooseScope('');acceptDraft(version)
+        }}/>
       {needsDiagnosis&&!canAssessDiagnosis&&!review&&<p className={s.warning}>Cần gửi bác sĩ được cấp quyền rà chuỗi mã bệnh.</p>}
       {review&&<section className={s.reviewFields} aria-label="Trạng thái yêu cầu duyệt">
         <h3>{review.status==='READY'?'Đã duyệt · Chờ bác sĩ phụ trách ký':
@@ -297,28 +316,9 @@ function Prescription(props:Props & {options:Options}){
             {match?<><p>{match.name} · {data.total??template.sessions??match.defaultSessions??'Chưa có số'} buổi</p>
               <button onClick={applyTemplate}>Áp dụng mẫu</button></>:<p>{!template.available?'Kiểm tra lại phiên bản thủ thuật.':matches.length?'Có nhiều gói khớp, chọn một gói bên dưới.':'Chưa có gói khớp thứ tự thủ thuật.'}</p>}
           </div>}
-          <label>Gói điều trị<SearchSelect value={packageId} onChange={e=>{
-            const p=options.packages.find(x=>x.id===e.target.value)
-            update({applied:'',packageId:e.target.value,ids:p?.procedureIds??[],total:String(data.total??p?.defaultSessions??'')})
-            approve('')
-          }}><option value="">Chọn gói</option>{options.packages.map(p=><option key={p.id} disabled={!p.available} value={p.id}>{p.name} · {p.code}</option>)}</SearchSelect></label>
-          <label>Tổng số buổi<input type="number" min={1} value={total} readOnly={data.total!=null}
-            aria-invalid={showTotalError} aria-describedby={showTotalError?'rx-total-error':undefined}
-            onChange={e=>update({applied:'',total:e.target.value})}/></label>
-          {showTotalError&&<span id="rx-total-error" role="alert" className={s.fieldError}>Nhập số buổi nguyên từ 1 trở lên.</span>}
-
-            {editing&&<>
-              <p>Danh sách thủ thuật chỉ thay đổi cho lượt này.</p>
-            {list.map((m,i)=>m&&<div key={m.id} className={s.line}>
-              <span>{i+1}. {m.name}</span><small>{m.totalMinutes} phút</small>
-              {editing&&<button aria-label={'Bỏ '+m.name} onClick={()=>resetItems(ids.filter(id=>id!==m.procedureId))}>Bỏ</button>}
-            </div>)}
-            <SearchSelect aria-label="Thêm thủ thuật" value="" onChange={e=>resetItems([...ids,e.target.value])}>
-              <option value="" disabled>Thêm cuối danh sách</option>
-              {options.methods.filter(m=>!ids.includes(m.procedureId)).map(m=><option key={m.id} value={m.procedureId}>{m.name}</option>)}
-            </SearchSelect>
-            <button className={b.primary} disabled={invalidTotal} onClick={()=>edit(false)}>Xong</button>
-            </>}
+          <BookFields catalog={options} packageId={packageId} ids={ids} total={total} fixed={data.total!=null}
+            editing={editing} change={(packageId,ids,total)=>{update({packageId,ids,total,applied:''});approve('')}}
+            finish={()=>edit(false)}/>
           </SheetOrFields>}
           {selected&&<>
             <div className={w.summary}>
@@ -333,10 +333,11 @@ function Prescription(props:Props & {options:Options}){
               <label><input type="checkbox" checked={enabled} onChange={e=>approve(e.target.checked?pair.overlapRuleId:'')}/>
                 Cho phép chồng thủ thuật</label>
               <small>{list[1]?.name} khi {list[0]?.name} đang chạy máy. {enabled?'Đã chọn cho lượt này.':'Mặc định thực hiện tuần tự.'}</small>
-            </div>:<p className={s.info}>{!primary?'Chọn nhóm bệnh chính để kiểm tra cặp.':pair?'Không đủ thời gian chạy máy kể cả đệm.':'Nhóm bệnh và thứ tự này chưa có cặp được phép.'} Xếp tuần tự.</p>}
+            </div>:data.orderBase?<small>Tuần tự · {pair?'Không đủ thời gian chèn':'Chưa có cặp phù hợp'}</small>:<p className={s.info}>{!primary?'Chọn nhóm bệnh chính để kiểm tra cặp.':pair?'Không đủ thời gian chạy máy kể cả đệm.':'Nhóm bệnh và thứ tự này chưa có cặp được phép.'} Xếp tuần tự.</p>}
           </>}
         </div>
       </div>
+      {data.orderBase&&!review&&<OrderScope value={duration} change={v=>{chooseScope(v);draft(true)}}/>}
       {changeCount>0&&<details className={w.history}>
         <summary>So với gói tham chiếu · {changeCount} mục thay đổi</summary>
         {source.trim()&&<p>Căn cứ chỉ định · {source.trim()}</p>}
@@ -346,7 +347,7 @@ function Prescription(props:Props & {options:Options}){
     </div>
     <footer className={s.foot}>
       {initial&&can(data,'FINISH_PENDING')&&<button disabled={busy||!fresh||!result.trim()} onClick={()=>ask({
-        title:'Kết thúc khám, bổ sung sau?',message:'Lưu nhận định, trả bàn và chuyển lượt sang chờ bổ sung. Phần chỉ định chưa ký sẽ bị bỏ.',
+        title:'Kết thúc khám, bổ sung sau?',message:'Lưu nhận định, trả bàn và chuyển lượt sang chờ bổ sung. '+(book&&book.status!=='RECALLED'?'Giữ yêu cầu theo sổ.':'Phần chỉ định chưa ký sẽ bị bỏ.'),
         action:'Trả bàn',run:()=>void send(data,{action:'FINISH_PENDING',...input,result:result.trim()},'Đã trả bàn. Lượt đang chờ bổ sung.')
       })}>Lưu kết quả và trả bàn</button>}
       {reviseSent&&<button disabled={busy||!fresh||!reviewNote.trim()} onClick={()=>sendReview(true)}>Gửi lại để duyệt</button>}

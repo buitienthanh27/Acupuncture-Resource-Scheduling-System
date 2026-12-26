@@ -1,3 +1,5 @@
+import type {Duration} from '../../types/order-draft.type'
+import {OrderScope} from '../../components/BookFields'
 import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useState} from 'react'
 import {useConfirmation} from '../Confirmation'
@@ -25,6 +27,7 @@ export function OrderVerification({row,viewer,control,draft}:{row:VerificationRo
 
 function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:VerificationDetail;control:Control;draft:(dirty:boolean)=>void}){
   const {ask,modal}=useConfirmation(control.busy)
+  const [duration,choose]=useState<Duration|''>('')
   const [reason,note]=useState('')
   const [original,seen]=useState(false)
   const [packageId,setPackage]=useState('')
@@ -38,7 +41,7 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
   const changesGroup=!!options?.currentCategoryId&&group!==options.currentCategoryId
   const usesPackage=selected?.procedureIds.every((id,n)=>id===procedures[n])&&selected.procedureIds.length===procedures.length
   const blockedPackage=!!usesPackage&&!!selected?.conditions.some(c=>!c.allowed)
-  const signable=original&&selected?.available&&procedures.length&&!blockedPackage&&diagnosis&&
+  const signable=(!data.orderBase||duration)&&original&&selected?.available&&procedures.length&&!blockedPackage&&diagnosis&&
     Number.isSafeInteger(sessions)&&sessions>0&&!options?.reviewRequired&&!changesGroup
   function resolve(decision:'REUSE'|'EXAM'|'SIGN'){
     if(!reason.trim()||(decision==='SIGN'&&!signable)||(decision==='REUSE'&&!data.prior))return
@@ -50,7 +53,8 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
         verificationVersion:data.version,visitId:data.visitId,visitVersion:data.visitVersion,decision,reason:reason.trim(),
         ...(decision==='REUSE'&&data.prior?{sourceOrderId:data.prior.orderId,sourceVersion:data.prior.version}:{}),
         ...(decision==='SIGN'&&options?{originalSeen:true,order:{historyRevision:options.historyRevision,
-          packageId,diagnosisId:diagnosis,total:sessions,procedures,...(group?{primaryGroupId:group}:{})}}:{})},'Đã ghi kết quả xác minh.')
+          packageId,diagnosisId:diagnosis,total:sessions,procedures,
+          ...(data.orderBase?{orderScope:{...data.orderBase,duration}}:{}),...(group?{primaryGroupId:group}:{})}}:{})},'Đã ghi kết quả xác minh.')
       if(sent)draft(false)
     }})
   }
@@ -90,6 +94,7 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
         </SearchSelect></label>
         <label>Tổng số buổi<input type="number" min="1" readOnly={data.total!==null} value={data.total??total}
           onChange={e=>{setTotal(e.target.value);draft(true)}}/></label>
+        {data.orderBase&&<OrderScope value={duration} change={v=>{choose(v);draft(true)}}/>}
         {options.reviewRequired&&<p className={s.warning}>Cần rà chuỗi mã tại Bàn khám trước khi ký lượt này.</p>}
         {blockedPackage&&<p className={s.warning}>Có thủ thuật đã chạm giới hạn.</p>}
         {changesGroup&&<p className={s.warning}>Cần khám và rà nhóm bệnh trước khi ký đổi nhóm.</p>}

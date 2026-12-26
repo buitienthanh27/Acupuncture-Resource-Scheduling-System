@@ -6,6 +6,10 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-729
+
+**26/12/2026 · Nháp theo sổ.** Bác sĩ có thể tự nhập hoặc chuyển đích danh cho Hồ sơ. Bác sĩ đối chiếu phần thêm, bỏ và thứ tự trước khi ký bản hiện hành. Khi có chỉ định trước còn hiệu lực, chọn rõ áp dụng một buổi hay đến hết đợt. Giữ tổng số buổi và lịch sử. [Kiểm thử và hướng dẫn duyệt 2.11, 4.14, 7.29](evidence/oc07-order-draft.md).
+
 ## OC07-728
 
 **26/12/2026 · Điều phối nhận việc.** Trong ca, Điều phối có quyền đổi độc lập Nhận khám và Nhận điều trị theo năng lực. Giữ hai lựa chọn qua ngày, giữ nguyên tình trạng đi làm và công việc đã nhận. Chi tiết đề xuất phân biệt một người làm trọn, chia công đoạn và kiêm nhiệm dựa trên phương án của máy chủ. [Kiểm thử và hướng dẫn duyệt 7.28](evidence/oc07-work-preferences.md).

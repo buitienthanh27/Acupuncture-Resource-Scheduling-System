@@ -123,8 +123,10 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
     if(task)jobs.push({id:next.visitId,visitId:next.visitId,patientName:next.patientName||next.patientCode,
       patientCode:next.patientCode,measured:true,services:[],...task,reminder:false,status:next.status,version:0,visitVersion:0})
   }
+  if(records)for(const item of station?.assignedDrafts??[])jobs.unshift({...item,id:item.visitId,
+    status:'REQUESTED',next:'Nhập nháp theo sổ',services:[],measured:false,kind:'BOOK',reminder:false})
   const target=jobs.find(j=>j.visitId===selection)
-  const isRecord=target?.kind==='RECORD'
+  const isRecord=target?.kind==='RECORD'||target?.kind==='BOOK'
   const detail=useRead<Detail>(user,board||guide||!target?'':'flow/'+target.visitId,items,tick)
   const source=detail?.data
   const missing=selection&&!target&&!!items&&!board
@@ -152,7 +154,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
       await request(path,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),
         'X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id},
         body:JSON.stringify(referral?{...stamp,action,...params}:shift?{...stamp,...command}:measure?{...stamp,...params}:{...stamp,command})})
-      if(['SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','DISCHARGE','TRANSFER_RECORD'].includes(action)||
+      if(['SUBMIT_DRAFT','CLARIFY_DRAFT','SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','DISCHARGE','TRANSFER_RECORD'].includes(action)||
         (action==='COMPLETE_RECORD'&&command.discharge===true)){select('');edit(false)}
       if(['FINISH_PENDING','REQUEST_DETAIL','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER','REVIEW_EXECUTION'].includes(action))edit(false)
       report(message,true)

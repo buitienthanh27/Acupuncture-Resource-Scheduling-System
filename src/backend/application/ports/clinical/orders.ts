@@ -12,6 +12,8 @@ export interface Chart {
   history:UsageHistory
 }
 export interface SignedOrder {
+  resumeOrder?:{orderId:string;version:number}
+  draftVersion?:number
   visit:Visit;orderId:string;total:number;pkg:TreatmentCatalog['packages'][number]
   items:ApprovedItem[]
   primaryGroupId?:string;overlapRuleId?:string

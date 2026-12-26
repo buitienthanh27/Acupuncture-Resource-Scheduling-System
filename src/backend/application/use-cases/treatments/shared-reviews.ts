@@ -1,3 +1,4 @@
+import {checkOrderScope} from '../../../domain/clinical/order-draft.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
 import { assertExam } from '../../../domain/clinical/web-flow.js'
@@ -18,7 +19,7 @@ function permitted(actor:FlowActor,part:ReviewPart){
 }
 function draftFields(i:OrderDraft):OrderDraft{
   return {visitId:i.visitId,visitVersion:i.visitVersion,examVersion:i.examVersion,historyRevision:i.historyRevision,
-    result:i.result,packageId:i.packageId,diagnosisId:i.diagnosisId,total:i.total,source:i.source,
+    draftVersion:i.draftVersion,orderScope:i.orderScope,result:i.result,packageId:i.packageId,diagnosisId:i.diagnosisId,total:i.total,source:i.source,
     primaryGroupId:i.primaryGroupId,overlapRuleId:i.overlapRuleId,runWithDirect:i.runWithDirect,procedures:i.procedures}
 }
 const waiting=(r:SharedReview,p:ReviewPart)=>p==='CATEGORY'?r.needsCategory&&!r.category:r.needsDiagnosis&&!r.diagnosis
@@ -66,6 +67,7 @@ export class SharedReviews {
   async open(tx:Tx,actor:FlowActor,v:FlowVisit,i:Open){
     check(actor.employeeId&&(!actor.actions||actor.actions.includes('SIGN_ORDER')),'FORBIDDEN')
     assertExam(v,actor.employeeId,i.examVersion,'SIGN_ORDER')
+    checkOrderScope(v.courseStatus==='ACTIVE'?await this.flow.lastOrder(tx,v):null,i.orderScope)
     const draft=draftFields(i),digest=this.digest(draft)
     const {state,needsCategory,needsDiagnosis,context}=await this.prepare(tx,v,draft,actor.employeeId,actor.accountId)
     check(needsCategory||needsDiagnosis,'REVIEW_NOT_REQUIRED')

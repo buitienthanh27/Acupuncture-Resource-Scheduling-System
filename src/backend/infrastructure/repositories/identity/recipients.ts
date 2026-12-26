@@ -11,6 +11,15 @@ export class PgRecipients implements RecipientDirectory {
         ELSE 'START_STEP' END)=ANY(t.actions))) AND r.position=$1 AND u.is_active AND NOT u.must_change_password`,[position])
     return rows.rows.map(r=>r.id)
   }
+  async draftRecipients(target?:string){
+    if(target)await this.db.query('SELECT id FROM users WHERE id=$1 FOR SHARE',[target])
+    return (await this.db.query<{id:string;name:string}>(`SELECT u.id,u.display_name AS name
+      FROM users u JOIN user_positions r ON r.user_id=u.id AND r.employee_id IS NOT DISTINCT FROM u.employee_id
+      LEFT JOIN position_templates t ON t.id=r.template_id
+      WHERE r.position='RECORDS' AND u.is_active AND NOT u.must_change_password
+        AND (r.template_id IS NULL OR (t.active AND 'SUBMIT_DRAFT'=ANY(t.actions) AND 'READ_DETAIL'=ANY(t.actions)))
+        AND ($1::uuid IS NULL OR u.id=$1) ORDER BY u.display_name,u.id`,[target??null])).rows
+  }
   async candidates(desk:Desk, targetId?:string) {
     // Grant changes update users.token_version in the same transaction. Lock that
     // row before reading grants so the runtime only needs SELECT on user_positions.

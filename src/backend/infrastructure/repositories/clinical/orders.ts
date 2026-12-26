@@ -144,12 +144,13 @@ export class PgOrders implements OrderStore {
     const db=this.resolve(tx)
     const {visit:v,diagnosis:d}=o
     const now=new Date(d.effectiveFrom)
-    await this.recordDiagnosis(tx,d,o.previousId)
+    if(!o.resumeOrder)await this.recordDiagnosis(tx,d,o.previousId)
     const evidence={actor:d.actor,employeeId:d.employeeId,at:d.effectiveFrom,reason:d.reason,source:d.source}
     await db.query(`INSERT INTO treatment_orders
       (id,visit_id,service_package_id,package_snapshot,sequence_mode,reorder_permission,ordered_items,confirmed_by_user_id,clinical_review,concurrent_pairs)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[o.orderId,v.id,o.pkg.id,o.pkg,o.sequence,
-      o.sequence==='FLEXIBLE'?evidence:null,JSON.stringify(o.items),d.actor,{...evidence,policyVersion:o.policyVersion,scope:o.items.map(i=>i.orderItemId),
+      o.sequence==='FLEXIBLE'?evidence:null,JSON.stringify(o.items),d.actor,{...evidence,policyVersion:o.policyVersion,
+        ...(o.resumeOrder?{resumeOrder:o.resumeOrder}:{}),...(o.draftVersion?{draftVersion:o.draftVersion}:{}),scope:o.items.map(i=>i.orderItemId),
         ...(o.primaryGroupId?{primaryGroupId:o.primaryGroupId}:{}),...(o.overlapRuleId?{overlapRuleId:o.overlapRuleId}:{}),
         ...(o.categoryAssessment?{categoryAssessment:o.categoryAssessment}:{}),
         ...(o.runWithDirect?{runWithDirect:o.runWithDirect}:{})},JSON.stringify(o.runWithDirect?[o.runWithDirect]:[])])
@@ -159,7 +160,7 @@ export class PgOrders implements OrderStore {
       patient_diagnosis_id=$2,diagnosis_snapshot=$3,diagnosis_review=$4,updated_at=$1,
       external_verified_order=COALESCE($5,external_verified_order),external_order_evidence=COALESCE($6,external_order_evidence)
       WHERE id=$7 AND version=$8 AND patient_id=$9 AND course_id=$10 AND status IN ('PENDING_EXTERNAL','PENDING_ORDER_DETAILS')`,
-      [now,d.id,{...o.code,...evidence},o.review,o.external?d.source:null,o.external?evidence:null,v.id,v.version-1,v.patientId,v.courseId])
+      [now,o.resumeOrder?o.previousId:d.id,{...o.code,...evidence},o.review,o.external?d.source:null,o.external?evidence:null,v.id,v.version-1,v.patientId,v.courseId])
     if(updated.rowCount!==1) throw new DomainError('STALE_REVISION')
   }
 }

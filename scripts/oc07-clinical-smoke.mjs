@@ -22,13 +22,14 @@ const sharedExit=process.argv.includes('--shared-exit')
 const proxyCompletion=process.argv.includes('--proxy-completion')
 const recordRecheck=process.argv.includes('--record-recheck')
 const workspaceUX=process.argv.includes('--workspace-ux')
+const bookDraft=process.argv.includes('--book-draft')
 const workspaceReadiness=process.argv.includes('--workspace-readiness')
 const touchDispatch=workspaceReadiness&&process.argv.includes('--touch-dispatch')
 const interruptWorkspace=process.argv.includes('--interrupt-workspace')
 const paperClosure=process.argv.includes('--paper-closure')
 let fixture
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
-  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||workspaceReadiness||interruptWorkspace?
+  ...(draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -229,7 +230,7 @@ clinicalSmoke: try {
   const patient=x=>x.page.getByRole('region').getByRole('button',{name:/CF7-01/}).first()
   await patient(b).click()
   await patient(a).click()
-  if(workspaceReadiness){
+  if(workspaceReadiness&&!bookDraft){
     const {checkExamPair}=await import('./demo/workspace-readiness.mjs')
     await checkExamPair({b,board,button,fixture,id})
   }
@@ -270,6 +271,10 @@ clinicalSmoke: try {
     await click(a,'Xác nhận đã đo')
     await confirm(a,'Đã đo')
     await a.page.getByText('Đã xác nhận đo huyết áp',{exact:false}).first().waitFor()
+  }
+  if(bookDraft){
+    const {prepareBook}=await import('./demo/book-draft.mjs')
+    await prepareBook(fixture,id)
   }
   let oldOrder
   if(categoryReview){
@@ -384,6 +389,12 @@ clinicalSmoke: try {
   await a.page.getByLabel('Căn cứ chỉ định').fill('Sổ thử nghiệm')
   await click(a,'Áp dụng mẫu')
   await a.page.getByText(/Đã áp dụng mẫu Vai gáy/).waitFor()
+  if(bookDraft){
+    const {exerciseBook}=await import('./demo/book-draft.mjs')
+    await exerciseBook({a,b,button,confirm,click,station,id,read,fixture,board})
+    assert.deepEqual(errors,[])
+    break clinicalSmoke
+  }
   if(workspaceReadiness){
     const {checkReadiness}=await import('./demo/workspace-readiness.mjs')
     await checkReadiness({a,b,station,fixture,id,button,click,confirm,write,read,board,touchDispatch})

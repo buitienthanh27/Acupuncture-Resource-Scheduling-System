@@ -78,6 +78,7 @@ beforeAll(async () => {
     await client.query(await readMigration('080_course_closure_documents'))
     await client.query(await readMigration('081_record_execution_reviews'))
     await client.query(await readMigration('082_workbook_permissions'))
+    await client.query(await readMigration('083_order_drafts'))
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
       (uuidv4(),'PAIR-A','Nhóm mẫu A',''),(uuidv4(),'PAIR-B','Nhóm mẫu B','');
       INSERT INTO condition_phase_rules(id,group_id,machine_version_id,direct_version_id,allow_same_employee,version,approved_by)
@@ -1253,7 +1254,65 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const order={action:'SIGN_ORDER',...await exam(),diagnosisId:options.diagnoses[0].id,
     packageId:options.packages.find((p:{code:string})=>p.code==='PKG_M').id,
     historyRevision:options.historyRevision,total:1,source:'Sổ kiểm thử'}
-  const signed=await send(doctor,order)
+  // POS-08. Deliberate transfer, restricted read, immutable responses and exact revision on signing.
+  const examRef=await exam()
+  const helper=()=>asUser('records','RECORDS')
+  const other=()=>asUser('staff','RECORDS')
+  const physician=()=>asUser('doctor','DOCTOR')
+  const recipientId=(await db.pool.query("SELECT id FROM users WHERE username='records'")).rows[0].id
+  const bundle=options.packages.find((p:{id:string})=>p.id===order.packageId)
+  const entry={packageId:order.packageId,diagnosisId:order.diagnosisId,procedures:bundle.procedureIds,total:1,source:order.source}
+  const transfer={...examRef,action:'REQUEST_DRAFT',draftVersion:0,recipientId,entry}
+  await flow(await helper(),id,404)
+  await db.pool.query('UPDATE clinic_operational_state SET record_drafts_enabled=false WHERE id=1')
+  try{
+    const user=await physician()
+    expect(await send(user,transfer,409)).toMatchObject({error:{code:'STALE_REVISION'}})
+    const disabled=await flow(user,id)
+    stamp.expectedConfigVersion=disabled.configVersion
+    expect(disabled.draftRecipients).toEqual([])
+    expect(await send(user,transfer,403)).toMatchObject({error:{code:'FORBIDDEN'}})
+  }finally{
+    await db.pool.query('UPDATE clinic_operational_state SET record_drafts_enabled=true WHERE id=1')
+  }
+  const enabled=await flow(await physician(),id)
+  stamp.expectedConfigVersion=enabled.configVersion
+  order.historyRevision=enabled.options.historyRevision
+  await send(await physician(),{...transfer,recipientId:randomUUID()},409)
+  const once=randomUUID()
+  const dispatched=await send(await physician(),transfer,200,once)
+  expect(await send(await physician(),transfer,200,once)).toEqual(dispatched)
+  await flow(await other(),id,404)
+  expect((await flow(await other())).assignedDrafts).toEqual([])
+  const assignedDraft=await flow(await helper(),id)
+  expect(assignedDraft.assistance.entry).toEqual(entry)
+  expect(assignedDraft.options).toBeUndefined()
+  const reply={...examRef,action:'SUBMIT_DRAFT',draftVersion:1,originalSeen:true,entry}
+  await send(await other(),reply,404)
+  await send(await helper(),order,403)
+  await send(await helper(),{...reply,orderScope:{duration:'VISIT'}},422)
+  await send(await physician(),order,409)
+  await send(await helper(),{...examRef,action:'CLARIFY_DRAFT',draftVersion:1,reason:'Sổ mờ'})
+  await flow(await helper(),id,404)
+  expect((await flow(await physician(),id)).bookDraft).toMatchObject({status:'UNCLEAR',reason:'Sổ mờ'})
+  await send(await physician(),{...transfer,draftVersion:2})
+  await send(await helper(),reply,409)
+  await send(await physician(),{...examRef,action:'RECALL_DRAFT',draftVersion:3})
+  await flow(await helper(),id,404)
+  await send(await helper(),{...reply,draftVersion:3},409)
+  await send(await physician(),{...transfer,draftVersion:4})
+  const draftReply={...reply,draftVersion:5}
+  const receiptKey=randomUUID()
+  const done=await send(await helper(),draftReply,200,receiptKey)
+  expect(await send(await helper(),draftReply,200,receiptKey)).toEqual(done)
+  await flow(await helper(),id,404)
+  expect((await flow(await physician(),id)).bookDraft).toMatchObject({status:'SUBMITTED',version:6,entry})
+  expect((await db.pool.query('SELECT id FROM treatment_orders WHERE visit_id=$1',[visitId])).rowCount).toBe(0)
+  await send(await physician(),{...order,draftVersion:2},409)
+  const signed=await send(await physician(),{...order,draftVersion:6})
+  await send(await helper(),draftReply,409)
+  expect((await db.pool.query('SELECT status FROM visit_order_drafts WHERE visit_id=$1 ORDER BY version',[visitId]))
+    .rows.map(d=>d.status)).toEqual(['REQUESTED','UNCLEAR','REQUESTED','RECALLED','REQUESTED','SUBMITTED'])
   const firstId=visitId
   const front=await asUser('reception','RECEPTION')
   await send(front,{action:'DEFER',visitId,visitVersion:(await flow(front,id)).visitVersion})

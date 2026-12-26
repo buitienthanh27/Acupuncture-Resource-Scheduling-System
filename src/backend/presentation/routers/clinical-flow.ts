@@ -9,7 +9,10 @@ import type { BoardEvents } from './board-events.js'
 const id=z.uuid(), version=z.int32().positive(), text=z.string().trim().min(1)
 const visit={visitId:id,visitVersion:version}
 const exam={...visit,examVersion:version}
-const draft={...exam,result:text.max(500).optional(),historyRevision:text.max(128),packageId:id,diagnosisId:id,
+const orderScope=z.strictObject({orderId:id,version,duration:z.enum(['VISIT','COURSE'])}).optional()
+const entry=z.strictObject({packageId:id.optional(),diagnosisId:id.optional(),primaryGroupId:id.optional(),
+  procedures:z.array(id).max(32),total:version.optional(),source:text.max(120).optional()})
+const draft={...exam,orderScope,draftVersion:version.optional(),result:text.max(500).optional(),historyRevision:text.max(128),packageId:id,diagnosisId:id,
   total:version,source:text.max(120),procedures:z.array(id).min(1).max(32).optional(),
   primaryGroupId:id.optional(),overlapRuleId:id.optional(),runWithDirect:z.tuple([id,id]).optional()}
 const evidence=z.strictObject({source:text.max(120),reason:text.max(500)})
@@ -44,6 +47,10 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('INTAKE_GATE'),windowKey:text.max(48),gate:z.enum(['OPEN','PAUSED'])}),
   z.strictObject({...exam,action:z.literal('ASSIGN_EXAM'),examinerId:id.optional(),deskId:id.optional()}),
   z.strictObject({...exam,action:z.literal('START_EXAM')}),
+  z.strictObject({...exam,action:z.literal('REQUEST_DRAFT'),recipientId:id,draftVersion:z.int32().nonnegative(),entry}),
+  z.strictObject({...exam,action:z.literal('RECALL_DRAFT'),draftVersion:version}),
+  z.strictObject({...exam,action:z.literal('SUBMIT_DRAFT'),draftVersion:version,originalSeen:z.literal(true),entry}),
+  z.strictObject({...exam,action:z.literal('CLARIFY_DRAFT'),draftVersion:version,reason:text.max(255)}),
   z.strictObject({...exam,action:z.literal('FINISH_PENDING'),result:text.max(500)}),
   z.strictObject({...draft,action:z.literal('SIGN_ORDER'),reviewId:id.optional(),reviewVersion:version.optional(),
     review:z.strictObject({decision:z.enum(['CONTINUE','ADJUST']),source:text.max(120),reason:text.max(500)}).optional(),
@@ -61,7 +68,7 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({...visit,action:z.literal('RESOLVE_ORDER_VERIFICATION'),verificationId:id,verificationVersion:version,
     decision:z.enum(['REUSE','EXAM','SIGN']),reason:text.max(255),sourceOrderId:id.optional(),sourceVersion:version.optional(),
     originalSeen:z.literal(true).optional(),order:z.strictObject({
-      historyRevision:draft.historyRevision,packageId:id,diagnosisId:id,total:version,
+      orderScope,historyRevision:draft.historyRevision,packageId:id,diagnosisId:id,total:version,
       primaryGroupId:draft.primaryGroupId,procedures:draft.procedures,
     }).optional()}).refine(v=>v.decision==='REUSE'?!!(v.sourceOrderId&&v.sourceVersion)&&!v.order:
       !v.sourceOrderId&&!v.sourceVersion&&(v.decision==='SIGN')===!!v.order),
@@ -258,6 +265,7 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
     if(req.path!==endpoint(command))throw new DomainError('INVALID_DATA')
     const action=command.action==='MANUAL'||command.action==='ASSIGN_REMAINDER'?'ALLOCATE':
       command.action==='SUPPLEMENT'||command.action==='RESOLVE_SCREENING'||command.action==='OPEN_CLINICAL_REVIEW'?'SIGN_ORDER':
+      command.action==='CLARIFY_DRAFT'?'SUBMIT_DRAFT':command.action==='RECALL_DRAFT'?'REQUEST_DRAFT':
       command.action==='DECIDE_CLINICAL_REVIEW'?'READ_DETAIL':command.action==='REVIEW_DEPARTURE'?'DEFER':
       command.action==='RESOLVE_ORDER_VERIFICATION'?'VERIFY_EXTERNAL_ORDER':
       command.action==='REVIEW_EXECUTION'||command.action==='RETURN_CLOSURE_PAPER'||command.action==='REVIEW_CLOSURE_PAPER'?'COMPLETE_RECORD':

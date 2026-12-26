@@ -221,17 +221,25 @@ export class PgFlow implements FlowStore {
     return row?.deferred?row.id:null
   }
   async lastOrder(tx:Tx,v:Parameters<FlowStore['lastOrder']>[1]){
-    const rows=await this.resolve(tx).query<{visitId:string;orderId:string;version:number;diagnosisId:string;employeeId:string;signerId:string}>(`
+    const rows=await this.resolve(tx).query<{visitId:string;orderId:string;version:number;diagnosisId:string;employeeId:string;signerId:string;primaryGroupId:string|null}>(`
+      WITH recent AS (
+        SELECT po.id,po.version,po.clinical_review->'resumeOrder' AS resume,p.status
+        FROM visits p JOIN treatment_orders po ON po.visit_id=p.id
+        WHERE p.course_id=$1 AND p.patient_id=$2 AND p.id IS DISTINCT FROM $3::uuid
+        ORDER BY p.arrived_at DESC,p.id LIMIT 1
+      )
       SELECT prior.id AS "visitId",o.id AS "orderId",o.version,d.diagnosis_code_id AS "diagnosisId",
-        d.confirmed_by_employee_id AS "employeeId",o.confirmed_by_user_id AS "signerId"
+        o.clinical_review->>'primaryGroupId' AS "primaryGroupId",d.confirmed_by_employee_id AS "employeeId",o.confirmed_by_user_id AS "signerId"
       FROM visits prior JOIN treatment_orders o ON o.visit_id=prior.id
       JOIN patient_diagnoses d ON d.id=prior.patient_diagnosis_id AND d.effective_to IS NULL
       WHERE prior.patient_id=$2 AND NOT prior.is_retroactive_backfill
       AND o.clinical_review->>'actor'=o.confirmed_by_user_id::text
       AND o.clinical_review->>'employeeId'=d.confirmed_by_employee_id::text
       AND nullif(btrim(d.source_ref),'') IS NOT NULL
-      AND prior.id=(SELECT p.id FROM visits p JOIN treatment_orders po ON po.visit_id=p.id
-        WHERE p.course_id=$1 AND p.id IS DISTINCT FROM $3::uuid ORDER BY p.arrived_at DESC,p.id LIMIT 1)
+      AND prior.course_id=$1 AND prior.id IS DISTINCT FROM $3::uuid
+      AND (o.id,o.version)=(SELECT CASE WHEN resume IS NULL THEN id ELSE (resume->>'orderId')::uuid END,
+        CASE WHEN resume IS NULL THEN version ELSE (resume->>'version')::integer END
+        FROM recent WHERE resume IS NULL OR status='COMPLETED')
       AND (prior.status='COMPLETED' OR (prior.status='LEFT_WAITING' AND prior.cancel_or_stop_reason='SHIFT_CAPACITY_DEFERRED'
         AND prior.id=CASE WHEN $3::uuid IS NULL THEN $4::uuid ELSE (SELECT deferred_from_visit_id FROM visits WHERE id=$3) END))
       FOR SHARE OF o,d`,[v.courseId,v.patientId,v.visitId,v.deferred])

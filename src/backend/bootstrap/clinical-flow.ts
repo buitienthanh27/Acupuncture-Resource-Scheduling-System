@@ -32,6 +32,9 @@ import { flowCommand, intakeResult } from '../application/use-cases/patients/int
 import { intakeSteps } from '../application/use-cases/patients/intake-steps.js'
 import { patientActivity,trackOpenCourses } from '../application/use-cases/patients/patient-activity.js'
 import { authorizeReview,SharedReviews } from '../application/use-cases/treatments/shared-reviews.js'
+import {PgSettings} from '../infrastructure/repositories/resources/web-settings.js'
+import {PgOrderDrafts} from '../infrastructure/repositories/clinical/order-drafts.js'
+import {OrderDrafts} from '../application/use-cases/treatments/order-drafts.js'
 import { OrderVerification } from '../application/use-cases/treatments/order-verification.js'
 
 export function webEligibility(uow:PgUnitOfWork):Pick<WebClinic,'store'|'availability'|'clinicians'>{
@@ -94,6 +97,9 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       orders:new PgOrders(db),visits:new PgVisitScope(db),patients:new PgPatientScope(db),desk:new PgDeskScope(db)}
     const deps={orders,clinical,catalog:dispatch,controls:dispatch,allocations:new PgAllocation(db)}
     return {plan:new WebPlan(deps,web),flow:new VisitWorkflow(deps,web,new PgExecution(db),resources),store,resources,
+      drafts:new OrderDrafts(orders,web.store,new PgOrderDrafts(db),
+        ctx=>new PgSettings(db).draftsEnabled(ctx),
+        (ctx,target)=>new PgRecipients(db(ctx)).draftRecipients(target)),
       reviews:new SharedReviews(orders,web.store,new PgSharedReviews(db)),
       verification:new OrderVerification(orders,web.store,new PgOrderVerification(db))}
   }
@@ -137,14 +143,22 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       return {changed:result.changed}
     },
     async read(tx,actor,id){
-      const {flow,reviews,verification}=bind(tx,actor)
+      const {flow,reviews,verification,drafts}=bind(tx,actor)
+      if(actor.position==='RECORDS'){
+        const stamp=await flow.read(tx,actor)
+        if(!id)return {...stamp,assignedDrafts:await drafts.queue(tx,actor)}
+        const v=await web.store.visit(tx,id,false)
+        if(v&&v.recipient!==actor.accountId)return {...stamp,...await drafts.detail(tx,actor,id)}
+      }
       const result=await flow.read(tx,actor,id)
       if(id&&actor.position==='RECEPTION')return {...result,reviewStatus:await reviews.deskStatus(tx,id),
         orderVerification:await verification.status(tx,id)}
       if(!id||actor.position!=='DOCTOR'||!('options' in result)||!result.options)return result
       const v=await flow.scoped(tx,actor,id,false)
       const clinicalReview=await reviews.detail(tx,actor,v)
-      return {...result,clinicalReview}
+      const base=v.courseStatus==='ACTIVE'?await web.store.lastOrder(tx,v):null
+      return {...result,clinicalReview,...await drafts.physician(tx,actor,v),
+        orderBase:base?{orderId:base.orderId,version:base.version}:null}
     },
     async reviews(tx,actor){
       const {reviews,verification}=bind(tx,actor)
@@ -177,12 +191,13 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
     },
     async change(tx,actor,input){
       requireFlowAction(actor,input)
-      const {flow,store,reviews,verification}=bind(tx,actor)
+      const {flow,store,reviews,verification,drafts}=bind(tx,actor)
       const resources=catalog.forTransaction(tx)
       const state=await resources.operations(true)
       check(!state.recovery && input.expectedRecoveryEpoch===state.epoch,'STALE_REVISION')
       if(input.action==='DECIDE_CLINICAL_REVIEW')authorizeReview(actor,input)
-      const visit=input.action==='DECIDE_CLINICAL_REVIEW'?await reviews.subjectVisit(tx,input):
+      const visit=input.action==='SUBMIT_DRAFT'||input.action==='CLARIFY_DRAFT'?(await drafts.subject(tx,actor,input.visitId,true)).v:
+        input.action==='DECIDE_CLINICAL_REVIEW'?await reviews.subjectVisit(tx,input):
         input.action==='RESOLVE_ORDER_VERIFICATION'?await web.store.visit(tx,input.visitId,true):
         'visitId' in input?await flow.scoped(tx,actor,input.visitId,true,'stepId' in input?input.stepId:undefined):null
       if(input.action==='RESOLVE_ORDER_VERIFICATION')check(visit,'WORK_NOT_FOUND')
@@ -196,11 +211,17 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
         check(input.action==='DEFER'?review?.status!=='DECLINED':!review,'CLINICAL_REVIEW_PENDING')
       }
       if(input.action==='REQUEST_ORDER_VERIFICATION')check(!await reviews.deskStatus(tx,input.visitId),'CLINICAL_REVIEW_PENDING')
+      if(input.action==='REQUEST_DRAFT'||input.action==='RECALL_DRAFT')
+        check(!await reviews.deskStatus(tx,input.visitId),'CLINICAL_REVIEW_PENDING')
+      if(input.action==='SIGN_ORDER'||input.action==='OPEN_CLINICAL_REVIEW')
+        await drafts.checkSignature(tx,actor,visit!,state.configVersion,input.draftVersion)
       const approved=input.action==='SIGN_ORDER'?await reviews.forSigning(tx,actor,input):null
       const departureReason=input.action==='REVIEW_DEPARTURE'?await reviews.departure(tx,visit!,input):null
       const user={actor:actor.accountId,key:randomUUID(),epoch:state.epoch,expectedConfigVersion:state.configVersion,
         reason:departureReason?Array.from(departureReason).slice(0,255).join(''):input.action}
-      const value=input.action==='OPEN_CLINICAL_REVIEW'?await reviews.open(tx,actor,visit!,input):
+      const value=input.action==='REQUEST_DRAFT'||input.action==='RECALL_DRAFT'||input.action==='SUBMIT_DRAFT'||input.action==='CLARIFY_DRAFT'
+        ?await drafts.change(tx,actor,visit!,input):
+        input.action==='OPEN_CLINICAL_REVIEW'?await reviews.open(tx,actor,visit!,input):
         input.action==='DECIDE_CLINICAL_REVIEW'?await reviews.decide(tx,actor,visit!,input):
         input.action==='REQUEST_ORDER_VERIFICATION'?await verification.request(tx,actor,visit!,input):
         input.action==='RESOLVE_ORDER_VERIFICATION'?await verification.resolve(tx,actor,visit!,user,input):
@@ -238,6 +259,9 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
           input.action==='PROXY_COMPLETE'?{employeeId:input.employeeId,stepId:input.stepId,source:input.source,
             effectiveAt:input.effectiveAt,recordedAt:current.now}:
           input.action==='DECIDE_CLINICAL_REVIEW'?{id:input.reviewId,outcome:input.outcome,kind:input.part,employeeId:actor.employeeId}:
+          input.action==='REQUEST_DRAFT'||input.action==='RECALL_DRAFT'||input.action==='SUBMIT_DRAFT'||input.action==='CLARIFY_DRAFT'
+            ?{...value as object,employeeId:actor.employeeId}:
+          input.action==='SIGN_ORDER'?{employeeId:actor.employeeId,draftVersion:input.draftVersion,orderScope:input.orderScope}:
           input.action==='REQUEST_ORDER_VERIFICATION'?{kind:input.kind,source:input.source}:
           input.action==='RESOLVE_ORDER_VERIFICATION'?{id:input.verificationId,outcome:input.decision,employeeId:actor.employeeId}:
           input.action==='REVIEW_EXECUTION'?{courseId:input.courseId,id:input.recordId,reviewId:input.reviewId,

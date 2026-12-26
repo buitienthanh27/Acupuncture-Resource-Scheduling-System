@@ -4,6 +4,10 @@ import type { Settings, SettingsStore } from '../../../application/contracts/res
 
 export class PgSettings implements SettingsStore<Tx> {
   constructor(private readonly db:(tx:Tx)=>PoolClient){}
+  async draftsEnabled(tx:Tx){
+    return (await this.db(tx).query<{enabled:boolean}>(
+      'SELECT record_drafts_enabled AS enabled FROM clinic_operational_state WHERE id=1')).rows[0]?.enabled===true
+  }
   async read(tx:Tx,lock:boolean){
     const r=await this.db(tx).query<Settings>(`SELECT config_version AS version, recovery_epoch AS epoch,
       qr_enabled AS qr,record_drafts_enabled AS drafts,history_import_enabled AS history,simulation_enabled AS simulation,

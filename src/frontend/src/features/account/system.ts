@@ -16,6 +16,7 @@ export const labels:Record<string,string>={
   HISTORY_TEMPLATE:'Lịch sử · Tải mẫu Excel',HISTORY_UPLOAD:'Lịch sử · Tải tệp lên',HISTORY_PREVIEW:'Lịch sử · Xem trước',
   HISTORY_VERIFY:'Lịch sử · Xác minh chuyên môn',HISTORY_CONFIRM:'Lịch sử · Ghi nhóm đã xác minh',HISTORY_ERRORS:'Lịch sử · Tải danh sách lỗi',
   CHECK_IN:'Tiếp nhận',DEFER:'Hẹn lại',MEASURE:'Xác nhận đo huyết áp',REUSE_ORDER:'Dùng lại chỉ định',MY_HOURS:'Chỉnh giờ làm cá nhân',
+  REQUEST_DRAFT:'Chuyển và thu hồi nháp chỉ định',SUBMIT_DRAFT:'Nhập nháp theo sổ đã ký',
   WORK_PREFERENCES:'Điều chỉnh nhận khám và nhận điều trị',
   REFERRAL_TARGETS:'Xem người có thể nhận việc',INTAKE_GATE:'Mở và ngừng tiếp nhận',ASSIGN_EXAM:'Phân khám',
   DISPATCH_MODE:'Đổi chế độ phân công',RESUME_AUTO:'Cho phép tiếp tục tự động sau sự cố',

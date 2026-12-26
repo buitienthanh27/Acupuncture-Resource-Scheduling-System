@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {showStation} from './browser.mjs'
 
 const shots=process.env.CLINICFLOW_SHOTS
-async function capture(page,name,target){
+export async function capture(page,name,target){
   if(shots)await page.locator('[data-toast-stack]').waitFor({state:'hidden'})
   const previous=page.viewportSize()
   for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,680]]){

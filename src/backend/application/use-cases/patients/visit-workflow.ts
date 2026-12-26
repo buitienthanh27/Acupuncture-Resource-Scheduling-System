@@ -29,9 +29,9 @@ import { canCopyOrder,reuseOrder } from '../treatments/reuse-order.js'
 const roleFor={
   RECEPTION:['CREATE_PATIENT','SUPPLEMENT_IDENTITY','CORRECT_PATIENT_NUMBER','CORRECT_OWN_RECEPTION','CHECK_IN','REUSE_ORDER','DEFER','REVIEW_DEPARTURE','REQUEST_ORDER_VERIFICATION'],
   DISPATCH:['ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','MANUAL','ASSIGN_REMAINDER','DISPATCH_MODE','RESUME_AUTO','INTAKE_GATE','DEFER','REVIEW_DEPARTURE','CLOSE_WITH_PAPER','CORRECT_CLOSURE_PAPER'],
-  DOCTOR:['APPROVE_DAY','START_EXAM','SIGN_ORDER','OPEN_CLINICAL_REVIEW','DECIDE_CLINICAL_REVIEW','RESOLVE_SCREENING','SUPPLEMENT','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','APPROVE_RESUME','RESOLVE_ORDER_VERIFICATION'],
+  DOCTOR:['REQUEST_DRAFT','RECALL_DRAFT','APPROVE_DAY','START_EXAM','SIGN_ORDER','OPEN_CLINICAL_REVIEW','DECIDE_CLINICAL_REVIEW','RESOLVE_SCREENING','SUPPLEMENT','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','APPROVE_RESUME','RESOLVE_ORDER_VERIFICATION'],
   TECHNICIAN:['REPORT_ISSUE','BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN','CLEAN_OLD'],
-  RECORDS:['REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE','REVIEW_EXECUTION','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'],
+  RECORDS:['SUBMIT_DRAFT','CLARIFY_DRAFT','REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE','REVIEW_EXECUTION','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'],
   GUIDE:['PROXY_COMPLETE'],
 } satisfies Record<FlowActor['position'],WorkflowChange['action'][]>
 
@@ -374,7 +374,8 @@ export class VisitWorkflow {
 
   async execute(tx:Tx,actor:FlowActor,i:WorkflowChange,v:FlowVisit|null,user:Identity,approved?:SharedDecisions) {
     requireFlowAction(actor,i)
-    check(i.action!=='OPEN_CLINICAL_REVIEW'&&i.action!=='DECIDE_CLINICAL_REVIEW'&&
+    check(i.action!=='REQUEST_DRAFT'&&i.action!=='RECALL_DRAFT'&&i.action!=='SUBMIT_DRAFT'&&i.action!=='CLARIFY_DRAFT'&&
+      i.action!=='OPEN_CLINICAL_REVIEW'&&i.action!=='DECIDE_CLINICAL_REVIEW'&&
       i.action!=='REQUEST_ORDER_VERIFICATION'&&i.action!=='RESOLVE_ORDER_VERIFICATION','INVALID_COMMAND')
     const o=this.d.orders
     const web=this.web
@@ -557,6 +558,8 @@ export class VisitWorkflow {
     check(v.state==='IN_INITIAL_EXAM'?!!i.result:!i.result,'INVALID_EXAM_TRANSITION')
     return (await new ConfirmOrder(o).execute(user,{...target,historyRevision:i.historyRevision,
       packageId:i.packageId,total:i.total,employeeId:actor.employeeId,diagnosisId:i.diagnosisId,source:i.source,
+      basis:v.courseStatus==='ACTIVE'?await web.store.lastOrder(tx,v):null,
+      orderScope:i.orderScope,draftVersion:i.draftVersion,
       clinicalReason:'DOCTOR_CONFIRMED',allowReorder:false,externalVerified:false,review:i.review??null,
       ...(approved?{approved}:{}),
       ...(i.categoryReview?{categoryReview:i.categoryReview}:{}),

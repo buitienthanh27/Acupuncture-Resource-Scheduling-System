@@ -1,3 +1,4 @@
+import {nextBasis,type OrderScope,type OrderBase} from '../../../domain/clinical/order-draft.js'
 import { phaseApproval } from '../../../domain/clinical/phase-approval.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { confirmDiagnosis,diagnosisReview,evaluateOrder,type ClinicalReview } from '../../../domain/clinical/history.js'
@@ -82,6 +83,7 @@ export class ReadOrderOptions {
 }
 
 interface OrderInput extends VisitTarget {
+  orderScope?:OrderScope|undefined;basis?:(OrderBase & {primaryGroupId?:string|null})|null;draftVersion?:number|undefined
   historyRevision:string;packageId:string;total:number;employeeId:string;diagnosisId:string
   source:string;clinicalReason:string;allowReorder:boolean;externalVerified:boolean
   exam?:{examId:string;result:string}|undefined
@@ -180,7 +182,13 @@ export class ConfirmOrder {
           await repo.finish(completed,held,state.now,user.actor,input.exam.result.trim())
         }
         const orderId=d.uid()
-        await d.orders.save(tx,{...(runWithDirect?{runWithDirect}:{}),visit:next.visit,orderId,pkg,items,sequence:next.sequence,policyVersion:policy.version,
+        const nextOrder=nextBasis(input.basis??null,input.orderScope,{orderId,version:1})
+        const temporary=nextOrder.orderId!==orderId
+        // A temporary change to procedures must not retire the still effective diagnosis.
+        if(temporary)requireFact(chart.current?.catalogId===code.id&&
+          (!primaryGroupId||primaryGroupId===(currentCategoryId??input.basis?.primaryGroupId)),'RECHECK_REQUIRED')
+        await d.orders.save(tx,{...(temporary?{resumeOrder:nextOrder}:{}),
+          ...(input.draftVersion?{draftVersion:input.draftVersion}:{}),...(runWithDirect?{runWithDirect}:{}),visit:next.visit,orderId,pkg,items,sequence:next.sequence,policyVersion:policy.version,
           ...(primaryGroupId?{primaryGroupId}:{}),...(input.overlapRuleId?{overlapRuleId:input.overlapRuleId}:{}),
           ...(categoryAssessment?{categoryAssessment}:{}),
           diagnosis:confirmed,previousId:confirmed.supersedesId,code,review:decision,total:input.total,external})
@@ -191,7 +199,7 @@ export class ConfirmOrder {
             employeeId:input.employeeId,policyVersion:policy.version},
         })
         return {orderId,visitId:v.id,courseId:course.id,status:next.visit.state,version:next.visit.version,
-          total:input.total,sequence:next.sequence,policyVersion:policy.version,diagnosisId:confirmed.id,reviewed:!!decision,
+          total:input.total,sequence:next.sequence,policyVersion:policy.version,diagnosisId:temporary?confirmed.supersedesId:confirmed.id,reviewed:!!decision,
           ...(categoryAssessment&&{categoryDecision:categoryAssessment.decision})}
       }
     })

@@ -67,7 +67,7 @@ export interface FlowStore {
   daily(tx:Tx,patientId:string,now:number):Promise<{day:string;used:number;allowed:number}>
   approveDay(tx:Tx,v:FlowVisit,doctor:string,total:number,reason:string,now:number):Promise<void>
   deferred(tx:Tx,courseId:string,patientId:string):Promise<string|null>
-  lastOrder(tx:Tx,v:{patientId:string;courseId:string;visitId:string|null;deferred?:string|null}):Promise<{visitId:string;orderId:string;version:number;diagnosisId:string;employeeId:string;signerId:string}|null>
+  lastOrder(tx:Tx,v:{patientId:string;courseId:string;visitId:string|null;deferred?:string|null}):Promise<{visitId:string;orderId:string;version:number;diagnosisId:string;employeeId:string;signerId:string;primaryGroupId?:string|null}|null>
   copyOrder(tx:Tx,v:FlowVisit,source:string,version:number,actor:string,now:number):Promise<void>
   endGuidance(tx:Tx,id:string):Promise<void>
   close(tx:Tx,v:FlowVisit,actor:FlowActor,recipient:string,decision:string):Promise<void>

@@ -1,3 +1,4 @@
+import BookReply from './components/BookReply'
 import {CourseRecord} from '../../components/CourseRecord'
 import type {Control,Detail,Job} from '../../features/clinical/types'
 import {Icon} from '../../features/resources/Art'
@@ -29,7 +30,9 @@ export default function MedicalRecords({jobs,selected,target,source,detailError,
         <p>{selected?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p>
       </div>:<>
         <RecordPatientHeader job={target} busy={busy} back={()=>pick('')}/>
-        {source&&source.visitId===target.visitId?<CourseRecord
+        {source&&source.visitId===target.visitId?source.assistance?
+          <BookReply data={source} job={target} item={source.assistance} control={control} draft={draft}
+            key={target.visitId+'-'+source.assistance.version}/>:<CourseRecord
           key={[target.visitId,source.recordId,source.recordVersion,source.query?.id,source.courseVersion,source.closure?.requestReason,source.closure?.reviewedAt].join(':')}
           data={source} job={target} viewer={viewer} control={control} draft={draft}/>:
           !detailError&&<LoadingSkeleton label="Đang tải hồ sơ…"/>}

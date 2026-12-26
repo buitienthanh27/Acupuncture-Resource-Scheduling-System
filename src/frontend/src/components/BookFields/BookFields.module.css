@@ -1,0 +1,12 @@
+.scope{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.scope legend{padding:0 0 6px;font-size:13px;font-weight:600}
+.scope.scope label{display:flex;flex-direction:row;align-items:center;min-height:44px;gap:8px;margin:0;padding:5px 10px;
+  border:1px solid var(--cf-rule);border-radius:var(--cf-radius);cursor:pointer;font-size:14px}
+.scope label[data-selected=true]{border-color:var(--cf-green);background:var(--cf-tint)}
+.scope input[type=radio]{accent-color:var(--cf-green);width:18px;height:18px;min-height:0}
+.item{display:flex;align-items:center;gap:10px;font-size:14px}
+.item span{flex:1;overflow-wrap:anywhere}
+.item small{color:var(--cf-secondary)}
+.error{color:var(--cf-danger)}
+button.finish{background:var(--cf-green);color:white}
+button.finish:hover{background:var(--primary-hover)}

@@ -29,14 +29,17 @@ type RecordVisit=Visit & {courseId:string}
 export type ClosureOutcome='COMPLETE'|'EARLY_STOP'|'TRANSFER'
 export type ClosureDecision={decision:string;outcome:ClosureOutcome;destination?:string|undefined}
 export type PaperDecision=ClosureDecision & {signedBy:string;signedOn:string;originalSeen:true}
+type BookEntry={packageId?:string|undefined;diagnosisId?:string|undefined;primaryGroupId?:string|undefined
+  procedures:string[];total?:number|undefined;source?:string|undefined}
+type OrderScope={orderId:string;version:number;duration:'VISIT'|'COURSE'}
 type Exam=Visit & {examVersion:number}
-export type OrderDraft=Exam & {result?:string|undefined;historyRevision:string;packageId:string;
+export type OrderDraft=Exam & {draftVersion?:number|undefined;orderScope?:OrderScope|undefined;result?:string|undefined;historyRevision:string;packageId:string;
   diagnosisId:string;total:number;source:string;primaryGroupId?:string|undefined;overlapRuleId?:string|undefined;
   runWithDirect?:[string,string]|undefined;procedures?:string[]|undefined}
 export type AssessmentEvidence={source:string;reason:string}
 export type ReviewPart='CATEGORY'|'DIAGNOSIS'
 export type VerificationKind='FORGOT_BOOK'|'OUTSIDE_ORDER'
-export type VerificationOrder=Pick<OrderDraft,'historyRevision'|'packageId'|'diagnosisId'|'total'|'primaryGroupId'|'procedures'>
+export type VerificationOrder=Pick<OrderDraft,'orderScope'|'historyRevision'|'packageId'|'diagnosisId'|'total'|'primaryGroupId'|'procedures'>
 type Session={visitId:string;sessionVersion:number}
 export type ManualRequest={
   revision:string;choice:{visit:string;bed:string;employee:string|null;machine:string|null;
@@ -59,6 +62,10 @@ export type WorkflowChange=Stamp & (
   | (Exam & {action:'ASSIGN_EXAM';examinerId?:string|undefined;deskId?:string|undefined})
   | (Exam & {action:'START_EXAM'})
   | (Exam & {action:'FINISH_PENDING';result:string})
+  | (Exam & {action:'REQUEST_DRAFT';draftVersion:number;recipientId:string;entry:BookEntry})
+  | (Exam & {action:'RECALL_DRAFT';draftVersion:number})
+  | (Exam & {action:'SUBMIT_DRAFT';draftVersion:number;originalSeen:true;entry:BookEntry})
+  | (Exam & {action:'CLARIFY_DRAFT';draftVersion:number;reason:string})
   | (OrderDraft & {action:'SIGN_ORDER';reviewId?:string|undefined;reviewVersion?:number|undefined;
       review?:{decision:'CONTINUE'|'ADJUST';source:string;reason:string}|undefined;
       categoryReview?:{expectedGroupId:string;source:string;reason:string}|undefined})

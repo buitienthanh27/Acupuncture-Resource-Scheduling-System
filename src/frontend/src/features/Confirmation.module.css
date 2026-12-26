@@ -14,7 +14,7 @@
 .confirm .danger {color:white;background:#a72f22;border-color:#a72f22}
 .confirm .primary {color:white;background:var(--cf-green,#096553);border-color:#074d48}
 .confirm button:disabled {opacity:.6;cursor:wait}
-.confirm[open]{animation:cf-open-dialog var(--motion-dialog) var(--ease-open)}
+@media(prefers-reduced-motion:no-preference){.confirm[open]{animation:cf-open-dialog var(--motion-dialog) var(--ease-open)}}
 .confirm button{border-radius:8px;min-height:40px;font-size:14px}
 .confirm button.primary:hover{background:var(--primary-hover)}
 @media(pointer:coarse){.confirm button{min-height:44px}}

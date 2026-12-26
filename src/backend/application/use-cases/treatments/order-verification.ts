@@ -51,6 +51,7 @@ export class OrderVerification {
       result=(await new ConfirmOrder(this.d).execute(user,{
         patientId:v.patientId,courseId:v.courseId,courseVersion:v.courseVersion,visitId:v.visitId,version:v.version,
         historyRevision:order.historyRevision,packageId:order.packageId,total:order.total,employeeId:a.employeeId,
+        basis:v.courseStatus==='ACTIVE'?await this.flow.lastOrder(tx,v):null,orderScope:order.orderScope,
         diagnosisId:order.diagnosisId,source:r.source,clinicalReason:i.reason,externalVerified:true,allowReorder:false,review:null,
         ...(order.primaryGroupId?{primaryGroupId:order.primaryGroupId}:{}),
         ...(order.procedures?{procedures:order.procedures}:{}),
@@ -83,7 +84,8 @@ export class OrderVerification {
         }
       }
     }
-    return {id:r.id,version:r.version,visitId:v.visitId,visitVersion:v.version,kind:r.kind,source:r.source,
+    const base=options&&v.courseStatus==='ACTIVE'?await this.flow.lastOrder(tx,v):null
+    return {orderBase:base?{orderId:base.orderId,version:base.version}:null,id:r.id,version:r.version,visitId:v.visitId,visitVersion:v.version,kind:r.kind,source:r.source,
       measured:v.measured,total:v.total,epoch:state.epoch,configVersion:state.configVersion,position:a.position,
       prior:prior&&canCopyOrder(previous,prior.version)&&{orderId:prior.orderId,version:prior.version,methods:previous.items.map(i=>i.method?.name??'')}||null,
       options,orderUnavailable}

@@ -3,6 +3,7 @@ import {keyText,type Job} from '../features/clinical/types'
 
 const filters=[
   {id:'all',label:'Tất cả trạng thái',values:[]},
+  {id:'draft',label:'Nhập nháp theo sổ',values:['Nhập nháp theo sổ']},
   {id:'review',label:'Đối chiếu hồ sơ',values:['Đối chiếu hồ sơ','Đã có bổ sung']},
   {id:'reply',label:'Chờ bác sĩ bổ sung',values:['Chờ bác sĩ bổ sung']},
   {id:'paper',label:'Đính chính giấy',values:['Chờ đính chính giấy','Cần kiểm lại giấy']},
