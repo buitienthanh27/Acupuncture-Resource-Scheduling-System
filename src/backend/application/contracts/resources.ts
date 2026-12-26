@@ -170,3 +170,11 @@ export interface SettingsStore<T> {
   read(tx:T,lock:boolean):Promise<Settings>
   save(tx:T,settings:Settings):Promise<Settings>
 }
+
+export interface PeriodPolicyVersion {
+  readonly version:number;readonly days:number;readonly basis:Settings['basis'];readonly effectiveAt:number
+}
+export interface PeriodPolicyReader<T> {
+  // The active version at opening, then each change through asOf, in activation order.
+  periodPolicies(tx:T,openedAt:number,asOf:number):Promise<readonly PeriodPolicyVersion[]>
+}

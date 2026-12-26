@@ -1,9 +1,22 @@
 import type { PoolClient } from 'pg'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
-import type { Settings, SettingsStore } from '../../../application/contracts/resources.js'
+import type { PeriodPolicyReader, PeriodPolicyVersion, Settings, SettingsStore } from '../../../application/contracts/resources.js'
 
-export class PgSettings implements SettingsStore<Tx> {
+export class PgSettings implements SettingsStore<Tx>, PeriodPolicyReader<Tx> {
   constructor(private readonly db:(tx:Tx)=>PoolClient){}
+  async periodPolicies(tx:Tx,openedAt:number,asOf:number){
+    // One indexed lookup for the opening version and a bounded scan for subsequent changes.
+    const result=await this.db(tx).query<PeriodPolicyVersion>(`
+      SELECT version,days,basis,
+        floor(extract(epoch FROM greatest(effective_at,$1::timestamptz))*1000)::float8 AS "effectiveAt"
+      FROM record_period_policy_versions
+      WHERE (effective_at,version) >= (
+        SELECT effective_at,version FROM record_period_policy_versions WHERE effective_at<=$1
+        ORDER BY effective_at DESC,version DESC LIMIT 1
+      ) AND effective_at<=$2
+      ORDER BY effective_at,version`,[new Date(openedAt),new Date(asOf)])
+    return result.rows
+  }
   async draftsEnabled(tx:Tx){
     return (await this.db(tx).query<{enabled:boolean}>(
       'SELECT record_drafts_enabled AS enabled FROM clinic_operational_state WHERE id=1')).rows[0]?.enabled===true

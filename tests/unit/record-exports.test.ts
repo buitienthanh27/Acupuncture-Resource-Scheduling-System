@@ -5,6 +5,7 @@ import {RecordExports,type PreparePeriod} from '../../src/backend/application/us
 import type {PeriodSource} from '../../src/backend/application/ports/clinical/flow.js'
 import type {PeriodDependencies,PeriodFile,PeriodOperation} from '../../src/backend/application/ports/reporting.js'
 import type {PeriodContent} from '../../src/backend/application/contracts/reporting.js'
+import type {PeriodPolicyVersion} from '../../src/backend/application/contracts/resources.js'
 import type {TransactionContext} from '../../src/backend/domain/shared/transaction-context.js'
 import {addDays} from '../../src/backend/domain/shared/clinic-date.js'
 
@@ -12,20 +13,21 @@ const key={patientId:'patient',courseId:'course'}
 const date=(n:number)=>addDays('2026-12-01',n-1)
 const at=(n:number)=>Date.parse(date(n)+'T10:00:00+07:00')
 const service=(n:number,i:number)=>({...key,id:'method-'+i,kind:'TREATMENT' as const,completedAt:at(n)+i,version:1})
-const policy={from:date(1),days:7,basis:'CALENDAR' as const,version:1}
+const policy={effectiveAt:at(1)-3600000,days:7,basis:'CALENDAR' as const,version:1}
 const signal=new AbortController().signal
 const actor='records'
 const proof=(out:{exportId:string;sha256:string})=>({exportId:out.exportId,sha256:out.sha256,proof:'trusted'})
 
 function fixture(){
   const days=[1,2,2,4,5,6,7,8,9,14,16,17]
-  const source:PeriodSource={...key,startedOn:date(1),closedOn:null,policies:[policy],missing:[],corrections:[],
+  const source:PeriodSource={...key,startedAt:at(1),closedOn:null,missing:[],corrections:[],
     services:days.map(service),presentDays:days.map(date)}
   const files:PeriodFile[]=[],audit:string[]=[]
   const state={epoch:'epoch',revision:'1',now:at(18)}
   const auth={session:'session',blocked:null as PeriodOperation|null}
   const tx={} as TransactionContext
   const course=vi.fn(async()=>source)
+  const policies=vi.fn(async():Promise<PeriodPolicyVersion[]>=>[policy])
   const write=vi.fn(async(data:PeriodContent)=>new TextEncoder().encode(JSON.stringify(data)))
   const d:PeriodDependencies={
     uow:{async run(work){
@@ -37,7 +39,7 @@ function fixture(){
       }
     }},
     read:async work=>work(tx),
-    state:async()=>({...state}),clinical:new ClinicalRecordPeriods({course}),
+    state:async()=>({...state}),clinical:new ClinicalRecordPeriods({course},{periodPolicies:policies}),
     async authorize(_tx,user,target,action){
       if(user!==actor||target.patientId!==key.patientId||target.courseId!==key.courseId||auth.blocked===action)
         throw new Error('FORBIDDEN')
@@ -73,7 +75,7 @@ function fixture(){
     await api.confirm(actor,key,proof(file))
     return file
   }
-  return {api,list,request,save,files,audit,source,state,auth,write,d,course}
+  return {api,list,request,save,files,audit,source,state,auth,write,d,course,policies}
 }
 
 it('POS-26-S1 catches up deterministically without inventing visits, services or receipts',async()=>{
@@ -248,7 +250,7 @@ it('POS-26-S1/S3 closes at the exact boundary and does not add an empty tail, ev
   expect(periods).toHaveLength(1000)
   expect(periods.at(-1)).toMatchObject({status:'DUE',end:date(count)})
   expect(new Set(periods.flatMap(p=>p.services.map(s=>s.id))).size).toBe(count)
-  f.source.policies=[{...policy,days:2147483647}]
+  f.policies.mockResolvedValue([{...policy,days:2147483647}])
   const final=await f.list()
   expect(final).toHaveLength(1)
   expect(final[0]).toMatchObject({status:'FINAL',end:date(count)})
@@ -256,7 +258,7 @@ it('POS-26-S1/S3 closes at the exact boundary and does not add an empty tail, ev
 
 it('POS-26-S4/S5 keeps the opening version, exam-only days, true treatment days and previous boundaries',async()=>{
   const f=fixture()
-  f.source.policies=[{...policy,basis:'TREATMENT'},{...policy,from:date(3),version:2,days:4}]
+  f.policies.mockResolvedValue([{...policy,basis:'TREATMENT'},{...policy,effectiveAt:at(3),version:2,days:4}])
   f.source.services=[...f.source.services,{...service(3,42),kind:'EXAM'}]
   f.source.presentDays=[...f.source.presentDays,date(3)]
   const rows=await f.list()
@@ -265,4 +267,34 @@ it('POS-26-S4/S5 keeps the opening version, exam-only days, true treatment days 
   await f.save(0)
   f.source.services=f.source.services.filter(x=>x.completedAt<at(7)||x.completedAt>=at(8))
   expect((await f.list())[0]).toMatchObject({end:date(8),delivery:'REISSUE'})
+})
+
+it('POS-26-S4/S5 separates a planned closure from actual services and keeps the opening version until the next period',async()=>{
+  const f=fixture()
+  const revised={...policy,basis:'TREATMENT' as const,version:2,effectiveAt:at(1)+1}
+  const later={...revised,version:3,days:2,effectiveAt:at(1)+2}
+  f.policies.mockResolvedValue([policy,revised,later])
+  f.state.now=at(6)
+  expect(await f.list()).toEqual([])
+  f.state.now=at(9)+100
+  const rows=await f.list()
+  expect(rows.map(p=>[p.start,p.end,p.policy.version])).toEqual([[date(1),date(7),1],[date(8),date(9),3]])
+  expect(rows[0]!.services).toHaveLength(7)
+  expect(rows[0]!.presentDays).not.toContain(date(3))
+  // A different opening time on the same clinic date must not reuse the morning policy.
+  f.source.startedAt=later.effectiveAt
+  f.source.services=f.source.services.slice(1)
+  f.source.presentDays=f.source.presentDays.slice(1)
+  expect((await f.list())[0]).toMatchObject({policy:{version:3},end:date(4)})
+})
+
+it('POS-26-S5 applies an edit at the next Vietnamese midnight, not at the time of a later lookup',async()=>{
+  const f=fixture()
+  const boundary=Date.parse(date(8)+'T00:00:00+07:00')
+  f.policies.mockResolvedValue([policy,{...policy,version:2,effectiveAt:boundary,days:3},
+    {...policy,version:3,effectiveAt:boundary+1,days:2}])
+  expect((await f.list()).slice(0,3).map(p=>[p.start,p.end,p.policy.version])).toEqual([
+    [date(1),date(7),1],[date(8),date(10),2],[date(11),date(12),3]])
+  f.policies.mockResolvedValue([{...policy,version:2,effectiveAt:boundary}])
+  await expect(f.list()).rejects.toThrow('INVALID_PERIOD_POLICY')
 })

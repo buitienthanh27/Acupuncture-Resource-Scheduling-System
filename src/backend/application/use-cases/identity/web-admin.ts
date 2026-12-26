@@ -121,9 +121,12 @@ export class WorkflowSettings {
       const prior=await this.repo.read(tx,!!next)
       if(!next)return prior
       if(checkFeature||next.epoch!==prior.epoch||next.version!==prior.version)throw new DomainError('STALE_REVISION')
+      // The settings lock can wait behind a calendar edit. Recheck the session before writing.
+      const authorized=await authenticated(this.d,store,hash,{permission:'users:manage'})
+      if(authorized.id!==actor.id)throw new DomainError('UNAUTHENTICATED')
       const result=await this.repo.save(tx,{...prior,...next})
       await store.audit({actor:actor.id,event:'WORKFLOW_SETTINGS_CHANGED',at:0,reason:'WORKFLOW_SETTINGS_CHANGED',
-        before:prior,after:result},actor.roles)
+        before:prior,after:result},authorized.roles)
       return result
     })
   }

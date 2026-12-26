@@ -9,6 +9,11 @@ import { call, certificates, hostConfig } from '../web-certificates.js'
 import { composeWebAccess } from '../../src/backend/bootstrap/web-access.js'
 import { PgConditions } from '../../src/backend/infrastructure/repositories/resources/pg-conditions.js'
 import { PgMachinePrices } from '../../src/backend/infrastructure/repositories/resources/machine-prices.js'
+import { PgSettings } from '../../src/backend/infrastructure/repositories/resources/web-settings.js'
+import { PgCatalogScope } from '../../src/backend/infrastructure/repositories/resources/pg-catalog.js'
+import { ClinicalRecordPeriods } from '../../src/backend/application/use-cases/treatments/record-periods.js'
+import { currentShift } from '../../src/backend/domain/resources/calendar.js'
+import { addDays,clinicDate } from '../../src/backend/domain/shared/clinic-date.js'
 import { PgFlow } from '../../src/backend/infrastructure/repositories/clinical/flow.js'
 import { PgOrders } from '../../src/backend/infrastructure/repositories/clinical/orders.js'
 import { PgClinicalReader } from '../../src/backend/infrastructure/repositories/clinical/scheduling.js'
@@ -57,6 +62,7 @@ beforeAll(async () => {
     await client.query(await readMigration('061_web_configuration'))
     await client.query(await readMigration('062_visit_assignments'))
     await client.query(await readMigration('063_browser_access'))
+    await client.query(await readMigration('064_system_admin'))
     const pair=`(SELECT jsonb_build_array(jsonb_build_array(a.id,b.id)) FROM procedures a CROSS JOIN procedures b
       WHERE a.code='ELECTRO_ACUPUNCTURE' AND b.code='MOXIBUSTION')`
     await client.query(`UPDATE service_packages SET concurrent_pairs=${pair} WHERE code='PKG_EC'`)
@@ -92,6 +98,16 @@ beforeAll(async () => {
     expect(previousSteps.length).toBeGreaterThan(0)
     await client.query(await readMigration('085_signed_order_items'))
     await client.query(await readMigration('086_order_technique_limit'))
+    // Older installs may already have changed the rule without retaining its activation time.
+    await client.query('SAVEPOINT legacy_policy')
+    await client.query("UPDATE clinic_operational_state SET record_period_version=4,record_period_days=5,record_period_basis='TREATMENT'")
+    await client.query(await readMigration('087_calendar_period_versions'))
+    const settings=new PgSettings(db.tx.resolve)
+    expect(await settings.periodPolicies(tx,0,1)).toEqual([])
+    expect((await client.query('SELECT version,days,basis FROM record_period_policy_versions')).rows)
+      .toEqual([{version:4,days:5,basis:'TREATMENT'}])
+    await client.query('ROLLBACK TO legacy_policy')
+    await client.query(await readMigration('087_calendar_period_versions'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(0)
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
@@ -149,6 +165,60 @@ function cookies(res: Awaited<ReturnType<typeof call>>) {
 const login = async (peer: Peer) => cookies(await api(peer,'login',{},credentials))
 const digest = (headers: { Cookie: string }) => JSON.parse(Buffer.from(headers.Cookie.split('.')[1]!, 'base64url').toString()).sid as string
 const approveB = () => web.administration.register.execute(adminDigest, tls.b.fingerprint, Date.now() + 3600000)
+
+it('POS-26-S4/S5 keeps the active policy and actual treatments across changes to opening days and switches',async()=>{
+  const settings=new PgSettings(uow.resolve)
+  const catalog=new PgCatalogScope(uow.resolve)
+  await uow.run(async tx=>{
+    const client=uow.resolve(tx)
+    await client.query('SAVEPOINT before_changes')
+    const repo=catalog.forTransaction(tx)
+    const state=await repo.operations(true)
+    const initial=await settings.read(tx,true)
+    const day=clinicDate(state.now)
+    const date=(offset:number)=>addDays(day,offset)
+    const at=(offset:number)=>Date.parse(date(offset)+'T09:00:00+07:00')
+    const opening=at(-2)
+    const policy=await settings.save(tx,{...initial,days:2,basis:'TREATMENT'})
+    expect(policy.periodVersion).toBe(initial.periodVersion+1)
+    const toggled=await settings.save(tx,{...policy,simulation:!policy.simulation})
+    expect(toggled.periodVersion).toBe(policy.periodVersion)
+    const last=await settings.save(tx,{...toggled,days:3})
+    const future=at(13)
+    const versions=await settings.periodPolicies(tx,opening,future)
+    expect(versions.map(p=>p.version)).toEqual([initial.periodVersion,policy.periodVersion,last.periodVersion])
+    expect(await settings.periodPolicies(tx,opening,opening)).toHaveLength(1)
+    expect(await settings.periodPolicies(tx,at(1),future)).toMatchObject([{version:last.periodVersion}])
+    const closed=date(6),makeup=date(13)
+    const weekday=new Date(closed+'T00:00:00Z').getUTCDay()||7
+    const calendar={...state.calendar,weekly:[{weekday,windows:[]}],exceptions:[
+      {date:closed,windows:[]},{date:makeup,windows:[{code:'EXTRA',start:'08:00',end:'10:00'}]}]}
+    await repo.calendar(calendar)
+    const next=await repo.operations(false)
+    expect(next.snapshot).toEqual(state.snapshot)
+    expect(currentShift(next.calendar,next.calendarVersion,at(6),owner)).toBeNull()
+    expect(currentShift(next.calendar,next.calendarVersion,at(13),owner)?.key).toBe(makeup+'/EXTRA')
+    expect((await client.query('SELECT version,calendar FROM operating_calendar_versions ORDER BY version DESC LIMIT 2')).rows)
+      .toEqual([{version:state.calendarVersion+1,calendar},{version:state.calendarVersion,calendar:state.calendar}])
+    const key={courseId:randomUUID(),patientId:randomUUID()}
+    const days=[-2,-1,-1,1,2,3,4,5,6,7]
+    const services=days.map(offset=>({...key,id:randomUUID(),version:1,completedAt:at(offset),kind:'TREATMENT' as const}))
+    const reader=new ClinicalRecordPeriods({course:async()=>({...key,startedAt:opening,closedOn:null,
+      services,presentDays:days.map(date),missing:[],corrections:[]})},settings)
+    const {periods}=await reader.periods(tx,key,future,[])
+    expect(periods.map(p=>[p.start,p.end,p.policy.version,p.services.length])).toEqual([
+      [date(-2),date(4),initial.periodVersion,7],[date(5),date(7),last.periodVersion,3]])
+    expect(periods[1]!.services.some(s=>clinicDate(s.completedAt)===closed)).toBe(true)
+    await client.query('ROLLBACK TO before_changes')
+    expect(await settings.read(tx,false)).toEqual(initial)
+    expect(await settings.periodPolicies(tx,opening,future)).toHaveLength(1)
+    expect((await client.query('SELECT version FROM operating_calendar_versions WHERE version>$1',[state.calendarVersion])).rows).toEqual([])
+  })
+  for(const sql of ['DELETE FROM operating_calendar_versions','UPDATE record_period_policy_versions SET days=2',
+    "INSERT INTO record_period_policy_versions(version,days,basis) VALUES (99,1,'CALENDAR')"]){
+    await expect(runtime.query(sql)).rejects.toMatchObject({code:'42501'})
+  }
+})
 
 it('LAN-05-S1 migration leaves legacy accounts and Owner unchanged, clears sessions and grants no jobs', async () => {
   expect((await db.pool.query('SELECT * FROM user_roles ORDER BY user_id')).rows).toEqual(priorRoles)
