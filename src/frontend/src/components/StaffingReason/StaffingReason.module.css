@@ -1,0 +1,6 @@
+.reason{background:var(--cf-tint);color:var(--cf-sidebar);border-radius:var(--cf-radius);padding:12px 14px 4px;line-height:1.55}
+.reason p{padding-top:4px}
+.reason summary{color:var(--primary-hover);font-weight:600;cursor:pointer;line-height:1.5;padding:12px 6px;border-radius:var(--cf-radius)}
+.reason details[open]{padding-bottom:10px}
+.reason details[open] summary{border-bottom:1px solid var(--control)}
+.reason details p{padding-top:8px;font-size:13px}

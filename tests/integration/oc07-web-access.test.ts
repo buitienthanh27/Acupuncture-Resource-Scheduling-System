@@ -524,6 +524,55 @@ it('POS-15-S3 named record handover keeps history and revokes the prior recipien
     .toMatchObject([{before_state:{id:row.id},after_state:{recipientId:doctor.id}}])
 })
 
+it('POS-07-S1/S3 dispatch alone changes independent work preferences, not attendance or qualifications',async()=>{
+  const id=randomUUID()
+  await db.pool.query(`INSERT INTO employees(id,code,full_name,job_title,can_examine,can_treat_on_bed)
+    VALUES ($1,'PREF-728','Nhân viên thử','Y tế',true,true)`,[id])
+  const read=async(h:object)=>JSON.parse((await call(host.port,tls.a,'/api/v1/flow',{...base,...h})).text)
+  const change=(h:object,body:object,key=randomUUID())=>call(host.port,tls.a,'/api/v1/shift/current',
+    {...base,...h,'Idempotency-Key':key},body)
+  const front=await asUser('reception','RECEPTION')
+  const state=await read(front)
+  expect(state.tasks).toBeUndefined()
+  const request={action:'WORK_PREFERENCES',employeeId:id,employeeVersion:1,exam:true,treat:false,
+    windowKey:state.windowKey,expectedRecoveryEpoch:state.epoch,expectedConfigVersion:state.configVersion}
+  expect((await change(front,request)).status).toBe(403)
+  const desk=await asUser('dispatch','DISPATCH')
+  const duties=async()=> (await read(desk)).tasks as {id:string;code:string;version:number}[]
+  const current=await duties()
+  expect(current.find(e=>e.id===id)).toMatchObject({exam:false,treat:false,version:1,duty:'OFF_DUTY'})
+  const tech=current.find(e=>e.code==='CF7-T1')!
+  expect((await change(desk,{...request,employeeId:tech.id,employeeVersion:tech.version})).status).toBe(409)
+  expect((await change(desk,{...request,windowKey:'OLD'})).status).toBe(409)
+  expect((await change(desk,{...request,duty:'ON_DUTY'})).status).toBe(422)
+  const key=randomUUID()
+  const one=await change(desk,request,key)
+  expect(one.status,one.text).toBe(200)
+  expect(JSON.parse((await change(desk,request,key)).text)).toEqual(JSON.parse(one.text))
+  const wrongEmployee=await change(desk,{...request,employeeId:tech.id},key)
+  expect(wrongEmployee.status).toBe(409)
+  expect(wrongEmployee.text).toContain('IDEMPOTENCY_KEY_REUSED')
+  expect((await duties()).find(e=>e.id===id)).toMatchObject({exam:true,treat:false,version:2,duty:'OFF_DUTY'})
+  expect((await change(desk,{...request,treat:true})).status).toBe(409)
+  expect((await change(desk,{...request,employeeVersion:2,treat:true})).status).toBe(200)
+  expect((await duties()).find(e=>e.id===id)).toMatchObject({exam:true,treat:true,version:3,duty:'OFF_DUTY'})
+  const events=await db.pool.query(`SELECT before_state,after_state FROM audit_logs WHERE action_code='WORK_PREFERENCES'
+    AND after_state->>'employeeId'=$1 ORDER BY occurred_at`,[id])
+  expect(events.rows).toMatchObject([
+    {before_state:{exam:false,treat:false},after_state:{exam:true,treat:false,position:'DISPATCH'}},
+    {before_state:{exam:true,treat:false},after_state:{exam:true,treat:true,position:'DISPATCH'}}])
+  const template=(await db.pool.query(`INSERT INTO position_templates(name,position,actions)
+    VALUES('Xem ca thử 728','DISPATCH',ARRAY['READ_DETAIL','READ_SHIFT']) RETURNING id`)).rows[0].id
+  const bind=(v:string|null)=>db.pool.query(`UPDATE user_positions SET template_id=$1 WHERE position='DISPATCH'
+    AND user_id=(SELECT id FROM users WHERE username='proxy')`,[v])
+  await bind(template)
+  try{
+    const limited=await asUser('proxy','DISPATCH')
+    expect((await read(limited)).tasks).toBeUndefined()
+    expect((await change(limited,{...request,employeeVersion:3})).status).toBe(403)
+  }finally{await bind(null)}
+})
+
 it('D01 POS-29-S4 self-only working hours are independent from attendance and restrict new guidance',async()=>{
   const route='/api/v1/shift/current'
   const guide=await asUser('guide','GUIDE')

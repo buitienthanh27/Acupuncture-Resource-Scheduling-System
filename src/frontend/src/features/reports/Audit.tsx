@@ -13,7 +13,7 @@ import s from '../account/Desk.module.css'
 import {time,day} from './Tables'
 
 interface Segment {start:number;end:number;employeeId:string|null}
-interface State {verifiedBy?:string;fileId?:string;importStatus?:string;grants?:Grant[];qr?:boolean;history?:boolean;drafts?:boolean;simulation?:boolean;basis?:string;days?:number;actions?:string[];templateId?:string;userId?:string;position?:string;minimumFreeGB?:number;version?:number;roles?:string[];active?:boolean;previous?:Segment;corrected?:Segment;dates?:string[];hasEvidence?:boolean}
+interface State {employeeCode?:string;exam?:boolean;treat?:boolean;verifiedBy?:string;fileId?:string;importStatus?:string;grants?:Grant[];qr?:boolean;history?:boolean;drafts?:boolean;simulation?:boolean;basis?:string;days?:number;actions?:string[];templateId?:string;userId?:string;position?:string;minimumFreeGB?:number;version?:number;roles?:string[];active?:boolean;previous?:Segment;corrected?:Segment;dates?:string[];hasEvidence?:boolean}
 interface Entry {
   id:string;at:number;kind:'SYSTEM'|'USER';actor:string|null;roles:string[];action:string
   entityType:string;reference:string|null;before:State|null;after:State|null
@@ -21,6 +21,7 @@ interface Entry {
 type Page={items:Entry[];next:string|null}
 type Account={id:string;displayName:string;username:string}
 const actions:Record<string,string>={
+  WORK_PREFERENCES:'Đổi nhiệm vụ khám và điều trị',
   CALENDAR_CHANGED:'Đổi lịch làm việc',STATION_APPROVED:'Cấp quyền thiết bị',STATION_REVOKED:'Thu hồi thiết bị',
   WEB_LOGIN:'Đăng nhập theo vị trí',WEB_LOGOUT:'Đăng xuất theo vị trí',WEB_POSITION_CHANGED:'Chuyển vị trí',
   CREDENTIAL_RESET:'Cấp lại mật khẩu tạm',SESSION_REVOKED:'Thu hồi phiên',WORKFLOW_SETTINGS_CHANGED:'Đổi cấu hình nghiệp vụ',
@@ -39,7 +40,7 @@ const actions:Record<string,string>={
 const results:Record<string,string>={DENIED:'Từ chối',OK:'Thành công',PARTIAL:'Một phần',REJECTED:'Không ghi',
   VERIFIED:'Đã xác minh',IMPORTED:'Đã ghi',FAILED:'Có lỗi',HAS_ERRORS:'Có nhóm cần sửa'}
 const entities:Record<string,string>={position_template:'Mẫu vai trò',identity:'Tài khoản',catalog:'Danh mục',patient:'Hồ sơ',visit:'Lượt',course:'Liệu trình',
-  intake:'Tiếp nhận',dispatch:'Điều phối',session:'Điều trị',DAILY_EXPORT:'Báo cáo ngày',KPI_EXPORT:'KPI'}
+  intake:'Tiếp nhận',dispatch:'Điều phối',shift:'Ca làm việc',session:'Điều trị',DAILY_EXPORT:'Báo cáo ngày',KPI_EXPORT:'KPI'}
 const roleNames=(list?:string[])=>list?.map(r=>roles[r]).join(' · ')||'—'
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(Date.now())
 const afterDay=(d:string)=>new Date(Date.parse(d+'T00:00:00+07:00')+86400000).toISOString()
@@ -52,6 +53,7 @@ function detail(e:Entry){
   const a=e.before,b=e.after,p=b?.previous,n=b?.corrected
   return [
     ['Phiên bản',a?.version,b?.version],
+    ['Nhận khám',on(a?.exam),on(b?.exam)],['Nhận điều trị',on(a?.treat),on(b?.treat)],
     ['Vị trí',a?.position&&positions[a.position],!b?.importStatus&&b?.position?positions[b.position]:undefined],
     ['Phân quyền',grants(a?.grants),grants(b?.grants)],
     ['Quét QR',on(a?.qr),on(b?.qr)],['Nhập nháp',on(a?.drafts),on(b?.drafts)],
@@ -159,7 +161,8 @@ export function Audit(){
       {selected&&<Drawer title="Chi tiết nhật ký" sub={time(selected.at)} close={()=>select(undefined)}>
         <h2>{actions[selected.action]??selected.action}</h2>
         <dl className={s.detail}><dt>Người thao tác</dt><dd>{actor(selected)}</dd><dt>Vai trò lúc ghi</dt><dd>{selected.after?.position?positions[selected.after.position]:roleNames(selected.roles)}</dd>
-          <dt>Tham chiếu</dt><dd>{selected.reference??'—'}</dd>
+          {selected.after?.employeeCode?<><dt>Mã nhân viên</dt><dd>{selected.after.employeeCode}</dd></>:
+            <><dt>Tham chiếu</dt><dd>{selected.reference??'—'}</dd></>}
           {selected.after?.fileId&&<><dt>Mã tệp</dt><dd>{selected.after.fileId}</dd></>}
           {selected.after?.importStatus&&<><dt>Kết quả</dt><dd>{results[selected.after.importStatus]}</dd></>}
           {selected.after?.verifiedBy&&<><dt>Người xác minh</dt><dd>{actor({...selected,actor:selected.after.verifiedBy})}</dd></>}

@@ -89,12 +89,6 @@
 .group .between:last-child{border:0;padding-bottom:0}
 .group p{margin-top:5px}
 .group .between>div{flex:1}
-.page button.switch {position:relative;isolation:isolate;padding:0 2px;width:48px;min-height:44px;flex:none;background:transparent;border:0}
-.page button.switch:hover:enabled {background:transparent}
-.switch::before,.switch span {background:#687d77;content:"";border-radius:20px;width:44px;height:26px;transition:background-color var(--motion-base)}
-.switch span {position:absolute;left:5px;top:calc(50% - 10px);width:20px;height:20px;background:white;box-shadow:0 1px 4px #143f3433;transition:transform var(--motion-base) var(--ease-open)}
-.switch[aria-checked=true]::before {background:var(--teal)}
-.switch[aria-checked=true] span {transform:translateX(18px)}
 @media(max-width:1239px){
   .page{padding:0 16px 16px;gap:12px}
   .tabs.tabs{margin:0 -16px;min-height:52px;padding:0 16px;gap:18px}
@@ -118,7 +112,7 @@
   .list>footer b{padding:0 3px}
   .list>footer button{min-height:44px;width:44px}
 }
-@media(prefers-reduced-motion:reduce){.page *,.tabs.tabs a::after,.subnav button::after,.switch::before{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){.page *,.tabs.tabs a::after,.subnav button::after{transition:none!important;animation:none!important}}
 .page .form label.choice {display:flex;align-items:center;gap:10px;font-weight:400}
 .page .form label.choice:has(:checked){font-weight:600}
 .page .form .search input {padding-left:40px}

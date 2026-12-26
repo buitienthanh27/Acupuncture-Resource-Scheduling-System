@@ -1,4 +1,6 @@
 import SearchSelect from '../../components/SearchSelect'
+import WorkPreferences from '../../components/WorkPreferences'
+import StaffingReason from '../../components/StaffingReason'
 import {useEffect,useRef,useState} from 'react'
 import {useEditorState} from '../account/EditorMemory'
 import {useConfirmation} from '../Confirmation'
@@ -58,7 +60,8 @@ function Assignment({v,data,control}:{v:BoardVisit;data:Board;control:Control}){
   if(!can(data,'ASSIGN_EXAM')||!v.examVersion)return null
   return <div className={s.line}>
     <SearchSelect aria-label="Bác sĩ khám" value={examinerId} onChange={e=>person(e.target.value)}>
-      <option value="">Tự tìm bác sĩ</option>{data.doctors.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</SearchSelect>
+      <option value="">Tự tìm bác sĩ</option>{data.doctors.map(d=><option key={d.id} value={d.id}
+        disabled={d.accepting===false}>{d.name}{d.accepting===false?' · Không nhận khám':''}</option>)}</SearchSelect>
     <SearchSelect aria-label="Bàn khám" value={deskId} onChange={e=>desk(e.target.value)}>
       <option value="">Tự tìm bàn</option>{data.desks.map(d=><option key={d.id} value={d.id}>{d.code}</option>)}</SearchSelect>
     <button className={b.primary} disabled={control.busy} onClick={()=>{
@@ -81,7 +84,8 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
   const [selection,choose]=useState(''),[axis,scale]=useState('bed')
   const stage=useRef<HTMLDivElement>(null)
   const [manual,setManual]=useEditorState('dispatch-manual-visit','')
-  const [drawer,open]=useState<'visit'|'gaps'|'alerts'|'absent'|'due'|null>(null)
+  const [drawer,open]=useState<'visit'|'gaps'|'alerts'|'absent'|'due'|'tasks'|null>(null)
+  const manageTasks=can(data,'WORK_PREFERENCES')&&!!data.tasks
   const [proxyStep,chooseProxy]=useState<string|null>(null)
   function inspect(id:string){choose(id);open('visit')}
   useEffect(()=>{
@@ -138,7 +142,6 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
   const slots=plan?.gap?.slots??[]
   const blocked=queue.filter(v=>[1,2].includes(bucket(v))||v.guiding||bucket(v)===3&&!proposal(v)).length
   const current=active&&proposal(active)
-  const assigned=current&&plan?.assignments.find(x=>x.visit===current.visit)
   const seen=new Set<string>()
   const offers=slots.filter(x=>{
     const key=[x.bed,x.start,x.end,x.packageId].join('/')
@@ -167,10 +170,12 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
         <i aria-hidden="true" style={{transform:'translateX('+screen*100+'%)'}}/>
       </div>
       {plan&&<DispatchMode plan={plan} data={data} control={control}/>}
+      {manageTasks&&<button onClick={()=>open('tasks')}>Nhận việc</button>}
       {!!absent.length&&<button onClick={()=>open('absent')}>Tạm vắng · {absent.length}</button>}
       {!!alertCount&&<button className={w.alerts} onClick={()=>open('alerts')}>Cần nhận · {alertCount} lượt</button>}
       <span>{time(data.start)} – {time(data.end)} · Ngừng nhận {time(data.cutoff)}</span>
     </div>
+    {drawer==='tasks'&&manageTasks&&<WorkPreferences key={data.windowKey} data={data} control={control} close={()=>open(null)}/>}
     {screen===1&&<button className={w.toggle} aria-expanded={showQueue} onClick={()=>toggleQueue(!showQueue)}>
       {showQueue?'Ẩn hàng chờ':'Hàng chờ · '+waiting.length+' lượt'}</button>}
     <div className={s.metrics+(screen===1&&!showQueue?' '+w.fold:'')} aria-label="Năm nhóm đang chờ">
@@ -313,7 +318,7 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
         {active.issues.toReversed().map(i=><IssuePanel key={i.id} data={data} control={control} v={active} issue={i}/>)}
         <VisitInterruption key={active.visitId} data={data} visit={active} control={control} patient={caption(active.visitId)}>
         {current&&<span>{time(current.start)} – {time(current.release)} · Dự kiến {Math.ceil((current.release-current.start)/60000)} phút</span>}
-        {assigned&&<small>{assigned.whole?'Một người phụ trách trọn lượt':assigned.changes+' lần đổi người giữa các thủ thuật'} · Khi ngang nhau, ưu tiên {plan?.preference==='BALANCE_LOAD'?'cân bằng tải':'người từng phục vụ'}</small>}
+        {current&&plan&&<StaffingReason plan={plan} placement={current}/>}
         {active.signedPair&&<p className={s.info}>{current?(hasOverlap(current)?'Kết hợp trong pha máy':'Phương án tuần tự'):'Có chỉ định kết hợp'}</p>}
         {employees.size===1&&<strong>{name(details[0]!.employee)}</strong>}
         {details.toSorted((a,b)=>a.start-b.start).map((p,i)=><div key={'id' in p?p.id:i} className={w.slot}>

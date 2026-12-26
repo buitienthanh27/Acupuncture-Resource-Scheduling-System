@@ -2,9 +2,19 @@ import type { PoolClient } from 'pg'
 import type { WorkingTimeStore } from '../../../application/ports/resources.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { DomainError } from '../../../domain/shared/domain-error.js'
+import type { WorkPreferences } from '../../../application/contracts/resources.js'
 
 export class PgWorkingTime implements WorkingTimeStore {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
+  async changePreferences(tx:Tx,id:string,version:number,value:WorkPreferences){
+    // 061 advances the employee version. PostgreSQL 18 returns the exact prior values.
+    const result=await this.resolve(tx).query<WorkPreferences>(`
+      UPDATE employees SET accepts_exam=$3, accepts_treatment=$4
+      WHERE id=$1 AND version=$2 AND (accepts_exam,accepts_treatment) IS DISTINCT FROM ($3,$4)
+      RETURNING OLD.accepts_exam AS exam, OLD.accepts_treatment AS treat`,[id,version,value.exam,value.treat])
+    if(!result.rows[0])throw new DomainError('STALE_REVISION')
+    return result.rows[0]
+  }
   async availability(tx:Tx,key:string){
     return (await this.resolve(tx).query<{id:string;exam:boolean;treat:boolean;start:number|null;end:number|null}>(`
       SELECT e.id,e.accepts_exam AS exam,e.accepts_treatment AS treat,

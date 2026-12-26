@@ -23,6 +23,7 @@ const proxyCompletion=process.argv.includes('--proxy-completion')
 const recordRecheck=process.argv.includes('--record-recheck')
 const workspaceUX=process.argv.includes('--workspace-ux')
 const workspaceReadiness=process.argv.includes('--workspace-readiness')
+const touchDispatch=workspaceReadiness&&process.argv.includes('--touch-dispatch')
 const interruptWorkspace=process.argv.includes('--interrupt-workspace')
 const paperClosure=process.argv.includes('--paper-closure')
 let fixture
@@ -83,7 +84,7 @@ clinicalSmoke: try {
   browser = await launchBrowser()
   const station=async i=>{
     const origin=demo.origin
-    const profile=await browser.newContext(i===2?{hasTouch:true,reducedMotion:'reduce'}:{hasTouch:paperClosure})
+    const profile=await browser.newContext(i===2?{hasTouch:true,reducedMotion:'reduce'}:{hasTouch:paperClosure||(touchDispatch&&i===1)})
     const page=await profile.newPage()
     page.setDefaultTimeout(12000)
     await page.setViewportSize(i?{width:1024,height:768}:{width:1440,height:900})
@@ -232,7 +233,13 @@ clinicalSmoke: try {
     const {checkExamPair}=await import('./demo/workspace-readiness.mjs')
     await checkExamPair({b,board,button,fixture,id})
   }
-  await click(b,'Giao khám')
+  await showStation(b.page)
+  const [matched]=await Promise.all([
+    b.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/assign-examiner')),
+    touchDispatch?button(b,'Giao khám').tap():button(b,'Giao khám').click()
+  ])
+  assert.equal(matched.status(),200,await matched.text())
+  await showStation(a.page)
   await button(a,'Bắt đầu khám').waitFor()
   if(sequential){
     const stale=await read(a)
@@ -379,7 +386,18 @@ clinicalSmoke: try {
   await a.page.getByText(/Đã áp dụng mẫu Vai gáy/).waitFor()
   if(workspaceReadiness){
     const {checkReadiness}=await import('./demo/workspace-readiness.mjs')
-    await checkReadiness({a,b,station,fixture,id,button,click,confirm,write,read,board})
+    await checkReadiness({a,b,station,fixture,id,button,click,confirm,write,read,board,touchDispatch})
+    const audit=await station(1)
+    assert.equal((await audit.post('login',{username:'admin',password:demo.password})).status(),200)
+    await audit.page.goto(audit.origin+'/audit')
+    const entry=audit.page.getByRole('row').filter({hasText:'Đổi nhiệm vụ khám và điều trị'}).first()
+    await entry.getByRole('button').click()
+    const dialog=audit.page.getByRole('dialog',{name:'Chi tiết nhật ký'})
+    await dialog.getByText('CF7-T1',{exact:true}).waitFor()
+    const row=dialog.getByRole('row').filter({hasText:'Nhận điều trị'})
+    assert.deepEqual(await row.getByRole('cell').allTextContents(),['Nhận điều trị','Bật','Tắt'])
+    await layout(audit,'728-nhat-ky')
+    console.info('POS-07 · Nhật ký đúng mã nhân viên, trước và sau khi tắt điều trị')
     assert.deepEqual(errors,[])
     break clinicalSmoke
   }

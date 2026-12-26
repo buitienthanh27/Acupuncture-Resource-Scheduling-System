@@ -176,21 +176,27 @@ export class VisitWorkflow {
       canMeasure:!!actor.canMeasure,actions:actor.actions??null,
       accepting:state.accepting,originalEnd:state.snapshot?.originalEnd??state.snapshot?.end??null,cutoff:state.snapshot?.cutoff??null,end:state.snapshot?.end??null}
     if(!id){
-      const hours=actor.employeeId&&state.windowKey?
-        (await this.web.availability(tx,state.windowKey)).find(w=>w.id===actor.employeeId):null
-      const personal=hours&&hours.start!==null?{start:hours.start,end:hours.end}:null
       if(actor.position==='DISPATCH'){
         const desk=await o.resources.desk(tx,actor.accountId)
         const roster=await o.resources.roster(tx)
         const doctors=await this.web.clinicians(tx,'DOCTOR')
         const recipients=await this.web.clinicians(tx,'TECHNICIAN')
-        const technicians=roster.employees.filter(e=>recipients.includes(e.id)&&e.canTreat&&e.employment==='ACTIVE'&&e.duty==='ON_DUTY'&&!e.pending)
+        const windows=new Map((state.windowKey?await this.web.availability(tx,state.windowKey):[]).map(w=>[w.id,w]))
+        const tasks=(!actor.actions||actor.actions.includes('WORK_PREFERENCES'))?
+          roster.employees.flatMap(e=>{
+            const w=windows.get(e.id)
+            if(!w||e.employment!=='ACTIVE'||(!e.canTreat&&!e.canExamine))return []
+            return [{id:e.id,code:e.code,name:e.name,version:e.version,duty:e.duty,pending:e.pending,
+              exam:w.exam,treat:w.treat,canExamine:e.canExamine,canTreat:e.canTreat,
+              doctor:doctors.includes(e.id),technician:recipients.includes(e.id)}]
+          }):undefined
+        const technicians=roster.employees.filter(e=>recipients.includes(e.id)&&e.canTreat&&windows.get(e.id)?.treat&&e.employment==='ACTIVE'&&e.duty==='ON_DUTY'&&!e.pending)
           .map(({id,name})=>({id,name}))
         const plan=state.windowKey && (await o.resources.configuration(tx)).policy?
           (await new WebPlan(this.d,this.web).preview(tx)).summary:null
         const visits=await this.web.store.dispatchVisits(tx,desk.snapshot?.key??'')
         const options=await o.resources.treatmentOptions(tx)
-        return {...shared,windowKey:desk.snapshot?.key??null,plan,
+        return {...shared,windowKey:desk.snapshot?.key??null,plan,tasks,
           outstanding:await this.web.store.outstanding(tx),
           mayChangeMode:!!actor.mayChangeMode,mayResumeAuto:!!actor.mayResumeAuto,
           mayConfirmForOther:!!actor.mayConfirmForOther,
@@ -200,10 +206,14 @@ export class VisitWorkflow {
           machines:roster.machines.map(({id,code,name,location,admin})=>({id,code,name,location,admin})),
           staff:roster.employees.map(({id,name})=>({id,name})),
           programs:options.packages.map(({id,name})=>({id,name})),
-          doctors:roster.employees.filter(e=>doctors.includes(e.id)).map(e=>({id:e.id,name:e.name})),
+          doctors:roster.employees.filter(e=>doctors.includes(e.id)).map(e=>({id:e.id,name:e.name,
+            accepting:!!windows.get(e.id)?.exam&&e.canExamine&&e.employment==='ACTIVE'&&e.duty==='ON_DUTY'&&!e.pending})),
           desks:roster.beds.filter(b=>b.kind==='EXAM_DESK').map(b=>({id:b.id,code:b.code}))}
       }
       if(actor.position==='DOCTOR'||actor.position==='TECHNICIAN'){
+        const hours=actor.employeeId&&state.windowKey?
+          (await this.web.availability(tx,state.windowKey)).find(w=>w.id===actor.employeeId):null
+        const personal=hours&&hours.start!==null?{start:hours.start,end:hours.end}:null
         return {...shared,personal,start:state.snapshot?.start??null,followUp:await this.web.store.followUp(tx,actor),
           workPreferences:hours ? {exam:hours.exam,treat:hours.treat} : null,
           ...(actor.position==='DOCTOR'?{mayCloseCourse:actor.mayCloseCourse}:{}),
@@ -252,8 +262,9 @@ export class VisitWorkflow {
       if((actor.mayConfirmForOther||actor.position==='DISPATCH') && v.sessionId && v.sessionStatus==='IN_PROGRESS'){
         const t=await this.execution.load(tx,v.sessionId,false)
         const recipients=actor.position==='DISPATCH'?await this.web.clinicians(tx,'TECHNICIAN'):[]
+        const accepting=new Set(recipients.length?(await this.web.availability(tx,v.windowKey)).filter(w=>w.treat).map(w=>w.id):[])
         const technicians=recipients.length?(await o.resources.roster(tx)).employees
-          .filter(e=>recipients.includes(e.id)&&e.canTreat&&e.employment==='ACTIVE'&&e.duty==='ON_DUTY'&&!e.pending)
+          .filter(e=>recipients.includes(e.id)&&accepting.has(e.id)&&e.canTreat&&e.employment==='ACTIVE'&&e.duty==='ON_DUTY'&&!e.pending)
           .map(e=>({id:e.id,name:e.name})):[]
         const remainder=actor.position==='DISPATCH'&&t.notes.awaitingPlan?
           await new PlanRemainder(this.d,this.web).preview(tx,v,t):undefined

@@ -155,10 +155,12 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
       api.readTime(tx,{...actor,stationId:session.stationId})))
   })
   const shift={windowKey:z.string().min(1).max(48),expectedRecoveryEpoch:z.uuid(),
-    expectedConfigVersion:z.int32().positive(),end:z.int().positive()}
+    expectedConfigVersion:z.int32().positive()}
   const changeShift=z.discriminatedUnion('action',[
-    z.strictObject({...shift,action:z.literal('OVERTIME')}),
-    z.strictObject({...shift,action:z.literal('MY_HOURS'),start:z.int().positive()}),
+    z.strictObject({...shift,action:z.literal('OVERTIME'),end:z.int().positive()}),
+    z.strictObject({...shift,action:z.literal('MY_HOURS'),start:z.int().positive(),end:z.int().positive()}),
+    z.strictObject({...shift,action:z.literal('WORK_PREFERENCES'),employeeId:z.uuid(),employeeVersion:z.int32().positive(),
+      exam:z.boolean(),treat:z.boolean()}),
   ])
   router.post('/shift/current',json,async(req,res)=>{
     const input={...changeShift.parse(req.body),key:z.uuid().parse(req.get('Idempotency-Key'))}

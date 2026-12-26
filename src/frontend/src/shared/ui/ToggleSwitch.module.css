@@ -1,0 +1,8 @@
+button.switch.switch {position:relative;display:inline-grid;place-items:center;isolation:isolate;padding:0;width:48px;min-height:44px;flex:none;background:transparent;border:0}
+button.switch.switch:hover:enabled {background:transparent}
+.switch::before,.switch span {background:#687d77;content:"";border-radius:20px;width:44px;height:26px;transition:background-color var(--motion-base)}
+.switch span {position:absolute;left:5px;top:calc(50% - 10px);width:20px;height:20px;background:white;box-shadow:0 1px 4px #143f3433;transition:transform var(--motion-base) var(--ease-open)}
+.switch[aria-checked=true]::before {background:var(--cf-green)}
+.switch[aria-checked=true] span {transform:translateX(18px)}
+.switch[aria-disabled=true] {cursor:progress}
+@media(prefers-reduced-motion:reduce){.switch span,.switch::before{transition:none}}

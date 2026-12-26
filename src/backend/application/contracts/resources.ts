@@ -133,10 +133,12 @@ export interface CapacityHistoryReader<Tx> {
 }
 
 export type WorkingTime = {start:number;end:number}
+export type WorkPreferences = {exam:boolean;treat:boolean}
 export type ShiftViewer = {accountId:string;employeeId:string|null;position:string;stationId:string}
 export type ShiftChange = {key:string;windowKey:string;expectedRecoveryEpoch:string;expectedConfigVersion:number} & (
   | {action:'MY_HOURS';start:number;end:number}
   | {action:'OVERTIME';end:number}
+  | ({action:'WORK_PREFERENCES';employeeId:string;employeeVersion:number} & WorkPreferences)
 )
 
 export interface Settings {

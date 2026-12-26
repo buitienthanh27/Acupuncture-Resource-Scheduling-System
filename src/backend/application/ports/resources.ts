@@ -1,6 +1,6 @@
 import type { TransactionContext as Tx } from '../../domain/shared/transaction-context.js'
 import type { UnitOfWork } from '../../domain/shared/unit-of-work.js'
-import type { BedInfo, MachineInfo, EmployeeInfo, DutyLoad, ResourceKeys, ResourceSnapshot } from '../contracts/resources.js'
+import type { BedInfo, MachineInfo, EmployeeInfo, DutyLoad, ResourceKeys, ResourceSnapshot, WorkPreferences } from '../contracts/resources.js'
 import type { Calendar, Snapshot } from '../../domain/resources/calendar.js'
 import type { Revision, Kind } from '../../domain/resources/versions.js'
 import type { Qualification } from '../../domain/resources/resources.js'
@@ -77,6 +77,7 @@ export interface Dependencies {
 }
 
 export interface WorkingTimeStore {
+  changePreferences(tx:Tx,id:string,version:number,value:WorkPreferences):Promise<WorkPreferences>
   read(tx:Tx,employeeId:string,windowKey:string):Promise<{start:number;end:number}|null>
   save(tx:Tx,employeeId:string,windowKey:string,start:number,end:number):Promise<void>
 }

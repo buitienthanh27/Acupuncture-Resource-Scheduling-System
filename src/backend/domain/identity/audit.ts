@@ -5,7 +5,7 @@ const fields = new Set([
   'qr','drafts','history','simulation','basis','days','periodVersion','weekly','exceptions','weekday','date','grants','permissions','medicalStaff','actions','templateId','userId','position','minimumFreeGB','from','to','exportId','epoch','correctionRevision','rowCount','sha256',
   'dates','day','revision','segmentId','evidence','previous','corrected','stepId','early','executionId','reservationId','outcome','counted','alarmId','recordedAt','moveId','pauseId','recipientId',
   'id','code','version','rowVersion','employeeId','employee','roles','active','kind','name','displayName',
-  'admin','zone','sortOrder','state','employment','duty','pending','canTreat','canExamine','jobTitle',
+  'admin','zone','sortOrder','state','employment','duty','pending','canTreat','canExamine','jobTitle','treat',
   'monitorLimit','effectiveAt','skills','procedureId','procedureIds','targetStatus','limit','overloaded',
   'machineId','mobility','device','location','station','bedId','start','end','term','recheck','recheckPlanned',
   'row','data','status','approvedAt','endedAt','affected','requiredDeviceType','steps','stepOrder','stepKind',

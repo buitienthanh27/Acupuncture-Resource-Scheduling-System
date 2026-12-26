@@ -4,15 +4,25 @@ import {showStation} from './browser.mjs'
 const shots=process.env.CLINICFLOW_SHOTS
 async function capture(page,name,target){
   if(shots)await page.locator('[data-toast-stack]').waitFor({state:'hidden'})
-  for(const [width,height] of [[1440,900],[1024,768],[390,844]]){
+  const previous=page.viewportSize()
+  for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,680]]){
+    await page.emulateMedia({reducedMotion:width===320?'reduce':'no-preference'})
     await page.setViewportSize({width,height})
     await page.evaluate(()=>document.fonts.ready)
-    await target?.evaluate(node=>node.scrollIntoView({block:'center'}))
-    assert.deepEqual(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,dialog[open]')]
+    await page.evaluate(async()=>{
+      const panel=document.querySelector('dialog[open]')
+      if(panel)await Promise.allSettled(panel.getAnimations().map(a=>a.finished))
+    })
+    await target?.evaluate(node=>node.scrollIntoView({block:'nearest'}))
+    assert.deepEqual(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,dialog[open],dialog[open]>div')]
       .filter(node=>node.clientWidth&&node.scrollWidth>node.clientWidth+1)
       .map(node=>[node.tagName,node.clientWidth,node.scrollWidth])),[],name+' '+width)
-    if(shots)await page.screenshot({path:shots+'/'+name+'-'+width+'.png'})
+    assert.ok(await page.evaluate(()=>[...document.querySelectorAll('dialog[open]')].every(d=>getComputedStyle(d).opacity==='1'&&
+      (!matchMedia('(prefers-reduced-motion:reduce)').matches||getComputedStyle(d).animationName==='none'))))
+    if(shots)await page.screenshot({animations:'disabled',path:shots+'/'+name+'-'+width+'.png'})
   }
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.setViewportSize(previous)
 }
 
 export async function checkExamPair({b,board,button,fixture,id}){
@@ -28,11 +38,20 @@ export async function checkExamPair({b,board,button,fixture,id}){
   }finally{
     await fixture.pool.query('UPDATE employees SET accepts_exam=true WHERE id=ANY($1::uuid[])',[disabled.rows.map(row=>row.id)])
   }
-  await button(b,'Tải lại').click()
+  const [refreshed]=await Promise.all([
+    b.page.waitForResponse(r=>r.request().method()==='GET'&&r.url().endsWith('/flow')),
+    button(b,'Tải lại').click()
+  ])
+  const doctors=(await refreshed.json()).doctors.filter(d=>d.accepting)
+  assert.ok(doctors.length,'Đã trả lại lựa chọn nhận khám')
+  // The response can arrive before React has applied the new roster and removed the warning.
+  await b.page.getByRole('alert').filter({hasText:'Chưa có cặp bàn và bác sĩ phù hợp'}).waitFor({state:'hidden'})
+  await b.page.getByLabel('Bác sĩ khám',{exact:true}).locator('option[value="'+doctors[0].id+'"]:enabled').waitFor({state:'attached'})
+  await button(b,'Giao khám').evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}))
   console.info('POS-07 · Chưa có cặp phù hợp, báo tại Điều phối và giữ lượt chờ khám')
 }
 
-export async function checkReadiness({a,b,station,fixture,id,button,click,confirm,write,board}){
+export async function checkReadiness({a,b,station,fixture,id,button,click,confirm,write,board,touchDispatch}){
   const queue=b.page.getByRole('region',{name:'Hàng chờ'})
   const visit=()=>queue.getByRole('button',{name:/CF7-01/})
   const getVisit=state=>state.visits.find(item=>item.visitId===id)
@@ -94,7 +113,26 @@ export async function checkReadiness({a,b,station,fixture,id,button,click,confir
     FROM patients p WHERE p.id=v.patient_id AND p.internal_code='CF7-06' RETURNING v.id`)).rows[0].id
   await fixture.pool.query(`UPDATE visits v SET bp_review_required=true FROM patients p
     WHERE p.id=v.patient_id AND p.internal_code IN ('CF7-07','CF7-08','CF7-09','CF7-10')`)
+  // T2 is the only person qualified for the whole machine sequence. Exercise both switches
+  // via the UI so the separate massage control cannot occupy T2 by a random UUID tie.
+  const chooseTreatment=async enabled=>{
+    await showStation(b.page)
+    await button(b,'Nhận việc').click()
+    const panel=b.page.getByRole('dialog',{name:'Nhận việc'})
+    await panel.getByRole('searchbox').fill('CF7-T2')
+    const toggle=panel.getByRole('switch',{name:/Nhận điều trị .*CF7-T2$/})
+    await toggle.and(panel.locator('[aria-checked='+(!enabled)+']:not([aria-disabled=true])')).waitFor()
+    if(touchDispatch)await toggle.tap()
+    else await toggle.click()
+    await toggle.and(panel.locator('[aria-checked='+enabled+']')).waitFor()
+    await b.page.keyboard.press('Escape')
+    await panel.waitFor({state:'hidden'})
+  }
+  await chooseTreatment(false)
   const ready=await board()
+  const full=ready.tasks.find(e=>e.code==='CF7-T2')
+  assert.equal(full.treat,false)
+  assert.ok(ready.plan.immediate.every(p=>p.parts.every(part=>part.employee!==full.id)))
   assert.ok(getVisit(ready).since < ready.visits.find(item=>item.visitId===later).since)
   assert.equal(planContains(ready,id),false)
   assert.ok(ready.plan.immediate.some(item=>item.visit===later),'Lượt đối chứng đủ điều kiện phân ngay')
@@ -120,6 +158,7 @@ export async function checkReadiness({a,b,station,fixture,id,button,click,confir
     assert.equal((await changed.json()).error.code,'STALE_REVISION')
   }
   assert.equal((await board()).plan.mode,'RECOMMEND_ONLY')
+  await chooseTreatment(true)
 
   await measureForReview(id)
   await visit().filter({hasText:'Đã đo · Chờ bác sĩ xác nhận'}).waitFor()
@@ -140,17 +179,37 @@ export async function checkReadiness({a,b,station,fixture,id,button,click,confir
   assert.equal(getVisit(released).screeningPending,false)
   assert.equal(getVisit(released).bed,null)
   assert.equal(released.plan.options.some(item=>item.visit===id),true)
+  const proposal=[...released.plan.immediate,...released.plan.future].find(p=>p.visit===id)
+  assert.ok(proposal,JSON.stringify(released.plan.skipped))
+  const assignment=released.plan.assignments.find(p=>p.visit===id)
+  assert.equal(assignment.whole,true)
+  assert.equal(proposal.parts.find(p=>p.kind==='MACHINE_RUN').employee,full.id)
+  assert.ok(proposal.parts.some(p=>p.kind==='MACHINE_RUN'))
+  assert.equal(new Set(proposal.parts.filter(p=>p.kind!=='MOVE').map(p=>p.employee)).size,1)
+  await showStation(b.page)
+  if(await visit().getAttribute('aria-current')!=='true')await visit().click()
+  await button(b,'Xem chi tiết').click()
+  const why=b.page.getByRole('region',{name:'Căn cứ đề xuất'})
+  await why.getByText('Một người phụ trách trọn lượt').waitFor()
+  await why.locator('summary').press('Enter')
+  await why.getByText(/Kiểm lịch trống/).waitFor()
+  await why.getByText(released.plan.preference==='BALANCE_LOAD'?/cân bằng tải/:/người từng phục vụ/).waitFor()
+  await capture(b.page,'728-de-xuat',why)
+  await b.page.keyboard.press('Escape')
+  await b.page.setViewportSize({width:1440,height:900})
+  console.info('POS-19-S2 · Đối chiếu đúng người cả thiết lập, chạy và thu máy. Đọc thứ tự ưu tiên bằng bàn phím')
   console.info('POS-08 · Đối chiếu mục thêm, mục bỏ và căn cứ trên nháp của bác sĩ trước khi ký')
   console.info('POS-09 · Chặn phân tay, Gợi ý và Tự động khi chưa xác nhận đo. Auto vẫn xử lý lượt đến sau đủ điều kiện, chờ đúng bác sĩ sau đo')
-  await checkNextDay({b,station,fixture,button,write,board})
+  await checkNextDay({b,station,fixture,button,write,board,touchDispatch})
 }
 
-async function checkNextDay({b,station,fixture,button,write,board}){
+async function checkNextDay({b,station,fixture,button,write,board,touchDispatch}){
   const tech=await station(2)
   await tech.login('tech','TECHNICIAN')
   const state=await board()
   const pool=fixture.pool
-  await pool.query("UPDATE employees SET accepts_exam=false, accepts_treatment=false WHERE code='CF7-T1'")
+  // Give this synthetic working technician a second qualification before exercising the real switches.
+  await pool.query("UPDATE employees SET can_examine=true, accepts_exam=true WHERE code='CF7-T1'")
   await pool.query(`INSERT INTO employees(id,code,full_name,job_title,can_examine,can_treat_on_bed)
     VALUES(uuidv4(),'CF7-NEW','Nhân viên mẫu mới','Y tế',true,true)`)
   const snapshot=async()=> (await pool.query(`
@@ -159,7 +218,35 @@ async function checkNextDay({b,station,fixture,button,write,board}){
   const live=async()=> (await pool.query(`
     SELECT s.id,s.status,s.bed_id,s.actual_started_at FROM treatment_sessions s
     JOIN visits v ON v.id=s.visit_id JOIN patients p ON p.id=v.patient_id WHERE p.internal_code='CF7-04'`)).rows
-  const expected=await snapshot(),inProgress=await live()
+  const inProgress=await live()
+  await showStation(b.page)
+  await button(b,'Cập nhật danh sách').click()
+  const tasks=button(b,'Nhận việc')
+  await tasks.press('Enter')
+  const panel=b.page.getByRole('dialog',{name:'Nhận việc'})
+  const search=panel.getByRole('searchbox',{name:'Tìm nhân viên'})
+  const exam=panel.getByRole('switch',{name:/Nhận khám .*CF7-T1$/})
+  const treat=panel.getByRole('switch',{name:/Nhận điều trị .*CF7-T1$/})
+  await search.fill('khong ton tai')
+  await panel.getByText('Không tìm thấy nhân viên phù hợp.').waitFor()
+  await search.fill('ky thuat vien mau a')
+  await exam.and(panel.locator('[aria-checked=true]')).waitFor()
+  await exam.press('Space')
+  await exam.and(panel.locator('[aria-checked=false]')).waitFor()
+  assert.equal(await treat.getAttribute('aria-checked'),'true')
+  await search.fill('')
+  await capture(b.page,'728-nhan-viec')
+  await b.page.setViewportSize({width:390,height:844})
+  await search.fill('CF7-T1')
+  if(touchDispatch)await treat.tap()
+  else await treat.click()
+  await treat.and(panel.locator('[aria-checked=false]')).waitFor()
+  assert.equal((await board()).technicians.some(t=>t.id===(state.tasks.find(e=>e.code==='CF7-T1')).id),false)
+  await b.page.keyboard.press('Escape')
+  await panel.waitFor({state:'hidden'})
+  assert.ok(await tasks.evaluate(el=>el===document.activeElement))
+  assert.equal(await button(tech,'Nhận việc').count(),0)
+  const expected=await snapshot()
   assert.equal(expected.find(row=>row.code==='CF7-T1').duty_status,'ON_DUTY')
   assert.equal(expected.find(row=>row.code==='CF7-NEW').duty_status,'OFF_DUTY')
   assert.ok(expected.every(row=>!row.accepts_exam&&!row.accepts_treatment))
@@ -179,6 +266,16 @@ async function checkNextDay({b,station,fixture,button,write,board}){
   assert.equal((await board()).windowKey,day+'/THU')
   assert.deepEqual(await snapshot(),expected)
   assert.deepEqual(await live(),inProgress)
+  await button(b,'Cập nhật danh sách').click()
+  await tasks.click()
+  await search.fill('CF7-T1')
+  await panel.getByText('CF7-T1 · Đi làm').waitFor()
+  for(const toggle of [exam,treat])assert.equal(await toggle.getAttribute('aria-checked'),'false')
+  await capture(b.page,'728-qua-ca',treat)
+  await search.fill('CF7-NEW')
+  await panel.getByText('CF7-NEW · Nghỉ').waitFor()
+  await capture(b.page,'728-nhan-vien-moi')
+  await b.page.keyboard.press('Escape')
   await showStation(tech.page)
   await button(tech,'Cập nhật danh sách').click()
   await button(tech,'Giờ của tôi').click()

@@ -1,4 +1,5 @@
 import type {RecordData} from '../../types/medical-record.type'
+import type {WorkMember} from '../../types/work-preferences.type'
 
 export type {ClosureDocument,ClosureOutcome,ClosureSummary,RecordRecipient} from '../../types/medical-record.type'
 export type Job={id:string;visitId:string;visitVersion:number;version:number;status:string;kind:string;
@@ -65,7 +66,8 @@ export type Plan={
   gap:{slot:Slot|null;durationMinutes:number;targetMinutes:number;targetReached:boolean;intakeOpen:boolean;slots:Slot[]}|null;
   termination:string}
 export type Board=Stamp & {outstanding:{visitId:string;sessionVersion:number;bedCode:string;issues:Issue[]}[];start:number|null;end:number|null;cutoff:number|null;accepting:boolean;visits:BoardVisit[];
-  plan:Plan|null;mayChangeMode:boolean;mayResumeAuto:boolean;mayInterrupt:boolean;mayAckOverrun?:boolean;mayConfirmForOther?:boolean;technicians:{id:string;name:string}[];doctors:{id:string;name:string}[];desks:{id:string;code:string}[];beds:Bed[];
+  tasks?:WorkMember[]
+  plan:Plan|null;mayChangeMode:boolean;mayResumeAuto:boolean;mayInterrupt:boolean;mayAckOverrun?:boolean;mayConfirmForOther?:boolean;technicians:{id:string;name:string}[];doctors:{id:string;name:string;accepting?:boolean}[];desks:{id:string;code:string}[];beds:Bed[];
   staff:{id:string;name:string}[];machines:(Named&{location:string|null;admin:string})[];programs:{id:string;name:string}[]}
 export type Follow={visitId:string;patientCode:string;patientName:string;status:string}
 export type Timer={visitId:string;stepId:string;method:string;bed:string;end:number;paused:boolean}

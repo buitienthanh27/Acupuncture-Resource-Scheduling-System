@@ -99,7 +99,7 @@
 .actionBar button{flex:1 1 180px;min-height:48px;white-space:normal}
 .actionBar .more{flex:0 1 auto}
 @keyframes enter{from{opacity:.5}to{opacity:1}}
-@keyframes slide{from{transform:translateX(28px);opacity:.4}}
+@keyframes slide{from{transform:translateX(20px)}}
 @media(max-width:1050px){
   .bedGrid{gap:6px;padding:6px}
   .bedTop>span{padding:4px;font-size:11px}
@@ -132,7 +132,7 @@
   .timer progress,.timer small{grid-column:1/-1}
   .progress li{padding:10px 0}
 }
-@keyframes rise{from{transform:translateY(28px);opacity:.4}}
+@keyframes rise{from{transform:translateY(20px)}}
 @media(prefers-reduced-motion:reduce){
   .template,.lane button,.sheet[open]{animation:none}
   .bedGrid button.tile{transition:none}

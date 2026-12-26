@@ -11,6 +11,12 @@ function state(input:unknown,type:string,action:string){
   if(!input||typeof input!=='object')return null
   const data=input as Record<string,unknown>
   const result:Record<string,unknown>={}
+  if(type==='shift'&&action==='WORK_PREFERENCES'){
+    if(data.position==='DISPATCH')result.position=data.position
+    if(typeof data.code==='string')result.employeeCode=data.code
+    if(typeof data.exam==='boolean')result.exam=data.exam
+    if(typeof data.treat==='boolean')result.treat=data.treat
+  }
   if(['HISTORY_IMPORTED','HISTORY_VERIFIED'].includes(action)||action.startsWith('WEB_HISTORY_')){
     if(['DOCTOR','RECORDS','RECEPTION'].includes(String(data.position)))result.position=data.position
     if(typeof data.source==='string'&&/^[a-f0-9]{64}$/.test(data.source))result.fileId=data.source.slice(0,16)

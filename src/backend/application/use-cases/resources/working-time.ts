@@ -20,18 +20,33 @@ export class AdjustWorkingTime {
   constructor(private readonly d:ShiftDependencies) {}
   async execute(tx:Tx,actor:ShiftViewer,input:ShiftChange) {
     const overtime=input.action==='OVERTIME'
-    check(overtime?actor.position==='DISPATCH':actor.employeeId,'FORBIDDEN')
+    check(input.action==='MY_HOURS'?actor.employeeId:actor.position==='DISPATCH','FORBIDDEN')
     const store=this.d.catalog.forTransaction(tx)
     const state=await store.operations(true)
     const {snapshot,epoch,now}=state
     check(!state.recovery && epoch===input.expectedRecoveryEpoch && snapshot &&
       snapshot.key===input.windowKey,'STALE_REVISION')
     const key={actor:actor.accountId,key:input.key,epoch,operation:'shift.hours',reason:input.action,
-      expectedConfigVersion:input.expectedConfigVersion,payload:{...input,position:actor.position,employeeId:actor.employeeId}}
+      expectedConfigVersion:input.expectedConfigVersion,payload:input.action==='WORK_PREFERENCES'
+        ?{...input,position:actor.position,operatorId:actor.employeeId}
+        :{...input,position:actor.position,employeeId:actor.employeeId}}
     const prior=await this.d.claim(tx,key)
     if(prior) return {receipt:prior,changed:false}
     check(input.expectedConfigVersion===state.configVersion,'STALE_REVISION')
     check(snapshot.openedAt<=now && snapshot.start<=now && now<snapshot.end,'OUTSIDE_WINDOW')
+    if(input.action==='WORK_PREFERENCES'){
+      const [person]=await store.list('employees',[input.employeeId],true)
+      check(person&&person.version===input.employeeVersion,'STALE_REVISION')
+      check(person.employment==='ACTIVE'&&(!input.exam||person.canExamine)&&(!input.treat||person.canTreat),'EMPLOYEE_UNAVAILABLE')
+      const value={exam:input.exam,treat:input.treat}
+      const before=await this.d.hours.changePreferences(tx,person.id,person.version,value)
+      const receipt={...await store.advance(actor.accountId,false),pending:false,value}
+      await this.d.audit(tx,{actor:actor.accountId,event:input.action,entityType:'shift',entity:snapshot.key,
+        reason:input.action,at:now,before:{...before,employeeId:person.id,version:person.version},
+        after:{...value,employeeId:person.id,code:person.code,version:person.version+1,station:actor.stationId,position:actor.position}})
+      await this.d.remember(tx,key,receipt)
+      return {changed:true,receipt}
+    }
     let before, value
     if(overtime) {
       const next=extendShift(state.calendar,snapshot,now,input.end)

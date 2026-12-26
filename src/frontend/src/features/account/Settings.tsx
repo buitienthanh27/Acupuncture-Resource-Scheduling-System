@@ -1,4 +1,5 @@
 import LocalDateField from '../../components/LocalDateField'
+import {ToggleSwitch} from '../../shared/ui/ToggleSwitch'
 import {useEditorState} from './EditorMemory'
 import {Link} from 'react-router'
 import {Drawer} from '../dispatch/Workspace'
@@ -49,12 +50,12 @@ export function Settings(){
       {tab===0&&<section className={s.group}><h2>Chức năng tại phòng khám</h2>
         {switches.map(([key,title,hint])=><div key={key} className={s.between}>
           <div><strong>{title}</strong><p>{hint}</p></div>
-          <button role="switch" aria-label={title} aria-checked={data.flags[key]} className={s.switch}
+          <ToggleSwitch aria-label={title} aria-checked={data.flags[key]}
             disabled={ui.busy||ui.uncertain} onClick={()=>{
               const enable=!data.flags[key]
               ui.confirm.ask({title:(enable?'Bật ':'Tắt ')+title.toLocaleLowerCase('vi')+'?',message:'Áp dụng cho toàn phòng khám. '+hint,
                 action:enable?'Bật chức năng':'Tắt chức năng',run:()=>void update(ui,data.flags,{[key]:enable},close)})
-            }}><span/></button>
+            }}/>
         </div>)}</section>}
       {tab===1&&<section className={s.group}><h2>Chính sách vận hành</h2>
         <div className={s.between}><div><strong>Ngừng nhận trước cuối ca</strong><p>{data.schedule.calendar.cutoffBeforeEndMinutes} phút</p></div>

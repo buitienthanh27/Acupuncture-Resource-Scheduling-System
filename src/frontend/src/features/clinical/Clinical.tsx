@@ -142,7 +142,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
     writing(true)
     report('')
     const {action,visitId,...params}=command
-    const shift=action==='OVERTIME'||action==='MY_HOURS'
+    const shift=action==='OVERTIME'||action==='MY_HOURS'||action==='WORK_PREFERENCES'
     const measure=action==='MEASURE'
     const referral=['ASSIGN_GUIDE','START_GUIDE','FINISH_GUIDE','TRANSFER_RECORD'].includes(action)
     const path=referral?'visits/'+visitId+'/referrals':shift?'shift/current':action==='SIGN_ORDER'?'visits/'+visitId+'/confirm-order':measure?'visits/'+visitId+'/measurement':
