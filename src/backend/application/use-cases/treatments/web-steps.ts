@@ -6,12 +6,21 @@ import type { ExecutionStore } from '../../ports/clinical/execution.js'
 import type { WriteDependencies } from '../scheduling/commit.js'
 import type { ResourceActions } from '../../contracts/resources.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
-import { lastDirect } from '../../../domain/clinical/execution.js'
+import { lastDirect, running, type Step } from '../../../domain/clinical/execution.js'
 import { assertPhase,covers,assertApprover } from '../../../domain/clinical/web-flow.js'
 import { ExecuteTreatment, type Command } from './execution.js'
 import { PlanRemainder } from './remainder.js'
 
 type Input=Extract<WorkflowChange,{sessionVersion:number}>
+
+// A handoff starts a new interval for the actual performer, even on the same step.
+export function proxyAfter(actor:FlowActor,step:Step,steps:readonly Step[]) {
+  if(!actor.mayConfirmForOther || !['DISPATCH','GUIDE'].includes(actor.position) ||
+    step.status!=='IN_PROGRESS' || !step.employee || actor.employeeId===step.employee || step.start===null ||
+    (step.kind==='MACHINE_RUN' && steps.some(other=>other.kind==='DIRECT' && running(other))))return null
+  return Math.max(step.start,...step.segments.filter(segment=>segment.end===null).map(segment=>segment.start))
+}
+
 export class PerformWebStep {
   constructor(private readonly deps:WriteDependencies, private readonly store:ExecutionStore,
     private readonly web:WebClinic,private readonly actions:ResourceActions<Tx>){}
@@ -108,8 +117,8 @@ export class PerformWebStep {
       return perform('RESUME',{stepId,pauseId:input.pauseId})
     }
     if(proxy){
-      check(actor.mayConfirmForOther && actor.employeeId!==step.employee && step.start!==null &&
-        proxy.effectiveAt>=step.start && proxy.effectiveAt<=now,'INVALID_PROXY')
+      const earliest=proxyAfter(actor,step,t.steps)
+      check(earliest!==null && proxy.effectiveAt>=earliest && proxy.effectiveAt<=now,'INVALID_PROXY')
     }
     assertPhase(operator,step.employee,t.version,input.sessionVersion,step.status,
       input.action==='PROXY_COMPLETE'?'COMPLETE_STEP':input.action)

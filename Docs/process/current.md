@@ -6,6 +6,10 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-444
+
+**26/12/2026 · Đối chiếu nhập liệu và ghi thay.** W9 xác nhận riêng từng mục theo phiên bản sau đối chiếu, sửa mục nào nhắc lại mục đó. W6B, D11 và Q41A kiểm người được giao gần nhất, người thực hiện, nguồn, lý do và giờ thực tế. Xác nhận nhập sang phần mềm cũ mới ở tầng ứng dụng. [Kiểm thử 4.44](evidence/oc07-legacy-entry.md).
+
 ## OC07-443
 
 **26/12/2026 · Lịch và chính sách theo phiên bản.** W2, POS-26-S4–S5. Đổi lịch ảnh hưởng việc xếp mới, giữ phần đã thực hiện. Đổi chính sách giữa kỳ chỉ áp dụng cho kỳ mở sau. Khi nâng cấp thiếu lịch sử hiệu lực, không lấy bản hiện tại gán ngược cho kỳ cũ. [Kiểm thử 4.43](evidence/oc07-calendar-period-versions.md).

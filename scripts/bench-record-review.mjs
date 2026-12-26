@@ -13,7 +13,8 @@ try{
   try{
     await client.query('BEGIN')
     const q=(sql,args=[])=>client.query(sql,args)
-    const index='record_jobs_by_visit'
+    const guide=process.argv.includes('--guide')
+    const index=guide?'guide_jobs_by_visit':'record_jobs_by_visit'
     const definition=(await q('SELECT indexdef FROM pg_indexes WHERE schemaname=current_schema() AND indexname=$1',[index])).rows[0].indexdef
     await q('DROP INDEX '+index)
     await q(`CREATE TEMP TABLE batch AS SELECT uuidv4() AS patient,uuidv4() AS course,uuidv4() AS visit,n
@@ -25,15 +26,18 @@ try{
       INSERT INTO visits(id,patient_id,course_id,session_number_target,status,arrived_at,checked_in_by_user_id,intake_window_snapshot)
       SELECT visit,patient,course,1,'COMPLETED',now(),u.id,'{"windowKey":"BENCH"}' FROM batch JOIN users u ON u.username='doctor'`)
     const insert=`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by,status,assigned_at,ended_at)
-      SELECT uuidv4(),visit,'RECORDS',u.id,u.id,'DONE',now()-interval '1 minute',now()
-      FROM batch JOIN users u ON u.username='records' WHERE n<=$1`
+      SELECT uuidv4(),visit,'${guide?'GUIDE':'RECORDS'}',u.id,u.id,'DONE',now()-interval '1 minute',now()
+      FROM batch JOIN users u ON u.username='${guide?'guide':'records'}' WHERE n<=$1`
     await q(insert,[30000])
     await q('ANALYZE visits; ANALYZE visit_work_assignments')
-    const course=(await q('SELECT course FROM batch WHERE n=5000')).rows[0].course
-    const lookup=`SELECT a.visit_id,a.recipient_id,a.status FROM visits v JOIN visit_work_assignments a ON a.visit_id=v.id
+    const {course,visit}=(await q('SELECT course,visit FROM batch WHERE n=5000')).rows[0]
+    const args=[guide?visit:course]
+    const lookup=guide?`SELECT recipient_id,status FROM visit_work_assignments
+      WHERE visit_id=$1 AND position='GUIDE' ORDER BY assigned_at DESC,id DESC LIMIT 1 FOR SHARE`:
+      `SELECT a.visit_id,a.recipient_id,a.status FROM visits v JOIN visit_work_assignments a ON a.visit_id=v.id
       WHERE v.course_id=$1 AND a.position='RECORDS' AND a.status<>'CANCELLED'
       ORDER BY a.ended_at DESC NULLS FIRST,a.assigned_at DESC,a.id DESC LIMIT 1 FOR UPDATE OF a`
-    const result=(await q(lookup,[course])).rows
+    const result=(await q(lookup,args)).rows
     assert.equal(result.length,1)
     async function measure(label,sql,args){
       const {rows}=await q('EXPLAIN (ANALYZE,BUFFERS,WAL,FORMAT JSON) '+sql,args)
@@ -46,8 +50,8 @@ try{
         await q(definition)
         console.info('index bytes', (await q('SELECT pg_relation_size($1) AS bytes',[index])).rows[0].bytes)
       }
-      assert.deepEqual((await q(lookup,[course])).rows,result)
-      await measure(step+' lookup',lookup,[course])
+      assert.deepEqual((await q(lookup,args)).rows,result)
+      await measure(step+' lookup',lookup,args)
       await q('SAVEPOINT sample')
       await measure(step+' 1000 inserts',insert,[1000])
       await q('ROLLBACK TO SAVEPOINT sample')

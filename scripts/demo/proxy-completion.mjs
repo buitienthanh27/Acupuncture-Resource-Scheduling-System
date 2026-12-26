@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { showStation } from './browser.mjs'
+import { capture } from './workspace-readiness.mjs'
 
 const clinicTime=new Intl.DateTimeFormat('sv-SE',{
   timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',
@@ -26,6 +27,9 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   const ended=Math.floor((detail.now-23000)/1000)*1000
   const endedLocal=clinicTime.format(ended).replace(' ','T')
   const source=process.argv.includes('--observed')?'DIRECT_OBSERVATION':'STAFF_REPORT'
+  const shot=async(page,name,target)=>{
+    if(process.env.CLINICFLOW_SHOTS)await capture(page,'444-'+name,target)
+  }
   const reason=source==='STAFF_REPORT'?'Kỹ thuật viên đã báo giờ hoàn tất trên dữ liệu thử':
     'Điều phối đã đối chiếu giờ hoàn tất trực tiếp trên dữ liệu thử'
   const command={action:'PROXY_COMPLETE',visitId,sessionVersion:detail.sessionVersion,stepId:step.id,
@@ -37,6 +41,7 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   await bed(b).click()
   await panel(b).getByText(/Thực tế/).waitFor()
   assert.equal(await trigger(b).count(),0)
+  await shot(b.page,'restricted',panel(b).getByText(/Thực tế/).first())
   assert.equal((await write(b,detail,command)).status(),403)
   assert.equal((await write(recorder,detail,{...command,employeeId:crypto.randomUUID()})).status(),404)
   assert.equal((await write(recorder,detail,{...command,stepId:crypto.randomUUID()})).status(),404)
@@ -49,6 +54,7 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
 
   await showStation(recorder.page)
   await bed(recorder).click()
+  await shot(recorder.page,'allowed',trigger(recorder))
   await trigger(recorder).click()
   const form=recorder.page.getByRole('dialog',{name:'Ghi thay hoàn tất công đoạn'})
   await form.getByText('Người thực hiện · '+actors.performer,{exact:true}).waitFor()
@@ -60,9 +66,11 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   await form.getByRole('alert').filter({hasText:'Nhập giờ sau'}).waitFor()
   await form.getByLabel('Lý do ghi thay').fill(reason)
   assert.ok(await save.isDisabled())
+  await shot(recorder.page,'invalid',form.getByRole('alert').filter({hasText:'Nhập giờ sau'}))
   const shown=endedLocal.slice(0,10).split('-').reverse().join('/')+' '+endedLocal.slice(11)
   await time.fill(shown)
   assert.equal(await save.isEnabled(),true)
+  await shot(recorder.page,source==='STAFF_REPORT'?'reported':'observed',save)
   await layout(recorder,'dieu-phoi-ghi-thay')
   for(const width of [1440,1024,390,320]){
     await recorder.page.setViewportSize({width,height:780})
@@ -72,6 +80,7 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   await save.tap()
   const dialog=recorder.page.getByRole('alertdialog',{name:'Xác nhận ghi thay công đoạn?'})
   await dialog.getByText(new RegExp(actors.performer)).waitFor()
+  await shot(recorder.page,source==='STAFF_REPORT'?'confirm-report':'confirm-observation',dialog)
   await recorder.page.keyboard.press('Escape')
   assert.ok(await save.evaluate(el=>el===document.activeElement))
   assert.equal(await time.inputValue(),shown)
@@ -91,6 +100,7 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   await form.waitFor({state:'detached'})
   // The underlying bed drawer shows the saved operational state. Toast waits for it to close.
   await panel(recorder).getByText(/Chờ trả giường/).waitFor()
+  await shot(recorder.page,'saved',panel(recorder).getByText(/Chờ trả giường/).first())
   await panel(recorder).getByRole('button',{name:'Đóng chi tiết',exact:true}).click()
   await recorder.page.getByText('Đã ghi nhận hoàn tất thay.',{exact:true}).waitFor()
   const fact=await snapshot()

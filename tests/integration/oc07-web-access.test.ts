@@ -108,6 +108,7 @@ beforeAll(async () => {
       .toEqual([{version:4,days:5,basis:'TREATMENT'}])
     await client.query('ROLLBACK TO legacy_policy')
     await client.query(await readMigration('087_calendar_period_versions'))
+    await client.query(await readMigration('088_guide_proxy_scope'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(0)
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
@@ -135,13 +136,15 @@ afterAll(async () => {
   try { await admin.query('DROP ROLE IF EXISTS ' + role) } finally { await admin.end() }
 })
 
-beforeEach(async () => {
+beforeEach(async ({task}) => {
   await db.pool.query('DELETE FROM user_positions WHERE user_id=$1', [worker])
   await db.pool.query(`INSERT INTO user_positions(user_id,position,employee_id,medical_staff,permissions,granted_by)
     VALUES ($1,'DOCTOR',$2,true,ARRAY['MEASURE','REVIEW_CATEGORY'],$3),
            ($1,'RECORDS',$2,false,ARRAY['COMPLETE_RECORD'],$3)`, [worker,employee,owner])
   tls = await certificates()
-  web = composeWebAccess(uow, config, { failureLimit: 5, cooldownMs: 60_000, attemptsPerMinute: 50 })
+  // The long six-position scenario switches operators over 50 times on one test station.
+  const attemptsPerMinute=task.name.startsWith('OC07 six positions')?60:50
+  web = composeWebAccess(uow, config, { failureLimit: 5, cooldownMs: 60_000, attemptsPerMinute })
   host = await startWebHost(config, tls.server, web.app)
   await web.administration.register.execute(adminDigest, tls.a.fingerprint, Date.now() + 3600000)
 }, 15000)
@@ -1707,7 +1710,29 @@ it('OC07 six positions from presence to treatment and protected release',async()
   // exercises a newly authorized guide. A separate run can use the dispatcher.
   const extended=process.env.CLINICFLOW_WAIT_CLEAN==='1'||process.env.npm_lifecycle_event==='test:flow'
   const byDispatcher=process.env.CLINICFLOW_PROXY_DISPATCH==='1'
-  if(extended || byDispatcher){
+  if(process.env.CLINICFLOW_PROXY_RACE==='1'){
+    await approveB()
+    const second=cookies(await api(tls.b,'login',{}, {username:'proxy',position:'DISPATCH',password}))
+    const detail=ok(await call(host.port,tls.b,'/api/v1/flow'+id,{...base,...second}))
+    const step=detail.steps.find((s:{id:string})=>s.id===stepId)
+    const onBehalf={visitId,stepId,sessionVersion:finish.sessionVersion,action:'PROXY_COMPLETE',
+      employeeId:step.employeeId,effectiveAt:Date.now(),reason:'Kiểm cùng lúc hai máy',source:'DIRECT_OBSERVATION'}
+    const submit=(peer:Peer,headers:object,command:object,key:string)=>
+      call(host.port,peer,'/api/v1/flow',{...base,...headers,'Idempotency-Key':key},{...stamp,command})
+    const key=randomUUID()
+    const personal=()=>submit(tls.a,tech,finish,lastKey)
+    const proxy=()=>submit(tls.b,second,onBehalf,key)
+    const results=await Promise.all([personal(),proxy()])
+    expect(results.map(r=>r.status).sort(),results.map(r=>r.text).join(' ')).toEqual([200,409])
+    const recordedByProxy=results[1].status===200
+    const winner=recordedByProxy?proxy:personal
+    expect(ok(await winner())).toEqual(ok(recordedByProxy?results[1]:results[0]))
+    const {rows}=await db.pool.query(`SELECT u.username,a.action_code,a.after_state FROM audit_logs a
+      JOIN users u ON u.id=a.actor_user_id WHERE a.action_code IN ('WEB_PROXY_COMPLETE','WEB_COMPLETE_STEP')
+      AND a.entity_id=$1 AND a.after_state->>'stepId'=$2`,[visitId,stepId])
+    expect(rows).toMatchObject([{username:recordedByProxy?'proxy':who,
+      action_code:recordedByProxy?'WEB_PROXY_COMPLETE':'WEB_COMPLETE_STEP',after_state:{stepId}}])
+  }else if(extended || byDispatcher){
     const recorder=await asUser('proxy','DISPATCH')
     const active=(await flow(recorder,id)).steps[0]
     const onBehalf={visitId,stepId,sessionVersion:finish.sessionVersion,action:'PROXY_COMPLETE',
@@ -1723,9 +1748,15 @@ it('OC07 six positions from presence to treatment and protected release',async()
     await db.pool.query(`UPDATE user_positions SET permissions=array_append(permissions,'CONFIRM_FOR_OTHER')
       WHERE position='GUIDE' AND user_id IN (SELECT id FROM users WHERE username IN ('guide','guide2'))`)
     await send(noPermission,onBehalf,401)
-    await send(await asUser('guide','GUIDE'),onBehalf,404)
+    // An older completed assignment must not authorize a different guide today.
+    await db.pool.query(`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by,status,assigned_at,ended_at)
+      SELECT $1,visit_id,'GUIDE',$2,assigned_by,'DONE',assigned_at-interval '2 minutes',assigned_at-interval '1 minute'
+      FROM visit_work_assignments WHERE id=$3`,[randomUUID(),personId('Hướng dẫn'),late])
+    const former=await asUser('guide','GUIDE')
+    await flow(former,id,404)
+    await send(former,onBehalf,404)
     const operator=byDispatcher?await asUser('proxy','DISPATCH'):await asUser('guide2','GUIDE')
-    expect((await flow(operator,id)).steps[0].employeeId).toBe(active.employeeId)
+    expect((await flow(operator,id)).steps[0]).toMatchObject({employeeId:active.employeeId,proxyAfter:active.proxyAfter})
     const receipt=await send(operator,onBehalf,200,lastKey)
     expect(await send(operator,onBehalf,200,lastKey)).toEqual(receipt)
     const audit=await db.pool.query(`SELECT u.username,a.after_state,a.reason FROM audit_logs a JOIN users u
@@ -1733,6 +1764,11 @@ it('OC07 six positions from presence to treatment and protected release',async()
     expect(audit.rows).toMatchObject([{username:byDispatcher?'proxy':'guide2',reason:onBehalf.reason,
       after_state:{stepId,employeeId:active.employeeId,source:onBehalf.source,effectiveAt:onBehalf.effectiveAt}}])
     expect(audit.rows[0].after_state.recordedAt).toBeGreaterThanOrEqual(onBehalf.effectiveAt)
+    if(!byDispatcher){
+      await db.pool.query(`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by,status,assigned_at,ended_at)
+        VALUES($1,$2,'GUIDE',$3,$4,'DONE',now(),now())`,[randomUUID(),visitId,personId('Hướng dẫn'),owner])
+      await send(operator,onBehalf,404,lastKey)
+    }
     tech=await asUser(who,'TECHNICIAN')
     await send(tech,finish,409)
   } else {

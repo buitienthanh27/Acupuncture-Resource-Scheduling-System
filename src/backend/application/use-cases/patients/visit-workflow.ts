@@ -22,7 +22,7 @@ import { CreatePatient } from './patients.js'
 import { CheckInPatientVisit, CancelWaitingVisit } from './visits.js'
 import { ToggleIntakeGate } from './windows.js'
 import { WebPlan } from '../scheduling/web-plan.js'
-import { PerformWebStep } from '../treatments/web-steps.js'
+import { PerformWebStep, proxyAfter } from '../treatments/web-steps.js'
 import { PlanRemainder } from '../treatments/remainder.js'
 import { canCopyOrder,reuseOrder } from '../treatments/reuse-order.js'
 
@@ -63,7 +63,13 @@ export function requireFlowAction(actor:FlowActor,input:WorkflowChange) {
   if(input.action==='INTERRUPT')check(actor.mayInterrupt,'FORBIDDEN')
   if(input.action==='ACK_OVERRUN')check(actor.mayAckOverrun,'FORBIDDEN')
   if('reason' in input && input.action!=='DECIDE_CLINICAL_REVIEW')check(input.reason.trim(),'INVALID_DATA')
-  if(input.action==='PROXY_COMPLETE')check(actor.mayConfirmForOther,'FORBIDDEN')
+  if(input.action==='PROXY_COMPLETE'){
+    check(actor.mayConfirmForOther,'FORBIDDEN')
+    check(input.stepId && input.employeeId && input.employeeId!==actor.employeeId &&
+      Number.isSafeInteger(input.effectiveAt) && input.effectiveAt>0 &&
+      (input.source==='STAFF_REPORT'||input.source==='DIRECT_OBSERVATION') &&
+      input.reason.trim().length<=255,'INVALID_PROXY')
+  }
   if(input.action==='CLOSE_COURSE'||input.action==='SUBMIT_DETAIL')check(actor.mayCloseCourse,'FORBIDDEN')
   if(input.action==='CLOSE_WITH_PAPER'||input.action==='CORRECT_CLOSURE_PAPER')
     check(actor.actions?.includes(input.action)&&actor.actions.includes('READ_DETAIL'),'FORBIDDEN')
@@ -268,14 +274,9 @@ export class VisitWorkflow {
           .map(e=>({id:e.id,name:e.name})):[]
         const remainder=actor.position==='DISPATCH'&&t.notes.awaitingPlan?
           await new PlanRemainder(this.d,this.web).preview(tx,v,t):undefined
-        const directRunning=t.steps.some(step=>step.kind==='DIRECT'&&running(step))
         return {...info,remainder,technicians,sessionVersion:t.version,steps:t.steps.filter(step=>step.status==='IN_PROGRESS'||(actor.position==='DISPATCH'&&step.status==='PAUSED'))
           .map(step=>({id:step.id,status:step.status,kind:step.kind,method:step.name,employeeId:step.employee,started:step.start,
-            ...(actor.position==='DISPATCH'&&actor.mayConfirmForOther?{
-              proxyAfter:step.status==='IN_PROGRESS'&&step.employee&&step.employee!==actor.employeeId&&step.start!==null&&
-                !(step.kind==='MACHINE_RUN'&&directRunning)
-                ?Math.max(step.start,...step.segments.filter(p=>p.end===null).map(p=>p.start)):null,
-            }:{})}))}
+            ...(actor.mayConfirmForOther?{proxyAfter:proxyAfter(actor,step,t.steps)}:{})}))}
       }
       check(actor.position==='DISPATCH','WORK_NOT_FOUND')
       return {...info,examVersion:v.examVersion,examinerId:v.examinerId,deskId:v.deskId}

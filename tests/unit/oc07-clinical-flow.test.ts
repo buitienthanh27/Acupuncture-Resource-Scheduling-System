@@ -3,6 +3,8 @@ import { UpdateActiveStep } from '../../src/backend/application/use-cases/treatm
 import { assertApprover, assertClarification, assertExam, assertPhase, assertRecord, assertReuse,
   examPair } from '../../src/backend/domain/clinical/web-flow.js'
 import { requireFlowAction } from '../../src/backend/application/use-cases/patients/visit-workflow.js'
+import { proxyAfter } from '../../src/backend/application/use-cases/treatments/web-steps.js'
+import type { Step } from '../../src/backend/domain/clinical/execution.js'
 import type { FlowActor } from '../../src/backend/application/contracts/clinical-flow.js'
 
 const physician={id:'d1',canExamine:true,employment:'ACTIVE',duty:'ON_DUTY',pending:null}
@@ -136,7 +138,28 @@ it('POS-14 proxy privilege is explicit and personal actions never accept it as a
     const actor={...position,position:scope}
     expect(()=>requireFlowAction(actor,command)).toThrow('FORBIDDEN')
     requireFlowAction({...actor,mayConfirmForOther:true},command)
+    const granted={...actor,mayConfirmForOther:true}
+    requireFlowAction(granted,{...command,source:'STAFF_REPORT'})
+    expect(()=>requireFlowAction(granted,{...command,reason:'  '})).toThrow('INVALID_DATA')
+    expect(()=>requireFlowAction(granted,{...command,source:'UNKNOWN' as typeof command.source})).toThrow('INVALID_PROXY')
+    expect(()=>requireFlowAction(granted,{...command,effectiveAt:0})).toThrow('INVALID_PROXY')
+    expect(()=>requireFlowAction({...granted,employeeId:command.employeeId},command)).toThrow('INVALID_PROXY')
   }
   expect(()=>requireFlowAction({...position,position:'TECHNICIAN',mayConfirmForOther:true},command))
     .toThrow('FORBIDDEN')
+})
+
+it('POS-14-S5 applies the current performer interval and parallel work constraints to both positions',()=>{
+  const step={status:'IN_PROGRESS',employee:'next',kind:'DIRECT',start:10,
+    segments:[{start:10,end:14},{start:14,end:null}]} as Step
+  const machine={...step,kind:'MACHINE_RUN'} as Step
+  for(const scope of ['DISPATCH','GUIDE'] as const){
+    const actor={...position,position:scope,mayConfirmForOther:true}
+    expect(proxyAfter(actor,step,[step])).toBe(14)
+    expect(proxyAfter({...actor,employeeId:'next'},step,[step])).toBeNull()
+    expect(proxyAfter({...actor,mayConfirmForOther:false},step,[step])).toBeNull()
+    expect(proxyAfter(actor,{...step,status:'PAUSED'},[step])).toBeNull()
+    expect(proxyAfter(actor,machine,[machine,step])).toBeNull()
+    expect(proxyAfter(actor,machine,[machine,{...step,status:'COMPLETED'}])).toBe(14)
+  }
 })

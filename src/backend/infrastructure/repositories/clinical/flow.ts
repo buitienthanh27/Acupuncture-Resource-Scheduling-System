@@ -67,9 +67,10 @@ export class PgFlow implements FlowStore {
     return result.rows[0]??null
   }
   async guideAssigned(tx:Tx,visitId:string,accountId:string){
-    const result=await this.resolve(tx).query(`SELECT id FROM visit_work_assignments WHERE visit_id=$1
-      AND recipient_id=$2 AND position='GUIDE' AND status IN ('ASSIGNED','IN_PROGRESS','DONE') FOR SHARE`,[visitId,accountId])
-    return !!result.rowCount
+    // Check the recipient after selecting the latest job. Never fall back to a former guide.
+    const {rows:[job]}=await this.resolve(tx).query(`SELECT recipient_id,status FROM visit_work_assignments
+      WHERE visit_id=$1 AND position='GUIDE' ORDER BY assigned_at DESC,id DESC LIMIT 1 FOR SHARE`,[visitId])
+    return job?.recipient_id===accountId && job.status!=='CANCELLED'
   }
   async assigned(tx:Tx,id:string,employeeId:string,stepId?:string) {
     const found=await this.resolve(tx).query(`SELECT st.id FROM treatment_session_steps st
