@@ -1,10 +1,27 @@
+import type {Session} from '../resources/resources'
 import type {Group,Mapping} from '../../types/history.type'
 
+export function historyRights(user:Session){
+  const has=(key:string)=>user.workbook?.includes('HISTORY_'+key)===true
+  const position=['RECEPTION','RECORDS','DOCTOR'].includes(user.position??'')
+  const write=position&&has('UPLOAD')&&has('PREVIEW')
+  const template=position&&has('TEMPLATE')
+  return {visible:write||template,template,write,lead:write&&has('CONFIRM'),errors:write&&has('ERRORS'),
+    clinical:write&&user.position==='DOCTOR'&&!!user.employeeId&&has('VERIFY')}
+}
+export function issueText(p:Group['problems'][number]){
+  if(p.code==='INVALID_CELL'&&p.length!==undefined){
+    if(!p.length)return 'Để trống. Điền '+p.field.toLocaleLowerCase('vi')+' theo chứng từ rồi tải lại tệp.'
+    return p.length+' ký tự, tối đa '+p.limit+'. Kiểm tra giá trị trong tệp gốc rồi tải lại.'
+  }
+  return problems[p.code]??'Cần đối chiếu'
+}
 export function initial(g:Group):Mapping{
   return g.verified??{employeeId:'',steps:[],data:g.courses.filter(c=>c.linked).map(c=>({
     row:c.row,id:c.packageId!,courseId:c.linked,status:c.status==='ACTIVE'?'ACTIVE':'COMPLETED'}))}
 }
 export const problems:Record<string,string>={
+  EXTERNAL_CODE_CONFLICT:'Mã trùng tham chiếu ngoài. Đối chiếu đúng người và dùng mã nội bộ ClinicFlow.',
   DUPLICATE_INTERVAL:'Đã có điều trị trùng giờ. Đối chiếu lượt đã ghi trước khi tiếp tục.',
   INVALID_WORKBOOK:'Tệp không đúng mẫu Excel v1 hoặc có liên kết ngoài. Hãy dùng mẫu tại quầy.',
   STALE_PREVIEW:'Dữ liệu đã thay đổi. Đối chiếu lại trước khi ghi.',VERIFICATION_REQUIRED:'Chưa có xác minh chuyên môn cho dữ liệu này.',
@@ -46,7 +63,7 @@ export function errorsCsv(groups:Group[],status:Record<string,string>){
   const rows=groups.flatMap(g=>{
     const code=status[g.group]
     const issues=code&&groupFailed(code)?[...g.problems,{line:g.visits[0]?.line??0,field:'Nhóm',code}]:g.problems
-    return issues.map(p=>[g.code,p.line,p.field,problems[p.code]??'Cần đối chiếu'].map(cell).join(','))
+    return issues.map(p=>[g.code,p.line,p.field,issueText(p)].map(cell).join(','))
   })
   return rows.length?'\uFEFFMã bệnh nhân,Dòng,Trường,Lý do\r\n'+rows.join('\r\n'):''
 }

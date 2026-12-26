@@ -4,13 +4,14 @@ import { DomainError } from '../shared/domain-error.js'
 // supplies current server-side grants for one account, never client claims.
 export const positions = ['RECEPTION', 'DISPATCH', 'DOCTOR', 'GUIDE', 'TECHNICIAN', 'RECORDS'] as const
 export type Position = typeof positions[number]
-export type SpecialGrant = 'MEASURE' | 'REVIEW_CATEGORY' | 'COMPLETE_RECORD' | 'CONFIRM_FOR_OTHER' | 'RECORD_DISCHARGE' | 'CLOSE_COURSE' | 'APPROVE_RESUME' | 'INTERRUPT' | 'ACK_OVERRUN' | 'DISPATCH_MODE' | 'RESUME_AUTO'
+export const workbookGrants=['HISTORY_TEMPLATE','HISTORY_UPLOAD','HISTORY_PREVIEW','HISTORY_CONFIRM','HISTORY_ERRORS'] as const
+export type SpecialGrant = typeof workbookGrants[number] | 'HISTORY_VERIFY' | 'MEASURE' | 'REVIEW_CATEGORY' | 'COMPLETE_RECORD' | 'CONFIRM_FOR_OTHER' | 'RECORD_DISCHARGE' | 'CLOSE_COURSE' | 'APPROVE_RESUME' | 'INTERRUPT' | 'ACK_OVERRUN' | 'DISPATCH_MODE' | 'RESUME_AUTO'
 
 export const personalGrants:Record<Position,readonly SpecialGrant[]>={
-  RECEPTION:['MEASURE'], GUIDE:['MEASURE','CONFIRM_FOR_OTHER'], TECHNICIAN:[],
+  RECEPTION:['MEASURE',...workbookGrants], GUIDE:['MEASURE','CONFIRM_FOR_OTHER'], TECHNICIAN:[],
   DISPATCH:['DISPATCH_MODE','RESUME_AUTO','INTERRUPT','ACK_OVERRUN','CONFIRM_FOR_OTHER'],
-  DOCTOR:['MEASURE','REVIEW_CATEGORY','APPROVE_RESUME','CLOSE_COURSE','COMPLETE_RECORD','RECORD_DISCHARGE'],
-  RECORDS:['COMPLETE_RECORD','RECORD_DISCHARGE'],
+  DOCTOR:[...workbookGrants,'HISTORY_VERIFY','MEASURE','REVIEW_CATEGORY','APPROVE_RESUME','CLOSE_COURSE','COMPLETE_RECORD','RECORD_DISCHARGE'],
+  RECORDS:[...workbookGrants,'COMPLETE_RECORD','RECORD_DISCHARGE'],
 }
 
 export interface PositionGrant {
@@ -41,8 +42,10 @@ export function selectPosition(accountId: string, grants: readonly PositionGrant
   }
   const has = (action: SpecialGrant) => selected.permissions.includes(action) && (!selected.actions ||
     selected.actions.includes(action==='CONFIRM_FOR_OTHER'?'PROXY_COMPLETE':action==='RECORD_DISCHARGE'?'DISCHARGE':action))
+  const workbook=personalGrants[position].filter(key=>key.startsWith('HISTORY_')&&has(key))
   return {
-    ...(selected.actions?{actions:selected.actions}:{}),
+    ...(workbook.length?{workbook}:{}),
+    ...(selected.actions?{actions:selected.actions.filter(key=>!key.startsWith('HISTORY_')||workbook.some(w=>w===key))}:{}),
     accountId, position, employeeId: link?.employeeId ?? null,
     canMeasure: ['DOCTOR','GUIDE','RECEPTION'].includes(position) && !!link?.medicalStaff && has('MEASURE'),
     mayCloseCourse: position==='DOCTOR' && has('CLOSE_COURSE'),

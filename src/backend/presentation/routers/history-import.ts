@@ -54,30 +54,72 @@ export function mountHistory(router:Router,auth:RequestHandler,api:HistoryApi){
       epoch:body.expectedRecoveryEpoch,expectedConfigVersion:body.expectedConfigVersion,reason:body.reason}}
     res.set('Cache-Control','private, no-store').json(await api.paper.execute(actor,body.visit,command))
   })
+  mountWorkbook(router,auth,()=>({api}))
+}
+
+type Operation='template'|'preview'|'verify'|'confirm'|'errors'
+interface Workbook {
+  api:Pick<HistoryApi,'template'|'preview'|'confirm'|'read'|'digest'|'authorize'>
+  actor?:string
+  finish?:(source:string,status:string,count:number)=>Promise<void>
+}
+type OpenWorkbook<Credential>=(credential:Credential,op:Operation)=>Promise<Workbook>
+export function webWorkbookRouter<Credential>(open:OpenWorkbook<Credential>){
+  const router=express.Router()
+  router.use('/intake/history',(_req,res,next)=>{
+    res.set('Cache-Control','private, no-store')
+    requireFact(!!res.locals.credential?.fingerprint,'FORBIDDEN')
+    next()
+  })
+  mountWorkbook(router,(_req,_res,next)=>next(),open,true)
+  // Never fall through to the desk router, including unsupported methods.
+  router.use('/intake/history',()=>{requireFact(false,'FORBIDDEN')})
+  return router
+}
+
+function mountWorkbook<Credential>(router:Router,auth:RequestHandler,open:OpenWorkbook<Credential>|(()=>Workbook),web=false){
   const base='/intake/history/'
   router.get(base+'template',auth,async(_req,res)=>{
-    const file=await api.template(res.locals.actor)
+    const {api,actor,finish}=await open(res.locals.credential,'template')
+    const file=await api.template(actor??res.locals.actor)
+    await finish?.('TEMPLATE_V1','OK',0)
     res.attachment('ClinicFlow-History-v1.xlsx').send(file)
   })
-  for(const op of ['preview','verify','confirm'] as const){
+  const operations:Exclude<Operation,'template'>[]=['preview','verify','confirm']
+  if(web)operations.push('errors')
+  for(const op of operations){
     router.post(base+op,auth,async(_req,res,next)=>{
-      await api.authorize(res.locals.actor,'history:'+op as 'history:preview'|'history:verify'|'history:confirm')
+      const workbook=await open(res.locals.credential,op)
+      res.locals.workbook=workbook
+      if(!web)await workbook.api.authorize(res.locals.actor,'history:'+op as 'history:preview'|'history:verify'|'history:confirm')
       next()
     },express.json({limit:'16mb'}),async(req,res)=>{
-      const actor=res.locals.actor
-      const preview=op==='preview'||op==='verify'&&req.body?.decisions===undefined
+      const {api,actor=res.locals.actor,finish}=res.locals.workbook as Workbook
+      const preview=op==='errors'||op==='preview'||op==='verify'&&req.body?.decisions===undefined
       const {file}=preview?envelope.parse(req.body):write.parse(req.body)
       const bytes=Buffer.from(file,'base64')
       requireFact(bytes.toString('base64')===file,'INVALID_WORKBOOK')
-      const input={rows:await api.read(bytes),digest:api.digest(file)}
-      if(preview){
-        res.json(await api.preview.execute(actor,input,op==='verify'))
-        return
+      const source=api.digest(file)
+      try{
+        const input={rows:await api.read(bytes),digest:source}
+        if(preview){
+          const result=await api.preview.execute(actor,input,op==='verify')
+          const invalid=result.groups.filter(g=>g.problems.length).length
+          await finish?.(source,invalid?'HAS_ERRORS':'OK',invalid)
+          res.json(op==='errors'?{file:source,groups:result.groups.map(({group,code,problems})=>({group,code,problems}))}:result)
+          return
+        }
+        const body=write.parse(req.body)
+        const user:Identity={actor,key:z.string().min(1).max(128).parse(req.get('Idempotency-Key')),
+          epoch:body.expectedRecoveryEpoch,expectedConfigVersion:body.expectedConfigVersion,reason:body.reason}
+        const result=await api.confirm.execute(user,input,body.decisions,op==='verify')
+        const done=result.results.filter(r=>r.status==='IMPORTED'||r.status==='VERIFIED').length
+        await finish?.(source,done===result.results.length?'OK':done?'PARTIAL':'REJECTED',done)
+        res.json(result)
+      }catch(error){
+        await finish?.(source,'FAILED',0)
+        throw error
       }
-      const body=write.parse(req.body)
-      const user:Identity={actor,key:z.string().min(1).max(128).parse(req.get('Idempotency-Key')),
-        epoch:body.expectedRecoveryEpoch,expectedConfigVersion:body.expectedConfigVersion,reason:body.reason}
-      res.json(await api.confirm.execute(user,input,body.decisions,op==='verify'))
     })
   }
 }

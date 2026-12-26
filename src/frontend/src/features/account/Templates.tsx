@@ -110,7 +110,7 @@ function TemplatePanel({data,ui,item,mode,change,close}:Props){
         <label>Sao chép quyền từ<SearchSelect value={source} onChange={e=>{
           copy(e.target.value)
           const actions=templateOf(data,e.target.value)?.actions??[]
-          set({...form,actions:actions.filter(action=>action!=='TRACK_OPEN_COURSES')})
+          set({...form,actions:actions.filter(action=>action!=='TRACK_OPEN_COURSES'&&!action.startsWith('HISTORY_'))})
         }}>
           <option value="">Mẫu trống</option>{data.templates.filter(t=>t.active&&t.position===form.position)
             .map(t=><option value={t.id} key={t.id}>{t.name}</option>)}</SearchSelect></label></div>}
@@ -120,7 +120,7 @@ function TemplatePanel({data,ui,item,mode,change,close}:Props){
         <label className={s.choice} key={a}>
           <input type="checkbox" disabled={!editing||blocked} checked={form.actions.includes(a)}
             onChange={()=>set({...form,actions:toggle(form.actions,a)})}/>
-          {labels[a]??a}{a==='TRACK_OPEN_COURSES'?<small>Chọn thủ công cho mẫu này</small>:
+          {labels[a]??a}{a.startsWith('HISTORY_')?<small>Cần cấp riêng trên tài khoản</small>:a==='TRACK_OPEN_COURSES'?<small>Chọn thủ công cho mẫu này</small>:
             separate.includes(a)&&<small>Quyền riêng</small>}
         </label>)}</div>
       {separate.length>0&&<p>Quyền riêng chỉ có hiệu lực khi được cấp cả trên tài khoản và đủ điều kiện chuyên môn.</p>}

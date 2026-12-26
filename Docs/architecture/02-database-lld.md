@@ -1,5 +1,7 @@
 # 02. Database Low-Level Design (LLD) — Thiết Kế Chi Tiết Cơ Sở Dữ Liệu PostgreSQL 18
 
+**OC-07 · 082_workbook_permissions.** Sau 081, thay ràng buộc tập quyền trên user_positions trong giao dịch triển khai. Giới hạn quyền Excel ở RECEPTION, RECORDS và DOCTOR. HISTORY_VERIFY yêu cầu DOCTOR và employee_id. Kiểm năng lực và trạng thái liên kết khi cấp và sử dụng quyền. Không cập nhật hàng, không thêm bảng, không cấp ngầm. Dùng UNIQUE của internal_code và external_ref_code khi đối chiếu. Kiểm khóa ALTER TABLE trên bản sao trước triển khai. [Ma trận và quy trình](../process/evidence/oc07-workbook-access.md).
+
 **Nâng cấp bảng lớn.** Chỉ mục 072 dùng `CREATE INDEX` trong đợt nạp schema thử. Trước G3 phải diễn tập trên bản sao đủ lớn, đo thời gian chặn ghi, dung lượng tạm và khôi phục khi dở dang. Với hệ đang liên tục nhận lượt, tách bước tạo chỉ mục đồng thời khỏi giao dịch migration nếu không có cửa sổ bảo trì, kiểm chỉ mục hợp lệ trước chuyển phiên bản. Đo lại khi đổi phân bố từ khóa, quy mô hoặc tần suất ghi. Theo dõi truy vấn chậm bằng số liệu tổng hợp, tránh lưu tham số nhận diện.
 
 073 thêm chỉ mục một phần theo thời điểm đến của lượt vận hành để lọc một ngày, dùng lại khóa duy nhất của lượt chuyển ca. 074 bổ sung dấu cần bác sĩ rà lại sau đo, người và giờ xác nhận. Các trường mới là dữ liệu theo lượt và tách khỏi số đo. Hai migration này dùng trên schema web thử.

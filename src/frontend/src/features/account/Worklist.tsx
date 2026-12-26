@@ -1,4 +1,5 @@
-import {useEffect,useState} from 'react'
+import {historyRights} from '../intake/history'
+import {lazy,useEffect,useState} from 'react'
 import {Clinical} from '../clinical/Clinical'
 import {WebDesk} from '../intake/WebDesk'
 import type {Job} from '../clinical/types'
@@ -10,6 +11,7 @@ import {Frame,useLogout,write} from './Session'
 import {Icon} from '../resources/Art'
 import view from './SignIn.module.css'
 
+const HistoryImport=lazy(()=>import('../../pages/HistoryImport'))
 const names:Record<string,string>={RECEPTION:'Tiếp nhận',DISPATCH:'Điều phối',GUIDE:'Hướng dẫn',
   DOCTOR:'Bàn khám',TECHNICIAN:'Thực hiện thủ thuật',RECORDS:'Hồ sơ'}
 
@@ -68,6 +70,8 @@ export function Worklist(){
     {failed&&<p role="alert">Chưa chuyển được vị trí. Kiểm tra lại quyền truy cập.</p>}
     <button disabled={busy||switching} onClick={logout}>Đăng xuất</button>{modal}
   </Frame>
+  if(location.search==='?history=1'&&historyRights(user).visible)return <Feedback>
+    <HistoryImport key={user.id+user.position} user={user} title={names[user.position!]!}/></Feedback>
   if(['DOCTOR','DISPATCH','TECHNICIAN','GUIDE','RECORDS'].includes(user.position!))return <Feedback>
     <Clinical user={user} items={items} failed={failed} refresh={()=>retry(n=>n+1)} locking={busy||switching}
       logout={logout} account={modal} error={error} changeRole={switchTo} names={names}/>

@@ -7,10 +7,17 @@ import type {AuditEntry,AuditFilter,AuditReader} from '../../../application/port
 const uuid=/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i
 const role=(s:string)=>['OWNER','ADMIN','TEAM_LEAD'].includes(s)
 const actions=new Set((Object.keys(templateActions) as Position[]).flatMap(selectableActions))
-function state(input:unknown,type:string){
+function state(input:unknown,type:string,action:string){
   if(!input||typeof input!=='object')return null
   const data=input as Record<string,unknown>
   const result:Record<string,unknown>={}
+  if(['HISTORY_IMPORTED','HISTORY_VERIFIED'].includes(action)||action.startsWith('WEB_HISTORY_')){
+    if(['DOCTOR','RECORDS','RECEPTION'].includes(String(data.position)))result.position=data.position
+    if(typeof data.source==='string'&&/^[a-f0-9]{64}$/.test(data.source))result.fileId=data.source.slice(0,16)
+    if(typeof data.approvedBy==='string'&&uuid.test(data.approvedBy))result.verifiedBy=data.approvedBy
+    if(typeof data.status==='string'&&['DENIED','OK','PARTIAL','REJECTED','VERIFIED','IMPORTED','FAILED','HAS_ERRORS'].includes(data.status))
+      result.importStatus=data.status
+  }
   if(type==='position_template'){
     if(typeof data.position==='string'&&Object.hasOwn(templateActions,data.position))result.position=data.position
     if(Array.isArray(data.actions))result.actions=data.actions.filter(x=>typeof x==='string'&&actions.has(x))
@@ -60,6 +67,6 @@ export class PgAuditReader implements AuditReader {
       ORDER BY occurred_at DESC,id DESC LIMIT $7`,
       [new Date(f.from),new Date(f.to),f.actorId,f.action,f.entityType,f.after,f.limit+1])
     return rows.rows.map(r=>({...r,roles:r.roles.filter(role),reference:r.reference&&uuid.test(r.reference)?r.reference:null,
-      before:state(r.before,r.entityType),after:state(r.after,r.entityType)}))
+      before:state(r.before,r.entityType,r.action),after:state(r.after,r.entityType,r.action)}))
   }
 }

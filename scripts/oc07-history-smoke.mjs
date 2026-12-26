@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {workbookAccess} from './demo/workbook-access.mjs'
 import {readFile} from 'node:fs/promises'
 import {startLocalWeb} from './web.mjs'
 import {launchBrowser,showStation} from './demo/browser.mjs'
@@ -36,6 +37,8 @@ try{
     LEFT JOIN visits v ON v.course_id=c.id LEFT JOIN visit_work_assignments a ON a.visit_id=v.id
     WHERE p.internal_code LIKE 'XL725-%'`)).rows[0]
   const resources=async()=> (await db.pool.query('SELECT count(*)::int n FROM resource_reservations')).rows[0].n
+  // The isolated fixture already contains a historical patient BN-005.
+  const started=(await db.pool.query('SELECT clock_timestamp()::text AS at')).rows[0].at
   const before=await resources()
   const expected=n=>({people:n,courses:n,visits:n,jobs:0,discharged:0,checked:0,closures:0})
   const rows=Array.from({length:100},(_,i)=>{
@@ -45,10 +48,14 @@ try{
     if(i>=95)row[7]=''
     return row
   })
-  await page.goto('/intake/history-import')
-  await page.locator('[name=username]').fill('leader')
+  rows[99][7]='X'.repeat(101)
+  const {other,revoke,denied,request,reviewAudit}=await workbookAccess(browser,local)
+  await page.goto('/login')
+  await page.locator('[name=username]').fill('doctor')
   await page.locator('[name=password]').fill(local.password)
   await button('Đăng nhập').click()
+  await button('Chọn Bàn khám').click()
+  await page.getByRole('link',{name:'Nhập lịch sử'}).click()
   await button('Chọn tệp Excel').waitFor()
   await check('lich-su-chon-tep')
   const clinical=page.getByLabel('Đối chiếu chuyên môn',{exact:true})
@@ -142,7 +149,7 @@ try{
   await page.setViewportSize({width:1440,height:900})
   await page.locator('main').evaluate(e=>e.scrollTop=0)
   if(process.env.CLINICFLOW_SHOTS)await page.screenshot({path:process.env.CLINICFLOW_SHOTS+'/lich-su-loi-dong1440.png',animations:'disabled'})
-  const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Tải danh sách lỗi'}).click()])
+  const [file]=await Promise.all([page.waitForEvent('download'),button('Tải danh sách lỗi').click()])
   const csv=await readFile(await file.path(),'utf8')
   assert.equal(new Set(csv.match(/XL725-\d+/g)).size,5)
   assert.doesNotMatch(csv,/Người bệnh mẫu|XL725-095/)
@@ -152,6 +159,95 @@ try{
   await button('Đã xử lý 95').click()
   await check('lich-su-da-co')
   assert.deepEqual(await measure(),expected(95))
+  assert.match(csv,/Để trống/)
+  assert.match(csv,/101 ký tự, tối đa 100/)
+  const session=await (await ctx.request.get('/api/v1/auth/me')).json()
+  const call=(op,body)=>request(ctx,session.csrfToken,op,body)
+  async function read(response){
+    const r=await response
+    assert.equal(r.status(),200,(await r.text()).slice(0,140))
+    assert.match(r.headers()['cache-control'],/no-store/)
+    return r.json()
+  }
+  const repaired=rows.map(r=>r.map((v,i)=>i===7?'TH01':v))
+  const from=lines=>({file:workbook(lines).toString('base64')})
+  const command=(file,p,verify)=>({...file,reason:'Đối chiếu dữ liệu thử',expectedRecoveryEpoch:p.epoch,
+    expectedConfigVersion:p.configVersion,decisions:p.groups.filter(g=>g.pending&&!g.problems.length).map(g=>({
+      token:g.token,group:g.group,acknowledgeOverrun:false,...verify?{mapping:{
+        employeeId:session.employeeId,data:g.courses.map(c=>({row:c.row,status:'ACTIVE',
+          courseId:c.linked,id:c.packageId??p.packages.find(pkg=>pkg.code==='PKG_M').id})),steps:[]}}:{}}))})
+  const complete=from(repaired)
+  const preview=await read(call('verify',complete))
+  const proposal=command(complete,preview,true)
+  assert.equal(proposal.decisions.length,5)
+  const unverified=await read(other('confirm',command(complete,preview,false)))
+  assert.ok(unverified.results.every(g=>g.status==='VERIFICATION_REQUIRED'))
+  const impostor=structuredClone(proposal)
+  impostor.decisions[0].mapping.employeeId=crypto.randomUUID()
+  await denied(call('verify',impostor))
+  const verified=await read(call('verify',proposal))
+  assert.ok(verified.results.every(g=>g.status==='VERIFIED'))
+  const next=await read(other('preview',complete))
+  assert.equal(next.reviewers.length,0)
+  assert.equal(next.groups.filter(g=>g.verified).length,5)
+  const commit=command(complete,next,false)
+  const competition=await Promise.all([read(other('confirm',commit)),read(call('confirm',commit))])
+  const states=competition.flatMap(r=>r.results.map(x=>x.status))
+  assert.equal(states.filter(s=>s==='IMPORTED').length,5,JSON.stringify(states))
+  assert.equal(states.filter(s=>s==='STALE_PREVIEW').length,5)
+  assert.deepEqual(await measure(),expected(100))
+  await page.locator('input[type=file]').setInputFiles({name:'Da-doi-ten.xlsx',
+    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(complete.file,'base64')})
+  await button('Xem trước lịch sử').click()
+  await button('Đã xử lý 100').waitFor()
+  await check('lich-su-da-sua')
+  const extra=historyLine('XL725-001','B02','TEST-1','TH02','MASSAGE',2)
+  extra[2]=rows[0][2];extra[14]='DEMO-01'
+  const follow=from([extra])
+  const pending=await read(call('verify',follow))
+  assert.ok(pending.groups[0].courses[0].linked)
+  assert.equal(pending.groups[0].courses[0].prior,1)
+  assert.equal(pending.groups[0].courses[0].after,2)
+  await read(call('verify',command(follow,pending,true)))
+  const confirmed=command(follow,await read(call('preview',follow)),false)
+  const simultaneous=await Promise.all([read(other('confirm',confirmed)),read(call('confirm',confirmed))])
+  assert.deepEqual(simultaneous.map(r=>r.results[0].status).sort(),['IMPORTED','STALE_PREVIEW'])
+  assert.deepEqual(await measure(),{...expected(100),visits:101})
+  const course=await db.pool.query("SELECT c.status,c.completed_sessions FROM treatment_courses c JOIN patients p ON p.id=c.patient_id WHERE p.internal_code='XL725-001'")
+  assert.deepEqual(course.rows,[{status:'ACTIVE',completed_sessions:2}])
+  const altered=[...extra];altered[0]='Nguồn khác'
+  const conflict=(await read(other('preview',from([altered])))).groups[0]
+  assert.ok(conflict.problems.some(p=>p.code==='DUPLICATE_INTERVAL'))
+  assert.ok(conflict.problems.some(p=>p.code==='SOURCE_CONFLICT'))
+  await db.pool.query("UPDATE patients SET external_ref_code='OLD-725' WHERE internal_code='XL725-001'")
+  altered[1]='OLD-725'
+  assert.ok((await read(other('preview',from([altered])))).groups[0].problems.some(p=>p.code==='EXTERNAL_CODE_CONFLICT'))
+  const logs=(await db.pool.query(`SELECT action_code,actor_user_id,occurred_at,after_state FROM audit_logs
+    WHERE occurred_at >= $1 AND action_code IN ('HISTORY_IMPORTED','HISTORY_VERIFIED','WEB_HISTORY_ERRORS')`,[started])).rows
+  assert.equal(logs.filter(l=>l.action_code==='HISTORY_IMPORTED').length,101)
+  assert.ok(logs.some(l=>l.action_code==='WEB_HISTORY_ERRORS'&&l.after_state.status==='HAS_ERRORS'))
+  assert.ok(logs.every(l=>l.actor_user_id&&l.occurred_at&&l.after_state.position&&l.after_state.source))
+  assert.ok(logs.filter(l=>l.action_code==='HISTORY_IMPORTED').every(l=>l.after_state.approvedBy===session.id&&l.after_state.examinerId===session.employeeId))
+  await reviewAudit()
+  // This last group is valid, verified and has never been committed.
+  const pendingRow=historyLine('XL725-101')
+  pendingRow[14]='DEMO-01'
+  const pendingFile=from([pendingRow])
+  const last=await read(call('verify',pendingFile))
+  assert.equal((await read(call('verify',command(pendingFile,last,true)))).results[0].status,'VERIFIED')
+  await page.locator('input[type=file]').setInputFiles({name:'Cho-ghi.xlsx',
+    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(pendingFile.file,'base64')})
+  await button('Xem trước lịch sử').click()
+  await button('Chọn 1 nhóm đủ điều kiện').click()
+  const readyToSave=command(pendingFile,await read(call('preview',pendingFile)),false)
+  assert.equal(readyToSave.decisions.length,1)
+  await revoke()
+  await denied(call('confirm',readyToSave))
+  await denied(call('errors',complete))
+  await page.getByRole('heading',{name:'Nhập lịch sử điều trị'}).waitFor({state:'hidden'})
+  assert.doesNotMatch(await page.locator('body').innerText(),/XL725|Người bệnh mẫu/)
+  assert.deepEqual(await measure(),{...expected(100),visits:101})
+  console.info('Q74 · Quyền riêng, 95 + 5, đổi tên, hai tài khoản cùng ghi, nối đợt dở, chặn sai nguồn, nhật ký và thu hồi OK')
   assert.equal(await resources(),before)
   assert.deepEqual(failures,[])
   console.info('POS-18-S3 · Cùng tài khoản kiểm và ghi 95/100, mất phản hồi, gửi lại cùng khóa và nội dung, 95 đợt đúng một lần, còn 5 nhóm lỗi. Không giữ chỗ hoặc tạo việc ra viện.')

@@ -52,3 +52,8 @@
   .bar>.bar span{grid-area:1/1/2/-1}
   .bar>.bar button{font-size:14px;padding:8px}
 }
+
+.progress{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;padding-bottom:12px;font-size:14px}
+.progress progress{width:100%;height:8px;accent-color:var(--teal)}
+.page fieldset{margin:0}
+.page .bar span,.page .title>div,.page .drop{min-width:0;overflow-wrap:anywhere}

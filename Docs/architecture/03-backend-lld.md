@@ -242,7 +242,7 @@ Nguồn chuẩn cho HTTP, Use Case và React. Chỉ Chủ phòng khám (OWNER), 
 | capacity:forecast | OWNER, ADMIN, TEAM_LEAD | Read-only profile/mix/tỷ lệ khám, không tạo reservation |
 | ops:recovery:review | OWNER, ADMIN, TEAM_LEAD | Đối chiếu vận hành có audit; đối chiếu lịch sử vẫn cần căn cứ |
 | exam:start, exam:complete, diagnosis:confirm | OWNER, ADMIN, TEAM_LEAD | Người thực hiện can_examine, lịch trống; quầy ghi đúng nhân viên và căn cứ |
-| order:verify, diagnosis:review, history:verify | OWNER, ADMIN, TEAM_LEAD | Xác minh y lệnh ngoài và bổ sung, xác nhận riêng theo lượt, đối chiếu nguồn lịch sử theo phạm vi chuyên môn. Không cấp quyền ghi nhóm nhập. |
+| order:verify, diagnosis:review | OWNER, ADMIN, TEAM_LEAD | Luồng quầy cũ. Web tuân theo quyền vị trí. |
 | dispatch:evaluate, dispatch:commit, dispatch:mode | OWNER, ADMIN, TEAM_LEAD | 67A dùng dispatch:mode để tiếp tục Auto sau sự cố. Manual reason, không bỏ hard constraints |
 | queue:presence, queue:wait, dispatch:approve-bypass, incident:transfer | OWNER, ADMIN, TEAM_LEAD | Xác nhận vắng/trở lại, hẹn xét lại, ngoại lệ vượt có lý do, chuyển sau xác nhận chuyên môn |
 | employees:approve-monitor-limit | OWNER, ADMIN | Giới hạn theo từng người, có căn cứ |
@@ -260,8 +260,8 @@ Nguồn chuẩn cho HTTP, Use Case và React. Chỉ Chủ phòng khám (OWNER), 
 | clinical:approve, qualifications:approve, scenario-b:approve | OWNER, ADMIN | Duyệt từng bản thủ thuật/gói/mã bệnh/policy, kỳ kỹ năng theo bước và Scenario B theo từng ca |
 | reports:read, simulations:run, reports:daily-execution:export | OWNER, ADMIN, TEAM_LEAD | reports:read cho báo cáo vượt. Ngày cần xuất lại và lưu Excel yêu cầu quyền xuất riêng |
 | backfill:write, print:operational | OWNER, ADMIN, TEAM_LEAD | Reason, history; không tạo current hold |
-| history:preview | OWNER, ADMIN, TEAM_LEAD | Tải mẫu .xlsx, xem trước và lưu danh sách lỗi theo phạm vi |
-| history:confirm | OWNER, ADMIN, TEAM_LEAD | Chỉ ghi nhóm đã đối chiếu. Không cấp quyền xác nhận chuyên môn. Kiểm lại quyền ngay khi ghi |
+| HISTORY_TEMPLATE, HISTORY_UPLOAD, HISTORY_PREVIEW, HISTORY_CONFIRM, HISTORY_ERRORS | RECEPTION, RECORDS, DOCTOR | Web Q74 cấp riêng theo tài khoản và vị trí. Có mẫu thì mẫu là giới hạn trên. Không cấp từ vai trò quầy. |
+| HISTORY_VERIFY | DOCTOR | Kiểm liên kết nhân viên có năng lực khám, không xác minh thay. Không tự trao quyền ghi. |
 | audit:read | OWNER, ADMIN | Xem lịch sử theo phạm vi được cấp |
 | auth:password:change | OWNER, ADMIN, TEAM_LEAD | Chỉ mật khẩu chính chủ, credential/session còn hiệu lực; không tự mở quyền nghiệp vụ |
 | ops:status:read | OWNER, ADMIN, TEAM_LEAD | Metadata health/backup/alert allowlist, không credential hoặc dữ liệu bệnh nhân |
@@ -324,9 +324,11 @@ Prefix /api/v1 trừ /health/live, /health/ready và /openapi/v1.json. Chỉ Ope
 | GET/POST/PATCH /users[/:id]; POST /users/:id/reset-password | users:manage; chặn reset Owner và thay vai trò để lách quyền. Tài khoản khác trả mật khẩu tạm một lần, bắt đổi, thu hồi phiên target và đóng stream; no-store/no auto-retry credential commands |
 | GET /patients[/:id] | patients:read; search/profile DTO tối thiểu |
 | POST/PATCH /patients[/:id]; POST /patients/import-csv | intake:write; patient edits/CSV dryRun |
-| GET /intake/history/template, POST /intake/history/preview | history:preview. Mẫu Excel .xlsx v1. Xem trước chỉ đọc, đối chiếu theo mã nguồn, lỗi từng dòng và tổng theo người |
-| POST /intake/history/confirm | history:confirm. Kiểm lại tệp, ánh xạ, phiên bản và nhóm đã xác nhận. Trả nhóm thành công, trùng hoặc cần rà soát |
-| POST /intake/history/verify | history:verify. Xác nhận căn cứ theo bệnh nhân, nguồn, ánh xạ, dấu vân tay và phiên bản, gồm đối chiếu người chính từng buổi theo INT-13. Không ghi buổi hoặc chiếm nguồn lực. |
+| GET /intake/history/template | HISTORY_TEMPLATE tải mẫu v1 riêng |
+| POST /intake/history/preview | HISTORY_UPLOAD và HISTORY_PREVIEW. Mọi POST bên dưới cũng kiểm hai quyền này. |
+| POST /intake/history/verify | Thêm HISTORY_VERIFY. Kiểm chính bác sĩ đang dùng, nguồn và người thực hiện. Chưa ghi buổi. |
+| POST /intake/history/confirm | Thêm HISTORY_CONFIRM. Mỗi nhóm kiểm lại quyền, phiên bản và chứng cứ rồi ghi trong một giao dịch. |
+| POST /intake/history/errors | Thêm HISTORY_ERRORS. Đọc lại lỗi theo nội dung tệp để xuất CSV. Không trả dữ liệu lâm sàng. |
 | GET /intake | patients:read. Tra cứu hồ sơ và đọc trạng thái ca, hàng chờ, bàn và người khám tại quầy. |
 | POST /intake/check-in; PATCH /intake/gate; POST /visits/:id/cancel-waiting | Intake/visits; gate mở dated window hiện tại, check-in kiểm effective cutoff sau khóa; hoãn dùng LEFT_WAITING với SHIFT_CAPACITY_DEFERRED. Lần sau kiểm deferredFromVisitId thuộc bệnh nhân, ca cũ và chưa liên kết |
 | POST /intake/extensions; POST /intake/extensions/revoke | intake:extend; windowKey/reason/until/expectedConfigVersion, audit approve/revoke, không đổi shiftEnd |

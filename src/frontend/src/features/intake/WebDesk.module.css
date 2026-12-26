@@ -74,7 +74,18 @@
 .reviewSummary button{grid-column:2;grid-row:1/4;align-self:center;justify-self:end}
 .reviewSummary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;padding:12px;margin-block:10px 16px;background:var(--cf-tint);border-radius:var(--cf-radius)}
 .reviewList small{margin-top:3px}
-.reviewList small.match{color:var(--cf-green);font-weight:600}
+.identityReview{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.identityReview table{table-layout:fixed;width:100%;text-align:left;border-collapse:collapse}
+.identityReview th,.identityReview td{padding:12px 8px;vertical-align:top;border-bottom:1px solid var(--cf-rule)}
+.identityReview th:first-child{width:26%}
+.identityReview thead{background:var(--cf-canvas);color:var(--cf-secondary)}
+.identityReview [data-different=true] td{background:#fff6e8;font-weight:600;color:#7a4206}
+.identityReview th small{display:block;color:var(--cf-warning)}
+.identityReview td[colspan]{color:var(--cf-green);font-weight:600}
+.drawer footer button[hidden]{display:none}
+.drawer:has(.identityReview) footer button:enabled{flex:1 1 200px}
+@media(max-width:460px){.identityReview th,.identityReview td{padding:10px 5px}}
+
 .reviewList small.mismatch,.rangeInfo strong{color:var(--cf-warning)}
 .tracking{font-variant-numeric:tabular-nums}
 .trackingFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto}
@@ -97,4 +108,20 @@
 @media(max-width:450px){
   .trackingFilters{grid-template-columns:minmax(0,1fr)}
   .drawer footer:has(button:nth-child(3)) button{padding-inline:7px;font-size:13px}
+}
+
+.period,.period>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.period{justify-content:space-between;margin-block:8px}
+.period button span{color:var(--cf-secondary);margin-right:10px}
+.period button[aria-pressed=true]{background:var(--cf-mint);color:var(--cf-green);border-color:currentColor}
+.tracking .filters{margin-block:8px}
+.tracking .rangeInfo{padding:6px 10px}
+@media(max-width:700px){
+  .period>button,.period>div{width:100%}
+  .period>div button{flex:1;padding-inline:5px}
+  .period>button{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding-inline:6px}
+  .period button span{margin:0}
+  .tracking .followList li{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:3px 8px;padding:9px 4px}
+  .tracking .followList li>div+div{text-align:right;font-size:13px}
+  .tracking .followList li>span{font-size:13px}
 }

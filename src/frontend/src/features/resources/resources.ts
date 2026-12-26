@@ -33,6 +33,8 @@ export interface Snapshot {
   revision: string
 }
 export interface Session {
+  workbook?:string[]
+  employeeId?:string|null
   position?:string
   positions?:string[]
   recovery?:boolean

@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {requestHistory} from '../apis/history.api'
 import {useDraft} from '../features/DraftGuard'
 import {rights} from '../features/intake/desk'
-import {canMap,encodeFile,errorsCsv,groupFailed,initial,problems,totals} from '../features/intake/history'
+import {canMap,historyRights,encodeFile,errorsCsv,groupFailed,initial,problems,totals} from '../features/intake/history'
 import type {Session} from '../features/resources/resources'
 import type {Group,HistoryCommand,HistoryResult,ImportPreview,Mapping} from '../types/history.type'
 import {ApiError} from '../utils/http'
@@ -10,7 +10,7 @@ import {match} from '../utils/search'
 
 type View='all'|'pending'|'errors'|'done'
 export default function useHistoryImport(user:Session,expire:()=>void){
-  const role=rights(user.roles)
+  const role=user.position?historyRights(user):{...rights(user.roles),template:rights(user.roles).write,errors:true}
   const [clinical,mode]=useState(role.clinical&&!role.write)
   const [file,pick]=useState<File>(),[preview,show]=useState<ImportPreview>()
   const [selected,select]=useState(''),[filter,find]=useState(''),[error,warn]=useState('')
@@ -39,14 +39,33 @@ export default function useHistoryImport(user:Session,expire:()=>void){
   const editable=(g:Group)=>clinical&&bucket(g)==='pending'
   const completed=Object.values(results).filter(code=>code==='VERIFIED'||code==='IMPORTED').length
   const exceeded=chosen.some(g=>totals(g,mappings[g.group]??initial(g)).some(c=>c.over))
-  const [download,link]=useState('')
-  useEffect(()=>{
-    const csv=errorsCsv(preview?.groups??[],results)
-    if(!csv){link('');return}
-    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
-    link(url)
-    return ()=>URL.revokeObjectURL(url)
-  },[preview,results])
+  async function download(){
+    if(active.current||!file||!preview||!role.errors||uncertain)return
+    const controller=new AbortController()
+    active.current=controller
+    run(true);warn('')
+    try{
+      let rows=groups
+      if(user.position){
+        const bytes=await encodeFile(file)
+        const fresh=await requestHistory<Pick<ImportPreview,'file'|'groups'>>(user,'errors',{file:bytes},crypto.randomUUID(),controller.signal)
+        if(fresh.file!==preview.file)throw new Error()
+        const indexed=new Map(fresh.groups.map(g=>[g.group,g]))
+        rows=groups.map(g=>({...g,problems:indexed.get(g.group)!.problems}))
+      }
+      if(controller.signal.aborted)return
+      const csv=errorsCsv(rows,results)
+      if(!csv)return warn('Không còn lỗi trong tệp. Hãy đối chiếu lại.')
+      const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+      const link=document.createElement('a')
+      link.download='Loi-lich-su.csv';link.href=url;link.click()
+      setTimeout(()=>URL.revokeObjectURL(url),1000)
+    }catch(e){
+      if(controller.signal.aborted)return
+      if(e instanceof ApiError&&[401,403].includes(e.status))return expire()
+      warn('Chưa thể tải danh sách lỗi. Hãy thử lại.')
+    }finally{active.current=null;if(!controller.signal.aborted)run(false)}
+  }
 
   function choose(ids:string[]){
     mark(ids);accept(false);ack(false)
@@ -71,7 +90,7 @@ export default function useHistoryImport(user:Session,expire:()=>void){
     set(old=>({...old,...changes}));ack(false);accept(false)
   }
   async function request(commit=false){
-    if(!file||active.current||(!commit&&uncertain))return
+    if(!role.write||!file||active.current||(!commit&&uncertain))return
     const controller=new AbortController()
     active.current=controller
     run(true);warn('')

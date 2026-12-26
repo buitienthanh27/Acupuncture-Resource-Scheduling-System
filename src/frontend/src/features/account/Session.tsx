@@ -120,7 +120,7 @@ export function Guard(){
         }
         window.clearTimeout(timer)
         timer=window.setTimeout(expired,delay)
-        if(!current)set(next)
+        if(!current||current.workbook?.join()!==next.workbook?.join())set(next)
         current=next
         change('ready')
         return true

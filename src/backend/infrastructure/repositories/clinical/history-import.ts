@@ -6,9 +6,15 @@ import { DomainError } from '../../../domain/shared/domain-error.js'
 
 export class PgHistoryImport implements ImportHistoryPort {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
-  async inspect(tx:Tx,code:string,lock:boolean):Promise<TargetHistory>{
+  async inspect(tx:Tx,code:string,lock:boolean,checkExternal=false):Promise<TargetHistory>{
     const db=this.resolve(tx)
     if(lock)await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 3))',[code])
+    // The v1 sheet identifies the agreed internal code. A reference in another
+    // namespace never authorizes creating a second patient or joining by name.
+    if(checkExternal){
+      const external=await db.query('SELECT id FROM patients WHERE external_ref_code=$1 AND internal_code<>$1'+(lock?' FOR SHARE':''),[code])
+      if(external.rowCount)return {externalConflict:true,person:null,courses:[],loaded:[],visits:[],methods:[]}
+    }
     const patients=await db.query<NonNullable<TargetHistory['person']>>(`SELECT id,version,display_name AS name,
       status='ACTIVE' AS active,history_review_required AS review FROM patients WHERE internal_code=$1`+(lock?' FOR UPDATE':''),[code])
     const person=patients.rows[0]

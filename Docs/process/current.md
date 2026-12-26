@@ -6,6 +6,10 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-Q74
+
+**26/12/2026 · Nhập lịch sử web.** Tiếp nhận, Hồ sơ, Bác sĩ dùng quyền cấp riêng cho tài khoản ở vị trí hiện hành. Tải mẫu, tải lên, xem trước, xác minh chuyên môn, ghi và tải lỗi đều mặc định tắt. Chỉ bác sĩ đủ điều kiện xác minh bằng liên kết của chính mình. Mẫu không tự cấp quyền. Không tự chuyển quyền từ quầy và không thêm cấp duyệt. [Hướng dẫn rà soát và kiểm thử](evidence/oc07-workbook-access.md).
+
 ## OC07-FRONTEND
 
 **26/12/2026 · Bệnh nhân 7.25.** Quầy đối chiếu thủ công, theo dõi tách ngày ký và ngày thực hiện. Nhập lịch sử giữ nhóm lỗi, chỉ thử lại đúng lệnh trong cùng màn hình. QR và lưu ảnh vẫn hoãn. [Hướng dẫn và kiểm thử](evidence/oc07-patient-ux.md).

@@ -77,6 +77,30 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
       action:fileOnly?'Lưu hồ sơ':'Tạo và tiếp nhận',run:()=>void submit()})
     else void submit()
   }
+  const matched=review?.items.find(row=>row.numberMatched)
+  const year=identity.birthDate?.slice(0,4)??identity.birthYear
+  const otherYear=matched?.birthDate?.slice(0,4)??matched?.birthYear
+  const fullDate=identity.birthDate&&matched?.birthDate
+  const nameKey=(name:string)=>name.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi')
+  const differences=matched?[
+    {label:'Họ tên',draft:identity.displayName,saved:matched.displayName,different:nameKey(identity.displayName)!==nameKey(matched.displayName)},
+    {label:fullDate?'Ngày sinh':'Năm sinh',
+      draft:identity.birthDate?displayDay(identity.birthDate):year??'Chưa rõ',
+      saved:matched.birthDate?displayDay(matched.birthDate):otherYear??'Chưa rõ',
+      different:fullDate?identity.birthDate!==matched.birthDate:!!year&&!!otherYear&&String(year)!==String(otherYear)},
+  ]:[]
+  const count=differences.filter(row=>row.different).length
+  function revise(){
+    resetReview()
+    requestAnimationFrame(()=>nameField.current?.focus())
+  }
+  function chooseExisting(code:string,verify=false){
+    drawer.ask({
+      title:verify?'Xác minh đúng người bệnh?':'Mở hồ sơ đã có?',
+      message:(verify?'Chỉ tiếp tục nếu đã kiểm tra giấy tờ và xác minh đúng người của hồ sơ '+code+'. ':'')+
+        'Nháp tạo mới sẽ bị bỏ. Hồ sơ cũ giữ nguyên, chưa mở lượt tiếp nhận.',
+      action:verify?'Đã xác minh, mở hồ sơ':'Mở hồ sơ',run:()=>lookup(code)})
+  }
   const closed=!fileOnly&&(!state.accepting||!state.windowKey)
   return <dialog ref={ref} {...drawer.bind} className={s.drawer} aria-labelledby="web-patient-title">
     <form onSubmit={e=>{
@@ -86,8 +110,8 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
       void prepare().then(value=>{if(value?.proof&&!value.items.length)write(value.proof)})
     }}>
       <header className={s.panelHeader}>
-        <div><h2 id="web-patient-title">{fileOnly?'Tạo hồ sơ bệnh nhân':'Tạo và tiếp nhận'}</h2>
-          <p>{fileOnly?'Lưu vào Danh sách bệnh nhân':'Lưu hồ sơ và ghi nhận có mặt tại quầy'}</p></div>
+        <div><h2 id="web-patient-title">{matched?'Đối chiếu bệnh nhân':fileOnly?'Tạo hồ sơ bệnh nhân':'Tạo và tiếp nhận'}</h2>
+          <p>{matched?'Hồ sơ '+matched.internalCode:fileOnly?'Lưu vào Danh sách bệnh nhân':'Lưu hồ sơ và ghi nhận có mặt tại quầy'}</p></div>
         <button type="button" onClick={drawer.leave} disabled={busy||loading}>Đóng</button>
       </header>
       <div className={s.drawerBody}>
@@ -107,21 +131,33 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
         </fieldset>
         <section ref={reviewPanel} className={s.reviewPanel} tabIndex={-1} aria-label="Đối chiếu hồ sơ nghi trùng">
           {notice&&<p role="alert" className={s.warning}>{notice}</p>}
-          {matchedNumber&&<p role="status" className={s.warning}>Số căn cước đã có hồ sơ. Kiểm tra thông tin và chọn hồ sơ đã có.</p>}
-          {review&&seen>0&&<>
-            <div className={s.reviewSummary}>
-              <button type="button" disabled={loading||busy} onClick={()=>{
-                resetReview()
-                requestAnimationFrame(()=>nameField.current?.focus())
-              }}>Sửa thông tin</button>
+          {matched&&<div className={s.identityReview}>
+            <div className={s.warning} role="status">
+              <strong>Trùng số căn cước</strong>
+              <p>{count?'Có '+count+' thông tin khác nhau. ':''}Kiểm tra giấy tờ trước khi dùng hồ sơ đã có.</p>
+            </div>
+            <table aria-label="So sánh thông tin nhận diện">
+              <thead><tr><th>Thông tin</th><th>Đang nhập</th><th>Đã lưu</th></tr></thead>
+              <tbody>{differences.map(row=><tr key={row.label} data-different={row.different}>
+                <th scope="row">{row.label}{row.different&&<small>Khác</small>}</th>
+                <td>{row.draft}</td><td>{row.saved}</td>
+              </tr>)}
+              <tr><th scope="row">Căn cước</th><td colSpan={2}>Trùng khớp</td></tr></tbody>
+            </table>
+            <p className={s.subtle}>Không thể tạo thêm hồ sơ với số này.</p>
+          </div>}
+          {matchedNumber&&!matched&&<p className={s.warning}>Số căn cước trùng ở trang trước. Quay lại trang đầu để đối chiếu.</p>}
+          {review&&seen>0&&(!matched||review.items.length>1||!!review.cursor||seen>review.items.length)&&<>
+            {!matched&&<div className={s.reviewSummary}>
+              <button type="button" disabled={loading||busy} onClick={revise}>Sửa thông tin</button>
               <small>Thông tin đang nhập</small>
               <strong>{identity.displayName}</strong>
               <span>{identity.birthDate?displayDay(identity.birthDate):identity.birthYear??'Chưa rõ năm sinh'}
                 {identity.phone&&' · •••• '+identity.phone.slice(-4)}</span>
-            </div>
-            <h3>Hồ sơ cần đối chiếu</h3>
-            <p role="status">Đã mở {seen.toLocaleString('vi-VN')} hồ sơ{review.cursor?' · Còn hồ sơ':' · Đã đến trang cuối'}</p>
-            <ul className={s.reviewList}>{review.items.map(p=>{
+            </div>}
+            <h3>{matched?'Hồ sơ khác cần đối chiếu':'Hồ sơ cần đối chiếu'}</h3>
+            {seen>1&&<p role="status">Đã mở {seen.toLocaleString('vi-VN')} hồ sơ{review.cursor?' · Còn hồ sơ':' · Đã đến trang cuối'}</p>}
+            <ul className={s.reviewList}>{review.items.filter(p=>!p.numberMatched).map(p=>{
               const entered=identity.birthDate?.slice(0,4)??identity.birthYear
               const known=p.birthDate?.slice(0,4)??p.birthYear
               const differs=identity.birthDate&&p.birthDate?identity.birthDate!==p.birthDate:
@@ -129,11 +165,8 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
               return <li key={p.id}>
               <div><strong>{p.displayName}</strong><small>{p.internalCode} · {p.birthDate?displayDay(p.birthDate):p.birthYear??'Chưa rõ năm sinh'}
                 {p.phoneTail&&` · •••• ${p.phoneTail}`}</small>
-                {p.numberMatched&&<small className={s.match}>Trùng số căn cước</small>}
                 {differs&&<small className={s.mismatch}>Thông tin ngày sinh khác</small>}</div>
-              <button type="button" disabled={busy||loading} onClick={()=>drawer.ask({
-                title:'Mở hồ sơ đã có?',message:'Nháp tạo mới sẽ được bỏ.',
-                action:'Mở hồ sơ',run:()=>lookup(p.internalCode)})}>Chọn hồ sơ</button>
+              <button type="button" disabled={busy||loading||matchedNumber} onClick={()=>chooseExisting(p.internalCode)}>Chọn hồ sơ</button>
             </li>})}</ul>
             {seen>review.items.length&&<button type="button" disabled={loading||busy} onClick={()=>void prepare()}>Về trang đầu</button>}
           </>}
@@ -142,13 +175,16 @@ export function WebPatientForm({user,state,term,arrive,busy,close,save,lookup,ca
           <button type="button" disabled={busy||loading} onClick={()=>setFileOnly(true)}>Chuyển sang chỉ lưu hồ sơ</button></div>}
       </div>
       <footer className={s.panelHeader}>
-        <button type="button" disabled={busy||loading} onClick={drawer.leave}>Hủy</button>
+        {matched?<><button type="button" disabled={loading||busy} onClick={revise}>Sửa thông tin vừa nhập</button>
+          <button type="button" className={base.primary} disabled={busy||loading}
+            onClick={()=>chooseExisting(matched.internalCode,count>0)}>Kiểm tra hồ sơ đã có</button></>:
+          <button type="button" disabled={busy||loading} onClick={drawer.leave}>Hủy</button>}
         {review?.cursor&&<button type="button" className={base.primary} disabled={loading||busy}
           onClick={()=>void prepare(review.cursor!)}>Xem trang tiếp</button>}
-        <button type="submit" className={review?.cursor?'':base.primary} disabled={busy||loading||missing||closed||matchedNumber||!!review?.cursor}>
+        <button hidden={!!matched} type="submit" className={review?.cursor?'':base.primary} disabled={busy||loading||missing||closed||matchedNumber||!!review?.cursor}>
           {loading?'Đang đối chiếu…':busy?'Đang lưu…':review?.proof||!canLookup?(fileOnly?'Lưu hồ sơ':'Tạo và tiếp nhận'):'Kiểm tra và lưu'}
         </button>
-        {fileOnly&&arrive&&canReceive&&state.accepting&&<button type="button" disabled={busy||loading} onClick={()=>setFileOnly(false)}>Quay lại tiếp nhận</button>}
+        {!matched&&fileOnly&&arrive&&canReceive&&state.accepting&&<button type="button" disabled={busy||loading} onClick={()=>setFileOnly(false)}>Quay lại tiếp nhận</button>}
       </footer>
     </form>
     {drawer.modal}

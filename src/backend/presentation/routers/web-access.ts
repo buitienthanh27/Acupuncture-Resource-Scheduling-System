@@ -18,6 +18,8 @@ import type { ChangeWebPosition, WebLogin, WebLogout, WithWebSession } from '../
 import type { BoardEvents } from './board-events.js'
 
 interface Handlers {
+  workbook:express.Router
+  importEnabled(tx:TransactionContext):Promise<boolean>
   administration:express.Router
   templates:express.Router
   flow:FlowApi<TransactionContext>
@@ -85,6 +87,7 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
     // A valid position session is not a desk administrator. Do not expire it on a denied request.
     await api.sessions.execute(res.locals.credential,false,async()=>{throw new DomainError('FORBIDDEN')})
   })
+  router.use(api.workbook)
   router.use(api.templates)
   if(local)router.use(api.administration)
   if(local)router.use((req,res,next)=>{
@@ -126,7 +129,7 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
   })
   async function readSession(res:Response,activity:boolean){
     const profile=await api.sessions.execute(res.locals.credential,activity,async(_tx,active,s)=>({
-      ...active,id:active.accountId,roles:[active.position],positions:s.positions,displayName:s.displayName,
+      ...active,...(active.workbook&&!await api.importEnabled(_tx)?{workbook:[]}:{}),id:active.accountId,roles:[active.position],positions:s.positions,displayName:s.displayName,
       requiresPasswordChange:false,expires:s.expires,idleUntil:Math.min(s.expires,s.lastActivity+idleMs),
     }))
     res.json({...profile,csrfToken:res.locals.csrf})

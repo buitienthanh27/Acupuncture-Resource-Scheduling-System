@@ -31,11 +31,11 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
   useLayoutEffect(()=>{list.current?.scrollTo(0,0)},[view,filter,preview])
   const selectedStatus=focus&&results[focus.group]
   return <main className={s.page}>
-    <IntakeTabs current="history-import"/>
+    {!user.position&&<IntakeTabs current="history-import"/>}
     {confirmation.modal}
     <div className={s.title}><div><h1>Nhập lịch sử điều trị</h1>
       <p>{clinical?'Đối chiếu chuyên môn':role.lead?'Xem trước và duyệt ghi':'Xem trước tại quầy'} · Tệp Excel v1</p></div>
-      {!busy&&<Link to="/intake">{preview?'Trở về quầy':'Bỏ qua bước này'}</Link>}</div>
+      {!busy&&!user.position&&<Link to="/intake">{preview?'Trở về quầy':'Bỏ qua bước này'}</Link>}</div>
     <div ref={receipt} tabIndex={-1} className={s.receipt}>
       {error&&<p className={s.alert} role="alert">{error}</p>}
       {uncertain?<div className={s.alert} role="alert">
@@ -45,8 +45,13 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
       </div>:!!Object.keys(results).length&&<p className={completed?s.approved:s.alert} role="status">
         <strong>{clinical?'Đã xác minh':'Đã ghi'} {completed} / {groups.length} nhóm.</strong>
         {counts.errors>0&&' Còn '+counts.errors+' nhóm cần sửa.'}
-        {clinical&&completed>0&&' Bỏ chọn Đối chiếu chuyên môn và xem trước lại tệp để ghi lịch sử.'}</p>}
+        {clinical&&role.lead&&completed>0&&' Bỏ chọn Đối chiếu chuyên môn và xem trước lại tệp để ghi lịch sử.'}</p>}
     </div>
+    {preview&&<div className={s.progress}>
+      <strong>{clinical?'Đã xác minh hoặc đã có':'Đã ghi hoặc đã có'} {counts.done}/{groups.length} nhóm · {Math.round(100*counts.done/groups.length)}%</strong>
+      <span>{uncertain?'Đang chờ đối chiếu kết quả':counts.pending+' nhóm chờ xử lý'} · {counts.errors} cần sửa</span>
+      <progress aria-label="Tiến độ xử lý" max={groups.length} value={counts.done}/>
+    </div>}
     <fieldset disabled={busy||!!uncertain} style={{border:0,padding:0,minWidth:0}}>
       <input ref={input} hidden type="file" accept=".xlsx" onChange={e=>{
         const f=e.target.files?.[0];e.target.value=''
@@ -58,14 +63,14 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
       <div className={preview?s.bar:s.intro}>
         {!preview&&<><h2>Đối chiếu trước khi ghi hồ sơ</h2><p>Nhập khi có lịch sử cũ. Có thể bổ sung sau khi phòng khám đã bắt đầu tiếp nhận.</p>
           <div className={s.data}><div><strong>Lịch sử · A–P</strong><p>Từ dòng 7, mỗi người tham gia một lần thực hiện ghi một dòng.</p></div>
-            <div><strong>Hướng dẫn</strong><p>Giữ số 0 đầu mã và thời gian thực. Dán giá trị, không dán công thức.</p></div></div>
-          {role.write&&<a href="/api/v1/intake/history/template" download>Tải mẫu Excel v1</a>}</>}
+            <div><strong>Hướng dẫn</strong><p>Dùng mã bệnh nhân nội bộ đã đối chiếu. Giữ số 0 đầu mã và thời gian thực. Dán giá trị, không dán công thức.</p></div></div>
+          {role.template&&<a href="/api/v1/intake/history/template" download>Tải mẫu Excel v1</a>}</>}
         {role.clinical&&role.write&&<label className={s.choice}><input type="checkbox" checked={clinical} onChange={e=>{clear();mode(e.target.checked)}}/>Đối chiếu chuyên môn</label>}
-        <div className={preview?s.bar:s.drop}>
+        {role.write?<div className={preview?s.bar:s.drop}>
           <button onClick={()=>input.current?.click()}>{preview?'Chọn tệp khác':'Chọn tệp Excel'}</button>
           <span>{file?.name??'Tối đa 10 MB · Có thể chia tệp theo bệnh nhân'}</span>
           {file&&<button className={base.primary} onClick={()=>void request()}>{preview?'Đối chiếu lại':'Xem trước lịch sử'}</button>}
-        </div>
+        </div>:<p>Để xem tệp, cần quyền tải tệp lên và xem trước tại vị trí này.</p>}
       </div>
       {busy&&<p role="status">Đang kiểm tra từng nhóm…</p>}
       {preview&&<>
@@ -74,7 +79,7 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
             <button key={key} aria-pressed={view===key} onClick={()=>{if(key!==view||filter){setView(key);find('');resetSelection()}}}>
               {tabs[key]} <strong>{counts[key]}</strong>
             </button>)}
-          {download&&!uncertain&&!busy&&<a href={download} download="Loi-lich-su.csv">Tải danh sách lỗi</a>}
+          {counts.errors>0&&role.errors&&<button onClick={()=>void download()}>Tải danh sách lỗi</button>}
         </div>
         <div className={s.split}>
           <div className={s.groups}>
@@ -95,7 +100,7 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
           {focus?<div className={s.profile}>
             {selectedStatus&&groupFailed(selectedStatus)&&<p role="alert" className={s.alert}>{problems[selectedStatus]??'Cần đối chiếu lại nhóm này.'}</p>}
             {focus.problems.length>0&&<p className={s.alert}>Chưa ghi nhóm này. Sửa các dòng trong tệp gốc rồi đối chiếu lại.</p>}
-            <HistoryDetail key={focus.group} g={focus} preview={preview} mapping={mappings[focus.group]??initial(focus)}
+            <HistoryDetail status={uncertain?'UNKNOWN':selectedStatus??'PREVIEW'} key={focus.group} g={focus} preview={preview} mapping={mappings[focus.group]??initial(focus)}
               edit={editable(focus)} update={m=>update(focus,m)}/>
           </div>:<EmptyState title="Không có hồ sơ khớp bộ lọc."/>}
         </div>
@@ -134,11 +139,20 @@ function ImportForm({user,expire}:{user:Session;expire():void}){
     </fieldset>
   </main>
 }
-export default function HistoryImport(){
+export default function HistoryImport({user,title}:{user?:Session;title?:string}){
+  if(user)return <div className={base.shell}>
+    <header className={base.bar}><strong>ClinicFlow · {title}</strong><Link to="/worklist">Về công việc</Link></header>
+    <ImportForm user={user} expire={()=>{window.location.replace('/worklist')}}/>
+  </div>
+  return <DeskHistory/>
+}
+function DeskHistory(){
   const ui=useDesk()
   const user=ui.space?.user
   return <DeskPage section="intake" user={user} busy={ui.busy} readOnly={false} refresh={ui.reload}>
-    {user?<ImportForm key={user.id} user={user} expire={ui.expire}/>:<main className={s.page}>
+    {import.meta.env.MODE==='web'?<main className={s.page}><h1>Nhập lịch sử điều trị</h1>
+      <p>Hãy chuyển sang Tiếp nhận, Hồ sơ hoặc Bàn khám có quyền nhập lịch sử.</p>
+      <Link to="/intake">Trở về quầy</Link></main>:user?<ImportForm key={user.id} user={user} expire={ui.expire}/>:<main className={s.page}>
       <p role="status">{ui.busy?'Đang mở…':'Cần phiên đăng nhập hợp lệ để nhập lịch sử.'}</p>
       <Link to="/intake">Trở về quầy</Link></main>}
   </DeskPage>

@@ -40,6 +40,7 @@ function mapGroup(d:ImportDependencies,g:PastGroup,ctx:HistoryContext,target:Tar
   const mapped:MappedVisit[]=[]
   const issues=g.problems.slice()
   const person=target.person
+  if(target.externalConflict)issues.push({line:g.visits[0]!.line,field:'Mã bệnh nhân',code:'EXTERNAL_CODE_CONFLICT'})
   if(person&&(!person.active||searchKey(person.name)!==searchKey(g.name)))
     issues.push({line:g.visits[0]!.line,field:'Mã bệnh nhân',code:'NAME_CONFLICT'})
   for(const v of g.visits){
@@ -69,7 +70,7 @@ function mapGroup(d:ImportDependencies,g:PastGroup,ctx:HistoryContext,target:Tar
   return {mapped,issues}
 }
 async function evaluate(d:ImportDependencies,tx:Tx,g:PastGroup,ctx:Options,digest:string,epoch:string,lock:boolean,paper?:PaperSource){
-  const target=await d.history.inspect(tx,g.code,lock)
+  const target=await d.history.inspect(tx,g.code,lock,!!d.position&&!paper)
   const group=d.digest(JSON.stringify([g.source,g.code]))
   const {mapped,issues}=mapGroup(d,g,ctx,target,paper)
   if(paper){
@@ -81,17 +82,24 @@ async function evaluate(d:ImportDependencies,tx:Tx,g:PastGroup,ctx:Options,diges
   for(const entry of mapped){
     if(entry.duplicate)continue
     const start=firstTime(entry),end=lastTime(entry)
-    if(target.visits.some(v=>(paper||v.paper)&&v.start!==null&&v.start<end&&(v.end===null||v.end>start)))
+    if(target.visits.some(v=>(d.position||paper||v.paper)&&v.start!==null&&v.start<end&&(v.end===null||v.end>start)))
       issues.push({line:entry.line,field:'Thời gian',code:'DUPLICATE_INTERVAL'})
   }
   const verificationKey=d.digest(JSON.stringify([epoch,digest,group,ctx.version,target,mapped]))
-  const proof=await d.proof(tx,verificationKey) as Evidence|null
+  const recorded=await d.proof(tx,verificationKey) as (Evidence&{after:{position?:string}})|null
+  // A pre-Q74 desk log is not proof of a web doctor's verification. Only
+  // expose the mapping fields, never the audit payload in the preview.
+  const valid=recorded&&(!d.position||recorded.after.position==='DOCTOR')
+  const proof=valid?{actor:recorded.actor,at:recorded.at,after:{
+    employeeId:recorded.after.employeeId,data:recorded.after.data,steps:recorded.after.steps}}:null
   // The importer must see the exact evidence that will be used, even if the file did not change.
   const token=d.digest(JSON.stringify([verificationKey,proof]))
   const pending=mapped.filter(v=>!v.duplicate)
   const courses=[...new Set(mapped.map(v=>v.course))].map((ref,row)=>{
     const visits=mapped.filter(v=>v.course===ref)
     const prior=target.courses.find(c=>paper?c.id===paper.courseId:c.ref===ref&&c.source===g.source)
+    if(d.position&&target.courses.some(c=>c.ref===ref&&c.source!==g.source))
+      issues.push({line:visits[0]!.line,field:'Nguồn dữ liệu',code:'SOURCE_CONFLICT'})
     const after=(prior?.completed??0)+visits.filter(v=>!v.duplicate&&counts(v)).length
     const total=visits[0]!.total
     if(prior&&prior.total!==total)issues.push({line:visits[0]!.line,field:'Tổng buổi',code:'COURSE_CONFLICT'})
@@ -176,7 +184,7 @@ export class PreviewTreatmentHistory {
       return {actorId:actor,file:file.digest,epoch:state.epoch,configVersion:ctx.version,groups,
         policy:{uses:ctx.policy.uses,days:ctx.policy.returnDays,reviewAfter:ctx.policy.reviewAfter},
         packages:ctx.packages.map(({id,code,name,version})=>({id,code,name,version})),
-        reviewers:ctx.employees.filter(e=>e.canExamine&&e.employment==='ACTIVE').map(({id,code,name})=>({id,code,name}))}
+        reviewers:ctx.employees.filter(e=>(d.reviewerId===undefined||d.reviewerId===e.id)&&e.canExamine&&e.employment==='ACTIVE').map(({id,code,name})=>({id,code,name}))}
     })
   }
 }
@@ -223,6 +231,7 @@ export class ConfirmTreatmentHistory {
           if(!verify)requireFact(proof&&!decision.mapping,'VERIFICATION_REQUIRED')
           const mapping=verify?decision.mapping:proof?.after
           requireFact(mapping,'VERIFICATION_REQUIRED')
+          if(verify&&d.reviewerId!==undefined)requireFact(mapping.employeeId===d.reviewerId,'FORBIDDEN')
           const courses=decide(d,g,ctx,result,mapping,decision.acknowledgeOverrun)
           await d.security.require(tx,user.actor,permission)
           if(file.paper)await d.security.require(tx,user.actor,'backfill:write')
@@ -237,7 +246,9 @@ export class ConfirmTreatmentHistory {
           const dates=paper?[...new Set(mapped.flatMap(v=>v.items.map(i=>new Date(i.end+7*3600000).toISOString().slice(0,10))))]:[]
           if(paper)await d.invalidateDaily(tx,user.actor,dates,receipt.revision,paper.sessionId,state.now)
           await d.security.record(tx,{event:operation,actor:user.actor,at:state.now,entityType:verify?'intake':'patient',
-            entity:verify?result.verificationKey:patientId,reason:user.reason,before:null,after:verify?mapping:paper?{...value,dates,revision:receipt.revision,sessionId:paper.sessionId}:value})
+            entity:verify?result.verificationKey:patientId,reason:user.reason,before:null,after:d.position?
+              {...verify?mapping:value,status:value.status,position:d.position,source:file.digest,
+                approvedBy:verify?user.actor:proof?.actor,examinerId:mapping.employeeId}:verify?mapping:paper?{...value,dates,revision:receipt.revision,sessionId:paper.sessionId}:value})
           await d.security.remember(tx,action,receipt)
           return {value,revision:receipt.revision,changed:true}
         })

@@ -1,3 +1,4 @@
+import {historyRights} from '../intake/history'
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ReactNode} from 'react'
 import {Link} from 'react-router'
 import mark from '../../app/mark.svg'
@@ -201,6 +202,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   return <div className={base.shell+' '+s.shell}>
     <header className={base.bar}><strong><img src={mark} alt=""/>ClinicFlow</strong>
       <div><Link to="/change-password">{user.displayName}</Link>
+        {historyRights(user).visible&&<Link to="/worklist?history=1">Nhập lịch sử</Link>}
         {user.positions?.filter(p=>p!==position).map(p=><button key={p} disabled={busy}
           onClick={()=>leave(()=>changeRole(p))}>Chuyển sang {names[p]}</button>)}
         <button disabled={busy} onClick={()=>leave(logout)}>Đăng xuất</button></div>

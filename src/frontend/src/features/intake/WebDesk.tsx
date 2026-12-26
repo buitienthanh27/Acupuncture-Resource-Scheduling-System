@@ -1,3 +1,4 @@
+import {historyRights} from '../intake/history'
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {Link} from 'react-router'
 import mark from '../../app/mark.svg'
@@ -225,7 +226,8 @@ export function WebDesk({user,items,failed,refresh,locking,logout,account,error,
   return <div className={base.shell+' '+workspace.shell+' '+s.desk}>
     <header className={base.bar}><strong><img src={mark} alt=""/>ClinicFlow</strong><div>
       <Link to="/change-password">{user.displayName}</Link>
-      {user.positions?.filter(p=>p!==user.position).map(p=><button key={p} disabled={locking||writing}
+      {historyRights(user).visible&&<Link to="/worklist?history=1">Nhập lịch sử</Link>}
+        {user.positions?.filter(p=>p!==user.position).map(p=><button key={p} disabled={locking||writing}
         onClick={()=>leave(()=>changeRole(p))}>Chuyển sang {names[p]}</button>)}
       <button disabled={locking||writing} onClick={()=>leave(logout)}>Đăng xuất</button>
     </div></header>
@@ -259,7 +261,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,account,error,
               setOffset(offset+50);setToday(undefined)
             },offset>0,offset+50<(total??0))}
           </>},
-          ...(canTrack&&state&&items?[{id:'tracking' as const,label:'Theo dõi đợt mở',
+          ...(canTrack&&state&&items?[{id:'tracking' as const,label:'Theo dõi điều trị',
             content:<CourseTracking user={user} now={state.now} revision={items} requestRevision={refreshCount}/> }]:[])
         ]}/>
       </section>

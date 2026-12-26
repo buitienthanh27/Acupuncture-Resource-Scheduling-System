@@ -1,0 +1,11 @@
+-- No changes to existing accounts, templates or historical evidence.
+ALTER TABLE user_positions
+  DROP CONSTRAINT web_grants_known,
+  ADD CONSTRAINT web_grants_known CHECK (permissions <@ ARRAY['MEASURE','REVIEW_CATEGORY','COMPLETE_RECORD',
+    'CONFIRM_FOR_OTHER','RECORD_DISCHARGE','CLOSE_COURSE','APPROVE_RESUME','INTERRUPT','ACK_OVERRUN',
+    'DISPATCH_MODE','RESUME_AUTO','HISTORY_TEMPLATE','HISTORY_UPLOAD','HISTORY_PREVIEW',
+    'HISTORY_VERIFY','HISTORY_CONFIRM','HISTORY_ERRORS']::text[]),
+  ADD CONSTRAINT workbook_position CHECK (position IN ('RECEPTION','DOCTOR','RECORDS') OR
+    NOT (permissions && ARRAY['HISTORY_TEMPLATE','HISTORY_UPLOAD','HISTORY_PREVIEW','HISTORY_CONFIRM','HISTORY_ERRORS']::text[])),
+  ADD CONSTRAINT workbook_clinician CHECK (NOT ('HISTORY_VERIFY'=ANY(permissions)) OR
+    (position='DOCTOR' AND employee_id IS NOT NULL));

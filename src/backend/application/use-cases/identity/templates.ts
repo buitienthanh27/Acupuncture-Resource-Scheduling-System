@@ -15,7 +15,7 @@ export class ListTemplates {
   execute(hash:string){
     return this.d.uow.run(async tx=>{
       await authenticated(this.d,this.d.scope.forTransaction(tx),hash,{permission:'users:manage'})
-      return {options:{...templateActions,RECEPTION:selectableActions('RECEPTION'),DOCTOR:selectableActions('DOCTOR')},
+      return {options:{...templateActions,RECEPTION:selectableActions('RECEPTION'),DOCTOR:selectableActions('DOCTOR'),RECORDS:selectableActions('RECORDS')},
         ...await this.repo.list(tx)}
     })
   }

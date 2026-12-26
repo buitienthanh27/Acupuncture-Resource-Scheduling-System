@@ -1,5 +1,5 @@
 import LocalDateField from '../../components/LocalDateField'
-import {useEffect,useMemo,useState,type FormEvent} from 'react'
+import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react'
 import {EmptyState,LoadingSkeleton} from '../../shared/ui/Workspace'
 import {ApiError} from '../resources/api'
 import type {Session} from '../resources/resources'
@@ -15,6 +15,16 @@ const filters:Record<Filter,string>={ALL:'Tất cả',STARTED:'Đã bắt đầu
 
 export function CourseTracking({user,now,revision,requestRevision}:{user:Session;now:number;revision:Job[];requestRevision:number}){
   const defaults=useMemo(()=>({from:localDay.format(now-29*86_400_000),to:localDay.format(now)}),[now])
+  const [expanded,expand]=useState(false)
+  const trigger=useRef<HTMLButtonElement>(null)
+  function collapse(){
+    expand(false)
+    trigger.current?.focus()
+  }
+  function preset(n:number){
+    const next={from:localDay.format(now-(n-1)*86_400_000),to:localDay.format(now)}
+    setDates(next);setRange(next);setInvalid(false);setCursors([]);collapse()
+  }
   const [dates,setDates]=useState(defaults)
   const [range,setRange]=useState(defaults)
   const [filter,setFilter]=useState<Filter>('ALL')
@@ -46,22 +56,28 @@ export function CourseTracking({user,now,revision,requestRevision}:{user:Session
     e.preventDefault()
     if(dates.from>dates.to){setInvalid(true);return}
     setInvalid(false)
-    setRange(dates)
+    setRange(dates);collapse()
     setCursors([])
   }
   const page=current?.page
   const next=page?.next
   const pending=dates.from!==range.from||dates.to!==range.to
   const applied=range.from===range.to?displayDay(range.from):displayDay(range.from)+' – '+displayDay(range.to)
-  if(current?.forbidden)return <EmptyState title="Vị trí hiện tại thiếu quyền theo dõi đợt mở."/>
-  return <section aria-label="Theo dõi đợt mở" className={s.tracking}>
-    <form className={s.searchBar+' '+s.trackingFilters} onSubmit={apply}>
-      <label>Từ ngày mốc<LocalDateField type="date" required value={dates.from} onValue={value=>{setInvalid(false);setDates({...dates,from:value})}}
+  if(current?.forbidden)return <EmptyState title="Vị trí hiện tại thiếu quyền theo dõi điều trị."/>
+  return <section aria-label="Theo dõi điều trị" className={s.tracking}>
+    <div className={s.period}>
+      <button ref={trigger} aria-label={'Khoảng theo dõi · '+applied} aria-expanded={expanded}
+        onClick={()=>expand(!expanded)}><span>Khoảng theo dõi</span> {applied} {expanded?'▴':'▾'}</button>
+      <div>{[1,7,30].map(n=><button key={n} aria-pressed={range.to===defaults.to&&range.from===localDay.format(now-(n-1)*86_400_000)}
+        onClick={()=>preset(n)}>{n===1?'Hôm nay':n+' ngày'}</button>)}</div>
+    </div>
+    {expanded&&<form onKeyDown={e=>{if(e.key==='Escape'){setDates(range);setInvalid(false);collapse()}}} className={s.searchBar+' '+s.trackingFilters} onSubmit={apply}>
+      <label>Từ ngày<LocalDateField type="date" required value={dates.from} onValue={value=>{setInvalid(false);setDates({...dates,from:value})}}
         aria-invalid={invalid}/></label>
-      <label>Đến ngày mốc<LocalDateField type="date" required value={dates.to} onValue={value=>{setInvalid(false);setDates({...dates,to:value})}}
+      <label>Đến ngày<LocalDateField type="date" required value={dates.to} onValue={value=>{setInvalid(false);setDates({...dates,to:value})}}
         aria-invalid={invalid}/></label>
       <button className={s.apply}>Áp dụng</button>
-    </form>
+    </form>}
     {invalid&&<p className={s.warning} role="alert">Từ ngày phải trước hoặc bằng đến ngày.</p>}
     <div className={s.filters} role="group" aria-label="Trạng thái điều trị">
       {(Object.keys(filters) as Filter[]).map(key=><button key={key} aria-pressed={filter===key} onClick={()=>{
@@ -69,7 +85,7 @@ export function CourseTracking({user,now,revision,requestRevision}:{user:Session
       }}>{filters[key]}</button>)}
     </div>
     <div className={s.rangeInfo} role="status">
-      <span>Ngày mốc · {applied}</span>
+      {page&&<span>{page.items.length} đợt trên trang</span>}
       {pending&&<strong>Chưa áp dụng ngày mới</strong>}
       {page&&<span>Tính đến {displayDay(page.asOf)}</span>}
     </div>
@@ -77,7 +93,7 @@ export function CourseTracking({user,now,revision,requestRevision}:{user:Session
       !page?<LoadingSkeleton label="Đang tải đợt mở…"/>:page.items.length?
         <ul className={s.followList} aria-label="Danh sách đợt mở">{page.items.map(item=><li key={item.courseId}>
           <div><strong>{item.patientName}</strong><small>{item.patientCode}</small></div>
-          <div><small>{item.kind==='STARTED'?'Lần bắt đầu gần nhất':'Xác nhận chỉ định'}</small><time dateTime={item.day}>{displayDay(item.day)}</time></div>
+          <div><small>{item.kind==='STARTED'?'Lần điều trị gần nhất':'Xác nhận chỉ định'}</small><time dateTime={item.day}>{displayDay(item.day)}</time></div>
           <span data-kind={item.kind}><strong>{item.days} ngày</strong> {item.kind==='STARTED'?'chưa điều trị lại':'chưa bắt đầu'}</span>
         </li>)}</ul>:<EmptyState title="Không tìm thấy đợt mở theo bộ lọc."/>}
     {(after||next)&&<nav className={s.pagination} aria-label="Trang theo dõi">

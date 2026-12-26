@@ -2,6 +2,7 @@ import { PgWebAdmin } from '../infrastructure/repositories/identity/web-admin.js
 import { ReadDirectory,SaveWebAccount,ActiveSessions,WorkflowSettings } from '../application/use-cases/identity/web-admin.js'
 import { webAdminRouter } from '../presentation/routers/web-admin.js'
 import { PgSettings } from '../infrastructure/repositories/resources/web-settings.js'
+import {webHistory} from './web-history.js'
 import { ListTemplates,ManageTemplate } from '../application/use-cases/identity/templates.js'
 import { PgTemplates } from '../infrastructure/repositories/identity/templates.js'
 import { templateRouter } from '../presentation/routers/templates.js'
@@ -53,7 +54,7 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
     stations: new PgWorkstationScope(uow.resolve),
     revokeStreams: (user, session) => events.revoke(user, session),
     async employee(tx, employeeId) {
-      const [person] = await resources.forTransaction(tx).list('employees', [employeeId], true)
+      const person=await resources.linkedEmployee(tx,employeeId)
       return person ? { employeeId: person.id, active: person.employment === 'ACTIVE',
         canExamine: person.canExamine, canTreat: person.canTreat } : null
     },
@@ -124,11 +125,14 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
   const app = express().disable('x-powered-by')
   const templates=new PgTemplates(uow.resolve)
   const admin=new PgWebAdmin(uow.resolve)
-  const settings=new WorkflowSettings(deps,new PgSettings(uow.resolve))
+  const switches=new PgSettings(uow.resolve)
+  const settings=new WorkflowSettings(deps,switches)
   const router=webAccessRouter(host, {
     administration:webAdminRouter(new ReadDirectory(deps,admin),new SaveWebAccount(deps,admin,templates),
       new ActiveSessions(deps,admin),settings,()=>events.publish()),
     templates:templateRouter(new ListTemplates(deps,templates),new ManageTemplate(deps,templates)),
+    importEnabled:async tx=>(await switches.read(tx,false)).history,
+    workbook:webHistory(uow,deps,sessions,resources,()=>events.publish()),
     flow:clinicalFlow(uow,deps,resources,referrals),
     station: new CheckWorkstation(deps), login: new WebLogin(deps), change: new ChangeWebPosition(deps),
     worklist: async (tx, actor, filter) => {

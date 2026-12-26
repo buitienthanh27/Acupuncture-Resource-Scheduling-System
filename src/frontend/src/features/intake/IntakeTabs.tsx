@@ -7,7 +7,7 @@ export function IntakeTabs({current}:{current:'history-import'|'print-sheet'|'ba
   return <nav aria-label="Nghiệp vụ quầy" className={s.intakeTabs}>
     <Link to="/intake">Hồ sơ bệnh nhân</Link>
     <Link to="/intake?tab=queue">Lượt đang hoạt động</Link>
-    {features.history&&<Link to="/intake/history-import" aria-current={current==='history-import'?'page':undefined}>Nhập lịch sử</Link>}
+    {import.meta.env.MODE!=='web'&&features.history&&<Link to="/intake/history-import" aria-current={current==='history-import'?'page':undefined}>Nhập lịch sử</Link>}
     <Link to="/intake/print-sheet" aria-current={current==='print-sheet'?'page':undefined}>Phiếu dự phòng</Link>
     <Link to="/intake/backfill" aria-current={current==='backfill'?'page':undefined}>Nhập bù</Link>
   </nav>

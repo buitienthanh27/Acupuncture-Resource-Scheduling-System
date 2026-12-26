@@ -2,7 +2,7 @@ import { searchKey } from './intake.js'
 export const historyColumns=['Nguồn dữ liệu','Mã bệnh nhân','Họ và tên','Mã liệu trình','Tổng buổi','Mã buổi','Kết quả buổi',
   'Mã lần thực hiện','Mã thủ thuật','Kết quả thủ thuật','Mã nhân viên','Vai trò','Bắt đầu','Kết thúc','Mã bệnh','Căn cứ xác nhận']
 export interface SheetRow {line:number;cells:(string|number)[];formula:boolean}
-export interface Problem {line:number;field:string;code:string}
+export interface Problem {line:number;field:string;code:string;length?:number;limit?:number}
 export interface Participant {code:string;role:string}
 export interface Occurrence {ref:string;method:string;outcome:string;start:number;end:number;people:Participant[]}
 export interface PastVisit {
@@ -39,7 +39,9 @@ export function groupSheet(rows:SheetRow[],now:number){
     const bad=(n:number,code:string)=>group.problems.push({line,field:historyColumns[n]!,code})
     if(row.formula)bad(0,'FORMULA')
     for(let i=0;i<16;i++){
-      if(!c(i)||c(i).length>(i===1?32:i===2||i===15?120:100))bad(i,'INVALID_CELL')
+      const limit=i===1?32:i===2||i===15?120:100
+      const length=c(i).length
+      if(!length||length>limit)group.problems.push({line,field:historyColumns[i]!,code:'INVALID_CELL',length,limit})
       if([0,1,3,5,7,8,10,14].includes(i)&&typeof cells[i]!=='string')bad(i,'TEXT_ID')
     }
     if(searchKey(name)!==searchKey(group.name))bad(2,'NAME_CONFLICT')

@@ -445,6 +445,8 @@ Tiếp nhận SHALL được tìm và điền trước qua QR hoặc nhập tay,
 - **WHEN** đọc QR, máy đọc lỗi hoặc người bệnh không mang thẻ
 - **THEN** tiếp tục tìm thủ công, không tự gộp, tạo, thay số hay mở lượt, hồ sơ có số không mất số
 
+- **AND** khi số nhập tay trùng mà họ tên hoặc thông tin sinh khác, chỉ rõ các trường khác. Yêu cầu xác minh giấy tờ trước khi chọn hồ sơ cũ, cho phép hủy để sửa nháp. Không tự liên kết, mở lượt hay ghi đè.
+
 #### Scenario: POS-17-S2 Bổ sung và sửa
 - **GIVEN** Tiếp nhận đã đối chiếu đúng người và bổ sung lần đầu
 - **WHEN** sau đó định thay số đã có
@@ -473,11 +475,14 @@ ClinicFlow SHALL thay bảng Excel nhập liệu thủ công, cho sao chép từ
 - **GIVEN** người có quyền tải mẫu và xem trước phát hiện nhóm sai
 - **WHEN** yêu cầu ghi với quyền xem trước
 - **THEN** bị từ chối, không đổi bộ đếm, chỉ người có quyền nguồn sửa lỗi và bác sĩ có thẩm quyền xác minh phần chuyên môn
+- **AND** Q74 web chỉ cho Tiếp nhận, Hồ sơ và Bác sĩ được cấp riêng tải mẫu, tải tệp lên, xem trước, ghi nhóm và tải lỗi. Chỉ Bác sĩ đang có liên kết nhân viên hợp lệ đủ năng lực khám mới được cấp và tự xác minh. Mẫu chỉ giới hạn quyền đã cấp cho tài khoản. Mọi quyền mặc định tắt, tách theo tài khoản và vị trí đang dùng, kể cả tài khoản quản trị, demo và tài khoản cũ. Không tự cộng quyền giữa vị trí.
+- **AND** Máy chủ kiểm lại phiên, quyền, dữ liệu và bằng chứng từng nhóm trước ghi. Nhật ký nhận diện tệp bằng dấu vân tay nội dung, ghi người, vị trí, thời điểm, kết quả, người xác minh. Không có bước phê duyệt mới.
 
 #### Scenario: POS-18-S3 Ghi nhóm đúng
 - **GIVEN** cùng tài khoản được cấp đủ quyền xử lý 95 nhóm hợp lệ và còn 5 nhóm thiếu căn cứ
 - **WHEN** xác nhận nhập rồi thử lại cùng lệnh
 - **THEN** 95 nhóm ghi một lần, 5 nhóm chờ, không buộc người thứ hai, không tạo việc ra viện hồi tố hay giữ nguồn lực
+- **AND** đổi tên tệp không tạo buổi mới. Gửi lại cả tệp sau khi sửa năm nhóm chỉ ghi các buổi mới đủ căn cứ. Phân biệt số dự kiến với kết quả đã ghi và chỉ rõ dòng, cột, nguyên nhân cùng cách sửa.
 
 #### Scenario: POS-18-S4 Bên nhận chưa sẵn sàng
 - **GIVEN** phần mềm cũ không có chức năng nhập tệp

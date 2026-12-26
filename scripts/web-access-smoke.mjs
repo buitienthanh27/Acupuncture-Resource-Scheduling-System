@@ -589,6 +589,26 @@ try {
   }
   const members=async()=> (await manage('GET','',undefined,200)).members
   const member=async()=> (await members()).find(m=>m.username==='nurse')
+  const peer=await browser.newContext({baseURL:demo.origin})
+  const peerLogin=await peer.request.post('/api/v1/auth/login',{headers:{Origin:demo.origin},data:{
+    username:'reception',password:demo.password,position:'RECEPTION'}})
+  assert.equal(peerLogin.status(),200)
+  const raceId='000000007508'
+  const register=async request=>{
+    const session=await (await request.get(demo.origin+'/api/v1/auth/me')).json()
+    const state=await (await request.get(demo.origin+'/api/v1/worklist')).json()
+    const result=await request.post(demo.origin+'/api/v1/flow',{headers:{Origin:demo.origin,
+      'X-CSRF-Token':session.csrfToken,'Idempotency-Key':randomUUID()},data:{
+        expectedRecoveryEpoch:state.epoch,expectedConfigVersion:state.configVersion,
+        command:{action:'CREATE_PATIENT',displayName:'Bệnh nhân thử đồng thời',identityChecked:true,birthYear:1984,nationalId:raceId}}})
+    return result.status()
+  }
+  const race=await Promise.all([register(a.request),register(peer.request)])
+  assert.equal(race.filter(code=>code===200).length,1,JSON.stringify(race))
+  assert.ok(race.some(code=>code===409||code===422))
+  assert.equal((await preview(a,'patients/lookup',{term:raceId},200)).length,1)
+  await peer.close()
+  console.info('Hai tài khoản cùng nhập một số căn cước · chỉ tạo một hồ sơ')
   const oldNumber='000000007509',newNumber='000000007510'
   const correctionPatient=await sendClinicalCommand(a,{action:'CREATE_PATIENT',displayName:'Mẫu sửa căn cước trên web',
     identityChecked:true,birthYear:1984,nationalId:oldNumber})
@@ -617,7 +637,7 @@ try {
   await a.page.getByRole('tab',{name:'Danh sách bệnh nhân'}).click()
   await a.page.getByRole('searchbox',{name:'Tìm bệnh nhân'}).fill('')
   await a.page.getByRole('button',{name:'Tạo hồ sơ',exact:true}).click()
-  const aboutToRevoke=a.page.getByRole('dialog',{name:'Tạo hồ sơ bệnh nhân'})
+  const aboutToRevoke=a.page.getByRole('dialog',{name:/Tạo hồ sơ bệnh nhân|Đối chiếu bệnh nhân/})
   const ids=aboutToRevoke.getByLabel('Số căn cước')
   await aboutToRevoke.getByRole('textbox',{name:'Họ và tên'}).fill('Mẫu khác thông tin')
   await aboutToRevoke.getByRole('spinbutton',{name:'Năm sinh'}).fill('1991')
@@ -625,23 +645,27 @@ try {
   await ids.press('Enter')
   const matches=aboutToRevoke.getByRole('region',{name:'Đối chiếu hồ sơ nghi trùng'})
   await matches.getByText('Trùng số căn cước',{exact:true}).waitFor()
-  await matches.getByText('Thông tin ngày sinh khác').waitFor()
+  assert.equal(await matches.locator('tr[data-different=true]').count(),2)
+  await aboutToRevoke.getByRole('button',{name:'Kiểm tra hồ sơ đã có'}).click()
+  await a.page.getByRole('alertdialog',{name:'Xác minh đúng người bệnh?'}).waitFor()
+  await a.page.keyboard.press('Escape')
+  await a.page.getByRole('alertdialog').waitFor({state:'hidden'})
   assert.equal(await aboutToRevoke.locator('button[type=submit]').isEnabled(),false)
   assert.doesNotMatch(await matches.innerText(),new RegExp(newNumber))
   assert.equal(await aboutToRevoke.locator('img,object,embed,iframe,input[type=file]').count(),0)
   assert.equal(await a.page.evaluate(n=>JSON.stringify([localStorage,sessionStorage,location.href]).includes(n)),false)
   assert.equal(await ids.isVisible(),false)
   await picture(a.page,'doi-chieu-can-cuoc')
-  await aboutToRevoke.getByRole('button',{name:'Sửa thông tin'}).click()
+  await aboutToRevoke.getByRole('button',{name:'Sửa thông tin vừa nhập'}).click()
   assert.equal(await ids.inputValue(),newNumber)
   assert.equal(await matches.getByRole('button',{name:'Chọn hồ sơ'}).count(),0)
   await aboutToRevoke.getByRole('spinbutton',{name:'Năm sinh'}).fill('1984')
   await ids.press('Enter')
   await matches.getByText('Trùng số căn cước',{exact:true}).waitFor()
-  assert.equal(await matches.getByText('Thông tin ngày sinh khác').count(),0)
+  assert.equal(await matches.locator('tr[data-different=true]').count(),1)
   assert.equal(await aboutToRevoke.locator('button[type=submit]').isEnabled(),false)
-  await matches.getByRole('button',{name:'Chọn hồ sơ'}).click()
-  await a.page.getByRole('alertdialog').getByRole('button',{name:'Mở hồ sơ'}).click()
+  await aboutToRevoke.getByRole('button',{name:'Kiểm tra hồ sơ đã có'}).click()
+  await a.page.getByRole('alertdialog').getByRole('button',{name:'Đã xác minh, mở hồ sơ'}).click()
   await a.page.getByRole('button',{name:'Mở hồ sơ '+correctionPatient.internalCode}).click()
   const detail=a.page.getByRole('complementary',{name:'Hồ sơ bệnh nhân'}).or(a.page.getByRole('region',{name:'Hồ sơ bệnh nhân'}))
   await detail.waitFor()

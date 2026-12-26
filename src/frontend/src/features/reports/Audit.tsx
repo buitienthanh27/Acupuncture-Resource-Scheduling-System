@@ -13,7 +13,7 @@ import s from '../account/Desk.module.css'
 import {time,day} from './Tables'
 
 interface Segment {start:number;end:number;employeeId:string|null}
-interface State {grants?:Grant[];qr?:boolean;history?:boolean;drafts?:boolean;simulation?:boolean;basis?:string;days?:number;actions?:string[];templateId?:string;userId?:string;position?:string;minimumFreeGB?:number;version?:number;roles?:string[];active?:boolean;previous?:Segment;corrected?:Segment;dates?:string[];hasEvidence?:boolean}
+interface State {verifiedBy?:string;fileId?:string;importStatus?:string;grants?:Grant[];qr?:boolean;history?:boolean;drafts?:boolean;simulation?:boolean;basis?:string;days?:number;actions?:string[];templateId?:string;userId?:string;position?:string;minimumFreeGB?:number;version?:number;roles?:string[];active?:boolean;previous?:Segment;corrected?:Segment;dates?:string[];hasEvidence?:boolean}
 interface Entry {
   id:string;at:number;kind:'SYSTEM'|'USER';actor:string|null;roles:string[];action:string
   entityType:string;reference:string|null;before:State|null;after:State|null
@@ -32,8 +32,12 @@ const actions:Record<string,string>={
   DAILY_EXPORT_INVALIDATED:'Cần xuất lại báo cáo',KPI_EXPORT_ISSUED:'Xuất KPI tổng hợp',DUTY_STATUS_CHANGED:'Đổi trạng thái đi làm',
   BED_CHANGED:'Cập nhật giường',EMPLOYEE_CHANGED:'Cập nhật nhân viên',CHECK_IN:'Tiếp nhận',DEFER:'Hẹn lại',CANCEL:'Hủy lượt',
   BACKUP_THRESHOLD:'Điều chỉnh ngưỡng ổ sao lưu',OPS_ACKNOWLEDGED:'Nhận xử lý sự cố',PAPER_IMPORTED:'Nhập bù phiếu giấy',CREDENTIAL_ISSUED:'Cấp mật khẩu tạm',
+  WEB_HISTORY_TEMPLATE:'Tải mẫu lịch sử',WEB_HISTORY_PREVIEW:'Xem trước lịch sử',WEB_HISTORY_VERIFY:'Đối chiếu chuyên môn Excel',
+  WEB_HISTORY_CONFIRM:'Kết quả ghi tệp lịch sử',WEB_HISTORY_ERRORS:'Tải danh sách lỗi lịch sử',
   HISTORY_VERIFIED:'Xác minh lịch sử',HISTORY_IMPORTED:'Nhập lịch sử',ACCESS_DENIED:'Từ chối truy cập',
 }
+const results:Record<string,string>={DENIED:'Từ chối',OK:'Thành công',PARTIAL:'Một phần',REJECTED:'Không ghi',
+  VERIFIED:'Đã xác minh',IMPORTED:'Đã ghi',FAILED:'Có lỗi',HAS_ERRORS:'Có nhóm cần sửa'}
 const entities:Record<string,string>={position_template:'Mẫu vai trò',identity:'Tài khoản',catalog:'Danh mục',patient:'Hồ sơ',visit:'Lượt',course:'Liệu trình',
   intake:'Tiếp nhận',dispatch:'Điều phối',session:'Điều trị',DAILY_EXPORT:'Báo cáo ngày',KPI_EXPORT:'KPI'}
 const roleNames=(list?:string[])=>list?.map(r=>roles[r]).join(' · ')||'—'
@@ -48,7 +52,7 @@ function detail(e:Entry){
   const a=e.before,b=e.after,p=b?.previous,n=b?.corrected
   return [
     ['Phiên bản',a?.version,b?.version],
-    ['Vị trí',a?.position&&positions[a.position],b?.position&&positions[b.position]],
+    ['Vị trí',a?.position&&positions[a.position],!b?.importStatus&&b?.position?positions[b.position]:undefined],
     ['Phân quyền',grants(a?.grants),grants(b?.grants)],
     ['Quét QR',on(a?.qr),on(b?.qr)],['Nhập nháp',on(a?.drafts),on(b?.drafts)],
     ['Lịch sử Excel',on(a?.history),on(b?.history)],['Mô phỏng',on(a?.simulation),on(b?.simulation)],
@@ -154,8 +158,11 @@ export function Audit(){
       </>}
       {selected&&<Drawer title="Chi tiết nhật ký" sub={time(selected.at)} close={()=>select(undefined)}>
         <h2>{actions[selected.action]??selected.action}</h2>
-        <dl className={s.detail}><dt>Người thao tác</dt><dd>{actor(selected)}</dd><dt>Vai trò lúc ghi</dt><dd>{roleNames(selected.roles)}</dd>
+        <dl className={s.detail}><dt>Người thao tác</dt><dd>{actor(selected)}</dd><dt>Vai trò lúc ghi</dt><dd>{selected.after?.position?positions[selected.after.position]:roleNames(selected.roles)}</dd>
           <dt>Tham chiếu</dt><dd>{selected.reference??'—'}</dd>
+          {selected.after?.fileId&&<><dt>Mã tệp</dt><dd>{selected.after.fileId}</dd></>}
+          {selected.after?.importStatus&&<><dt>Kết quả</dt><dd>{results[selected.after.importStatus]}</dd></>}
+          {selected.after?.verifiedBy&&<><dt>Người xác minh</dt><dd>{actor({...selected,actor:selected.after.verifiedBy})}</dd></>}
           {selected.after?.hasEvidence!==undefined&&<><dt>Căn cứ</dt><dd>{selected.after.hasEvidence?'Đã ghi nhận':'Chưa ghi'}</dd></>}
         </dl>
         {detail(selected).length>0&&<div className={s.table}><table><thead><tr><th>Trường</th><th>Trước</th><th>Sau</th></tr></thead>

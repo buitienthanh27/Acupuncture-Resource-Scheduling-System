@@ -146,6 +146,7 @@ function ProfilePanel({item,edit,data,ui,close,change,give}:Panel&{data:Director
             onChange={()=>update({...g,medicalStaff:!g.medicalStaff,permissions:g.permissions.filter(k=>k!=='MEASURE')})}/>
             Đã xác minh là nhân viên y tế</label>}
           {special.length>0&&<strong>Quyền cấp riêng</strong>}
+          {special.some(k=>k.startsWith('HISTORY_'))&&<p>Lịch sử Excel · Cấp theo vị trí này. Để xem tệp, chọn tải lên và xem trước. Ghi chỉ dùng kết quả đã xác minh.</p>}
           {special.map(k=>{
             const limited=t&&!t.actions.includes(personalAction(k))
             return <label key={k} className={s.choice}><input type="checkbox" checked={g.permissions.includes(k)}

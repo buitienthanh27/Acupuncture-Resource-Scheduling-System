@@ -50,7 +50,7 @@ export function Intake(){
             <button aria-pressed={tab==='people'} onClick={()=>changeTab('people')}>Hồ sơ bệnh nhân</button>
             <button aria-pressed={tab==='queue'} onClick={()=>changeTab('queue')}>Lượt đang hoạt động
               <span>{queue.length}</span></button>
-            {features.history&&(who.write||who.clinical)&&<Link className={s.historyLink} to="/intake/history-import">Nhập lịch sử</Link>}
+            {import.meta.env.MODE!=='web'&&features.history&&(who.write||who.clinical)&&<Link className={s.historyLink} to="/intake/history-import">Nhập lịch sử</Link>}
             <Link className={s.historyLink} to="/intake/print-sheet">Phiếu dự phòng</Link>
             <Link className={s.historyLink} to="/intake/backfill">Nhập bù</Link>
           </nav>
