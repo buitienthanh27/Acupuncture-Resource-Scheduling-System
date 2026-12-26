@@ -260,7 +260,7 @@ export class PgFlow implements FlowStore {
           FROM jsonb_array_elements(o.ordered_items) WITH ORDINALITY AS s(item,n)),
         o.confirmed_by_user_id,jsonb_build_object('sourceOrder',o.id,'sourceVersion',o.version,'checkedBy',$4::uuid,
           'checkedAt',$5::timestamptz,'employeeId',o.clinical_review->'employeeId','actor',o.confirmed_by_user_id)
-          || jsonb_strip_nulls(jsonb_build_object('primaryGroupId',o.clinical_review->'primaryGroupId','template',o.clinical_review->'template'))
+          || jsonb_strip_nulls(jsonb_build_object('primaryGroupId',o.clinical_review->'primaryGroupId','template',o.clinical_review->'template','secondaryDiagnoses',o.clinical_review->'secondaryDiagnoses'))
       FROM treatment_orders o WHERE o.id=$2 AND o.version=$3`,[v.visitId,source,version,actor,stamp])).rowCount)
     changed((await db.query(`UPDATE visits v SET diagnosis_snapshot=p.diagnosis_snapshot,patient_diagnosis_id=p.patient_diagnosis_id,
       queued_for_bed_at=$3,status='QUEUED_FOR_BED',version=v.version+1,updated_at=$3

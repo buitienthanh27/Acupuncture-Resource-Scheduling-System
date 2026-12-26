@@ -10,7 +10,7 @@ const fields = new Set([
   'machineId','mobility','device','location','station','bedId','start','end','term','recheck','recheckPlanned',
   'row','data','status','approvedAt','endedAt','affected','requiredDeviceType','steps','stepOrder','stepKind',
   'durationMinutes','allowCloseoutHandoff','totalMinutes','defaultSessions','sequence','concurrentPairs',
-  'uses','returnDays','reviewAfter','categoryReviewDay','exam','between','cleanup','transition','move','budgetMs','horizon','candidates',
+  'uses','returnDays','reviewAfter','categoryReviewDay','maxOrderProcedures','exam','between','cleanup','transition','move','budgetMs','horizon','candidates',
   'calendar','timezone','cutoffBeforeEndMinutes','windows','tieBreakMode','waitAlertBypasses','waitAlertMinutes',
   'overdueReminderMinutes','departed','replacement','verifiedUnused','mode','autoPaused','resume','sessionId','assigned','source','bypasses','earlier','later','gate','windowKey','cutoff','until','approvedBy','patientId','courseId','visitId','completed','total','examDeskId','examinerId','at','policyVersion','next',
 ])

@@ -6,9 +6,11 @@
 .scope input[type=radio]{accent-color:var(--cf-green);width:18px;height:18px;min-height:0}
 .fieldPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--cf-space);align-items:start}
 .total{display:grid;gap:6px;min-width:0}
-.item{display:flex;align-items:center;gap:10px;font-size:14px}
-.item span{flex:1;overflow-wrap:anywhere}
-.item small{color:var(--cf-secondary)}
+.item{display:flex;align-items:center;gap:8px;font-size:14px}
+.item span{flex:1;min-width:0;overflow-wrap:anywhere}
+.item span small{display:block;color:var(--cf-secondary);white-space:nowrap}
+.item .replace{width:auto;min-width:103px;flex:none}
+.item button{flex:none;min-width:44px;white-space:nowrap;padding-inline:8px}
+.limit,.limitWarning{font-size:13px;color:var(--cf-secondary)}
+.limitWarning{padding:8px 10px;background:var(--cf-warning-bg,#fff2dd);color:var(--cf-warning,#84480b);border-radius:var(--cf-radius)}
 .error{color:var(--cf-danger)}
-button.finish{background:var(--cf-green);color:white}
-button.finish:hover{background:var(--primary-hover)}

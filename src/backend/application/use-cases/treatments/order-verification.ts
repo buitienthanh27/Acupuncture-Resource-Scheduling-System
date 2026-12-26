@@ -52,7 +52,7 @@ export class OrderVerification {
         patientId:v.patientId,courseId:v.courseId,courseVersion:v.courseVersion,visitId:v.visitId,version:v.version,
         historyRevision:order.historyRevision,packageId:order.packageId,total:order.total,employeeId:a.employeeId,
         basis:v.courseStatus==='ACTIVE'?await this.flow.lastOrder(tx,v):null,orderScope:order.orderScope,
-        diagnosisId:order.diagnosisId,source:r.source,clinicalReason:i.reason,externalVerified:true,allowReorder:false,review:null,
+        diagnosisId:order.diagnosisId,secondaryDiagnosisIds:order.secondaryDiagnosisIds,source:r.source,clinicalReason:i.reason,externalVerified:true,allowReorder:false,review:null,
         ...(order.primaryGroupId?{primaryGroupId:order.primaryGroupId}:{}),
         ...(order.procedures?{procedures:order.procedures}:{}),
       })).value

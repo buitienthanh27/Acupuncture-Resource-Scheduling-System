@@ -32,6 +32,7 @@ export interface Policy {
   uses: number
   returnDays: number
   reviewAfter: number
+  maxOrderProcedures?: number | null | undefined
   categoryReviewDay?: number | null | undefined
   clinicalLimitMode?: 'CATEGORY'|'PROCEDURE'|'BOTH'|null|undefined
   sequence?: 'FIXED' | 'FLEXIBLE'
@@ -98,6 +99,7 @@ export function validateContent(r: Revision) {
     check([p.exam, p.between, p.cleanup, p.move, p.horizon, p.candidates, p.uses, p.returnDays, p.reviewAfter]
       .every(positive) && Number.isSafeInteger(p.transition) && p.transition >= 0
       && Number.isInteger(p.budgetMs) && p.budgetMs >= 50 && p.budgetMs <= 2000
+      && (p.maxOrderProcedures==null||positive(p.maxOrderProcedures))
       && (p.categoryReviewDay==null||positive(p.categoryReviewDay))
       && (p.clinicalLimitMode==null||['CATEGORY','PROCEDURE','BOTH'].includes(p.clinicalLimitMode)), 'INVALID_POLICY')
   }

@@ -92,7 +92,8 @@ function CatalogEditor({selection,ui,data,kind,close,select}:Props&{
   const rows=[...new Set([...Object.keys(left),...Object.keys(right)])].map((k):[string,string,string]=>[k,left[k]??'—',right[k]??'—'])
   return <Panel title={title} subtitle={(code||'Mã mới')+' · v'+version+' · '+(edit?'Bản nháp':states[row!.status])}
     ui={ui} close={close} wide={decision||edit&&(kind==='procedures'||kind==='packages'||kind==='policies')} action={action} danger={mode==='retire'}
-    apply={apply} invalid={changed || (edit && !!error) || (decision && count==null) || (mode==='approve' && (!!status||!approver.trim()))}
+    apply={apply} compactActions={kind==='policies'&&!!apply}
+    invalid={changed || (edit && !!error) || (decision && count==null) || (mode==='approve' && (!!status||!approver.trim()))}
     stale={stale && !changed && (edit||decision)} commit={save}>
     {edit && <>
       <div className={s.twos}>

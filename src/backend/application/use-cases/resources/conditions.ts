@@ -104,7 +104,8 @@ export class ChangeCondition {
       check(group.active,'RETIRED')
       const before=(await this.store.templates(tx,group.id)).find(t=>!t.endedAt)??null
       if(input.kind==='publish'){
-        validateTemplate(input.template)
+        const policy=(await repo.revisions('policies')).find(p=>p.kind==='policies'&&p.status==='ACTIVE')
+        validateTemplate(input.template,policy?.kind==='policies'?policy.data.maxOrderProcedures:null)
         const activeIds=async (kind:'procedures'|'diagnosis-codes')=>
           new Set((await repo.revisions(kind)).filter(r=>r.status==='ACTIVE').map(r=>r.id))
         const procedures=await activeIds('procedures')

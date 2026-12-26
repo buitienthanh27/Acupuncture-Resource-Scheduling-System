@@ -4,6 +4,7 @@ import { startLocalWeb } from './web.mjs'
 import { sandbox } from './demo/database.mjs'
 import { launchBrowser, showStation } from './demo/browser.mjs'
 const draftHandoff=process.argv.includes('--draft-handoff')
+const templateScope=process.argv.includes('--template-scope')
 const unbundledOrder=process.argv.includes('--unbundled-order')
 const categoryReview=process.argv.includes('--category-review')
 const changeCategory=process.argv.includes('--change-category')
@@ -31,7 +32,7 @@ const interruptWorkspace=process.argv.includes('--interrupt-workspace')
 const paperClosure=process.argv.includes('--paper-closure')
 let fixture
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
-  ...(unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
+  ...(templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -305,6 +306,10 @@ clinicalSmoke: try {
     const {prepareBook}=await import('./demo/book-draft.mjs')
     await prepareBook(fixture,id)
   }
+  if(templateScope){
+    const {prepareTemplateScope}=await import('./demo/template-scopes.mjs')
+    await prepareTemplateScope(fixture,id)
+  }
   // Insert independent historical confirmations. Do not edit a signed order to age it.
   async function previousCategory(when,source){
     return (await fixture.pool.query(`
@@ -343,6 +348,12 @@ clinicalSmoke: try {
   const {options}=await read(a)
   const group=a.page.getByLabel('Nhóm bệnh chính')
   await group.selectOption({label:unbundledOrder?'Cổ':'Vai gáy'})
+  if(templateScope){
+    const {checkTemplateScope}=await import('./demo/template-scopes.mjs')
+    await checkTemplateScope({a,button,click,confirm,fixture,id,read,write})
+    assert.deepEqual(errors,[])
+    break clinicalSmoke
+  }
   if(unbundledOrder){
     const template=options.templates.find(t=>t.groupId===options.primaryGroups.find(g=>g.name==='Cổ').id)
     const desired=template.procedures.map(id=>options.methods.find(m=>m.id===id))

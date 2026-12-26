@@ -32,10 +32,10 @@ export function Comparison({rows,current="Hiện tại",proposed="Đề xuất"}
 interface PanelProps {
   title:string; subtitle:string; close():void; children:ReactNode; ui:Controls
   action?:string|undefined; commit?(reason:string):void; invalid?:boolean; wide?:boolean; danger?:boolean
-  extra?:ReactNode; stale?:boolean; optionalReason?:boolean
+  extra?:ReactNode; stale?:boolean; optionalReason?:boolean; compactActions?:boolean
   apply?:{message:string;disabled:boolean;run:(reason:string)=>void}|undefined
 }
-export function Panel({title,subtitle,children,close,ui,action,commit,invalid,wide,danger,extra,stale,apply,optionalReason=false}:PanelProps) {
+export function Panel({title,subtitle,children,close,ui,action,commit,invalid,wide,danger,extra,stale,apply,optionalReason=false,compactActions=false}:PanelProps) {
   const ref=useRef<HTMLDialogElement>(null)
   const guard=useDrawer(ref,ui.busy,close)
   const id=useId()
@@ -81,7 +81,7 @@ export function Panel({title,subtitle,children,close,ui,action,commit,invalid,wi
             onChange={e=>accept(e.target.checked?ui.revision:undefined)}/>Tôi đã đối chiếu dữ liệu mới với bản nháp</label>}
         </fieldset>
       </div>
-      <footer><button disabled={ui.busy} type="button" onClick={guard.leave}>{action?'Hủy':'Đóng'}</button>{extra}
+      <footer data-compact-actions={compactActions}><button disabled={ui.busy} type="button" onClick={guard.leave}>{action?'Hủy':'Đóng'}</button>{extra}
         {action && <button className={danger?s.danger:apply?undefined:s.primary} type="submit" disabled={!!blocked}>
           <Icon name="check"/>{ui.busy?'Đang xử lý…':action}</button>}
         {apply&&<button type="button" className={s.primary} disabled={!!blocked||apply.disabled}

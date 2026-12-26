@@ -29,6 +29,7 @@ Dùng một bộ biến CSS theo vai trò cho cả ứng dụng và các lớp m
 
 - **Liquid Glass có chọn lọc**. Dành một lớp kính mỏng cho điều hướng nổi, thanh thao tác hoặc menu. Mặc định nền sáng đục 90%, blur 12px, viền sáng 1px, bóng nhẹ. Giữ Sidebar A xanh ngọc ổn định. Tránh kính chồng kính, hiệu ứng theo con trỏ và khúc xạ làm méo chữ.
 - Bảng, hồ sơ, biểu mẫu, cảnh báo, thân modal và ngăn chi tiết có nền đặc. Khi không hỗ trợ blur, giảm trong suốt, tương phản cao hoặc hiệu năng kém, dùng nền đặc ngay từ đầu. Che thông tin khi mất quyền bằng cách gỡ nội dung, tuyệt đối không dựa vào blur.
+- Hàng được chọn dùng nền `--cf-selection-surface` và trạng thái ngữ nghĩa phù hợp. Dành vòng focus cho điều hướng bàn phím. Ưu tiên phân cấp bằng chữ và khoảng cách; bỏ vạch nhấn bên trái của hàng chọn và phần tóm tắt quyết định như phạm vi ký.
 - Dùng Be Vietnam Pro, Segoe UI dự phòng. Nội dung 14px, tiêu đề trang 24px, số thời gian thẳng cột. Lưới khoảng cách 4/8px, vùng thao tác cảm ứng tối thiểu 44×44px. Nút chính, phụ, dạng chữ và nguy hiểm dùng cùng chiều cao 40px trên desktop, bo 8px, cùng hành vi focus, nhấn và chờ.
 - Khung bảng lấp đầy phần còn lại, cuộn trong thân, giữ tiêu đề và chân trang. Thử 0, 3 và nhiều dòng. Không bịa dòng, giữ nền trắng khi ít bản ghi. Đổi trang giữ shell và sidebar, chỉ cập nhật vùng cần đổi. Giữ bộ lọc, vị trí cuộn và mục chọn khi còn đúng người và quyền.
 

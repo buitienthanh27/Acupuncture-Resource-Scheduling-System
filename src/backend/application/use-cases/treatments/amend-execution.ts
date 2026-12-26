@@ -44,6 +44,9 @@ export class AmendSessionOrder {
       items.push({orderItemId:clock.uid(),procedureVersionId:id,procedureId:method.procedureId,
         requestedOrder:items.length+1,method,dependsOn:[]})
     }
+    if(i.appendVersionIds.length&&policy.maxOrderProcedures!=null){
+      check(items.length<=policy.maxOrderProcedures,'ORDER_PROCEDURE_LIMIT')
+    }
     const pending=items.filter(x=>!order.started.includes(x.orderItemId))
     const history=await o.orders.history(tx,t.patient)
     check(items.length,'INCOMPLETE_ORDER')

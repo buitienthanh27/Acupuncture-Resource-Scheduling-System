@@ -1,4 +1,5 @@
 import SearchSelect from '../../components/SearchSelect'
+import RecordDiffViewer from '../../components/RecordDiffViewer'
 import {useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {PhaseRules,type PhaseRule} from './PhaseRules'
 import {access} from './administration'
@@ -44,6 +45,35 @@ function TemplateSummary({value,data}:{value:Template;data:ConditionCatalog}){
   </div>
 }
 
+function TemplateHistory({history,data}:{history:Template[];data:ConditionCatalog}){
+  const versions=[...history].sort((a,b)=>b.version-a.version)
+  return <div className={c.templateHistory}>{versions.map((value,index)=>{
+    const prior=versions[index+1]
+    const fields=prior?[
+      {id:'sessions',label:'Số buổi dự kiến',before:prior.sessions?.toString()??null,after:value.sessions?.toString()??null},
+      {id:'procedures',label:'Thủ thuật theo thứ tự',
+        before:prior.procedures.map(id=>lookup(data.procedures,id)).join(' → '),
+        after:value.procedures.map(id=>lookup(data.procedures,id)).join(' → ')},
+      {id:'diagnoses',label:'Mã gợi ý theo thứ tự',before:prior.diagnoses.map(id=>lookup(data.diagnoses,id)).join(', '),
+        after:value.diagnoses.map(id=>lookup(data.diagnoses,id)).join(', ')},
+      {id:'fields',label:'Mục ghi nhận',before:prior.fields.join(', '),after:value.fields.join(', ')},
+      {id:'notes',label:'Ghi chú mẫu',before:prior.notes,after:value.notes},
+    ]:[]
+    const changes=fields.filter(field=>field.before!==field.after)
+    const summary=!prior?'Bản đầu'+(value.sessions==null?'':' · '+value.sessions+' buổi'):
+      changes.map(field=>field.id==='sessions'&&prior.sessions!=null&&value.sessions!=null?
+        prior.sessions+' → '+value.sessions+' buổi':field.label).join(' · ')||'Giữ nội dung của bản trước'
+    return <details key={value.id} className={c.version}>
+      <summary><span><strong>Phiên bản {value.version}</strong><small>{summary}</small></span>
+        <span data-current={!value.endedAt}>{value.endedAt?(index===0?'Đã ngừng sử dụng':'Đã hết hiệu lực'):'Đang áp dụng'}</span>
+      </summary>
+      <TemplateSummary value={value} data={data}/>
+      {prior&&changes.length>0&&<RecordDiffViewer compact title="Thay đổi so với bản trước" fields={changes}
+        beforeLabel={'v'+prior.version} afterLabel={'v'+value.version}/>}
+    </details>
+  })}</div>
+}
+
 function TemplateChoices({label,rows,ids,set}:{label:string;rows:Revision<'procedures'|'diagnosis-codes'>[]
   ids:string[];set:(next:string[])=>void}){
   return <div className={s.field}>
@@ -78,8 +108,10 @@ function Edit({ui,data,selection,close,remember}:Props&{selection:Selection;clos
     diagnoses.some(id=>!source.diagnoses.some(p=>p.id===id&&p.status==='ACTIVE'))
   const labels=fields.split('\n').map(x=>x.trim()).filter(Boolean)
   const repeated=new Set(labels.map(x=>x.toLowerCase())).size!==labels.length
+  const limit=source.policy?.data.maxOrderProcedures
+  const exceedsLimit=limit!=null&&procedures.length>limit
   const invalid=editing?conflict||!name.trim()||!/^[A-Z0-9_-]{1,32}$/.test(code):
-    mode==='publish'&&(!procedures.length||inactive||repeated||labels.some(x=>x.length>128)||
+    mode==='publish'&&(!procedures.length||exceedsLimit||inactive||repeated||labels.some(x=>x.length>128)||
       !!sessions&&(!Number.isSafeInteger(Number(sessions))||Number(sessions)<1))
   const titles={group:'Thêm nhóm bệnh',update:'Sửa nhóm bệnh',publish:current?'Sửa mẫu liệu trình':'Tạo mẫu liệu trình',
     withdraw:'Ngừng áp dụng mẫu',history:'Lịch sử mẫu',status:group?.active?'Ngừng dùng nhóm':'Dùng lại nhóm'}
@@ -107,7 +139,7 @@ function Edit({ui,data,selection,close,remember}:Props&{selection:Selection;clos
     </>}
     {mode==='status'&&<p>{group?.active?'Ngừng gợi ý nhóm và mẫu hiện hành. Các phiên bản trước được giữ lại.':
       'Nhóm sẽ có thể chọn lại. Mẫu cũ vẫn nằm trong lịch sử.'}</p>}
-    {mode==='history'&&history.map(t=><TemplateSummary key={t.id} value={t} data={source}/>)}
+    {mode==='history'&&<TemplateHistory history={history} data={source}/>}
     {mode==='withdraw'&&current&&<TemplateSummary value={current} data={source}/>}
     {mode==='publish'&&<>
       <small>Gợi ý cho bác sĩ khi lập chỉ định. Bản đã ký được giữ nguyên.</small>
@@ -121,6 +153,7 @@ function Edit({ui,data,selection,close,remember}:Props&{selection:Selection;clos
         disabled={!p.data.procedureIds.every(id=>source.procedures.some(x=>x.status==='ACTIVE'&&x.procedureId===id))}>{p.data.name}</option>)}</SearchSelect></label>}
       <TemplateChoices label="Thủ thuật theo thứ tự" rows={source.procedures} ids={procedures} set={choose}/>
       {!procedures.length&&<small>Chọn ít nhất một thủ thuật đang áp dụng.</small>}
+      {exceedsLimit&&<p role="alert">Đã chọn {procedures.length} mục. Tối đa {limit} mục theo chính sách.</p>}
       <label className={s.field}>Số buổi dự kiến<input type="number" min="1" value={sessions} onChange={e=>count(e.target.value)}/></label>
       <TemplateChoices label="Mã bệnh gợi ý" rows={source.diagnoses} ids={diagnoses} set={codes}/>
       <small>Mã đầu tiên là gợi ý chính. Các mã sau là gợi ý kèm.</small>

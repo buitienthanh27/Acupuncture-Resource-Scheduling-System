@@ -13,7 +13,7 @@ const orderScope=z.strictObject({orderId:id,version,duration:z.enum(['VISIT','CO
 const entry=z.strictObject({packageId:id.optional(),diagnosisId:id.optional(),primaryGroupId:id.optional(),
   procedures:z.array(id).max(32),total:version.optional(),source:text.max(120).optional()})
 const draft={...exam,orderScope,draftVersion:version.optional(),result:text.max(500).optional(),historyRevision:text.max(128),packageId:id.nullable().optional(),templateId:id.optional(),diagnosisId:id,
-  total:version,source:text.max(120),procedures:z.array(id).min(1).max(32).optional(),
+  total:version,source:text.max(120),secondaryDiagnosisIds:z.array(id).max(32).optional(),procedures:z.array(id).min(1).max(32).optional(),
   primaryGroupId:id.optional(),overlapRuleId:id.optional(),runWithDirect:z.tuple([id,id]).optional()}
 const evidence=z.strictObject({source:text.max(120),reason:text.max(500)})
 const record={...visit,courseId:id}
@@ -69,7 +69,7 @@ const command=z.discriminatedUnion('action',[
     decision:z.enum(['REUSE','EXAM','SIGN']),reason:text.max(255),sourceOrderId:id.optional(),sourceVersion:version.optional(),
     originalSeen:z.literal(true).optional(),order:z.strictObject({
       orderScope,historyRevision:draft.historyRevision,packageId:draft.packageId,diagnosisId:id,total:version,
-      primaryGroupId:draft.primaryGroupId,procedures:draft.procedures,
+      primaryGroupId:draft.primaryGroupId,procedures:draft.procedures,secondaryDiagnosisIds:draft.secondaryDiagnosisIds,
     }).optional()}).refine(v=>v.decision==='REUSE'?!!(v.sourceOrderId&&v.sourceVersion)&&!v.order:
       !v.sourceOrderId&&!v.sourceVersion&&(v.decision==='SIGN')===!!v.order),
   z.strictObject({...visit,action:z.literal('CORRECT_OWN_RECEPTION'),reason:text.max(255)}),

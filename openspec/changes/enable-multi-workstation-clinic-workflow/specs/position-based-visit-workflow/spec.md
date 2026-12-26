@@ -681,11 +681,14 @@ Mỗi bệnh chi tiết SHALL thuộc một nhóm. Mỗi nhóm có một mẫu h
 - **GIVEN** lượt cũ dùng mẫu Vai bản 1
 - **WHEN** người có quyền sửa mẫu, phát hành bản 2 rồi ngừng dùng
 - **THEN** bản 1 còn truy được, bản 2 không còn gợi ý cho lượt mới sau ngừng, không thay dữ liệu đã ký
+- **AND** lịch sử hiển thị hiệu lực và nội dung thay đổi đối chiếu với bản lưu trước
 
 #### Scenario: POS-25-S2 Chỉ định thật
 - **GIVEN** mẫu có ba kỹ thuật, một mã gợi ý
 - **WHEN** bác sĩ thay một mục, thêm mã kèm và xác nhận chỉ lượt này
 - **THEN** kiểm số mục theo chính sách, lưu bản đã ký riêng, loại, mã chính, mã kèm và mẫu phân biệt, không tự sửa lượt sau
+- **AND** bác sĩ kiểm được đúng người bệnh, từng mục thủ thuật và phạm vi áp dụng trong hộp thoại ký
+- **AND** khóa thêm mục khi đã đủ giới hạn, cho thay tại chỗ và giữ đủ các mục khi mẫu cũ vượt giới hạn để bác sĩ tự điều chỉnh
 
 #### Scenario: POS-25-S3 Hai loại dùng cùng gói
 - **GIVEN** dữ liệu giả có hai loại A và B cùng dùng gói X, chỉ A có cấu hình hiệu lực cho cặp pha máy của P với pha trực tiếp của Q

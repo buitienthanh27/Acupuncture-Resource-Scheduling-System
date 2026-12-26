@@ -1,6 +1,6 @@
 import {historyRights} from '../intake/history'
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ReactNode} from 'react'
-import {Link} from 'react-router'
+import {Link,useNavigate} from 'react-router'
 import mark from '../../app/mark.svg'
 import {useSaveNotice} from '../../shared/ui/Feedback'
 import {useDraft} from '../DraftGuard'
@@ -17,7 +17,7 @@ import {ReviewQueue} from './ReviewQueue'
 import {CourseRecord,doctorTask} from '../../components/CourseRecord'
 import {sendClinical} from '../../apis/clinical.api'
 import {PaperCourse} from './PaperCourse'
-import {LoadingSkeleton} from '../../shared/ui/Workspace'
+import {ActionMenu,LoadingSkeleton} from '../../shared/ui/Workspace'
 import {Dispatch} from './Dispatch'
 import {Running} from './Workspace'
 import {ShiftHours} from './ShiftHours'
@@ -55,6 +55,7 @@ const messages:Record<string,string>={
   SOURCE_REQUIRED:'Cần bác sĩ đối chiếu phiếu gốc trước khi ký.',
   INVALID_WINDOW:'Giờ mới phải còn trong ngày và không trùng ca kế tiếp.',
   OUTSIDE_WINDOW:'Không đủ thời gian trong ca. Kiểm tra lại lịch làm việc.',
+  ORDER_PROCEDURE_LIMIT:'Số mục thủ thuật vượt giới hạn của chính sách hiện hành.',
   PROCEDURE_LIMIT:'Có thủ thuật đã đạt giới hạn. Cần bác sĩ rà lại chỉ định.',
   COURSE_OVERRUN:'Lượt vượt số buổi cần xác nhận lại trước khi phân hoặc bắt đầu.',
   HISTORY_REVIEW:'Cần rà lại lịch sử điều trị trước khi tiếp tục.',
@@ -193,13 +194,23 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   const controls:Control={busy:busy||staleVisit,send,refresh:refreshAll,exit:confirmExit}
   const warning=error||notice||(failed?'Đã ngắt kết nối. Tải lại danh sách để đối chiếu.':root?.error||detail?.error)
   const title=board?'Điều phối điều trị':names[position]
-  return <div className={base.shell+' '+s.shell}>
+  const navigate=useNavigate()
+  return <div className={base.shell+' '+s.shell} data-doctor={doctor}>
     <header className={base.bar}><strong><img src={mark} alt=""/>ClinicFlow</strong>
-      <div><Link to="/change-password">{user.displayName}</Link>
+      <div className={s.sessionLinks}><Link to="/change-password">{user.displayName}</Link>
         {historyRights(user).visible&&<Link to="/worklist?history=1">Nhập lịch sử</Link>}
         {user.positions?.filter(p=>p!==position).map(p=><button key={p} disabled={busy}
           onClick={()=>leave(()=>changeRole(p))}>Chuyển sang {names[p]}</button>)}
         <button disabled={busy} onClick={()=>leave(logout)}>Đăng xuất</button></div>
+      {doctor&&<div className={s.accountMenu}>
+        <span aria-hidden="true" title={user.displayName}>{user.displayName}</span>
+        <ActionMenu label={user.displayName+' · Menu tài khoản'} disabled={busy} actions={[
+          {label:'Đổi mật khẩu',run:()=>leave(()=>navigate('/change-password'))},
+          ...(historyRights(user).visible?[{label:'Nhập lịch sử',run:()=>leave(()=>navigate('/worklist?history=1'))}]:[]),
+          ...(user.positions??[]).filter(p=>p!==position).map(p=>({label:'Chuyển sang '+names[p],run:()=>leave(()=>changeRole(p))})),
+          {label:'Đăng xuất',run:()=>leave(logout)},
+        ]}/>
+      </div>}
     </header>
     <main data-clinical-workspace className={s.main}>
       <div className={s.toolbar}><h1>{title}</h1>
@@ -229,7 +240,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
           <MedicalRecords jobs={jobs} selected={selection} target={target} source={source}
             detailError={!!detail?.error} viewer={user.id} busy={busy} control={controls} draft={edit} pick={pick}/>
         </Suspense>
-        :<div className={s.split+' '+w.columns} data-selected={!!target}>
+        :<div className={s.split+' '+w.columns+(doctor?' '+w.doctorColumns:'')} data-selected={!!target}>
           <section className={s.list} aria-label="Danh sách công việc">
             <div className={s.head}><h2>{doctor?'Việc tại bàn khám':'Được phân công'}</h2><b>{jobs.length}</b></div>
             <div className={s.scroll}>{jobs.map(j=><button className={s.row} key={j.visitId} aria-current={j===target}
@@ -242,10 +253,15 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
           <section className={s.panel}>
             {!target?<div className={s.empty}><Icon name={doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':'Chọn một lượt'}</h2>
               <p>{missing?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p></div>:
-              <><div className={s.head}>
+              <><div className={s.head+(doctor?' '+s.doctorHeader:'')}>
                 <button className={s.back} onClick={()=>pick('')}>Quay lại</button>
-                <h2>{target.patientName}</h2><small>{target.patientCode}</small>
-                <span className={s.chip}>{source?.deskCode||source?.bedCode||target.next}</span>
+                {doctor?<div className={s.doctorIdentity}>
+                  <h2>{target.patientName}</h2><small>{target.patientCode}</small>
+                  <span className={s.chip}>{source?.deskCode||source?.bedCode||target.next}</span>
+                </div>:<>
+                  <h2>{target.patientName}</h2><small>{target.patientCode}</small>
+                  <span className={s.chip}>{source?.deskCode||source?.bedCode||target.next}</span>
+                </>}
               </div>
               {source&&source.visitId===target.visitId?
                 isRecord?<CourseRecord key={[target.visitId,source.recordId,source.recordVersion,source.query?.id,source.courseVersion,source.closure?.requestReason,source.closure?.reviewedAt].join(':')}

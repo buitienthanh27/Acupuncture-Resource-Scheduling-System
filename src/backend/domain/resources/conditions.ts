@@ -32,9 +32,10 @@ export type ConditionChange =
   | {kind:'publish'; id:string; version:number; template:TreatmentTemplate}
   | {kind:'withdraw'; id:string; version:number}
 
-export function validateTemplate(t:TreatmentTemplate) {
+export function validateTemplate(t:TreatmentTemplate,maxOrderProcedures?:number|null) {
   check(t.sessions===null || (Number.isSafeInteger(t.sessions)&&t.sessions>0),'INVALID_DATA')
   check(t.procedures.length>0,'MISSING_STEPS')
+  check(maxOrderProcedures==null||t.procedures.length<=maxOrderProcedures,'ORDER_PROCEDURE_LIMIT')
   for(const values of [t.fields,t.procedures,t.diagnoses]){
     const normalized=values.map(x=>x.trim().normalize('NFC').toLowerCase())
     check(!normalized.includes('') && new Set(normalized).size===normalized.length,'INVALID_DATA')

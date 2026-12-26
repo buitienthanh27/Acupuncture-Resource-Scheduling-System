@@ -22,6 +22,7 @@ export type TreatmentTemplate={id:string;groupId:string;version:number;sessions:
 export type Options={previous?:{source:string;code:string}|null;templates:TreatmentTemplate[];timeline:{primaryCode:string;completedAt:number}[];lastCode:string|null;historyRevision:string;reviewRequired:boolean;primaryGroups:Named[];diagnoses:Named[];
   categoryNotices?:{categoryId:string;origin:string|null;day:number|null;status:'UNKNOWN'|'DUE'}[];
   currentCategoryId?:string|null;
+  maxOrderProcedures?:number|null;
   clinicalLimitMode?:'CATEGORY'|'PROCEDURE'|'BOTH';
   packages:Bundle[];methods:Method[];buffers:{between:number;transition:number;cleanup:number}}
 export type Issue={id:string;stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'|'STOP'|'TIME';reason:string;at:number;employee:string;ackAt?:number;ackBy?:string}
@@ -29,7 +30,7 @@ export const issueNames={REFUSED:'Từ chối thủ thuật',DEVICE:'Sự cố t
 export type Phase={plannedStart:number;plannedEnd:number;actualStart:number|null;actualEnd:number|null;id:string;kind:string;status:string;method:string;employee:string;equipment:string|null;start:number;end:number}
 export type Step=Pick<Phase,'kind'|'method'|'status'> & {id:string;started:number|null;finished:number|null;early?:boolean;deadline:number|null;planned:number;minutes:number;pauseId:string|null;resumeApproved:boolean;canApproveResume?:boolean;latest:number|null;canStart:boolean;canFinish:boolean;earliest:number|null}
 export type ReviewDraft={orderScope?:OrderBase & {duration:Duration};draftVersion?:number;visitId:string;visitVersion:number;examVersion:number;historyRevision:string;result?:string;
-  packageId?:string|null;templateId?:string;diagnosisId:string;total:number;source:string;primaryGroupId?:string;
+  packageId?:string|null;templateId?:string;diagnosisId:string;secondaryDiagnosisIds?:string[];total:number;source:string;primaryGroupId?:string;
   overlapRuleId?:string;runWithDirect?:[string,string];procedures?:string[]}
 export type ReviewStatus={id:string;version:number;status:'OPEN'|'READY'|'RETURNED'|'DECLINED';
   response:string|null;note:string|null;needsCategory:boolean;needsDiagnosis:boolean;draft:ReviewDraft}

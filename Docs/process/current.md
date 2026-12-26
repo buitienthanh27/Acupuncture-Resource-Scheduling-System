@@ -6,6 +6,12 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-225-436
+
+**26/12/2026 · Mẫu và phạm vi ký.** Mã kèm được lưu theo phiên bản trong chỉ định. Số mục thủ thuật tối đa là tùy chọn của phiên bản chính sách từ migration 086. Bản ký giữ nguồn mẫu và phạm vi có hiệu lực cho đúng lượt hoặc phần còn lại của đợt. [Hướng dẫn và kiểm thử 2.25, 4.36](evidence/oc07-template-publishing-and-signing.md).
+
+Chủ dự án đã chốt 2.25, 4.36 và UX Bàn khám. Bác sĩ đối chiếu kết quả và liệu trình song song trên desktop, nhận biết phạm vi ở nơi ký và thao tác được trên 320–390 px. Phạm vi, số mục và phiên bản ký dùng quy tắc hiện hành.
+
 ## OC07-35-523
 
 **26/12/2026 · Quyết định chuyên môn và lịch sử mẫu.** Kiểm đúng người, lượt, nhóm và phiên bản lịch sử khi rà. Theo Q98, bác sĩ có thể ký danh sách thủ thuật riêng. Migration 085 ghi phiên bản chỉ định cho công đoạn mới sau khi đối chiếu mục đã ký. [Hướng dẫn và kiểm thử 3.5, 5.23](evidence/oc07-clinical-decisions-and-template-history.md).

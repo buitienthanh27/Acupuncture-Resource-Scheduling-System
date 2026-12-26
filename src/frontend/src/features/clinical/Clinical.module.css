@@ -1,6 +1,7 @@
 .shell.shell{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;min-width:0;overflow:hidden;color:var(--ink);background:var(--paper);font-size:14px}
 .shell>header{min-height:60px}
 .shell>header a{color:inherit}
+.shell>header>.accountMenu{display:none}
 .main{display:flex;min-width:0;min-height:0;flex-direction:column;padding:14px clamp(14px,2vw,34px) 18px;gap:12px}
 .main :is(h1,h2,h3,p){margin:0;overflow-wrap:anywhere;line-height:1.42}
 .main h1{font-size:clamp(21px,2vw,29px);letter-spacing:-.035em}
@@ -9,7 +10,7 @@
 .main small{color:#486660;font-size:12px;font-variant-numeric:tabular-nums}
 .main :is(button,input,select,textarea){min-width:0;max-width:100%;font:inherit;font-size:14px;min-height:42px}
 .main button{font-weight:600;padding:9px 14px}
-.main :focus-visible{outline:3px solid #167674;outline-offset:-3px}
+.main :focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 @media(pointer:coarse){
   .shell .main button,.shell.shell>header button{min-height:44px}
   .shell .toolbar button,.shell .line button[aria-label]{min-width:44px}
@@ -28,6 +29,8 @@
 .toolbar button,.line button[aria-label]{padding:8px;min-width:42px}
 .chip,.head b{background:#dcf4e9;color:#09584c;font-size:12px;font-weight:600;border-radius:20px;padding:6px 11px}
 .head b{margin-left:0!important}
+.head>.doctorIdentity{display:flex;flex:1;min-width:0;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+.doctorIdentity small{white-space:nowrap}
 .split,.board{flex:1;min-height:0;display:grid;grid-template-columns:minmax(270px,26%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:16px}
 .panel,.list,.metrics{border:1px solid #d3e1db;border-radius:16px;background:white;box-shadow:0 2px 7px #0c382f06}
 .panel,.list{display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}
@@ -48,7 +51,7 @@
 .row span,.reviewRow span{font-size:13px;color:#486660}
 .wide{grid-column:1/-1}
 .shell .row:hover,.shell .reviewRow:hover{background:#f2f8f4}
-.shell .row[aria-current=true]{background:#e0f5ec;box-shadow:inset 4px 0 #006356;color:#00493e}
+.shell .row[aria-current=true]{background:var(--cf-selection-surface);color:var(--cf-text)}
 .shell .search{margin:12px;width:auto}
 .empty,.start{text-align:center;margin:auto!important;color:#486660;padding:36px 16px;display:grid;justify-items:center;gap:10px}
 .start{margin-top:8vh!important}
@@ -123,6 +126,19 @@
  .nav span{display:none}
 }
 @media(max-width:760px){
+ .shell[data-doctor=true]>header{flex-wrap:nowrap;padding-block:4px}
+ .shell[data-doctor=true]>header>.sessionLinks{display:none}
+ .shell[data-doctor=true]>header>.accountMenu{display:flex}
+ .shell[data-doctor=true]>header>.accountMenu span{min-width:0;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .shell[data-doctor=true]>header>.accountMenu button{width:44px;min-height:44px;flex:none;color:white}
+ .doctorHeader .doctorIdentity h2{flex-basis:100%}
+ .doctorHeader .doctorIdentity{gap:2px 6px}
+ .doctorHeader .doctorIdentity .chip{margin-inline-start:0;padding:2px 6px}
+ .shell[data-doctor=true] .toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 6px;justify-items:start}
+ .shell[data-doctor=true] .toolbar>h1{grid-column:span 2}
+ .shell[data-doctor=true] .toolbar>button{margin:0}
+ .shell[data-doctor=true] .toolbar>button:last-child{grid-column:3;grid-row:1;min-height:44px;min-width:44px}
+ .shell[data-doctor=true] .queueButton{grid-column:2/4;min-width:0}
  .shell>header{padding:8px 12px;min-height:54px;display:flex;gap:8px;flex-wrap:wrap}
  .shell>header>strong{font-size:0;gap:0}
  .shell>header>div{display:flex;gap:6px;flex-wrap:wrap;min-width:0;flex:1;justify-content:flex-end;align-items:center}

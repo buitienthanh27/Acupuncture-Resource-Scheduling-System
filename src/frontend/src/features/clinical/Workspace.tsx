@@ -38,7 +38,7 @@ export function Action({busy,children,disabled,type='button',className='',...res
   </button>
 }
 
-export function Sheet({title,children,dismiss,busy=false}:{title:string;children:ReactNode;dismiss:()=>void;busy?:boolean}){
+export function Sheet({title,children,dismiss,busy=false,footer}:{title:string;children:ReactNode;dismiss:()=>void;busy?:boolean;footer?:ReactNode}){
   const ref=useRef<HTMLDialogElement>(null),id=useId()
   const outside=useOutside(ref,()=>{if(!busy)dismiss()})
   useEffect(()=>{
@@ -51,5 +51,6 @@ export function Sheet({title,children,dismiss,busy=false}:{title:string;children
       <button aria-label="Đóng chi tiết" disabled={busy} onClick={dismiss}><Icon name="close"/></button>
     </header>
     <div className={w.sheetBody}>{children}</div>
+    {footer&&<footer className={w.sheetFoot}>{footer}</footer>}
   </dialog>
 }

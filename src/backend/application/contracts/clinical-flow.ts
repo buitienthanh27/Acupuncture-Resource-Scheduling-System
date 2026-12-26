@@ -34,12 +34,12 @@ type BookEntry={packageId?:string|undefined;diagnosisId?:string|undefined;primar
 type OrderScope={orderId:string;version:number;duration:'VISIT'|'COURSE'}
 type Exam=Visit & {examVersion:number}
 export type OrderDraft=Exam & {draftVersion?:number|undefined;orderScope?:OrderScope|undefined;result?:string|undefined;historyRevision:string;packageId?:string|null|undefined;templateId?:string|undefined;
-  diagnosisId:string;total:number;source:string;primaryGroupId?:string|undefined;overlapRuleId?:string|undefined;
+  diagnosisId:string;secondaryDiagnosisIds?:string[]|undefined;total:number;source:string;primaryGroupId?:string|undefined;overlapRuleId?:string|undefined;
   runWithDirect?:[string,string]|undefined;procedures?:string[]|undefined}
 export type AssessmentEvidence={source:string;reason:string}
 export type ReviewPart='CATEGORY'|'DIAGNOSIS'
 export type VerificationKind='FORGOT_BOOK'|'OUTSIDE_ORDER'
-export type VerificationOrder=Pick<OrderDraft,'orderScope'|'historyRevision'|'packageId'|'diagnosisId'|'total'|'primaryGroupId'|'procedures'>
+export type VerificationOrder=Pick<OrderDraft,'orderScope'|'historyRevision'|'packageId'|'diagnosisId'|'secondaryDiagnosisIds'|'total'|'primaryGroupId'|'procedures'>
 type Session={visitId:string;sessionVersion:number}
 export type ManualRequest={
   revision:string;choice:{visit:string;bed:string;employee:string|null;machine:string|null;

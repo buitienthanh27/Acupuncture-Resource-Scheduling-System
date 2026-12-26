@@ -1,0 +1,8 @@
+.codes{display:grid;justify-items:start;gap:var(--cf-gap);min-width:0}
+.codes:empty{display:none}
+.codes label,.codes ul{width:100%;min-width:0}
+.label{font-size:13px;font-weight:600}
+.codes ul{display:grid;gap:4px;list-style:none;margin:0;padding:0}
+.codes li{display:flex;justify-content:space-between;align-items:center;gap:var(--cf-gap);min-width:0}
+.codes li span{min-width:0;overflow-wrap:anywhere}
+.codes li button{flex:none;min-width:44px;white-space:nowrap;padding-inline:8px}

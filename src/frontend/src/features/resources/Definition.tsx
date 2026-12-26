@@ -7,7 +7,7 @@ import s from './Resources.module.css'
 export const types:Record<Kind,string>={procedures:'thủ thuật',packages:'gói điều trị','diagnosis-codes':'mã bệnh',policies:'chính sách'}
 const steps={DIRECT:'Trực tiếp',SETUP_DIRECT:'Thiết lập máy',MACHINE_RUN:'Chạy máy và giám sát',CLOSEOUT:'Kết thúc'}
 const policyLabels={
-  exam:'Khám đầu (phút)',between:'Đệm giữa thủ thuật (phút)',cleanup:'Dọn cuối lượt (phút)',transition:'Nhân viên chuyển việc (phút)',
+  exam:'Khám đầu (phút)',between:'Đệm giữa thủ thuật (phút)',cleanup:'Vệ sinh cuối lượt (phút)',transition:'Nhân viên chuyển việc (phút)',
   move:'Di chuyển máy (phút)',uses:'Số lần tối đa mỗi thủ thuật',returnDays:'Số ngày sau khi hoàn tất thủ thuật thay thế',
   reviewAfter:'Số buổi liên tiếp trước khi rà soát mã bệnh',horizon:'Khoảng lập kế hoạch (phút)',
   budgetMs:'Thời gian tính (50–2.000 ms)',candidates:'Số phương án tối đa',
@@ -23,7 +23,7 @@ const groups:[string,Key[]][]=[
 const clinicalModes={CATEGORY:'Theo nhóm bệnh',PROCEDURE:'Theo số lần thủ thuật',BOTH:'Kết hợp cả hai'}
 export function VersionSummary({kind,entries}:{kind:Kind;entries:Record<string,string>}){
   const sections:[string,string[]][]=kind==='policies'?
-    [['Kiểm điều kiện điều trị',['Chế độ kiểm','Ngày nhắc rà nhóm']],
+    [['Kiểm điều kiện điều trị',['Chế độ kiểm','Ngày nhắc rà nhóm','Số mục thủ thuật tối đa']],
       ...groups.map(([title,fields]):[string,string[]]=>[title,fields.map(k=>policyLabels[k])]),
       ['Trình tự thủ thuật',['Thứ tự','Đồng thời']]]:
     [['Nội dung phiên bản',Object.keys(entries)]]
@@ -63,6 +63,7 @@ export function values(f:Form,data:Catalog):Record<string,string> {
   if(f.kind==='policies'){
     for(const k of keys) entries[policyLabels[k]]=String(f.data[k])
     entries['Chế độ kiểm']=f.data.clinicalLimitMode?clinicalModes[f.data.clinicalLimitMode]:'Theo cấu hình hiện tại'
+    entries['Số mục thủ thuật tối đa']=String(f.data.maxOrderProcedures??'Chưa đặt')
     entries['Ngày nhắc rà nhóm']=String(f.data.categoryReviewDay??'Chưa cấu hình')
   }
   if('sequence' in f.data){
@@ -92,7 +93,9 @@ export function problem(f:Form,data:Catalog) {
   }
   if(f.kind==='policies'){
     const p=f.data
-    if(!(p.cleanup>0)) return 'Đệm dọn cuối lượt phải lớn hơn 0.'
+    if(p.maxOrderProcedures!=null&&(!Number.isInteger(p.maxOrderProcedures)||p.maxOrderProcedures<1))
+      return 'Số mục thủ thuật tối đa cần là số nguyên dương hoặc để trống.'
+    if(!(p.cleanup>0)) return 'Vệ sinh cuối lượt phải lớn hơn 0.'
     if(keys.some(k=>!Number.isInteger(p[k])||p[k]<(k==='transition'?0:1)) || p.budgetMs<50 || p.budgetMs>2000)
       return 'Kiểm tra định mức, giới hạn và thời gian tính.'
   }
@@ -195,13 +198,15 @@ function PolicyForm({p,set,data}:{p:Policy;set(p:Policy):void;data:Catalog}) {
         onChange={e=>set({...p,clinicalLimitMode:e.target.value as keyof typeof clinicalModes})}>
         {Object.entries(clinicalModes).map(([value,label])=><option key={value} value={value}>{label}</option>)}
       </select></label>
+      <label className={s.field}>Số mục thủ thuật tối đa<input type="number" min={1} value={p.maxOrderProcedures??''}
+        onChange={e=>set({...p,maxOrderProcedures:e.target.value?e.target.valueAsNumber:null})}/></label>
       <small>Rà chuỗi mã bệnh áp dụng ở cả ba chế độ.</small>
     </section>}
     {groups.map(([label,list])=><section key={label} className={s.block}><h3>{label}</h3>
       <div className={s.twos}>{list.map(k=><label key={k} className={s.field}>{policyLabels[k]}
         <input type="number" required min={k==='transition'?0:k==='budgetMs'?50:1} max={k==='budgetMs'?2000:undefined}
           value={Number.isNaN(p[k])?'':p[k]} onChange={e=>set({...p,[k]:e.target.valueAsNumber})}/></label>)}</div>
-      {list.includes('cleanup') && <small>Đệm đã bao gồm vệ sinh. Không cộng thêm thời gian dọn.</small>}
+      {list.includes('cleanup') && <small>Đệm dành cho chuyển tiếp giữa hai thủ thuật cùng lượt. Vệ sinh tính riêng sau thủ thuật cuối, trước khi dùng lại giường.</small>}
       {list.includes('reviewAfter')&&<>
         {(p.categoryReviewDay!=null||data.policies.some(policy=>policy.data.categoryReviewDay!=null))&&
           <label className={s.field}>Ngày lịch nhắc rà nhóm bệnh chính

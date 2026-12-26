@@ -21,6 +21,7 @@ export async function reuseOrder(o:OrderDependencies,store:FlowStore,tx:Tx,v:Flo
   const active=await visits.active(v.patientId),course=await visits.openCourse(v.patientId)
   check(active&&active.id===v.visitId&&course,'STALE_REVISION')
   const review=await inspect(o,tx,active,course,state)
+  check(review.policy.maxOrderProcedures==null||review.order.items.length<=review.policy.maxOrderProcedures,'RECHECK_REQUIRED')
   check(!review.changed&&!review.overrun&&!review.affected.hold.length&&!review.chart.history.reviewRequired&&
     review.order.items.every(item=>review.catalog.methods.some(m=>m.id===item.procedureVersionId)),'RECHECK_REQUIRED')
   return {visitId:v.visitId,status:active.state,version:active.version,sourceOrderId:source.orderId,

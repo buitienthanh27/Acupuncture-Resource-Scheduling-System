@@ -312,6 +312,9 @@
   .shell[data-web=true] .office>.tabs select { display:block; width:100%; font-weight:600; color:var(--teal) }
   .shell[data-web=true] .drawer footer { flex-wrap:wrap; gap:8px; padding:12px }
   .shell[data-web=true] .drawer footer button { padding-inline:12px }
+  .shell[data-web=true] .drawer footer[data-compact-actions=true]{gap:5px;padding-inline:8px;flex-wrap:nowrap}
+  .shell[data-web=true] .drawer footer[data-compact-actions=true] button{gap:4px;padding-inline:7px;font-size:12px;white-space:nowrap}
+  .shell[data-web=true] .drawer footer[data-compact-actions=true] button svg{display:none}
 }
 .shell[data-web=true] .office,.shell[data-web=true] .layout { min-width:0 }
 @media(max-width:750px){

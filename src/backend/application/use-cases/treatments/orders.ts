@@ -11,13 +11,26 @@ import { categoryNoticeFor,recordCategoryDecision } from '../../../domain/clinic
 type State=Awaited<ReturnType<OrderDependencies['windows']['current']>>
 
 export function treatmentProgram(catalog:Awaited<ReturnType<OrderDependencies['resources']['treatmentOptions']>>,
-  input:{packageId?:string|null|undefined;procedures?:readonly string[]|undefined}):OrderProgram{
+  input:{packageId?:string|null|undefined;procedures?:readonly string[]|undefined},maxOrderProcedures?:number|null):OrderProgram{
   const selected=input.packageId?catalog.packages.find(p=>p.id===input.packageId):null
   if(input.packageId)requireFact(selected,'STALE_REVISION')
   const procedureIds=input.procedures??selected?.procedureIds
   requireFact(procedureIds?.length&&(!input.procedures||new Set(procedureIds).size===procedureIds.length),'INVALID_COMMAND')
+  requireFact(maxOrderProcedures==null||procedureIds.length<=maxOrderProcedures,'ORDER_PROCEDURE_LIMIT')
   requireFact(procedureIds.every(id=>catalog.methods.some(method=>method.procedureId===id)),'STALE_REVISION')
   return selected?{...selected,procedureIds}:{id:null,version:0,sequence:'FIXED' as const,procedureIds}
+}
+
+export function secondaryDiagnosisSnapshots(catalog:Awaited<ReturnType<OrderDependencies['resources']['treatmentOptions']>>,
+  primary:{id:string;code:string},ids:readonly string[]=[]){
+  const codes=new Set([primary.code])
+  return ids.map(id=>{
+    const match=catalog.diagnoses.find(item=>item.id===id)
+    requireFact(match,'STALE_REVISION')
+    requireFact(!codes.has(match.code),'INVALID_COMMAND')
+    codes.add(match.code)
+    return match
+  })
 }
 
 export function selectedTemplate(catalog:Awaited<ReturnType<OrderDependencies['resources']['treatmentOptions']>>,
@@ -90,7 +103,7 @@ export class ReadOrderOptions {
       return {actorId:actor,visitId,version:visit.version,courseVersion:course.version,configVersion:state.configVersion,
         epoch:state.epoch,historyRevision,packages,methods:catalog.methods,diagnoses:catalog.diagnoses,
         primaryGroups:catalog.primaryGroups??[],templates:catalog.templates??[],categoryNotices,
-        currentCategoryId,clinicalLimitMode:policy.clinicalLimitMode??'BOTH',
+        currentCategoryId,maxOrderProcedures:policy.maxOrderProcedures??null,clinicalLimitMode:policy.clinicalLimitMode??'BOTH',
         buffers:{between:policy.between,transition:policy.transition,cleanup:policy.cleanup},
         policyVersion:policy.version,returnDays:policy.returnDays,reviewAfter:policy.reviewAfter,
         reviewRequired:review.required,consecutive:review.consecutive,lastCode:chart.diagnoses[0]?.primaryCode??null,
@@ -103,7 +116,7 @@ export class ReadOrderOptions {
 
 interface OrderInput extends VisitTarget {
   orderScope?:OrderScope|undefined;basis?:(OrderBase & {primaryGroupId?:string|null})|null;draftVersion?:number|undefined
-  historyRevision:string;packageId?:string|null|undefined;templateId?:string|undefined;total:number;employeeId:string;diagnosisId:string
+  historyRevision:string;packageId?:string|null|undefined;templateId?:string|undefined;total:number;employeeId:string;diagnosisId:string;secondaryDiagnosisIds?:readonly string[]|undefined
   source:string;clinicalReason:string;allowReorder:boolean;externalVerified:boolean
   exam?:{examId:string;result:string}|undefined
   confirmTotal?:true
@@ -139,11 +152,12 @@ export class ConfirmOrder {
         if(held)await d.security.require(tx,user.actor,'exam:complete')
         const {chart,catalog,policy,historyRevision,review,currentCategoryId}=await evaluate(d,tx,user.actor,v,course,state,!!input.templateId)
         requireFact(input.historyRevision===historyRevision,'STALE_REVISION')
-        const pkg=treatmentProgram(catalog,input)
+        const pkg=treatmentProgram(catalog,input,policy.maxOrderProcedures)
         const template=selectedTemplate(catalog,input)
         requireFact(!input.procedures||!input.allowReorder,'INVALID_COMMAND')
         const code=catalog.diagnoses.find(c=>c.id===input.diagnosisId)
         requireFact(code&&await d.resources.activeDiagnosis(tx,code.id),'STALE_REVISION')
+        const secondaryDiagnoses=secondaryDiagnosisSnapshots(catalog,code,input.secondaryDiagnosisIds)
         requireFact(!input.allowReorder||pkg.sequence==='FLEXIBLE','REORDER_FORBIDDEN')
         requireFact(course.status==='PENDING_INITIAL_EXAM'||course.total===input.total,'STALE_REVISION')
         const items=[]
@@ -214,7 +228,7 @@ export class ConfirmOrder {
           ...(input.draftVersion?{draftVersion:input.draftVersion}:{}),...(runWithDirect?{runWithDirect}:{}),visit:next.visit,orderId,pkg,items,sequence:next.sequence,policyVersion:policy.version,
           ...(primaryGroupId?{primaryGroupId}:{}),...(input.overlapRuleId?{overlapRuleId:input.overlapRuleId}:{}),
           ...(categoryAssessment?{categoryAssessment}:{}),...(template?{template}:{}),
-          diagnosis:confirmed,previousId:confirmed.supersedesId,code,review:decision,total:input.total,external})
+          diagnosis:confirmed,previousId:confirmed.supersedesId,code,secondaryDiagnoses,review:decision,total:input.total,external})
         if(categoryAssessment&&!input.approved)await d.security.record(tx,{
           actor:user.actor,entityType:'visit',entity:v.id,event:'PRIMARY_CATEGORY_REVIEWED',at:state.now,
           reason:categoryAssessment.reason,before:{groupId:categoryAssessment.categoryId},

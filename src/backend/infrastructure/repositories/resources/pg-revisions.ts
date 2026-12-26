@@ -41,7 +41,8 @@ export class PgRevisions {
       WHEN v.ended_at IS NULL THEN 'DRAFT' WHEN v.retired_at IS NOT NULL THEN 'RETIRED' ELSE 'SUPERSEDED' END` : 'v.status'
     return this.query<Revision>(`SELECT v.id, $1::text AS kind, ${source.code} AS code,
       ${kind === 'procedures' ? 'v.procedure_id' : 'NULL'} AS "procedureId", v.${source.version} AS version,
-      v.row_version AS "rowVersion", ${status} AS status, jsonb_build_object(${source.data}) AS data,
+      v.row_version AS "rowVersion", ${status} AS status, jsonb_build_object(${source.data})${kind==='policies'?`|| CASE WHEN to_jsonb(v) ? 'max_order_procedures'
+        THEN jsonb_build_object('maxOrderProcedures',to_jsonb(v)->'max_order_procedures') ELSE '{}'::jsonb END`:''} AS data,
       (extract(epoch FROM v.approved_at)*1000)::float8 AS "approvedAt",
       (extract(epoch FROM v.ended_at)*1000)::float8 AS "endedAt"
       FROM ${source.table} v ${source.join} WHERE ($2::text IS NULL OR ${source.code}=$2)
@@ -111,6 +112,7 @@ export class PgRevisions {
           diagnosis_review_after_sessions: p.reviewAfter, online_horizon_minutes: p.horizon,
           max_candidate_evaluations: p.candidates, search_budget_ms: p.budgetMs,
           default_sequence_mode: p.sequence ?? 'FIXED', concurrent_pairs: JSON.stringify(p.concurrentPairs) })
+        if(p.maxOrderProcedures!==undefined)data.max_order_procedures=p.maxOrderProcedures
         if(p.categoryReviewDay!=null)data.category_review_day=p.categoryReviewDay
         if(p.clinicalLimitMode!=null)data.clinical_limit_mode=p.clinicalLimitMode
         break

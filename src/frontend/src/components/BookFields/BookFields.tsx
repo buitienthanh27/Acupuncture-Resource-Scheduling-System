@@ -35,13 +35,17 @@ export function BookComparison({catalog,before,entry}:{catalog:BookCatalog;befor
 }
 
 type Props={catalog:BookCatalog;packageId:string;ids:string[];total:string;fixed:boolean;editing:boolean
-  change:(id:string,ids:string[],total:string)=>void;finish?:()=>void}
-export default function BookFields({catalog,packageId,ids,total,fixed,editing,change,finish}:Props){
+  change:(id:string,ids:string[],total:string)=>void;limit?:number|null}
+export default function BookFields({catalog,packageId,ids,total,fixed,editing,change,limit}:Props){
   const invalid=!Number.isSafeInteger(+total)||+total<1
   const showError=invalid&&!!(total||packageId)
+  const pickedPackage=catalog.packages.find(p=>p.id===packageId)
+  const alternatives=catalog.methods.filter(m=>!ids.includes(m.procedureId))
+  const full=limit!=null&&ids.length>=limit
+  const excess=limit==null?0:Math.max(0,ids.length-limit)
   return <>
     <div className={s.fieldPair}>
-      <label>Gói điều trị<SearchSelect value={packageId} onChange={e=>{
+      <label>Gói điều trị<SearchSelect value={packageId} title={pickedPackage?.name} onChange={e=>{
         const p=catalog.packages.find(x=>x.id===e.target.value)
         change(e.target.value,p?.procedureIds??ids,fixed||!p?total:String(p.defaultSessions??''))
       }}><option value="">Không dùng gói</option>{catalog.packages.map(p=>
@@ -55,18 +59,30 @@ export default function BookFields({catalog,packageId,ids,total,fixed,editing,ch
       </div>
     </div>
     {editing&&<>
+      {limit!=null&&<p className={excess?s.limitWarning:s.limit} role={excess?'alert':undefined}>
+        {excess?<><strong>Vượt giới hạn {excess} thủ thuật</strong><br/>Bỏ {excess} thủ thuật để tiếp tục.</>:
+          <>{ids.length}/{limit} thủ thuật{full?' · Đã đủ giới hạn':''}</>}
+      </p>}
       {ids.map((id,i)=>{
         const m=catalog.methods.find(m=>m.procedureId===id)
-        return <div className={s.item} key={id}>
-          <span>{i+1}. {m?.name??'Cần chọn lại'}</span><small>{m?.totalMinutes} phút</small>
-          <button aria-label={'Bỏ '+m?.name} onClick={()=>change(packageId,ids.filter(item=>item!==id),total)}>Bỏ</button>
+        const name=m?.name??'thủ thuật '+(i+1)
+        return <div className={s.item} key={i}>
+          <span>{i+1}. {name}{m&&<small>{m.totalMinutes} phút</small>}</span>
+          {limit!==undefined&&alternatives.length>0&&
+            <SearchSelect aria-label={'Thay thế '+name} className={s.replace} value="" onChange={e=>{
+              change(packageId,ids.map((item,index)=>i===index?e.target.value:item),total)
+            }}>
+              <option value="" disabled>Thay thế</option>
+              {alternatives.map(item=><option key={item.procedureId} value={item.procedureId}>{item.name}</option>)}
+            </SearchSelect>}
+          <button type="button" aria-label={'Bỏ '+name} onClick={()=>change(packageId,ids.filter(item=>item!==id),total)}>Bỏ</button>
         </div>
       })}
-      <SearchSelect aria-label="Thêm thủ thuật" value="" onChange={e=>change(packageId,[...ids,e.target.value],total)}>
+      <SearchSelect aria-label="Thêm thủ thuật" disabled={full||!alternatives.length} value=""
+        onChange={e=>{if(!full)change(packageId,[...ids,e.target.value],total)}}>
         <option value="" disabled>Thêm cuối danh sách</option>
-        {catalog.methods.filter(m=>!ids.includes(m.procedureId)).map(m=><option key={m.procedureId} value={m.procedureId}>{m.name}</option>)}
+        {alternatives.map(m=><option key={m.procedureId} value={m.procedureId}>{m.name}</option>)}
       </SearchSelect>
-      {finish&&<button className={s.finish} disabled={invalid} onClick={finish}>Xong</button>}
     </>}
   </>
 }

@@ -20,8 +20,7 @@
 .list>button small,.identity small{font-size:12px;display:block;letter-spacing:.015em;font-weight:400}
 .list>button strong{display:block;font-size:15px;margin-bottom:2px}
 .list .count{white-space:nowrap;font-weight:500;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
-.panes .list>button[aria-pressed=true]{color:var(--teal);background:var(--sage)}
-.list>button[aria-pressed=true]::before{content:"";position:absolute;inset:12px auto 12px 0;width:3px;border-radius:3px;background:var(--teal)}
+.panes .list>button[aria-pressed=true]{color:var(--cf-text);background:var(--cf-selection-surface)}
 .identity{padding:18px var(--cf-space) 8px}
 .identity>div{min-width:0;flex:1}
 .identity h2{font-size:21px;line-height:1.35;margin-bottom:3px}
@@ -43,14 +42,20 @@
 .summary+.summary{border-top:1px solid var(--line)}
 .summary ol{margin:0;padding-inline-start:24px}
 .summary li{padding:4px}
+.templateHistory{display:grid;gap:0}
+.version{border-block-end:1px solid var(--line)}
+.version>summary{padding:12px 0;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.version>summary span:first-child{display:inline-grid;vertical-align:middle;margin-inline-end:8px;max-width:100%}
+.version>summary small{color:var(--muted)}
+.version>summary span:last-child{color:var(--muted);font-size:12px}
+.version>summary span[data-current=true]{color:var(--teal);font-weight:650}
+.version[open]{padding-block-end:12px}
 .choice span{flex:1;min-width:0}
 .rooms{flex:1;min-height:150px;overflow:auto;padding-inline:16px}
 .rooms .entry{padding-block:14px}
 @media(prefers-reduced-motion:no-preference){
-  .list>button[aria-pressed=true]::before{animation:selectRow var(--motion-tab) var(--ease-open)}
   .entry{animation:appear var(--motion-fast) var(--ease-open)}
 }
-@keyframes selectRow{from{transform:scaleY(.3);opacity:0}}
 @keyframes appear{from{opacity:.6}}
 @media(pointer:coarse),(max-width:920px){
   .page :is(.header,.actions) button,.page .search select,.choice button{min-width:44px;min-height:44px}

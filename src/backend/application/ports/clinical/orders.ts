@@ -16,6 +16,7 @@ export type OrderProgram=TreatmentCatalog['packages'][number]|{
 }
 export interface SignedOrder {
   template?:{id:string;groupId:string;version:number}
+  secondaryDiagnoses?:readonly ClinicalOption[]
   orderScope?:{orderId:string;version:number;duration:'VISIT'|'COURSE'}
   resumeOrder?:{orderId:string;version:number}
   draftVersion?:number

@@ -105,9 +105,10 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
   await capture(page,temporary?'729-mot-buoi':'729-ca-dot',page.getByRole('group',{name:'Áp dụng chỉ định'}))
   await click(a,'Ký chỉ định')
   const dialog=page.getByRole('alertdialog')
-  assert.match(await dialog.innerText(),temporary?/Chỉ buổi này/:/Từ buổi này đến hết đợt/)
+  assert.match(await dialog.innerText(),temporary?/Chỉ áp dụng cho buổi này/:/Áp dụng từ buổi này đến hết đợt/)
   await capture(page,temporary?'729-ky-buoi':'729-ky-dot',dialog)
-  const [response]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/confirm-order')),confirm(a,'Ký chỉ định')])
+  const [response]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/confirm-order')),
+    confirm(a,temporary?'Ký riêng buổi này':'Ký đến hết đợt')])
   assert.equal(response.status(),200,await response.text())
   const value=(await response.json()).value
   assert.equal(value.total,10)

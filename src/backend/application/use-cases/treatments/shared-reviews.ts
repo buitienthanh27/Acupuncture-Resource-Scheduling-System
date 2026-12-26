@@ -7,7 +7,7 @@ import type { FlowActor, OrderDraft, ReviewPart, WorkflowChange } from '../../co
 import type { FlowStore,FlowVisit } from '../../ports/clinical/flow.js'
 import type { OrderDependencies } from '../../ports/clinical/orders.js'
 import type { SharedReview,SharedReviewStore } from '../../ports/clinical/shared-reviews.js'
-import { diagnosisTarget,evaluate,selectedTemplate,treatmentProgram } from './orders.js'
+import { diagnosisTarget,evaluate,secondaryDiagnosisSnapshots,selectedTemplate,treatmentProgram } from './orders.js'
 
 type Open=Extract<WorkflowChange,{action:'OPEN_CLINICAL_REVIEW'}>
 type Decide=Extract<WorkflowChange,{action:'DECIDE_CLINICAL_REVIEW'}>
@@ -19,7 +19,7 @@ function permitted(actor:FlowActor,part:ReviewPart){
 }
 function draftFields(i:OrderDraft):OrderDraft{
   return {visitId:i.visitId,visitVersion:i.visitVersion,examVersion:i.examVersion,historyRevision:i.historyRevision,
-    draftVersion:i.draftVersion,orderScope:i.orderScope,result:i.result,packageId:i.packageId,templateId:i.templateId,diagnosisId:i.diagnosisId,total:i.total,source:i.source,
+    draftVersion:i.draftVersion,orderScope:i.orderScope,result:i.result,packageId:i.packageId,templateId:i.templateId,diagnosisId:i.diagnosisId,secondaryDiagnosisIds:i.secondaryDiagnosisIds,total:i.total,source:i.source,
     primaryGroupId:i.primaryGroupId,overlapRuleId:i.overlapRuleId,runWithDirect:i.runWithDirect,procedures:i.procedures}
 }
 const waiting=(r:SharedReview,p:ReviewPart)=>p==='CATEGORY'?r.needsCategory&&!r.category:r.needsDiagnosis&&!r.diagnosis
@@ -50,11 +50,12 @@ export class SharedReviews {
     const current=await evaluate(this.d,tx,owner,visit,course,state,!!draft.templateId)
     check(draft.historyRevision===current.historyRevision,'STALE_REVISION')
     const {catalog,currentCategoryId,categoryOrigins,chart,policy}=current
-    treatmentProgram(catalog,draft)
+    treatmentProgram(catalog,draft,policy.maxOrderProcedures)
     selectedTemplate(catalog,draft)
     const code=catalog.diagnoses.find(x=>x.id===draft.diagnosisId)
     const group=catalog.primaryGroups?.find(x=>x.id===draft.primaryGroupId)
     check(code&&(!draft.primaryGroupId||group),'STALE_REVISION')
+    secondaryDiagnosisSnapshots(catalog,code,draft.secondaryDiagnosisIds)
     const subject=currentCategoryId?{patientId:v.patientId,courseId:v.courseId,categoryId:currentCategoryId}:null
     const origin=categoryOrigins.find(x=>x.categoryId===currentCategoryId)
     const notice=subject&&group?categoryNoticeFor(subject,origin?.confirmedAt??null,policy,state.now):null

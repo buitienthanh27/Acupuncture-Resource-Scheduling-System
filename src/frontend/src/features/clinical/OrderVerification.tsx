@@ -1,5 +1,6 @@
 import type {Duration} from '../../types/order-draft.type'
 import {OrderScope} from '../../components/BookFields'
+import SecondaryDiagnoses from '../../components/SecondaryDiagnoses'
 import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useState} from 'react'
 import {useConfirmation} from '../Confirmation'
@@ -32,6 +33,7 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
   const [original,seen]=useState(false)
   const [packageId,setPackage]=useState('')
   const [diagnosis,setDiagnosis]=useState('')
+  const [secondaryDiagnosisIds,setSecondaryDiagnoses]=useState<string[]>([])
   const [total,setTotal]=useState('')
   const [group,setGroup]=useState(data.options?.currentCategoryId??'')
   const [procedures,setProcedures]=useState<string[]>([])
@@ -40,8 +42,10 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
   const sessions=data.total??Number(total)
   const changesGroup=!!options?.currentCategoryId&&group!==options.currentCategoryId
   const usesPackage=selected?.procedureIds.every((id,n)=>id===procedures[n])&&selected.procedureIds.length===procedures.length
+  const limit=options?.maxOrderProcedures
+  const exceedsLimit=limit!=null&&procedures.length>limit
   const blockedPackage=!!usesPackage&&!!selected?.conditions.some(c=>!c.allowed)
-  const signable=(!data.orderBase||duration)&&original&&(!packageId||selected?.available)&&procedures.length&&!blockedPackage&&diagnosis&&
+  const signable=(!data.orderBase||duration)&&original&&(!packageId||selected?.available)&&procedures.length&&!exceedsLimit&&!blockedPackage&&diagnosis&&
     Number.isSafeInteger(sessions)&&sessions>0&&!options?.reviewRequired&&!changesGroup
   function resolve(decision:'REUSE'|'EXAM'|'SIGN'){
     if(!reason.trim()||(decision==='SIGN'&&!signable)||(decision==='REUSE'&&!data.prior))return
@@ -54,6 +58,7 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
         ...(decision==='REUSE'&&data.prior?{sourceOrderId:data.prior.orderId,sourceVersion:data.prior.version}:{}),
         ...(decision==='SIGN'&&options?{originalSeen:true,order:{historyRevision:options.historyRevision,
           packageId:packageId||null,diagnosisId:diagnosis,total:sessions,procedures,
+          ...(secondaryDiagnosisIds.length?{secondaryDiagnosisIds}:{}),
           ...(data.orderBase?{orderScope:{...data.orderBase,duration}}:{}),...(group?{primaryGroupId:group}:{})}}:{})},'Đã ghi kết quả xác minh.')
       if(sent)draft(false)
     }})
@@ -89,13 +94,16 @@ function VerificationForm({row,data,control,draft}:{row:VerificationRow;data:Ver
         {options.primaryGroups.length>0&&<label>Nhóm bệnh chính<SearchSelect value={group} onChange={e=>{setGroup(e.target.value);draft(true)}}>
           <option value="">Chưa ghi nhóm bệnh</option>
           {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</SearchSelect></label>}
-        <label>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>{setDiagnosis(e.target.value);draft(true)}}>
+        <label>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>{setDiagnosis(e.target.value);setSecondaryDiagnoses(ids=>ids.filter(id=>id!==e.target.value));draft(true)}}>
           <option value="">Chọn mã đã đối chiếu</option>{options.diagnoses.map(d=><option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
         </SearchSelect></label>
+        <SecondaryDiagnoses codes={options.diagnoses} ids={secondaryDiagnosisIds} primaryId={diagnosis}
+          change={ids=>{setSecondaryDiagnoses(ids);draft(true)}}/>
         <label>Tổng số buổi<input type="number" min="1" readOnly={data.total!==null} value={data.total??total}
           onChange={e=>{setTotal(e.target.value);draft(true)}}/></label>
         {data.orderBase&&<OrderScope value={duration} change={v=>{choose(v);draft(true)}}/>}
         {options.reviewRequired&&<p className={s.warning}>Cần rà chuỗi mã tại Bàn khám trước khi ký lượt này.</p>}
+        {exceedsLimit&&<p className={s.warning} role="alert">Đã chọn {procedures.length} mục. Tối đa {limit} mục theo chính sách.</p>}
         {blockedPackage&&<p className={s.warning}>Có thủ thuật đã chạm giới hạn.</p>}
         {changesGroup&&<p className={s.warning}>Cần khám và rà nhóm bệnh trước khi ký đổi nhóm.</p>}
       </section>}

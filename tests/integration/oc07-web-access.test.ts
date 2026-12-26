@@ -90,6 +90,7 @@ beforeAll(async () => {
     const previousSteps=(await client.query(stepSnapshot)).rows
     expect(previousSteps.length).toBeGreaterThan(0)
     await client.query(await readMigration('085_signed_order_items'))
+    await client.query(await readMigration('086_order_technique_limit'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(0)
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
@@ -1407,12 +1408,34 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const manual={...order,packageId:null,primaryGroupId:group,templateId:template.id,procedures:[method.procedureId],draftVersion:6}
   await send(signerAfterDraft,{...manual,primaryGroupId:wrongGroup},409)
   await send(signerAfterDraft,{...manual,procedures:[]},422)
-  const signed=await send(signerAfterDraft,manual)
+  const secondary=randomUUID()
+  await db.pool.query(`INSERT INTO diagnosis_codes(id,code,version,display_name,status,approved_by_user_id,approved_at)
+    VALUES($1,'CODE-436',1,'Mã kèm mẫu','ACTIVE',$2,now())`,[secondary,owner])
+  const alternative=enabled.options.methods.find((m:{procedureId:string})=>m.procedureId!==method.procedureId)
+  await send(signerAfterDraft,{...manual,secondaryDiagnosisIds:[manual.diagnosisId]},409)
+  const publishCap=(limit:number|null)=>db.pool.query(`
+    WITH prior AS (UPDATE scheduling_policies SET ended_at=now(),is_active=false WHERE is_active RETURNING *)
+    INSERT INTO scheduling_policies SELECT (jsonb_populate_record(NULL::scheduling_policies,to_jsonb(prior)||
+      jsonb_build_object('id',uuidv4(),'version_no',version_no+1,'ended_at',NULL,'is_active',true,
+        'approved_at',now(),'max_order_procedures',$1::int))).* FROM prior`,[limit])
+  await publishCap(1)
+  const signed=await (async()=>{
+    try {
+      const blocked=await send(signerAfterDraft,{...manual,procedures:[method.procedureId,alternative.procedureId]},409)
+      expect(blocked.error.code).toBe('ORDER_PROCEDURE_LIMIT')
+      expect((await db.pool.query('SELECT 1 FROM treatment_orders WHERE visit_id=$1',[visitId])).rowCount).toBe(0)
+      return await send(signerAfterDraft,{...manual,secondaryDiagnosisIds:[secondary]})
+    } finally {
+      await publishCap(null)
+    }
+  })()
   const stored=async()=> (await db.pool.query(`SELECT o.service_package_id,o.ordered_items,o.clinical_review->'template' AS template,
+    o.clinical_review->'secondaryDiagnoses' AS secondary,v.diagnosis_snapshot->>'id' AS "primaryId",
     c.default_package_id,c.total_sessions FROM treatment_orders o JOIN visits v ON v.id=o.visit_id
     JOIN treatment_courses c ON c.id=v.course_id WHERE o.id=$1`,[signed.value.orderId])).rows[0]
   const originalOrder=await stored()
   expect(originalOrder).toMatchObject({service_package_id:null,default_package_id:null,total_sessions:1,
+    primaryId:manual.diagnosisId,secondary:[{id:secondary,code:'CODE-436',version:1}],
     template:{id:template.id,groupId:group,version:1},
     ordered_items:[{procedureId:method.procedureId,procedureVersionId:method.id}]})
   const v2=await db.tx.run(async tx=>{
