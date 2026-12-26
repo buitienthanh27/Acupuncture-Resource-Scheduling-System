@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "25882228-ea23-4d2f-90a3-f859773365a4",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\01-ban-do-chuc-nang\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\01-ban-do-chuc-nang\\01-ban-do-chuc-nang.html",
+  "specification": {
+    "sha256": "255575aaa48f68faa896183213c34cdb640fb337bfa2082f912c2862fcf4cd45",
+    "bytes": 6878
+  },
+  "artifact": {
+    "sha256": "c24b3830ca2c68704343867d8ec30e71e616b388e77a290d81faa20d24b812f3",
+    "bytes": 826873
+  }
+}

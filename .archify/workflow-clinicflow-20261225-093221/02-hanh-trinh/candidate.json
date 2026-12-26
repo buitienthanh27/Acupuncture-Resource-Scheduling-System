@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "locale": "vi",
+    "title": "Từ lần tiếp nhận đầu tiên đến ra viện",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/02-hanh-trinh/02-hanh-trinh.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    }
+  },
+  "participants": [
+    {
+      "id": "front",
+      "type": "frontend",
+      "label": "Tiếp nhận",
+      "sublabel": "Tại quầy",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 244,
+          "end_line": 245
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "type": "frontend",
+      "label": "Điều phối",
+      "sublabel": "Bàn và giường",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 198,
+          "end_line": 199
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 495,
+          "end_line": 496
+        }
+      ]
+    },
+    {
+      "id": "doc",
+      "type": "frontend",
+      "label": "Bác sĩ",
+      "sublabel": "Bàn khám",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 82,
+          "end_line": 88
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 394,
+          "end_line": 400
+        }
+      ]
+    },
+    {
+      "id": "guide",
+      "type": "frontend",
+      "label": "Hướng dẫn",
+      "sublabel": "Khi được giao",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 809
+        }
+      ]
+    },
+    {
+      "id": "tech",
+      "type": "frontend",
+      "label": "Kỹ thuật viên",
+      "sublabel": "Tại giường",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 106,
+          "end_line": 112
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 351,
+          "end_line": 359
+        }
+      ]
+    },
+    {
+      "id": "file",
+      "type": "frontend",
+      "label": "Hồ sơ",
+      "sublabel": "Theo đợt",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 407,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "label": "ClinicFlow",
+      "type": "backend",
+      "sublabel": "Ghi nhận",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 412,
+          "end_line": 415
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "id": "m0",
+      "from": "front",
+      "to": "plan",
+      "y": 170,
+      "label": "Mở lượt",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m1",
+      "from": "plan",
+      "to": "doc",
+      "y": 206,
+      "label": "Phân bàn khám",
+      "variant": "default"
+    },
+    {
+      "id": "m2",
+      "from": "front",
+      "to": "doc",
+      "y": 242,
+      "label": "Xác nhận đã đo huyết áp",
+      "variant": "security"
+    },
+    {
+      "id": "m3",
+      "from": "doc",
+      "to": "plan",
+      "y": 278,
+      "label": "Ký chỉ định",
+      "variant": "return"
+    },
+    {
+      "id": "m4",
+      "from": "plan",
+      "to": "guide",
+      "y": 314,
+      "label": "Giao hướng dẫn nếu cần",
+      "variant": "dashed"
+    },
+    {
+      "id": "m5",
+      "from": "guide",
+      "to": "plan",
+      "y": 350,
+      "label": "Đón và hướng dẫn xong",
+      "variant": "return"
+    },
+    {
+      "id": "m6",
+      "from": "plan",
+      "to": "tech",
+      "y": 386,
+      "label": "Giao giường, người, máy và từng pha",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m7",
+      "from": "tech",
+      "to": "plan",
+      "y": 422,
+      "label": "Bắt đầu và xác nhận các pha thực tế",
+      "variant": "default"
+    },
+    {
+      "id": "m8",
+      "from": "tech",
+      "to": "plan",
+      "y": 458,
+      "label": "Trả giường và xác nhận sạch",
+      "variant": "return"
+    },
+    {
+      "id": "follow",
+      "from": "front",
+      "to": "system",
+      "variant": "dashed",
+      "label": "Buổi tiếp theo · kiểm sổ, chỉ định và xác nhận lại đã đo",
+      "y": 494
+    },
+    {
+      "id": "m10",
+      "from": "front",
+      "to": "plan",
+      "y": 530,
+      "label": "Lượt trở lại",
+      "variant": "dashed"
+    },
+    {
+      "id": "m11",
+      "from": "plan",
+      "to": "doc",
+      "y": 566,
+      "label": "Nếu cần xác minh",
+      "variant": "dashed"
+    },
+    {
+      "id": "m12",
+      "from": "doc",
+      "to": "plan",
+      "y": 602,
+      "label": "Xác minh xong",
+      "variant": "return"
+    },
+    {
+      "id": "again",
+      "from": "plan",
+      "to": "tech",
+      "label": "Đủ điều kiện · xếp lại cho buổi mới",
+      "variant": "emphasis",
+      "y": 638
+    },
+    {
+      "id": "done",
+      "from": "tech",
+      "to": "plan",
+      "label": "Ghi thực tế, trả giường và vệ sinh",
+      "variant": "return",
+      "y": 674
+    },
+    {
+      "id": "m13",
+      "from": "doc",
+      "to": "file",
+      "y": 710,
+      "label": "Kết thúc đợt khi đủ căn cứ",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m14",
+      "from": "file",
+      "to": "doc",
+      "y": 746,
+      "label": "Yêu cầu bổ sung nếu thiếu",
+      "variant": "dashed"
+    },
+    {
+      "id": "m15",
+      "from": "doc",
+      "to": "file",
+      "y": 782,
+      "label": "Gửi lại để kiểm tra",
+      "variant": "return"
+    },
+    {
+      "id": "close",
+      "from": "file",
+      "to": "system",
+      "label": "Hoàn thiện",
+      "variant": "emphasis",
+      "y": 818
+    },
+    {
+      "id": "out",
+      "from": "file",
+      "to": "system",
+      "label": "Ghi ra viện",
+      "variant": "security",
+      "y": 854
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cách theo dõi",
+      "items": [
+        "Đọc từ trên xuống. Mũi tên thể hiện chuyển việc hoặc thông tin được thấy trong phần mềm. Nét đứt màu tím đánh dấu nhánh có điều kiện, màu xám là phản hồi.",
+        "Ví dụ này do Tiếp nhận xác nhận đã đo. Bác sĩ hoặc Hướng dẫn có quyền và đúng lượt cũng có thể ghi."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Quay lại nhiều lần",
+      "items": [
+        "Từng buổi mới lặp lại bước tiếp nhận, đo và điều phối. Sổ khớp chỉ định còn hiệu lực có thể đi thẳng vào hàng chờ điều trị.",
+        "Hai dòng xác minh chỉ áp dụng khi cần bác sĩ. Các buổi lặp được rút gọn trước mốc kết thúc đợt."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Ai quyết định ra viện?",
+      "items": [
+        "Bác sĩ quyết định kết thúc sớm hoặc Điều phối có quyền ghi theo giấy đã ký. Hồ sơ kiểm căn cứ và phần bổ sung.",
+        "Người được giao hoàn thiện hồ sơ. Ghi ra viện cần thêm quyền riêng. Xem sơ đồ kết thúc đợt để phân biệt các mốc."
+      ]
+    }
+  ]
+}

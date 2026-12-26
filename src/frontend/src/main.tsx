@@ -12,7 +12,7 @@ import { App } from './app/App'
 import { DeskLayout } from './features/resources/DeskLayout'
 
 const Office=lazy(()=>import('./features/resources/Office').then(m=>({default:m.Office})))
-const HistoryImport=lazy(()=>import('./features/intake/HistoryImport').then(m=>({default:m.HistoryImport})))
+const HistoryImport=lazy(()=>import('./pages/HistoryImport'))
 const SimulationPage=lazy(()=>import('./features/dispatch/SimulationPage').then(m=>({default:m.SimulationPage})))
 const DispatchPage=lazy(()=>import('./features/dispatch/Board').then(m=>({default:m.DispatchPage})))
 const Intake=lazy(()=>import('./features/intake/Intake').then(m=>({default:m.Intake})))

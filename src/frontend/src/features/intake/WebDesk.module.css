@@ -67,3 +67,34 @@
   .fields{grid-template-columns:minmax(0,1fr)}
   .main :global([role=tablist]){flex-wrap:wrap}
 }
+
+.reviewPanel{scroll-margin-top:var(--cf-space);overflow-wrap:anywhere}
+.reviewPanel:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+.drawerBody fieldset[hidden]{display:none}
+.reviewSummary button{grid-column:2;grid-row:1/4;align-self:center;justify-self:end}
+.reviewSummary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;padding:12px;margin-block:10px 16px;background:var(--cf-tint);border-radius:var(--cf-radius)}
+.reviewList small{margin-top:3px}
+.reviewList small.match{color:var(--cf-green);font-weight:600}
+.reviewList small.mismatch,.rangeInfo strong{color:var(--cf-warning)}
+.tracking{font-variant-numeric:tabular-nums}
+.trackingFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+.main .trackingFilters .apply{background:var(--cf-green);color:white;border-color:var(--cf-green)}
+.main .trackingFilters .apply:hover{background:var(--primary-hover)}
+.rangeInfo{display:flex;gap:6px 16px;flex-wrap:wrap;justify-content:space-between;color:var(--cf-secondary);padding:12px;background:var(--cf-canvas);border-radius:var(--cf-radius);font-size:13px}
+.followList{list-style:none;margin:0;padding:0}
+.followList li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(190px,.75fr);gap:10px;align-items:center;padding:14px 12px;border-bottom:1px solid var(--cf-rule);overflow-wrap:anywhere}
+.followList li>div{display:grid;gap:3px}
+.followList li>span{justify-self:start;color:var(--cf-green)}
+.followList li>span[data-kind=NOT_STARTED]{color:var(--cf-warning)}
+@media(max-width:720px){
+  .trackingFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trackingFilters button{grid-column:1/-1}
+  .tracking .filters{gap:4px}
+  .tracking .filters button{font-size:13px;padding-inline:6px;flex:auto}
+  .followList li{grid-template-columns:minmax(0,1fr) minmax(115px,.9fr);padding-inline:4px}
+  .followList li>span{grid-column:1/-1}
+}
+@media(max-width:450px){
+  .trackingFilters{grid-template-columns:minmax(0,1fr)}
+  .drawer footer:has(button:nth-child(3)) button{padding-inline:7px;font-size:13px}
+}

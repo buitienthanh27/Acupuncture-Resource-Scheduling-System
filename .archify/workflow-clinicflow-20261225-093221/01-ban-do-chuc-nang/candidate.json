@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "meta": {
+    "locale": "vi",
+    "title": "ClinicFlow · Bảy phân hệ của phòng khám",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/01-ban-do-chuc-nang/01-ban-do-chuc-nang.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    }
+  },
+  "nodes": [
+    {
+      "id": "clinic",
+      "label": "ClinicFlow",
+      "sublabel": "Một website dùng chung",
+      "sources": [
+        {
+          "path": "Docs/process/current.md",
+          "line": 13,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "setup",
+      "parent": "clinic",
+      "label": "Chuẩn bị",
+      "sublabel": "Người và tài nguyên",
+      "sources": [
+        {
+          "path": "Docs/process/current.md",
+          "line": 13,
+          "end_line": 23
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 198,
+          "end_line": 199
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "parent": "clinic",
+      "label": "Vận hành",
+      "sublabel": "Một lượt đến",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 804
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "parent": "clinic",
+      "label": "Đối chiếu",
+      "sublabel": "Hồ sơ và số liệu",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 149,
+          "end_line": 160
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "parent": "setup",
+      "label": "Hệ thống",
+      "sublabel": "Phiên, quyền, lịch",
+      "sources": [
+        {
+          "path": "Docs/process/current.md",
+          "line": 13,
+          "end_line": 23
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 3,
+          "end_line": 4
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "parent": "setup",
+      "label": "Danh mục",
+      "sublabel": "Bệnh, mẫu, nguồn lực",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 672,
+          "end_line": 673
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 495,
+          "end_line": 496
+        }
+      ]
+    },
+    {
+      "id": "reception",
+      "parent": "work",
+      "label": "Bệnh nhân",
+      "sublabel": "Tìm hồ sơ, tiếp nhận",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 58,
+          "end_line": 68
+        }
+      ]
+    },
+    {
+      "id": "medical",
+      "parent": "work",
+      "label": "Khám và điều trị",
+      "sublabel": "Khám, ký, thực hiện",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 82,
+          "end_line": 88
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 106,
+          "end_line": 112
+        }
+      ]
+    },
+    {
+      "id": "allocation",
+      "parent": "work",
+      "label": "Điều phối",
+      "sublabel": "Hàng chờ, phân giường",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 495,
+          "end_line": 496
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 804
+        }
+      ]
+    },
+    {
+      "id": "records",
+      "parent": "check",
+      "label": "Quản lý hồ sơ",
+      "sublabel": "Bổ sung, ra viện",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 407,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "reports",
+      "parent": "check",
+      "label": "Báo cáo",
+      "sublabel": "Tổng quan, ngày, đợt",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 608,
+          "end_line": 609
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Đọc theo công việc",
+      "items": [
+        "Ba nhóm giúp tìm chức năng. Thứ tự các nhánh không biểu thị trình tự thao tác.",
+        "Một người có thể kiêm nhiệm. Mỗi thao tác chịu quyền của vị trí đang dùng và phạm vi được giao."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Theo một bệnh nhân",
+      "items": [
+        "Hồ sơ bệnh nhân dùng lại qua nhiều lượt đến. Tiếp nhận tạo lượt, chỉ định đã ký là căn cứ để điều phối.",
+        "Một buổi có thể gồm nhiều thủ thuật và nhiều người thực hiện. Đếm riêng từng đơn vị trong báo cáo."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Ba ranh giới cần nhớ",
+      "items": [
+        "Đăng nhập và đi làm là hai trạng thái độc lập. Phân giường và bắt đầu thực tế cũng vậy.",
+        "Kết thúc đợt, hoàn thiện hồ sơ và ghi ra viện có thẩm quyền và thời điểm riêng."
+      ]
+    }
+  ]
+}

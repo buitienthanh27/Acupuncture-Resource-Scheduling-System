@@ -1,0 +1,403 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "locale": "vi",
+    "title": "Kết thúc đợt · Bổ sung, hoàn thiện và ghi ra viện",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/08-ho-so-ra-vien/08-ho-so-ra-vien.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Người thao tác"
+        },
+        "backend": {
+          "label": "Trạng thái và kết quả"
+        },
+        "security": {
+          "label": "Kiểm điều kiện"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "lane0",
+      "label": "Đường thông thường"
+    },
+    {
+      "id": "lane1",
+      "label": "Hồ sơ cần xử lý"
+    },
+    {
+      "id": "lane2",
+      "label": "Kiểm phần sửa"
+    }
+  ],
+  "mainPath": [
+    "settle",
+    "end",
+    "check",
+    "complete",
+    "allowed",
+    "release"
+  ],
+  "nodes": [
+    {
+      "id": "settle",
+      "lane": "lane0",
+      "col": 0,
+      "type": "security",
+      "icon": "decision",
+      "label": "Đã chốt buổi?",
+      "sublabel": "Hết việc và vệ sinh",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 394,
+          "end_line": 405
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "lane": "lane0",
+      "col": 1,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Kết thúc đợt",
+      "sublabel": "Theo bác sĩ",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 394,
+          "end_line": 400
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "lane": "lane0",
+      "col": 2,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Kiểm hồ sơ",
+      "sublabel": "Người được giao",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 395
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 407,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "lane": "lane0",
+      "col": 3,
+      "type": "backend",
+      "icon": "success",
+      "label": "Đã hoàn thiện",
+      "sublabel": "Chờ ghi ra viện",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 412,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "allowed",
+      "lane": "lane0",
+      "col": 4,
+      "type": "security",
+      "icon": "decision",
+      "label": "Đủ quyền?",
+      "sublabel": "Kiểm lại căn cứ",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 149,
+          "end_line": 160
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 412,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "lane": "lane0",
+      "col": 5,
+      "type": "backend",
+      "icon": "success",
+      "label": "Ghi ra viện",
+      "sublabel": "Lưu người và mốc",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 412,
+          "end_line": 420
+        }
+      ]
+    },
+    {
+      "id": "block",
+      "lane": "lane1",
+      "col": 0,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Còn việc dở",
+      "sublabel": "Xử lý trước khi kết thúc",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 402,
+          "end_line": 405
+        }
+      ]
+    },
+    {
+      "id": "paper",
+      "lane": "lane1",
+      "col": 1,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Ghi theo giấy",
+      "sublabel": "Điều phối có quyền",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 397,
+          "end_line": 400
+        }
+      ]
+    },
+    {
+      "id": "more",
+      "lane": "lane1",
+      "col": 2,
+      "type": "frontend",
+      "icon": "flag",
+      "label": "Yêu cầu bổ sung",
+      "sublabel": "Gửi người ký",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 407,
+          "end_line": 410
+        }
+      ]
+    },
+    {
+      "id": "redo",
+      "lane": "lane1",
+      "col": 3,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Hồ sơ kiểm lại",
+      "sublabel": "Sau khi bổ sung",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 407,
+          "end_line": 410
+        }
+      ]
+    },
+    {
+      "id": "before",
+      "lane": "lane1",
+      "col": 4,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Chờ kiểm lại",
+      "sublabel": "Giấy đã đính chính",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 417,
+          "end_line": 420
+        }
+      ]
+    },
+    {
+      "id": "after",
+      "lane": "lane1",
+      "col": 5,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Sửa sau ra viện",
+      "sublabel": "Giữ dấu vết gốc",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 417,
+          "end_line": 420
+        }
+      ]
+    },
+    {
+      "id": "final",
+      "lane": "lane2",
+      "col": 5,
+      "type": "backend",
+      "icon": "success",
+      "label": "Kiểm bản sửa",
+      "sublabel": "Giữ mốc ra viện",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 417,
+          "end_line": 420
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "from": "settle",
+      "to": "end",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e1",
+      "from": "end",
+      "to": "check",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "check",
+      "to": "complete",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "complete",
+      "to": "allowed",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e4",
+      "from": "allowed",
+      "to": "release",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "settle",
+      "to": "block",
+      "role": "error",
+      "variant": "security",
+      "label": "Chưa"
+    },
+    {
+      "id": "e6",
+      "from": "settle",
+      "to": "paper",
+      "role": "branch",
+      "variant": "default",
+      "label": "Có giấy"
+    },
+    {
+      "id": "e7",
+      "from": "paper",
+      "to": "end",
+      "role": "branch",
+      "variant": "default"
+    },
+    {
+      "id": "e8",
+      "from": "check",
+      "to": "more",
+      "role": "error",
+      "variant": "security",
+      "label": "Thiếu"
+    },
+    {
+      "id": "e9",
+      "from": "more",
+      "to": "redo",
+      "role": "branch",
+      "variant": "default",
+      "label": "Đã trả lời"
+    },
+    {
+      "id": "e10",
+      "from": "redo",
+      "to": "complete",
+      "role": "return",
+      "variant": "dashed",
+      "label": "Đã đủ"
+    },
+    {
+      "id": "e11",
+      "from": "allowed",
+      "to": "before",
+      "role": "error",
+      "variant": "security",
+      "label": "Đã sửa"
+    },
+    {
+      "id": "e12",
+      "from": "release",
+      "to": "after",
+      "role": "branch",
+      "variant": "default",
+      "label": "Đính chính"
+    },
+    {
+      "id": "e13",
+      "from": "after",
+      "to": "final",
+      "role": "branch",
+      "variant": "default",
+      "label": "Giao lại"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Kết thúc sớm hoặc chuyển viện",
+      "items": [
+        "Ví dụ bệnh nhân ngừng ở 6/15. Bác sĩ quyết định trực tiếp hoặc Điều phối có quyền ghi theo giấy đã ký. Giữ số thực và lý do, bác sĩ, nguồn, ngày ký, người và giờ nhập.",
+        "Hồ sơ kiểm căn cứ và nêu sai lệch. Người phụ trách hành chính không có quyền tự quyết định kết thúc điều trị."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Hai mốc hành chính",
+      "items": [
+        "Yêu cầu bổ sung còn mở thì chưa hoàn thiện. Khi bàn giao, lưu lịch sử và chuyển quyền xử lý sang người nhận.",
+        "Có cả hai quyền và đúng người phụ trách thì được chọn hoàn thiện và ghi ra viện cùng lần xác nhận. Nếu chỉ được hoàn thiện thì dừng ở trạng thái chờ."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Đính chính theo 7.34",
+      "items": [
+        "Điều phối cần quyền đính chính riêng, đối chiếu bản gốc và ghi lý do. Trước ra viện phải kiểm bản sửa rồi mới cho ghi.",
+        "Sau ra viện, người phụ trách cuối kiểm lại phiên bản sửa. Giữ người và thời điểm ban đầu. Không tạo thêm lần ra viện."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,249 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "locale": "vi",
+    "title": "Một buổi điều trị · Khi nào tính suất và cộng tiến độ?",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/06-vong-doi-buoi/06-vong-doi-buoi.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    }
+  },
+  "states": [
+    {
+      "id": "planned",
+      "type": "start",
+      "label": "Đã phân",
+      "sublabel": "Giữ nguồn lực",
+      "sources": [
+        {
+          "path": "Docs/process/current.md",
+          "line": 48
+        },
+        {
+          "path": "README.md",
+          "line": 46,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "id": "occupy",
+      "type": "waiting",
+      "label": "Đã vào giường",
+      "sublabel": "Chưa tiêu suất",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 351,
+          "end_line": 359
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "type": "active",
+      "label": "Đang điều trị",
+      "sublabel": "Trừ một suất",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 338,
+          "end_line": 344
+        }
+      ]
+    },
+    {
+      "id": "returned",
+      "type": "neutral",
+      "label": "Trả giường",
+      "sublabel": "Chờ vệ sinh",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 351,
+          "end_line": 359
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "clean",
+      "type": "decision",
+      "label": "Đã sạch",
+      "sublabel": "Xét tính buổi",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 351,
+          "end_line": 359
+        }
+      ]
+    },
+    {
+      "id": "count",
+      "type": "success",
+      "label": "Tính buổi",
+      "sublabel": "Cộng một lần",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 356,
+          "end_line": 364
+        }
+      ]
+    },
+    {
+      "id": "pause",
+      "type": "waiting",
+      "label": "Tạm dừng",
+      "sublabel": "Giữ tài nguyên",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 121,
+          "end_line": 124
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 384,
+          "end_line": 387
+        }
+      ]
+    },
+    {
+      "id": "stop",
+      "type": "neutral",
+      "label": "Dừng hẳn",
+      "sublabel": "Ghi cách xử lý",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 351,
+          "end_line": 359
+        }
+      ]
+    },
+    {
+      "id": "none",
+      "type": "neutral",
+      "label": "Giữ tiến độ",
+      "sublabel": "Không cộng buổi",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 351,
+          "end_line": 359
+        }
+      ]
+    }
+  ],
+  "mainPath": [
+    "planned",
+    "occupy",
+    "start",
+    "returned",
+    "clean",
+    "count"
+  ],
+  "transitions": [
+    {
+      "id": "t0",
+      "from": "planned",
+      "to": "occupy",
+      "label": "Vào"
+    },
+    {
+      "id": "t1",
+      "from": "occupy",
+      "to": "start",
+      "label": "Bắt đầu"
+    },
+    {
+      "id": "t2",
+      "from": "start",
+      "to": "returned",
+      "label": "Xong"
+    },
+    {
+      "id": "t3",
+      "from": "returned",
+      "to": "clean",
+      "label": "Sạch"
+    },
+    {
+      "id": "t4",
+      "from": "clean",
+      "to": "count",
+      "label": "Đủ"
+    },
+    {
+      "id": "t5",
+      "from": "occupy",
+      "to": "returned",
+      "label": "Chưa làm"
+    },
+    {
+      "id": "t6",
+      "from": "start",
+      "to": "pause",
+      "label": "Tạm dừng"
+    },
+    {
+      "id": "t7",
+      "from": "pause",
+      "to": "start",
+      "label": "Đủ phép, chạy lại"
+    },
+    {
+      "id": "t8",
+      "from": "start",
+      "to": "stop",
+      "label": "Ngừng"
+    },
+    {
+      "id": "t9",
+      "from": "stop",
+      "to": "returned",
+      "label": "Trả giường"
+    },
+    {
+      "id": "t10",
+      "from": "clean",
+      "to": "none",
+      "label": "Không tính"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Suất trong ngày",
+      "items": [
+        "Suất được dùng lúc bắt đầu bước điều trị đầu tiên. Thường một buổi mỗi người mỗi ngày, cộng chung mọi mã bệnh và ca.",
+        "Buổi ngoại lệ cần bác sĩ xác nhận đúng ngày và tổng số buổi. Tiếp nhận lại sau khi buổi cũ đã chốt, kiểm lại chỉ định và đo."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Vào giường nhưng chưa làm",
+      "items": [
+        "Giường đã dùng vẫn cần trả và vệ sinh. Chưa bắt đầu bước đầu thì chưa mất suất ngày.",
+        "Dừng sau khi bắt đầu và chọn bảo lưu cần quyền cùng lý do. Giữ suất đã dùng và lịch sử thủ thuật đã làm, không tăng tiến độ."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Khi cộng vào đợt",
+      "items": [
+        "Xong các pha thì trả giường. Sau xác nhận sạch lần cuối, cộng một buổi nếu đủ điều kiện, kể cả trường hợp ngừng hẳn được phép tính.",
+        "Đã đủ 10/10 thì phải xác nhận vượt đúng lượt, phiên bản và lý do trước khi làm. Khi đã hoàn thành mới có thể lên 11/10."
+      ]
+    }
+  ]
+}

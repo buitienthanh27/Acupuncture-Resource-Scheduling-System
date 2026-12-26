@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "sequence",
+  "quality": "showcase",
+  "specification": {
+    "path": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\02-hanh-trinh\\candidate.json",
+    "sha256": "5bad531c484e394f29f26e1488b69fe43c04b60dcc804a2374da32c2c98e02df",
+    "bytes": 7999
+  },
+  "artifact": {
+    "path": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\02-hanh-trinh\\02-hanh-trinh.html",
+    "sha256": "5d719d5c99225e217a19f080350716aad12a32151f3534bee9464b43506ef4c5",
+    "bytes": 826688
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [
+    {
+      "code": "i18n/locale-fallback",
+      "severity": "warning",
+      "message": "meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+      "subject": {
+        "diagramType": "sequence",
+        "path": "/meta/locale"
+      },
+      "evidence": {
+        "locale": "vi",
+        "bundledLocales": [
+          "en",
+          "zh-CN",
+          "zh-TW",
+          "es",
+          "ko",
+          "ar"
+        ]
+      },
+      "supportedFixes": [
+        "Supply meta.translations for this locale.",
+        "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar."
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\02-hanh-trinh\\02-hanh-trinh.finalize.json",
+    "summaryReceipt": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\02-hanh-trinh\\02-hanh-trinh.finalize-summary.json",
+    "browserCheckReceipt": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\02-hanh-trinh\\02-hanh-trinh.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.4.0",
+    "severity": "normal",
+    "summary": "Ships offline Direct Edit, four hand-drawn presets, Direction 1 icons, .pptx/.excalidraw export, Big-3 layout upgrades, and Kotlin/TS fixes.",
+    "checkedAt": "2026-12-25T02:35:31.751Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.4.0. A previous check at 2026-12-25T02:35:31.751Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.4.0. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:559015d0ad1e863ad381d6fe42c0b7362a966a5d3ac41b161681603213dfa799"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4028,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

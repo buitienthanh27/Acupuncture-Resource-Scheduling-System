@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "973daca7-df45-423b-9447-20867957c98c",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\03-tiep-nhan\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\03-tiep-nhan\\03-tiep-nhan.html",
+  "specification": {
+    "sha256": "f1bb9f7407ce2dbde9ee970bf9cf10258d63c84627d461aedcbbb8fdfef8aba3",
+    "bytes": 10731
+  },
+  "artifact": {
+    "sha256": "d91a94c4884ee48fbc689c1be080eedd97be476b1e779b24840c24125aa93ca6",
+    "bytes": 829918
+  }
+}

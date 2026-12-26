@@ -1,0 +1,423 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "locale": "vi",
+    "title": "Hệ thống · Ai được làm gì trên máy dùng chung?",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/10-phien-va-quyen/10-phien-va-quyen.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Người thao tác"
+        },
+        "backend": {
+          "label": "Trạng thái và kết quả"
+        },
+        "security": {
+          "label": "Kiểm điều kiện"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "lane0",
+      "label": "Mỗi lần thao tác"
+    },
+    {
+      "id": "lane1",
+      "label": "Rẽ nhánh"
+    },
+    {
+      "id": "lane2",
+      "label": "Khôi phục"
+    }
+  ],
+  "mainPath": [
+    "signin",
+    "choose",
+    "session",
+    "role",
+    "write",
+    "ack"
+  ],
+  "nodes": [
+    {
+      "id": "signin",
+      "lane": "lane0",
+      "col": 0,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Đăng nhập",
+      "sublabel": "Tài khoản cá nhân",
+      "sources": [
+        {
+          "path": "Docs/process/current.md",
+          "line": 19,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "lane": "lane0",
+      "col": 1,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Chọn vị trí",
+      "sublabel": "Một ngữ cảnh",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 3,
+          "end_line": 4
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 21,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "session",
+      "lane": "lane0",
+      "col": 2,
+      "type": "security",
+      "icon": "decision",
+      "label": "Phiên hợp lệ?",
+      "sublabel": "Còn hạn và quyền",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 27,
+          "end_line": 31
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 21,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "role",
+      "lane": "lane0",
+      "col": 3,
+      "type": "security",
+      "icon": "decision",
+      "label": "Đúng quyền?",
+      "sublabel": "Hành động, lượt",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 3,
+          "end_line": 4
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 21,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "lane": "lane0",
+      "col": 4,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Xác nhận",
+      "sublabel": "Ghi đúng việc",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 106,
+          "end_line": 112
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "id": "ack",
+      "lane": "lane0",
+      "col": 5,
+      "type": "backend",
+      "icon": "success",
+      "label": "Xem kết quả",
+      "sublabel": "Lưu dấu vết",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 126,
+          "end_line": 129
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "id": "template",
+      "lane": "lane1",
+      "col": 0,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Quản lý mẫu",
+      "sublabel": "Theo từng vị trí",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 27,
+          "end_line": 31
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 21,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "grant",
+      "lane": "lane1",
+      "col": 1,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Gán đúng người",
+      "sublabel": "Trong phạm vi",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 27,
+          "end_line": 31
+        }
+      ]
+    },
+    {
+      "id": "expired",
+      "lane": "lane1",
+      "col": 2,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Đăng nhập lại",
+      "sublabel": "Hết hạn, thu hồi",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 27,
+          "end_line": 31
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "id": "denied",
+      "lane": "lane1",
+      "col": 3,
+      "type": "frontend",
+      "icon": "flag",
+      "label": "Chặn thao tác",
+      "sublabel": "Sai quyền, đã giao lại",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 114,
+          "end_line": 119
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 3,
+          "end_line": 4
+        }
+      ]
+    },
+    {
+      "id": "exit",
+      "lane": "lane1",
+      "col": 4,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Xác nhận và thoát",
+      "sublabel": "Máy dùng chung",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 369,
+          "end_line": 372
+        }
+      ]
+    },
+    {
+      "id": "out",
+      "lane": "lane1",
+      "col": 5,
+      "type": "backend",
+      "icon": "success",
+      "label": "Kết thúc phiên",
+      "sublabel": "Ẩn dữ liệu",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 369,
+          "end_line": 372
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 17
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "lane": "lane2",
+      "col": 4,
+      "type": "frontend",
+      "icon": "flag",
+      "label": "Tra biên nhận",
+      "sublabel": "Mất phản hồi",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 369,
+          "end_line": 372
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 17
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "from": "signin",
+      "to": "choose",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e1",
+      "from": "choose",
+      "to": "session",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "session",
+      "to": "role",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "role",
+      "to": "write",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e4",
+      "from": "write",
+      "to": "ack",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "template",
+      "to": "grant",
+      "role": "branch",
+      "variant": "default"
+    },
+    {
+      "id": "e6",
+      "from": "grant",
+      "to": "choose",
+      "role": "branch",
+      "variant": "default",
+      "label": "Được gán"
+    },
+    {
+      "id": "e7",
+      "from": "session",
+      "to": "expired",
+      "role": "error",
+      "variant": "security",
+      "label": "Hết hạn"
+    },
+    {
+      "id": "e8",
+      "from": "role",
+      "to": "denied",
+      "role": "error",
+      "variant": "security",
+      "label": "Sai"
+    },
+    {
+      "id": "e9",
+      "from": "write",
+      "to": "exit",
+      "role": "branch",
+      "variant": "default",
+      "label": "Gộp"
+    },
+    {
+      "id": "e10",
+      "from": "exit",
+      "to": "out",
+      "role": "branch",
+      "variant": "default",
+      "label": "Đã ghi"
+    },
+    {
+      "id": "e11",
+      "from": "exit",
+      "to": "retry",
+      "role": "error",
+      "variant": "security",
+      "label": "Chưa rõ"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Đăng nhập một lần, chọn một vị trí",
+      "items": [
+        "Người quản lý gán mẫu theo quyền. Đổi vị trí để kiêm nhiệm. Quyền của hai vị trí không cộng dồn. Dùng máy tại quầy cũng không tự có quyền.",
+        "Trạng thái Đi làm được quản lý riêng. Muốn nhận việc còn phải phù hợp lịch, năng lực, nhiệm vụ và tải."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Mỗi lần đọc và ghi",
+      "items": [
+        "JWT truy cập và làm mới luân phiên qua cookie HttpOnly, kiểm CSRF khi ghi. Phiên nghỉ 30 phút hoặc tối đa 10 giờ. Đổi mẫu có thể thu hồi các phiên bị ảnh hưởng.",
+        "Đúng vị trí vẫn cần quyền thao tác, đối tượng được giao và điều kiện chuyên môn. Kiểm lại khi gửi lại, tải hoặc nhận sự kiện."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Chuyển người dùng ở máy chung",
+      "items": [
+        "KTV có thể xác nhận phần việc và kết thúc phiên cùng giao dịch. Đăng xuất riêng chỉ kết thúc phiên.",
+        "Mất phản hồi thì che dữ liệu. Chính tài khoản cũ trở lại đúng ngữ cảnh để kiểm biên nhận trước khi thử lại. Người kế tiếp đăng nhập riêng."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "30925ad7-f384-4b82-8b3c-929ec3950a77",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\11-danh-muc\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\11-danh-muc\\11-danh-muc.html",
+  "specification": {
+    "sha256": "ff3078ce92a72e25ef56bb813a06138b8f0c49606b2c98d25a9645e34d870d5e",
+    "bytes": 11064
+  },
+  "artifact": {
+    "sha256": "861c6be423febade5da968ff96780af13563d1b10a8c050159676ca2179059d3",
+    "bytes": 830344
+  }
+}

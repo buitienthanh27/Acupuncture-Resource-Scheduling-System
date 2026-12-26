@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "ac370b73-4160-4d3a-acb4-ae95a6707e02",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\04-ban-kham\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\04-ban-kham\\04-ban-kham.html",
+  "specification": {
+    "sha256": "3db99a7730d8d9108032372761893190944019c2f09414cdc137e16b704a27dd",
+    "bytes": 9502
+  },
+  "artifact": {
+    "sha256": "a3fc221e3bf7be8da291285d561d388cbcc7d13f0c6de1bbb34582ce33d636b6",
+    "bytes": 826636
+  }
+}

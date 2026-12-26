@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "debd8ac4-be21-49bb-880d-0d52f785cd6a",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\10-phien-va-quyen\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\10-phien-va-quyen\\10-phien-va-quyen.html",
+  "specification": {
+    "sha256": "36cd62d7a4b5b9a9899698692a25ca25bf6c967aafb59b0eb75c8a808f6496cb",
+    "bytes": 10714
+  },
+  "artifact": {
+    "sha256": "9b3e11df0817cb541f52c7680d61632694736469ec4fb13ef6a842b8e6de62d9",
+    "bytes": 829608
+  }
+}

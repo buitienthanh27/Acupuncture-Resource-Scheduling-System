@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "meta": {
+    "locale": "vi",
+    "title": "Use case · Sáu vị trí vận hành làm những việc gì?",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/12-use-case/12-use-case.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    }
+  },
+  "nodes": [
+    {
+      "id": "users",
+      "label": "Vị trí làm việc",
+      "sublabel": "Sáu vị trí vận hành",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 3,
+          "end_line": 4
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 22,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "front",
+      "parent": "users",
+      "label": "Tiếp nhận",
+      "sublabel": "Tại quầy",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 58,
+          "end_line": 68
+        }
+      ]
+    },
+    {
+      "id": "doc",
+      "parent": "users",
+      "label": "Bác sĩ",
+      "sublabel": "Bàn khám",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 82,
+          "end_line": 88
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 315,
+          "end_line": 321
+        }
+      ]
+    },
+    {
+      "id": "desk",
+      "parent": "users",
+      "label": "Điều phối",
+      "sublabel": "Bảng điều phối",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 495,
+          "end_line": 496
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 804
+        }
+      ]
+    },
+    {
+      "id": "guide",
+      "parent": "users",
+      "label": "Hướng dẫn",
+      "sublabel": "Việc được giao",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 809
+        }
+      ]
+    },
+    {
+      "id": "tech",
+      "parent": "users",
+      "label": "Kỹ thuật viên",
+      "sublabel": "Tại giường",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 106,
+          "end_line": 112
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 131,
+          "end_line": 136
+        }
+      ]
+    },
+    {
+      "id": "file",
+      "parent": "users",
+      "label": "Hồ sơ",
+      "sublabel": "Đợt được giao",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 407,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "visit",
+      "parent": "front",
+      "label": "Tiếp nhận lượt",
+      "sublabel": "Tìm hoặc tạo hồ sơ",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 64,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "bp",
+      "parent": "visit",
+      "label": "Xác nhận đã đo",
+      "sublabel": "Khi được cấp quyền",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 244,
+          "end_line": 245
+        }
+      ]
+    },
+    {
+      "id": "order",
+      "parent": "doc",
+      "label": "Ký chỉ định",
+      "sublabel": "Khám hoặc xác minh",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 82,
+          "end_line": 88
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 269,
+          "end_line": 270
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "parent": "order",
+      "label": "Rà chuyên môn",
+      "sublabel": "Theo quyền riêng",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 287,
+          "end_line": 293
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 315,
+          "end_line": 321
+        }
+      ]
+    },
+    {
+      "id": "resource",
+      "parent": "desk",
+      "label": "Phân nguồn lực",
+      "sublabel": "Bàn, giường, người",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 198,
+          "end_line": 199
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 495,
+          "end_line": 496
+        }
+      ]
+    },
+    {
+      "id": "incident",
+      "parent": "resource",
+      "label": "Xử lý sự cố",
+      "sublabel": "Nhận báo, bàn giao",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 114,
+          "end_line": 119
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 131,
+          "end_line": 136
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "parent": "guide",
+      "label": "Đón bệnh nhân",
+      "sublabel": "Sau khi được giao",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 809
+        }
+      ]
+    },
+    {
+      "id": "guideDone",
+      "parent": "meet",
+      "label": "Hoàn tất hướng dẫn",
+      "sublabel": "Cập nhật tải",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 809
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "parent": "tech",
+      "label": "Thực hiện pha",
+      "sublabel": "Bắt đầu và xác nhận",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 106,
+          "end_line": 112
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "parent": "start",
+      "label": "Trả giường",
+      "sublabel": "Xác nhận vệ sinh",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 351,
+          "end_line": 359
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "id": "approve",
+      "parent": "file",
+      "label": "Hoàn thiện hồ sơ",
+      "sublabel": "Kiểm và bổ sung",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 407,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "out",
+      "parent": "approve",
+      "label": "Ghi ra viện",
+      "sublabel": "Cần quyền riêng",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 412,
+          "end_line": 415
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cách đọc bản đồ",
+      "items": [
+        "Mỗi nhánh là nhóm mục tiêu công việc tiêu biểu của một vị trí. Đọc từ trên xuống để xem nghiệp vụ liên quan. Trình tự chi tiết nằm trong từng luồng riêng.",
+        "Một hành động có thể thuộc nhiều vị trí. Ví dụ, người có quyền là Tiếp nhận, Bác sĩ hoặc Hướng dẫn có thể xác nhận đã đo trong phạm vi của mình."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Giới hạn thẩm quyền",
+      "items": [
+        "Chủ phòng khám và Quản trị viên quản lý theo quyền. Một nhân viên có thể đổi vị trí nhưng chỉ sử dụng quyền trong một ngữ cảnh.",
+        "Bác sĩ quyết định chuyên môn. Người ghi theo giấy và người ra quyết định được lưu riêng. Kỹ thuật viên chỉ xác nhận phần việc được giao."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Tra cứu chi tiết",
+      "items": [
+        "Mở mục Use case trên trang mục lục để xem điều kiện, kết quả và ngoại lệ từng thao tác. Có cả nhóm quản trị, danh mục và báo cáo.",
+        "Các quyền đặc biệt như ghi thay, đính chính, duyệt sau sự cố và ghi ra viện phải được cấp riêng."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "87515ff9-8e3a-45f9-a82d-d1f1066c758e",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\02-hanh-trinh\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\02-hanh-trinh\\02-hanh-trinh.html",
+  "specification": {
+    "sha256": "5d06b49c349fa590f47c11390fbd4ab45fd821bfc23e8f61a59d16ce7846673e",
+    "bytes": 8421
+  },
+  "artifact": {
+    "sha256": "554ebb86f37a318f1f043439bf8f57e38ac0029173ac4ea53578408fe1b9d244",
+    "bytes": 828437
+  }
+}

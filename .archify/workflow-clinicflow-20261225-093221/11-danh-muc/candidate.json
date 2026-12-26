@@ -1,0 +1,423 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "locale": "vi",
+    "title": "Danh mục · Từ mẫu liệu trình đến cách xếp từng pha",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/11-danh-muc/11-danh-muc.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Người thao tác"
+        },
+        "backend": {
+          "label": "Trạng thái và kết quả"
+        },
+        "security": {
+          "label": "Kiểm điều kiện"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "lane0",
+      "label": "Thiết lập và sử dụng"
+    },
+    {
+      "id": "lane1",
+      "label": "Khi cần kết hợp"
+    },
+    {
+      "id": "lane2",
+      "label": "Kiểm tại giường"
+    }
+  ],
+  "mainPath": [
+    "group",
+    "model",
+    "doctor",
+    "rule",
+    "serial",
+    "run"
+  ],
+  "nodes": [
+    {
+      "id": "group",
+      "lane": "lane0",
+      "col": 0,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Nhóm bệnh",
+      "sublabel": "Tạo bệnh chi tiết",
+      "sources": [
+        {
+          "path": "Docs/process/current.md",
+          "line": 31
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 672,
+          "end_line": 673
+        }
+      ]
+    },
+    {
+      "id": "model",
+      "lane": "lane0",
+      "col": 1,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Mẫu liệu trình",
+      "sublabel": "Quản lý phiên bản",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 672,
+          "end_line": 673
+        }
+      ]
+    },
+    {
+      "id": "doctor",
+      "lane": "lane0",
+      "col": 2,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Bác sĩ chọn mẫu",
+      "sublabel": "Chỉnh trước ký",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 672,
+          "end_line": 673
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 82,
+          "end_line": 88
+        }
+      ]
+    },
+    {
+      "id": "rule",
+      "lane": "lane0",
+      "col": 3,
+      "type": "security",
+      "icon": "decision",
+      "label": "Cho kết hợp?",
+      "sublabel": "Đúng cặp và lượt",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 672,
+          "end_line": 673
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 839,
+          "end_line": 840
+        }
+      ]
+    },
+    {
+      "id": "serial",
+      "lane": "lane0",
+      "col": 4,
+      "type": "backend",
+      "icon": "briefcase",
+      "label": "Xếp tuần tự",
+      "sublabel": "Mặc định nếu hợp lệ",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 688
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 839,
+          "end_line": 840
+        }
+      ]
+    },
+    {
+      "id": "run",
+      "lane": "lane0",
+      "col": 5,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Bắt đầu từng pha",
+      "sublabel": "Kiểm điều kiện thật",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 106,
+          "end_line": 112
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 839,
+          "end_line": 840
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "lane": "lane1",
+      "col": 0,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Nguồn lực",
+      "sublabel": "Người, trạm, máy",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 495,
+          "end_line": 496
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "id": "skill",
+      "lane": "lane1",
+      "col": 1,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Lịch và năng lực",
+      "sublabel": "Giờ, tải, giám sát",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 495,
+          "end_line": 496
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "id": "pair",
+      "lane": "lane1",
+      "col": 3,
+      "type": "frontend",
+      "icon": "flag",
+      "label": "Duyệt cặp pha",
+      "sublabel": "Theo chiều, nhóm",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 672,
+          "end_line": 673
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 688
+        }
+      ]
+    },
+    {
+      "id": "same",
+      "lane": "lane1",
+      "col": 4,
+      "type": "security",
+      "icon": "decision",
+      "label": "Có thể kiêm?",
+      "sublabel": "Cùng bệnh nhân",
+      "sources": [
+        {
+          "path": "Docs/process/current.md",
+          "line": 36
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 839,
+          "end_line": 840
+        }
+      ]
+    },
+    {
+      "id": "overlap",
+      "lane": "lane1",
+      "col": 5,
+      "type": "backend",
+      "icon": "briefcase",
+      "label": "Chồng hợp lệ",
+      "sublabel": "Trong pha chạy máy",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 839,
+          "end_line": 840
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "lane": "lane2",
+      "col": 4,
+      "type": "security",
+      "icon": "decision",
+      "label": "Người thứ hai?",
+      "sublabel": "Còn đủ thời gian",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 839,
+          "end_line": 840
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 36
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "from": "group",
+      "to": "model",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e1",
+      "from": "model",
+      "to": "doctor",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "doctor",
+      "to": "rule",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "rule",
+      "to": "serial",
+      "role": "main",
+      "variant": "emphasis",
+      "label": "Mặc định"
+    },
+    {
+      "id": "e4",
+      "from": "serial",
+      "to": "run",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "resources",
+      "to": "skill",
+      "role": "branch",
+      "variant": "default"
+    },
+    {
+      "id": "e6",
+      "from": "skill",
+      "to": "pair",
+      "role": "branch",
+      "variant": "default"
+    },
+    {
+      "id": "e7",
+      "from": "pair",
+      "to": "rule",
+      "role": "branch",
+      "variant": "default"
+    },
+    {
+      "id": "e8",
+      "from": "rule",
+      "to": "same",
+      "role": "branch",
+      "variant": "default",
+      "label": "Đã duyệt"
+    },
+    {
+      "id": "e9",
+      "from": "same",
+      "to": "overlap",
+      "role": "branch",
+      "variant": "default",
+      "label": "Đủ"
+    },
+    {
+      "id": "e10",
+      "from": "same",
+      "to": "other",
+      "role": "branch",
+      "variant": "default",
+      "label": "Thiếu"
+    },
+    {
+      "id": "e11",
+      "from": "other",
+      "to": "overlap",
+      "role": "branch",
+      "variant": "default",
+      "label": "Có"
+    },
+    {
+      "id": "e12",
+      "from": "other",
+      "to": "serial",
+      "role": "branch",
+      "variant": "default",
+      "label": "Không"
+    },
+    {
+      "id": "e13",
+      "from": "overlap",
+      "to": "run",
+      "role": "branch",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Chuẩn bị danh mục",
+      "items": [
+        "Một nhóm có nhiều bệnh chi tiết và một mẫu hiện hành có phiên bản. Gói giúp chọn nhanh. Bác sĩ vẫn kiểm tra và ký cho từng lượt.",
+        "Khai báo trạm, máy, lịch và năng lực riêng. Nhân viên mới mặc định Nghỉ. Chỉ xếp người đi làm, còn tải và nhận được nhiệm vụ."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Ví dụ Điện châm và Cứu",
+      "items": [
+        "Chỉ chèn Cứu vào pha chạy máy nếu đúng chiều cặp pha, nhóm bệnh chính, chính sách, phiên bản, gói áp dụng và phê duyệt trên lượt.",
+        "Cùng người bệnh, cùng giường, đủ máy, đệm và giám sát. Ưu tiên một người đủ điều kiện. Không chồng hai việc trực tiếp của cùng người."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Kiểm lại mỗi lần bắt đầu",
+      "items": [
+        "Nếu không thể kiêm thì xét người thứ hai, sau đó xếp tuần tự khi còn phù hợp. Thiếu nguồn lực cho cả hai cách thì phải chờ.",
+        "Nếu máy dừng hoặc mất điều kiện giám sát thì kiểm lại trước pha mới. Với Kéo cần bác sĩ trực tiếp, quyền giám sát riêng chưa đủ."
+      ]
+    }
+  ]
+}

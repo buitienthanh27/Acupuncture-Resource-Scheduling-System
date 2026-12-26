@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "tree",
+  "quality": "showcase",
+  "specification": {
+    "path": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\01-ban-do-chuc-nang\\candidate.json",
+    "sha256": "255575aaa48f68faa896183213c34cdb640fb337bfa2082f912c2862fcf4cd45",
+    "bytes": 6878
+  },
+  "artifact": {
+    "path": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\01-ban-do-chuc-nang\\01-ban-do-chuc-nang.html",
+    "sha256": "c24b3830ca2c68704343867d8ec30e71e616b388e77a290d81faa20d24b812f3",
+    "bytes": 826873
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\01-ban-do-chuc-nang\\01-ban-do-chuc-nang.html"
+      },
+      "evidence": {
+        "reason": "Temporary directory ancestor identity is unavailable: C:\\Users\\Tu\\AppData\\Local\\Temp"
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\01-ban-do-chuc-nang\\01-ban-do-chuc-nang.finalize.json",
+    "summaryReceipt": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\01-ban-do-chuc-nang\\01-ban-do-chuc-nang.finalize-summary.json",
+    "browserCheckReceipt": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\01-ban-do-chuc-nang\\01-ban-do-chuc-nang.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2646,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

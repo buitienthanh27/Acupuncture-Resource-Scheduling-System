@@ -1,0 +1,365 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "locale": "vi",
+    "title": "Bàn khám · Khi nào chỉ định có hiệu lực?",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/04-ban-kham/04-ban-kham.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Người thao tác"
+        },
+        "backend": {
+          "label": "Trạng thái và kết quả"
+        },
+        "security": {
+          "label": "Kiểm điều kiện"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "lane0",
+      "label": "Tại bàn khám"
+    },
+    {
+      "id": "lane1",
+      "label": "Cần xử lý"
+    },
+    {
+      "id": "lane2",
+      "label": "Duyệt chuyên môn"
+    }
+  ],
+  "mainPath": [
+    "open",
+    "check",
+    "exam",
+    "rule",
+    "sign",
+    "handoff"
+  ],
+  "nodes": [
+    {
+      "id": "open",
+      "lane": "lane0",
+      "col": 0,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Nhận lượt",
+      "sublabel": "Bác sĩ được giao",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 82,
+          "end_line": 88
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 198,
+          "end_line": 199
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "lane": "lane0",
+      "col": 1,
+      "type": "security",
+      "icon": "decision",
+      "label": "Đã đo chưa?",
+      "sublabel": "Đối chiếu lượt",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 244,
+          "end_line": 245
+        }
+      ]
+    },
+    {
+      "id": "exam",
+      "lane": "lane0",
+      "col": 2,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Ghi kết quả",
+      "sublabel": "Bệnh, mẫu, số buổi",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 82,
+          "end_line": 88
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 672,
+          "end_line": 673
+        }
+      ]
+    },
+    {
+      "id": "rule",
+      "lane": "lane0",
+      "col": 3,
+      "type": "security",
+      "icon": "decision",
+      "label": "Rà điều kiện",
+      "sublabel": "Theo chính sách",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 287,
+          "end_line": 293
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 315,
+          "end_line": 321
+        }
+      ]
+    },
+    {
+      "id": "sign",
+      "lane": "lane0",
+      "col": 4,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Bác sĩ ký",
+      "sublabel": "Đúng phiên bản",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 82,
+          "end_line": 88
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 315,
+          "end_line": 321
+        }
+      ]
+    },
+    {
+      "id": "handoff",
+      "lane": "lane0",
+      "col": 5,
+      "type": "backend",
+      "icon": "success",
+      "label": "Chờ điều trị",
+      "sublabel": "Trả bàn sau đệm",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 85,
+          "end_line": 88
+        }
+      ]
+    },
+    {
+      "id": "bp",
+      "lane": "lane1",
+      "col": 1,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Chờ đo",
+      "sublabel": "Ghi đúng quyền",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 244,
+          "end_line": 245
+        }
+      ]
+    },
+    {
+      "id": "more",
+      "lane": "lane1",
+      "col": 2,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Chờ bổ sung",
+      "sublabel": "Thiếu tổng buổi",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 90,
+          "end_line": 93
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "lane": "lane1",
+      "col": 3,
+      "type": "frontend",
+      "icon": "flag",
+      "label": "Rà nhóm chính",
+      "sublabel": "Mốc ngày 21",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 287,
+          "end_line": 293
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "lane": "lane1",
+      "col": 4,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Chờ đủ kết quả",
+      "sublabel": "Chưa giữ giường",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 315,
+          "end_line": 321
+        }
+      ]
+    },
+    {
+      "id": "code",
+      "lane": "lane2",
+      "col": 3,
+      "type": "frontend",
+      "icon": "flag",
+      "label": "Rà chuỗi mã",
+      "sublabel": "Ngưỡng 42 lượt",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 315,
+          "end_line": 321
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "from": "open",
+      "to": "check",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e1",
+      "from": "check",
+      "to": "exam",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "exam",
+      "to": "rule",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "rule",
+      "to": "sign",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e4",
+      "from": "sign",
+      "to": "handoff",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "check",
+      "to": "bp",
+      "role": "error",
+      "variant": "security",
+      "label": "Thiếu"
+    },
+    {
+      "id": "e6",
+      "from": "exam",
+      "to": "more",
+      "role": "error",
+      "variant": "security",
+      "label": "Thiếu"
+    },
+    {
+      "id": "e7",
+      "from": "rule",
+      "to": "review",
+      "role": "branch",
+      "variant": "default",
+      "label": "Đến hạn"
+    },
+    {
+      "id": "e8",
+      "from": "rule",
+      "to": "code",
+      "role": "branch",
+      "variant": "default",
+      "label": "Đủ ngưỡng"
+    },
+    {
+      "id": "e9",
+      "from": "review",
+      "to": "pending",
+      "role": "branch",
+      "variant": "default"
+    },
+    {
+      "id": "e10",
+      "from": "code",
+      "to": "pending",
+      "role": "branch",
+      "variant": "default"
+    },
+    {
+      "id": "e11",
+      "from": "pending",
+      "to": "sign",
+      "role": "return",
+      "variant": "dashed",
+      "label": "Đã đủ"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Trước khi ký",
+      "items": [
+        "Đường trên áp dụng khi đã đủ căn cứ và không còn mục chờ duyệt. Bác sĩ đối chiếu bệnh, phiên bản mẫu, từng thủ thuật và tổng buổi.",
+        "Thiếu số buổi thì trả bàn sau đệm. Bổ sung trên kết quả cũ, tránh khám lại hoặc chiếm giường."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Hai phép kiểm độc lập",
+      "items": [
+        "Nhắc rà nhóm vào ngày lịch 21 kể từ ngày xác nhận nhóm chính. Giữ nhóm thì giữ mốc gốc. Kỳ xuất hồ sơ 7 ngày chạy riêng.",
+        "Ngưỡng chuỗi khởi tạo là 42 lượt hoàn tất liên tiếp cùng mã chính. Mỗi lượt tiếp theo còn đạt ngưỡng cần rà riêng."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Một hoặc hai người duyệt",
+      "items": [
+        "Theo cấu hình có thể rà nhóm, thủ thuật hoặc kết hợp. Chỉ bác sĩ được cấp quyền tương ứng quyết định và ghi căn cứ.",
+        "Một người đủ hai quyền có thể xác nhận gộp, lưu hai kết quả. Chưa đủ quyền thì chuyển chờ. Đến hạn không tự đổi bệnh hay đóng đợt."
+      ]
+    }
+  ]
+}

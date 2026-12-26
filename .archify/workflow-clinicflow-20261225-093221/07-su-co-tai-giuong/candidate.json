@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "locale": "vi",
+    "title": "Tại giường · Báo sự cố, duyệt lại và bàn giao",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/07-su-co-tai-giuong/07-su-co-tai-giuong.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    }
+  },
+  "participants": [
+    {
+      "id": "tech",
+      "type": "frontend",
+      "label": "KTV ban đầu",
+      "sublabel": "Đang được giao",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 106,
+          "end_line": 112
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 131,
+          "end_line": 136
+        }
+      ]
+    },
+    {
+      "id": "desk",
+      "type": "frontend",
+      "label": "Điều phối",
+      "sublabel": "Tiếp nhận báo cáo",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 131,
+          "end_line": 136
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 114,
+          "end_line": 119
+        }
+      ]
+    },
+    {
+      "id": "server",
+      "type": "backend",
+      "label": "ClinicFlow",
+      "sublabel": "Quyền và lịch sử",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 121,
+          "end_line": 129
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 384,
+          "end_line": 387
+        }
+      ]
+    },
+    {
+      "id": "doc",
+      "type": "frontend",
+      "label": "Bác sĩ khác",
+      "sublabel": "Đủ quyền duyệt",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 366,
+          "end_line": 367
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 380,
+          "end_line": 387
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "type": "frontend",
+      "label": "KTV tiếp nhận",
+      "sublabel": "Được giao lại",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 114,
+          "end_line": 119
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "id": "m0",
+      "from": "tech",
+      "to": "server",
+      "y": 170,
+      "label": "Bắt đầu pha được giao",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m1",
+      "from": "tech",
+      "to": "desk",
+      "y": 208,
+      "label": "Báo sự cố",
+      "variant": "default"
+    },
+    {
+      "id": "m2",
+      "from": "desk",
+      "to": "server",
+      "y": 246,
+      "label": "Ghi nhận đã đọc",
+      "variant": "default"
+    },
+    {
+      "id": "m3",
+      "from": "server",
+      "to": "tech",
+      "y": 284,
+      "label": "Giữ nguyên việc và tài nguyên",
+      "variant": "return"
+    },
+    {
+      "id": "m4",
+      "from": "desk",
+      "to": "server",
+      "y": 322,
+      "label": "Xử lý tạm dừng",
+      "variant": "security"
+    },
+    {
+      "id": "m5",
+      "from": "tech",
+      "to": "server",
+      "y": 360,
+      "label": "Đề nghị chạy tiếp",
+      "variant": "default"
+    },
+    {
+      "id": "m6",
+      "from": "server",
+      "to": "tech",
+      "y": 398,
+      "label": "Chờ duyệt chuyên môn",
+      "variant": "return"
+    },
+    {
+      "id": "m7",
+      "from": "doc",
+      "to": "server",
+      "y": 436,
+      "label": "Duyệt lần dừng",
+      "variant": "security"
+    },
+    {
+      "id": "m8",
+      "from": "server",
+      "to": "tech",
+      "y": 474,
+      "label": "Đã đủ căn cứ để kiểm lại",
+      "variant": "return"
+    },
+    {
+      "id": "m9",
+      "from": "tech",
+      "to": "server",
+      "y": 512,
+      "label": "Kiểm và tiếp tục",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m10",
+      "from": "tech",
+      "to": "desk",
+      "y": 550,
+      "label": "Xin bàn giao",
+      "variant": "dashed"
+    },
+    {
+      "id": "m11",
+      "from": "desk",
+      "to": "server",
+      "y": 588,
+      "label": "Chọn người, lý do",
+      "variant": "security"
+    },
+    {
+      "id": "m12",
+      "from": "server",
+      "to": "other",
+      "y": 626,
+      "label": "Giao đúng phần việc còn lại",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m13",
+      "from": "server",
+      "to": "tech",
+      "y": 664,
+      "label": "Thu quyền trên pha đã giao",
+      "variant": "return"
+    },
+    {
+      "id": "m14",
+      "from": "other",
+      "to": "server",
+      "y": 702,
+      "label": "Xác nhận pha thực tế",
+      "variant": "default"
+    },
+    {
+      "id": "m15",
+      "from": "server",
+      "to": "desk",
+      "y": 740,
+      "label": "Ghi nhận người và giờ",
+      "variant": "return"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cách đọc ví dụ",
+      "items": [
+        "Ví dụ có cả sự cố và yêu cầu đổi người sau khi tiếp tục. Bàn giao là nhánh tùy tình huống. Các mũi tên mô tả thao tác và phản hồi nghiệp vụ.",
+        "Đến hạn chỉ nhắc kiểm tra. Báo sự cố hay đọc thông báo đều giữ nguyên công việc. Tạm dừng phải được xử lý riêng."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Đúng người và đúng lần dừng",
+      "items": [
+        "Nếu cần duyệt, bác sĩ đang làm, đủ năng lực và quyền phải khác người thực hiện thật, kể cả khi có người khác nhập hộ.",
+        "KTV được giao kiểm tra lại rồi mới chạy tiếp. Phê duyệt chỉ dùng cho lần dừng tương ứng. Không tự khởi động lại máy."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Bàn giao và ghi thay",
+      "items": [
+        "Bàn giao giữ mã, giường, mốc bắt đầu và các phần việc khác. Điều phối kiểm người nhận còn trống và đủ quyền. Người cũ mất quyền trên pha vừa giao.",
+        "Ghi thay là trường hợp khác. Điều phối có quyền riêng ghi căn cứ, lý do và giờ thật theo báo trực tiếp hoặc xác minh. Hệ thống lưu cả người làm và người nhập."
+      ]
+    }
+  ]
+}

@@ -8,6 +8,8 @@
 
 ## OC07-FRONTEND
 
+**26/12/2026 · Bệnh nhân 7.25.** Quầy đối chiếu thủ công, theo dõi tách ngày ký và ngày thực hiện. Nhập lịch sử giữ nhóm lỗi, chỉ thử lại đúng lệnh trong cùng màn hình. QR và lưu ảnh vẫn hoãn. [Hướng dẫn và kiểm thử](evidence/oc07-patient-ux.md).
+
 **26/12/2026 · Nhập nhanh và đối chiếu.** Cả bảy module ưu tiên chọn từ dữ liệu đúng quyền, tìm không dấu, giữ nguyên chứng từ và quyết định cần xác nhận. Web dùng ngày/tháng/năm, có đường thao tác bằng chạm. [Rà soát POS-33 và ảnh 7.24](evidence/oc07-quick-fields.md).
 
 **26/12/2026 · Dừng lượt, rời máy và sửa giấy.** Điều phối có quyền dừng theo lượt từ chi tiết giường. Đối chiếu trạng thái thật sau mất phản hồi. Rời máy gắn với đúng công đoạn, tài khoản và phiên bản đã chọn. Đính chính giấy kết thúc giữ mốc ra viện gốc. [Kiểm thử 7.24 và hướng dẫn duyệt](evidence/oc07-interruption-exit-paper.md).

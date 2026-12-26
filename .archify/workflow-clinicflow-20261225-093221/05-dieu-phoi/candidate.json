@@ -1,0 +1,402 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "locale": "vi",
+    "title": "Điều phối · Khi nào được giữ giường?",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/05-dieu-phoi/05-dieu-phoi.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Người thao tác"
+        },
+        "backend": {
+          "label": "Trạng thái và kết quả"
+        },
+        "security": {
+          "label": "Kiểm điều kiện"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "lane0",
+      "label": "Xếp lượt"
+    },
+    {
+      "id": "lane1",
+      "label": "Giao và kiểm lại"
+    },
+    {
+      "id": "lane2",
+      "label": "Chờ điều kiện"
+    }
+  ],
+  "mainPath": [
+    "queue",
+    "ready",
+    "plan",
+    "fit",
+    "verify",
+    "hold"
+  ],
+  "nodes": [
+    {
+      "id": "queue",
+      "lane": "lane0",
+      "col": 0,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Mở hàng chờ",
+      "sublabel": "Chọn lượt và phòng",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 804
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 48
+        }
+      ]
+    },
+    {
+      "id": "ready",
+      "lane": "lane0",
+      "col": 1,
+      "type": "security",
+      "icon": "decision",
+      "label": "Đủ điều kiện?",
+      "sublabel": "Đo, ký, hướng dẫn",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 76,
+          "end_line": 80
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 804
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "lane": "lane0",
+      "col": 2,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Chọn cách xếp",
+      "sublabel": "Tay, gợi ý, tự động",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 46,
+          "end_line": 48
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 48
+        }
+      ]
+    },
+    {
+      "id": "fit",
+      "lane": "lane0",
+      "col": 3,
+      "type": "backend",
+      "icon": "briefcase",
+      "label": "Tìm khoảng trống",
+      "sublabel": "Người, giường, máy",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 495,
+          "end_line": 496
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 839,
+          "end_line": 840
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "lane": "lane0",
+      "col": 4,
+      "type": "security",
+      "icon": "decision",
+      "label": "Kiểm lại",
+      "sublabel": "Ca, tải, phiên bản",
+      "sources": [
+        {
+          "path": "Docs/process/current.md",
+          "line": 48
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 495,
+          "end_line": 496
+        }
+      ]
+    },
+    {
+      "id": "hold",
+      "lane": "lane0",
+      "col": 5,
+      "type": "backend",
+      "icon": "success",
+      "label": "Đã phân",
+      "sublabel": "Giữ nguồn lực",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 46,
+          "end_line": 48
+        },
+        {
+          "path": "Docs/process/current.md",
+          "line": 48
+        }
+      ]
+    },
+    {
+      "id": "guide",
+      "lane": "lane1",
+      "col": 0,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Giao Hướng dẫn",
+      "sublabel": "Đích danh khi cần",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 809
+        }
+      ]
+    },
+    {
+      "id": "welcome",
+      "lane": "lane1",
+      "col": 1,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Đón và hoàn tất",
+      "sublabel": "Đúng người nhận",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 809
+        }
+      ]
+    },
+    {
+      "id": "wait",
+      "lane": "lane1",
+      "col": 3,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Chờ xếp",
+      "sublabel": "Thiếu máy hoặc giờ",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 29,
+          "end_line": 32
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 839,
+          "end_line": 840
+        }
+      ]
+    },
+    {
+      "id": "stale",
+      "lane": "lane1",
+      "col": 4,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Tính lại nhóm",
+      "sublabel": "Kết quả đã cũ",
+      "sources": [
+        {
+          "path": "Docs/process/current.md",
+          "line": 48
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 804
+        }
+      ]
+    },
+    {
+      "id": "actual",
+      "lane": "lane1",
+      "col": 5,
+      "type": "frontend",
+      "icon": "person",
+      "label": "KTV bắt đầu",
+      "sublabel": "Kiểm tại giường",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 106,
+          "end_line": 112
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 338,
+          "end_line": 344
+        }
+      ]
+    },
+    {
+      "id": "defer",
+      "lane": "lane2",
+      "col": 3,
+      "type": "frontend",
+      "icon": "calendar",
+      "label": "Hẹn lại",
+      "sublabel": "Giữ kết quả khám",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 864,
+          "end_line": 867
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "from": "queue",
+      "to": "ready",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e1",
+      "from": "ready",
+      "to": "plan",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "plan",
+      "to": "fit",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "fit",
+      "to": "verify",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e4",
+      "from": "verify",
+      "to": "hold",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "queue",
+      "to": "guide",
+      "role": "branch",
+      "variant": "default",
+      "label": "Khi cần"
+    },
+    {
+      "id": "e6",
+      "from": "guide",
+      "to": "welcome",
+      "role": "branch",
+      "variant": "default"
+    },
+    {
+      "id": "e7",
+      "from": "welcome",
+      "to": "ready",
+      "role": "return",
+      "variant": "dashed",
+      "label": "Xong"
+    },
+    {
+      "id": "e8",
+      "from": "fit",
+      "to": "wait",
+      "role": "error",
+      "variant": "security",
+      "label": "Thiếu"
+    },
+    {
+      "id": "e9",
+      "from": "wait",
+      "to": "defer",
+      "role": "branch",
+      "variant": "default",
+      "label": "Hết ca"
+    },
+    {
+      "id": "e10",
+      "from": "verify",
+      "to": "stale",
+      "role": "error",
+      "variant": "security",
+      "label": "Đã đổi"
+    },
+    {
+      "id": "e11",
+      "from": "hold",
+      "to": "actual",
+      "role": "branch",
+      "variant": "default",
+      "label": "Thực làm"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Phân công theo ba cách",
+      "items": [
+        "Chọn tay một lượt, duyệt nhóm gợi ý hoặc để chế độ tự động xử lý theo quyền. Chỉ cần một lượt bị thay đổi thì tính lại cả nhóm gợi ý.",
+        "Hướng dẫn có thể bắt đầu trong lúc chờ đo. Nếu đã giao thì phải hoàn tất trước khi giữ giường ở cả ba chế độ."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Chọn phương án khả thi",
+      "items": [
+        "Lọc ca, khả dụng, năng lực, tải, máy, đệm và thứ tự pha. Ưu tiên người làm trọn, ít bàn giao, sau đó xét người từng làm hoặc cân bằng tải.",
+        "Mục tiêu 30 phút là mốc mềm. Việc cần 17 phút kể cả đệm vẫn xếp vào khe 22 phút. Dự báo hết chỗ là cảnh báo."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Đổi ca hoặc tăng ca",
+      "items": [
+        "Chỉ dùng giờ tăng thêm khi người được chọn khai đủ thời gian. Không dịch phần việc đã chạy.",
+        "Đã khám nhưng không đủ giờ làm thì giữ kết quả, chuyển phần điều trị sang ca sau và xác nhận lại có mặt. KTV ghi bắt đầu khi thực làm."
+      ]
+    }
+  ]
+}

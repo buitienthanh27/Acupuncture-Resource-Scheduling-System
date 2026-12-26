@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "83dd423a-8907-4cf1-b71e-08c64d7b5da8",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\09-bao-cao\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\09-bao-cao\\09-bao-cao.html",
+  "specification": {
+    "sha256": "acc8d7cea173a429a976df869e1251c12657236bfe4eeb159d73384164370405",
+    "bytes": 12591
+  },
+  "artifact": {
+    "sha256": "7870b3d132d92123d98ab1d7ed77a9529fe1c636c14820403fe2173afc83ef7f",
+    "bytes": 838677
+  }
+}

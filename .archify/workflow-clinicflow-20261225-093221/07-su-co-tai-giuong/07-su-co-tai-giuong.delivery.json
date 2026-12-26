@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f2f67d01-26b1-495d-83af-f8d1c7d5b18a",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\07-su-co-tai-giuong\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\07-su-co-tai-giuong\\07-su-co-tai-giuong.html",
+  "specification": {
+    "sha256": "98146d1dc1f19b476a62a73a23ade150d58fe1b7a74739dca0bef1a8baecd5cd",
+    "bytes": 7200
+  },
+  "artifact": {
+    "sha256": "c22f0b1306e50145357686ccebce5e0a20f7d30f95019579f9837c5e02c586ce",
+    "bytes": 821229
+  }
+}

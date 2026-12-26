@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f2c6a006-dd17-43f6-aaa3-0cad5221fc6f",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\12-use-case\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\12-use-case\\12-use-case.html",
+  "specification": {
+    "sha256": "6177a259a516e3b04f15b92c01c37d83830ad201e383df90d6f60423c2d0d44c",
+    "bytes": 10637
+  },
+  "artifact": {
+    "sha256": "838fc3df0565419ea052b0313a7442a0864fdf27b53a0d2f78db4e5746309c29",
+    "bytes": 850266
+  }
+}

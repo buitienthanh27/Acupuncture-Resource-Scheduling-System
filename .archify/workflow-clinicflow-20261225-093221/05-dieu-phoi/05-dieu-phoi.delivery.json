@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4665630b-9196-4294-9828-89f8d3e2d483",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\05-dieu-phoi\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\05-dieu-phoi\\05-dieu-phoi.html",
+  "specification": {
+    "sha256": "39cac0ee34d72b43c6a5f0ef9b4636f332e0a1664009f0dd432eb6efb6442e45",
+    "bytes": 10177
+  },
+  "artifact": {
+    "sha256": "97e1acfdcfba92cceb6a1cc5b6085fe4d92a42e6570f50b813e70de51166fefa",
+    "bytes": 828545
+  }
+}

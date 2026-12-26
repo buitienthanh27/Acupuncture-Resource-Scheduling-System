@@ -51,27 +51,34 @@ export function CourseTracking({user,now,revision,requestRevision}:{user:Session
   }
   const page=current?.page
   const next=page?.next
+  const pending=dates.from!==range.from||dates.to!==range.to
+  const applied=range.from===range.to?displayDay(range.from):displayDay(range.from)+' – '+displayDay(range.to)
   if(current?.forbidden)return <EmptyState title="Vị trí hiện tại thiếu quyền theo dõi đợt mở."/>
-  return <section aria-label="Theo dõi đợt mở">
+  return <section aria-label="Theo dõi đợt mở" className={s.tracking}>
     <form className={s.searchBar+' '+s.trackingFilters} onSubmit={apply}>
-      <label>Từ ngày mốc<LocalDateField type="date" required value={dates.from} onValue={value=>setDates({...dates,from:value})}
+      <label>Từ ngày mốc<LocalDateField type="date" required value={dates.from} onValue={value=>{setInvalid(false);setDates({...dates,from:value})}}
         aria-invalid={invalid}/></label>
-      <label>Đến ngày mốc<LocalDateField type="date" required value={dates.to} onValue={value=>setDates({...dates,to:value})}
+      <label>Đến ngày mốc<LocalDateField type="date" required value={dates.to} onValue={value=>{setInvalid(false);setDates({...dates,to:value})}}
         aria-invalid={invalid}/></label>
-      <button>Áp dụng</button>
+      <button className={s.apply}>Áp dụng</button>
     </form>
     {invalid&&<p className={s.warning} role="alert">Từ ngày phải trước hoặc bằng đến ngày.</p>}
-    <div className={s.filters} aria-label="Trạng thái điều trị">
+    <div className={s.filters} role="group" aria-label="Trạng thái điều trị">
       {(Object.keys(filters) as Filter[]).map(key=><button key={key} aria-pressed={filter===key} onClick={()=>{
         if(key!==filter){setFilter(key);setCursors([])}
       }}>{filters[key]}</button>)}
     </div>
+    <div className={s.rangeInfo} role="status">
+      <span>Ngày mốc · {applied}</span>
+      {pending&&<strong>Chưa áp dụng ngày mới</strong>}
+      {page&&<span>Tính đến {displayDay(page.asOf)}</span>}
+    </div>
     {current?.error?<div role="alert">{current.error} <button onClick={()=>{setResult(undefined);retry(n=>n+1)}}>Tải lại</button></div>:
       !page?<LoadingSkeleton label="Đang tải đợt mở…"/>:page.items.length?
-        <ul className={s.rows} aria-label="Danh sách đợt mở">{page.items.map(item=><li key={item.courseId}>
+        <ul className={s.followList} aria-label="Danh sách đợt mở">{page.items.map(item=><li key={item.courseId}>
           <div><strong>{item.patientName}</strong><small>{item.patientCode}</small></div>
-          <div><time dateTime={item.day}>{displayDay(item.day)}</time><small>{item.kind==='STARTED'?'Bắt đầu gần nhất':'Xác nhận chỉ định'}</small></div>
-          <span className={s.status}>{item.days} ngày {item.kind==='STARTED'?'chưa điều trị lại':'chưa bắt đầu'}</span>
+          <div><small>{item.kind==='STARTED'?'Lần bắt đầu gần nhất':'Xác nhận chỉ định'}</small><time dateTime={item.day}>{displayDay(item.day)}</time></div>
+          <span data-kind={item.kind}><strong>{item.days} ngày</strong> {item.kind==='STARTED'?'chưa điều trị lại':'chưa bắt đầu'}</span>
         </li>)}</ul>:<EmptyState title="Không tìm thấy đợt mở theo bộ lọc."/>}
     {(after||next)&&<nav className={s.pagination} aria-label="Trang theo dõi">
       <button disabled={!after||!page} onClick={()=>setCursors(cursors.slice(0,-1))}>Trang trước</button>

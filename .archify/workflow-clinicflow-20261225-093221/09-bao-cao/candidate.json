@@ -1,0 +1,499 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "locale": "vi",
+    "title": "Dữ liệu nào đi vào từng báo cáo?",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/09-bao-cao/09-bao-cao.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "emphasis": {
+          "label": "Dữ liệu báo cáo"
+        },
+        "default": {
+          "label": "Số liệu tổng quan"
+        }
+      }
+    }
+  },
+  "nodes": [
+    {
+      "id": "visits",
+      "label": "Lượt và buổi",
+      "sublabel": "Thời điểm thực",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 608,
+          "end_line": 609
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ],
+      "stage": 0,
+      "row": 0,
+      "type": "backend"
+    },
+    {
+      "id": "period",
+      "label": "Trong kỳ",
+      "sublabel": "Đếm đúng đơn vị",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 608,
+          "end_line": 609
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ],
+      "stage": 1,
+      "row": 0,
+      "type": "backend"
+    },
+    {
+      "id": "totals",
+      "label": "Tổng quan",
+      "sublabel": "Theo khoảng ngày",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 608,
+          "end_line": 609
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ],
+      "stage": 2,
+      "row": 0,
+      "type": "frontend"
+    },
+    {
+      "id": "totalsRead",
+      "label": "Đối chiếu kỳ",
+      "sublabel": "Người, lượt, buổi",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 608,
+          "end_line": 609
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ],
+      "stage": 3,
+      "row": 0,
+      "type": "frontend"
+    },
+    {
+      "id": "live",
+      "label": "Hàng chờ, giường",
+      "sublabel": "Trạng thái hiện tại",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 608,
+          "end_line": 609
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ],
+      "stage": 0,
+      "row": 1,
+      "type": "backend"
+    },
+    {
+      "id": "now",
+      "label": "Ảnh chụp dữ liệu",
+      "sublabel": "Theo thời điểm",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 608,
+          "end_line": 609
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ],
+      "stage": 1,
+      "row": 1,
+      "type": "backend"
+    },
+    {
+      "id": "current",
+      "label": "Tổng quan",
+      "sublabel": "Đang diễn ra",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 608,
+          "end_line": 609
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ],
+      "stage": 2,
+      "row": 1,
+      "type": "frontend"
+    },
+    {
+      "id": "nowRead",
+      "label": "Xem tại quầy",
+      "sublabel": "Đang chờ, đang làm",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 608,
+          "end_line": 609
+        },
+        {
+          "path": "README.md",
+          "line": 58,
+          "end_line": 63
+        }
+      ],
+      "stage": 3,
+      "row": 1,
+      "type": "frontend"
+    },
+    {
+      "id": "done",
+      "label": "Lần thực hiện",
+      "sublabel": "Giờ và người làm",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 941,
+          "end_line": 947
+        }
+      ],
+      "stage": 0,
+      "row": 2,
+      "type": "backend"
+    },
+    {
+      "id": "byday",
+      "label": "Ngày kết thúc",
+      "sublabel": "Ghép đoạn thực tế",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 944,
+          "end_line": 947
+        }
+      ],
+      "stage": 1,
+      "row": 2,
+      "type": "backend"
+    },
+    {
+      "id": "day",
+      "label": "Báo cáo ngày",
+      "sublabel": "Mỗi lần một dòng",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 944,
+          "end_line": 947
+        }
+      ],
+      "stage": 2,
+      "row": 2,
+      "type": "frontend"
+    },
+    {
+      "id": "xls",
+      "label": "Excel ngày",
+      "sublabel": "Đủ người cùng làm",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 941,
+          "end_line": 947
+        }
+      ],
+      "stage": 3,
+      "row": 2,
+      "type": "frontend"
+    },
+    {
+      "id": "course",
+      "label": "Dữ liệu đợt",
+      "sublabel": "Hai mốc hồ sơ",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 949,
+          "end_line": 952
+        }
+      ],
+      "stage": 0,
+      "row": 3,
+      "type": "backend"
+    },
+    {
+      "id": "choose",
+      "label": "Mốc theo trạng thái",
+      "sublabel": "Hoàn thiện, ra viện",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 949,
+          "end_line": 952
+        }
+      ],
+      "stage": 1,
+      "row": 3,
+      "type": "backend"
+    },
+    {
+      "id": "report",
+      "label": "Bệnh nhân ra viện",
+      "sublabel": "Mỗi đợt một dòng",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 949,
+          "end_line": 952
+        }
+      ],
+      "stage": 2,
+      "row": 3,
+      "type": "frontend"
+    },
+    {
+      "id": "excel",
+      "label": "Excel ra viện",
+      "sublabel": "Hai trang tính",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 949,
+          "end_line": 952
+        }
+      ],
+      "stage": 3,
+      "row": 3,
+      "type": "frontend"
+    },
+    {
+      "id": "sessions",
+      "label": "Lịch sử từng đợt",
+      "sublabel": "Giờ và thủ thuật",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 949,
+          "end_line": 952
+        }
+      ],
+      "stage": 0,
+      "row": 4,
+      "type": "backend"
+    },
+    {
+      "id": "detail",
+      "label": "Chi tiết theo đợt",
+      "sublabel": "Ngày, người làm",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 949,
+          "end_line": 952
+        }
+      ],
+      "stage": 1,
+      "row": 4,
+      "type": "backend"
+    },
+    {
+      "id": "related",
+      "label": "Mở chi tiết",
+      "sublabel": "Thủ thuật của đợt",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 949,
+          "end_line": 952
+        }
+      ],
+      "stage": 2,
+      "row": 4,
+      "type": "frontend"
+    }
+  ],
+  "flows": [
+    {
+      "id": "f0",
+      "from": "visits",
+      "to": "period",
+      "label": "Mốc ghi nhận",
+      "variant": "default"
+    },
+    {
+      "id": "f1",
+      "from": "period",
+      "to": "totals",
+      "label": "Số trong kỳ",
+      "variant": "default"
+    },
+    {
+      "id": "f2",
+      "from": "totals",
+      "to": "totalsRead",
+      "label": "Ba đơn vị",
+      "variant": "default"
+    },
+    {
+      "id": "f3",
+      "from": "live",
+      "to": "now",
+      "label": "Hiện trạng",
+      "variant": "default"
+    },
+    {
+      "id": "f4",
+      "from": "now",
+      "to": "current",
+      "label": "Số hiện thời",
+      "variant": "default"
+    },
+    {
+      "id": "f5",
+      "from": "current",
+      "to": "nowRead",
+      "label": "Tại thời điểm",
+      "variant": "default"
+    },
+    {
+      "id": "f6",
+      "from": "done",
+      "to": "byday",
+      "label": "Đoạn giờ",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f7",
+      "from": "byday",
+      "to": "day",
+      "label": "Lần thực hiện",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f8",
+      "from": "day",
+      "to": "xls",
+      "label": "Theo bộ lọc",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f9",
+      "from": "course",
+      "to": "choose",
+      "label": "Trạng thái",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f10",
+      "from": "choose",
+      "to": "report",
+      "label": "Ngày áp dụng",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f11",
+      "from": "report",
+      "to": "excel",
+      "label": "Tổng hợp",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f12",
+      "from": "sessions",
+      "to": "detail",
+      "label": "Theo mã đợt",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f13",
+      "from": "detail",
+      "to": "related",
+      "label": "Các lần làm",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f14",
+      "from": "related",
+      "to": "excel",
+      "label": "Chi tiết",
+      "variant": "emphasis"
+    }
+  ],
+  "stages": [
+    {
+      "label": "Sự kiện gốc"
+    },
+    {
+      "label": "Cách tổng hợp"
+    },
+    {
+      "label": "Màn hình tra cứu"
+    },
+    {
+      "label": "Kết quả đọc"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Tổng quan có hai mốc",
+      "items": [
+        "Cùng một người có thể đến nhiều lượt và hoàn tất nhiều buổi. Chọn kỳ để xem riêng từng đơn vị và công suất theo lịch giường.",
+        "Số đang chờ và đang điều trị là hiện trạng lúc xem. Không lấy số giường hiện tại để suy ra công suất cả kỳ."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Báo cáo ngày",
+      "items": [
+        "Chốt ngày theo giờ kết thúc thực tế ở Việt Nam. Bàn giao giữ chung một dòng, tách giờ từng người, bỏ khoảng dừng và không nhân dòng theo pha.",
+        "Lọc một KTV vẫn thấy đồng nghiệp cùng làm. Xem và xuất Excel cần quyền tương ứng."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Bệnh nhân ra viện",
+      "items": [
+        "Đợt chờ lấy ngày hoàn thiện. Đợt đã ra viện lấy ngày ghi ra viện. Tệp tổng hợp và chi tiết dùng chung mã đợt nội bộ.",
+        "Đây là hai trang tính trong một tệp. Kỳ xuất hồ sơ sang phần mềm cũ là luồng khác. Báo cáo giá trị và phân bổ đang hoãn."
+      ]
+    }
+  ]
+}

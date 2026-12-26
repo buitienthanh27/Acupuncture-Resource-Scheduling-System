@@ -1,0 +1,406 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "locale": "vi",
+    "title": "Tiếp nhận · Từ tìm hồ sơ đến đúng hàng chờ",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-clinicflow-20261225-093221/03-tiep-nhan/03-tiep-nhan.html",
+    "repository": {
+      "url": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System.git",
+      "revision": "f54319b0a36309be38659e457dec38b4e75d4643",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Người thao tác"
+        },
+        "backend": {
+          "label": "Trạng thái và kết quả"
+        },
+        "security": {
+          "label": "Kiểm điều kiện"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "lane0",
+      "label": "Tại quầy"
+    },
+    {
+      "id": "lane1",
+      "label": "Cần xử lý"
+    },
+    {
+      "id": "lane2",
+      "label": "Chưa thể nhận"
+    }
+  ],
+  "mainPath": [
+    "search",
+    "match",
+    "visit",
+    "order",
+    "bp",
+    "queue"
+  ],
+  "nodes": [
+    {
+      "id": "search",
+      "lane": "lane0",
+      "col": 0,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Tìm bệnh nhân",
+      "sublabel": "Mã, tên, điện thoại",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 58,
+          "end_line": 62
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 754,
+          "end_line": 755
+        }
+      ]
+    },
+    {
+      "id": "match",
+      "lane": "lane0",
+      "col": 1,
+      "type": "security",
+      "icon": "decision",
+      "label": "Có hồ sơ?",
+      "sublabel": "Đối chiếu nhân thân",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 58,
+          "end_line": 68
+        }
+      ]
+    },
+    {
+      "id": "visit",
+      "lane": "lane0",
+      "col": 2,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Nhận lượt",
+      "sublabel": "Có mặt, ca mở",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 64,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "order",
+      "lane": "lane0",
+      "col": 3,
+      "type": "security",
+      "icon": "decision",
+      "label": "Có chỉ định?",
+      "sublabel": "Đúng sổ và hiệu lực",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 76,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "bp",
+      "lane": "lane0",
+      "col": 4,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Xác nhận đã đo",
+      "sublabel": "Số đo tùy chọn",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 244,
+          "end_line": 245
+        }
+      ]
+    },
+    {
+      "id": "queue",
+      "lane": "lane0",
+      "col": 5,
+      "type": "backend",
+      "icon": "success",
+      "label": "Chờ phân giường",
+      "sublabel": "Kiểm hướng dẫn",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 76,
+          "end_line": 80
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 803,
+          "end_line": 804
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "lane": "lane1",
+      "col": 0,
+      "type": "frontend",
+      "icon": "flag",
+      "label": "So lại thông tin",
+      "sublabel": "Tránh tạo trùng",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 58,
+          "end_line": 68
+        }
+      ]
+    },
+    {
+      "id": "new",
+      "lane": "lane1",
+      "col": 2,
+      "type": "frontend",
+      "icon": "person",
+      "label": "Lập hồ sơ mới",
+      "sublabel": "Kiểm ca và có mặt",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 64,
+          "end_line": 68
+        }
+      ]
+    },
+    {
+      "id": "saved",
+      "lane": "lane2",
+      "col": 2,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Chỉ lưu hồ sơ",
+      "sublabel": "Ca đã ngừng nhận",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 70,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "consult",
+      "lane": "lane1",
+      "col": 3,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Chờ khám",
+      "sublabel": "Giao bác sĩ và bàn",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 82,
+          "end_line": 88
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 198,
+          "end_line": 199
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "lane": "lane1",
+      "col": 4,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Chờ xác minh",
+      "sublabel": "Bác sĩ đối chiếu",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 52,
+          "end_line": 56
+        },
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 269,
+          "end_line": 270
+        }
+      ]
+    },
+    {
+      "id": "book",
+      "lane": "lane2",
+      "col": 3,
+      "type": "backend",
+      "icon": "clock",
+      "label": "Chờ đo",
+      "sublabel": "Trước khi khám",
+      "sources": [
+        {
+          "path": "openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md",
+          "line": 244,
+          "end_line": 245
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "from": "search",
+      "to": "match",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e1",
+      "from": "match",
+      "to": "visit",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "visit",
+      "to": "order",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "order",
+      "to": "bp",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e4",
+      "from": "bp",
+      "to": "queue",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "search",
+      "to": "check",
+      "role": "branch",
+      "variant": "default",
+      "label": "Trùng"
+    },
+    {
+      "id": "e6",
+      "from": "match",
+      "to": "new",
+      "role": "branch",
+      "variant": "default",
+      "label": "Chưa có"
+    },
+    {
+      "id": "e7",
+      "from": "new",
+      "to": "visit",
+      "role": "branch",
+      "variant": "default",
+      "label": "Đủ điều kiện"
+    },
+    {
+      "id": "e8",
+      "from": "new",
+      "to": "saved",
+      "role": "error",
+      "variant": "security",
+      "label": "Ca đóng"
+    },
+    {
+      "id": "e9",
+      "from": "order",
+      "to": "consult",
+      "role": "branch",
+      "variant": "default",
+      "label": "Chưa có"
+    },
+    {
+      "id": "e10",
+      "from": "order",
+      "to": "verify",
+      "role": "branch",
+      "variant": "default",
+      "label": "Sai lệch"
+    },
+    {
+      "id": "e11",
+      "from": "consult",
+      "to": "book",
+      "role": "branch",
+      "variant": "default",
+      "label": "Chưa đo"
+    },
+    {
+      "id": "e12",
+      "from": "verify",
+      "to": "bp",
+      "role": "return",
+      "variant": "dashed",
+      "label": "Đã khớp"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Chọn đúng người",
+      "items": [
+        "Tìm kiếm chưa tạo lượt. So khớp hồ sơ gốc khi trùng tên hoặc đuôi điện thoại. Có lượt đang mở thì vào lại lượt đó.",
+        "Chưa xác nhận có mặt ở ca mới thì theo dõi ở Hẹn quay lại. Ca ngừng nhận vẫn có thể chỉ lưu hồ sơ."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Hai đường đến điều trị",
+      "items": [
+        "Đường trên áp dụng khi tìm đúng hồ sơ và có sổ khớp chỉ định còn hiệu lực. Quên sổ hoặc sai lệch cần bác sĩ xác minh trước khi giữ giường.",
+        "Lượt cần khám đi tiếp tại Bàn khám. Xác nhận đã đo áp dụng cho mọi lượt. Nếu đã ghi thì dùng lại kết quả của đúng lượt."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Quyền tại quầy",
+      "items": [
+        "Tiếp nhận có quyền đo và đúng liên kết y tế ghi tại hàng chờ hiện hành. Bác sĩ và Hướng dẫn ghi trên lượt được giao.",
+        "Nhận nhầm chỉ được sửa theo quyền, đúng lượt vừa tạo, trước khi có nghiệp vụ hoặc giữ chỗ. Lưu lý do và nhật ký."
+      ]
+    }
+  ]
+}

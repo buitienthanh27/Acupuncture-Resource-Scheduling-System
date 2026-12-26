@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "9f24c46e-646b-4f82-b66c-38aa38960ba7",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\06-vong-doi-buoi\\candidate.json",
+  "output": "E:\\Acupuncture-Resource-Scheduling-System\\.archify\\workflow-clinicflow-20261225-093221\\06-vong-doi-buoi\\06-vong-doi-buoi.html",
+  "specification": {
+    "sha256": "45aedcd65d59fba54fa7ccd47e6c458bec6043f53996a37097ad76a32cca18c3",
+    "bytes": 6624
+  },
+  "artifact": {
+    "sha256": "b60b45d5a9e3f7089b5b67f841c961401fac638e6dac5c9bce1f68ea5e1885d7",
+    "bytes": 825701
+  }
+}
