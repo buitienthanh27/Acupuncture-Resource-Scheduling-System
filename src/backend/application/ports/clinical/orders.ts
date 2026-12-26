@@ -1,6 +1,6 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { recordCategoryDecision } from '../../../domain/clinical/category-review.js'
-import type { ClinicalOption, DiagnosisCatalogPort, TreatmentCatalogPort, TreatmentCatalog } from '../../contracts/resources.js'
+import type { ClinicalOption, DiagnosisCatalogPort, TemplateRef, TreatmentCatalogPort, TreatmentCatalog } from '../../contracts/resources.js'
 import type { ClinicalReview, DiagnosisFact, DiagnosisVisit, UsageHistory, evaluateOrder } from '../../../domain/clinical/history.js'
 import type { Visit } from '../../../domain/clinical/intake.js'
 import type { DeskDependencies } from './desk.js'
@@ -15,7 +15,7 @@ export type OrderProgram=TreatmentCatalog['packages'][number]|{
   id:null;version:0;sequence:'FIXED';procedureIds:readonly string[];concurrentPairs?:never
 }
 export interface SignedOrder {
-  template?:{id:string;groupId:string;version:number}
+  template?:TemplateRef
   secondaryDiagnoses?:readonly ClinicalOption[]
   orderScope?:{orderId:string;version:number;duration:'VISIT'|'COURSE'}
   resumeOrder?:{orderId:string;version:number}

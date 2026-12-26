@@ -1,4 +1,5 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
+import type { TemplateRef, TreatmentTemplatePort } from '../../contracts/resources.js'
 import type { HistoryCatalog, TreatmentCatalog, BedInfo, DiagnosisCatalogPort, DispatchConfigurationPort, EmployeeDutyPort, IntakeWindowPort, ResourceCommitPort,
   ResourceKeys, ResourceMetricsPort } from '../../contracts/resources.js'
 import { check } from '../../../domain/resources/resources.js'
@@ -9,7 +10,7 @@ import { first, verifyBinding, version } from './command.js'
 
 // Public calls share the transaction already opened by the coordinator.
 export class ResourcePorts implements ResourceCommitPort<Tx>, ResourceMetricsPort<Tx>, EmployeeDutyPort<Tx>,
-DiagnosisCatalogPort<Tx>, DispatchConfigurationPort<Tx>, IntakeWindowPort<Tx> {
+DiagnosisCatalogPort<Tx>, DispatchConfigurationPort<Tx>, IntakeWindowPort<Tx>, TreatmentTemplatePort<Tx> {
   constructor(private readonly d: Dependencies,private readonly directory?:Conditions|null) {}
   private repo(tx: Tx) { return this.d.catalog.forTransaction(tx) }
 
@@ -136,6 +137,16 @@ DiagnosisCatalogPort<Tx>, DispatchConfigurationPort<Tx>, IntakeWindowPort<Tx> {
       }
     }
     return result
+  }
+
+  // Historical lookup must work after withdrawal. Only treatmentOptions offers new choices.
+  async templateVersion(tx:Tx,ref:TemplateRef){
+    if(!this.directory)return null
+    const match=(await this.directory.templates(tx,ref.groupId))
+      .find(t=>t.groupId===ref.groupId&&t.id===ref.id&&t.version===ref.version)
+    if(!match)return null
+    const {id,groupId,version,sessions,fields,procedures,diagnoses}=match
+    return {id,groupId,version,sessions,fields:[...fields],procedures:[...procedures],diagnoses:[...diagnoses]}
   }
 
   async treatmentOptions(tx: Tx,includeTemplates=false):Promise<TreatmentCatalog> {

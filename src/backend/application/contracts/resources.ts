@@ -88,8 +88,17 @@ export interface ClinicalOption {id:string;code:string;name:string;version:numbe
 export interface PhasePermission {
   id:string;groupId:string;machineVersionId:string;directVersionId:string;allowSameEmployee:boolean
 }
+export interface TemplateRef {readonly id:string;readonly groupId:string;readonly version:number}
+export interface TemplateSnapshot extends TemplateRef {
+  readonly fields:readonly string[];readonly sessions:number|null
+  // Version IDs, never logical procedure IDs or the latest matching code.
+  readonly procedures:readonly string[];readonly diagnoses:readonly string[]
+}
+export interface TreatmentTemplatePort<Tx> {
+  templateVersion(tx:Tx,ref:TemplateRef):Promise<TemplateSnapshot|null>
+}
 export interface TreatmentCatalog {
-  templates?:{id:string;groupId:string;version:number;fields:readonly string[];sessions:number|null;procedures:readonly string[];diagnoses:readonly string[];available:boolean}[]
+  templates?:(TemplateSnapshot & {available:boolean})[]
   primaryGroups?:{id:string;name:string;code:string}[]
   phaseRules?:PhasePermission[]
   diagnoses:ClinicalOption[]
@@ -105,6 +114,17 @@ export interface HistoryCatalog {
 export interface TreatmentCatalogPort<Tx>{
   treatmentOptions(tx:Tx,includeTemplates?:boolean):Promise<TreatmentCatalog>
   historyOptions(tx:Tx):Promise<HistoryCatalog>
+}
+
+export interface MachinePriceRef {
+  readonly machineId:string;readonly priceId:string;readonly version:number
+}
+export interface MachinePriceRequest extends MachinePriceRef {
+  readonly useId:string;readonly actualStart:number
+}
+export interface PriceVersionPort<Tx> {
+  // A missing pin must never resolve to today's price. VND is an exact decimal integer.
+  machinePrices(tx:Tx,requests:readonly MachinePriceRequest[]):Promise<readonly (MachinePriceRequest & {amountVnd:string})[]>
 }
 
 export interface DispatchCatalog<Tx> {

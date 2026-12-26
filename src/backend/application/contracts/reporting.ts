@@ -1,4 +1,25 @@
 // All rows in a read share the caller's opaque transaction.
+// Stored inside EXECUTION_CORRECT. Completion dates are directional, unlike daily reminders.
+export interface RecordPeriodCorrection {
+  readonly epoch:string;readonly revision:string
+  readonly patientId:string;readonly courseId:string;readonly visitId:string
+  readonly sessionId:string;readonly version:number;readonly executionId:string
+  readonly from:string;readonly to:string
+}
+export interface RecordPeriodSnapshot {
+  readonly epoch:string;readonly revision:string;readonly patientId:string;readonly courseId:string
+  readonly id:string;readonly periodVersion:number;readonly start:string;readonly end:string
+}
+export interface ServiceSnapshot {readonly epoch:string;readonly revision:string}
+// Clinical evidence identifies a use, independent of the number of employees involved.
+export interface MachineUseFact extends ServiceSnapshot {
+  readonly useId:string;readonly executionId:string;readonly machineId:string;readonly evidenceId:string
+  readonly actualStart:number;readonly completedAt:number|null
+  readonly pricing:{kind:'INCLUDED'|'MISSING'}|{kind:'SEPARATE';priceId:string;version:number}
+}
+export interface ServiceFactsPort<Tx> {
+  machineUses(tx:Tx,snapshot:ServiceSnapshot):Promise<readonly MachineUseFact[]>
+}
 export interface DailyFilter { date:string; employeeId?:string|undefined; procedureId?:string|undefined }
 export interface ExecutionParticipant {
   sessionId:string; procedureExecutionId:string; procedureId:string; versionId:string; employeeId:string

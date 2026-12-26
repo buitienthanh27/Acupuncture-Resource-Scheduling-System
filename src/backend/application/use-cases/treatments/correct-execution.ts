@@ -2,9 +2,10 @@ import { requireFact as check } from '../../../domain/clinical/intake.js'
 import { overlaps, monitorPeak, qualified } from '../../../domain/scheduling/availability.js'
 import type {Context} from './execution.js'
 
-const dateFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short'})
+import {clinicDate} from '../../../domain/shared/clinic-date.js'
+
 export function affectedDays(...times:number[]){
-  return [...new Set(times.map(x=>dateFormatter.format(x)))].sort()
+  return [...new Set(times.map(clinicDate))].sort()
 }
 
 // The effective overlay is read with the original step. Neither the segments nor
@@ -54,6 +55,8 @@ export class CorrectExecution {
     if(t.end===step.end||t.notes.correctedEnd)t.notes.correctedEnd=effectiveEnd
     if(original.employeeId===t.primary&&spans.find(x=>x.kind==='DIRECT')?.data===corrected)
       t.notes.correctedPrimary=e.id
-    return {previous,corrected,evidence:i.evidence,dates:affectedDays(previousEnd,methodEnd())}
+    const newEnd=methodEnd()
+    return {previous,corrected,evidence:i.evidence,dates:affectedDays(previousEnd,newEnd),
+      period:{executionId:step.execution,from:clinicDate(previousEnd),to:clinicDate(newEnd)}}
   }
 }

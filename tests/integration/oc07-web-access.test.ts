@@ -8,6 +8,7 @@ import { readMigration } from '../migrations.js'
 import { call, certificates, hostConfig } from '../web-certificates.js'
 import { composeWebAccess } from '../../src/backend/bootstrap/web-access.js'
 import { PgConditions } from '../../src/backend/infrastructure/repositories/resources/pg-conditions.js'
+import { PgMachinePrices } from '../../src/backend/infrastructure/repositories/resources/machine-prices.js'
 import { PgFlow } from '../../src/backend/infrastructure/repositories/clinical/flow.js'
 import { PgOrders } from '../../src/backend/infrastructure/repositories/clinical/orders.js'
 import { PgClinicalReader } from '../../src/backend/infrastructure/repositories/clinical/scheduling.js'
@@ -388,6 +389,28 @@ it('POS-20-S2/S3 adjacent prices allow zero, reject overlaps, negatives and mism
   await expect(runtime.query('UPDATE service_prices SET amount_vnd=1')).rejects.toMatchObject({code:'42501'})
   expect((await runtime.query('SELECT amount_vnd::int AS price FROM service_prices WHERE effective @> $1::timestamptz',[b])).rows)
     .toEqual([{price:80000}])
+})
+
+it('POS-31-S2 reads exact machine price pins at actual start in the caller transaction',async()=>{
+  const adapter=new PgMachinePrices(uow.resolve)
+  const rollback=new Error('end of isolated price check')
+  await expect(uow.run(async tx=>{
+    const client=uow.resolve(tx)
+    const {rows}=await client.query('SELECT id FROM machines ORDER BY id LIMIT 2')
+    const machineId=rows[0].id,other=rows[1].id
+    const a=randomUUID(),b=randomUUID(),boundary=Date.parse('2026-12-02T00:00:00+07:00')
+    await client.query(`INSERT INTO service_prices(id,kind,machine_id,version,effective,amount_vnd,created_by)
+      VALUES ($1,'MACHINE',$3,1,tstzrange($4,$5,'[)'),0,$6),
+             ($2,'MACHINE',$3,2,tstzrange($5,NULL,'[)'),9007199254740993,$6)`,
+    [a,b,machineId,new Date(boundary-10000),new Date(boundary),owner])
+    const before={machineId,priceId:a,version:1,useId:'one',actualStart:boundary-1}
+    const after={machineId,priceId:b,version:2,useId:'two',actualStart:boundary}
+    expect(await adapter.machinePrices(tx,[before,{...before,actualStart:boundary},after,
+      {...after,version:1},{...after,machineId:other},{...after,actualStart:boundary-1},
+      {...before,priceId:b},{...after,priceId:randomUUID()}])).toEqual([
+      {...before,amountVnd:'0'},{...after,amountVnd:'9007199254740993'}])
+    throw rollback
+  })).rejects.toBe(rollback)
 })
 
 function measure(headers:object, visitId:string, body:object, key=randomUUID(), peer=tls.a) {

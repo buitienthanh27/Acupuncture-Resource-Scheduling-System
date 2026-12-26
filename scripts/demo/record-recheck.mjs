@@ -36,6 +36,16 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
           segmentId:source.segment,expectedSessionVersion:segment.version,...corrected,evidence}}
     })
     assert.equal(result.status(),200,await result.text())
+    const receipt=await result.json()
+    assert.ok(!('periodCorrection' in receipt.value))
+    const {rows}=await pool.query(`SELECT after_state->'periodCorrection' AS event FROM audit_logs
+      WHERE action_code='EXECUTION_CORRECT' AND entity_id=$1 AND after_state->>'revision'=$2`,
+    [source.session,receipt.revision])
+    assert.equal(rows.length,1)
+    assert.equal(rows[0].event.courseId,source.course)
+    assert.equal(rows[0].event.visitId,source.visit)
+    assert.equal(rows[0].event.from,source.day)
+    assert.equal(rows[0].event.to,source.day)
   }
   const facts=async()=> (await pool.query(`SELECT record_completed_at,record_completed_by,
     discharge_recorded_at,discharge_recorded_by,completed_sessions,status,closure_decision

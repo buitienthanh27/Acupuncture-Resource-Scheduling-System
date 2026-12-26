@@ -6,7 +6,7 @@ import type {DischargeFilter,DischargeRow,ExecutionParticipant,DailyFilter,Treat
 import type {CapacityHistoryReader,ResourceMetricsPort,TreatmentCatalogPort} from '../contracts/resources.js'
 import type {Audit} from './identity.js'
 
-export type ReportPermission='reports:daily-execution:export'|'reports:read'|'audit:read'
+export type ReportPermission='reports:daily-execution:export'|'reports:read'|'reports:service-values:read'|'audit:read'
 export interface DischargeReader {
   discharges(tx:Tx,q:DischargeFilter,limit:number,offset:number):Promise<DischargeRow[]>
   participants(tx:Tx,q:DailyFilter,limit:number,courseIds:string[]):Promise<ExecutionParticipant[]>

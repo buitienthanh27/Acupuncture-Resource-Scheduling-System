@@ -6,6 +6,10 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-39
+
+**26/12/2026 · Dữ liệu theo phiên bản.** Mẫu đã ký giữ đúng nguồn. Sửa lần thực hiện lưu ngày hoàn tất cũ và mới để rà kỳ theo phiên bản đã xuất. W8A tách giá máy có chứng cứ, theo giờ bắt đầu thật, khỏi giá đã gồm trong thủ thuật. Chỉ Chủ và Quản trị được đọc khi bật tính năng. [Kiểm thử 3.9 và các bước còn lại](evidence/oc07-versioned-ports.md).
+
 ## OC07-225-436
 
 **26/12/2026 · Mẫu và phạm vi ký.** Mã kèm được lưu theo phiên bản trong chỉ định. Số mục thủ thuật tối đa là tùy chọn của phiên bản chính sách từ migration 086. Bản ký giữ nguồn mẫu và phạm vi có hiệu lực cho đúng lượt hoặc phần còn lại của đợt. [Hướng dẫn và kiểm thử 2.25, 4.36](evidence/oc07-template-publishing-and-signing.md).

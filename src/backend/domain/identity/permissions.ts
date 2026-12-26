@@ -52,6 +52,7 @@ export const grants = {
   'qualifications:approve': management,
   'scenario-b:approve': management,
   'reports:read': desk,
+  'reports:service-values:read': management,
   'simulations:run': desk,
   'reports:daily-execution:export': desk,
   'backfill:write': desk,

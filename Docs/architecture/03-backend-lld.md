@@ -6,7 +6,7 @@
 
 > **OC-07 · Hệ thống**. Xác thực bằng `jsonwebtoken` và refresh luân phiên. Kiểm phiên, quyền hành động, ngữ cảnh đang chọn và đối tượng kể cả khi JWT còn hạn. Không nhận quyền do trình duyệt tự khai. Xem [quyết định B/A/B](../process/current.md#oc07-system).
 
-> **OC-07 · đề xuất 22/12/2026**. [Ma trận đích, cổng và hợp đồng đề xuất](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) bổ sung kiểm máy, người, vị trí, quyền thao tác và đối tượng trên từng đường đọc, ghi, SSE và tệp. Ma trận 55 quyền hiện hành chỉ dùng so hồi quy. Tách quyền rộng của roles trước mở rộng. Ghép bàn và phân giường kiểm cùng nguồn lực. Lệnh duyệt, sửa giá và hoàn thiện hồ sơ kiểm phiên bản trong Unit of Work, chỉ phát sau commit. W6B bổ sung ghi thay cho Hướng dẫn theo quyền, W9 tách sao chép khỏi xác nhận. Xem POS-07–31 và LAN-03/04.
+> **OC-07 · đề xuất 22/12/2026**. [Ma trận đích, cổng và hợp đồng đề xuất](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) bổ sung kiểm máy, người, vị trí, quyền thao tác và đối tượng trên từng đường đọc, ghi, SSE và tệp. Ma trận kiểm hồi quy có 55 quyền gốc và quyền đọc giá trị dịch vụ riêng ở 3.9. Tách quyền rộng của roles trước mở rộng. Ghép bàn và phân giường kiểm cùng nguồn lực. Lệnh duyệt, sửa giá và hoàn thiện hồ sơ kiểm phiên bản trong Unit of Work, chỉ phát sau commit. W6B bổ sung ghi thay cho Hướng dẫn theo quyền, W9 tách sao chép khỏi xác nhận. Xem POS-07–31 và LAN-03/04.
 
 > **[Điều phối web](../requirements/oc07-dispatch-review.md).** Kiểm đúng vị trí và quyền riêng đổi chế độ. Khi ghi nhóm ngay, khóa và kiểm lại toàn bộ lượt, đo, hướng dẫn nếu có, trạng thái nguồn lực và phiên bản trong một giao dịch. Xung đột một lượt thì trả nhóm để duyệt lại. Kiểm [cặp theo loại chính](../requirements/configurable-dispatch.md#kết-hợp-theo-loại-bệnh-chính) và tải lúc phân lẫn lúc bắt đầu pha chèn. Bác sĩ trực tiếp dùng cùng lịch với khám. Mọi chế độ dùng cùng điều kiện.
 
@@ -259,6 +259,7 @@ Nguồn chuẩn cho HTTP, Use Case và React. Chỉ Chủ phòng khám (OWNER), 
 | clinical:draft | OWNER, ADMIN | Draft chưa dùng scheduling |
 | clinical:approve, qualifications:approve, scenario-b:approve | OWNER, ADMIN | Duyệt từng bản thủ thuật/gói/mã bệnh/policy, kỳ kỹ năng theo bước và Scenario B theo từng ca |
 | reports:read, simulations:run, reports:daily-execution:export | OWNER, ADMIN, TEAM_LEAD | reports:read cho báo cáo vượt. Ngày cần xuất lại và lưu Excel yêu cầu quyền xuất riêng |
+| reports:service-values:read | OWNER, ADMIN | OC-07 3.9 kiểm riêng trước khi đọc căn cứ giá máy. Tắt xem giá trị dịch vụ thì từ chối. Chưa mở API tiền |
 | backfill:write, print:operational | OWNER, ADMIN, TEAM_LEAD | Reason, history; không tạo current hold |
 | HISTORY_TEMPLATE, HISTORY_UPLOAD, HISTORY_PREVIEW, HISTORY_CONFIRM, HISTORY_ERRORS | RECEPTION, RECORDS, DOCTOR | Web Q74 cấp riêng theo tài khoản và vị trí. Có mẫu thì mẫu là giới hạn trên. Không cấp từ vai trò quầy. |
 | HISTORY_VERIFY | DOCTOR | Kiểm liên kết nhân viên có năng lực khám, không xác minh thay. Không tự trao quyền ghi. |

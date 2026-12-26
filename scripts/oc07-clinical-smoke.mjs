@@ -173,7 +173,7 @@ clinicalSmoke: try {
       await x.page.evaluate(()=>document.fonts.ready.then(()=>undefined))
       assert.deepEqual(await x.page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,main section')].filter(
         e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>[e.tagName,e.clientWidth,e.scrollWidth])),[],file+' '+width)
-      if(process.env.CLINICFLOW_SHOTS&&[1440,390].includes(width))await x.page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SHOTS+'/'+file+width+'.png'})
+      if(process.env.CLINICFLOW_SHOTS&&(recordRecheck||[1440,390].includes(width)))await x.page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SHOTS+'/'+file+width+'.png'})
     }
     await x.page.setViewportSize(previous)
   }

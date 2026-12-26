@@ -59,17 +59,32 @@ it('OC-07 POS-01-S2 keeps all desk grants independent of the login role registry
   }
 })
 
-it('SEC-02 covers all 55 actions for three operators and denies obsolete roles', () => {
+it('SEC-02 covers all 56 actions for three operators and denies obsolete roles', () => {
   expect(roles).toEqual(['OWNER','ADMIN','TEAM_LEAD'])
-  const management: Permission[] = ["operating-calendar:manage","employees:approve-monitor-limit","dispatch:preferences","resources:manage","users:manage","clinical:draft","clinical:approve","qualifications:approve","scenario-b:approve","audit:read","ops:backup-configure"]
+  const management: Permission[] = ["operating-calendar:manage","employees:approve-monitor-limit","dispatch:preferences","resources:manage","users:manage","clinical:draft","clinical:approve","qualifications:approve","scenario-b:approve","audit:read","ops:backup-configure","reports:service-values:read"]
   const actions = Object.keys(grants) as Permission[]
-  expect(actions).toHaveLength(55)
+  expect(actions).toHaveLength(56)
   for (const action of actions) {
     expect(allowed(['OWNER'],action)).toBe(true)
     expect(allowed(['ADMIN'],action)).toBe(true)
     expect(allowed(['TEAM_LEAD'],action)).toBe(!management.includes(action))
     expect(allowed(['MEDICAL_LEAD' as Role],action)).toBe(false)
   }
+})
+
+it('POS-31-S2 rechecks the price permission after a role change or session revocation',async()=>{
+  const {deps,principal}=fixture()
+  const security=new TransactionSecurity(deps,()=> 'digest')
+  const read=()=>deps.uow.run(tx=>security.reportAccess(tx,principal.id,'reports:service-values:read',false))
+  await expect(read()).resolves.toEqual({sessionId:principal.sessionId})
+  for(const role of ['TEAM_LEAD','GUIDE','RECORDS','DOCTOR','RECEPTION','TECHNICIAN','DISPATCH']){
+    principal.roles=[role as Role]
+    await expect(read()).rejects.toThrow('FORBIDDEN')
+  }
+  principal.roles=['OWNER']
+  await expect(read()).resolves.toEqual({sessionId:principal.sessionId})
+  principal.revoked=true
+  await expect(read()).rejects.toThrow('UNAUTHENTICATED')
 })
 
 it('SEC-03 excludes credential and clinical notes recursively and snapshots rather than retaining mutable references', () => {

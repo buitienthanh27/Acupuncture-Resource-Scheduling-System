@@ -1,4 +1,5 @@
-import {affectedDays} from '../../src/backend/application/use-cases/treatments/correct-execution.js'
+import {affectedDays,CorrectExecution} from '../../src/backend/application/use-cases/treatments/correct-execution.js'
+import type {Context} from '../../src/backend/application/use-cases/treatments/execution.js'
 import {expect,it} from 'vitest'
 import {actual,alarm,completeStep,confirmCleanup,contact,effectiveTime,finish,occupied,startCleanup,
   startStep,stop,vacate,type Treatment,type Step} from '../../src/backend/domain/clinical/execution.js'
@@ -14,6 +15,28 @@ function sample():Treatment{
     counted:null,countedAt:null,notes:{},steps:[step],beds:[{id:'reservation',bed:'A',held:100,contact:null,
       vacated:null,cleaning:null,cleaner:null,minimum:null,pausedMs:0,pausedAt:null,confirmed:null}]}
 }
+it('POS-26-S2 keeps backwards corrections directional and uses the whole execution across local midnight',async()=>{
+  const midnight=Date.parse('2026-12-08T00:00:00+07:00')
+  const t=sample(),step=t.steps[0]!,start=midnight-120000
+  t.status='COMPLETED'
+  Object.assign(t.beds[0]!,{contact:start,vacated:midnight+180000})
+  step.end=midnight+60000
+  step.status='COMPLETED'
+  step.segments=[{id:'segment',actorId:'operator',kind:'DIRECT',employeeId:'staff',start,
+    end:step.end,recordedAt:step.end,source:'test'}]
+  const correct=(end:number)=>new CorrectExecution().execute({
+    t:{...t,ranges:[]},input:{stepId:step.id,segmentId:'segment',employeeId:'staff',start,end,evidence:'test'},
+    clock:clock(midnight+180000),holds:[],roster:{employees:[{id:'staff'}]},
+    d:{catalog:{scheduling:async()=>({qualifications:[{employeeId:'staff',procedureId:'method',
+      skills:['DIRECT'],start,end:null}]})}},
+  } as unknown as Context)
+  expect(await correct(midnight-1)).toMatchObject({period:{executionId:'execution',from:'2026-12-08',to:'2026-12-07'},
+    dates:['2026-12-07','2026-12-08']})
+  expect(await correct(midnight)).toMatchObject({period:{from:'2026-12-07',to:'2026-12-08'}})
+  t.steps.push({...step,id:'later',end:midnight+120000,segments:[]})
+  expect(await correct(midnight-1)).toMatchObject({period:{from:'2026-12-08',to:'2026-12-08'},dates:['2026-12-08']})
+})
+
 function insertion(){
   const t=sample(),base=t.steps[0]!
   const min=60000

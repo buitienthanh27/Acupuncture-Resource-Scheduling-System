@@ -10,6 +10,7 @@ import type { DispatchConfigurationPort, ResourceActions, ResourceSnapshot } fro
 import type { Identity } from '../../ports/clinical/intake.js'
 import type { ReadDependencies } from '../scheduling/inputs.js'
 import { CorrectExecution } from './correct-execution.js'
+import type { RecordPeriodCorrection } from '../../contracts/reporting.js'
 import { AmendSessionOrder } from './amend-execution.js'
 import { lockedOrder } from './review-order.js'
 
@@ -394,7 +395,7 @@ export class ExecuteTreatment {
         for(const h of t.ranges)if(h.phase==='ACTUAL'&&(h.end===null||h.end>at))
           holds.push({id:h.resource,kind:h.kind,start:h.start,end:h.end,phase:'ACTUAL',stepId:h.step??h.id})
         const clock={at,now,actor:user.actor,uid:o.uid}
-        const correction=await apply({d:this.d,t,tx,input,policy,roster,clock,holds,closeout,
+        const amendment=await apply({d:this.d,t,tx,input,policy,roster,clock,holds,closeout,
           shiftEnd:state.windowKey===t.window?state.snapshot?.end??null:null})
         await store.save(tx,original,t,user.actor,now,user.reason)
         const released=new Set([
@@ -402,19 +403,26 @@ export class ExecuteTreatment {
           ...open(original).filter(h=>h.kind==='STAFF_DIRECT').map(h=>h.resource)])
         for(const e of roster.employees)if(e.pending&&released.has(e.id)&&!(await o.resources.readDuty(tx,e.id)).load.actual)
           await this.d.actions.finalizePending(tx,e.id,e.version,user.actor,user.reason)
+        // Keep the internal period event out of the command receipt and realtime payload.
+        const correction=amendment?{previous:amendment.previous,corrected:amendment.corrected,
+          evidence:amendment.evidence,dates:amendment.dates}:undefined
         const value={sessionId:t.id,visitId:t.visit,bedId:t.bed,version:t.version+1,status:t.status,
           outcome:t.outcome,counted:t.counted,stepId:input.stepId,reservationId:input.reservationId,
           employeeId:input.employeeId,recipientId:input.recipientId,moveId:input.moveId,machineId:input.machineId,
           ...correction,alarmId:input.alarmId,pauseId:input.pauseId,at,recordedAt:now}
         const receipt={value,pending:false,...await o.revisions.advance(tx,user.actor)}
-        if(correction){
+        let periodCorrection:RecordPeriodCorrection|undefined
+        if(correction&&amendment){
           check(input.stepId,'INVALID_STEP')
+          periodCorrection={...amendment.period,epoch:user.epoch,revision:receipt.revision,
+            patientId:t.patient,courseId:t.course,visitId:t.visit,sessionId:t.id,version:value.version}
           await store.queueRecordReview(tx,{...correction,visitId:t.visit,sessionId:t.id,stepId:input.stepId,
             actor:user.actor,reason:user.reason,at:now})
           await this.d.invalidateDaily(tx,user.actor,correction.dates,receipt.revision,t.id,now)
         }
         await o.security.record(tx,{event:operation,actor:user.actor,at:now,reason:user.reason,entityType:'session',
-          entity:t.id,before:{status:original.status,version:t.version},after:{...value,revision:receipt.revision}},closeout)
+          entity:t.id,before:{status:original.status,version:t.version},after:{...value,revision:receipt.revision,
+            ...(periodCorrection?{periodCorrection}:{})}},closeout)
         await o.security.remember(tx,action,receipt)
         return {receipt,changed:true}
       })

@@ -37,7 +37,10 @@ export function selectedTemplate(catalog:Awaited<ReturnType<OrderDependencies['r
   input:{templateId?:string|undefined;primaryGroupId?:string|undefined}){
   if(!input.templateId)return
   const source=catalog.templates?.find(t=>t.id===input.templateId&&t.groupId===input.primaryGroupId&&t.available)
-  requireFact(source,'STALE_REVISION')
+  requireFact(source&&Number.isSafeInteger(source.version)&&source.version>0&&
+    (!catalog.primaryGroups||catalog.primaryGroups.some(group=>group.id===source.groupId))&&
+    source.procedures.length&&source.procedures.every(id=>catalog.methods.some(m=>m.id===id))&&
+    source.diagnoses.every(id=>catalog.diagnoses.some(d=>d.id===id)),'STALE_REVISION')
   return {id:source.id,groupId:source.groupId,version:source.version}
 }
 export function diagnosisTarget(visit:Pick<Visit,'id'|'patientId'>,historyRevision:string,code:{id:string;code:string}):ReviewTarget {

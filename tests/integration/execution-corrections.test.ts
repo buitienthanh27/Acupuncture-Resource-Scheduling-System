@@ -60,11 +60,19 @@ it('EXE-11 retains the original, rolls back report markers and rejects a concurr
   try{await correct().expect(500)}
   finally{await db.pool.query("ALTER TABLE audit_logs DROP CONSTRAINT test_rollback")}
   const affected=()=>runtime.query("SELECT * FROM audit_logs WHERE action_code='DAILY_EXPORT_INVALIDATED'")
+  const events=async()=> (await runtime.query(`SELECT after_state->'periodCorrection' AS event
+    FROM audit_logs WHERE action_code='EXECUTION_CORRECT' AND entity_id=$1`,[sessionId])).rows
+  expect(await events()).toEqual([])
   expect((await affected()).rowCount).toBe(0)
   const races=await Promise.all([correct(),correct()])
   expect(races.map(x=>x.status).sort(),JSON.stringify(races.map(x=>x.body))).toEqual([200,409])
   expect((await affected()).rows).toMatchObject([{entity_id:day}])
   const patient=(await runtime.query('SELECT patient_id FROM visits WHERE id=$1',[visit])).rows[0].patient_id
+  const success=races.find(r=>r.status===200)!.body
+  expect(success.value).not.toHaveProperty('periodCorrection')
+  expect(await events()).toMatchObject([{event:{sessionId,visitId:visit,patientId:patient,courseId:expect.any(String),
+    executionId:setup.procedure_execution_id,revision:success.revision,epoch:expect.any(String),
+    version:version+1,from:day,to:day}}])
   const recent=(await auth(api.get('/api/v1/patients/'+patient+'/recent')).expect(200)).body.value
   expect(recent[0].methods[0]).toEqual(expect.any(String))
   expect(recent[0].staff).toContainEqual(expect.stringContaining(other.code))

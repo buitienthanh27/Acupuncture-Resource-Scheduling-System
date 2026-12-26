@@ -6,6 +6,7 @@ import {secondaryDiagnosisSnapshots,selectedTemplate,treatmentProgram} from '../
 import type {ConditionGroup,TemplateVersion,TreatmentTemplate} from '../../src/backend/domain/resources/conditions.js'
 import {nextBasis} from '../../src/backend/domain/clinical/order-draft.js'
 import {harness} from './catalog-harness.js'
+import {ResourcePorts} from '../../src/backend/application/use-cases/resources/read-catalog.js'
 
 const code=(id:string,version=1,logicalCode=id)=>({id,version,code:logicalCode,name:logicalCode})
 const catalog:TreatmentCatalog={
@@ -26,6 +27,31 @@ it('POS-25-S2 checks the signed number of items, including a list edited from a 
   expect(()=>treatmentProgram(catalog,input,2)).toThrow('ORDER_PROCEDURE_LIMIT')
   expect(()=>treatmentProgram(catalog,{packageId:'pack'},2)).toThrow('ORDER_PROCEDURE_LIMIT')
   expect(treatmentProgram(catalog,{procedures:['a','b','c','d']},null).procedureIds).toHaveLength(4)
+})
+
+it('POS-25-S2 keeps archived pins separate from selectable versions and preserves the source',async()=>{
+  const h=harness()
+  const old={id:'v1',groupId:'group',version:1,fields:['field'],sessions:4,notes:'private',
+    procedures:['a-1'],diagnoses:['primary'],startedAt:'1',endedAt:'2'}
+  const current={...old,id:'v2',version:2,procedures:['a-2'],startedAt:'2',endedAt:null}
+  const templates=vi.fn(async()=>[current,old])
+  const port=new ResourcePorts(h.deps,{templates} as Partial<Conditions> as Conditions)
+  await h.deps.uow.run(async tx=>{
+    const ref={id:'v1',groupId:'group',version:1}
+    const snapshot=await port.templateVersion(tx,ref)
+    expect(templates).toHaveBeenCalledWith(tx,'group')
+    expect(snapshot).toEqual({...ref,fields:['field'],sessions:4,procedures:['a-1'],diagnoses:['primary']})
+    old.procedures.push('later')
+    expect(snapshot?.procedures).toEqual(['a-1'])
+    for(const wrong of [{id:'v2'},{groupId:'other'},{version:2}]){
+      expect(await port.templateVersion(tx,{...ref,...wrong})).toBeNull()
+    }
+  })
+  const input={templateId:'template-v2',primaryGroupId:'group'}
+  for(const bad of [{primaryGroups:[]},{methods:catalog.methods.map(m=>({...m,id:m.procedureId+'-2'}))},
+    {diagnoses:[code('different-id',2,'primary')]},{templates:catalog.templates!.map(t=>({...t,available:false}))}]){
+    expect(()=>selectedTemplate({...catalog,...bad},input)).toThrow('STALE_REVISION')
+  }
 })
 
 it('POS-25-S2 validates secondary diagnosis versions without changing the primary or the course source',()=>{
