@@ -1,3 +1,4 @@
+import type { RecordDeskHandover } from '../../application/use-cases/identity/record-desk-handover.js'
 import express from 'express'
 import { z } from 'zod'
 import { DomainError } from '../../domain/shared/domain-error.js'
@@ -19,7 +20,7 @@ const settings=z.strictObject({version,epoch:z.uuid(),qr:z.boolean(),drafts:z.bo
 
 // The local portal is the only host with the authenticated management channel.
 // Protected device enrollment and Owner handover are never exposed here.
-export function webAdminRouter(directory:ReadDirectory,save:SaveWebAccount,sessions:ActiveSessions,options:WorkflowSettings,
+export function webAdminRouter(directory:ReadDirectory,save:SaveWebAccount,sessions:ActiveSessions,options:WorkflowSettings,desk:RecordDeskHandover,
   publish:()=>void){
   const router=express.Router({strict:true,caseSensitive:true})
   const json=express.json({limit:'12kb'})
@@ -44,6 +45,14 @@ export function webAdminRouter(directory:ReadDirectory,save:SaveWebAccount,sessi
   })
   router.get('/system/features',async(_req,res)=>{
     res.json(await options.features(res.locals.hash,'events:board'))
+  })
+  router.get('/system/record-desk',async(_req,res)=>res.json(await desk.preview(res.locals.hash)))
+  router.post('/system/record-desk',express.json({limit:'1mb'}),async(req,res)=>{
+    const command=z.strictObject({expectedRecoveryEpoch:z.uuid(),expectedConfigVersion:version,dedicated:z.boolean(),
+      confirmed:z.array(z.strictObject({visitId:z.uuid(),id:z.uuid(),version,recipientId:z.uuid()}))}).parse(req.body)
+    const result=await desk.change(res.locals.hash,z.uuid().parse(req.get('Idempotency-Key')),command)
+    if(result.changed)publish()
+    res.json(result.receipt)
   })
   router.get('/system/settings',async(_req,res)=>res.json(await options.execute(res.locals.hash)))
   router.patch('/system/settings',json,async(req,res)=>{

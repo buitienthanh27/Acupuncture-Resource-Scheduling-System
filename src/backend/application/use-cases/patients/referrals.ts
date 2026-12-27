@@ -8,7 +8,8 @@ export class ReadReferralTargets {
   async execute(tx:Tx, actor:ReferralViewer) {
     const desk=actor.position==='DISPATCH'?'GUIDE':'RECORDS'
     requireFact(desk==='GUIDE' || (actor.position==='RECORDS' && actor.mayCompleteRecord),'FORBIDDEN')
-    const {epoch,configVersion}=await this.deps.state(tx,false)
+    const {epoch,configVersion,dedicatedRecords}=await this.deps.state(tx,false)
+    requireFact(desk!=='RECORDS'||dedicatedRecords!==false,'FORBIDDEN')
     const recipients=await this.deps.candidates(tx,desk)
     const assignments=desk==='GUIDE'?await this.deps.clinical.assignments(tx):[]
     const targets=recipients.filter(r=>desk==='GUIDE'||r.id!==actor.accountId).map(person=>({
@@ -27,6 +28,7 @@ export class ChangeReferral {
     requireFact(desk==='RECORDS' ? actor.position==='RECORDS' && actor.mayCompleteRecord :
       actor.position===(dispatch?'DISPATCH':'GUIDE'),'FORBIDDEN')
     const state=await d.state(tx,true)
+    requireFact(desk!=='RECORDS'||state.dedicatedRecords!==false,'FORBIDDEN')
     requireFact(!state.recovery && state.epoch===input.expectedRecoveryEpoch,'STALE_REVISION')
     const row=await d.clinical.lock(tx,input.visitId,desk)
     requireFact(row,'WORK_NOT_FOUND')

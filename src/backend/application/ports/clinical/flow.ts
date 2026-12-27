@@ -38,7 +38,7 @@ export interface FlowVisit {
   state:string; windowKey:string; measured:boolean; courseStatus:string; completed:number; total:number|null
   examId:string|null; examVersion:number|null; examinerId:string|null; deskId:string|null
   sessionId:string|null; sessionVersion:number|null; bedId:string|null; sessionStatus:string|null
-  signerId:string|null; recipient:string|null; recordVersion:number|null; recordId:string|null
+  signerId:string|null; recipient:string|null; dedicatedRecords:boolean; recordVersion:number|null; recordId:string|null
   overrunApproved:boolean
   decision:string|null; verified:boolean; discharged:boolean
   closure?:ClosureDocument|null

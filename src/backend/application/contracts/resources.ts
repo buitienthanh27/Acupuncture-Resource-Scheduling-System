@@ -163,8 +163,12 @@ export type ShiftChange = {key:string;windowKey:string;expectedRecoveryEpoch:str
 )
 
 export interface Settings {
-  version:number; epoch:string; qr:boolean; drafts:boolean; simulation:boolean; history:boolean
+  version:number; epoch:string; dedicated:boolean; qr:boolean; drafts:boolean; simulation:boolean; history:boolean
   services:boolean; allocation:boolean; days:number; basis:'CALENDAR'|'TREATMENT'; periodVersion:number
+}
+export interface RecordResponsibility<T> {
+  dedicated(tx:T):Promise<boolean>
+  setDedicated(tx:T,enabled:boolean,actor:string):Promise<{revision:string;configVersion:number}>
 }
 export interface SettingsStore<T> {
   read(tx:T,lock:boolean):Promise<Settings>

@@ -36,7 +36,7 @@ function sources(uses:MachineUseFact[],roles:Role[]=['OWNER'],enabled=true){
     return {sessionId:'s'}
   })
   const read=vi.fn(async()=>({epoch:snapshot.epoch,version:4,services:enabled,allocation:false,days:7,
-    qr:false,drafts:false,history:false,simulation:false,basis:'CALENDAR' as const,periodVersion:1}))
+    dedicated:true,qr:false,drafts:false,history:false,simulation:false,basis:'CALENDAR' as const,periodVersion:1}))
   const machineUses=vi.fn(async()=>uses)
   const machinePrices=vi.fn(async(_tx:TransactionContext,pins:readonly MachinePriceRequest[])=>
     pins.map(pin=>({...pin,amountVnd:'0'})))

@@ -4,6 +4,8 @@ export interface WorkViewer {
   accountId: string
   position: WorkPosition
   employeeId: string | null
+  mayCompleteRecord?:boolean
+  actions?:readonly string[]
 }
 export interface WorkFilter {
   id?: string
@@ -23,6 +25,7 @@ export interface WorkItem {
   services: string[]
   phase: string | null
   reminder: boolean
+  pending?:'TREATMENT'|'RECORD'|'DISCHARGE'|'CORRECTION'
 }
 export type WorkResult = { position: WorkPosition; items: WorkItem[] }
 

@@ -7,7 +7,8 @@ function visible(viewer: WorkViewer, row: Candidate) {
   switch (viewer.position) {
     case 'RECEPTION': return row.kind === 'VISIT'
     case 'DISPATCH': return row.kind === 'VISIT' || (row.kind === 'PHASE' && row.reminder)
-    case 'DOCTOR': return row.kind === 'EXAM' && !!viewer.employeeId && viewer.employeeId === row.assignee
+    case 'DOCTOR': return row.kind==='RECORD' ? !!viewer.employeeId&&viewer.mayCompleteRecord===true&&
+      (!viewer.actions||viewer.actions.includes('READ_DETAIL'))&&row.assignee===viewer.accountId : row.kind === 'EXAM' && !!viewer.employeeId && viewer.employeeId === row.assignee
     case 'TECHNICIAN': return row.kind === 'PHASE' && !!viewer.employeeId && viewer.employeeId === row.assignee
     case 'GUIDE': return row.kind === 'GUIDANCE' && viewer.accountId === row.assignee
     case 'RECORDS': return row.kind === 'RECORD' && viewer.accountId === row.assignee
@@ -44,6 +45,9 @@ export class ReadWorklist {
       items.push({ id, kind, visitId, visitVersion:row.visitVersion, measured:row.measured,
         patientCode, patientName, status, version, next:next(row),
         services:kind === 'PHASE' || kind === 'GUIDANCE' ? row.services : [],
+        ...(kind==='RECORD'&&row.closedCourse?{pending:row.recordReview==='VERIFIED'?'DISCHARGE' as const:
+          ['EXECUTION_REVIEW','PAPER_REVIEW','PAPER_WAITING'].includes(row.recordReview??'')?'CORRECTION' as const:'RECORD' as const}:
+          kind==='PHASE'&&row.unconfirmed?{pending:'TREATMENT' as const}:{}),
         phase:kind === 'PHASE' ? row.phase : null, reminder:kind === 'PHASE' && row.reminder })
     }
     if (filter.id && items.length !== 1) throw new DomainError('WORK_NOT_FOUND')

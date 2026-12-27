@@ -3,7 +3,7 @@ import type {RecordData} from '../../types/medical-record.type'
 import type {WorkMember} from '../../types/work-preferences.type'
 
 export type {ClosureDocument,ClosureOutcome,ClosureSummary,RecordRecipient} from '../../types/medical-record.type'
-export type Job={id:string;visitId:string;visitVersion:number;version:number;status:string;kind:string;
+export type Job={pending?:'TREATMENT'|'RECORD'|'DISCHARGE'|'CORRECTION';id:string;visitId:string;visitVersion:number;version:number;status:string;kind:string;
   patientCode:string;patientName:string;services:string[];measured:boolean;reminder:boolean;next:string}
 export type Stamp={windowKey?:string|null;start?:number|null;originalEnd?:number|null;end?:number|null;cutoff?:number|null;
   personal?:{start:number;end:number}|null;epoch:string;configVersion:number;now:number;position:string;canMeasure:boolean;actions:string[]|null}

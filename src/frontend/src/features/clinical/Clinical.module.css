@@ -219,3 +219,19 @@
 .shell .queueItem:has([aria-current=true]) .inspect{background:var(--cf-selection-surface)}
 .shell .queueItem .inspect:is(:hover,:focus-visible){color:var(--cf-text);background:var(--cf-tint)}
 .queueItem .inspect svg{width:18px;height:18px}
+
+.list .backlog{margin:8px 12px;min-height:44px;flex:none;align-self:stretch;color:var(--cf-green);font-size:14px;font-weight:650}
+.list .backlog[aria-pressed=true]{color:white;background:var(--cf-green)}
+
+.assigned{container:assigned / inline-size}
+.assigned .row span:only-of-type:last-child{grid-column:1/-1}
+.assigned .row small{overflow-wrap:anywhere;max-width:12ch}
+@container assigned (max-width:300px){
+  .assigned .head{gap:6px;justify-content:space-between;min-height:50px;padding:10px 12px}
+  .assigned .head h2{font-size:14px}
+  .assigned .head b{padding:4px 7px}
+  .assigned .scroll .row{grid-template-columns:minmax(0,1fr);padding:12px;gap:2px}
+  .assigned .row small{max-width:none;text-align:left}
+  .assigned .row small:first-of-type{color:var(--cf-green)}
+  .assigned .search{min-width:0}
+}

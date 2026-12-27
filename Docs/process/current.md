@@ -6,9 +6,13 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-441
+
+**27/12/2026 · W5A và D07.** Nơi hoàn thiện hồ sơ là Phòng Hồ sơ hoặc Bác sĩ kiêm nhiệm. Chuyển cấu hình và các việc chưa xong cùng giao dịch, tách riêng quyền nhập nháp và quyền ghi ra viện. Khi mất người nhận hợp lệ, quản lý chọn lại đích danh. Tồn cuối ngày tách kỹ thuật đến hạn, hồ sơ đợt đã kết thúc và việc còn phải đối chiếu. [Màn hình, điều kiện và kiểm thử](evidence/oc07-record-responsibility.md).
+
 ## OC07-QUICK-ACTIONS
 
-**27/12/2026 · Mở nhanh trong bảy module.** Tìm và chọn chỉ mở dữ liệu đúng phạm vi hiện có. Phím tắt không thực hiện lệnh nghiệp vụ. Giữ xác nhận khi bỏ nháp, ghi chuyên môn, đổi người, đổi quyền và xuất tệp. [Thao tác, giới hạn và kiểm thử](evidence/oc07-quick-actions.md). Mục 4.41 còn mở.
+**27/12/2026 · Mở nhanh trong bảy module.** Tìm và chọn chỉ mở dữ liệu đúng phạm vi hiện có. Phím tắt không thực hiện lệnh nghiệp vụ. Giữ xác nhận khi bỏ nháp, ghi chuyên môn, đổi người, đổi quyền và xuất tệp. [Thao tác, giới hạn và kiểm thử](evidence/oc07-quick-actions.md).
 
 ## OC07-SESSION-MENU
 
@@ -18,7 +22,7 @@
 
 Đã [đối chiếu sáu phát hiện của báo cáo](evidence/oc07-review-after-525.md). Kiểm chiều import web khi lint. Tệp ghi âm cũ vẫn thuộc lịch sử Git, cần rà quyền truy cập kho.
 
-**27/12/2026 · Giao việc đồng thời.** D11, W7A và W5A/D07 đã kiểm trên PostgreSQL 18. Giữ một người nhận mỗi việc, đúng quyền ở vị trí nhận, một giường cho hai pha, không tự kết thúc. Bàn giao khi tắt phòng mới kiểm ở cấp giao dịch. 4.41 và 6.21 còn mở. [Kết quả và 72 ảnh Chrome](evidence/oc07-concurrent-assignments.md).
+**27/12/2026 · Giao việc đồng thời.** D11, W7A và W5A/D07 đã kiểm trên PostgreSQL 18. Giữ một người nhận mỗi việc, đúng quyền ở vị trí nhận, một giường cho hai pha, không tự kết thúc. Phần giao diện và quyền nhận việc đã kiểm ở 4.41. Mục 6.21 còn mở. [Kết quả và 72 ảnh Chrome](evidence/oc07-concurrent-assignments.md).
 
 ## OC07-749
 

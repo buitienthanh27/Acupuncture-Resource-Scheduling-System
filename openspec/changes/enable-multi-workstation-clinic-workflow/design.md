@@ -402,6 +402,12 @@ Thử riêng luồng hướng dẫn và kỹ thuật viên ở 360×800 và 390�
 | Hồ sơ được hiểu khác nhau → diễn lại ca thường, ca trả và sửa sau chốt trước khi duyệt G2 | Phụ trách hồ sơ và đại diện chuyên môn. Chưa rõ người ký thì chưa mở chức năng |
 | Chưa có máy đích, đích sao lưu hoặc lịch UAT → ghi phụ thuộc và đổi dự báo theo giờ còn lại | Chủ dự án. Thiếu bằng chứng bắt buộc thì giữ G6 mở |
 
+### POS-30 · Nơi nhận hồ sơ và đối chiếu cuối ngày
+
+Migration 090 mặc định giữ phòng riêng. Cấu hình này độc lập với nháp và quyền ra viện. GET `/api/v1/system/record-desk` dành cho quản lý cấu hình trả mã người bệnh, mã việc, lượt, phiên bản và người có thể nhận. POST cùng đường dẫn dùng CSRF, khóa chống lặp, phiên phục hồi, phiên bản cấu hình và tập việc được xác nhận. Khóa cấu hình trước việc mở, kiểm lại quyền tại vị trí đích rồi cùng ghi phân công, nhật ký và cấu hình. Nếu giữ nguyên vị trí, chỉ cho giao lại toàn bộ phần không còn người nhận hợp lệ. Bản cũ không ghi được. SSE sau commit.
+
+Loại việc trong CSDL vẫn là RECORDS. Kiểm vị trí đang mở, người nhận, quyền và liên kết nhân viên khi đọc và ghi. Không dùng quyền ký hoặc quản trị thay quyền hoàn thiện. Danh sách công việc dùng trường tùy chọn `pending` cho kỹ thuật đến hạn chưa xác nhận, đối chiếu hồ sơ, kiểm đính chính hoặc chờ ghi ra viện. Đánh dấu đã đọc cảnh báo không xác nhận kết quả. Đồng hồ tại trình duyệt chỉ làm mới dấu nhắc.
+
 ## Migration Plan
 
 1. Xác minh bản nguồn, đối chiếu manifest, thời điểm dừng, máy trạm, chủ sở hữu và đường quay lui. Diễn tập dữ liệu giả trên môi trường tách biệt. Giữ bản cài cũ, bản sao đã kiểm và WAL. Chỉ cắt chuyển theo quyền riêng cho đúng cơ sở.

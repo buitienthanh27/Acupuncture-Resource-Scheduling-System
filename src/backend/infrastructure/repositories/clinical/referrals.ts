@@ -7,6 +7,12 @@ import type { ReferralRepository } from '../../../application/ports/clinical/ref
 const fields='id,version,visit_id AS "visitId",recipient_id AS "recipientId",status'
 export class PgReferrals implements ReferralRepository,RecordDeskJobs<Tx> {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient) {}
+  async previewRecords(tx:Tx) {
+    return (await this.resolve(tx).query<{visitId:string;id:string;version:number;code:string;recipientId:string}>(`
+      SELECT a.visit_id AS "visitId",a.id,a.version,p.internal_code AS code,a.recipient_id AS "recipientId"
+      FROM visit_work_assignments a JOIN visits v ON v.id=a.visit_id JOIN patients p ON p.id=v.patient_id
+      WHERE a.position='RECORDS' AND a.ended_at IS NULL ORDER BY a.assigned_at,a.id`)).rows
+  }
   // The caller already holds the workflow settings lock, shared with all assignment writes.
   async openRecords(tx:Tx) {
     const rows=await this.resolve(tx).query<Assignment>(`SELECT ${fields} FROM visit_work_assignments

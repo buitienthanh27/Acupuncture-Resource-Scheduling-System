@@ -67,7 +67,11 @@ try{
           await page.keyboard.press('Escape')
         }
         await menu.waitFor({state:'hidden'})
-        if(width!==390)assert.ok(await account.evaluate(el=>el===document.activeElement))
+        if(width!==390){
+          // Radix restores focus after the closing menu unmounts, in a later task.
+          await account.and(page.locator(':focus')).waitFor({state:'visible',timeout:1000})
+          assert.ok(await account.evaluate(el=>el===document.activeElement))
+        }
       }
       await exit.tap()
       const prompt=page.getByRole('alertdialog')

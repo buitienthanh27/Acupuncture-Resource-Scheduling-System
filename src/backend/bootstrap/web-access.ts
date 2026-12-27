@@ -95,10 +95,19 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
   const readTime=new ReadWorkingTime(shifts)
   const adjustTime=new AdjustWorkingTime(shifts)
   const jobs=new PgReferrals(uow.resolve)
+  const switches=new PgSettings(uow.resolve)
+  async function recipients(tx:Parameters<typeof uow.resolve>[0],position:'RECORDS'|'DOCTOR',target?:string){
+    const list=await new PgRecipients(uow.resolve(tx)).candidates(position,target)
+    const ids=list.flatMap(a=>a.employeeId?[a.employeeId]:[])
+    const staff=ids.length?await resources.forTransaction(tx).list('employees',ids,!!target):[]
+    const eligible=new Set(staff.filter(s=>s.employment==='ACTIVE'&&(position==='RECORDS'||s.canExamine)).map(s=>s.id))
+    return list.filter(a=>a.employeeId?eligible.has(a.employeeId):position==='RECORDS').map(({id,name})=>({id,name}))
+  }
   const referrals:ReferralDependencies={
     clinical:jobs,
-    state:(tx,lock)=>resources.forTransaction(tx).operations(lock),
+    state:async(tx,lock)=>({...await resources.forTransaction(tx).operations(lock),dedicatedRecords:await switches.dedicated(tx)}),
     async candidates(tx,desk,target) {
+      if(desk==='RECORDS')return recipients(tx,await switches.dedicated(tx)?'RECORDS':'DOCTOR',target)
       const accounts=await new PgRecipients(uow.resolve(tx)).candidates(desk,target)
       const ids=accounts.flatMap(a=>a.employeeId?[a.employeeId]:[])
       const staff=await resources.forTransaction(tx).list('employees',ids,!!target)
@@ -108,8 +117,8 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
         if(!snapshot || snapshot.start>now || now>=snapshot.end) return []
         outside=await hours.outsideHours(tx,ids,snapshot.key,now,snapshot.originalEnd)
       }
-      return accounts.filter(a=>!a.employeeId ? desk==='RECORDS' : !outside.has(a.employeeId) && staff.some(s=>s.id===a.employeeId &&
-        s.employment==='ACTIVE' && (desk==='RECORDS'|| (s.duty==='ON_DUTY'&&!s.pending))))
+      return accounts.filter(a=>!!a.employeeId && !outside.has(a.employeeId) && staff.some(s=>s.id===a.employeeId &&
+        s.employment==='ACTIVE' && s.duty==='ON_DUTY'&&!s.pending))
         .map(({id,name})=>({id,name}))
     },
     claim:(tx,actor,input)=>scope.forTransaction(tx).claim(referralKey(actor,input)),
@@ -129,12 +138,12 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
   const app = express().disable('x-powered-by')
   const templates=new PgTemplates(uow.resolve)
   const admin=new PgWebAdmin(uow.resolve)
-  const switches=new PgSettings(uow.resolve)
+  const recordDesk=new RecordDeskHandover(deps,switches,jobs,recipients)
   const settings=new WorkflowSettings(deps,switches)
   const entry=webLegacyEntry(uow,deps,sessions,()=>events.publish(),legacyPolicy)
   const router=webAccessRouter(host, {
     administration:webAdminRouter(new ReadDirectory(deps,admin),new SaveWebAccount(deps,admin,templates),
-      new ActiveSessions(deps,admin),settings,()=>events.publish()),
+      new ActiveSessions(deps,admin),settings,recordDesk,()=>events.publish()),
     templates:templateRouter(new ListTemplates(deps,templates),new ManageTemplate(deps,templates)),
     importEnabled:async tx=>(await switches.read(tx,false)).history,
     workbook:webHistory(uow,deps,sessions,resources,()=>events.publish()),
@@ -155,7 +164,7 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
   }, limits.attemptsPerMinute,tokens,local)
   app.use('/api/v1',router)
   return { app, router, sessions, events, administration: {
-    recordDesk:new RecordDeskHandover(deps,switches,jobs),
+    recordDesk,
     register: new RegisterWorkstation(deps), revoke: new RevokeWorkstation(deps),
   } }
 }

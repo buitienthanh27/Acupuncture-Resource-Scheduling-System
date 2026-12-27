@@ -4,6 +4,8 @@ import type { WorkFilter, WorkItem, WorkViewer } from '../../contracts/worklist.
 // Never serialize the assignment key or raw persistence data to a workstation.
 export interface Candidate extends Omit<WorkItem,'next'> {
   assignee: string | null
+  unconfirmed?:boolean
+  closedCourse?:boolean
   recordReview?: 'WAITING' | 'ANSWERED' | 'VERIFIED' | 'PAPER_WAITING' | 'PAPER_REVIEW' | 'EXECUTION_REVIEW' | null
 }
 export interface WorklistReader {

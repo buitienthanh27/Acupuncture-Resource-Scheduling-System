@@ -107,7 +107,7 @@ export class ActiveSessions {
   }
 }
 
-type Selection=Omit<Settings,'periodVersion'|'services'|'allocation'>
+type Selection=Omit<Settings,'dedicated'|'periodVersion'|'services'|'allocation'>
 export class WorkflowSettings {
   constructor(private readonly d:WebDependencies,private readonly repo:SettingsStore<TransactionContext>){}
   async features(hash:string,permission:'history:preview'|'simulations:run'|'events:board'){

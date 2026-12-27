@@ -42,6 +42,7 @@ export class PgFlow implements FlowStore {
         'completed',c.completed_sessions,'total',c.total_sessions),false) AS "overrunApproved",
       e.exam_desk_id AS "deskId",t.id AS "sessionId",t.version AS "sessionVersion",t.bed_id AS "bedId",
       t.status AS "sessionStatus",o.confirmed_by_user_id AS "signerId",a.recipient_id AS recipient,
+      (SELECT dedicated_record_desk FROM clinic_operational_state WHERE id=1) AS "dedicatedRecords",
       a.version AS "recordVersion",a.id AS "recordId",c.closure_decision AS decision,
       EXISTS(SELECT FROM course_execution_reviews r WHERE r.course_id=c.id AND r.visit_id=v.id
         AND r.reviewed_at IS NULL) AS "pendingExecutionReview",
@@ -386,7 +387,8 @@ export class PgFlow implements FlowStore {
       [discharge?'DONE':'IN_PROGRESS',v.recordId,actor.accountId,v.recordVersion])).rowCount)
   }
   async earlierExchanges(tx:Tx,actor:FlowActor,v:FlowVisit){
-    if(actor.position!=='RECORDS'||!v.query)return []
+    if(!v.query||v.recipient!==actor.accountId||
+      !(v.dedicatedRecords?actor.position==='RECORDS':actor.position==='DOCTOR'&&actor.mayCompleteRecord))return []
     // Recheck the live assignment, including its version, when reading previous replies.
     const rows=await this.resolve(tx).query<RecordExchange>(`SELECT q.id,q.reason,q.reply,
       floor(extract(epoch FROM q.requested_at)*1000)::float8 AS "requestedAt",

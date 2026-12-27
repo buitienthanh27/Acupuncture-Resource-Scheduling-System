@@ -20,7 +20,7 @@ export class PgRecipients implements RecipientDirectory {
         AND (r.template_id IS NULL OR (t.active AND 'SUBMIT_DRAFT'=ANY(t.actions) AND 'READ_DETAIL'=ANY(t.actions)))
         AND ($1::uuid IS NULL OR u.id=$1) ORDER BY u.display_name,u.id`,[target??null])).rows
   }
-  async candidates(desk:Desk, targetId?:string) {
+  async candidates(desk:Desk|'DOCTOR', targetId?:string) {
     // Grant changes update users.token_version in the same transaction. Lock that
     // row before reading grants so the runtime only needs SELECT on user_positions.
     if (targetId) await this.db.query('SELECT id FROM users WHERE id=$1 FOR SHARE',[targetId])
@@ -29,7 +29,9 @@ export class PgRecipients implements RecipientDirectory {
       LEFT JOIN position_templates t ON t.id=r.template_id
       WHERE (r.template_id IS NULL OR (t.active AND (CASE WHEN r.position='GUIDE' THEN 'START_GUIDE'
         ELSE 'COMPLETE_RECORD' END)=ANY(t.actions))) AND u.is_active AND NOT u.must_change_password AND r.position=$1 AND ($2::uuid IS NULL OR u.id=$2)
-        AND (r.position='GUIDE' OR 'COMPLETE_RECORD'=ANY(r.permissions))
+        AND (r.position='GUIDE' OR ('COMPLETE_RECORD'=ANY(r.permissions)
+          AND (r.template_id IS NULL OR 'READ_DETAIL'=ANY(t.actions))
+          AND (u.locked_until IS NULL OR u.locked_until<=clock_timestamp())))
       ORDER BY u.display_name,u.id`, [desk,targetId??null])
     return rows.rows
   }

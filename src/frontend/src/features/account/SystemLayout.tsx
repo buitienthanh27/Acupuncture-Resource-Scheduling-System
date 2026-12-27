@@ -38,6 +38,7 @@ const messages:Record<string,string>={
   DUPLICATE_TEMPLATE:'Tên mẫu đã tồn tại trong vị trí này.',
   RESOURCE_CONFLICT:'Tên đăng nhập hoặc liên kết nhân viên đã được sử dụng.',
   INVALID_EMPLOYEE_LINK:'Nhân viên chưa đủ điều kiện cho vị trí đã chọn.',
+  RECORD_RECIPIENT_REQUIRED:'Việc chờ hoặc quyền người nhận đã đổi. Đóng và mở lại để kiểm tra.',
   FORBIDDEN:'Bạn không có quyền thực hiện thao tác này.',
   INVALID_DATA:'Kiểm tra lại thông tin vừa nhập.',
   ACTIVE_WINDOW:'Không thể thay đổi giờ của ca đang mở.',

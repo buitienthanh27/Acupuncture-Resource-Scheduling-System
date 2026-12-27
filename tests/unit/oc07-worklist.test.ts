@@ -35,3 +35,18 @@ it('POS-01-S1 switching position cannot combine any other job or broaden record 
   expect((await read.execute(tx,{...records,accountId:'B'},{})).items).toEqual([])
   expect((await read.execute(tx,{...actor,position:'RECEPTION'},{})).items).toMatchObject([{id:'4',services:[],phase:null}])
 })
+
+it('POS-30-S2 keeps acknowledged overdue work visible without treating an active course as a discharge',async()=>{
+  const queue=new ReadWorklist({async read(){return [
+    {...base,reminder:false,unconfirmed:true},
+    {...base,id:'other',assignee:'T2',unconfirmed:true},
+    {...base,id:'open',kind:'RECORD',assignee:'A',closedCourse:false,reminder:false},
+    {...base,id:'closed',kind:'RECORD',assignee:'A',closedCourse:true,reminder:false},
+    {...base,id:'done',kind:'RECORD',assignee:'A',closedCourse:true,recordReview:'VERIFIED',reminder:false},
+  ]}})
+  expect((await queue.execute(tx,actor,{})).items).toMatchObject([{id:'1',pending:'TREATMENT',reminder:false}])
+  const doctor={...actor,position:'DOCTOR' as const,mayCompleteRecord:true}
+  expect((await queue.execute(tx,{...doctor,mayCompleteRecord:false},{})).items).toEqual([])
+  const result=await queue.execute(tx,doctor,{})
+  expect(result.items.map(i=>i.pending)).toEqual([undefined,'RECORD','DISCHARGE'])
+})

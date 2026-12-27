@@ -25,10 +25,11 @@ export type ReferralInput = {
   | { action:'START_GUIDE'|'FINISH_GUIDE'; current:{id:string;version:number} }
 )
 export interface RecipientDirectory {
-  candidates(desk:Desk, targetId?:string):Promise<(Recipient & {employeeId:string|null})[]>
+  candidates(desk:Desk|'DOCTOR', targetId?:string):Promise<(Recipient & {employeeId:string|null})[]>
 }
 
 export interface RecordDeskJobs<Tx> {
+  previewRecords(tx:Tx):Promise<{visitId:string;id:string;version:number;code:string;recipientId:string}[]>
   openRecords(tx:Tx):Promise<Assignment[]>
   transferRecord(tx:Tx,previous:Assignment,recipient:string,by:string):Promise<Assignment>
 }

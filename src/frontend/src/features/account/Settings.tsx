@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import LocalDateField from '../../components/LocalDateField'
+import RecordDeskEditor from '../../components/RecordDeskEditor'
 import {ToggleSwitch} from '../../shared/ui/ToggleSwitch'
 import {useEditorState} from './EditorMemory'
 import {Link} from 'react-router'
@@ -11,7 +12,7 @@ import type {Session} from '../resources/resources'
 import {Shell,useSystem,type SystemState} from './SystemLayout'
 import s from './System.module.css'
 
-type Flags={qr:boolean;history:boolean;simulation:boolean;drafts:boolean;days:number;basis:'CALENDAR'|'TREATMENT';
+type Flags={dedicated:boolean;qr:boolean;history:boolean;simulation:boolean;drafts:boolean;days:number;basis:'CALENDAR'|'TREATMENT';
   epoch:string;version:number;periodVersion:number}
 interface Config {flags:Flags;schedule:Schedule}
 type UI=SystemState<Config>
@@ -37,10 +38,10 @@ type Target={weekday:number}|{date:string}
 
 export function Settings(){
   const ui=useSystem(readConfig)
-  const [tab,select]=useEditorState('settings-tab',0),[panel,edit]=useEditorState<Target|'period'|undefined>('settings-panel',undefined)
+  const [tab,select]=useEditorState('settings-tab',0),[panel,edit]=useEditorState<Target|'period'|'records'|undefined>('settings-panel',undefined)
   const data=ui.data
   const close=()=>{edit(undefined);ui.reset();if(ui.uncertain)ui.refresh()}
-  const drawer=data&&panel&&(panel==='period'?<Period ui={ui} flags={data.flags} close={close}/>:
+  const drawer=data&&panel&&(panel==='records'?<RecordDeskEditor ui={ui} close={close}/>:panel==='period'?<Period ui={ui} flags={data.flags} close={close}/>:
     <CalendarEditor target={panel} ui={ui} data={data.schedule} close={close}/>)
   return <Shell title="Cấu hình nghiệp vụ" ui={ui} drawer={drawer}
     actions={ui.uncertain&&<button onClick={ui.refresh}>Tải lại</button>}>
@@ -57,7 +58,11 @@ export function Settings(){
               ui.confirm.ask({title:(enable?'Bật ':'Tắt ')+title.toLocaleLowerCase('vi')+'?',message:'Áp dụng cho toàn phòng khám. '+hint,
                 action:enable?'Bật chức năng':'Tắt chức năng',run:()=>void update(ui,data.flags,{[key]:enable},close)})
             }}/>
-        </div>)}</section>}
+        </div>)}
+        <div className={s.between}><div><strong>Hoàn thiện hồ sơ</strong>
+          <p>{data.flags.dedicated?'Phòng Hồ sơ':'Bác sĩ kiêm nhiệm'}</p></div>
+          <button disabled={ui.busy||ui.uncertain} onClick={()=>edit('records')}>Đổi nơi nhận</button>
+        </div></section>}
       {tab===1&&<section className={s.group}><h2>Chính sách vận hành</h2>
         <div className={s.between}><div><strong>Ngừng nhận trước cuối ca</strong><p>{data.schedule.calendar.cutoffBeforeEndMinutes} phút</p></div>
           <Link to="/resources?tab=calendar">Chỉnh khung giờ</Link></div>

@@ -123,6 +123,11 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
     if(task)jobs.push({id:next.visitId,visitId:next.visitId,patientName:next.patientName||next.patientCode,
       patientCode:next.patientCode,measured:true,services:[],...task,reminder:false,status:next.status,version:0,visitVersion:0})
   }
+  // The queue groups by visit. Keep a due step visible even when the last step is still planned.
+  if(position==='TECHNICIAN'){
+    const due=new Map(items?.filter(j=>j.pending).map(j=>[j.visitId,j]))
+    jobs.forEach((job,i)=>{jobs[i]=due.get(job.visitId)??job})
+  }
   if(records)for(const item of station?.assignedDrafts??[])jobs.unshift({...item,id:item.visitId,
     status:'REQUESTED',next:'Nhập nháp theo sổ',services:[],measured:false,kind:'BOOK',reminder:false})
   const target=jobs.find(j=>j.visitId===selection)
@@ -237,7 +242,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
             detailError={!!detail?.error} viewer={user.id} busy={busy} control={controls} draft={edit} pick={pick}/>
         </Suspense>
         :<div className={s.split+' '+w.columns+(doctor?' '+w.doctorColumns:'')} data-selected={!!target}>
-          <AssignedQueue key={position} jobs={jobs} doctor={doctor} target={target} busy={busy} pick={pick}/>
+          <AssignedQueue key={position} station={station} jobs={jobs} doctor={doctor} target={target} busy={busy} pick={pick}/>
           <section className={s.panel}>
             {!target?<div className={s.empty}><Icon name={doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':'Chọn một lượt'}</h2>
               <p>{missing?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p></div>:

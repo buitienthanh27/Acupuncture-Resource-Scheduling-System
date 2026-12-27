@@ -111,6 +111,7 @@ beforeAll(async () => {
     await client.query(await readMigration('087_calendar_period_versions'))
     await client.query(await readMigration('088_guide_proxy_scope'))
     await client.query(await readMigration('089_legacy_entry'))
+    await client.query(await readMigration('090_record_responsibility'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(0)
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
@@ -2605,12 +2606,11 @@ it('POS-18-S5 HTTPS checks field, position, station, target and revision even on
   }
 },20000)
 
-it('POS-30-S1 concurrent record desk handover retains pending queries and never leaves work unassigned',async()=>{
-  const {rows:[doctor]}=await db.pool.query("SELECT id FROM users WHERE username='doctor2'")
+async function pendingRecord(code:string){
   const {rows:[dual]}=await db.pool.query("SELECT id FROM users WHERE username='doctor'")
   // Dedicated pending course, separate from the other record scenarios.
   const {rows:[job]}=await db.pool.query(`WITH patient AS (
-      INSERT INTO patients(id,internal_code,display_name) VALUES(uuidv4(),'POS30-01','Hồ sơ cần đối chiếu') RETURNING id
+      INSERT INTO patients(id,internal_code,display_name) VALUES(uuidv4(),$2,'Hồ sơ cần đối chiếu') RETURNING id
     ), course AS (
       INSERT INTO treatment_courses(id,patient_id,course_no,default_package_id,total_sessions,completed_sessions,
         status,started_at,completed_at,completed_by_user_id,closure_decision)
@@ -2626,7 +2626,13 @@ it('POS-30-S1 concurrent record desk handover retains pending queries and never 
       SELECT uuidv4(),v.id,'RECORDS',u.id,$1 FROM arrival v JOIN users u ON u.username='records' RETURNING *
     ) INSERT INTO course_record_queries(id,course_id,visit_id,requested_by,reason,signer_id)
       SELECT uuidv4(),v.course_id,v.id,w.recipient_id,'Thiếu căn cứ mẫu',$1 FROM work w JOIN arrival v ON v.id=w.visit_id
-      RETURNING *`,[dual.id])
+      RETURNING *`,[dual.id,code])
+  return {dual,job}
+}
+
+it('POS-30-S1 concurrent record desk handover retains pending queries and never leaves work unassigned',async()=>{
+  const {rows:[doctor]}=await db.pool.query("SELECT id FROM users WHERE username='doctor2'")
+  const {dual,job}=await pendingRecord('POS30-01')
   const state=await uow.run(tx=>new PgSettings(uow.resolve).read(tx,false))
   const pending=async()=>(await db.pool.query<{id:string;visitId:string;version:number;recipientId:string}>(`
     SELECT id,visit_id AS "visitId",version,recipient_id AS "recipientId" FROM visit_work_assignments
@@ -2673,3 +2679,56 @@ it('POS-30-S1 concurrent record desk handover retains pending queries and never 
   expect((await db.pool.query('SELECT record_completed_at,discharge_recorded_at FROM treatment_courses WHERE id=$1',
     [job.course_id])).rows).toEqual([{record_completed_at:null,discharge_recorded_at:null}])
 },15000)
+
+it('4.41 locks the exact backlog, rechecks the current position and never grants discharge on reassignment',async()=>{
+  await pendingRecord('POS30-02')
+  const desk=web.administration.recordDesk
+  const grant=(who:string,on:boolean)=>db.pool.query(`UPDATE user_positions SET permissions=CASE WHEN $2
+    THEN array_append(array_remove(permissions,'COMPLETE_RECORD'),'COMPLETE_RECORD')
+    ELSE array_remove(permissions,'COMPLETE_RECORD') END WHERE position='DOCTOR' AND user_id=(SELECT id FROM users WHERE username=$1)`,[who,on])
+  await grant('doctor',true)
+  await grant('doctor2',true)
+  const {rows:[user]}=await db.pool.query("SELECT id FROM users WHERE username='doctor'")
+  const preview=await desk.preview(adminDigest)
+  expect(preview.targets.map(t=>t.id)).toContain(user.id)
+  const confirmed=preview.pending.map(({id,visitId,version})=>({id,visitId,version,recipientId:user.id}))
+  const job=preview.pending.find(j=>j.code==='POS30-02')!
+  const input={expectedRecoveryEpoch:preview.epoch,expectedConfigVersion:preview.version,dedicated:false,confirmed}
+  await expect(desk.change(adminDigest,randomUUID(),{...input,confirmed:confirmed.slice(1)})).rejects.toThrow('RECORD_RECIPIENT_REQUIRED')
+  await grant('doctor',false)
+  await expect(desk.change(adminDigest,randomUUID(),input)).rejects.toThrow('RECORD_RECIPIENT_REQUIRED')
+  expect((await desk.preview(adminDigest)).pending).toEqual(preview.pending)
+  await grant('doctor',true)
+  const key=randomUUID()
+  const result=await desk.change(adminDigest,key,input)
+  expect(result.changed).toBe(true)
+  expect(await desk.change(adminDigest,key,input)).toEqual({changed:false,receipt:result.receipt})
+  await expect(desk.change(adminDigest,randomUUID(),input)).rejects.toThrow('STALE_REVISION')
+  const {flow}=await workflowClient()
+  const hasJob=async(who:string,position='DOCTOR')=>(await items(await asUser(who,position))).find(j=>j.patientCode===job.code)
+  expect(await hasJob('doctor','RECORDS')).toBeUndefined()
+  expect(await hasJob('doctor2')).toBeUndefined()
+  await flow(await asUser('doctor2','DOCTOR'),'/'+job.visitId,404)
+  expect(await hasJob('doctor')).toMatchObject({kind:'RECORD',pending:'RECORD'})
+  expect(await flow(await asUser('doctor','DOCTOR'),'/'+job.visitId)).toMatchObject({mayCompleteRecord:true,mayRecordDischarge:false,verified:false,discharged:false})
+  await grant('doctor',false)
+  expect(await hasJob('doctor')).toBeUndefined()
+  const stranded=await desk.preview(adminDigest)
+  expect(stranded.pending.every(j=>j.missing)).toBe(true)
+  const substitute=stranded.current.find(target=>target.id!==user.id)!
+  const replace={dedicated:false,expectedRecoveryEpoch:stranded.epoch,expectedConfigVersion:stranded.version,
+    confirmed:stranded.pending.map(({visitId,id,version})=>({visitId,id,version,recipientId:substitute.id}))}
+  await grant('doctor',true)
+  await expect(desk.change(adminDigest,randomUUID(),replace)).rejects.toThrow('STALE_REVISION')
+  await grant('doctor',false)
+  expect((await desk.change(adminDigest,randomUUID(),replace)).changed).toBe(true)
+  await grant('doctor',true)
+  expect(await hasJob('doctor')).toBeUndefined()
+  const after=await desk.preview(adminDigest)
+  expect(after.dedicated).toBe(false)
+  expect(after.pending).toHaveLength(confirmed.length)
+  await desk.change(adminDigest,randomUUID(),{expectedRecoveryEpoch:after.epoch,expectedConfigVersion:after.version,
+    dedicated:true,confirmed:after.pending.map(({visitId,id,version})=>({visitId,id,version,recipientId:after.targets[0]!.id}))})
+  expect(await hasJob('doctor')).toBeUndefined()
+  expect((await desk.preview(adminDigest)).dedicated).toBe(true)
+},20000)

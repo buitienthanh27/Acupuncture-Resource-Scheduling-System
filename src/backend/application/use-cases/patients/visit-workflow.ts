@@ -29,7 +29,7 @@ import { canCopyOrder,reuseOrder } from '../treatments/reuse-order.js'
 const roleFor={
   RECEPTION:['CREATE_PATIENT','SUPPLEMENT_IDENTITY','CORRECT_PATIENT_NUMBER','CORRECT_OWN_RECEPTION','CHECK_IN','REUSE_ORDER','DEFER','REVIEW_DEPARTURE','REQUEST_ORDER_VERIFICATION'],
   DISPATCH:['ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','MANUAL','ASSIGN_REMAINDER','DISPATCH_MODE','RESUME_AUTO','INTAKE_GATE','DEFER','REVIEW_DEPARTURE','CLOSE_WITH_PAPER','CORRECT_CLOSURE_PAPER'],
-  DOCTOR:['REQUEST_DRAFT','RECALL_DRAFT','APPROVE_DAY','START_EXAM','SIGN_ORDER','OPEN_CLINICAL_REVIEW','DECIDE_CLINICAL_REVIEW','RESOLVE_SCREENING','SUPPLEMENT','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','APPROVE_RESUME','RESOLVE_ORDER_VERIFICATION'],
+  DOCTOR:['REQUEST_DRAFT','RECALL_DRAFT','APPROVE_DAY','START_EXAM','SIGN_ORDER','OPEN_CLINICAL_REVIEW','DECIDE_CLINICAL_REVIEW','RESOLVE_SCREENING','SUPPLEMENT','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','COMPLETE_RECORD','DISCHARGE','REVIEW_EXECUTION','REVIEW_CLOSURE_PAPER','RETURN_CLOSURE_PAPER','APPROVE_RESUME','RESOLVE_ORDER_VERIFICATION'],
   TECHNICIAN:['REPORT_ISSUE','BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN','CLEAN_OLD'],
   RECORDS:['SUBMIT_DRAFT','CLARIFY_DRAFT','REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE','REVIEW_EXECUTION','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'],
   GUIDE:['PROXY_COMPLETE'],
@@ -38,6 +38,9 @@ const roleFor={
 export function requireFlowAction(actor:FlowActor,input:WorkflowChange) {
   const actions:readonly string[]=roleFor[actor.position]
   check(actions.includes(input.action),'FORBIDDEN')
+  if(actor.position==='DOCTOR'&&recordAction(input.action))
+    check(actor.employeeId&&actor.mayCompleteRecord&&(!actor.actions||
+      actor.actions.includes('READ_DETAIL')&&actor.actions.includes('COMPLETE_RECORD')),'FORBIDDEN')
   if(input.action==='SUPPLEMENT_IDENTITY')
     check(actor.actions?.includes('SUPPLEMENT_IDENTITY') && actor.actions.includes('LOOKUP'),'FORBIDDEN')
   if(input.action==='CORRECT_PATIENT_NUMBER')
@@ -82,14 +85,30 @@ export function requireFlowAction(actor:FlowActor,input:WorkflowChange) {
     check(actor.mayRecordDischarge,'FORBIDDEN')
 }
 
+export function recordAction(action:WorkflowChange['action']){
+  return ['COMPLETE_RECORD','DISCHARGE','REQUEST_DETAIL','REVIEW_EXECUTION','REVIEW_CLOSURE_PAPER','RETURN_CLOSURE_PAPER'].includes(action)
+}
+
+function assignedRecord(v:FlowVisit,actor:FlowActor){
+  if(v.recipient!==actor.accountId||!v.recordId)return false
+  if(v.dedicatedRecords)return actor.position==='RECORDS'
+  return actor.position==='DOCTOR'&&!!actor.employeeId&&actor.mayCompleteRecord&&
+    (!actor.actions||actor.actions.includes('READ_DETAIL'))
+}
+
 export class VisitWorkflow {
   constructor(private readonly d:WriteDependencies,private readonly web:WebClinic,
     private readonly execution:ExecutionStore,private readonly actions:ResourceActions<Tx>){}
 
   // Re-check object scope even before replaying a receipt.
-  async scoped(tx:Tx,actor:FlowActor,id:string,lock:boolean,stepId?:string){
+  async scoped(tx:Tx,actor:FlowActor,id:string,lock:boolean,stepId?:string,scope:'clinical'|'record'|'detail'='clinical'){
     const v=await this.web.store.visit(tx,id,lock)
     check(v,'WORK_NOT_FOUND')
+    if(scope==='record'){
+      check(assignedRecord(v,actor),'WORK_NOT_FOUND')
+      return v
+    }
+    if(scope==='detail'&&assignedRecord(v,actor))return v
     switch(actor.position){
       case 'DOCTOR':
         check(actor.employeeId && (v.examinerId===actor.employeeId || v.signerId===actor.accountId),'WORK_NOT_FOUND')
@@ -98,7 +117,7 @@ export class VisitWorkflow {
         check(actor.employeeId && v.sessionId && await this.web.store.assigned(tx,v.sessionId,actor.employeeId,stepId),'WORK_NOT_FOUND')
         break
       case 'RECORDS':
-        check(v.recipient===actor.accountId,'WORK_NOT_FOUND')
+        check(assignedRecord(v,actor),'WORK_NOT_FOUND')
         break
       case 'GUIDE':
         check(actor.mayConfirmForOther && v.sessionId && await this.web.store.guideAssigned(tx,id,actor.accountId),
@@ -227,8 +246,9 @@ export class VisitWorkflow {
       }
       return shared
     }
-    const v=await this.scoped(tx,actor,id,false)
-    const progress=['RECEPTION','DISPATCH','DOCTOR'].includes(actor.position)?{
+    const v=await this.scoped(tx,actor,id,false,undefined,'detail')
+    const record=assignedRecord(v,actor)
+    const progress=!record&&['RECEPTION','DISPATCH','DOCTOR'].includes(actor.position)?{
       courseVersion:v.courseVersion,total:v.total,completed:v.completed,
       next:v.completed+1,over:v.total===null?null:Math.max(0,v.completed+1-v.total),overrunApproved:v.overrunApproved,
       dayLimit:await this.web.store.daily(tx,v.patientId,state.now)}:{}
@@ -243,9 +263,10 @@ export class VisitWorkflow {
         prior:order && {sourceOrderId:order.id,sourceVersion:order.version,
         services:order.items.map(i=>i.method?.name??null),total:v.total,completed:v.completed}}
     }
-    if(actor.position==='RECORDS'){
+    if(record){
       check(!v.discharged||closurePaperPending(v.closure)||v.pendingExecutionReview,'WORK_NOT_FOUND')
       return {...info,recordId:v.recordId,recordVersion:v.recordVersion,query:v.query,decision:v.decision,
+        mayCloseCourse:actor.position==='DOCTOR'&&actor.mayCloseCourse&&v.signerId===actor.accountId&&v.query?.signerId===actor.accountId,
         closure:v.closure,discharged:v.discharged,
         workOpen:!v.discharged&&await o.desk.forTransaction(tx).hasOpenWork(v.courseId,'preview'),
         recordHistory:await this.web.store.recordHistory(tx,v,actor.accountId),

@@ -9,7 +9,7 @@ import s from '../../../../features/clinical/Clinical.module.css'
 import r from '../../MedicalRecords.module.css'
 
 export default function RecordQueue({jobs,selected,busy,pick}:{jobs:readonly Job[];selected:string;busy:boolean;pick:(id:string)=>void}){
-  const {search,change,filter,choose,visible,filters,reset}=useRecordQueue(jobs)
+  const {pending,search,change,filter,choose,visible,filters,reset}=useRecordQueue(jobs)
   const list=useRef<HTMLDivElement>(null)
   const searchInput=useRef<HTMLInputElement>(null)
   const prior=useRef(selected)
@@ -28,9 +28,9 @@ export default function RecordQueue({jobs,selected,busy,pick}:{jobs:readonly Job
       <label>Tìm hồ sơ<span className={r.search}><Icon name="search"/><input type="search" ref={searchInput} data-lookup value={search}
         placeholder="Tên hoặc mã người bệnh" onChange={event=>change(event.target.value)}/></span></label>
       <label>Trạng thái hồ sơ<select value={filter} onChange={event=>choose(event.target.value)}>
-        {filters.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+        {filters.map(item=><option key={item.id} value={item.id}>{item.label}{item.id==='pending'?' · '+pending:''}</option>)}
       </select></label>
-      <div className={r.filterCount}><small role="status">{visible.length} trong {jobs.length} hồ sơ</small>
+      <div className={r.filterCount}><small role="status">{visible.length} trong {jobs.length} hồ sơ{pending>0&&filter==='all'&&!search?' · '+pending+' việc tồn':''}</small>
         {!!visible.length&&(search||filter!=='all')&&<ResetFilters reset={reset}/>}
       </div>
       {selected&&jobs.some(job=>job.visitId===selected)&&!visible.some(job=>job.visitId===selected)&&

@@ -37,24 +37,25 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
   const [handoff,transfer]=useState(false)
   const dirty=!!(form.text||form.recipient||form.destination)
   useEffect(()=>{draft(dirty)},[dirty,draft])
-  const doctor=data.position==='DOCTOR'
+  const assigned=(data.position==='RECORDS'||data.position==='DOCTOR'&&data.mayCompleteRecord)&&recordId===job.id&&recordVersion===job.version
   const waiting=query?.reply===null
+  const ownReply=assigned&&waiting&&data.mayCloseCourse&&can(data,'SUBMIT_DETAIL')
+  const doctor=data.position==='DOCTOR'&&(!assigned||!!ownReply)
   const closing=doctor&&['COMPLETED','INTERRUPTED'].includes(job.status)
-  const replying=doctor&&job.status==='DETAIL_REQUESTED'
+  const replying=doctor&&(job.status==='DETAIL_REQUESTED'||!!ownReply)
   const patient=job.patientName+' · '+job.patientCode
   const recipient=data.recipients?.find(person=>person.id===form.recipient)
-  const assigned=data.position==='RECORDS'&&recordId===job.id&&recordVersion===job.version
   const paperPending=!!closure&&(!!closure.requestReason||closure.revision>1&&closure.reviewedAt===null)
   const pending=data.recordHistory?.reviews.filter(item=>item.reviewedAt===null)??[]
   const current=pending[0]
   const reviewExecution=current&&assigned&&verified&&data.mayCompleteRecord&&can(data,'READ_DETAIL')&&can(data,'COMPLETE_RECORD')
   const checking=assigned&&!current&&!verified&&!waiting&&!paperPending&&!!decision
-  const requestMore=checking&&data.mayCompleteRecord&&can(data,'REQUEST_DETAIL')
+  const requestMore=checking&&data.position==='RECORDS'&&data.mayCompleteRecord&&can(data,'REQUEST_DETAIL')
   const complete=checking&&!data.workOpen&&data.mayCompleteRecord&&can(data,'COMPLETE_RECORD')
   const mayDischarge=data.mayRecordDischarge&&can(data,'DISCHARGE')
   const discharge=assigned&&!data.workOpen&&!current&&verified&&decision&&!waiting&&!discharged&&!paperPending&&mayDischarge
   const completeAndDischarge=complete&&mayDischarge
-  const canTransfer=assigned&&data.mayCompleteRecord&&can(data,'REFERRAL_TARGETS')&&can(data,'TRANSFER_RECORD')
+  const canTransfer=assigned&&data.position==='RECORDS'&&data.mayCompleteRecord&&can(data,'REFERRAL_TARGETS')&&can(data,'TRANSFER_RECORD')
   const returnPaper=assigned&&data.mayCompleteRecord&&can(data,'COMPLETE_RECORD')&&closure?.source==='SIGNED_PAPER'&&
     !closure.requestReason&&(!discharged||paperPending)
   const reviewPaper=returnPaper&&paperPending

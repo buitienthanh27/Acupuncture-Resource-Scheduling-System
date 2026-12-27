@@ -11,7 +11,7 @@ export interface ReferralRepository {
 export interface ReferralDependencies {
   clinical:ReferralRepository
   candidates(tx:Tx, desk:Desk, target?:string):Promise<Recipient[]>
-  state(tx:Tx,lock:boolean):Promise<{epoch:string;configVersion:number;recovery:boolean;now:number}>
+  state(tx:Tx,lock:boolean):Promise<{epoch:string;configVersion:number;recovery:boolean;now:number;dedicatedRecords?:boolean}>
   claim(tx:Tx,actor:ReferralActor,input:ReferralInput):Promise<VisitReceipt|null>
   finish(tx:Tx,actor:ReferralActor,input:ReferralInput,before:Assignment|null,after:Assignment,now:number):Promise<VisitReceipt>
 }

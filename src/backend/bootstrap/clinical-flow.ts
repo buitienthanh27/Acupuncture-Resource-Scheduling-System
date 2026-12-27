@@ -28,7 +28,7 @@ import { requireFact as check } from '../domain/clinical/intake.js'
 import { ResourcePorts } from '../application/use-cases/resources/read-catalog.js'
 import {PgConditions} from '../infrastructure/repositories/resources/pg-conditions.js'
 import { WebPlan } from '../application/use-cases/scheduling/web-plan.js'
-import { VisitWorkflow, requireFlowAction } from '../application/use-cases/patients/visit-workflow.js'
+import { VisitWorkflow, requireFlowAction, recordAction } from '../application/use-cases/patients/visit-workflow.js'
 import { flowCommand, intakeResult } from '../application/use-cases/patients/intake-result.js'
 import { intakeSteps } from '../application/use-cases/patients/intake-steps.js'
 import { patientActivity,trackOpenCourses } from '../application/use-cases/patients/patient-activity.js'
@@ -205,7 +205,8 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
       const visit=input.action==='SUBMIT_DRAFT'||input.action==='CLARIFY_DRAFT'?(await drafts.subject(tx,actor,input.visitId,true)).v:
         input.action==='DECIDE_CLINICAL_REVIEW'?await reviews.subjectVisit(tx,input):
         input.action==='RESOLVE_ORDER_VERIFICATION'?await web.store.visit(tx,input.visitId,true):
-        'visitId' in input?await flow.scoped(tx,actor,input.visitId,true,'stepId' in input?input.stepId:undefined):null
+        'visitId' in input?await flow.scoped(tx,actor,input.visitId,true,'stepId' in input?input.stepId:undefined,
+          recordAction(input.action)?'record':'clinical'):null
       if(input.action==='RESOLVE_ORDER_VERIFICATION')check(visit,'WORK_NOT_FOUND')
       if(visit && 'courseId' in input)check(visit.courseId===input.courseId,'WORK_NOT_FOUND')
       const command=flowCommand(actor,input)

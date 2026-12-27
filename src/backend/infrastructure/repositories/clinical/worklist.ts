@@ -9,19 +9,19 @@ const patient = `v.id AS "visitId",p.internal_code AS "patientCode",p.display_na
   v.version AS "visitVersion",v.bp_measured_at IS NOT NULL AS measured,v.arrived_at AS arrival`
 const fromVisits = `FROM visits v JOIN patients p ON p.id=v.patient_id`
 const visit = `SELECT v.id,'VISIT' AS kind,${patient},v.status,v.version,NULL::uuid AS assignee,
-  NULL::text AS phase,'{}'::text[] AS services,false AS reminder
+  NULL::text AS phase,'{}'::text[] AS services,false AS reminder,false AS unconfirmed
   ${fromVisits} WHERE NOT v.is_retroactive_backfill AND v.status IN ('WAITING_INITIAL_EXAM','IN_INITIAL_EXAM',
     'PENDING_EXTERNAL','PENDING_ORDER_DETAILS','QUEUED_FOR_BED','TEMPORARILY_ABSENT','ALLOCATED','IN_TREATMENT')`
 
 const exam = `SELECT e.id,'EXAM' AS kind,${patient},e.status,e.version,e.examiner_employee_id AS assignee,
-  NULL::text AS phase,'{}'::text[] AS services,false AS reminder
+  NULL::text AS phase,NULL::text AS "recordReview",'{}'::text[] AS services,false AS reminder,false AS "closedCourse"
   ${fromVisits} JOIN initial_examinations e ON e.visit_id=v.id
   WHERE e.examiner_employee_id=$3 AND NOT v.is_retroactive_backfill AND
   ((e.status='WAITING' AND v.status='WAITING_INITIAL_EXAM') OR
    (e.status='IN_PROGRESS' AND v.status='IN_INITIAL_EXAM') OR
    (e.status='COMPLETED' AND v.status='PENDING_ORDER_DETAILS'))`
 
-const referral = `SELECT a.id,CASE WHEN a.position='GUIDE' THEN 'GUIDANCE' ELSE 'RECORD' END AS kind,
+const referral = (doctor:boolean)=>`SELECT a.id,CASE WHEN a.position='GUIDE' THEN 'GUIDANCE' ELSE 'RECORD' END AS kind,
   ${patient},a.status,a.version,a.recipient_id AS assignee,NULL::text AS phase,
   CASE WHEN a.position='RECORDS' THEN
     COALESCE((SELECT 'EXECUTION_REVIEW' WHERE EXISTS(SELECT FROM course_execution_reviews r
@@ -40,9 +40,13 @@ const referral = `SELECT a.id,CASE WHEN a.position='GUIDE' THEN 'GUIDANCE' ELSE 
     JOIN procedure_versions pv ON pv.id::text=item.data->>'procedureVersionId'
       AND pv.procedure_id::text=item.data->>'procedureId'
     WHERE o.visit_id=v.id ORDER BY item.n
-  ) ELSE '{}'::text[] END AS services,false AS reminder
+  ) ELSE '{}'::text[] END AS services,false AS reminder,
+  (a.position='RECORDS' AND EXISTS(SELECT FROM treatment_courses c WHERE c.id=v.course_id
+    AND c.status='COMPLETED' AND NULLIF(btrim(c.closure_decision),'') IS NOT NULL)) AS "closedCourse"
   ${fromVisits} JOIN visit_work_assignments a ON a.visit_id=v.id
-  WHERE a.recipient_id=$3 AND a.position=$4 AND a.ended_at IS NULL AND NOT v.is_retroactive_backfill
+  WHERE ${doctor?"a.recipient_id=$4 AND a.position='RECORDS'":"a.recipient_id=$3 AND a.position=$4"}
+    AND (a.position='GUIDE' OR (SELECT dedicated_record_desk FROM clinic_operational_state WHERE id=1)=${doctor?'false':'true'})
+    AND a.ended_at IS NULL AND NOT v.is_retroactive_backfill
     AND (a.position='RECORDS' OR v.status IN ('QUEUED_FOR_BED','ALLOCATED','IN_TREATMENT'))`
 
 const performer = "CASE WHEN st.step_kind='MACHINE_RUN' THEN st.monitor_employee_id ELSE st.assigned_employee_id END"
@@ -51,7 +55,8 @@ const phase = `SELECT st.id,'PHASE' AS kind,${patient},st.status,t.version,${per
   (t.status='IN_PROGRESS' AND st.status IN ('IN_PROGRESS','PAUSED')
     AND due.at IS NOT NULL AND due.at<=statement_timestamp()
     AND NOT (coalesce(t.dispatch_explanation->'execution'->'acknowledged','[]'::jsonb)
-      ? (st.id::text||'/'||floor(extract(epoch FROM due.at)*1000)::bigint::text))) AS reminder
+      ? (st.id::text||'/'||floor(extract(epoch FROM due.at)*1000)::bigint::text))) AS reminder,
+  (t.status='IN_PROGRESS' AND st.status IN ('IN_PROGRESS','PAUSED') AND due.at<=statement_timestamp()) AS unconfirmed
   ${fromVisits} JOIN treatment_sessions t ON t.visit_id=v.id JOIN treatment_session_steps st ON st.session_id=t.id
   JOIN procedure_versions pv ON pv.id=st.procedure_version_id AND pv.procedure_id=st.procedure_id
   CROSS JOIN LATERAL (SELECT st.actual_started_at+(upper(st.planned_range)-lower(st.planned_range)) AS at) due
@@ -65,13 +70,15 @@ export class PgWorklist implements WorklistReader {
     const args: (string | boolean | null)[] = [filter.id ?? null, !!filter.reminders]
     if (viewer.position === 'DOCTOR' || viewer.position === 'TECHNICIAN') args.push(viewer.employeeId)
     if (viewer.position === 'GUIDE' || viewer.position === 'RECORDS') args.push(viewer.accountId,viewer.position)
+    const records=viewer.position==='DOCTOR'&&viewer.mayCompleteRecord&&(!viewer.actions||viewer.actions.includes('READ_DETAIL'))
+    if(records)args.push(viewer.accountId)
     const scope = {
       RECEPTION: visit,
       DISPATCH: visit + ' UNION ALL SELECT * FROM ('+phase+') pending WHERE reminder',
-      DOCTOR: exam,
+      DOCTOR: records?exam+' UNION ALL '+referral(true):exam,
       TECHNICIAN: phase + ' AND ('+performer+')=$3',
-      GUIDE: referral,
-      RECORDS: referral,
+      GUIDE: referral(false),
+      RECORDS: referral(false),
     }[viewer.position]
     const sql = `SELECT * FROM (${scope}) work
       WHERE ($1::uuid IS NULL OR id=$1) AND (NOT $2::boolean OR reminder)
