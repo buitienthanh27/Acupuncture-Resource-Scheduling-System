@@ -1,0 +1,107 @@
+// NFR-05: local web endpoints, no real data and no external traffic.
+import assert from 'node:assert/strict'
+import {setTimeout as delay} from 'node:timers/promises'
+import {sandbox} from './database.mjs'
+import {startLocalWeb} from '../web.mjs'
+
+export async function deskLoad(backup){
+  let db
+  const site=await startLocalWeb({port:0,createDb:async()=>{db=await sandbox();return db}})
+  const sessions=new Set()
+  async function login(username){
+    const headers={Origin:site.origin,'Content-Type':'application/json',
+      'X-ClinicFlow-Protocol':'1','X-ClinicFlow-Dataset':db.datasetId}
+    const query=async(path,body)=>{
+      const res=await fetch(site.origin+'/api/v1/'+path,{headers,method:body?'POST':'GET',
+        body:body&&JSON.stringify(body),signal:AbortSignal.timeout(15000),redirect:'error'})
+      const json=await res.json()
+      assert.equal(res.status,200,path+' '+(json.error?.code??res.status))
+      if(path==='auth/login'){
+        headers.Cookie=res.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')
+        assert.ok(headers.Cookie&&json.csrfToken)
+        sessions.add(headers.Cookie)
+        headers['X-CSRF-Token']=json.csrfToken
+      }
+      return json
+    }
+    await query('auth/login',{username,password:site.password})
+    return query
+  }
+  try{
+    const workers=[]
+    for(let n=0;n<20;n++){
+      const role=n<4?'reception':n===4?'dispatch':n===5?'owner':['guide','tech2','records','doctor'][n%4]
+      workers.push({role,api:await login(role)})
+    }
+    assert.equal(sessions.size,20)
+    const owner=workers[5].api
+    const {value:board}=await owner('dispatch/board')
+    const pkg=(await db.pool.query("SELECT id FROM service_packages WHERE code='PKG_M'")).rows[0]
+    const profile={mix:[{packageId:pkg.id,weight:1}],initialExamRatio:0.2}
+    const snapshot=async()=>(await db.pool.query(`SELECT board_revision,config_version,
+      (SELECT count(*) FROM treatment_sessions) AS sessions,(SELECT count(*) FROM resource_reservations) AS holds,
+      (SELECT count(*) FROM treatment_orders) AS orders,(SELECT count(*) FROM visits) AS visits
+      FROM clinic_operational_state WHERE id=1`)).rows
+    const before=await snapshot()
+    console.info('8.12 · local portal',sessions.size,'sessions',board.visits.length,'board entries',board.beds.length,'resources')
+    async function stage(label,repeat){
+      const metrics={search:[],plan:[],forecast:[],list:[]}
+      let round=0,peak=0
+      const states=new Set(),totals=new Set()
+      do{
+        const results=await Promise.allSettled(workers.map(async({api,role},n)=>{
+          const began=performance.now()
+          if(role==='reception'){
+            const term='BN-00'+(n+1)
+            const found=await api('patients/lookup',{term})
+            assert.equal(found.length,1)
+            assert.equal(found[0].internalCode,term)
+            metrics.search.push(performance.now()-began)
+          }else if(role==='dispatch'){
+            const {plan,visits}=await api('flow')
+            assert.ok(plan&&visits.length)
+            const proposed=[...plan.immediate,...plan.future]
+            assert.ok(proposed.length||plan.skipped.length)
+            assert.equal(new Set(proposed.map(p=>p.visit)).size,proposed.length)
+            assert.ok(proposed.every(p=>p.release>p.start&&p.parts.length))
+            metrics.plan.push(performance.now()-began)
+          }else if(role==='owner'){
+            const {value}=await api('dispatch/shift-capacity/evaluate',{profile})
+            assert.equal(value.waiting,value.feasible+value.unserved+value.unknown)
+            assert.equal(value.waiting,value.details.length)
+            assert.ok(value.waiting>0)
+            assert.deepEqual(value.profile,profile)
+            assert.ok(value.additionalNew===null?value.status==='UNCERTAIN':Number.isInteger(value.additionalNew)&&value.additionalNew>=0)
+            states.add(value.status)
+            totals.add([value.waiting,value.feasible,value.unserved,value.unknown,value.additionalNew??'unknown'].join('/'))
+            metrics.forecast.push(performance.now()-began)
+          }else{
+            const list=await api('worklist')
+            assert.equal(list.position,role==='tech2'?'TECHNICIAN':role.toUpperCase())
+            metrics.list.push(performance.now()-began)
+          }
+        }))
+        const failed=results.filter(v=>v.status==='rejected')
+        if(failed.length)throw failed[0].reason
+        peak=Math.max(peak,process.memoryUsage.rss())
+        if(!repeat(++round))break
+        await delay(80)
+      }while(true)
+      const values=Object.entries(metrics).map(([k,v])=>{
+        v.sort((a,b)=>a-b)
+        return [k,{ok:v.length,p50:Math.round(v[Math.ceil(v.length/2)-1]),p95:Math.round(v[Math.ceil(.95*v.length)-1])}]
+      })
+      console.info('8.12 ·',label,JSON.stringify({...Object.fromEntries(values),forecastStatus:[...states],totals:[...totals],errors:0,nodeRssMiB:Math.ceil(peak/2**20)}))
+    }
+    await stage('cold',()=>false)
+    await stage('repeated',n=>n<10)
+    if(backup){
+      let pending=true
+      const both=await Promise.allSettled([backup().finally(()=>{pending=false}),stage('backup',n=>pending&&n<40)])
+      for(const r of both)if(r.status==='rejected')throw r.reason
+      assert.equal(both[0].value.status,'CREATED')
+    }
+    assert.deepEqual(await snapshot(),before)
+    console.info('8.12 · no writes to schedule, orders or holds OK')
+  }finally{await site.close()}
+}

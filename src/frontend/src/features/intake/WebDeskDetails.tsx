@@ -1,3 +1,4 @@
+import type {PatientActivity} from '../../types/patient-activity.type'
 import LocalDateField from '../../components/LocalDateField'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {DeskModal,useConfirmation} from '../Confirmation'
@@ -5,7 +6,7 @@ import type {Session} from '../resources/resources'
 import type {Job} from '../clinical/types'
 import base from '../resources/Resources.module.css'
 import {clock,commandBody,deskPost,deskProblem,deskRead,deskStamp,displayDay,localDay,states,
-  type Activity,type Book,type DeskState,type Person,type Visit} from './web-desk'
+  type Book,type DeskState,type Person,type Visit} from './web-desk'
 import s from './WebDesk.module.css'
 
 export function PersonPanel({person,user,state,can,busy,close,onVisit,run,identityUpdated}:{
@@ -99,7 +100,7 @@ export function PersonPanel({person,user,state,can,busy,close,onVisit,run,identi
           <button onClick={()=>showRange('all')}>Xem theo khoảng ngày</button></div>
       </div>}
     </div>
-    {range&&<ActivityView user={user} patientId={person.id} now={state.now} range={range} close={()=>showRange(undefined)}/>}
+    {range&&<ActivityView key={person.id} user={user} person={person} now={state.now} range={range} close={()=>showRange(undefined)}/>}
     {numberMode&&<NumberForm correcting={numberMode==='CORRECT'} person={person} user={user} state={state}
       close={()=>showNumberForm(undefined)} saved={version=>{showNumberForm(undefined);identityUpdated(version)}}/>}
     {modal}
@@ -154,21 +155,24 @@ function NumberForm({person,user,state,correcting,close,saved}:{
   </DeskModal>
 }
 
-export function ActivityView({user,patientId,now,range,close,visitId}:{
-  user:Session;patientId:string;now:number;range:string;close:()=>void;visitId?:string
+export function ActivityView({user,person,now,range,close,visitId}:{
+  person:{id:string;internalCode:string;displayName:string}
+  user:Session;now:number;range:string;close:()=>void;visitId?:string
 }){
+  const patientId=person.id
   const start=range==='all'?localDay.format(now-30*86400000):range,end=range==='all'?localDay.format(now):range
   const [from,setFrom]=useState(start),[to,setTo]=useState(end)
-  const [query,setQuery]=useState({from:start,to:end,offset:0}),[result,setResult]=useState<Activity>(),[note,report]=useState('')
+  const [query,setQuery]=useState({from:start,to:end,offset:0}),[result,setResult]=useState<PatientActivity>(),[note,report]=useState('')
   useEffect(()=>{
     const controller=new AbortController()
-    void deskPost<Activity>(user,'patients/activity',{patientId,visitId,...query},undefined,controller.signal).then(rows=>{
+    void deskPost<PatientActivity>(user,'patients/activity',{patientId,visitId,...query},undefined,controller.signal).then(rows=>{
       if(!controller.signal.aborted){setResult(rows);report('')}
     }).catch(e=>{if(!controller.signal.aborted){setResult(undefined);report(deskProblem(e))}})
     return ()=>controller.abort()
   },[user,patientId,visitId,query])
   return <DeskModal title={visitId?'Chi tiết lượt trong lịch sử':'Lịch sử đến và thực hiện'} dismiss={close}>
-    {!visitId&&<form className={s.dateForm} onSubmit={e=>{e.preventDefault();setResult(undefined);setQuery({from,to,offset:0})}}>
+    <p className={s.activityPerson}><strong>{person.displayName}</strong> · {person.internalCode}</p>
+    {!visitId&&<form className={s.dateForm} onSubmit={e=>{e.preventDefault();report('');setResult(undefined);setQuery({from,to,offset:0})}}>
       <div className={s.fields}><label>Từ ngày<LocalDateField type="date" required value={from} max={to} onValue={value=>setFrom(value)}/></label>
         <label>Đến ngày<LocalDateField type="date" required min={from} value={to} onValue={value=>setTo(value)}/></label></div>
       <button type="submit">Xem khoảng ngày</button>
@@ -176,13 +180,16 @@ export function ActivityView({user,patientId,now,range,close,visitId}:{
     <div className={s.activity}>{note?<p role="alert">{note}</p>:!result?<p role="status">Đang tải lịch sử…</p>:
       result.items.length===0?<p>Chưa có lượt trong khoảng đã chọn.</p>:<ul className={s.history}>
         {result.items.map(row=><li key={row.visitId}><strong>{displayDay(row.day)} · {clock.format(row.arrivedAt)}</strong>
-          <span>{states[row.status]??row.status}</span>
+          <span>{row.status==='COMPLETED'?'Đã hoàn tất lượt':states[row.status]??row.status}</span>
+          {row.discharge&&<p className={s.discharge}><strong>Đợt {row.discharge.courseNo} · Đã ghi ra viện</strong>
+            <span><time dateTime={new Date(row.discharge.at).toISOString()}>{clock.format(row.discharge.at)} · {displayDay(localDay.format(row.discharge.at))}</time>
+              {row.discharge.by&&<> · Người ghi {row.discharge.by}</>}</span></p>}
           {row.exam&&<p>Người khám {row.exam.name??'—'} · {clock.format(row.exam.start)}{row.exam.end?`–${clock.format(row.exam.end)}`:''}</p>}
           {row.procedures.map(p=><div key={p.executionId}><b>{p.name}</b>{p.participants.map((part,index)=>
             <p key={index}>{part.name} · {clock.format(part.start)}–{clock.format(part.end)}</p>)}</div>)}</li>)}
       </ul>}</div>
     <div className={s.pagination}><button onClick={close}>Đóng</button>
-      {!visitId&&<><button disabled={!result||!query.offset} onClick={()=>{setResult(undefined);setQuery({...query,offset:query.offset-25})}}>Trang trước</button>
+      {!visitId&&(query.offset>0||result?.hasMore)&&<><button disabled={!result||!query.offset} onClick={()=>{setResult(undefined);setQuery({...query,offset:query.offset-25})}}>Trang trước</button>
       <button disabled={!result?.hasMore} onClick={()=>{setResult(undefined);setQuery({...query,offset:query.offset+25})}}>Trang sau</button></>}</div>
   </DeskModal>
 }

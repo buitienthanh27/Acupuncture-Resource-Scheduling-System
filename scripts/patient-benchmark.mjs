@@ -101,6 +101,8 @@ async function queries(person) {
   cases.set('worklistPrevious',{...worklist,text:previousSql})
   label='history'
   await index.activity(null,{...person,from:'2010-01-01',to:'2026-12-22',offset:0,limit:25})
+  label='historyNext'
+  await index.activity(null,{...person,from:'2010-01-01',to:'2026-12-22',offset:25,limit:25})
   label='lastVisit'
   await flow.deferred(null,person.courseId,person.patientId)
   label='lastOrder'
@@ -178,7 +180,16 @@ try {
   assert.deepEqual(after.get('offset'),after.get('cursor'))
   for(const k of ['code','external','name','phone','number','duplicate'])assert.equal(after.get(k)[0].id,person.patientId)
   assert.equal(after.get('code')[0].days.length,3)
-  assert.equal(after.get('history').length,26)
+  const page=after.get('history'),next=after.get('historyNext')
+  assert.equal(page.length,26)
+  assert.equal(next.length,26)
+  assert.deepEqual(page.at(-1),next[0])
+  const expected=await db.pool.query(`SELECT id FROM visits WHERE patient_id=$1
+    AND arrived_at >= TIMESTAMP '2010-01-01' AT TIME ZONE 'Asia/Ho_Chi_Minh'
+    AND arrived_at < TIMESTAMP '2026-12-23' AT TIME ZONE 'Asia/Ho_Chi_Minh'
+    AND cancel_or_stop_reason IS DISTINCT FROM 'WRONG_PATIENT_AT_RECEPTION'
+    ORDER BY arrived_at DESC,id LIMIT 51`,[person.patientId])
+  assert.deepEqual([...page.slice(0,25),...next].map(row=>row.visitId),expected.rows.map(row=>row.id))
   assert.equal(after.get('crowdedReview').length,51)
   assert.equal(after.get('crowdedWriteCheck').length,1001)
   assert.equal(after.get('today')[0].items.length,50)

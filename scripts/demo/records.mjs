@@ -245,3 +245,42 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   await denied(release)
   console.info('OK · Hoàn thiện không tự ra viện, bàn giao giữ căn cứ, thu quyền người cũ, ghi ra viện riêng')
 }
+
+export async function reviewReceptionHistory({front,fixture,layout}){
+  const {page}=front
+  await front.login('reception','RECEPTION')
+  for(const code of ['POS15-BOTH','POS15-SEPARATE']){
+    const {rows:[expected]}=await fixture.pool.query(`SELECT v.id,c.course_no,c.discharge_recorded_at AS stamp,
+      u.display_name AS recorder FROM patients p JOIN treatment_courses c ON c.patient_id=p.id
+      JOIN visits v ON v.course_id=c.id AND v.patient_id=p.id LEFT JOIN users u ON u.id=c.discharge_recorded_by
+      WHERE p.internal_code=$1`,[code])
+    assert.equal(Boolean(expected.stamp),code==='POS15-BOTH')
+    await page.getByRole('searchbox',{name:'Tìm bệnh nhân'}).fill(code)
+    await page.getByRole('button',{name:'Mở hồ sơ '+code}).click()
+    const open=page.getByRole('button',{name:'Xem theo khoảng ngày'})
+    const [reply]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/patients/activity')),open.click()])
+    assert.equal(reply.status(),200)
+    const {items}=await reply.json()
+    assert.equal(items.length,1)
+    assert.equal(items[0].visitId,expected.id)
+    const dialog=page.getByRole('dialog',{name:'Lịch sử đến và thực hiện'})
+    await dialog.getByRole('listitem').waitFor()
+    assert.ok((await dialog.innerText()).includes(code))
+    assert.equal(await dialog.getByRole('button',{name:/Trang trước|Trang sau/}).count(),0)
+    if(expected.stamp){
+      assert.deepEqual(items[0].discharge,{courseNo:expected.course_no,at:expected.stamp.getTime(),by:expected.recorder})
+      await dialog.getByText('Đợt '+expected.course_no+' · Đã ghi ra viện').waitFor()
+      assert.ok((await dialog.innerText()).includes('Người ghi '+expected.recorder))
+      assert.equal(await dialog.locator('time').getAttribute('datetime'),expected.stamp.toISOString())
+    }else{
+      assert.equal(items[0].discharge,null)
+      assert.doesNotMatch(await dialog.innerText(),/Đã ghi ra viện|Người ghi/)
+    }
+    await layout(front,expected.stamp?'quay-da-ghi-':'quay-dang-cho-')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({state:'detached'})
+    assert.ok(await open.evaluate(el=>el===document.activeElement))
+    await page.getByRole('button',{name:'Đóng hồ sơ'}).click()
+  }
+  console.info('POS-05-S2 · Lịch sử tại Tiếp nhận khớp đợt, người ghi, thời điểm và không báo ra viện khi mới hoàn thiện.')
+}

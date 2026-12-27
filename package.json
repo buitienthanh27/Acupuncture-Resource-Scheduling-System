@@ -39,6 +39,8 @@
     "test:insert-change": "npm run web:build && node --env-file=.env scripts/oc07-clinical-smoke.mjs --insert-handoff && node --env-file=.env scripts/oc07-clinical-smoke.mjs --insert-rule",
     "test:station:web": "npm run web:build && node --env-file=.env scripts/oc07-station-smoke.mjs",
     "test:workflow-switch": "npm run web:build && node --env-file=.env scripts/oc07-clinical-smoke.mjs --book-draft --switch-drafts",
+    "verify:local": "node scripts/oc07-verify-local.mjs",
+    "test:journey": "npm run web:build && node --env-file=.env scripts/oc07-journey.mjs",
     "test:station-load": "npm run test:restore-drill -- --load",
     "test:restore-drill": "npm run web:build && node scripts/oc07-restore-drill.mjs",
     "test:reconnect": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/system-reconnect-smoke.mjs",

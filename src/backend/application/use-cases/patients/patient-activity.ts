@@ -41,6 +41,7 @@ export async function patientActivity(tx:Tx, actor:FlowActor, q:PatientActivityQ
     for(const p of procedures)p.participants.sort((a,b)=>a.start-b.start)
     procedures.sort((a,b)=>(a.participants[0]?.start??0)-(b.participants[0]?.start??0))
     return {visitId:v.visitId,day:v.day,status:v.status,arrivedAt:v.arrivedAt,
+      discharge:v.dischargedAt===null?null:{courseNo:v.courseNo,at:v.dischargedAt,by:v.dischargedBy},
       exam:v.examiner?{name:names.get(v.examiner)??null,start:v.examStarted,end:v.examFinished}:null,procedures}
   })
   return {items,hasMore:visits.length>q.limit,offset:q.offset}

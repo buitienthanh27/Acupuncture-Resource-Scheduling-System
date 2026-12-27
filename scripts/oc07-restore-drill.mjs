@@ -212,12 +212,15 @@ try{
   if(process.argv.includes('--load')){
     // The load sample is separate from the two retained restore checkpoints.
     const {stationLoad}=await import('./demo/station-load.mjs')
-    const measurement=join(dir,'measurement')
-    await mkdir(measurement,{mode:0o700})
-    await writePrivate(join(measurement,'dataset.id'),cfg.datasetId)
-    await writeFile(configFile,JSON.stringify({...cfg,target:measurement}))
-    try{await stationLoad(db,loginPassword,()=>runCron('--daily'))}
-    finally{await writeFile(configFile,JSON.stringify(cfg))}
+    const {deskLoad}=await import('./demo/desk-load.mjs')
+    for(const [name,exercise] of [['station',run=>stationLoad(db,loginPassword,run)],['portal',deskLoad]]){
+      const measurement=join(dir,'measurement-'+name)
+      await mkdir(measurement,{mode:0o700})
+      await writePrivate(join(measurement,'dataset.id'),cfg.datasetId)
+      await writeFile(configFile,JSON.stringify({...cfg,target:measurement}))
+      try{await exercise(()=>runCron('--daily'))}
+      finally{await writeFile(configFile,JSON.stringify(cfg))}
+    }
   }
   await db.pool.end()
   const datasetId=db.datasetId

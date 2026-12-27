@@ -7,7 +7,7 @@ import { secrets } from '../../dist/backend/infrastructure/security/argon.js'
 import { composeWebAccess } from '../../dist/backend/bootstrap/web-access.js'
 
 // Only used after sandbox() has checked the database and created its disposable schema.
-export async function seedPositions(db,team=false,dispatch=false) {
+export async function seedPositions(db,team=false,dispatch=false,{emptyQueue=false}={}) {
   const client=await db.pool.connect()
   try {
     await client.query('BEGIN')
@@ -15,6 +15,7 @@ export async function seedPositions(db,team=false,dispatch=false) {
     for (const migration of workstation) {
       await client.query(await readFile('src/backend/infrastructure/database/migrations/'+migration+'.sql','utf8'))
     }
+    if(emptyQueue)await client.query("SET LOCAL clinicflow.fixture_empty_queue='on'")
     await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
     await client.query(await readFile('tests/integration/fixtures/oc07-conditions.sql','utf8'))
     // Only the isolated local dataset gets this illustrative approval and synthetic technician.
@@ -43,7 +44,7 @@ export async function seedPositions(db,team=false,dispatch=false) {
       UPDATE employee_qualifications SET can_perform_setup=true,can_perform_closeout=true
         WHERE employee_id=(SELECT id FROM employees WHERE code='CF7-T2');
     `)
-    await client.query(await readFile('scripts/demo/active-bed.sql','utf8'))
+    if(!emptyQueue)await client.query(await readFile('scripts/demo/active-bed.sql','utf8'))
     if(dispatch)await client.query("SET LOCAL clinicflow.demo_ten='on'")
     if(team||dispatch)await client.query(await readFile('scripts/demo/team.sql','utf8'))
     if(dispatch)await client.query(await readFile('scripts/demo/dispatch.sql','utf8'))

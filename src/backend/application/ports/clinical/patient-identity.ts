@@ -7,6 +7,7 @@ import type { ExecutionParticipant } from '../../contracts/reporting.js'
 export type ActivityVisit = {
   visitId:string; day:string; status:string; arrivedAt:number
   examiner:string|null; examStarted:number|null; examFinished:number|null
+  courseNo:number; dischargedAt:number|null; dischargedBy:string|null
 }
 export type TrackedCourse={courseId:string;patientCode:string;patientName:string;kind:'STARTED'|'NOT_STARTED';day:string}
 

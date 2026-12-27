@@ -10,6 +10,10 @@
 
 **27/12/2026 · Đợt web đầu.** Hoàn thành phần kiểm được trên máy phát triển trước. Tạm hoãn tính công, vật tư y tế, QR, ảnh căn cước và Cloudinary. Tiếp tục nhập tay. Tên miền, VPS, tải thực và nghiệm thu ở phòng khám chờ chủ dự án. Không coi diễn tập trên máy phát triển là đủ điều kiện phát hành. [Kết quả 4.24, 4.35, 6.19, 7.40 và diễn tập 8.22–8.24](evidence/oc07-local-readiness.md).
 
+## OC07-LOCAL-WORKFLOW
+
+**27/12/2026 · Sau cd01e22.** POS-05-S2 tại Tiếp nhận hiển thị mốc ghi ra viện gắn đúng đợt trong lịch sử. Chỉ đọc theo quyền sẵn có. Giữ riêng trạng thái hoàn tất lượt. [Đo tải, diễn tập một lượt, ngoại lệ và kiểm tra local](evidence/oc07-local-workflow.md). 8.12, 8.14, 8.16 và 9.1 còn chờ đối chiếu thực địa hoặc duyệt.
+
 ## OC07-LOCAL-OPS
 
 **27/12/2026 · Ưu tiên bản local sau mốc 32a97f8.** Đã diễn tập cấp lại chứng thư, thu hồi trong 20 phiên và chạy sao lưu bằng tài khoản riêng. Tính thêm một bản vật lý tạm khi dự trù ổ đĩa. Chưa cài lịch, cấp khóa thật, duyệt tải hoặc mở phát hành. [Kết quả và cách kiểm lại](evidence/oc07-local-operations.md).

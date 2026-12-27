@@ -189,10 +189,11 @@ clinicalSmoke: try {
     break clinicalSmoke
   }
   if(combinedDischarge){
-    const {reviewCombinedRecords}=await import('./demo/records.mjs')
+    const {reviewCombinedRecords,reviewReceptionHistory}=await import('./demo/records.mjs')
     await reviewCombinedRecords({checker:a,receiver:c,fixture,click,button,confirm,layout})
     const {reviewDischargeDesk}=await import('./demo/discharge-desk.mjs')
     await reviewDischargeDesk({desk:b,restricted:a,password:demo.password,fixture,click,layout})
+    await reviewReceptionHistory({front:await station(2),fixture,layout})
     assert.deepEqual(errors,[])
     break clinicalSmoke
   }

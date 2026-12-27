@@ -316,11 +316,11 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 8.9 LAN-05-S3 Đối chiếu OC-06 6.32 khi được cấp quyền. Owner mở khóa và phục hồi độc lập lên máy tách biệt, nguồn cũ bị cô lập.
 - [ ] 8.10 LAN-05-S3 LAN-04-S2 Đo RPO và RTO gồm đối chiếu OPS-05. Chặn kỳ, phiên và lệnh cũ trên mọi máy trước và sau mở lại.
 - [ ] 8.11 LAN-02-S3 LAN-03-S2 Đối chiếu OC-06 7.1 về phiên, quyền và SSE. Ghi độ trễ thu hồi và tải theo profile đã chốt. [Đo thu hồi trên loopback](../../../Docs/process/evidence/oc07-local-readiness.md) [20 phiên giả lập](../../../Docs/process/evidence/oc07-local-operations.md)
-- [ ] 8.12 LAN-01-S1 LAN-06-S1 Đối chiếu phần còn lại OC-06 7.1 về tải, backup và báo cáo. Ghi counts, bộ nhớ, thời gian và kết luận từng NFR. [Đo API khi sao lưu](../../../Docs/process/evidence/oc07-local-operations.md)
+- [ ] 8.12 LAN-01-S1 LAN-06-S1 Đối chiếu phần còn lại OC-06 7.1 về tải, backup và báo cáo. Ghi counts, bộ nhớ, thời gian và kết luận từng NFR. [Đo API khi sao lưu](../../../Docs/process/evidence/oc07-local-operations.md) [Tải hỗn hợp](../../../Docs/process/evidence/oc07-local-workflow.md)
 - [ ] 8.13 LAN-04-S1 LAN-04-S2 LAN-04-S3 Thử đồng thời trên các máy thật, ngắt Internet trước và sau commit. Đối chiếu audit, cả hai màn hình và số lượt. [Đã cắt phản hồi sau ghi trên hai phiên Chrome, chờ kiểm thực địa](../../../Docs/process/evidence/oc07-local-readiness.md)
-- [ ] 8.14 POS-02-S1 POS-03-S1 POS-04-S1 POS-05-S2 Diễn tập một lượt từ quầy đến ra viện theo G2. Ghi từng người, bước, trạng thái, dữ liệu đếm và bằng chứng bản cài.
+- [ ] 8.14 POS-02-S1 POS-03-S1 POS-04-S1 POS-05-S2 Diễn tập một lượt từ quầy đến ra viện theo G2. Ghi từng người, bước, trạng thái, dữ liệu đếm và bằng chứng bản cài. [Một lượt HTTPS qua sáu vị trí](../../../Docs/process/evidence/oc07-local-workflow.md)
 - [ ] 8.15 POS-17-S1 POS-18-S4 Kiểm máy đọc thật bằng dữ liệu giả và kiểm sao chép và đối chiếu thủ công. Ghi rõ giới hạn thiết bị.
-- [ ] 8.16 POS-14-S1 LAN-03-S4 LAN-04-S4 Thử đổi người, mất phản hồi và tranh chấp trên trạm dùng chung. Không nhân việc hay lộ dữ liệu. [Diễn tập trên Chrome cục bộ](../../../Docs/process/evidence/oc07-local-readiness.md)
+- [ ] 8.16 POS-14-S1 LAN-03-S4 LAN-04-S4 Thử đổi người, mất phản hồi và tranh chấp trên trạm dùng chung. Không nhân việc hay lộ dữ liệu. [Diễn tập trên Chrome cục bộ](../../../Docs/process/evidence/oc07-local-readiness.md) [Hồ sơ và máy dùng chung](../../../Docs/process/evidence/oc07-local-workflow.md)
 - [ ] 8.17 POS-22-S3 POS-23-S4 LAN-04-S5 Đối soát hai báo cáo trên hai trạm, quyền và thiết lập khi đổi cấu hình. Lưu kết quả theo revision.
 - [ ] 8.18 POS-24-S4 LAN-05-S5 Kiểm đợt mở, ảnh đã xóa, giá, trạm và nhắc kỳ sau phục hồi. Chưa đối chiếu xong thì chặn sử dụng.
 - [ ] 8.19 LAN-01-S3 LAN-03-S5 LAN-03-S6 Kiểm hai thiết bị thật và mạng đứt. Ghi phiên bản trình duyệt, bằng chứng thu hồi và quyền tệp. [Hai hồ sơ mTLS, chờ hai thiết bị thật](../../../Docs/process/evidence/oc07-local-readiness.md)
@@ -333,7 +333,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 
 ## 9. G5–G7, quyết định và bàn giao
 
-- [ ] 9.1 LAN-06-S1 G5 ghi revision, lint, typecheck, build, test và scan. Liệt kê lỗi, người xử lý và kết quả chạy lại. [Phần đã kiểm](../../../Docs/process/evidence/oc07-local-readiness.md) [Hồi quy sau 32a97f8](../../../Docs/process/evidence/oc07-local-operations.md)
+- [ ] 9.1 LAN-06-S1 G5 ghi revision, lint, typecheck, build, test và scan. Liệt kê lỗi, người xử lý và kết quả chạy lại. [Phần đã kiểm](../../../Docs/process/evidence/oc07-local-readiness.md) [Hồi quy sau 32a97f8](../../../Docs/process/evidence/oc07-local-operations.md) [Lệnh kiểm local](../../../Docs/process/evidence/oc07-local-workflow.md)
 - [ ] 9.2 LAN-06-S1 POS-01-S2 Self-review ARC-05 ở lượt riêng, xác minh OpenSpec, quyền và rollback. Không còn phát hiện chặn chưa xử lý.
 - [ ] 9.3 POS-02-S3 POS-03-S2 POS-04-S4 POS-05-S4 Ghi kết quả UAT của đúng người cho ca ngoại lệ, thiếu dữ liệu, ghi thay và đính chính. Không tự ký UAT.
 - [ ] 9.4 LAN-06-S1 G6 đối chiếu artifact, hash, bộ cài, NFR, ca từ xa, UAT và phương án sự cố. Ghi Go hoặc No-Go có nguồn và điều kiện.

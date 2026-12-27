@@ -55,6 +55,7 @@ DECLARE
   pv uuid:=(SELECT id FROM procedure_versions WHERE procedure_id=method AND version_no=1);
   start_time timestamptz:=date_trunc('second',now())-interval '25 minutes';
 BEGIN
+  IF current_setting('clinicflow.fixture_empty_queue',true)='on' THEN RETURN; END IF;
   FOR n IN 1..5 LOOP
     patient:=uuidv4(); course:=uuidv4(); visit:=uuidv4(); ord:=uuidv4(); item:=uuidv4(); session:=uuidv4();
     INSERT INTO patients(id,internal_code,display_name) VALUES (patient,'CF7-0'||n,'Người bệnh mẫu '||n);

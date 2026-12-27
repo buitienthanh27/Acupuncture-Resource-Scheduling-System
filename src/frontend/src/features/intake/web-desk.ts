@@ -21,9 +21,6 @@ export type Review={items:Person[];cursor:string|null;proof:string|null}
 export type Book={status:'ACTIVE_VISIT'|'RECHECK_REQUIRED'} & {visitId?:string} | {
   status:'COMPARE_BOOK';sourceOrderId:string;sourceVersion:number;services:string[];completed:number;total:number
 }
-export type Activity={items:{visitId:string;day:string;status:string;arrivedAt:number;
-  exam:{name:string|null;start:number;end:number|null}|null;
-  procedures:{executionId:string;name:string;status:string;participants:{name:string;start:number;end:number}[]}[]}[];hasMore:boolean}
 export type Visit=Stamp & {visitId:string;visitVersion:number;state:string;measured:boolean;screeningPending?:boolean;
   total?:number|null;next?:number;over?:number;overrunApproved?:boolean;
   reviewStatus?:{id:string;version:number;status:string}|null;

@@ -54,8 +54,12 @@
 .drawer button:disabled{opacity:.65}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .dateForm{margin-block:10px}
+.activityPerson{margin:6px 0 12px;overflow-wrap:anywhere}
 .activity{max-height:45dvh;overflow:auto}
-.history li{display:grid;gap:4px;padding-block:10px;border-bottom:1px solid var(--cf-rule)}
+.history li{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding-block:10px;border-bottom:1px solid var(--cf-rule);overflow-wrap:anywhere}
+.history .discharge{display:grid;gap:3px;margin:4px 0;color:var(--cf-text);line-height:1.45}
+.history .discharge strong{color:var(--cf-green)}
+.history .discharge time{font-variant-numeric:tabular-nums}
 @media(max-width:900px){
   .layout:has(.panel){grid-template-columns:minmax(0,1fr)}
   .panel{position:relative;grid-row:1}

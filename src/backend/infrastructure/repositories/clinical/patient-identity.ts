@@ -67,12 +67,21 @@ export class PgPatientIdentities implements PatientIdentities {
         floor(extract(epoch FROM v.arrived_at)*1000)::float8 AS "arrivedAt",
         CASE WHEN x.actual_started_at IS NOT NULL THEN x.examiner_employee_id END AS examiner,
         floor(extract(epoch FROM x.actual_started_at)*1000)::float8 AS "examStarted",
-        floor(extract(epoch FROM x.actual_completed_at)*1000)::float8 AS "examFinished"
-      FROM visits v LEFT JOIN initial_examinations x ON x.visit_id=v.id
-      WHERE v.patient_id=$1 AND (v.arrived_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN $2::date AND $3::date
-        AND v.cancel_or_stop_reason IS DISTINCT FROM 'WRONG_PATIENT_AT_RECEPTION'
-        AND ($6::uuid IS NULL OR v.id=$6)
-      ORDER BY (v.arrived_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date DESC,v.arrived_at DESC,v.id LIMIT $4 OFFSET $5`,
+        floor(extract(epoch FROM x.actual_completed_at)*1000)::float8 AS "examFinished",
+        c.course_no AS "courseNo",floor(extract(epoch FROM c.discharge_recorded_at)*1000)::float8 AS "dischargedAt",
+        recorder.display_name AS "dischargedBy"
+      FROM (
+        SELECT id,patient_id,course_id,arrived_at,status
+        FROM visits
+        WHERE patient_id=$1 AND (arrived_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN $2::date AND $3::date
+          AND cancel_or_stop_reason IS DISTINCT FROM 'WRONG_PATIENT_AT_RECEPTION'
+          AND ($6::uuid IS NULL OR id=$6)
+        ORDER BY (arrived_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date DESC,arrived_at DESC,id LIMIT $4 OFFSET $5
+      ) v
+      JOIN treatment_courses c ON c.id=v.course_id AND c.patient_id=v.patient_id
+      LEFT JOIN users recorder ON recorder.id=c.discharge_recorded_by
+      LEFT JOIN initial_examinations x ON x.visit_id=v.id AND x.course_id=c.id
+      ORDER BY (v.arrived_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date DESC,v.arrived_at DESC,v.id`,
       [q.patientId,q.from,q.to,q.limit+1,q.offset,q.visitId])).rows
     const ids = visits.slice(0,q.limit).map(v => v.visitId)
     const people = await new PgTreatmentExecutionReader(this.resolve).forVisits(tx,ids)
