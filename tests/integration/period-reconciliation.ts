@@ -1,4 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto'
+import {PgRecoveryLedger} from '../../src/backend/infrastructure/repositories/identity/recovery.js'
+import {PgRecoveryState} from '../../src/backend/infrastructure/repositories/resources/recovery.js'
 import {PgRecordPeriods} from '../../src/backend/infrastructure/repositories/identity/record-periods.js'
 import {PgReadSnapshotRunner} from '../../src/backend/infrastructure/database/pg-read-snapshot.js'
 import {PgIdentityScope} from '../../src/backend/infrastructure/repositories/identity/identity.js'
@@ -262,5 +264,44 @@ export async function checkPeriodRace(uow:PgUnitOfWork,pool:Pool){
   const counts=await pool.query(`SELECT count(*) AS files,count(s.file_id) AS saved
     FROM record_period_files f LEFT JOIN record_period_saves s ON s.file_id=f.id WHERE course_id=$1`,[key.courseId])
   expect(counts.rows[0]).toEqual({files:'3',saved:'3'})
+  // Stay in one rolled-back transaction. The shared suite retains its original epoch and active sessions.
+  const approver=(await pool.query("SELECT user_id FROM user_roles WHERE role_code='OWNER'")).rows[0].user_id as string
+  const rollback=new Error('ROLL_BACK_REHEARSAL')
+  await expect(uow.run(async tx=>{
+    const ledger=new PgRecoveryLedger(uow.resolve),resources=new PgRecoveryState(uow.resolve)
+    const restored=new RecordExports({...d,read:work=>work(tx),uow:{run:work=>work(tx)}})
+    for(const pass of [1,2]){
+      const state=await catalog.forTransaction(tx).operations(true)
+      const marker={datasetId:state.datasetId,epoch:randomUUID(),point:state.now-1000,startedAt:state.now}
+      await resources.pause(tx,marker.epoch,marker.point)
+      await ledger.begin(tx,marker,state.epoch)
+      await expect(restored.list(actor,key)).rejects.toThrow('RECOVERY_REQUIRED')
+      await resources.release(tx,approver)
+      // A cleared flag alone is not authority to inherit old metadata.
+      await expect(restored.list(actor,key)).rejects.toThrow('RECOVERY_REQUIRED')
+      await ledger.record(tx,approver,marker.epoch,'RECOVERY_RELEASED','Thử phục hồi',{pass})
+      const rows=await restored.list(actor,key)
+      expect(rows.map(p=>p.delivery)).toEqual(['REISSUE','SAVED'])
+      expect(rows.every(p=>p.epoch===marker.epoch)).toBe(true)
+      expect(rows[1]!.contentId).not.toBe(revised[1]!.contentId)
+      await expect(restored.download(actor,key,final.exportId,signal)).rejects.toThrow('FORBIDDEN')
+      await expect(restored.issue(actor,one,signal)).rejects.toThrow('STALE_REVISION')
+      await expect(archive.reconciledEpochs(tx,state.epoch)).rejects.toThrow('RECOVERY_REQUIRED')
+    }
+    const previous=await catalog.forTransaction(tx).operations(true)
+    const legacy=randomUUID()
+    await resources.pause(tx,legacy,previous.now-1000)
+    await resources.release(tx,approver)
+    await ledger.record(tx,approver,legacy,'RECOVERY_RELEASED','Thiếu dữ liệu liên kết',{})
+    await expect(restored.list(actor,key)).rejects.toThrow('RECOVERY_REQUIRED')
+    // A subsequent valid restore must not make the broken legacy chain usable.
+    const next={datasetId:previous.datasetId,epoch:randomUUID(),point:previous.now-500,startedAt:previous.now}
+    await resources.pause(tx,next.epoch,next.point)
+    await ledger.begin(tx,next,legacy)
+    await resources.release(tx,approver)
+    await ledger.record(tx,approver,next.epoch,'RECOVERY_RELEASED','Thử phục hồi từ bản thiếu liên kết',{})
+    await expect(restored.list(actor,key)).rejects.toThrow('RECOVERY_REQUIRED')
+    throw rollback
+  })).rejects.toBe(rollback)
   await expect(uow.run(tx=>uow.resolve(tx).query('DELETE FROM record_period_files WHERE id=$1',[final.exportId]))).rejects.toThrow(/permission denied/)
 }

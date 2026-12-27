@@ -14,7 +14,7 @@ export interface RecoveryDependencies{
   }
   clinical:{inspect(tx:Tx):Promise<{pending:{id:string;code:string}[];holds:{id:string;kind:string;phase:string}[];sessions:number;steps:number}>}
   ledger:{
-    begin(tx:Tx,m:RestoreMarker):Promise<void>
+    begin(tx:Tx,m:RestoreMarker,previousEpoch:string):Promise<void>
     revoke(tx:Tx):Promise<void>
     read(tx:Tx,epoch:string):Promise<{entries:{event:string;data:RecoveryEvidence}[];users:{id:string;name:string;roles:string[]}[];reports:{day:string}[]}>
     record(tx:Tx,actor:string,epoch:string,event:string,reason:string,item:object):Promise<void>

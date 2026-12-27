@@ -16,8 +16,10 @@ export interface PeriodFile extends PeriodVersion {
   readonly sha256:string;readonly bytes:Uint8Array;readonly saved:boolean
 }
 export interface PeriodArchive {
+  // Recovery lineage is for period metadata only. Never authorize a past file or session.
+  reconciledEpochs(tx:Tx,epoch:string):Promise<readonly string[]>
   // Metadata only. One row per issued interval, with the last confirmed revision if any.
-  history(tx:Tx,key:PeriodCourseKey,epoch:string):Promise<readonly {
+  history(tx:Tx,key:PeriodCourseKey,epochs:readonly string[]):Promise<readonly {
     latest:PeriodVersion;confirmed:PeriodVersion|null
   }[]>
   issued(tx:Tx,id:string):Promise<PeriodFile|null>

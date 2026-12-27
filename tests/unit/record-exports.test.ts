@@ -46,8 +46,9 @@ function fixture(){
       return {sessionId:auth.session}
     },
     archive:{
-      async history(_tx,course,epoch){
-        const rows=files.filter(f=>f.courseId===course.courseId&&f.patientId===course.patientId&&f.epoch===epoch)
+      async reconciledEpochs(_tx,epoch){return [epoch]},
+      async history(_tx,course,epochs){
+        const rows=files.filter(f=>f.courseId===course.courseId&&f.patientId===course.patientId&&epochs.includes(f.epoch))
         return [...new Set(rows.map(f=>f.start))].map(start=>({
           latest:rows.findLast(f=>f.start===start)!,confirmed:rows.findLast(f=>f.start===start&&f.saved)??null,
         }))
@@ -150,6 +151,34 @@ it('POS-26-S2 invalidates only affected files even if service IDs stay unchanged
   expect((await f.list()).map(p=>p.delivery)).toEqual(['REISSUE','SAVED'])
   await f.save(0,'updated')
   expect((await f.list()).map(p=>p.delivery)).toEqual(['SAVED','SAVED'])
+})
+
+it('8.18 inherits confirmed metadata only, rejects old commands and keeps new corrections after recovery',async()=>{
+  const f=fixture()
+  const original=await f.save(0)
+  const request=await f.request(1)
+  await f.save(1)
+  const previous=structuredClone(f.files)
+  f.state.epoch='recovered'
+  f.auth.session='renewed'
+  f.d.archive.reconciledEpochs=async()=>['recovered','epoch']
+  const statuses=async()=>(await f.list()).map(row=>row.delivery)
+  expect(await statuses()).toEqual(['SAVED','SAVED'])
+  await expect(f.api.download(actor,key,original.exportId,signal)).rejects.toThrow('FORBIDDEN')
+  await expect(f.api.confirm(actor,key,proof(original))).rejects.toThrow('FORBIDDEN')
+  await expect(f.api.issue(actor,request,signal)).rejects.toThrow('STALE_REVISION')
+  f.state.revision='3'
+  const correction={...key,epoch:'unrelated',revision:'2',executionId:'method-1',sessionId:'s',version:2,
+    visitId:'v',from:date(2),to:date(2)}
+  f.source.corrections=[correction]
+  expect(await statuses()).toEqual(['SAVED','SAVED'])
+  f.source.corrections=[...f.source.corrections,{...correction,epoch:'epoch'}]
+  expect(await statuses()).toEqual(['REISSUE','SAVED'])
+  await f.save(0,'renewed-request')
+  expect(await statuses()).toEqual(['SAVED','SAVED'])
+  expect(f.files.slice(0,2)).toEqual(previous)
+  f.source.corrections=[...f.source.corrections,{...correction,epoch:'recovered',revision:'3',version:3}]
+  expect(await statuses()).toEqual(['REISSUE','SAVED'])
 })
 
 it('POS-26-S3 issues a three-day final file, retries interruption and accepts one trusted acknowledgement',async()=>{

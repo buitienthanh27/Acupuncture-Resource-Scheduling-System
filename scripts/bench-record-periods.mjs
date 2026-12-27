@@ -34,7 +34,7 @@ try{
   await db.query('ANALYZE record_period_files; ANALYZE record_period_saves')
   const {rows:[key]}=await db.query('SELECT patient_id AS "patientId",course_id AS "courseId" FROM record_period_files LIMIT 1')
   const repo=new PgRecordPeriods(()=>db)
-  const history=()=>repo.history(null,key,fixture.epoch)
+  const history=()=>repo.history(null,key,[fixture.epoch])
   const expected=await history()
   assert.equal(expected.length,10)
   assert.equal(expected.filter(row=>row.confirmed).length,5)
@@ -43,7 +43,7 @@ try{
     bytes,sha256,saved:false,policy:{version,days,basis}}
   const client=await db.connect()
   try{
-    const profile=async(name,action)=>{
+    const profile=async(name,mode,action)=>{
       await client.query('BEGIN')
       try{
         const store=new PgRecordPeriods(()=>({async query(sql,params){
@@ -51,16 +51,22 @@ try{
           const data=result.rows[0]['QUERY PLAN'][0]
           console.log(name,data['Execution Time'],data.Plan['Shared Hit Blocks'],data.Plan['Shared Read Blocks'],
             JSON.stringify(data.Plan).match(/"Index Name":"[^"]+"/g))
+          // EXPLAIN ANALYZE returns a plan. Fetch the actual rows for reads only.
+          // Repeating INSERT here would execute the same write twice.
+          if(mode==='read')return client.query(sql,params)
           return {rows:[],rowCount:1}
         }}))
-        await action(store)
+        return await action(store)
       }finally{await client.query('ROLLBACK')}
     }
     console.log('index bytes',(await client.query("SELECT pg_relation_size('record_period_by_course') AS bytes")).rows[0].bytes)
     for(const label of ['indexed','baseline']){
       if(label==='baseline')await client.query('DROP INDEX '+schema+'.record_period_by_course')
-      await profile(label+' list',r=>r.history(null,key,fixture.epoch))
-      await profile(label+' write',r=>r.insert(null,entry))
+      const epochs=await profile(label+' lineage','read',r=>r.reconciledEpochs(null,fixture.epoch))
+      assert.deepEqual(epochs,[fixture.epoch])
+      const rows=await profile(label+' list','read',r=>r.history(null,key,epochs))
+      assert.deepEqual(rows,expected)
+      await profile(label+' write','write',r=>r.insert(null,entry))
       assert.deepEqual(await history(),expected)
     }
   }finally{client.release()}

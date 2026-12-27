@@ -22,7 +22,7 @@ export class BeginRecovery{
       }
       check(!entries.length,'CATALOG_UNAVAILABLE')
       await d.resources.pause(tx,m.epoch,m.point)
-      await d.ledger.begin(tx,m)
+      await d.ledger.begin(tx,m,s.epoch)
     })
   }
 }

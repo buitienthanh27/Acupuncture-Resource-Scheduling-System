@@ -16,13 +16,13 @@ export async function pendingRestore(directory:string){
 }
 export class PgRecoveryLedger{
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
-  async begin(tx:Tx,m:RestoreMarker){
+  async begin(tx:Tx,m:RestoreMarker,previousEpoch:string){
     const db=this.resolve(tx)
     // Match the account → session lock order used by concurrent activity checks.
     await db.query(`UPDATE users SET owner_recovery_code_hash=NULL,owner_recovery_epoch=NULL WHERE owner_recovery_code_hash IS NOT NULL`)
     await this.revoke(tx)
     await db.query(`INSERT INTO audit_logs (id,actor_kind,action_code,entity_type,entity_id,after_state)
-      VALUES(uuidv4(),'SYSTEM','RECOVERY_STARTED','recovery',$1,$2)`,[m.epoch,m])
+      VALUES(uuidv4(),'SYSTEM','RECOVERY_STARTED','recovery',$1,$2)`,[m.epoch,{...m,previousEpoch}])
   }
   async revoke(tx:Tx){
     await this.resolve(tx).query('UPDATE user_sessions SET revoked_at=clock_timestamp() WHERE revoked_at IS NULL')

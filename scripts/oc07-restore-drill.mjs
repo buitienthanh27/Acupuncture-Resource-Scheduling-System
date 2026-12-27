@@ -4,9 +4,10 @@ import {createHash,generateKeyPairSync,randomUUID} from 'node:crypto'
 import {execFile,spawn} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createServer} from 'node:net'
-import {mkdir,mkdtemp,realpath,stat,readdir,writeFile,rm,unlink} from 'node:fs/promises'
+import {readFile,mkdir,mkdtemp,realpath,stat,readdir,writeFile,rm,unlink} from 'node:fs/promises'
 import {join,resolve,dirname,basename} from 'node:path'
 import {Client} from 'pg'
+import {eligible,fenceWriters,reviewRestored} from './demo/restore-review.mjs'
 import {physicalTables} from './web-migrations.mjs'
 import {sandbox} from './demo/database.mjs'
 import {demoFixture} from './demo/seed.mjs'
@@ -80,6 +81,8 @@ try{
   const loginPassword=randomUUID()
   await demoFixture(db).seed(loginPassword)
   await seedPositions(db)
+  const runtime=db.restricted.db
+  await db.pool.query(await readFile('tests/integration/fixtures/oc07-restore-review.sql','utf8'))
   const schema=(await db.pool.query('SELECT current_schema() AS name')).rows[0].name
   assert.match(schema,/^cf_demo_[0-9a-f]{32}$/)
   const checkpoint=`SELECT dataset_id,recovery_epoch,config_version,board_revision,
@@ -103,10 +106,11 @@ try{
   const {rows:[fixture]}=await db.pool.query(`INSERT INTO record_period_files
     (id,patient_id,course_id,recovery_epoch,actor_id,session_id,request_id,start_day,end_day,
      status,policy_version,board_revision,content_id,sha256,payload)
-    SELECT uuidv4(),c.patient_id,c.id,s.recovery_epoch,u.id,uuidv4(),uuidv4(),'2025-03-06','2025-03-08',
-      'FINAL',s.record_period_version,s.board_revision,$1,$1,$2
-    FROM treatment_courses c CROSS JOIN users u CROSS JOIN clinic_operational_state s
-    WHERE u.username='records' AND s.id=1 ORDER BY c.id LIMIT 1 RETURNING id`,[hash,payload])
+    SELECT uuidv4(),c.patient_id,c.id,s.recovery_epoch,u.id,uuidv4(),uuidv4(),
+      (c.started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,(c.started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+6,
+      'DUE',s.record_period_version,s.board_revision,$1,$1,$2
+    FROM treatment_courses c JOIN patients p ON c.patient_id=p.id CROSS JOIN users u CROSS JOIN clinic_operational_state s
+    WHERE u.username='records' AND p.internal_code='CF7-05' AND s.id=1 RETURNING id`,[hash,payload])
   assert.ok(fixture)
   const target=join(dir,'copies')
   await mkdir(target,{mode:0o700})
@@ -225,7 +229,8 @@ try{
   await db.pool.end()
   const datasetId=db.datasetId
   db=undefined
-  await stop(data)
+  const beforeFence=await checkpointAt(port)
+  await fenceWriters(runtime,()=>stop(data))
   const interrupted=join(target,'daily-'+cfg.epoch,'.retired-interrupted')
   await mkdir(interrupted)
   await writePrivate(join(interrupted,'marker'),'keep')
@@ -238,16 +243,19 @@ try{
   assert.equal(afterRestart.generations,2)
   assert.equal(afterRestart.maintenance,'CHECK_UNPUBLISHED_FILES')
   assert.deepEqual(await readdir(interrupted),['marker'])
+  const source=await checkpointAt(port)
+  eligible(beforeFence,source)
   await stop(data)
+  console.info('8.5 · two in-flight writes rolled back at shutdown, committed source preserved')
   await unlink(keyFile)
   await unlink(passfile)
   console.info('8.22 · startup before PostgreSQL, retry and verify existing pair OK')
-  let prior
+  let prior,selected
   for(const [i,g] of last.keep.entries()){
     const started=performance.now()
     const to=join(dir,'restored-'+i)
     const archive=to+'.tar'
-    await decryptArchiveToFile(g.file,datasetId,secret,archive)
+    const manifest=await decryptArchiveToFile(g.file,datasetId,secret,archive)
     await mkdir(to,{mode:0o700})
     await run(tar,['-xf',archive,'-C',to])
     await run(tool('pg_verifybackup'),[to])
@@ -264,13 +272,33 @@ try{
     if(prior){
       const delta=actual.rows.filter((table,n)=>JSON.stringify(table)!==JSON.stringify(prior[n])).map(t=>t.name)
       assert.deepEqual(delta.sort(),['clinic_operational_state','record_period_saves'])
-      console.info('8.5 · isolated read-only restores, new receipt and board revision detected, no promotion')
+      if(process.argv.includes('--load'))assert.throws(()=>eligible(source,actual),/UNRECONCILED_SOURCE/)
+      else{
+        eligible(source,actual)
+        selected={to,point:manifest.at}
+      }
+      console.info('8.5 · new receipt and board revision detected, stale candidate excluded')
+    }else{
+      assert.throws(()=>eligible(source,actual),/UNRECONCILED_SOURCE/)
     }
     prior=actual.rows
     peak=Math.max(peak,await size(dir))
     await stop(to)
     const {tables,patients,visits,orders,positions,logs}=rows[0]
     console.info('8.24',i+1,{tables,patients,visits,orders,positions,logs,elapsedMs:Math.round(performance.now()-started)})
+  }
+  // Load mode intentionally writes after the most recent backup. Neither copy may open.
+  if(selected){
+    assert.equal(active.size,0)
+    const reviewedPort=await launch(selected.to)
+    try{
+      assert.equal(active.size,1)
+      eligible(source,await checkpointAt(reviewedPort))
+      await reviewRestored({options:{...runtime,port:reviewedPort},datasetId,epoch:cfg.epoch,loginPassword,point:selected.point})
+    }finally{await stop(selected.to)}
+  }else{
+    assert.ok(process.argv.includes('--load'))
+    console.info('8.5 · workload after backup, no candidate released')
   }
   console.info('8.24 · sampled bytes, not continuous high-water marks',{
     source:await size(data),retainedPair:await size(target),firstTwoBaseRuns:backupPeak,twoRestoreWorkspace:peak

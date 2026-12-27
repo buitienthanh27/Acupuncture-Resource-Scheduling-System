@@ -124,7 +124,8 @@ Sau khi đã khởi động PostgreSQL thử và build web, chạy `node --env-f
 | `npm run verify:local` | [Kiểm tra bản web local](Docs/process/evidence/oc07-local-workflow.md) với PostgreSQL 18 thử đang chạy, Chrome hoặc Edge. Gồm 13 bước, kết thúc bằng đối soát báo cáo hai trạm. Lưu kết quả và ảnh trong thư mục riêng `tmp/oc07-check-*`. |
 | `npm run test:report-stations` | [Đối soát báo cáo trên hai trạm](Docs/process/evidence/oc07-report-stations.md), Excel, thay đổi cấu hình và thu hồi quyền trong PostgreSQL thử. Thêm `-- --headed` để xem Chrome. |
 | `npm run test:journey` | Diễn tập HTTPS một lượt qua sáu vị trí bằng dữ liệu giả, gồm chờ đủ thời gian vệ sinh. Cần PostgreSQL thử đang chạy. |
-| `npm run test:station-load` | [Đo tải API khi sao lưu](Docs/process/evidence/oc07-local-operations.md) trên cụm dùng một lần, cần bộ công cụ PostgreSQL 18. |
+| `npm run test:restore-drill` | [Diễn tập 8.5 và 8.18](Docs/process/evidence/oc07-restored-periods.md) trên PostgreSQL 18 dùng một lần. So hai bản sao với nguồn, kiểm quyền và nhắc kỳ sau phục hồi. |
+| `npm run test:station-load` | [Đo tải API khi sao lưu](Docs/process/evidence/oc07-local-operations.md) trên cụm dùng một lần, cần bộ công cụ PostgreSQL 18. Khi có ghi mới sau bản sao cuối, cả hai bản phải giữ cô lập. |
 | `npm run test:web` | Trình duyệt trên web local |
 | `npm run test:catalog` | Nhóm bệnh, bệnh chi tiết, phiên bản mẫu, phòng, trạm và máy với PostgreSQL và trình duyệt |
 | `npm run bench:catalog` | [Thử Drizzle và SQL](Docs/process/evidence/oc07-drizzle-pilot.md) trên cùng dữ liệu giả trong schema cô lập của clinicflow_test. Chỉ đo repository, không đổi migration. |

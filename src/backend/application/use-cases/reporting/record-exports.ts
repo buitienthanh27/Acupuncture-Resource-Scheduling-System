@@ -41,12 +41,14 @@ export class RecordExports {
   }
 
   private async worklist(tx:Tx,key:PeriodCourseKey,s:Access):Promise<PeriodRow[]>{
-    const history=await this.d.archive.history(tx,key,s.epoch)
+    const epochs=await this.d.archive.reconciledEpochs(tx,s.epoch)
+    if(!epochs.includes(s.epoch))throw new DomainError('RECOVERY_REQUIRED')
+    const history=await this.d.archive.history(tx,key,epochs)
     const prior=new Map(history.map(row=>[row.latest.start,row]))
     if(prior.size!==history.length)throw new DomainError('STALE_REVISION')
     for(const {latest,confirmed} of history){
-      if(!belongs(latest,key)||latest.epoch!==s.epoch||latest.periodVersion!==latest.policy.version||
-        (confirmed&&(!belongs(confirmed,key)||confirmed.epoch!==s.epoch||confirmed.start!==latest.start||
+      if(!belongs(latest,key)||!epochs.includes(latest.epoch)||latest.periodVersion!==latest.policy.version||
+        (confirmed&&(!belongs(confirmed,key)||!epochs.includes(confirmed.epoch)||confirmed.start!==latest.start||
           confirmed.end!==latest.end||confirmed.periodVersion!==latest.periodVersion)))throw new DomainError('STALE_REVISION')
     }
     const {periods,corrections}=await this.d.clinical.periods(tx,key,s.now,history.map(h=>h.latest))
@@ -55,7 +57,9 @@ export class RecordExports {
       courseId:key.courseId,revision:'0',start:p.start,end:p.end,periodVersion:p.policy.version}))
     const revisions=new Map<string,string>()
     for(const event of corrections){
-      for(const p of affectedPeriods(event,windows)){
+      if(!epochs.includes(event.epoch))continue
+      // Revisions are preserved on a verified restore. Compare only inherited events.
+      for(const p of affectedPeriods({...event,epoch:s.epoch},windows)){
         if(BigInt(event.revision)>BigInt(s.revision))throw new DomainError('STALE_REVISION')
         if(BigInt(event.revision)>BigInt(revisions.get(p.start)??0))revisions.set(p.start,event.revision)
       }
@@ -63,9 +67,11 @@ export class RecordExports {
     return periods.map(content=>{
       if(!belongs(content,key))throw new DomainError('STALE_REVISION')
       const h=prior.get(content.start)
-      const contentId=this.d.sha256(new TextEncoder().encode(JSON.stringify([s.epoch,content,revisions.get(content.start)??'0'])))
-      const status:Status=h?.confirmed?.contentId===contentId?'SAVED':h?.confirmed?'REISSUE':
-        h?.latest.contentId===contentId?'AWAITING_CONFIRMATION':'READY'
+      const fingerprint=(epoch:string)=>this.d.sha256(new TextEncoder().encode(JSON.stringify([epoch,content,revisions.get(content.start)??'0'])))
+      const contentId=fingerprint(s.epoch)
+      const unchanged=(file:{epoch:string;contentId:string})=>file.contentId===(file.epoch===s.epoch?contentId:fingerprint(file.epoch))
+      const status:Status=h?.confirmed?(unchanged(h.confirmed)?'SAVED':'REISSUE'):
+        h&&unchanged(h.latest)?'AWAITING_CONFIRMATION':'READY'
       return {...content,epoch:s.epoch,contentId,delivery:status}
     })
   }

@@ -2587,7 +2587,7 @@ it('POS-15-S4 assigned staff need both rights for atomic completion and discharg
   }finally{await change(['COMPLETE_RECORD','RECORD_DISCHARGE'])}
 },30000)
 
-it('5.24 POS-26-S2/S3 rechecks cross-period corrections during issue and keeps earlier files',()=>checkPeriodRace(uow,db.pool))
+it('5.24 8.18 POS-26-S2/S3 LAN-05-S5 preserves corrections and reminders across reviewed recoveries',()=>checkPeriodRace(uow,db.pool))
 it('POS-26-S4 reads real dates, multiple visits and late backfill from PostgreSQL',()=>checkTreatmentDays(uow))
 it('POS-18-S5 binds receipts to a visit, revision, position and active grant',()=>checkLegacyReceipts(uow,db.pool))
 

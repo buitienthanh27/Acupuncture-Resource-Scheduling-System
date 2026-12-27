@@ -13,13 +13,41 @@ const source=`FROM record_period_files f JOIN record_period_policy_versions p ON
 
 export class PgRecordPeriods implements PeriodArchive {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
-  async history(tx:Tx,key:PeriodCourseKey,epoch:string){
+  async reconciledEpochs(tx:Tx,epoch:string){
+    // Follow only locally released restorations of this dataset. Never infer a
+    // relationship from timestamps or from the presence of an old export.
+    const {rows}=await this.resolve(tx).query<{epoch:string;origin:boolean}>(`
+      WITH RECURSIVE lineage(epoch,dataset) AS (
+        SELECT recovery_epoch,dataset_id FROM clinic_operational_state s
+        WHERE id=1 AND recovery_epoch=$1 AND NOT recovery_review_required
+          AND (restored_as_of IS NULL OR (recovery_reviewed_at IS NOT NULL AND EXISTS (
+            SELECT FROM audit_logs r WHERE r.entity_type='recovery' AND r.entity_id=s.recovery_epoch::text
+              AND r.action_code='RECOVERY_RELEASED' AND r.actor_user_id=s.recovery_reviewed_by_user_id
+          )))
+        UNION
+        SELECT (a.after_state->>'previousEpoch')::uuid,l.dataset FROM lineage l
+        JOIN audit_logs a ON a.entity_type='recovery' AND a.entity_id=l.epoch::text
+          AND a.action_code='RECOVERY_STARTED' AND a.actor_kind='SYSTEM'
+          AND a.after_state->>'datasetId'=l.dataset::text AND a.after_state->>'epoch'=l.epoch::text
+        JOIN audit_logs r ON r.entity_type='recovery' AND r.entity_id=a.entity_id
+          AND r.action_code='RECOVERY_RELEASED' AND r.actor_user_id IS NOT NULL
+        WHERE pg_input_is_valid(a.after_state->>'previousEpoch','uuid')
+      )
+      SELECT epoch,NOT EXISTS (
+        SELECT FROM audit_logs m WHERE m.entity_type='recovery' AND m.entity_id=l.epoch::text
+          AND m.action_code IN ('RECOVERY_STARTED','RECOVERY_RELEASED')
+      ) AS origin FROM lineage l`,[epoch])
+    // A chain ending at a restored epoch is incomplete, even if its newest link is valid.
+    if(rows.filter(row=>row.origin).length!==1)throw new DomainError('RECOVERY_REQUIRED')
+    return rows.map(row=>row.epoch)
+  }
+  async history(tx:Tx,key:PeriodCourseKey,epochs:readonly string[]){
     // Rank metadata only. Never fetch all historical payloads to render the list.
     const {rows}=await this.resolve(tx).query<PeriodVersion & {saved:boolean;sequence:string}>(`
       SELECT DISTINCT ON (f.start_day,(s.file_id IS NOT NULL)) ${metadata},s.file_id IS NOT NULL AS saved,f.sequence_no::text AS sequence
       ${source}
-      WHERE f.course_id=$1 AND f.recovery_epoch=$2 AND f.patient_id=$3
-      ORDER BY f.start_day,(s.file_id IS NOT NULL),f.sequence_no DESC`,[key.courseId,epoch,key.patientId])
+      WHERE f.course_id=$1 AND f.recovery_epoch=ANY($2::uuid[]) AND f.patient_id=$3
+      ORDER BY f.start_day,(s.file_id IS NOT NULL),f.sequence_no DESC`,[key.courseId,epochs,key.patientId])
     const results=new Map<string,{latest:PeriodVersion;confirmed:PeriodVersion|null}>()
     const latest=new Map<string,bigint>()
     for(const {saved,sequence,...row} of rows){
