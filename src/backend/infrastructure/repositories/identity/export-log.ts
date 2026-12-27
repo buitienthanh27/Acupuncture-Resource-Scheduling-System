@@ -1,9 +1,24 @@
 import type {IssuedExport} from '../../../application/ports/reporting.js'
+import type {ExecutionEdit} from '../../../application/contracts/reporting.js'
 import type {PoolClient} from 'pg'
 import type {TransactionContext as Tx} from '../../../domain/shared/transaction-context.js'
 
 export class PgExportLog {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
+  // Use the existing (entity_type,entity_id) index. No evidence, names or prior values cross the boundary.
+  async executionEdits(tx:Tx,sessions:string[]){
+    if(!sessions.length)return []
+    const {rows}=await this.resolve(tx).query<{event:ExecutionEdit}>(`
+      SELECT (after_state->'periodCorrection') || jsonb_build_object(
+        'timeChanged', (after_state#>>'{previous,start}',after_state#>>'{previous,end}')
+          IS DISTINCT FROM (after_state#>>'{corrected,start}',after_state#>>'{corrected,end}'),
+        'employeeChanged', after_state#>>'{previous,employeeId}' IS DISTINCT FROM after_state#>>'{corrected,employeeId}'
+      ) AS event FROM audit_logs
+      WHERE entity_type='session' AND entity_id=ANY($1::varchar[]) AND action_code='EXECUTION_CORRECT'
+        AND after_state ? 'periodCorrection' AND after_state#>>'{periodCorrection,sessionId}'=entity_id
+      ORDER BY (after_state#>>'{periodCorrection,version}')::int`,[sessions])
+    return rows.map(row=>row.event)
+  }
   async corrections(tx:Tx,date:string){
     const result=await this.resolve(tx).query<{revision:string}>(`
       SELECT coalesce(max((after_state->>'revision')::bigint),0)::text AS revision

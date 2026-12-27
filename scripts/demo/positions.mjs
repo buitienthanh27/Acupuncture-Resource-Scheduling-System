@@ -11,7 +11,7 @@ export async function seedPositions(db,team=false,dispatch=false) {
   try {
     await client.query('BEGIN')
     await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[db.role])
-    for (const migration of ['060_workstations','061_web_configuration','062_visit_assignments','063_browser_access','064_system_admin','065_condition_catalog','066_details_rooms','067_condition_phase_rules','068_dispatch_permissions','069_reservation_identity','070_patient_number','071_patient_identity','072_patient_lookup_indexes','073_patient_today','074_screening_review','075_patient_number_correction','076_category_review_day','077_clinical_reviews','078_order_verification','079_completion_exit','080_course_closure_documents','081_record_execution_reviews','082_workbook_permissions','083_order_drafts','084_order_revisions','085_signed_order_items','086_order_technique_limit','087_calendar_period_versions','088_guide_proxy_scope']) {
+    for (const migration of ['060_workstations','061_web_configuration','062_visit_assignments','063_browser_access','064_system_admin','065_condition_catalog','066_details_rooms','067_condition_phase_rules','068_dispatch_permissions','069_reservation_identity','070_patient_number','071_patient_identity','072_patient_lookup_indexes','073_patient_today','074_screening_review','075_patient_number_correction','076_category_review_day','077_clinical_reviews','078_order_verification','079_completion_exit','080_course_closure_documents','081_record_execution_reviews','082_workbook_permissions','083_order_drafts','084_order_revisions','085_signed_order_items','086_order_technique_limit','087_calendar_period_versions','088_guide_proxy_scope','089_legacy_entry']) {
       await client.query(await readFile('src/backend/infrastructure/database/migrations/'+migration+'.sql','utf8'))
     }
     await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
@@ -53,7 +53,7 @@ export async function seedPositions(db,team=false,dispatch=false) {
   } finally {client.release()}
 }
 
-export function localPortal(db,origin,desk,limits,events) {
+export function localPortal(db,origin,desk,limits,events,legacyPolicy) {
   const runtime=new Pool(db.restricted.db)
   const local={origin,desk,events,async prepare(username,requested){
     const result=await db.pool.query(`SELECT p.position FROM users u JOIN user_positions p ON p.user_id=u.id
@@ -70,6 +70,6 @@ export function localPortal(db,origin,desk,limits,events) {
     return {fingerprint,position}
   }}
   const web=composeWebAccess(new PgUnitOfWork(runtime),
-    {kind:'HOST',origin:'https://localhost',protocol:1,datasetId:db.datasetId},limits,local)
+    {kind:'HOST',origin:'https://localhost',protocol:1,datasetId:db.datasetId},limits,local,legacyPolicy)
   return {router:web.router,async close(){web.events.close();await runtime.end()}}
 }

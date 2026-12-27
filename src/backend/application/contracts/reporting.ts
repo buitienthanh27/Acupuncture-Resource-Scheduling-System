@@ -6,6 +6,10 @@ export interface RecordPeriodCorrection {
   readonly sessionId:string;readonly version:number;readonly executionId:string
   readonly from:string;readonly to:string
 }
+export interface ExecutionEdit extends RecordPeriodCorrection {
+  timeChanged:boolean
+  employeeChanged:boolean
+}
 export interface RecordPeriodSnapshot {
   readonly epoch:string;readonly revision:string;readonly patientId:string;readonly courseId:string
   readonly id:string;readonly periodVersion:number;readonly start:string;readonly end:string

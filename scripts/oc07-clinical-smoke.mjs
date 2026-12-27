@@ -30,8 +30,9 @@ const workspaceReadiness=process.argv.includes('--workspace-readiness')
 const touchDispatch=workspaceReadiness&&process.argv.includes('--touch-dispatch')
 const interruptWorkspace=process.argv.includes('--interrupt-workspace')
 const paperClosure=process.argv.includes('--paper-closure')
-let fixture
+let fixture,recordPolicy
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
+  legacyPolicy:recordRecheck?async(...args)=>recordPolicy?.(...args)??null:undefined,
   ...(templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
@@ -179,7 +180,8 @@ clinicalSmoke: try {
   }
   if(recordRecheck){
     const {exerciseRecordRecheck}=await import('./demo/record-recheck.mjs')
-    await exerciseRecordRecheck({writer:b,password:demo.password,checker:a,receiver:c,fixture,click,button,confirm,layout})
+    await exerciseRecordRecheck({writer:b,password:demo.password,checker:a,receiver:c,fixture,click,button,confirm,layout,
+      setPolicy:policy=>{recordPolicy=policy}})
     assert.deepEqual(errors,[])
     break clinicalSmoke
   }

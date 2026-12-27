@@ -11,6 +11,11 @@ import { PgRevisions } from './pg-revisions.js'
 
 export class PgCatalogScope implements RepositoryScope<CatalogStore> {
   constructor(private readonly resolve: (tx: TransactionContext) => PoolClient) {}
+  async employeeCodes(tx:TransactionContext,ids:string[]){
+    const {rows}=await this.resolve(tx).query<{id:string;code:string}>(
+      'SELECT id,code FROM employees WHERE id=ANY($1::uuid[])',[ids])
+    return new Map(rows.map(row=>[row.id,row.code]))
+  }
   // Hold qualifications stable while allowing concurrent foreign keys to
   // reference the examiner. The resource writer still takes FOR UPDATE.
   async linkedEmployee(tx:TransactionContext,id:string){

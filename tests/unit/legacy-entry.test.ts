@@ -37,9 +37,13 @@ function fixture(){
     source:async()=>source,
     latest:async(_,__,epoch)=>Array.from(new Map(receipts.filter(r=>r.epoch===epoch)
       .map(r=>[r.sourceId+'/'+r.field,r])).values()),
-    byRequest:async(_,actor,key)=>keys.get(actor+'/'+key)??null,
+    claim:async(_,{actorId,key,position})=>{
+      const saved=keys.get(actorId+'/'+key)
+      if(saved && saved.position!==position)throw new Error('IDEMPOTENCY_KEY_REUSED')
+      return saved?.receipt??null
+    },
     append:async(_,receipt)=>{receipts.push(receipt)},
-    audit,remember:async(_,actor,key,position,receipt)=>{keys.set(actor+'/'+key,{position,receipt})},invalidate,
+    audit,remember:async(_,{actorId,key,position},receipt)=>{keys.set(actorId+'/'+key,{position,receipt})},invalidate,
   }
   const use=new LegacyEntry(deps)
   const list=()=>use.list('active',target)

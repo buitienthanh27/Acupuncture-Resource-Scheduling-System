@@ -6,6 +6,13 @@ import type { PgUnitOfWork } from './pg-unit-of-work.js'
 export class PgReadSnapshotRunner implements ReadSnapshotRunner {
   private readonly active = new WeakMap<ReadSnapshotContext, TransactionContext>()
   constructor(private readonly uow: PgUnitOfWork) {}
+  // A workstation read locks the account and station, which PostgreSQL forbids in READ ONLY.
+  runWithLocks<T>(work:(tx:TransactionContext)=>Promise<T>) {
+    return this.uow.run(async tx=>{
+      await this.uow.resolve(tx).query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+      return work(tx)
+    })
+  }
   transaction(ctx: ReadSnapshotContext) {
     const tx = this.active.get(ctx)
     if (!tx) throw new Error('Inactive snapshot context')

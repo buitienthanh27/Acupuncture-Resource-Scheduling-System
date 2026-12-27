@@ -13,9 +13,9 @@ const workflow=new LegacyEntry({
   read:run,uow:{run},access:async()=>({actorId:'operator',position:'RECORDS',epoch:'epoch',configVersion:1,
     now:Date.now(),readable:fields,confirmable:fields}),
   source:async()=>({...target,items}),latest:async()=>receipts,
-  byRequest:async(_,actor,key)=>requests.get(actor+key),
+  claim:async(_,{actorId,key})=>requests.get(actorId+key),
   append:async(_,receipt)=>receipts.push(receipt),audit:async(_,receipt)=>audit.push(receipt),
-  remember:async(_,actor,key,position,receipt)=>requests.set(actor+key,{position,receipt}),invalidate(){},
+  remember:async(_,{actorId,key},receipt)=>requests.set(actorId+key,receipt),invalidate(){},
 })
 const browser=await launchBrowser()
 try{

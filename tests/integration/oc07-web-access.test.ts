@@ -24,6 +24,7 @@ import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-
 import { secrets } from '../../src/backend/infrastructure/security/argon.js'
 import { fixture } from './catalog-fixture.js'
 import { testDatabase } from './provider.js'
+import {checkLegacyReceipts,checkTreatmentDays,legacyTarget} from './period-reconciliation.js'
 
 const db = fixture()
 const role = 'runtime_' + db.schema
@@ -109,6 +110,7 @@ beforeAll(async () => {
     await client.query('ROLLBACK TO legacy_policy')
     await client.query(await readMigration('087_calendar_period_versions'))
     await client.query(await readMigration('088_guide_proxy_scope'))
+    await client.query(await readMigration('089_legacy_entry'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(0)
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
@@ -2430,3 +2432,91 @@ it('POS-15-S4 assigned staff need both rights for atomic completion and discharg
     expect(await read()).toEqual(after)
   }finally{await change(['COMPLETE_RECORD','RECORD_DISCHARGE'])}
 },30000)
+
+it('POS-26-S4 reads real dates, multiple visits and late backfill from PostgreSQL',()=>checkTreatmentDays(uow))
+it('POS-18-S5 binds receipts to a visit, revision, position and active grant',()=>checkLegacyReceipts(uow,db.pool))
+
+it('POS-18-S5 denies W9 by default even for an authenticated records operator',async()=>{
+  const auth=cookies(await api(tls.a,'login',{},{...credentials,position:'RECORDS'}))
+  const {target}=await legacyTarget(db.pool)
+  const result=await call(host.port,tls.a,'/api/v1/legacy-entry/fields',{...base,...auth},target)
+  expect(result.status,result.text).toBe(403)
+  expect(JSON.parse(result.text)).toEqual({error:{code:'FORBIDDEN'}})
+})
+
+it('POS-18-S5 HTTPS checks field, position, station, target and revision even on retries',async()=>{
+  const {target,sourceId}=await legacyTarget(db.pool)
+  const {rows:[station]}=await db.pool.query('SELECT id FROM workstations WHERE fingerprint=$1',[tls.a.fingerprint])
+  let allowed=true
+  const checks:boolean[]=[]
+  const scoped=composeWebAccess(uow,config,{failureLimit:5,cooldownMs:60000,attemptsPerMinute:15},undefined,
+    async(tx,{actor,stationId},key,lock)=>{
+      expect(uow.resolve(tx)).toBeDefined()
+      if(!allowed || actor.accountId!==worker || actor.position!=='RECORDS' || stationId!==station.id ||
+        key.patientId!==target.patientId || key.visitId!==target.visitId || key.day!==target.day || key.courseId!==target.courseId)return null
+      checks.push(lock)
+      return {readable:['time','method'],confirmable:['time']}
+    })
+  const publish=vi.spyOn(scoped.events,'publish')
+  const server=await startWebHost(config,tls.server,scoped.app)
+  try{
+    const signIn=async(peer:Peer,position:string)=>cookies(await call(server.port,peer,path+'login',base,{...credentials,position}))
+    const workerAuth=await signIn(tls.a,'RECORDS')
+    const post=(route:string,body:object,headers:Record<string,string>=workerAuth,peer=tls.a)=>
+      call(server.port,peer,'/api/v1/legacy-entry/'+route,{...base,...headers},body)
+    const list=()=>post('fields',target)
+    const result=await list()
+    expect(result.status,result.text).toBe(200)
+    expect(result.headers['cache-control']).toBe('no-store')
+    expect(checks).toEqual([false])
+    const {items,epoch,configVersion}=JSON.parse(result.text)
+    expect(items).toMatchObject([{field:'method',canConfirm:false,status:'PENDING'},
+      {field:'time',canConfirm:true,status:'PENDING',sourceId}])
+    expect(result.text).not.toContain('CF7-T1')
+    expect((await post('fields',target,{})).status).toBe(401)
+    expect((await post('fields',target,{Cookie:workerAuth.Cookie})).status).toBe(403)
+    for(const key of ['patientId','courseId','visitId','day']){
+      const denied=await post('fields',{...target,[key]:key==='day'?'2025-03-07':randomUUID()})
+      expect(denied.status).toBe(403)
+      expect(denied.text).not.toContain(sourceId)
+    }
+    await approveB()
+    expect((await post('fields',target,await signIn(tls.b,'RECORDS'),tls.b)).status).toBe(403)
+    const input={...target,sourceId,field:'time',revision:items[1].revision,expectedRecoveryEpoch:epoch,
+      expectedConfigVersion:configVersion,compared:true}
+    const headers={...workerAuth,'Idempotency-Key':randomUUID()}
+    const submit=(patch:object={})=>post('confirm',{...input,...patch},headers)
+    for(const bad of [{compared:false},{actorId:owner},{value:'test'},{clipboard:'test'},{position:'DOCTOR'},{field:'unknown'}])
+      expect((await submit(bad)).status).toBe(422)
+    expect((await post('confirm',input)).status).toBe(422)
+    for(const bad of [{sourceId:randomUUID()},{field:'employee'},{field:'method'}])expect((await submit(bad)).status).toBe(403)
+    for(const bad of [{revision:'obsolete'},{expectedRecoveryEpoch:randomUUID()},{expectedConfigVersion:configVersion+1}])
+      expect((await submit(bad)).status).toBe(409)
+    const receipts=async()=> (await db.pool.query('SELECT * FROM legacy_entry_receipts WHERE visit_id=$1',[target.visitId])).rows
+    expect(await receipts()).toHaveLength(0)
+    publish.mockClear()
+    const confirmed=await submit()
+    expect(confirmed.status,confirmed.text).toBe(200)
+    expect(checks.at(-1)).toBe(true)
+    expect(JSON.parse(confirmed.text)).toMatchObject({...target,sourceId,actorId:worker,position:'RECORDS',field:'time'})
+    expect(confirmed.text).not.toContain(items[1].value)
+    const retry=await submit()
+    expect(retry.status).toBe(200)
+    expect(JSON.parse(retry.text)).toEqual(JSON.parse(confirmed.text))
+    expect(publish).toHaveBeenCalledTimes(1)
+    expect(JSON.parse((await list()).text).items).toMatchObject([{status:'PENDING'},{status:'CONFIRMED'}])
+    expect((await submit({revision:'obsolete'})).status).toBe(409)
+    allowed=false
+    expect((await submit()).status).toBe(403)
+    expect((await list()).status).toBe(403)
+    allowed=true
+    const doctor=cookies(await call(server.port,tls.a,path+'active-role',{...base,...workerAuth},{position:'DOCTOR'}))
+    expect((await post('fields',target,doctor)).status).toBe(403)
+    expect((await submit()).status).toBe(401)
+    expect(await receipts()).toHaveLength(1)
+  }finally{
+    publish.mockRestore()
+    scoped.events.close()
+    await server.close()
+  }
+},20000)

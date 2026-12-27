@@ -159,6 +159,30 @@ it('CAT-08 distinguishes a paused gate, an open window and an elapsed cutoff usi
   await h.get('/resources/operating-calendar').expect(503)
 })
 
+it('POS-26-S5 keeps holiday and makeup windows together, rejecting unauthorized or stale edits',async()=>{
+  const h=setup()
+  const path='/resources/operating-calendar'
+  const calendar={...h.state.calendar,weekly:[{weekday:7,windows:[]}],exceptions:[
+    {date:'2026-12-25',windows:[]},
+    {date:'2026-12-27',windows:[{code:'EXTRA',start:'13:00',end:'17:00'}]},
+  ]}
+  const change={calendar,expectedVersion:1}
+  await h.get(path).expect(403)
+  h.permissions.add('resources:read')
+  await h.send('patch',path,change).expect(403)
+  h.permissions.add('operating-calendar:manage')
+  await h.send('patch',path,change).expect(200)
+  expect(h.repo.calendar).toHaveBeenCalledWith(calendar)
+  h.state.calendar=calendar
+  h.state.calendarVersion=2
+  const current=(await h.get(path).expect(200)).body.value
+  expect(current).toMatchObject({version:2,calendar,accepting:false})
+  const stale=await h.send('patch',path,{...change,calendar:{...calendar,exceptions:[]}}).expect(409)
+  expect(stale.body.error.code).toBe('STALE_REVISION')
+  expect(h.repo.calendar).toHaveBeenCalledTimes(1)
+  expect((await h.get(path).expect(200)).body.value.calendar).toEqual(calendar)
+})
+
 it('CAT-08/09 protects the active shift, preferences, calendar and clinical thresholds separately', async () => {
   const h = setup()
   const path = '/resources/operating-calendar'

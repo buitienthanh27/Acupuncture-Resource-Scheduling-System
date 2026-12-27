@@ -10,7 +10,9 @@ DECLARE
   worker uuid:=(SELECT id FROM employees WHERE code='CF7-T1');
   method uuid:=(SELECT id FROM procedures WHERE code='MASSAGE');
   pv uuid:=(SELECT id FROM procedure_versions WHERE procedure_id=method AND version_no=1);
-  started timestamptz:=date_trunc('minute',now()-interval '7 days 6 hours');
+  started timestamptz:=CASE WHEN current_setting('clinicflow.test_midnight',true)='on'
+    THEN ((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-8+time '23:41') AT TIME ZONE 'Asia/Ho_Chi_Minh'
+    ELSE date_trunc('minute',now()-interval '7 days 6 hours') END;
   finished timestamptz:=started+interval '20 minutes';
 BEGIN
   SELECT v.* INTO STRICT last_visit FROM visits v JOIN patients p ON p.id=v.patient_id WHERE p.internal_code='POS15-SEPARATE';

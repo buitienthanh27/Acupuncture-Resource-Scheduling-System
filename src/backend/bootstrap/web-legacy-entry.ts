@@ -1,0 +1,37 @@
+import type { TransactionContext as Tx } from '../domain/shared/transaction-context.js'
+import type { ActivePosition } from '../domain/identity/positions.js'
+import type { LegacyAccess,LegacyTarget } from '../application/ports/clinical/legacy-entry.js'
+import type { WebDependencies } from '../application/ports/workstations.js'
+import { WithWebSession,type WebCredential } from '../application/use-cases/identity/web-sessions.js'
+import type { PgUnitOfWork } from '../infrastructure/database/pg-unit-of-work.js'
+import { PgReadSnapshotRunner } from '../infrastructure/database/pg-read-snapshot.js'
+import { legacyEntryRouter } from '../presentation/routers/legacy-entry.js'
+import { composeRecordReconciliation } from './legacy-entry.js'
+
+type Operator={actor:ActivePosition;stationId:string}
+// A server policy must explicitly scope both the object and the allowed fields.
+// The caller cannot choose the attesting operator or use a desk role as a grant.
+export type LegacyFieldPolicy=(tx:Tx,operator:Operator,target:LegacyTarget,lock:boolean)=>
+  Promise<Pick<LegacyAccess,'readable'|'confirmable'>|null>
+
+export function webLegacyEntry(pg:PgUnitOfWork,deps:WebDependencies,sessions:WithWebSession,
+  invalidate:()=>void,policy?:LegacyFieldPolicy){
+  const {legacy}=composeRecordReconciliation<Operator>(pg,async(tx,operator,target,lock)=>{
+    const fields=await policy?.(tx,operator,target,lock)
+    if(!fields)return null
+    return {actorId:operator.actor.accountId,position:operator.actor.position,
+      readable:fields.readable,confirmable:fields.confirmable}
+  },invalidate)
+  const snapshot=new PgReadSnapshotRunner(pg)
+  const reads=new WithWebSession({...deps,uow:{run:work=>snapshot.runWithLocks(work)}})
+  return legacyEntryRouter<WebCredential>({
+    list:(credential,input)=>reads.execute({...credential,action:'READ_DETAIL'},false,(tx,actor,{stationId})=>
+      legacy.listIn(tx,{actor,stationId},input)),
+    async confirm(credential,input){
+      const result=await sessions.execute({...credential,action:'READ_DETAIL'},true,(tx,actor,{stationId})=>
+        legacy.confirmIn(tx,{actor,stationId},input))
+      if(result.changed)invalidate()
+      return result.receipt
+    },
+  })
+}

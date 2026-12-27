@@ -130,5 +130,6 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   assert.equal(audit.after_state.source,source)
   assert.equal(audit.after_state.effectiveAt,ended)
   assert.ok(audit.after_state.recordedAt>ended)
+  assert.equal((await fixture.pool.query('SELECT FROM legacy_entry_receipts WHERE visit_id=$1',[visitId])).rowCount,0)
   console.info('POS-14-S2 · '+source+' · Chrome lưu hai mốc giờ, đúng KTV và Điều phối, một nhật ký, giữ giường chờ vệ sinh')
 }

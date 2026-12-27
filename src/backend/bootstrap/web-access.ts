@@ -3,6 +3,7 @@ import { ReadDirectory,SaveWebAccount,ActiveSessions,WorkflowSettings } from '..
 import { webAdminRouter } from '../presentation/routers/web-admin.js'
 import { PgSettings } from '../infrastructure/repositories/resources/web-settings.js'
 import {webHistory} from './web-history.js'
+import {webLegacyEntry,type LegacyFieldPolicy} from './web-legacy-entry.js'
 import { ListTemplates,ManageTemplate } from '../application/use-cases/identity/templates.js'
 import { PgTemplates } from '../infrastructure/repositories/identity/templates.js'
 import { templateRouter } from '../presentation/routers/templates.js'
@@ -39,7 +40,8 @@ import { BoardEvents } from '../presentation/routers/board-events.js'
 import { webAccessRouter } from '../presentation/routers/web-access.js'
 
 export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
-  limits: { failureLimit: number; cooldownMs: number; attemptsPerMinute: number }, local?:LoopbackPortal) {
+  limits: { failureLimit: number; cooldownMs: number; attemptsPerMinute: number }, local?:LoopbackPortal,
+  legacyPolicy?:LegacyFieldPolicy) {
   const host = webEndpoint(endpoint)
   if (host.kind !== 'HOST' || ![limits.failureLimit,limits.cooldownMs,limits.attemptsPerMinute]
     .every(v => Number.isSafeInteger(v) && v > 0)) throw new Error('Invalid web configuration')
@@ -133,6 +135,7 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
     templates:templateRouter(new ListTemplates(deps,templates),new ManageTemplate(deps,templates)),
     importEnabled:async tx=>(await switches.read(tx,false)).history,
     workbook:webHistory(uow,deps,sessions,resources,()=>events.publish()),
+    legacyEntry:webLegacyEntry(uow,deps,sessions,()=>events.publish(),legacyPolicy),
     flow:clinicalFlow(uow,deps,resources,referrals),
     station: new CheckWorkstation(deps), login: new WebLogin(deps), change: new ChangeWebPosition(deps),
     worklist: async (tx, actor, filter) => {

@@ -24,9 +24,13 @@ export interface EntryReceipt extends LegacyTarget, LegacyItem {
 }
 
 export interface LegacySource extends LegacyTarget {
+  // A correction may move an occurrence off this day. Only previously attested items require removal.
+  withdrawn?:readonly {sourceId:string;revision:string}[]
   // Increment the affected field's revision on correction. Retain an explicit null for a cleared value.
   items:readonly (LegacyItem & {value:string|null})[]
 }
+
+export type EntryRequest=Omit<EntryReceipt,'recordedAt'> & {key:string;configVersion:number}
 
 export interface LegacyAccess {
   actorId:string
@@ -38,18 +42,18 @@ export interface LegacyAccess {
   confirmable:readonly string[]
 }
 
-export interface LegacyEntryDependencies {
+export interface LegacyEntryDependencies<Session=string> {
   uow:UnitOfWork
   read<T>(work:(tx:Tx)=>Promise<T>):Promise<T>
   // Resolve the current session, position, station and assignment. Deny revoked or restricted sessions.
   // For writes, lock access and the target before reading the source and latest receipts.
-  access(tx:Tx,session:string,target:LegacyTarget,lock:boolean):Promise<LegacyAccess|null>
-  source(tx:Tx,target:LegacyTarget,lock:boolean):Promise<LegacySource|null>
+  access(tx:Tx,session:Session,target:LegacyTarget,lock:boolean):Promise<LegacyAccess|null>
+  source(tx:Tx,target:LegacyTarget,lock:boolean,access:LegacyAccess):Promise<LegacySource|null>
   latest(tx:Tx,target:LegacyTarget,epoch:string):Promise<readonly EntryReceipt[]>
   // Serialize requests by actor/key, and confirmations by target/source/field/revision.
-  byRequest(tx:Tx,actorId:string,key:string):Promise<{position:WorkPosition;receipt:EntryReceipt}|null>
+  claim(tx:Tx,request:EntryRequest):Promise<EntryReceipt|null>
   append(tx:Tx,receipt:EntryReceipt):Promise<void>
   audit(tx:Tx,receipt:EntryReceipt):Promise<void>
-  remember(tx:Tx,actorId:string,key:string,position:WorkPosition,receipt:EntryReceipt):Promise<void>
+  remember(tx:Tx,request:EntryRequest,receipt:EntryReceipt):Promise<void>
   invalidate():void
 }

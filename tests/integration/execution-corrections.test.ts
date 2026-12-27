@@ -3,6 +3,7 @@ import {post} from './clinic-api.js'
 import {daily} from './report-fixture.js'
 import {PgExecution} from '../../src/backend/infrastructure/repositories/clinical/execution.js'
 import {PgUnitOfWork} from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
+import {composeRecordReconciliation} from '../../src/backend/bootstrap/legacy-entry.js'
 import {expect,it} from 'vitest'
 import {api,auth,db,id,runtime,sessionFor,operator} from './clinic-api.js'
 import {employee} from './scheduling-fixture.js'
@@ -93,7 +94,7 @@ it('EXE-11 retains the original, rolls back report markers and rejects a concurr
   await db.tx.run(async ctx=>{
     const client=db.tx.resolve(ctx)
     await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",['runtime_'+db.schema])
-    for(const step of ['060_workstations','061_web_configuration','062_visit_assignments','081_record_execution_reviews'] as const)
+    for(const step of ['060_workstations','061_web_configuration','062_visit_assignments','081_record_execution_reviews','089_legacy_entry'] as const)
       await client.query(await readMigration(step))
     await client.query(`UPDATE treatment_courses SET status='COMPLETED',completed_at=now(),completed_by_user_id=$2,
       closure_decision='Test decision',record_completed_at=now(),record_completed_by=$2
@@ -102,14 +103,35 @@ it('EXE-11 retains the original, rolls back report markers and rejects a concurr
       VALUES(uuidv4(),$1,'RECORDS',$2,$2,'IN_PROGRESS')`,[visit,operator])
   })
   const login=await post('/auth/login').send({username:'corrections',password}).expect(200)
+  const grants=['employee','time','method']
+  const {legacy}=composeRecordReconciliation(tx,async()=>({actorId:operator,position:'RECORDS',
+    readable:grants,confirmable:grants}),()=>{})
+  const target={patientId:patient,visitId:visit,courseId:(await events())[0]!.event.courseId,day}
+  const list=()=>legacy.list('test',target)
+  const initial=await list()
+  const commands=initial.items.map(({sourceId,field,revision})=>({...target,sourceId,field,revision,compared:true,
+    expectedConfigVersion:initial.configVersion,expectedRecoveryEpoch:initial.epoch,key:id()}))
+  expect(commands).toHaveLength(3)
+  for(const item of commands)await legacy.confirm('test',item)
+  const confirmed=await list()
+  expect(confirmed.items.every(item=>item.status==='CONFIRMED')).toBe(true)
   const again=()=>command('corrections',version+1,{...fields,employeeId:employee,evidence:'POS-05-S4'},id(),r=>
     r.set('Cookie',login.get('Set-Cookie')![0]!.split(';')[0]!).set('X-CSRF-Token',login.body.csrfToken))
   await db.pool.query("ALTER TABLE audit_logs ADD CONSTRAINT test_rollback CHECK(action_code<>'EXECUTION_CORRECT') NOT VALID")
   try{await again().expect(500)}
   finally{await db.pool.query("ALTER TABLE audit_logs DROP CONSTRAINT test_rollback")}
   expect((await runtime.query('SELECT FROM course_execution_reviews')).rowCount).toBe(0)
+  expect(await list()).toEqual(confirmed)
   const accepted=await again()
   expect(accepted.status,JSON.stringify(accepted.body.error)).toBe(200)
+  const changed=await list()
+  expect(changed.items.filter(item=>item.status==='RECHECK').map(item=>item.field)).toEqual(['employee'])
+  expect(changed.items.filter(item=>item.field!=='employee')).toEqual(confirmed.items.filter(item=>item.field!=='employee'))
+  const old=commands.find(item=>item.field==='employee')!
+  await expect(legacy.confirm('test',old)).rejects.toThrow('STALE_REVISION')
+  await legacy.confirm('test',{...old,key:id(),revision:changed.items.find(item=>item.field==='employee')!.revision})
+  expect((await list()).items.every(item=>item.status==='CONFIRMED')).toBe(true)
+  expect((await runtime.query('SELECT FROM legacy_entry_receipts WHERE visit_id=$1',[visit])).rowCount).toBe(4)
   const reviews=await runtime.query(`SELECT r.previous_employee,r.corrected_employee,r.evidence,r.reviewed_at,a.version
     FROM course_execution_reviews r JOIN visit_work_assignments a ON a.visit_id=r.visit_id`)
   expect(reviews.rows).toEqual([{previous_employee:other.id,corrected_employee:employee,
