@@ -6,6 +6,10 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-749
+
+**27/12/2026 · Đối chiếu trên web.** Kiểm W9 theo trường được cấp riêng, W6B theo người được giao và Q41A theo căn cứ. Mặc định đóng W9 khi chưa có chính sách. Chưa mở chuyển dữ liệu thực tế. Áp dụng [quy tắc 3 giây và khung chọn component](../design/frontend.md) cho bảy module. [Cách review và bằng chứng 7.49](evidence/oc07-legacy-clipboard.md).
+
 ## OC07-622
 
 **26/12/2026 · API đối chiếu từng trường.** W9 kiểm tài khoản, trạm, vị trí, người bệnh, đợt, lượt, ngày và phiên bản trước khi trả biên nhận. Mặc định từ chối. Chỉ bài thử cấp quyền cho trường cụ thể. Chờ mẫu đích và phạm vi đã duyệt trước khi mở dùng. [Kiểm API lịch, đối chiếu và ghi thay](evidence/oc07-field-api.md).

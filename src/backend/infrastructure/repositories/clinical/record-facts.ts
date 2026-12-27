@@ -4,6 +4,7 @@ import { clinicDate } from '../../../domain/shared/clinic-date.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
 import type { ExecutionEdit, PeriodCourseKey, PeriodService } from '../../../application/contracts/reporting.js'
 import type { PeriodFacts, PeriodSource } from '../../../application/ports/clinical/flow.js'
+import type { LegacyTarget } from '../../../application/ports/clinical/legacy-entry.js'
 import { PgTreatmentExecutionReader } from './reporting.js'
 
 type Edits=(tx:Tx,sessions:string[])=>Promise<ExecutionEdit[]>
@@ -38,7 +39,7 @@ export class PgRecordFacts implements PeriodFacts {
     return {methods,byExecution,changes}
   }
 
-  async course(tx:Tx,key:PeriodCourseKey,asOf:number):Promise<PeriodSource|null>{
+  private async courseWork(tx:Tx,key:PeriodCourseKey,asOf:number){
     const client=this.resolve(tx)
     const {rows:[course]}=await client.query(`SELECT started_at,completed_at,status
       FROM treatment_courses WHERE patient_id=$1 AND id=$2 AND status<>'CANCELLED'`,[key.patientId,key.courseId])
@@ -51,13 +52,34 @@ export class PgRecordFacts implements PeriodFacts {
       WHERE v.course_id=$1 AND v.patient_id=$2 AND v.arrived_at<=$3
         AND v.cancel_or_stop_reason IS DISTINCT FROM 'WRONG_PATIENT_AT_RECEPTION'
       ORDER BY v.arrived_at,v.id`,[key.courseId,key.patientId,new Date(asOf)])
+    return {course,rows,...await this.treatments(tx,key,rows.map(v=>v.id))}
+  }
+
+  // An assignment on the last visit can include corrections to an earlier treatment.
+  async entryTargets(tx:Tx,key:PeriodCourseKey,asOf:number):Promise<LegacyTarget[]>{
+    const work=await this.courseWork(tx,key,asOf)
+    if(!work)return []
+    const days=new Map<string,LegacyTarget>()
+    const add=(visitId:string,day:string)=>days.set(visitId+day,{...key,visitId,day})
+    for(const [id,parts] of work.methods){
+      const first=parts[0]!
+      if(first.executionStatus!=='COMPLETED')continue
+      add(first.visitId,clinicDate(first.finishedAt))
+      for(const edit of work.byExecution.get(id)??[])if(edit.from!==edit.to)add(first.visitId,edit.from)
+    }
+    return [...days.values()].sort((a,b)=>b.day.localeCompare(a.day))
+  }
+
+  async course(tx:Tx,key:PeriodCourseKey,asOf:number):Promise<PeriodSource|null>{
+    const work=await this.courseWork(tx,key,asOf)
+    if(!work)return null
+    const {course,rows,methods,byExecution,changes}=work
     const services:PeriodService[]=[]
     const missing:PeriodSource['missing'][number][]=[]
     for(const visit of rows){
       if(visit.unchecked)missing.push({day:clinicDate(+visit.arrived_at),code:'UNCHECKED_STEP'})
       if(visit.exam)services.push({...key,id:visit.exam,kind:'EXAM',completedAt:+visit.actual_completed_at,version:visit.version})
     }
-    const {methods,byExecution,changes}=await this.treatments(tx,key,rows.map(v=>v.id))
     for(const [id,parts] of methods){
       const first=parts[0]!
       if(first.executionStatus!=='COMPLETED')continue

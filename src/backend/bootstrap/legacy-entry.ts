@@ -54,5 +54,5 @@ export function composeRecordReconciliation<Session=string>(uow:PgUnitOfWork,aut
       before:null,after:{patientId:row.patientId,courseId:row.courseId,visitId:row.visitId,day:row.day,
         executionId:row.sourceId,code:row.field,revision:row.revision,epoch:row.epoch,position:row.position}},[]),
   })
-  return {legacy,periods}
+  return {legacy,periods,facts}
 }

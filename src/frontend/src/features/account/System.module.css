@@ -207,3 +207,8 @@
   .page .filters>label:first-child{flex:1}
 }
 @media(max-height:540px){.page .tabs.tabs{min-height:46px}.page .tabs.tabs a{min-height:44px}.page .filters{padding:6px}}
+.conflict{padding:10px 16px;display:grid;gap:10px;border-block-start:1px solid var(--cf-rule);overflow:auto;max-height:42dvh}
+.conflict p{margin:0}
+.conflict section{display:grid;gap:4px;font-size:14px;overflow-wrap:anywhere}
+.conflict .between{gap:6px}
+.conflict button{min-height:44px;font-size:13px;flex:1;padding:6px 9px}

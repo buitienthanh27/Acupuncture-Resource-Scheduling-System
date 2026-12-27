@@ -53,6 +53,7 @@ export type BoardVisit={visitId:string;state:string;version:number;since:number;
   reviewStatus?:{id:string;version:number;status:string}|null;
   overrun?:{courseVersion:number;completed:number;total:number;approved:boolean}|null;
   doctor:string|null;examVersion:number|null;bed:string|null;sessionStatus:string|null;
+  cleanupStage?:'WAITING'|'VACATED'|'CLEANING'|null;
   treatmentOutcome:'NORMAL'|'INTERRUPTED_PRESERVED'|'INTERRUPTED_COUNTED'|null;
   itemNames:Record<string,string>;methods:string[];signedPair:boolean;issues:Issue[];sessionVersion:number|null;phases:Phase[]}
 export type Bed={id:string;code:string;zone:string;admin:string;state:'READY'|'RESERVED'|'IN_TREATMENT'|'CLEANING'}

@@ -1,3 +1,4 @@
+import {useState} from 'react'
 import LocalDateField from '../../components/LocalDateField'
 import {ToggleSwitch} from '../../shared/ui/ToggleSwitch'
 import {useEditorState} from './EditorMemory'
@@ -82,13 +83,39 @@ function update(ui:UI,flags:Flags,changes:Partial<Flags>,close:()=>void){
     'Đã cập nhật cấu hình.',()=>{close();window.dispatchEvent(new Event('clinicflow-settings'))})
 }
 
+function Conflict({ui,close,current,draft}:{ui:UI;close:()=>void;current:(value:Config)=>string;draft:string}){
+  const [snapshot,show]=useState<Config|null>(null)
+  const [reading,check]=useState(false)
+  const [failed,fail]=useState(false)
+  if(!ui.uncertain||ui.busy)return ui.feedback
+  async function compare(){
+    check(true)
+    fail(false)
+    show(null)
+    try{show(await readConfig(ui.user))}
+    catch{fail(true)}
+    finally{check(false)}
+  }
+  return <div className={s.conflict}>
+    {ui.feedback}
+    {snapshot&&<section role="status"><p>Đang áp dụng · {current(snapshot)}</p><p>Bản nháp · {draft}</p></section>}
+    {failed&&<p role="alert">Chưa tải được bản mới. Kiểm tra kết nối và quyền.</p>}
+    <div className={s.between}>
+      <button type="button" disabled={reading} onClick={()=>void compare()}>{reading?'Đang tải…':'Xem thay đổi mới nhất'}</button>
+      <button type="button" disabled={reading} onClick={()=>ui.confirm.ask({title:'Tải lại và bỏ bản nháp?',
+        message:'Đóng trình sửa và lấy cấu hình mới nhất.',cancel:'Giữ bản nháp',action:'Tải lại',danger:true,run:close})}>Tải lại dữ liệu</button>
+    </div>
+  </div>
+}
+
 function Period({flags,ui,close}:{flags:Flags;ui:UI;close:()=>void}){
   const [days,number,restored]=useEditorState('days',String(flags.days))
   const [basis,choose]=useEditorState('basis',flags.basis)
   const [version]=useEditorState('period-version',flags.version)
   const conflict=version!==flags.version
   const valid=Number.isInteger(+days)&&+days>0&&+days<=2147483647
-  return <Drawer title="Chỉnh kỳ xuất hồ sơ" restored={restored} close={close} busy={ui.busy} feedback={ui.feedback}
+  return <Drawer title="Chỉnh kỳ xuất hồ sơ" restored={restored} close={close} busy={ui.busy}
+    feedback={<Conflict ui={ui} close={close} current={v=>v.flags.days+' '+basisName(v.flags.basis)} draft={days+' '+basisName(basis)}/>}
     footer={<button className={s.primary} disabled={conflict||!valid||ui.uncertain||ui.busy||(+days===flags.days&&basis===flags.basis)}
       onClick={()=>ui.confirm.ask({title:'Đổi cách tính cho kỳ tiếp theo?',
         message:flags.days+' '+basisName(flags.basis)+' → '+days+' '+basisName(basis)+'\nKỳ đã mở vẫn dùng phiên bản cũ.',
@@ -158,7 +185,9 @@ function CalendarEditor({target,data,ui,close}:{target:Target;data:Schedule;ui:U
     ui.confirm.ask({title:'Cập nhật lịch làm việc?',message:day+'\n'+span(old?.windows??fallback)+' → '+span(sorted)+
       '\nKhông đổi giờ của ca đang mở.',action:'Lưu lịch',run:()=>void ui.run(()=>save(editCalendar(data,next,reason),ui.user),'Đã lưu lịch làm việc.',close)})
   }
-  return <Drawer restored={restored} title={weekday?'Chỉnh lịch '+day:'Ngày nghỉ và mở bù'} close={close} busy={ui.busy} feedback={ui.feedback}
+  return <Drawer restored={restored} title={weekday?'Chỉnh lịch '+day:'Ngày nghỉ và mở bù'} close={close} busy={ui.busy}
+    feedback={<Conflict ui={ui} close={close} draft={day+' · '+span(sorted)} current={({schedule:{calendar}})=>day+' · '+span(
+      weekday?weekly(calendar,weekday):calendar.exceptions?.find(row=>row.date===date)?.windows??weekly(calendar,dayOf(date)))}/>}
     footer={<button className={s.primary} disabled={conflict||bad||duplicate||(!weekday&&!date)||!reason.trim()||ui.busy||ui.uncertain} onClick={commit}>Lưu lịch</button>}>
     <div className={s.form}>{restored&&<p role="status">{conflict?'Lịch đã đổi. So sánh lịch hiện tại với nháp bên dưới và đóng để tải lại.':'Đã khôi phục nháp. Kiểm tra lại trước khi lưu.'}</p>}{!weekday&&<label>Ngày áp dụng<LocalDateField type="date" value={date} readOnly={!!existing} onValue={value=>setDate(value)}/>
       {duplicate&&<small role="alert">Ngày đã có lịch riêng. Chọn Chỉnh trên dòng tương ứng.</small>}</label>}
@@ -170,7 +199,7 @@ function CalendarEditor({target,data,ui,close}:{target:Target;data:Schedule;ui:U
         return <section key={w.code}><label className={s.choice}>
           <input type="checkbox" checked={!!row} onChange={()=>set(row?shifts.filter(a=>a!==row):[...shifts,w])}/>Ca {shiftName(w.code)}</label>
           {row&&<div className={s.pair}>{(['start','end'] as const).map(key=><label key={key}>{key==='start'?'Bắt đầu':'Kết thúc'}
-            <input type="time" value={row[key]} onChange={e=>set(shifts.map(r=>r===row?{...r,[key]:e.target.value}:r))}/></label>)}</div>}
+            <LocalDateField type="time" value={row[key]} onValue={value=>set(shifts.map(r=>r===row?{...r,[key]:value}:r))}/></label>)}</div>}
         </section>
       })}
       {bad&&<small role="alert">Chọn ít nhất một ca, không trùng giờ và dài hơn {c.cutoffBeforeEndMinutes} phút.</small>}

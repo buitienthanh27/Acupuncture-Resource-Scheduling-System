@@ -4,6 +4,8 @@
 
 ## 1. Từ thao tác đến giao diện
 
+**Thử trong 3 giây.** Mở trang với dữ liệu thử, yêu cầu người trực nói đúng tên hoặc mã người bệnh, trạng thái và việc tiếp theo. Trang quản trị thay người bệnh bằng bản ghi hoặc cấu hình đang chọn. Khi có đính chính, đưa trường khác biệt lên trước lịch sử. Tại bước xác nhận, nêu hệ quả và phạm vi hiệu lực trước nút quyết định. Kiểm thử Chrome xác minh nội dung và hành vi. Thời gian nhận biết cần thử riêng với người trực.
+
 Trước khi dựng luồng, áp dụng [quy tắc đối chiếu YHCT và báo cáo từng màn hình](../process/yhct-vietnam.md). Lấy công việc thực tế của khách làm điểm xuất phát cho thao tác, cách gọi và thứ tự xử lý trong giới hạn đã xác minh. Sau mỗi đợt thiết kế và mỗi phần đã triển khai, gửi ảnh hoặc bản xem được, hướng dẫn từng chức năng, quyền, kết quả, ngoại lệ và điểm cần chủ dự án duyệt. Dán nhãn rõ bản thiết kế, ảnh kiểm thử và nội dung chưa chạy.
 
 Với phần giao diện mới hoặc đang chỉnh, áp dụng cách tổ chức của `E:\DuThanhDuoc\ReactJs-Super\Shopee\ShopeeClone`. Trang nằm ở `src/frontend/src/pages/<TênTrang>` với `index.ts` và `components/<TênComponent>` cho thành phần chỉ dùng tại trang. Thành phần dùng chung nằm ở `src/frontend/src/components`. Tách hook vào `hooks`, hợp đồng kiểu vào `types/*.type.ts`, lời gọi theo miền vào `apis/*.api.ts` và dùng một client HTTP tại `utils/http.ts`. Xem [MedicalRecords](../../src/frontend/src/pages/MedicalRecords/MedicalRecords.tsx). Tái sử dụng khung điều hướng, phiên, quyền, SSE và các primitive giao diện ClinicFlow đang có.
@@ -91,6 +93,20 @@ Mỗi thao tác có phản hồi bằng trạng thái, màu, chữ hoặc chuy�
 | `features/<nghiệp vụ>/` | Dữ liệu, quyền, lệnh, nội dung cụ thể và thành phần chỉ dùng trong tính năng. Không nhập trực tiếp UI nội bộ của tính năng khác. |
 
 Dùng lại `features/Confirmation.tsx` khi chưa tách. Khi chuyển vị trí, chuyển người dùng cũ sang cùng một triển khai có kiểm thử. Không duy trì hai bộ modal. Màu hiện có ở [App](../../src/frontend/src/app/App.module.css) và [Nguồn lực](../../src/frontend/src/features/resources/Resources.module.css) còn khác nhau. Hợp nhất theo từng phần được giao, kể cả portal.
+
+### Khung chọn component
+
+Dùng một bộ giao diện ClinicFlow. Đối chiếu mẫu theo nhu cầu dưới đây trước khi viết mới. Khi có nhiều thư viện trùng chức năng, chọn một cách tương tác phù hợp và triển khai trong component chung. Không đưa dữ liệu khám vào dịch vụ trực tuyến. Giữ bản chạy độc lập với CDN giao diện.
+
+| Nhu cầu | Nguồn tham khảo | Giới hạn áp dụng |
+|---|---|---|
+| Phản hồi ngay tại nút | [beUI](https://beui.dev/micro-interactions/copy-button), [Arc UI](https://uiarc.dev/components/copy-button) | `CopyField` chuyển biểu tượng và nhãn sau khi chép thành công. Nếu bị chặn, chọn sẵn văn bản. Giữ xác nhận nghiệp vụ riêng. |
+| Chuyển động ngắn | [Bencho](https://bencho.dev/about), [Kobra](https://kobra.systems/), [Transitions.dev](https://transitions.dev/terms.html) | Dùng token chung, không âm thanh tự phát. Hỗ trợ giảm chuyển động, không làm chậm ghi nhận. |
+| Bố cục, bảng và bộ lọc | [BoardUI](https://www.boardui.com/license) | Duy trì phân cấp tiêu đề, hàng dữ liệu và một hành động chính. Hàng chọn dùng nền nhẹ, giữ focus bàn phím. |
+| Biểu đồ | [EvilCharts](https://evilcharts.com/docs/recharts/installation) | Chỉ dùng cho số liệu có căn cứ, giữ số và nhãn đọc được, kiểm chi phí phụ thuộc trước khi nhập. |
+| Lớp nổi và hình ảnh | [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs), [HorizonX](https://horizonx.so/) | Kính nhẹ cho lớp nổi. Form, bảng, dữ liệu đối chiếu và cảnh báo giữ nền đặc. Không dùng hiệu ứng nền trang trí trong luồng khám. |
+
+Các liên kết được đối chiếu từ tên trên ảnh, cần xác minh đúng dự án và giấy phép của từng thành phần trước khi sao chép mã hoặc tài nguyên. 7.49 áp dụng cách tương tác của hai nút Copy trên bằng React và CSS Modules sẵn có. Không nhập mã nhà cung cấp, không thêm gói, font, âm thanh hoặc khóa dịch vụ. Không suy ra quyền dùng bản Pro từ nhãn miễn phí.
 
 ## 6. Kiểm trước khi nghiệm thu UI
 

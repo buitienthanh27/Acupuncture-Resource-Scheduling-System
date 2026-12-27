@@ -2,7 +2,7 @@ import {useId,useState,type ComponentPropsWithoutRef} from 'react'
 import s from './LocalDateField.module.css'
 
 type Props=Pick<ComponentPropsWithoutRef<'input'>,'lang'|'min'|'max'|'step'|'required'|'disabled'|'readOnly'|'onBlur'|'aria-invalid'|'aria-describedby'>&{
-  type:'date'|'datetime-local';value:string;onValue:(value:string)=>void
+  type:'date'|'datetime-local'|'time';value:string;onValue:(value:string)=>void
 }
 
 // Wall-clock values must not be converted through the device time zone.
@@ -34,10 +34,18 @@ export default function LocalDateField({value,onValue,type,min,max,step,disabled
   const error=useId()
   const timed=type==='datetime-local'
   const seconds=step==='1'
-  const hint='dd/mm/yyyy'+(timed?seconds?' hh:mm:ss':' hh:mm':'')
+  const hint=type==='time'?'hh:mm':'dd/mm/yyyy'+(timed?seconds?' hh:mm:ss':' hh:mm':'')
   const invalid=!disabled&&!value&&!!partial
-  const formatError='Kiểm tra ngày, giờ theo mẫu '+hint
+  const formatError=type==='time'?'Nhập giờ 00:00–23:59.':'Kiểm tra ngày, giờ theo mẫu '+hint
   function change(raw:string){
+    if(type==='time'){
+      const text=raw.replace(/^(\d\d)(?=\d)/,'$1:')
+      const valid=/^([01]\d|2[0-3]):[0-5]\d$/.test(text)
+      set(valid?'':text)
+      touch(false)
+      onValue(valid?text:'')
+      return
+    }
     const text=/^\d{4}-/.test(raw)?raw:formatDigits(raw)
     const iso=parse(text,timed,seconds)
     set(iso?'':text)
@@ -53,9 +61,9 @@ export default function LocalDateField({value,onValue,type,min,max,step,disabled
       onBlur={event=>{touch(true);onBlur?.(event)}} onChange={event=>change(event.target.value)}/>
     <span className={s.calendar}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-        <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2v6m8-6v6"/>
+        {type==='time'?<><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></>:<><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2v6m8-6v6"/></>}
       </svg>
-      <input type={type} aria-label="Chọn từ lịch" min={min} max={max} step={step}
+      <input type={type} aria-label={type==='time'?'Chọn giờ':'Chọn từ lịch'} min={min} max={max} step={step}
         disabled={disabled} readOnly={readOnly} value={value} onChange={e=>change(e.target.value)}
         onClick={e=>{
           if(readOnly||!e.currentTarget.showPicker)return

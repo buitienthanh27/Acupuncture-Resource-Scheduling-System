@@ -145,6 +145,13 @@ export class PgFlow implements FlowStore {
       v.bp_measured_at IS NOT NULL AS measured, e.exam_desk_id AS desk,e.examiner_employee_id AS doctor,
       (v.bp_review_required AND v.bp_reviewed_at IS NULL) AS "screeningPending",
       e.version AS "examVersion",t.bed_id AS bed,t.status AS "sessionStatus",
+      CASE WHEN t.status='AWAITING_CLEANUP' THEN (
+        SELECT CASE WHEN r.cleanup_started_at IS NOT NULL THEN 'CLEANING'
+                    WHEN r.bed_vacated_at IS NOT NULL THEN 'VACATED' ELSE 'WAITING' END
+        FROM resource_reservations r WHERE r.session_id=t.id AND r.resource_kind='BED'
+          AND r.resource_id=t.bed_id AND r.status='ACTIVE' AND r.reservation_phase='ACTUAL' AND r.cleanup_confirmed_at IS NULL
+        ORDER BY lower(r.occupied_range) DESC,r.id DESC LIMIT 1
+      ) END AS "cleanupStage",
       t.treatment_outcome AS "treatmentOutcome",
       t.version AS "sessionVersion",coalesce(t.dispatch_explanation->'workIssues','[]'::jsonb) AS issues,
       CASE WHEN c.status='ACTIVE' AND c.completed_sessions>=c.total_sessions

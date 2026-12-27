@@ -17,7 +17,8 @@ const vietnamTime=new Intl.DateTimeFormat('sv-SE',{
 const inputTime=(at:number)=>vietnamTime.format(at).replace(' ','T')
 const displayTime=(at:number)=>vietnamTime.format(at).replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1')
 
-export function ProxyCompletion({data,visit,stepId,viewer,caption,location,control,close}:{
+export function ProxyCompletion({data,visit,stepId,viewer,recorder,caption,location,control,close}:{
+  recorder:string
   data:Board;visit:BoardVisit;stepId:string;viewer:string;caption:string;location:string;control:Control;close:()=>void
 }){
   const [detail,load]=useState<Detail>()
@@ -26,7 +27,7 @@ export function ProxyCompletion({data,visit,stepId,viewer,caption,location,contr
   const [submitFailed,submitFail]=useState(false)
   const errorId=useId()
   const sourceId=useId()
-  const {ask,modal}=useConfirmation(control.busy)
+  const {ask,modal}=useConfirmation(control.busy,[visit.visitId,visit.sessionVersion,stepId,data.configVersion,data.epoch].join('/'))
   const {visitId,sessionVersion}=visit
   const now=useClock(data.now)
   useEffect(()=>{
@@ -50,7 +51,15 @@ export function ProxyCompletion({data,visit,stepId,viewer,caption,location,contr
   function submit(){
     if(!available||!detail||!step||!performer||!source||!reason.trim()||!ended||invalidTime)return
     ask({title:'Xác nhận ghi thay công đoạn?',
-      message:caption+' · '+method+' · '+performer.name+'. Hoàn tất lúc '+displayTime(effectiveAt)+' (giờ Việt Nam).',
+      message:[caption,location].filter(Boolean).join(' · '),
+      details:<dl className={s.proxyFacts}>
+        <dt>Thủ thuật</dt><dd>{method}</dd>
+        <dt>Người thực hiện</dt><dd>{performer.name}</dd>
+        <dt>Người ghi thay</dt><dd>{recorder}</dd>
+        <dt>Căn cứ</dt><dd>{sources[source]}</dd>
+        <dt>Hoàn tất thực tế</dt><dd>{displayTime(effectiveAt)} (giờ Việt Nam)</dd>
+        <dt>Lý do</dt><dd>{reason.trim()}</dd>
+      </dl>,
       action:'Xác nhận ghi thay',run:async()=>{
         submitFail(false)
         if(await control.send(detail,{action:'PROXY_COMPLETE',visitId,sessionVersion:detail.sessionVersion,stepId,

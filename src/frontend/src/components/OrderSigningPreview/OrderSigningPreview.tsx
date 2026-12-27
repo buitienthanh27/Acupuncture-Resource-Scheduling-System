@@ -13,7 +13,7 @@ type Props={
 
 export default function OrderSigningPreview({group,primary,secondary,total,methods,combined,duration,reviews}:Props){
   return <div className={s.preview}>
-    <section className={s.scope} aria-label="Phạm vi áp dụng">
+    <section className={s.scope} data-duration={duration} aria-label="Phạm vi áp dụng">
       <strong>{duration==='VISIT'?'Chỉ áp dụng cho buổi này':
         duration==='COURSE'?'Áp dụng từ buổi này đến hết đợt':'Chỉ định cho đợt điều trị'}</strong>
       <small>{duration==='VISIT'?'Buổi sau dùng lại chỉ định trước nếu còn hiệu lực.':
@@ -32,6 +32,6 @@ export default function OrderSigningPreview({group,primary,secondary,total,metho
         <th scope="row">{i+1}. {method.name}</th><td>{method.totalMinutes===undefined?'—':method.totalMinutes+' phút'}</td>
       </tr>)}</tbody>
     </table>
-    {!!reviews?.length&&<small>{reviews.join(' · ')}</small>}
+    {!!reviews?.length&&<strong>{reviews.join(' · ')}</strong>}
   </div>
 }

@@ -8,12 +8,12 @@ type Props=Omit<ComponentPropsWithoutRef<'select'>,'multiple'|'size'>
 
 // Keep the form's select, constraints and change handler as the single source of truth.
 export default function SearchSelect({children,...props}:Props){
-  const [picker,open]=useState<{field:HTMLSelectElement;query:string}>()
+  const [picker,open]=useState<{field:HTMLSelectElement;query:string;keyboard:boolean}>()
   if(picker&&props.disabled)open(undefined)
-  function start(field:HTMLSelectElement,query=''){
+  function start(field:HTMLSelectElement,query='',keyboard=false){
     if(field.matches(':disabled'))return
     field.focus({preventScroll:true})
-    open({field,query})
+    open({field,query,keyboard})
   }
   return <>
     <select {...props} aria-haspopup="dialog" aria-expanded={!!picker} data-search-select=""
@@ -25,13 +25,13 @@ export default function SearchSelect({children,...props}:Props){
         if(!show&&(e.altKey||e.key.length!==1))return
         e.preventDefault()
         e.stopPropagation()
-        start(e.currentTarget,show?'':e.key)
+        start(e.currentTarget,show?'':e.key,true)
       }}>{children}</select>
     {picker&&!props.disabled&&<Picker {...picker} dismiss={()=>open(undefined)}/>}
   </>
 }
 
-function Picker({field,query,dismiss}:{field:HTMLSelectElement;query:string;dismiss:()=>void}){
+function Picker({field,query,keyboard,dismiss}:{field:HTMLSelectElement;query:string;keyboard:boolean;dismiss:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   const input=useRef<HTMLInputElement>(null)
   const list=useId()
@@ -70,7 +70,7 @@ function Picker({field,query,dismiss}:{field:HTMLSelectElement;query:string;dism
     position()
     if(node.showModal)node.showModal()
     else node.open=true
-    if(query||innerWidth>680&&!window.matchMedia?.('(pointer:coarse)').matches)input.current?.focus()
+    if(keyboard||query||innerWidth>680&&!window.matchMedia?.('(pointer:coarse)').matches)input.current?.focus()
     else node.querySelector('button')?.focus({preventScroll:true})
     window.addEventListener('resize',position)
     // Never carry a highlighted choice across a live permission or resource change.
@@ -85,7 +85,7 @@ function Picker({field,query,dismiss}:{field:HTMLSelectElement;query:string;dism
       node.close?.()
       if(field.isConnected)field.focus({preventScroll:true})
     }
-  },[field,query])
+  },[field,query,keyboard])
   useLayoutEffect(()=>{
     if(active)document.getElementById(list+'-'+active.index)?.scrollIntoView?.({block:'nearest'})
   },[active,list])

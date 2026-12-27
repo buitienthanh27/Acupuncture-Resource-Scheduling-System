@@ -29,10 +29,12 @@
 }
 @media(max-width:760px){
   .doctorBody .vitals{margin-bottom:8px}
+  .doctorFoot.doctorFoot{padding:6px;gap:5px}
+  .doctorFoot.doctorFoot button{font-size:13px;padding:6px 8px}
   .doctorFoot .signActions{flex:1 1 auto;justify-content:flex-end}
 }
 @media(max-width:360px){
-  .doctorFoot>button{font-size:12px;padding:6px 8px}
+  .doctorFoot.doctorFoot>button{flex:1 1 0;min-width:0;font-size:13px;line-height:1.3;padding:5px 8px;text-wrap:balance}
   .doctorFoot .signActions{flex-basis:100%}
   .doctorFoot .signActions button{padding-inline:8px}
 }
@@ -243,3 +245,4 @@ button.toggle.toggle{display:none}
 .cleanup{padding:6px 2px;gap:12px}
 .cleanup time{font-size:clamp(32px,10vw,42px);letter-spacing:-.03em}
 .taskBody .tasks:empty{display:none}
+.bedTop .cleanup{font-size:13px;color:var(--cf-warning);font-weight:600}

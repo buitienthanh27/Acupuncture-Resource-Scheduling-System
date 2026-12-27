@@ -27,14 +27,14 @@ export default function BookTransfer({data,job,entry,control,options,fresh,appli
   if(!active&&!recipients.length)return null
   function request(){
     if(!recipient)return
-    ask({title:'Chuyển nhập nháp?',message:job.patientCode+' · '+recipient.name+' · Theo sổ đã ký',
-      action:'Chuyển nháp',run:async()=>{
-        if(await control.send(data,{...key,action:'REQUEST_DRAFT',recipientId,entry},'Đã chuyển nháp.'))open(false)
+    ask({title:'Gửi yêu cầu nhập theo sổ?',message:job.patientName+' · '+job.patientCode+' · '+recipient.name+' · Theo sổ đã ký',
+      action:'Gửi yêu cầu',run:async()=>{
+        if(await control.send(data,{...key,action:'REQUEST_DRAFT',recipientId,entry},'Đã gửi yêu cầu.'))open(false)
       }})
   }
   function recall(){
     if(!row)return
-    ask({title:'Thu hồi nháp?',message:job.patientCode+' · '+row.recipient+' sẽ không thể gửi thêm. Bác sĩ tự nhập.',
+    ask({title:'Thu hồi nháp?',message:job.patientName+' · '+job.patientCode+' · '+row.recipient+' sẽ không thể gửi thêm. Bác sĩ tự nhập.',
       action:'Thu hồi',run:()=>void control.send(data,{...key,action:'RECALL_DRAFT'},'Đã thu hồi yêu cầu.')})
   }
   return <section aria-label="Nháp theo sổ" className={s.block}>
@@ -56,7 +56,7 @@ export default function BookTransfer({data,job,entry,control,options,fresh,appli
         <option value="">Chọn người nhập</option>{recipients.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
       </SearchSelect>
       <button disabled={control.busy} onClick={()=>open(false)}>Hủy</button>
-      <button className={s.primary} disabled={locked||!recipient} onClick={request}>Chuyển nháp</button>
+      <button className={s.primary} disabled={locked||!recipient} onClick={request}>Gửi yêu cầu</button>
     </div>}
     {returned&&<>
       {applied?<details className={s.more}><summary>Xem đối chiếu</summary>
@@ -64,7 +64,7 @@ export default function BookTransfer({data,job,entry,control,options,fresh,appli
         <BookComparison before={row.before} entry={row.entry} catalog={options}/>}
       {row.configVersion!==data.configVersion?<p role="alert">Danh mục đã đổi. Thu hồi và đối chiếu lại.</p>:
         applied?<small role="status">Đã đưa bản {row.version} vào chỉ định</small>:
-        <button className={s.primary} disabled={locked} onClick={()=>apply(row.entry,row.version)}>Dùng bản nháp</button>}
+        <button className={s.primary} disabled={locked} onClick={()=>apply(row.entry,row.version)}>Áp dụng bản nháp</button>}
     </>}
     {modal}
   </section>

@@ -8,6 +8,7 @@ import {clinicDate} from '../../dist/backend/domain/shared/clinic-date.js'
 export async function exerciseRecordRecheck({writer,password,checker,receiver,fixture,click,button,confirm,layout,setPolicy}){
   const {pool}=fixture
   const midnight=process.argv.includes('--midnight')
+  const browserEntry=process.argv.includes('--legacy-entry')
   const uow=new PgUnitOfWork(pool)
   await uow.run(async tx=>{
     const client=uow.resolve(tx)
@@ -77,6 +78,13 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
       headers:{Origin:x.origin,'X-CSRF-Token':auth.csrfToken,'Idempotency-Key':key},
       data:{expectedRecoveryEpoch:d.epoch,expectedConfigVersion:d.configVersion,command}})
   }
+  if(browserEntry){
+    await receiver.page.route('**/*',async route=>{
+      if(route.request().resourceType()!=='document')return route.continue()
+      const response=await route.fetch()
+      await route.fulfill({response,headers:{...response.headers(),'permissions-policy':'clipboard-write=(), clipboard-read=()'}})
+    })
+  }
   await Promise.all([checker.login('records','RECORDS'),receiver.login('discharge','RECORDS')])
   await row(receiver).click()
   await submit('Chỉ hoàn thiện','Xác nhận hoàn thiện')
@@ -89,9 +97,10 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   const {periods}=composeRecordReconciliation(uow,async()=>null,()=>{})
   const target={patientId:source.patient,courseId:source.course,visitId:source.visit,day:source.day}
   const days=new Set([source.day,clinicDate(+source.finish-120000)])
-  setPolicy(async(_tx,{actor},key)=>actor.position==='RECORDS' && actor.accountId===source.recipient &&
+  let access='write'
+  setPolicy(async(_tx,{actor},key)=>access!=='none' && actor.position==='RECORDS' && actor.accountId===source.recipient &&
     key.patientId===source.patient && key.courseId===source.course && key.visitId===source.visit && days.has(key.day)
-    ?{readable:fields,confirmable:fields}:null)
+    ?{readable:fields,confirmable:access==='write'?fields:[]}:null)
   const entry=async(x,route,data,status=200,key)=>{
     const {csrfToken}=await (await x.get('auth/me')).json()
     const response=await x.request.post(x.origin+'/api/v1/legacy-entry/'+route,{
@@ -100,6 +109,13 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
     return response.json()
   }
   await entry(checker,'fields',target,403)
+  if(browserEntry){
+    const {exerciseEntry}=await import('./legacy-clipboard.mjs')
+    await exerciseEntry({page:receiver.page,pool,target,row:row(receiver),midnight,
+      grant:next=>{access=next},changeEmployee:()=>amend(first,second,'Phiếu đối chiếu A'),
+      changeTime:()=>amend(second,{...second,end:first.end-(midnight?120000:60000)},'Phiếu đối chiếu B')})
+    return
+  }
   const previous=new Map()
   const review=async expected=>{
     const current=await entry(receiver,'fields',target)

@@ -32,6 +32,9 @@ Với bảng tăng liên tục, rà đường đọc và ghi khi thêm truy vấ
 
 ## UI/UX web bắt buộc cho cả 7 module
 
+- Quy tắc 3 giây. Khi mở màn hình, phải nhận ra ngay người bệnh hoặc đối tượng đang xử lý, trạng thái và hành động tiếp theo. Đưa khác biệt cần kiểm lên trước, mở lịch sử và giải thích khi cần. Trước khi xác nhận quyết định điều trị, nêu rõ phạm vi, căn cứ cần thiết và hệ quả. Đo với người dùng trước khi kết luận đạt 3 giây.
+- Dùng [khung chọn component](Docs/design/frontend.md#khung-chọn-component) xuyên suốt. Ưu tiên thành phần chung hiện có, chọn mẫu đã kiểm từ các thư viện chủ dự án đưa, tích hợp một lần theo kiến trúc web. Ghi nguồn, giấy phép nếu nhập mã, kiểm thực tế trên bàn phím và cảm ứng. Tránh gạch màu cạnh trái cho vùng chọn hoặc cảnh báo và tránh hiệu ứng che dữ liệu.
+
 - Trước khi thiết kế hay sửa UI, đọc [chuẩn frontend](Docs/design/frontend.md) theo tác vụ và đối chiếu màn tương đương trong Hệ thống. [Stitch](Docs/design/stitch/README.md) chỉ để tham khảo. Chủ động tối ưu số thao tác, độ rõ và tính dễ dùng trong phạm vi nghiệp vụ, dữ liệu và quyền đã chốt. Dùng UI UX Pro Max cho khả năng sử dụng, Taste cho bố cục và chuyển động, Impeccable và SAP để rà độ rõ, mật độ.
 - Tái dùng [component chung](src/frontend/src/shared/ui), [token](src/frontend/src/shared/styles/tokens.css) và CSS Modules. Tách phần tương tác dùng lại khỏi logic từng trang. Ưu tiên [React Bits](https://reactbits.dev/get-started/introduction) khi thiếu thành phần phù hợp. Kiểm TypeScript, phụ thuộc, giấy phép, bàn phím, hiệu năng và giảm chuyển động trước khi tích hợp. Tránh viết lại hiệu ứng riêng cho từng module.
 - Theo phong cách Apple Liquid Glass tối giản. Giữ nền sáng, xanh ngọc và một lớp kính nhẹ ở thanh điều khiển nổi hoặc menu. Bảng, hồ sơ, form và cảnh báo dùng nền đặc, tương phản rõ. Danh sách tận dụng chiều cao còn lại kể cả khi ít dữ liệu.

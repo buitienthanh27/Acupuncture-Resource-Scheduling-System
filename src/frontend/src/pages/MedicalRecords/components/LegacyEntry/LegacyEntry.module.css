@@ -1,0 +1,33 @@
+.open.open{min-height:44px;flex-shrink:0;color:var(--cf-green)}
+.identity,.progress,.title{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.identity{column-gap:12px;color:var(--cf-secondary)}
+.identity strong{font-size:17px;color:var(--cf-text)}
+.identity time{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.identity select{min-height:44px;color:var(--cf-text)}
+.progress{min-height:44px;margin-block:-6px;color:var(--cf-green)}
+.progress span{font-size:13px}
+.progress button{margin-inline-start:auto;min-width:44px;min-height:44px;padding:10px}
+.group{min-width:0}
+.group h3{padding:8px 0}
+.row{display:grid;gap:8px;min-width:0;padding:15px 0;border-top:1px solid var(--cf-rule)}
+.row:last-child{padding-bottom:0}
+.title{justify-content:space-between;gap:4px 10px;color:var(--cf-secondary)}
+.title span{display:inline-flex;gap:4px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+.row[data-state=CONFIRMED] .title span{color:var(--cf-success)}
+.row[data-state=RECHECK] .title span{color:var(--cf-warning);font-weight:700}
+.title svg{width:16px;height:16px}
+.row textarea{padding:8px;resize:vertical;user-select:text}
+.error button,.row .confirm{min-height:44px}
+.progress svg{width:18px;height:18px}
+.row .confirm{background:var(--cf-tint);border-color:transparent;color:var(--cf-green)}
+.row .confirm:hover:enabled{background:var(--cf-selected)}
+.check{display:grid;gap:8px;overflow-wrap:anywhere}
+.check p:last-child{font-size:14px;color:var(--cf-secondary)}
+.error{display:grid;justify-items:start;gap:12px;color:var(--cf-danger)}
+@media(max-width:480px){
+  .open.open{font-size:13px;padding-inline:10px}
+  .identity{gap:5px 10px}
+  .identity strong{flex-basis:100%}
+  .row{padding-block:12px}
+  .row textarea{font-size:16px}
+}

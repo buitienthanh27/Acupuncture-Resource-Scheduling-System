@@ -2,6 +2,7 @@
 .content>div:first-child{margin-bottom:0}
 .content>label,.content>section{display:grid;gap:var(--cf-gap);min-width:0}
 .content>label{font-weight:600}
+.content>details>summary{min-height:44px;padding:10px 0;font-weight:600;color:var(--cf-green);cursor:pointer}
 .content :is(select,textarea){width:100%;font-weight:400}
 .content p{white-space:pre-wrap;color:var(--cf-secondary)}
 .content section p{color:var(--cf-text)}
@@ -26,7 +27,7 @@
 .correctionNote{display:grid;gap:2px}
 .correctionNote strong{margin-inline-end:6px;color:var(--cf-text)}
 .reviewContent .closure .correctionNote p,.reviewContent .nextStep{color:var(--cf-secondary)}
-.nextStep{padding:8px 10px;border-inline-start:3px solid var(--cf-green);background:var(--cf-canvas);font-size:13px}
+.nextStep{padding:8px 10px;border-radius:var(--cf-radius);background:var(--cf-canvas);font-size:13px}
 .auditTimeline summary{display:list-item;padding:7px 0}
 .auditTimeline summary span{margin-inline-start:10px;color:var(--cf-secondary);font-size:12px}
 .auditTimeline ol{display:grid;gap:8px;margin:2px 0 0 5px;padding:2px 0 2px 14px;border-inline-start:1px solid var(--cf-rule);list-style:none}

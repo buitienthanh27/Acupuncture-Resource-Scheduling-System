@@ -203,6 +203,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
           onClick={()=>leave(()=>changeRole(p))}>Chuyển sang {names[p]}</button>)}
         <button disabled={busy} onClick={()=>leave(logout)}>Đăng xuất</button></div>
       {doctor&&<div className={s.accountMenu}>
+        <b aria-hidden="true">{title}</b>
         <span aria-hidden="true" title={user.displayName}>{user.displayName}</span>
         <ActionMenu label={user.displayName+' · Menu tài khoản'} disabled={busy} actions={[
           {label:'Đổi mật khẩu',run:()=>leave(()=>navigate('/change-password'))},
@@ -235,9 +236,9 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
         station?<Guidance jobs={jobs} source={station} control={stationControl}/>:!root?.error&&<p role="status">Đang tải…</p>
         :allowedPaper&&paper?<PaperCourse jobs={jobs} viewer={user.id} control={stationControl} draft={edit} leave={leave}/>
         :board?
-        root?.data&&'plan' in root.data?<Dispatch viewer={user.id} data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
+        root?.data&&'plan' in root.data?<Dispatch viewer={user.id} recorder={user.displayName||'Tài khoản đang trực'} data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
         :records?<Suspense fallback={<LoadingSkeleton label="Đang tải hồ sơ…"/>}>
-          <MedicalRecords jobs={jobs} selected={selection} target={target} source={source}
+          <MedicalRecords jobs={jobs} selected={selection} target={target} source={source} csrfToken={user.csrfToken}
             detailError={!!detail?.error} viewer={user.id} busy={busy} control={controls} draft={edit} pick={pick}/>
         </Suspense>
         :<div className={s.split+' '+w.columns+(doctor?' '+w.doctorColumns:'')} data-selected={!!target}>

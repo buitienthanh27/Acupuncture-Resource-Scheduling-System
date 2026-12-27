@@ -736,11 +736,13 @@ clinicalSmoke: try {
       await capture(a.page,'3523-ra-nhom-va-ma',a.page.getByRole('region',{name:'Kết quả rà chuỗi mã'}))
     }
     await click(a,'Ký chỉ định')
+    const categoryAction=changeCategory?'Ký và đổi nhóm':'Ký và giữ nhóm'
+    await a.page.getByRole('alertdialog',{name:categoryAction+'?'}).waitFor()
     if(!jointReview)await capture(a.page,changeCategory?'515-ky-doi':'515-ky-giu',a.page.getByRole('alertdialog'))
     if(jointReview)await capture(a.page,'3523-ky-hai-quyet-dinh',a.page.getByRole('alertdialog'))
     const [signed]=await Promise.all([
       a.page.waitForResponse(r=>r.url()===a.origin+'/api/v1/visits/'+id+'/confirm-order'&&r.request().method()==='POST'),
-      confirm(a,'Ký chỉ định')
+      confirm(a,categoryAction)
     ])
     assert.equal(signed.status(),200)
     const result=(await signed.json()).value

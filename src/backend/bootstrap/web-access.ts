@@ -129,14 +129,15 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
   const admin=new PgWebAdmin(uow.resolve)
   const switches=new PgSettings(uow.resolve)
   const settings=new WorkflowSettings(deps,switches)
+  const entry=webLegacyEntry(uow,deps,sessions,()=>events.publish(),legacyPolicy)
   const router=webAccessRouter(host, {
     administration:webAdminRouter(new ReadDirectory(deps,admin),new SaveWebAccount(deps,admin,templates),
       new ActiveSessions(deps,admin),settings,()=>events.publish()),
     templates:templateRouter(new ListTemplates(deps,templates),new ManageTemplate(deps,templates)),
     importEnabled:async tx=>(await switches.read(tx,false)).history,
     workbook:webHistory(uow,deps,sessions,resources,()=>events.publish()),
-    legacyEntry:webLegacyEntry(uow,deps,sessions,()=>events.publish(),legacyPolicy),
-    flow:clinicalFlow(uow,deps,resources,referrals),
+    legacyEntry:entry.router,
+    flow:clinicalFlow(uow,deps,resources,referrals,entry.targets),
     station: new CheckWorkstation(deps), login: new WebLogin(deps), change: new ChangeWebPosition(deps),
     worklist: async (tx, actor, filter) => {
       const { epoch, configVersion } = await resources.forTransaction(tx).operations(false)

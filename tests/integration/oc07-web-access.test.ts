@@ -2475,6 +2475,7 @@ it('POS-18-S5 HTTPS checks field, position, station, target and revision even on
     expect(result.text).not.toContain('CF7-T1')
     expect((await post('fields',target,{})).status).toBe(401)
     expect((await post('fields',target,{Cookie:workerAuth.Cookie})).status).toBe(403)
+    expect((await post('fields',target,{...workerAuth,'X-ClinicFlow-Viewer':randomUUID()})).status).toBe(401)
     for(const key of ['patientId','courseId','visitId','day']){
       const denied=await post('fields',{...target,[key]:key==='day'?'2025-03-07':randomUUID()})
       expect(denied.status).toBe(403)

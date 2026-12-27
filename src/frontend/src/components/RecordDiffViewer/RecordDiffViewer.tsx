@@ -18,7 +18,7 @@ export default function RecordDiffViewer({compact,title,fields,beforeLabel='Trư
   return <section className={s.viewer} data-compact={compact} aria-labelledby={heading}>
     <div className={s.header}>
       <div><h3 id={heading}>{title}</h3>{!compact&&<p>{changed.length} trường thay đổi</p>}</div>
-      <label><input type="checkbox" checked={changedOnly} onChange={event=>setChangedOnly(event.target.checked)}/>
+      <label data-no-dirty=""><input type="checkbox" checked={changedOnly} onChange={event=>setChangedOnly(event.target.checked)}/>
         Chỉ hiện thay đổi</label>
     </div>
     {visible.length?<table className={s.table} aria-labelledby={heading}>

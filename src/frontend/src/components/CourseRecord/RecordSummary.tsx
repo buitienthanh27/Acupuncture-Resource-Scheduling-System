@@ -9,7 +9,8 @@ const when=new Intl.DateTimeFormat('vi-VN',{year:'numeric',month:'2-digit',day:'
 
 export function RecordSummary({data,paperPending,waiting}:{data:Detail;paperPending:boolean;waiting:boolean}){
   const {completed,total,closure,discharged,verified,decision,state}=data
-  const course=decision?'Đã kết thúc đợt':state==='INTERRUPTED'?'Lượt đã dừng':'Đã kết thúc lượt'
+  const early=closure?.outcome==='EARLY_STOP'
+  const course=early?'Đã kết thúc sớm':decision?'Đã kết thúc đợt':state==='INTERRUPTED'?'Lượt đã dừng':'Đã kết thúc lượt'
   const record=discharged?'Đã ghi ra viện':verified?'Đã hoàn thiện hồ sơ':waiting?'Chờ bác sĩ bổ sung':
     decision?'Đang đối chiếu':'Chưa có quyết định kết thúc'
   const paper=closure?.requestReason?'Chờ Điều phối đính chính':paperPending?'Cần kiểm lại giấy':
@@ -21,8 +22,8 @@ export function RecordSummary({data,paperPending,waiting}:{data:Detail;paperPend
       <span>Đã giao cho bạn</span>
     </div>
     <div className={r.progressRow}>
-      <p>Tiến độ liệu trình <strong>{progressText}</strong></p>
-      {total!==null&&total>0&&<progress aria-label="Tiến độ liệu trình" aria-valuetext={progressText}
+      <p>{decision||early?'Đã thực hiện':'Tiến độ liệu trình'} <strong>{progressText}</strong></p>
+      {!early&&total!==null&&total>0&&<progress aria-label="Tiến độ liệu trình" aria-valuetext={progressText}
         max={total} value={Math.min(completed,total)}/>}
     </div>
   </section>

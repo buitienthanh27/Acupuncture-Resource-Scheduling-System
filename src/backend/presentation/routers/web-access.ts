@@ -89,6 +89,11 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
     await api.sessions.execute(res.locals.credential,false,async()=>{throw new DomainError('FORBIDDEN')})
   })
   router.use(api.workbook)
+  router.use('/legacy-entry',(req,res,next)=>{
+    const viewer=req.get('X-ClinicFlow-Viewer')
+    if(viewer&&viewer!==res.locals.credential.subject)throw new DomainError('UNAUTHENTICATED')
+    next()
+  })
   router.use(api.legacyEntry)
   router.use(api.templates)
   if(local)router.use(api.administration)

@@ -1,0 +1,11 @@
+.value{font-size:17px;font-weight:600;color:var(--cf-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--cf-gap);margin-top:3px}
+.actions button{min-height:44px;min-width:8em;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.actions button[data-copied=true]{background:var(--cf-tint);color:var(--cf-success)}
+.icon{display:inline-flex}
+.icon svg{width:18px;height:18px}
+@media(max-width:480px){.actions button{flex:1;min-width:7em;padding-inline:6px}}
+@media(prefers-reduced-motion:no-preference){
+  .icon{animation:appear var(--motion-base) var(--ease-open)}
+}
+@keyframes appear{from{opacity:0;transform:scale(.8) translateY(2px)}}

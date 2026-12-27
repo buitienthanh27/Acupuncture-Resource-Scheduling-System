@@ -33,14 +33,20 @@ export function bucket(v:BoardVisit){
     default:return -1
   }
 }
+function cleanup(v:BoardVisit){
+  if(v.sessionStatus!=='AWAITING_CLEANUP')return null
+  return v.cleanupStage==='CLEANING'?'Đang vệ sinh':v.cleanupStage==='VACATED'?'Chờ vệ sinh':
+    v.cleanupStage==='WAITING'?'Chờ trả giường':'Cần kiểm tra giường'
+}
 function next(v:BoardVisit,board:Board){
+  const stage=cleanup(v)
+  if(stage)return (v.treatmentOutcome?.startsWith('INTERRUPTED')?'Đã dừng · ':'')+stage
   if(v.state==='TEMPORARILY_ABSENT')return 'Tạm vắng'
   if(v.overrun&&!v.overrun.approved)return 'Chờ xác nhận vượt số buổi'
   if(v.state==='WAITING_INITIAL_EXAM')return v.desk?'Đã giao bàn và bác sĩ':'Chờ ghép bàn và bác sĩ'
   if(v.state==='PENDING_ORDER_DETAILS')return 'Chờ bổ sung chỉ định'
   if(v.state==='PENDING_EXTERNAL')return 'Chờ xác minh'
-  if(v.state==='IN_TREATMENT')return v.sessionStatus==='AWAITING_CLEANUP'?
-    v.treatmentOutcome?.startsWith('INTERRUPTED')?'Đã dừng · Chờ trả giường':'Chờ trả giường':'Đang điều trị'
+  if(v.state==='IN_TREATMENT')return 'Đang điều trị'
   if(v.state==='ALLOCATED')return 'Chờ bắt đầu'
   if(!v.measured)return 'Chờ đo huyết áp'
   if(v.screeningPending)return 'Đã đo · Chờ bác sĩ xác nhận'
@@ -78,7 +84,7 @@ function TimeLeft({server,end}:{server:number;end:number}){
   return <b data-due={end<=now}>{end<=now?'Quá dự kiến '+duration(now-end)+' · Kiểm tra bước':'Còn '+duration(end-now)}</b>
 }
 
-export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string;data:Board;jobs:Job[];control:Control;preview:Preview;draft:(v:boolean)=>void}){
+export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{viewer:string;recorder:string;data:Board;jobs:Job[];control:Control;preview:Preview;draft:(v:boolean)=>void}){
   const [screen,tab]=useState(0),[filter,group]=useState(3),[query,search]=useState(''),[room,zone]=useState('')
   const [program,filterProgram]=useState('')
   const [selection,choose]=useState(''),[axis,scale]=useState('bed')
@@ -214,6 +220,7 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
             <div className={w.bedGrid}>
               {beds.map(x=>{
                 const occupied=all.find(v=>v.bed===x.id)
+                const stage=occupied&&cleanup(occupied)
                 const suggestion=!occupied&&(immediate.find(p=>p.bed===x.id)??(current?.bed===x.id?current:null))
                 const id=occupied?.visitId||(suggestion?suggestion.visit:'')
                 const live=occupied?.phases.filter(p=>['IN_PROGRESS','PAUSED'].includes(p.status))??[]
@@ -225,14 +232,15 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
                   data-state={due||reminders.has(id)?'alert':occupied?'live':suggestion?'plan':'empty'} onClick={()=>inspect(id)}>
                   <span className={w.bedTop}>
                     {id&&art}<strong>{x.code}</strong>
-                    {x.admin!=='ACTIVE'&&!occupied?<b>Tạm ngừng</b>:<Status bed={x}/>}
+                    {stage?<b className={w.cleanup}>{stage}</b>:x.admin!=='ACTIVE'&&!occupied?<b>Tạm ngừng</b>:<Status bed={x}/>}
                   </span>
                   {!id&&<span className={w.bedArt}>{art}
                     <small data-off={!!machine&&machine.admin!=='ACTIVE'}>{x.zone} · {machineLabel}</small>
                   </span>}
                   {due&&<b data-due>Chờ nhận báo cáo KTV</b>}
                   {id&&<strong>{suggestion?(immediate.includes(suggestion)?'Đề xuất · ':'Dự kiến · '):''}{caption(id)}</strong>}
-                  {occupied&&!live.length&&<small>{next(occupied,data)}</small>}
+                  {occupied&&!live.length&&!stage&&<small>{next(occupied,data)}</small>}
+                  {stage&&occupied?.treatmentOutcome?.startsWith('INTERRUPTED')&&<small>Đã dừng điều trị</small>}
                   {occupied?.state==='ALLOCATED'&&occupied.phases[0]&&<small>
                     {team(occupied.phases)} · {time(Math.min(...occupied.phases.map(p=>p.plannedStart)))} – {time(Math.max(...occupied.phases.map(p=>p.plannedEnd)))}
                   </small>}
@@ -335,7 +343,7 @@ export function Dispatch({viewer,data,jobs,control,preview,draft}:{viewer:string
         </VisitInterruption>
         {proxyStep&&data.mayConfirmForOther&&can(data,'PROXY_COMPLETE')&&
           <ProxyCompletion key={active.visitId+'/'+proxyStep} data={data} visit={active} stepId={proxyStep}
-            viewer={viewer} caption={caption(active.visitId)} location={location(active.bed)}
+            viewer={viewer} recorder={recorder} caption={caption(active.visitId)} location={location(active.bed)}
             control={control} close={()=>chooseProxy(null)}/>}
       </>}
     </Sheet>}

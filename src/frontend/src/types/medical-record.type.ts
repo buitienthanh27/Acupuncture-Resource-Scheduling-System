@@ -14,6 +14,7 @@ export type RecordHistory={
   reviews:ExecutionReview[]
 }
 export type RecordData={
+  legacyTargets?:LegacyTarget[]
   recordHistory?:RecordHistory;workOpen?:boolean
   courseId?:string;courseVersion?:number;recipients?:RecordRecipient[]
   recordId?:string;recordVersion?:number;decision?:string|null;verified?:boolean;discharged?:boolean
@@ -22,5 +23,12 @@ export type RecordData={
   query?:{id:string;reason:string;reply:string|null}|null
   earlier?:{id:string;reason:string;reply:string;requestedAt:number;repliedAt:number}[]
 }
+export type LegacyTarget={patientId:string;courseId:string;visitId:string;day:string}
+export type EntryField='method'|'employee'|'time'
+export type EntryItemKey={sourceId:string;field:EntryField;revision:string}
+export type EntryReceipt=LegacyTarget & EntryItemKey & {epoch:string;actorId:string;position:string;recordedAt:number}
+export type EntryItem=EntryItemKey & {value:string|null;status:'PENDING'|'CONFIRMED'|'RECHECK';canConfirm:boolean;last?:EntryReceipt}
+export type EntryView=LegacyTarget & {epoch:string;configVersion:number;items:EntryItem[]}
+export type EntryViewer={viewer:string;csrfToken:string}
 export type ClosureWorkRow={visitId:string;patientName:string;patientCode:string;courseNo:number;startedOn:string;completed:number;total:number|null;
   status:'OPEN'|'PAPER'|'CORRECTION_REQUESTED'|'REVIEW_PENDING';discharged:boolean}

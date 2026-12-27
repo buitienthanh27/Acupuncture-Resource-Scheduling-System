@@ -19,7 +19,7 @@ export default function BookReply({data,job,item,control,draft}:Props){
   const locked=control.busy||item.version!==job.version||job.visitVersion!==data.visitVersion
   const ref={visitId:data.visitId,visitVersion:data.visitVersion,examVersion:data.examVersion,draftVersion:item.version}
   function submit(){
-    const action=form.unclear?'Trả để làm rõ':'Gửi bác sĩ'
+    const action=form.unclear?'Trả bác sĩ xác minh':'Gửi bác sĩ'
     ask({title:action+'?',action,message:[job.patientCode,item.doctor,form.unclear?form.reason:
       form.ids.map(id=>catalog.methods.find(m=>m.procedureId===id)?.name).join(' → ')].join(' · '),
       run:()=>void control.send(data,form.unclear?{...ref,action:'CLARIFY_DRAFT',reason:form.reason.trim()}:
@@ -54,9 +54,9 @@ export default function BookReply({data,job,item,control,draft}:Props){
       </div>}
     </div>
     <footer className={s.foot}>
-      <button disabled={locked} onClick={()=>update({unclear:!form.unclear})}>{form.unclear?'Về nháp':'Sổ chưa rõ'}</button>
+      <button disabled={locked} onClick={()=>update({unclear:!form.unclear})}>{form.unclear?'Quay lại bản nháp':'Sổ chưa rõ'}</button>
       <Action busy={control.busy} disabled={locked||(form.unclear?!form.reason.trim():!ready)} onClick={submit}>
-        {form.unclear?'Trả để làm rõ':'Gửi bác sĩ'}</Action>
+        {form.unclear?'Trả bác sĩ xác minh':'Gửi bác sĩ'}</Action>
     </footer>{modal}
   </>
 }

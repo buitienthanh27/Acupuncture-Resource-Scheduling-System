@@ -1,3 +1,4 @@
+import RecordDiffViewer from '../../components/RecordDiffViewer'
 import SearchSelect from '../../components/SearchSelect'
 import LocalDateField from '../../components/LocalDateField'
 import {useEffect,useState,type FormEvent} from 'react'
@@ -168,7 +169,10 @@ export function Audit(){
           {selected.after?.verifiedBy&&<><dt>Người xác minh</dt><dd>{actor({...selected,actor:selected.after.verifiedBy})}</dd></>}
           {selected.after?.hasEvidence!==undefined&&<><dt>Căn cứ</dt><dd>{selected.after.hasEvidence?'Đã ghi nhận':'Chưa ghi'}</dd></>}
         </dl>
-        {detail(selected).length>0&&<div className={s.table}><table><thead><tr><th>Trường</th><th>Trước</th><th>Sau</th></tr></thead>
+        {selected.action==='WORKFLOW_SETTINGS_CHANGED'?<RecordDiffViewer compact title="Thay đổi cấu hình"
+          beforeLabel="Trước" afterLabel="Sau" fields={detail(selected).map(([field,a,b])=>({
+            id:String(field),label:String(field),before:a==null?null:String(a),after:b==null?null:String(b)
+          }))}/>:detail(selected).length>0&&<div className={s.table}><table><thead><tr><th>Trường</th><th>Trước</th><th>Sau</th></tr></thead>
           <tbody>{detail(selected).map(([key,a,b])=><tr key={key}><td>{key}</td><td data-field="Trước">{a??'—'}</td><td data-field="Sau"><strong>{b??'—'}</strong></td></tr>)}</tbody>
         </table></div>}
         {!!selected.after?.dates?.length&&<><p>Ngày liên quan · {selected.after.dates.map(day).join(', ')}</p>

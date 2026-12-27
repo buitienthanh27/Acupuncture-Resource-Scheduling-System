@@ -217,7 +217,7 @@ function Prescription(props:Props & {options:Options}){
     const order=rx.procedures??options.packages.find(p=>p.id===rx.packageId)?.procedureIds??[]
     const methods=order.map(id=>options.methods.find(m=>m.procedureId===id)??{id,name:'Thủ thuật cần đối chiếu'})
     const signedScope=rx.orderScope?.duration
-    ask({title:'Ký bản chỉ định đã duyệt?',message:job.patientName+' · '+job.patientCode,
+    ask({title:signedScope?signingAction(signedScope)+'?':'Ký bản chỉ định đã duyệt?',message:job.patientName+' · '+job.patientCode,
       details:<OrderSigningPreview {...(group?{group}:{})} primary={code} secondary={extra} total={rx.total}
         methods={methods} combined={!!rx.overlapRuleId} duration={signedScope??''}/>,
       action:signedScope?signingAction(signedScope):'Ký bản đã duyệt',
@@ -227,11 +227,14 @@ function Prescription(props:Props & {options:Options}){
   function sign(){
     if(blocked||enabled&&!fits)return
     const label=selectedCode!
-    ask({title:'Ký chỉ định điều trị?',message:job.patientName+' · '+job.patientCode,
+    const groupAction=changingCategory?'Ký và đổi nhóm':'Ký và giữ nhóm'
+    const groupDecision=changingCategory?(currentCategory?.name??'Nhóm hiện tại')+' → '+selectedGroup?.name:'Giữ nhóm '+selectedGroup?.name
+    const action=wantsCategory&&!duration?groupAction:signingAction(duration)
+    ask({title:duration?action+'?':wantsCategory?groupAction+'?':'Ký chỉ định điều trị?',message:job.patientName+' · '+job.patientCode,
       details:<OrderSigningPreview {...(selectedGroup?{group:selectedGroup.name}:{})} primary={label.code}
         secondary={secondaryCodes.map(d=>d.code)} total={+total} methods={list} combined={enabled} duration={duration}
-        reviews={[...(wantsCategory?['Ghi kết quả rà nhóm']:[]),...(needsDiagnosis?['Ghi kết quả rà chuỗi mã']:[])]}/>,
-      action:signingAction(duration),run:()=>void send(data,{...prescription,action:'SIGN_ORDER',
+        reviews={[...(wantsCategory?[groupDecision]:[]),...(needsDiagnosis?['Ghi kết quả rà chuỗi mã']:[])]}/>,
+      action,run:()=>void send(data,{...prescription,action:'SIGN_ORDER',
         ...(wantsCategory?{categoryReview:{expectedGroupId:options.currentCategoryId,...cleanAssessment(form.categoryEvidence)}}:{}),
         ...(needsDiagnosis?{review:{decision:label.code===options.lastCode?'CONTINUE':'ADJUST',...cleanAssessment(form.diagnosisEvidence)}}:{})},
         data.measured?'Đã ký và chuyển sang chờ phân giường.':'Đã ký. Chờ xác nhận đo huyết áp.')})
@@ -290,7 +293,7 @@ function Prescription(props:Props & {options:Options}){
                 {options.primaryGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</SearchSelect></label>
               {categoryNotice&&<p className={s.warning} role="status">{categoryNotice.status==='DUE'
                 ?`Rà nhóm ${selectedGroup?.name} · Ngày ${categoryNotice.day}. Mốc xác nhận ${categoryNotice.origin?.split('-').reverse().join('/')}.`
-                :`Nhóm ${selectedGroup?.name} cần đối chiếu mốc xác nhận.`}</p>}
+                :`Nhóm ${selectedGroup?.name} cần đối chiếu mốc xác nhận. Kiểm tra ngày ghi nhóm trong hồ sơ trước.`}</p>}
               {canRecordSameGroup&&canAssessCategory&&<label className={s.reviewToggle}>
                 <input type="checkbox" checked={form.recordCategory} onChange={e=>update({recordCategory:e.target.checked})}/>
                 Ghi kết quả tiếp tục nhóm bệnh

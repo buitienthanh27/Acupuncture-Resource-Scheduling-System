@@ -83,10 +83,12 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
   return <>
     <div className={s.body}>
       <div className={r.content+' '+(!doctor?r.reviewContent:'')}>
+        {!doctor&&current&&<ExecutionReview key={current.id} review={current}
+          count={pending.length} total={data.recordHistory?.reviews.length??0}/>}
         {!doctor&&!returning&&<p className={r.nextStep} role="status">{!decision?'Cần bác sĩ kết thúc đợt trước khi rà soát hồ sơ.':
           current?(!reviewExecution?'Cần người có quyền hoàn thiện hồ sơ kiểm lại phần thực hiện.':
-            discharged?'Đã ra viện. Kiểm lại phần thực hiện, giữ nguyên người và thời điểm ra viện.':
-              'Kiểm từng thay đổi trước khi ghi ra viện. Nếu cần xuất lại báo cáo, lời nhắc vẫn được giữ.'):
+            discharged?'Đã ra viện. Giữ nguyên người và thời điểm ghi ra viện.':
+              'Kiểm từng thay đổi trước khi ghi ra viện. Giữ lời nhắc xuất lại báo cáo.'):
           paperPending?(discharged?'Đợt đã ra viện. Kiểm phần sửa theo giấy gốc. Mốc và người ghi ra viện được giữ.':
             closure?.requestReason?'Chờ Điều phối gửi bản đã sửa.':'Kiểm phần sửa trước khi hoàn thiện hoặc ghi ra viện.'):
           waiting?'Đang chờ bác sĩ đã ký gửi lại. Hồ sơ chưa thể hoàn thiện.':
@@ -95,8 +97,9 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
           complete?'Đối chiếu hồ sơ giấy và các buổi đã thực hiện trước khi xác nhận.':'Bạn chưa có quyền hoàn thiện hồ sơ.'}</p>}
         {doctor?<div className={s.strip}><strong>{closing?'Đã kết thúc lượt này':'Cần bổ sung'}</strong>
           <span>Đã thực hiện <b>{data.completed}{data.total!==null?' / '+data.total:''} buổi</b></span>
-        </div>:<RecordSummary data={data} paperPending={paperPending} waiting={waiting}/>}
-        {!doctor&&current&&<ExecutionReview key={current.id} review={current} count={pending.length}/>}
+        </div>:current?<details><summary>Thông tin đợt điều trị</summary>
+          <RecordSummary data={data} paperPending={paperPending} waiting={waiting}/></details>:
+          <RecordSummary data={data} paperPending={paperPending} waiting={waiting}/>}
         {decision&&(doctor?<section><h3>Quyết định kết thúc đợt</h3>
           {closure?<><ClosureDetails value={closure}/><p>{closure.source==='SIGNED_PAPER'?'Theo giấy bác sĩ ký':'Bác sĩ ghi trực tiếp'}
             {' · '+closure.recorder+' · '+when.format(closure.recordedAt)}</p></>:<p>{decision}</p>}</section>:

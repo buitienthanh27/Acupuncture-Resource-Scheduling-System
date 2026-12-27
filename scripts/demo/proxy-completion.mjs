@@ -18,7 +18,7 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   assert.ok(step.proxyAfter)
   assert.equal(step.employeeId,(await (await technician.get('auth/me')).json()).employeeId)
   const {rows:[actors]}=await fixture.pool.query(`
-    SELECT t.employee_id AS employee,t.display_name AS performer,p.id AS recorder
+    SELECT t.employee_id AS employee,t.display_name AS performer,p.id AS recorder,p.display_name AS writer
     FROM users t CROSS JOIN users p WHERE t.username='tech' AND p.username='proxy'`)
   const snapshot=async()=> (await fixture.pool.query(`
     SELECT s.status,s.actual_ended_at,s.confirmed_by_user_id,s.effective_segments,t.status AS session_status,t.bed_id
@@ -34,6 +34,47 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
     'Điều phối đã đối chiếu giờ hoàn tất trực tiếp trên dữ liệu thử'
   const command={action:'PROXY_COMPLETE',visitId,sessionVersion:detail.sessionVersion,stepId:step.id,
     employeeId:step.employeeId,source,reason,effectiveAt:ended}
+  if(process.argv.includes('--guide-proxy')){
+    // The most recently completed assignment is the agreed guide scope (D11).
+    const assigned=await fixture.pool.query(`INSERT INTO visit_work_assignments
+      (id,visit_id,position,recipient_id,assigned_by,status,assigned_at,ended_at)
+      SELECT $1,$2,'GUIDE',g.id,d.id,'DONE',now()-interval '10 minutes',now()-interval '9 minutes'
+      FROM users g CROSS JOIN users d WHERE g.username='guide' AND d.username='dispatch'
+      RETURNING recipient_id`,[crypto.randomUUID(),visitId])
+    const guideId=assigned.rows[0].recipient_id
+    const restricted=await station(2)
+    await restricted.login('guide','GUIDE')
+    assert.equal(await restricted.page.getByRole('button',{name:/Ghi thay/}).count(),0)
+    assert.equal((await write(restricted,detail,command)).status(),403)
+    assert.deepEqual(await snapshot(),initial)
+    await fixture.pool.query(`UPDATE user_positions SET permissions=array_append(permissions,'CONFIRM_FOR_OTHER')
+      WHERE position='GUIDE' AND user_id=$1`,[guideId])
+    assert.equal((await restricted.get('auth/me')).status(),401)
+    const allowed=await station(2)
+    await allowed.login('guide','GUIDE')
+    const current=await allowed.get('flow/'+visitId)
+    assert.equal(current.status(),200,await current.text())
+    const state=await current.json()
+    assert.equal(state.steps[0].employeeId,command.employeeId)
+    const key=crypto.randomUUID()
+    const result=await write(allowed,state,command,key)
+    assert.equal(result.status(),200,await result.text())
+    const repeated=await write(allowed,state,command,key)
+    assert.equal(repeated.status(),200,await repeated.text())
+    assert.deepEqual(await repeated.json(),await result.json())
+    const audit=await fixture.pool.query(`SELECT actor_user_id,reason,after_state FROM audit_logs
+      WHERE entity_id=$1 AND action_code='WEB_PROXY_COMPLETE'`,[visitId])
+    assert.equal(audit.rowCount,1)
+    const entry=audit.rows[0]
+    assert.equal(entry.actor_user_id,guideId)
+    assert.equal(entry.reason,reason)
+    assert.equal(entry.after_state.employeeId,command.employeeId)
+    assert.equal(entry.after_state.effectiveAt,ended)
+    assert.equal(entry.after_state.source,source)
+    assert.equal((await snapshot()).confirmed_by_user_id,guideId)
+    console.info('POS-14-S5 · GUIDE denied, session revoked, reauthenticated, API replay verified with one audit entry.')
+    return
+  }
   function bed(station){return station.page.getByRole('button',{name:/G01.*CF7-04/})}
   const panel=station=>station.page.getByRole('dialog',{name:/CF7-04/})
   const trigger=station=>panel(station).getByRole('button',{name:/^Ghi thay .*Trực tiếp/})
@@ -80,6 +121,8 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   await save.tap()
   const dialog=recorder.page.getByRole('alertdialog',{name:'Xác nhận ghi thay công đoạn?'})
   await dialog.getByText(new RegExp(actors.performer)).waitFor()
+  await dialog.getByText(actors.writer,{exact:true}).waitFor()
+  await dialog.getByText(source==='STAFF_REPORT'?'Nhân viên thực hiện báo trực tiếp':'Điều phối đã trực tiếp xác minh',{exact:true}).waitFor()
   await shot(recorder.page,source==='STAFF_REPORT'?'confirm-report':'confirm-observation',dialog)
   await recorder.page.keyboard.press('Escape')
   assert.ok(await save.evaluate(el=>el===document.activeElement))
@@ -102,6 +145,7 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   await panel(recorder).getByText(/Chờ trả giường/).waitFor()
   await shot(recorder.page,'saved',panel(recorder).getByText(/Chờ trả giường/).first())
   await panel(recorder).getByRole('button',{name:'Đóng chi tiết',exact:true}).click()
+  await recorder.page.getByRole('button',{name:/Chờ trả giường/}).first().waitFor()
   await recorder.page.getByText('Đã ghi nhận hoàn tất thay.',{exact:true}).waitFor()
   const fact=await snapshot()
   const performed=fact.effective_segments.find(s=>s.kind==='DIRECT')
@@ -131,5 +175,11 @@ export async function exerciseProxyCompletion({fixture,station,b,write,layout}){
   assert.equal(audit.after_state.effectiveAt,ended)
   assert.ok(audit.after_state.recordedAt>ended)
   assert.equal((await fixture.pool.query('SELECT FROM legacy_entry_receipts WHERE visit_id=$1',[visitId])).rowCount,0)
+  await shot(recorder.page,'waiting',bed(recorder))
+  const waiting=await (await technician.get('flow/'+visitId)).json()
+  assert.equal((await write(technician,waiting,{action:'VACATE',visitId,sessionVersion:waiting.sessionVersion})).status(),200)
+  await bed(recorder).getByText('Đang vệ sinh',{exact:true}).waitFor()
+  assert.doesNotMatch(await bed(recorder).innerText(),/Chờ trả giường/)
+  await shot(recorder.page,'cleaning',bed(recorder))
   console.info('POS-14-S2 · '+source+' · Chrome lưu hai mốc giờ, đúng KTV và Điều phối, một nhật ký, giữ giường chờ vệ sinh')
 }
