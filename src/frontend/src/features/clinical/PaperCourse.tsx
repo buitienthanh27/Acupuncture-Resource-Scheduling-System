@@ -6,12 +6,12 @@ import medicalRecordApi from '../../apis/medical-record.api'
 import useClosurePaperDetail from '../../hooks/useClosurePaperDetail'
 import type {ClosureWorkRow as Row} from '../../types/medical-record.type'
 import {Action} from './Workspace'
-import {ClosureDetails,ClosureFields,dateLabel} from './ClosureFields'
+import {ClosureDetails,ClosureFields,ClosureWait,closureLabel,dateLabel} from '../../components/CourseClosure'
 import type {ClosureOutcome,Control,Detail,Job} from './types'
 import s from './Clinical.module.css'
 import r from '../../components/CourseRecord/CourseRecord.module.css'
 
-const labels={OPEN:'Có thể đối chiếu để kết thúc',PAPER:'Đã ghi theo giấy',CORRECTION_REQUESTED:'Hồ sơ yêu cầu sửa',REVIEW_PENDING:'Chờ Hồ sơ kiểm lại'}
+const labels={OPEN:'Đợt đang mở',PAPER:'Đã ghi theo giấy',CORRECTION_REQUESTED:'Hồ sơ yêu cầu sửa',REVIEW_PENDING:'Chờ Hồ sơ kiểm lại'}
 
 export function PaperCourse({viewer,control,draft,leave,jobs=[]}:{viewer:string;control:Control;jobs?:Job[];
   draft:(value:boolean)=>void;leave:(next:()=>void)=>void}){
@@ -83,7 +83,7 @@ function PaperForm({data,patient,control,draft,saved,paper}:{data:Detail;patient
   const {busy,send}=control
   const {closure}=data
   const mayComplete=data.total!==null&&data.completed>=data.total
-  const [outcome,choose]=useState<ClosureOutcome>(closure?.outcome??(mayComplete?'COMPLETE':'EARLY_STOP'))
+  const [outcome,choose]=useState<ClosureOutcome|''>(closure?.outcome??'')
   const [destination,place]=useState(closure?.destination??'')
   const [decision,note]=useState(closure?.decision??'')
   const [signedBy,signer]=useState(closure?.signedBy??'')
@@ -94,24 +94,26 @@ function PaperForm({data,patient,control,draft,saved,paper}:{data:Detail;patient
   const [originalSeen,verify]=useState(false)
   const [needsCheck,waitForCheck]=useState<number>()
   const blocked=paper.reading||!!paper.error||needsCheck!==undefined&&needsCheck===paper.checked
-  const {ask,modal}=useConfirmation(busy||blocked,[data.visitId,data.visitVersion,data.courseVersion,closure?.revision].join(':'))
+  const {ask,modal}=useConfirmation(busy||blocked,[data.visitId,data.visitVersion,data.courseVersion,closure?.revision,data.closureBlock].join(':'))
   const correcting=!!data.mayCorrectClosurePaper&&!!closure
   const editing=!!data.mayCloseWithPaper||correcting&&
     (!!closure.requestReason||closure.revision===1||closure.reviewedAt!==null)
   const changed=!!closure&&(decision.trim()!==closure.decision||signedBy!==closure.signedBy||signedOn!==closure.signedOn||
     outcome!==closure.outcome||destination.trim()!==(closure.destination??''))
-  useEffect(()=>{draft(!!(changed||(!closure&&(decision||signedBy||signedOn||destination))||recipient||reason||originalSeen))},
-    [draft,changed,closure,decision,signedBy,signedOn,destination,recipient,reason,originalSeen])
-  const valid=editing&&!blocked&&!!data.courseId&&!!data.courseVersion&&!!decision.trim()&&!!signedBy&&!!signedOn&&signedOn<=today&&originalSeen&&
-    (correcting?changed&&!!reason.trim():!!recipient)
+  useEffect(()=>{draft(!!(changed||(!closure&&(decision||signedBy||signedOn||destination||outcome))||recipient||reason||originalSeen))},
+    [draft,changed,closure,decision,signedBy,signedOn,destination,outcome,recipient,reason,originalSeen])
+  const receiver=data.recipients?.find(person=>person.id===recipient)
+  const signerName=data.signers?.find(person=>person.id===signedBy)?.name
+  const valid=editing&&!blocked&&!data.closureBlock&&!!outcome&&!!data.courseId&&!!data.courseVersion&&!!decision.trim()&&!!signerName&&!!signedOn&&signedOn<=today&&originalSeen&&
+    (correcting?changed&&!!reason.trim():!!receiver)
   const title=correcting?'Gửi đính chính cho Hồ sơ':'Ghi nhận theo giấy ký'
   function submit(){
-    if(!valid)return
+    if(!valid||!outcome)return
     const fields={visitId:data.visitId,visitVersion:data.visitVersion,courseId:data.courseId,courseVersion:data.courseVersion,
       decision:decision.trim(),outcome,signedBy,signedOn,originalSeen:true,...(destination.trim()?{destination:destination.trim()}:{} )}
-    ask({title:title+'?',message:patient+'. '+(correcting?
+    ask({title:title+'?',message:patient+'. '+closureLabel(outcome,destination)+' · '+signerName+' ký '+dateLabel(signedOn)+'. '+(correcting?
       'Hồ sơ sẽ đối chiếu phần sửa. Giữ mốc và người đã ghi ra viện nếu có.':
-      'Giao hồ sơ cho người đã chọn, giữ số buổi thực hiện. Việc ghi ra viện thực hiện riêng.'),
+      'Giao hồ sơ cho '+receiver?.name+'. Chưa ghi ra viện.'),
       action:title,run:()=>{void send(data,correcting?{...fields,action:'CORRECT_CLOSURE_PAPER',revision:closure.revision,reason:reason.trim()}:
         {...fields,action:'CLOSE_WITH_PAPER',recordRecipient:recipient},correcting?'Đã gửi đính chính cho Hồ sơ.':'Đã kết thúc đợt theo giấy.').then(ok=>{
           if(ok)saved()
@@ -125,7 +127,7 @@ function PaperForm({data,patient,control,draft,saved,paper}:{data:Detail;patient
       {correcting&&editing&&data.discharged&&<p className={s.info}>Đính chính giấy sau ra viện. Hồ sơ kiểm phần sửa, giữ nguyên mốc và người đã ghi ra viện.</p>}
       {closure&&<section className={r.exchange}><h3>Giấy đang lưu</h3><ClosureDetails value={closure}/>
         {closure.requestReason&&<p>Hồ sơ yêu cầu sửa · {closure.requestReason}</p>}</section>}
-      {editing?<>
+      {data.closureBlock?<ClosureWait reason={data.closureBlock}/>:editing?<>
         <ClosureFields outcome={outcome} destination={destination} busy={busy} mayComplete={mayComplete}
           change={(next,value)=>{choose(next);place(value)}}/>
         <label>Căn cứ trên giấy<textarea value={decision} onChange={e=>note(e.target.value)} maxLength={255} rows={3} disabled={busy}/></label>
@@ -143,7 +145,7 @@ function PaperForm({data,patient,control,draft,saved,paper}:{data:Detail;patient
       </>:<p role="status">Chờ kiểm tra bản sửa</p>}
     </div></div>
     {(editing||blocked)&&<footer className={s.foot} aria-label="Thao tác với giấy kết thúc">
-      {blocked?<>
+      {data.closureBlock&&!paper.error?<Action busy={busy||paper.reading} onClick={paper.recheck}>Kiểm tra lại đợt</Action>:blocked?<>
         <small role={paper.reading?'status':'alert'}>{paper.reading?'Đang đọc bản đã lưu…':
           paper.error??'Chưa xác nhận được lần gửi. Đọc bản đang lưu trước khi gửi tiếp.'}</small>
         <Action busy={busy||paper.reading} onClick={paper.recheck}>Kiểm tra bản đã lưu</Action>

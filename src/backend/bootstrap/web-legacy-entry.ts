@@ -17,7 +17,7 @@ export type LegacyFieldPolicy=(tx:Tx,operator:Operator,target:LegacyTarget,lock:
 
 export function webLegacyEntry(pg:PgUnitOfWork,deps:WebDependencies,sessions:WithWebSession,
   invalidate:()=>void,policy?:LegacyFieldPolicy){
-  const {legacy,facts}=composeRecordReconciliation<Operator>(pg,async(tx,operator,target,lock)=>{
+  const {legacy,facts,periods}=composeRecordReconciliation<Operator>(pg,async(tx,operator,target,lock)=>{
     const fields=await policy?.(tx,operator,target,lock)
     if(!fields)return null
     return {actorId:operator.actor.accountId,position:operator.actor.position,
@@ -44,5 +44,5 @@ export function webLegacyEntry(pg:PgUnitOfWork,deps:WebDependencies,sessions:Wit
     }
     return allowed
   }
-  return {router,targets}
+  return {router,targets,periods}
 }

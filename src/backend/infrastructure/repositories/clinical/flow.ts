@@ -311,11 +311,13 @@ export class PgFlow implements FlowStore {
   async writeClosure(tx:Tx,v:FlowVisit,actor:string,doc:Parameters<FlowStore['writeClosure']>[3]){
     const db=this.resolve(tx)
     const revision=(v.closure?.revision??0)+1
-    await db.query(`INSERT INTO course_closure_documents
+    const saved=await db.query<{at:number}>(`INSERT INTO course_closure_documents
       (course_id,visit_id,revision,source,outcome,decision,destination,signed_by,signed_on,recorded_by,correction_reason)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,[v.courseId,v.visitId,revision,doc.source,doc.outcome,doc.decision,
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      RETURNING floor(extract(epoch FROM recorded_at)*1000)::float8 AS at`,[v.courseId,v.visitId,revision,doc.source,doc.outcome,doc.decision,
       doc.destination??null,doc.signedBy,doc.signedOn,actor,doc.reason??null])
-    if(revision===1)return
+    const recordedAt=saved.rows[0]!.at
+    if(revision===1)return recordedAt
     changed((await db.query(`UPDATE treatment_courses SET closure_decision=$1,version=version+1
       WHERE id=$2 AND version=$3 AND status='COMPLETED'`,[doc.decision,v.courseId,v.courseVersion])).rowCount)
     if(v.discharged){
@@ -326,6 +328,7 @@ export class PgFlow implements FlowStore {
     }
     changed((await db.query(`UPDATE visit_work_assignments SET version=version+1
       WHERE visit_id=$1 AND position='RECORDS' AND ended_at IS NULL`,[v.visitId])).rowCount)
+    return recordedAt
   }
   recordHistory(tx:Tx,v:FlowVisit,actor:string){
     return recordHistory(this.resolve(tx),v,actor)
@@ -352,8 +355,11 @@ export class PgFlow implements FlowStore {
     const db=this.resolve(tx)
     if('reason' in detail) {
       changed((await db.query(`INSERT INTO course_record_queries(id,course_id,visit_id,requested_by,reason,signer_id)
-        SELECT uuidv4(),id,$2,$3,$4,completed_by_user_id FROM treatment_courses WHERE id=$1 AND status='COMPLETED'
-        AND completed_by_user_id=$5 AND record_completed_at IS NULL`,
+        SELECT uuidv4(),c.id,v.id,$3,$4,o.confirmed_by_user_id
+        FROM treatment_courses c JOIN visits v ON v.course_id=c.id AND v.patient_id=c.patient_id
+        JOIN treatment_orders o ON o.visit_id=v.id
+        WHERE c.id=$1 AND v.id=$2 AND o.confirmed_by_user_id=$5
+        AND c.status='COMPLETED' AND c.record_completed_at IS NULL`,
         [v.courseId,v.visitId,actor.accountId,detail.reason,v.signerId])).rowCount)
     } else {
       changed((await db.query(`UPDATE course_record_queries SET reply=$1,replied_at=clock_timestamp()

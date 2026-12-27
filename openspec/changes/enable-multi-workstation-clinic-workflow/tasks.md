@@ -1,6 +1,6 @@
 # OC-07 · Kế hoạch theo phụ thuộc và mốc đánh giá 15 ngày
 
-**167/253 tasks** · v0.4 · 27/12/2026 · [Backend cục bộ và kết quả kiểm thử](../../../Docs/process/evidence/oc07-backend-2026-12-22.md) · [Web local, máy và phiên](../../../Docs/process/evidence/oc07-web-local-2026-12-22.md) · [Phạm vi thực hiện](../../../Docs/process/records.md#oc07-local-backend-20261222) · [Thiết kế và ảnh hưởng OC-01–06](design.md) · [ADR](adr-index.md) · [Sáu vị trí và đo tại quầy](../../../Docs/process/evidence/oc07-web-positions-2026-12-22.md) · [Luồng sáu vị trí](../../../Docs/process/evidence/oc07-clinical-flow-2026-12-22.md) · [Ngoại lệ, pha máy và khoảng trống](../../../Docs/process/evidence/oc07-treatment-exceptions-2026-12-22.md) · [Bàn khám, Điều phối và thực hiện](../../../Docs/process/evidence/oc07-clinical-ui.md) · [Phân thủ công và tự động](../../../Docs/process/evidence/oc07-dispatch-actions.md) · [Tổng quan và chọn người](../../../Docs/process/evidence/oc07-operational-overview.md) · [Lịch chung và nâng cấp 069](../../../Docs/process/evidence/oc07-shared-calendar.md) · [Bổ sung và chuyển giường](../../../Docs/process/evidence/oc07-remaining-treatment.md) · [Hai báo cáo nội bộ](../../../Docs/process/evidence/oc07-internal-reports.md)
+**169/253 tasks** · v0.4 · 27/12/2026 · [Backend cục bộ và kết quả kiểm thử](../../../Docs/process/evidence/oc07-backend-2026-12-22.md) · [Web local, máy và phiên](../../../Docs/process/evidence/oc07-web-local-2026-12-22.md) · [Phạm vi thực hiện](../../../Docs/process/records.md#oc07-local-backend-20261222) · [Thiết kế và ảnh hưởng OC-01–06](design.md) · [ADR](adr-index.md) · [Sáu vị trí và đo tại quầy](../../../Docs/process/evidence/oc07-web-positions-2026-12-22.md) · [Luồng sáu vị trí](../../../Docs/process/evidence/oc07-clinical-flow-2026-12-22.md) · [Ngoại lệ, pha máy và khoảng trống](../../../Docs/process/evidence/oc07-treatment-exceptions-2026-12-22.md) · [Bàn khám, Điều phối và thực hiện](../../../Docs/process/evidence/oc07-clinical-ui.md) · [Phân thủ công và tự động](../../../Docs/process/evidence/oc07-dispatch-actions.md) · [Tổng quan và chọn người](../../../Docs/process/evidence/oc07-operational-overview.md) · [Lịch chung và nâng cấp 069](../../../Docs/process/evidence/oc07-shared-calendar.md) · [Bổ sung và chuyển giường](../../../Docs/process/evidence/oc07-remaining-treatment.md) · [Hai báo cáo nội bộ](../../../Docs/process/evidence/oc07-internal-reports.md)
 
 **Phần đã kiểm trong POS-29.** Có kiểm thử cho thiếu đệm, mục tiêu mềm 30 phút, cặp MACHINE_RUN và DIRECT được duyệt và chuyển trọn điều trị sang buổi sau. Đã kiểm POS-29-S3 qua API và PostgreSQL, bao gồm hai quầy xác nhận chuyển giường, xác nhận sạch riêng và đếm buổi ở giường cuối. Đã kiểm 4.18, 6.14 và tranh chấp giao dịch 5.25. Đã kiểm cấu hình chuyển trách nhiệm và nhắc tồn cuối ngày ở 4.41. 6.20 đã kiểm quyền API trên dữ liệu giả. Đối chiếu [ĐP01–ĐP08 và quy tắc kiêm nhiệm](../../../Docs/requirements/oc07-dispatch-review.md) theo từng mục. [7.51](../../../Docs/process/evidence/oc07-dispatch-751.md) bổ sung kiểm khe ngắn, giờ cá nhân, bác sĩ trực tiếp và sơ đồ giường. [Đối chiếu CSDL và các lỗi tái hiện ngày 23/12](../../../Docs/process/evidence/oc07-data-flow-2026-12-23.md) bổ sung kiểm tra âm, không thay bằng chứng cũ.
 
@@ -163,8 +163,8 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 4.20 POS-12-S3 POS-12-S4 Trả, bổ sung, từ chối hoặc kết thúc khi ra về. Kiểm gửi lại cần căn cứ mới và lệnh ra về chỉ chạy sau khi trả bàn, có xác nhận. [Kiểm Chromium và PostgreSQL](../../../Docs/process/evidence/oc07-clinical-ui.md#hàng-chờ-duyệt-và-ba-chế-độ-chính-sách).
 - [x] 4.21 POS-13-S3 POS-13-S4 Ghi quyết định dừng hẳn. Unit kiểm lý do, quyền riêng và vệ sinh cuối.
 - [x] 4.22 POS-14-S1 LAN-03-S4 Xác nhận công đoạn và thu hồi đúng phiên trong một giao dịch. Unit và Chrome kiểm đối chiếu sau mất phản hồi, lỗi thu hồi, gửi lại đúng mã và cô lập tài khoản kế tiếp. [Bằng chứng](../../../Docs/process/evidence/oc07-shared-exit.md). [Menu sáu vị trí và đăng xuất trên header](../../../Docs/process/evidence/oc07-workstation-menu.md).
-- [ ] 4.23 POS-15-S1 POS-15-S2 Tách kết thúc theo nguồn và chuyển viện. Unit giữ số thực, ngày ký, người ghi và việc mở.
-- [ ] 4.24 POS-15-S3 POS-15-S4 POS-15-S5 Xử lý sai lệch liên tiếp và ghi hành chính. Unit kiểm bàn giao đích danh, quyền ra viện riêng và căn cứ.
+- [x] 4.23 POS-15-S1 POS-15-S2 Tách kết thúc theo nguồn và chuyển viện. Unit giữ số thực, ngày ký, người ghi và việc mở. [Kết quả 4.23](../../../Docs/process/evidence/oc07-course-closure.md)
+- [ ] 4.24 POS-15-S3 POS-15-S4 POS-15-S5 Xử lý sai lệch liên tiếp và ghi hành chính. Unit kiểm bàn giao đích danh, quyền ra viện riêng và căn cứ. [Phần đã kiểm](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [x] 4.25 POS-16-S1 POS-16-S2 POS-16-S3 Truy vấn theo dõi đợt mở. Unit lọc đúng ngày và quyền kể cả chưa điều trị. [Bằng chứng POS-16](../../../Docs/process/evidence/oc07-course-tracking.md).
 - [x] 4.26 POS-17-S1 POS-17-S2 Tra và ghi nhận số theo quyền. Unit đối chiếu trước ghi, đụng hồ sơ và đính chính. Hoàn tất luồng nhập tay. Kiểm thiết bị ở 7.36. [Bằng chứng](../../../Docs/process/evidence/oc07-web-patient-workspace.md)
 - [ ] 4.27 POS-17-S3 POS-17-S4 Ghi, đọc, thay và xóa ảnh. Unit kiểm từng quyền và lịch sử độc lập.
@@ -175,7 +175,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 4.32 POS-22-S1 POS-22-S2 Xem trước, bổ sung và sửa giá. Unit từ chối khi tập đích thay đổi hoặc thiếu lý do đính chính.
 - [ ] 4.33 POS-22-S4 Ghi nhắc các kỳ đã xuất giao nhau. Unit chỉ gỡ đúng kỳ đã lưu phiên bản mới nhất.
 - [x] 4.34 POS-23-S2 POS-23-S3 Ghép truy vấn tổng quan. Unit lọc có mặt trước khi lấy lớn nhất, giữ giờ chốt. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-operational-overview.md)
-- [ ] 4.35 POS-24-S1 POS-24-S3 LAN-04-S5 Kiểm trạng thái và quyền trên lệnh. Unit từ chối việc mới từ phiên cũ.
+- [ ] 4.35 POS-24-S1 POS-24-S3 LAN-04-S5 Kiểm trạng thái và quyền trên lệnh. Unit từ chối việc mới từ phiên cũ. [Phần đã kiểm](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [x] 4.36 POS-25-S1 POS-25-S2 Tạo và thay mẫu có phiên bản. Test ký lại đúng phạm vi. [Kiểm thử](../../../Docs/process/evidence/oc07-template-publishing-and-signing.md)
 - [x] 4.37 POS-26-S1 POS-26-S2 POS-26-S3 Lập danh sách kỳ và chốt tải. Test chạy bù, lặp lệnh và nhắc xuất lại. [Kiểm thử Application](../../../Docs/process/evidence/oc07-record-period-exports.md)
 - [x] 4.38 POS-27-S1 POS-27-S2 POS-27-S5 POS-27-S6 Tìm toàn kho theo quyền, phân trang và mở ba ngày hoạt động tại dòng. Unit không tự gộp khi trùng tên và điện thoại, chỉ tạo người khác sau khi phân biệt đủ, không vượt xung đột định danh duy nhất. [Kiểm thử](../../../Docs/process/evidence/oc07-patient-directory.md)
@@ -193,7 +193,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 
 - [x] 5.1 LAN-05-S1 Soạn phần IAM của migration và quyền SQL. PG kiểm nâng cấp không thêm vai trò cho người cũ, giữ một Owner.
 - [x] 5.2 POS-05-S1 POS-05-S2 Soạn phần lâm sàng và ràng buộc hồ sơ. PG chặn sai lượt, sai liệu trình và ra viện lần hai.
-- [ ] 5.3 LAN-05-S1 Cập nhật manifest cho cài mới và nâng cấp. PG đối chiếu định danh, lịch sử, phiên bị loại và số bảng theo G3.
+- [ ] 5.3 LAN-05-S1 Cập nhật manifest cho cài mới và nâng cấp. PG đối chiếu định danh, lịch sử, phiên bị loại và số bảng theo G3. [Manifest thử 26 → 54, chờ G3](../../../Docs/process/evidence/oc07-period-persistence.md)
 - [x] 5.4 LAN-02-S3 LAN-03-S2 Lưu trạm và phiên. PG thu hồi máy hoặc quyền khi đang thao tác không để lọt lệnh ghi tiếp theo.
 - [x] 5.5 POS-01-S2 POS-03-S3 Truy vấn danh sách có phạm vi. PG thay phân công loại dữ liệu cũ khỏi cả danh sách và chi tiết.
 - [x] 5.6 LAN-04-S1 POS-02-S2 PG chạy song song hai lần tiếp nhận và xác nhận sổ. Chỉ một lượt, một mục hàng chờ.
@@ -214,7 +214,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 5.21 POS-22-S3 POS-24-S3 Tạo XLSX theo kỳ. Kiểm bảy trang, công thức độc hại trong dữ liệu giả, chính xác tiền, giới hạn và phần bị ẩn.
 - [x] 5.22 POS-23-S1 POS-23-S4 Thử truy vấn tại cùng snapshot với giữ chỗ và đính chính khi đọc. PG đối chiếu theo nguồn. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-operational-overview.md)
 - [x] 5.23 POS-25-S1 POS-11-S4 POS-27-S1 PG thử lịch sử mẫu, người trùng tên và mốc loại sau nâng cấp. Đối chiếu liên kết và thiếu nguồn. Đối chiếu Q98 khi chỉ định không theo gói và chống tham chiếu sang mục không có trong phiên bản. [Kiểm thử](../../../Docs/process/evidence/oc07-clinical-decisions-and-template-history.md)
-- [ ] 5.24 POS-26-S2 POS-26-S3 POS-31-S2 PG thử đính chính song song khi xuất. Không mất phiên bản và không nhân giá máy.
+- [ ] 5.24 POS-26-S2 POS-26-S3 POS-31-S2 PG thử đính chính song song khi xuất. Không mất phiên bản và không nhân giá máy. [Đã kiểm đính chính qua kỳ, giá máy hoãn](../../../Docs/process/evidence/oc07-period-persistence.md)
 - [x] 5.25 POS-28-S1 POS-29-S2 POS-30-S1 PG thử hai người cùng giao và chuyển pha. Không trùng giữ tài nguyên hoặc bỏ việc. [Khóa PostgreSQL, kiểm bàn giao và 72 ảnh Chrome](../../../Docs/process/evidence/oc07-concurrent-assignments.md).
 - [x] 5.26 POS-26-S4 POS-18-S5 PG kiểm bổ sung ngày và đính chính khi đã sao chép. Giữ dữ liệu thật, báo cần đối chiếu. [Kiểm PostgreSQL và Chrome](../../../Docs/process/evidence/oc07-period-reconciliation.md)
 - [x] 5.27 POS-19-S5 POS-25-S4 POS-29-S11 LAN-04-S6 Kiểm migration trên dữ liệu cũ và mới, hai giao dịch tranh cùng bác sĩ, tải giám sát và giường. Một mục cũ làm hoàn tác cả nhóm, gửi lại không phân đôi. Kiểm nguồn chuyển ca cùng người khác liệu trình, ID tài nguyên sai loại, giữa dự kiến và thực tế khác chủ. Không tạo phiên vượt giờ gốc khi thiếu giờ cá nhân. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-shared-calendar.md)
@@ -232,7 +232,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 6.8 POS-01-S2 POS-06-S3 Kiểm GET danh sách, chi tiết, tệp và báo cáo. Đổi ID không đọc được việc người khác. [Bằng chứng](../../../Docs/process/evidence/oc07-record-workspace.md)
 - [x] 6.9 LAN-02-S3 LAN-03-S2 POS-06-S3 Nối SSE sau commit. Kiểm rollback không phát và thu hồi chặn luồng đang mở.
 - [x] 6.10 LAN-04-S2 LAN-04-S3 Kiểm mất phản hồi qua HTTP và tải lại. Trùng key trả kết quả đúng quyền, đổi payload nhận 409.
-- [ ] 6.11 LAN-01-S1 LAN-02-S1 LAN-06-S1 Thử hai thiết bị có trình duyệt được phép với dữ liệu giả qua API. Ghi phiên bản, vai trò và lượt thấy trên cả hai máy hoặc ghi Not Run.
+- [ ] 6.11 LAN-01-S1 LAN-02-S1 LAN-06-S1 Thử hai thiết bị có trình duyệt được phép với dữ liệu giả qua API. Ghi phiên bản, vai trò và lượt thấy trên cả hai máy hoặc ghi Not Run. [Hai trình duyệt cục bộ, thiết bị thật Not Run](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [x] 6.12 POS-07-S1 POS-08-S2 POS-09-S2 Nối API chuyển khám, nháp và đo. HTTP từ chối đổi đích hoặc ký thay. [Kiểm thử](../../../Docs/process/evidence/oc07-order-revisions.md).
 - [x] 6.13 POS-10-S3 POS-11-S5 POS-12-S3 Nối xác minh và danh sách chung. HTTP thiếu nguồn chờ đối chiếu và từ chối người ngoài quyền. [Kiểm qua Chromium, HTTP và PostgreSQL](../../../Docs/process/evidence/oc07-clinical-ui.md#quên-sổ-và-phiếu-ngoài).
 - [x] 6.14 POS-13-S5 POS-14-S3 POS-15-S4 Kiểm HTTP vượt số buổi, chặn tự duyệt và ghi hoàn thiện cùng ra viện trong một giao dịch khi đủ hai quyền. Đạt kiểm phạm vi, hoàn tác, chống lặp, thu quyền và hồi quy luồng tách bước. [Bằng chứng](../../../Docs/process/evidence/oc07-clinical-ui.md#hoàn-thiện-hồ-sơ-và-ghi-ra-viện).
@@ -240,9 +240,9 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [x] 6.16 POS-19-S3 POS-23-S4 Kiểm HTTP kế hoạch và số tức thời. Trả đúng cách chọn người và thời điểm dữ liệu. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-operational-overview.md)
 - [ ] 6.17 POS-20-S4 POS-21-S4 POS-22-S5 Kiểm báo cáo, tải và nhắc kỳ. HTTP người có quyền ngày không đọc được tiền.
 - [ ] 6.18 POS-22-S2 POS-24-S3 LAN-04-S5 Kiểm sửa giá, đổi cấu hình ở máy A. Máy B bị chặn dù chưa nhận SSE.
-- [ ] 6.19 LAN-03-S5 LAN-03-S6 LAN-01-S3 Phục vụ web cùng miền với API. Kiểm phiên, cache, CSRF, SSE và liên kết cũ.
+- [x] 6.19 LAN-03-S5 LAN-03-S6 LAN-01-S3 Phục vụ web cùng miền với API. Kiểm phiên, cache, CSRF, SSE và liên kết cũ. [HTTPS và Chrome](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [x] 6.20 POS-25-S2 POS-27-S1 POS-28-S1 POS-29-S1 Kiểm API theo quyền cho mẫu, tra cứu, hướng dẫn và khoảng khả thi. Từ chối sai đối tượng. [Bằng chứng](../../../Docs/process/evidence/oc07-record-workspace.md)
-- [ ] 6.21 POS-26-S3 POS-30-S1 POS-31-S2 Kiểm API chuyển trách nhiệm, tệp kỳ và giá máy. Chặn tải sau thu hồi.
+- [ ] 6.21 POS-26-S3 POS-30-S1 POS-31-S2 Kiểm API chuyển trách nhiệm, tệp kỳ và giá máy. Chặn tải sau thu hồi. [Đã kiểm quyền tải tệp kỳ và thu hồi, giá máy hoãn](../../../Docs/process/evidence/oc07-period-persistence.md)
 - [x] 6.22 POS-26-S5 POS-18-S5 POS-14-S5 Kiểm API lịch, trường sao chép và ghi thay. Trả đúng phạm vi, chặn dữ liệu cũ. [HTTPS, PostgreSQL và Chrome](../../../Docs/process/evidence/oc07-field-api.md)
 - [x] 6.23 POS-01-S4 LAN-04-S7 POS-28-S3 POS-19-S5 Thử hai trạm đổi chế độ, thu quyền giữa phiên, bàn giao và bác sĩ nhận đúng bước trực tiếp. Từ chối sai vị trí, không cấp quyền qua tài khoản cũ hoặc sự kiện. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-dispatch-actions.md)
 - [x] 6.24 POS-02-S1 POS-02-S5 POS-02-S6 POS-02-S7 POS-27-S6 LAN-04-S8 API với hai tài khoản Tiếp nhận độc lập. Kiểm nhận cùng người, mất phản hồi sau mỗi bước, hết ca, chỉ định đổi và thu quyền trước phát lại. Một lượt hoạt động, không ghi chồng hoặc trả dữ liệu ngoài quyền. [Kiểm thử](../../../Docs/process/evidence/oc07-patient-directory.md)
@@ -288,13 +288,13 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 7.37 POS-20-S3 POS-21-S4 POS-22-S3 Làm báo cáo giá trị. Browser đối chiếu thiếu giá, chưa phân bổ và tệp trên cùng kỳ.
 - [ ] 7.38 POS-22-S1 POS-22-S2 POS-22-S4 Làm xem trước nhóm và nhắc kỳ. Browser hủy không đổi tổng, lưu đúng kỳ.
 - [x] 7.39 POS-23-S1 POS-23-S2 POS-23-S4 Làm tổng quan. Browser hai kích thước tách kỳ và thời điểm, không đếm đôi. [Kiểm cục bộ](../../../Docs/process/evidence/oc07-operational-overview.md)
-- [ ] 7.40 POS-24-S1 POS-24-S3 Làm cấu hình quy trình. Browser một xác nhận, kiểm phần ẩn và việc cũ.
+- [ ] 7.40 POS-24-S1 POS-24-S3 Làm cấu hình quy trình. Browser một xác nhận, kiểm phần ẩn và việc cũ. [Phần đã kiểm](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 7.41 LAN-01-S3 POS-25-S1 POS-27-S2 POS-28-S1 Rà UX luồng web, lịch sử, mẫu và hướng dẫn trên thiết bị đích. Có phiên bản và trạng thái lỗi.
 - [ ] 7.42 POS-26-S1 POS-29-S1 POS-30-S2 POS-31-S1 Rà UX khoảng trống, hồ sơ và báo cáo. Tách quyền và đơn vị đếm.
 - [x] 7.43 POS-25-S2 POS-27-S2 POS-11-S1 Browser mở ba ngày có hoạt động, mở rộng theo khoảng và trở lại đúng dòng, chọn mẫu và rà ngày 21. Kiểm nháp đúng lượt. [Bằng chứng Bệnh nhân](../../../Docs/process/evidence/oc07-web-patient-workspace.md) · [Bằng chứng Bàn khám](../../../Docs/process/evidence/oc07-clinical-ui.md)
 - [x] 7.44 POS-28-S1 LAN-01-S3 LAN-03-S5 Browser điện thoại thao tác hướng dẫn và thực hiện. Kiểm phân quyền khi đổi người. [Bằng chứng](../../../Docs/process/evidence/oc07-coordination-workspace.md)
 - [x] 7.45 POS-29-S1 POS-29-S2 POS-28-S2 Browser chọn phòng và xem khoảng. Kiểm lịch thay đổi trước ghi. [Bằng chứng](../../../Docs/process/evidence/oc07-coordination-workspace.md)
-- [ ] 7.46 POS-26-S2 POS-30-S2 POS-31-S1 Browser đối chiếu kỳ và báo cáo ngày. Kiểm thiếu việc và tách giá máy.
+- [ ] 7.46 POS-26-S2 POS-30-S2 POS-31-S1 Browser đối chiếu kỳ và báo cáo ngày. Kiểm thiếu việc và tách giá máy. [Đã kiểm kho tệp và API, còn giao diện](../../../Docs/process/evidence/oc07-period-persistence.md)
 - [x] 7.47 POS-26-S5 POS-18-S5 Rà UX lịch nghỉ, cách tính kỳ và danh sách sao chép trước các việc 7.48–7.49.
 - [x] 7.48 POS-26-S4 POS-26-S5 Thực hiện trang lịch và xem trước kỳ. Browser thử nghỉ lễ, mở bù và xung đột.
 - [x] 7.49 POS-18-S5 POS-14-S5 Kiểm browser khi sao chép bị từ chối, ghi thay thiếu quyền và đối chiếu lại sau sửa. [Chrome, phân quyền và 136 ảnh](../../../Docs/process/evidence/oc07-legacy-clipboard.md).
@@ -307,33 +307,33 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 
 - [ ] 8.1 LAN-01-S2 LAN-05-S2 Khởi động dịch vụ trên máy chủ ngoài được cấp cho thử nghiệm. Sau restart host hoạt động trước đăng nhập, Auto chờ khi bất thường.
 - [ ] 8.2 LAN-02-S2 LAN-05-S1 Triển khai host kèm web. Kiểm phạm vi mạng và trình duyệt không cần cài ứng dụng.
-- [ ] 8.3 LAN-05-S1 LAN-05-S4 Thử nâng cấp từ bản một máy. Đối chiếu dữ liệu, yêu cầu tải lại tab cũ và chặn ghi sai phiên bản.
-- [ ] 8.4 LAN-06-S2 Thử quay lui trước ghi mới. Đối chiếu phiên bản và chỉ một nguồn ghi mở lại.
-- [ ] 8.5 LAN-06-S2 Diễn tập hoàn tác sau ghi mới. Xác nhận cô lập, bảo toàn giao dịch, đối chiếu chênh lệch và người duyệt mở lại.
+- [ ] 8.3 LAN-05-S1 LAN-05-S4 Thử nâng cấp từ bản một máy. Đối chiếu dữ liệu, yêu cầu tải lại tab cũ và chặn ghi sai phiên bản. [Hạ tầng cục bộ và tab cũ](../../../Docs/process/evidence/oc07-local-readiness.md)
+- [ ] 8.4 LAN-06-S2 Thử quay lui trước ghi mới. Đối chiếu phiên bản và chỉ một nguồn ghi mở lại. [Hoàn tác SQL cục bộ trước ghi](../../../Docs/process/evidence/oc07-period-persistence.md)
+- [ ] 8.5 LAN-06-S2 Diễn tập hoàn tác sau ghi mới. Xác nhận cô lập, bảo toàn giao dịch, đối chiếu chênh lệch và người duyệt mở lại. [Phát hiện chênh lệch ở chế độ chỉ đọc](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 8.6 LAN-01-S1 LAN-06-S1 Thử web từ hai mạng, mất Internet phải chặn ghi. Tách kết quả khỏi OC-06 6.27 Windows, xuất Excel đúng quyền, lưu hash.
 - [ ] 8.7 LAN-05-S2 LAN-06-S1 Đối chiếu OC-06 6.28 khi Restart thật và 00:00 chưa đăng nhập. Kiểm chạy bù sau PG chậm, không trùng việc.
 - [ ] 8.8 LAN-01-S1 LAN-06-S1 Đối chiếu OC-06 6.30 khi được phép dùng đích Cloudinary thử. Kiểm checksum, mất mạng, retry và mốc WAL.
 - [ ] 8.9 LAN-05-S3 Đối chiếu OC-06 6.32 khi được cấp quyền. Owner mở khóa và phục hồi độc lập lên máy tách biệt, nguồn cũ bị cô lập.
 - [ ] 8.10 LAN-05-S3 LAN-04-S2 Đo RPO và RTO gồm đối chiếu OPS-05. Chặn kỳ, phiên và lệnh cũ trên mọi máy trước và sau mở lại.
-- [ ] 8.11 LAN-02-S3 LAN-03-S2 Đối chiếu OC-06 7.1 về phiên, quyền và SSE. Ghi độ trễ thu hồi và tải theo profile đã chốt.
+- [ ] 8.11 LAN-02-S3 LAN-03-S2 Đối chiếu OC-06 7.1 về phiên, quyền và SSE. Ghi độ trễ thu hồi và tải theo profile đã chốt. [Đo thu hồi trên loopback](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 8.12 LAN-01-S1 LAN-06-S1 Đối chiếu phần còn lại OC-06 7.1 về tải, backup và báo cáo. Ghi counts, bộ nhớ, thời gian và kết luận từng NFR.
-- [ ] 8.13 LAN-04-S1 LAN-04-S2 LAN-04-S3 Thử đồng thời trên các máy thật, ngắt Internet trước và sau commit. Đối chiếu audit, cả hai màn hình và số lượt.
+- [ ] 8.13 LAN-04-S1 LAN-04-S2 LAN-04-S3 Thử đồng thời trên các máy thật, ngắt Internet trước và sau commit. Đối chiếu audit, cả hai màn hình và số lượt. [Đã cắt phản hồi sau ghi trên hai phiên Chrome, chờ kiểm thực địa](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 8.14 POS-02-S1 POS-03-S1 POS-04-S1 POS-05-S2 Diễn tập một lượt từ quầy đến ra viện theo G2. Ghi từng người, bước, trạng thái, dữ liệu đếm và bằng chứng bản cài.
 - [ ] 8.15 POS-17-S1 POS-18-S4 Kiểm máy đọc thật bằng dữ liệu giả và kiểm sao chép và đối chiếu thủ công. Ghi rõ giới hạn thiết bị.
-- [ ] 8.16 POS-14-S1 LAN-03-S4 LAN-04-S4 Thử đổi người, mất phản hồi và tranh chấp trên trạm dùng chung. Không nhân việc hay lộ dữ liệu.
+- [ ] 8.16 POS-14-S1 LAN-03-S4 LAN-04-S4 Thử đổi người, mất phản hồi và tranh chấp trên trạm dùng chung. Không nhân việc hay lộ dữ liệu. [Diễn tập trên Chrome cục bộ](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 8.17 POS-22-S3 POS-23-S4 LAN-04-S5 Đối soát hai báo cáo trên hai trạm, quyền và thiết lập khi đổi cấu hình. Lưu kết quả theo revision.
 - [ ] 8.18 POS-24-S4 LAN-05-S5 Kiểm đợt mở, ảnh đã xóa, giá, trạm và nhắc kỳ sau phục hồi. Chưa đối chiếu xong thì chặn sử dụng.
-- [ ] 8.19 LAN-01-S3 LAN-03-S5 LAN-03-S6 Kiểm hai thiết bị thật và mạng đứt. Ghi phiên bản trình duyệt, bằng chứng thu hồi và quyền tệp.
+- [ ] 8.19 LAN-01-S3 LAN-03-S5 LAN-03-S6 Kiểm hai thiết bị thật và mạng đứt. Ghi phiên bản trình duyệt, bằng chứng thu hồi và quyền tệp. [Hai hồ sơ mTLS, chờ hai thiết bị thật](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 8.20 POS-26-S1 POS-26-S2 POS-29-S3 POS-31-S2 Diễn tập đợt qua ba kỳ và sửa sau xuất. So lượt, pha, ngày vắng, tổng tiền và dữ liệu nhận.
 - [ ] 8.21 LAN-01-S1 LAN-06-S1 Thử đầy đủ HTTPS, gia hạn chứng thư, tài nguyên tĩnh, API và SSE trên một tên miền thử. Kiểm CSDL chỉ có đường riêng.
-- [ ] 8.22 LAN-05-S6 LAN-05-S7 Tạo tác vụ cron 00:00 Việt Nam, khóa và chạy bù. Kiểm kỳ Việt Nam khi VPS dùng UTC, mất điện và khởi động hai tác vụ.
-- [ ] 8.23 LAN-05-S6 Luân phiên hai bản đã kiểm. Kiểm lỗi khóa, hết chỗ, bản hỏng, lỗi công bố và giữ đủ WAL, không xóa bản tốt trước.
-- [ ] 8.24 LAN-05-S7 LAN-06-S2 Thử khôi phục cả hai bản bằng dữ liệu giả cách ly. Đo dung lượng đỉnh, thời gian và so kịch bản tăng trưởng 5–10 năm.
-- [ ] 8.25 LAN-04-S6 LAN-04-S7 POS-29-S10 POS-29-S12 POS-29-S13 POS-19-S5 Diễn tập hai trạm bằng dữ liệu giả. Đổi người, giờ, quyền và chính sách khi chờ. Đối chiếu lịch, nhật ký và không phát sinh khám hay giữ tài nguyên trùng.
+- [ ] 8.22 LAN-05-S6 LAN-05-S7 Tạo tác vụ cron 00:00 Việt Nam, khóa và chạy bù. Kiểm kỳ Việt Nam khi VPS dùng UTC, mất điện và khởi động hai tác vụ. [Diễn tập local, chưa thử VPS](../../../Docs/process/evidence/oc07-local-readiness.md)
+- [ ] 8.23 LAN-05-S6 Luân phiên hai bản đã kiểm. Kiểm lỗi khóa, hết chỗ, bản hỏng, lỗi công bố và giữ đủ WAL, không xóa bản tốt trước. [Diễn tập local, chưa thử VPS](../../../Docs/process/evidence/oc07-local-readiness.md)
+- [ ] 8.24 LAN-05-S7 LAN-06-S2 Thử khôi phục cả hai bản bằng dữ liệu giả cách ly. Đo dung lượng đỉnh, thời gian và so kịch bản tăng trưởng 5–10 năm. [Diễn tập local, chưa thử VPS](../../../Docs/process/evidence/oc07-local-readiness.md)
+- [ ] 8.25 LAN-04-S6 LAN-04-S7 POS-29-S10 POS-29-S12 POS-29-S13 POS-19-S5 Diễn tập hai trạm bằng dữ liệu giả. Đổi người, giờ, quyền và chính sách khi chờ. Đối chiếu lịch, nhật ký và không phát sinh khám hay giữ tài nguyên trùng. [Hai phiên Chrome cục bộ, chưa chạy tại cơ sở](../../../Docs/process/evidence/oc07-local-readiness.md)
 
 ## 9. G5–G7, quyết định và bàn giao
 
-- [ ] 9.1 LAN-06-S1 G5 ghi revision, lint, typecheck, build, test và scan. Liệt kê lỗi, người xử lý và kết quả chạy lại.
+- [ ] 9.1 LAN-06-S1 G5 ghi revision, lint, typecheck, build, test và scan. Liệt kê lỗi, người xử lý và kết quả chạy lại. [Phần đã kiểm](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 9.2 LAN-06-S1 POS-01-S2 Self-review ARC-05 ở lượt riêng, xác minh OpenSpec, quyền và rollback. Không còn phát hiện chặn chưa xử lý.
 - [ ] 9.3 POS-02-S3 POS-03-S2 POS-04-S4 POS-05-S4 Ghi kết quả UAT của đúng người cho ca ngoại lệ, thiếu dữ liệu, ghi thay và đính chính. Không tự ký UAT.
 - [ ] 9.4 LAN-06-S1 G6 đối chiếu artifact, hash, bộ cài, NFR, ca từ xa, UAT và phương án sự cố. Ghi Go hoặc No-Go có nguồn và điều kiện.

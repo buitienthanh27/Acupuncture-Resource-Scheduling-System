@@ -11,7 +11,7 @@ const exe=join(root,'ClinicFlowQA.exe')
 await mkdir(app,{recursive:true})
 await cp(dirname(electron),root,{recursive:true,filter:file=>!['electron.exe','default_app.asar'].includes(basename(file))})
 await copyFile(electron,exe)
-for(const rel of ['dist','scripts/demo','tests/history-fixture.ts']){
+for(const rel of ['dist','scripts/demo','scripts/web-migrations.mjs','tests/history-fixture.ts']){
   await mkdir(dirname(join(app,rel)),{recursive:true})
   await cp(rel,join(app,rel),{recursive:true})
 }

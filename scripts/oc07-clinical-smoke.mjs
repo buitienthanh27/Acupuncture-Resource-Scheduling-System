@@ -19,6 +19,7 @@ const verifyOrder=process.argv.includes('--verify-order')
 const overrun=process.argv.includes('--overrun')
 const overrunPreview=process.argv.includes('--overrun-preview')
 const courseTracking=process.argv.includes('--course-tracking')
+const changedInsertion=process.argv.includes('--insert-handoff')||process.argv.includes('--insert-rule')
 const selfResume=process.argv.includes('--self-resume')
 const combinedDischarge=process.argv.includes('--combined-discharge')
 const dischargeDesk=process.argv.includes('--discharge-desk')
@@ -34,14 +35,15 @@ const paperClosure=process.argv.includes('--paper-closure')
 let fixture,recordPolicy
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
   legacyPolicy:recordRecheck?async(...args)=>recordPolicy?.(...args)??null:undefined,
-  ...(templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
+  ...(templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||changedInsertion||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
   let dualEmployee
-  if(selfResume){
+  if(selfResume||changedInsertion){
     const {seedDualClinician}=await import('./demo/self-resume.mjs')
     dualEmployee=await seedDualClinician(fixture)
+    if(changedInsertion)await fixture.pool.query("UPDATE employees SET accepts_treatment=(code='CF7-T2') WHERE code IN ('CF7-T2','CF7-D1')")
   }
   if(unbundledOrder){
     await fixture.pool.query(`
@@ -501,7 +503,7 @@ clinicalSmoke: try {
   await a.page.getByText(/Đã áp dụng mẫu Vai gáy/).waitFor()
   if(bookDraft){
     const {exerciseBook}=await import('./demo/book-draft.mjs')
-    await exerciseBook({a,b,button,confirm,click,station,id,read,fixture,board})
+    await exerciseBook({a,b,button,confirm,click,station,id,read,fixture,board,password:demo.password})
     assert.deepEqual(errors,[])
     break clinicalSmoke
   }
@@ -984,6 +986,13 @@ clinicalSmoke: try {
     }
     await step('Hoàn tất Thiết lập')
     await step('Bắt đầu Chạy máy')
+    if(changedInsertion){
+      const {checkInsertion}=await import('./demo/insert-change.mjs')
+      await checkInsertion({fixture,id,b,c,board,read,write,button,layout,recipientId:dualEmployee,
+        handoff:process.argv.includes('--insert-handoff')})
+      assert.deepEqual(errors,[])
+      break clinicalSmoke
+    }
     if(recovery){
       await c.page.getByRole('timer').waitFor()
       const before=(await board()).visits.find(v=>v.visitId===id)

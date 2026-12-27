@@ -15,7 +15,7 @@ const account=z.strictObject({
   username:z.string().trim().min(1).max(64),displayName:z.string().trim().min(1).max(120),
   employeeId:z.uuid().nullable(),roles:z.array(z.enum(['ADMIN','TEAM_LEAD'])).max(2),grants:z.array(grant).max(6),
 })
-const settings=z.strictObject({version,epoch:z.uuid(),qr:z.boolean(),drafts:z.boolean(),simulation:z.boolean(),
+const settings=z.strictObject({version,epoch:z.uuid(),pendingDrafts:z.number().int().nonnegative().optional(),qr:z.boolean(),drafts:z.boolean(),simulation:z.boolean(),
   history:z.boolean(),days:version,basis:z.enum(['CALENDAR','TREATMENT'])})
 
 // The local portal is the only host with the authenticated management channel.

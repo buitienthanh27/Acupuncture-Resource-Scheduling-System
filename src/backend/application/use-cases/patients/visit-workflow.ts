@@ -1,10 +1,11 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { patientData, requireFact as check, requireIntake, searchKey, nextSession } from '../../../domain/clinical/intake.js'
 import { checkSeparatePerson, identityFields } from '../../../domain/clinical/patient-identity.js'
+import {closureDecision} from '../../../domain/clinical/course-closure.js'
 import { clinicDate } from '../../../domain/shared/clinic-date.js'
 import {checkStepSequence,lastDirect,latestInsertion,running,type RunWithDirect} from '../../../domain/clinical/execution.js'
 import {DomainError} from '../../../domain/shared/domain-error.js'
-import { assertExam, assertRecord, executionReviewMayEndWork, assertClarification, assertReuse, assertDayApproval, mayApproveResume, closurePaperPending } from '../../../domain/clinical/web-flow.js'
+import { assertExam, assertRecord, assertPaperReview, executionReviewMayEndWork, assertClarification, assertReuse, assertDayApproval, mayApproveResume, closurePaperPending } from '../../../domain/clinical/web-flow.js'
 import type { BookQuery, DirectoryPage, DuplicateReview, FlowActor, TodayQuery, WorkflowChange } from '../../contracts/clinical-flow.js'
 import { reviewChain } from './duplicate-review.js'
 import type { SharedDecisions } from '../../ports/clinical/shared-reviews.js'
@@ -268,7 +269,7 @@ export class VisitWorkflow {
       return {...info,recordId:v.recordId,recordVersion:v.recordVersion,query:v.query,decision:v.decision,
         mayCloseCourse:actor.position==='DOCTOR'&&actor.mayCloseCourse&&v.signerId===actor.accountId&&v.query?.signerId===actor.accountId,
         closure:v.closure,discharged:v.discharged,
-        workOpen:!v.discharged&&await o.desk.forTransaction(tx).hasOpenWork(v.courseId,'preview'),
+        workOpen:!v.discharged&&!!await o.desk.forTransaction(tx).closureBlock(v.courseId,'preview'),
         recordHistory:await this.web.store.recordHistory(tx,v,actor.accountId),
         earlier:v.query?await this.web.store.earlierExchanges(tx,actor,v):[],
         verified:v.verified,completed:v.completed,total:v.total,mayCompleteRecord:actor.mayCompleteRecord,
@@ -280,6 +281,7 @@ export class VisitWorkflow {
         const correcting=v.closure?.source==='SIGNED_PAPER'&&actor.actions?.includes('CORRECT_CLOSURE_PAPER')===true
         if(closing||correcting)return {...info,closure:v.closure,discharged:v.discharged,
           mayCloseWithPaper:closing,mayCorrectClosurePaper:correcting,
+          closureBlock:closing?await o.desk.forTransaction(tx).closureBlock(v.courseId,'preview'):null,
           recipients:closing?await this.web.records(tx):[],signers:await this.web.store.paperSigners(tx)}
       }
       if(actor.position==='DISPATCH' && actor.mayInterrupt && v.sessionId && v.sessionStatus==='RESERVED'){
@@ -311,6 +313,7 @@ export class VisitWorkflow {
       }
       check(v.signerId===actor.accountId && v.courseStatus==='ACTIVE','WORK_NOT_FOUND')
       return {...info,completed:v.completed,total:v.total,courseVersion:v.courseVersion,mayCloseCourse:actor.mayCloseCourse,
+        closureBlock:actor.mayCloseCourse?await o.desk.forTransaction(tx).closureBlock(v.courseId,'preview'):null,
         recipients:actor.mayCloseCourse?await this.web.records(tx):[]}
     }
     if(actor.position==='DOCTOR' && v.examinerId===actor.employeeId &&
@@ -509,11 +512,9 @@ export class VisitWorkflow {
       check(v.version===i.visitVersion&&v.courseVersion===i.courseVersion&&
         ['COMPLETED','INTERRUPTED'].includes(v.state),'STALE_REVISION')
       const {now}=await o.windows.current(tx,false)
-      const outcome=i.outcome??(v.total!==null&&v.completed>=v.total?'COMPLETE':'EARLY_STOP')
-      check((outcome!=='COMPLETE'||v.total!==null&&v.completed>=v.total)&&(!i.destination||outcome==='TRANSFER'),'INVALID_CLOSURE')
-      const signedOn=direct?clinicDate(now):i.signedOn
-      const signedBy=direct?actor.accountId:i.signedBy
-      if(!direct)check(signedOn<=clinicDate(now)&&(await web.store.paperSigners(tx,signedBy)).length===1,'INVALID_CLOSURE')
+      const document=closureDecision(v,actor,i,now)
+      const {outcome,signedBy,signedOn}=document
+      if(!direct)check((await web.store.paperSigners(tx,signedBy)).length===1,'INVALID_CLOSURE')
       if(correction){
         check(v.courseStatus==='COMPLETED'&&v.closure?.source==='SIGNED_PAPER'&&v.closure.revision===i.revision&&v.recordId,'STALE_REVISION')
         check(v.closure.requestReason||!closurePaperPending(v.closure),'RECORD_NOT_READY')
@@ -528,10 +529,9 @@ export class VisitWorkflow {
         await new CloseCourse(o).execute({...user,reason:i.decision},target)
         await web.store.close(tx,v,actor,i.recordRecipient,i.decision)
       }
-      await web.store.writeClosure(tx,v,actor.accountId,{decision:i.decision,outcome,destination:i.destination,
-        signedBy,signedOn,source:direct?'DOCTOR':'SIGNED_PAPER',reason:correction?i.reason:undefined})
+      const recordedAt=await web.store.writeClosure(tx,v,actor.accountId,{...document,reason:correction?i.reason:undefined})
       return {courseId:v.courseId,visitId:v.visitId,completed:v.completed,total:v.total,version:v.courseVersion+1,
-        status:'COMPLETED',at:now,actor:actor.accountId,closureRevision:(v.closure?.revision??0)+1,discharged:v.discharged}
+        status:'COMPLETED',at:recordedAt,actor:actor.accountId,closureRevision:(v.closure?.revision??0)+1,discharged:v.discharged}
     }
     if(i.action==='REVIEW_EXECUTION'){
       const mayEndWork=executionReviewMayEndWork(v,actor,i)
@@ -539,10 +539,7 @@ export class VisitWorkflow {
       return {visitId:v.visitId,reviewId:i.reviewId,discharged:v.discharged,recordVersion:i.recordVersion+1}
     }
     if(i.action==='RETURN_CLOSURE_PAPER'||i.action==='REVIEW_CLOSURE_PAPER'){
-      check(v.version===i.visitVersion&&v.recipient===actor.accountId&&v.recordId===i.recordId&&v.recordVersion===i.recordVersion&&
-        v.closure?.source==='SIGNED_PAPER'&&v.closure.revision===i.revision,'STALE_REVISION')
-      check(!v.closure.requestReason&&(i.action==='RETURN_CLOSURE_PAPER'?!v.discharged||closurePaperPending(v.closure):
-        closurePaperPending(v.closure)),'RECORD_NOT_READY')
+      assertPaperReview(v,actor,i)
       await web.store.reviewClosure(tx,v,actor.accountId,i.revision,i.action==='RETURN_CLOSURE_PAPER'?i.reason:undefined)
       return {visitId:v.visitId,closureRevision:i.revision,discharged:v.discharged}
     }
@@ -555,7 +552,7 @@ export class VisitWorkflow {
       const action=i.action==='COMPLETE_RECORD'&&i.discharge?'COMPLETE_AND_DISCHARGE':i.action
       assertRecord(v,actor,i.recordId,i.recordVersion,action)
       if(i.action==='COMPLETE_RECORD')check((v.query?.id??undefined)===i.queryId,'STALE_REVISION')
-      check(!await o.desk.forTransaction(tx).hasOpenWork(v.courseId),'COURSE_WORK_OPEN')
+      check(!await o.desk.forTransaction(tx).closureBlock(v.courseId),'COURSE_WORK_OPEN')
       await web.store.record(tx,v,actor,action)
       return {visitId:v.visitId,verified:true,discharged:action!=='COMPLETE_RECORD',recordVersion:i.recordVersion+1}
     }

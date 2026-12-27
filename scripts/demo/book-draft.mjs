@@ -39,7 +39,7 @@ export async function prepareBook(db,id){
       d.verified_at+interval '15 minutes','NORMAL' FROM signed s CROSS JOIN d`,[id])
 }
 
-export async function exerciseBook({a,b,button,click,confirm,station,id,read,fixture,board}){
+export async function exerciseBook({a,b,button,click,confirm,station,id,read,fixture,board,password}){
   const {page}=a
   const state=await read(a)
   assert.ok(state.orderBase)
@@ -57,16 +57,78 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
   await page.getByRole('listbox').getByRole('option',{name:'Hồ sơ',exact:true}).click()
   await click(a,'Gửi yêu cầu')
   await capture(page,'729-chuyen',page.getByRole('alertdialog'))
-  const submitDraft=async(station,name)=>{
+  const submitDraft=async(station,name,visit=id)=>{
     const [response]=await Promise.all([
-      station.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/visits/'+id+'/drafts')),
+      station.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/visits/'+visit+'/drafts')),
       confirm(station,name)])
     assert.equal(response.status(),200,await response.text())
-    assert.equal((await response.json()).value.visitId,id)
+    assert.equal((await response.json()).value.visitId,visit)
   }
   await submitDraft(a,'Gửi yêu cầu')
   await page.getByText(/Chờ nhập · Hồ sơ/).waitFor()
   assert.ok(await button(a,'Ký chỉ định').isDisabled())
+  let secondId,settings
+  if(process.argv.includes('--switch-drafts')){
+    // A separate mock consultation with its own doctor, exam, entry and work assignment.
+    const created=await fixture.pool.query(`WITH second AS (
+      UPDATE visits v SET status='PENDING_ORDER_DETAILS'
+      FROM patients p WHERE v.patient_id=p.id AND p.internal_code='CF7-02' AND v.status='WAITING_INITIAL_EXAM' RETURNING v.id
+    ), exam AS (
+      UPDATE initial_examinations e SET status='COMPLETED',actual_started_at=now()-interval '8 minutes',
+        actual_completed_at=now()-interval '3 minutes',confirmed_by_user_id=u.id,result_snapshot='{"result":"Đã khám mẫu"}'
+      FROM second s JOIN users u ON u.username='doctor2' WHERE e.visit_id=s.id AND e.examiner_employee_id=u.employee_id
+      RETURNING e.id,e.visit_id,e.confirmed_by_user_id
+    ), item AS (
+      SELECT jsonb_build_object('source','Sổ mẫu 2','packageId',p.id,'procedures',jsonb_build_array(m.id),
+        'diagnosisId',c.id,'total',10) AS entry
+      FROM service_packages p CROSS JOIN procedures m CROSS JOIN diagnosis_codes c
+      WHERE p.code='PKG_M' AND m.code='MASSAGE' AND c.code='DEMO-01'
+    ) INSERT INTO visit_order_drafts(visit_id,exam_id,version,doctor_id,recipient_id,actor_id,status,content)
+      SELECT e.visit_id,e.id,1,e.confirmed_by_user_id,u.id,e.confirmed_by_user_id,'REQUESTED',
+      jsonb_build_object('entry',item.entry,'before',item.entry,'configVersion',s.config_version)
+      FROM exam e CROSS JOIN item CROSS JOIN clinic_operational_state s CROSS JOIN users u
+      WHERE u.username='records' AND s.id=1 RETURNING visit_id`)
+    assert.equal(created.rowCount,1)
+    secondId=created.rows[0].visit_id
+    const admin=await station(0)
+    settings=async()=>await (await admin.get('system/settings')).json()
+    await showStation(admin.page)
+    await admin.page.goto(admin.origin+'/settings')
+    await admin.page.locator('[name=username]').fill('owner')
+    await admin.page.locator('[name=password]').fill(password)
+    await click(admin,'Đăng nhập')
+    const toggle=admin.page.getByRole('switch',{name:'Nháp qua Hồ sơ'})
+    await toggle.waitFor()
+    const access=await admin.get('system/settings')
+    assert.equal(access.status(),200)
+    const {epoch,version,qr,history,simulation,days,basis,pendingDrafts}=await access.json()
+    assert.equal(pendingDrafts,2)
+    const csrf=(await (await admin.get('auth/me')).json()).csrfToken
+    const stale=await admin.request.patch(admin.origin+'/api/v1/system/settings',{
+      headers:{Origin:admin.origin,'X-CSRF-Token':csrf},
+      data:{epoch,version,qr,history,simulation,days,basis,drafts:false,pendingDrafts:1}})
+    assert.equal(stale.status(),409,await stale.text())
+    assert.equal((await (await admin.get('system/settings')).json()).drafts,true)
+    await toggle.click()
+    const dialog=admin.page.getByRole('alertdialog')
+    await dialog.getByText(/2 yêu cầu đang chờ/).waitFor()
+    await capture(admin.page,'740-tat',dialog)
+    await admin.page.keyboard.press('Escape')
+    assert.equal(await toggle.getAttribute('aria-checked'),'true')
+    await toggle.click()
+    await confirm(admin,'Tắt chức năng')
+    await admin.page.getByRole('switch',{name:'Nháp qua Hồ sơ',checked:false}).waitFor()
+    await capture(admin.page,'740-con-viec',toggle)
+    const now=await read(a)
+    assert.deepEqual(now.draftRecipients,[])
+    assert.equal(now.configVersion,now.bookDraft.configVersion)
+    assert.notEqual(now.configVersion,state.configVersion)
+    assert.equal((await (await admin.get('system/settings')).json()).version,version+1)
+    await click(a,'Cập nhật danh sách')
+    await click(a,'Chọn lại danh mục')
+    assert.equal(await page.getByLabel('Nhận định của bác sĩ').inputValue(),'Khám thử tại bàn')
+    console.info('POS-24 · Từ chối khi số việc khác, hủy không đổi, xác nhận một lần, ngừng giao mới')
+  }
   await showStation(duty.page)
   await task.waitFor()
   await capture(duty.page,'729-hang-cho',task)
@@ -92,12 +154,31 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
   await submitDraft(duty,'Gửi bác sĩ')
   await task.waitFor({state:'hidden'})
   assert.equal((await duty.get('flow/'+id)).status(),404)
+  if(secondId){
+    assert.equal((await settings()).pendingDrafts,1)
+    const secondTask=duty.page.getByRole('button',{name:/CF7-02/})
+    await secondTask.tap()
+    await signed.check()
+    await click(duty,'Gửi bác sĩ')
+    await submitDraft(duty,'Gửi bác sĩ',secondId)
+    await secondTask.waitFor({state:'hidden'})
+    assert.equal((await settings()).pendingDrafts,0)
+    const results=await fixture.pool.query(`SELECT status,version FROM visit_order_drafts WHERE current_version AND visit_id=ANY($1::uuid[])`,[[id,secondId]])
+    assert.deepEqual(results.rows,[{status:'SUBMITTED',version:2},{status:'SUBMITTED',version:2}])
+    console.info('POS-24-S1 · Nháp chờ 2 → 1 → 0, hai bác sĩ, không ký thay')
+  }
   await showStation(page)
   const table=page.getByRole('table',{name:'Đối chiếu theo sổ'})
   await table.getByRole('row',{name:/Bỏ thủ thuật.*Cứu/}).waitFor()
   await table.getByRole('row',{name:/Thêm thủ thuật.*Xoa bóp/}).waitFor()
   assert.equal((await board()).visits.find(v=>v.visitId===id).bed,null)
   assert.match(await page.getByLabel('Thay đổi thủ thuật').innerText(),/Bỏ Cứu.*Thêm Xoa bóp/)
+  if(process.argv.includes('--switch-drafts')){
+    const check=button(a,'Đã đối chiếu lượt khám')
+    if(await check.isVisible())await check.click()
+    assert.equal(await button(a,'Nhờ Hồ sơ nhập').count(),0)
+    assert.equal(await page.getByLabel('Nhận định của bác sĩ').inputValue(),'Khám thử tại bàn')
+  }
   await capture(page,'729-doi-chieu',table)
   await click(a,'Áp dụng bản nháp')
   assert.ok(await button(a,'Ký chỉ định').isDisabled())

@@ -6,6 +6,18 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-LOCAL-FIRST
+
+**27/12/2026 · Đợt web đầu.** Hoàn thành phần kiểm được trên máy phát triển trước. Tạm hoãn tính công, vật tư y tế, QR, ảnh căn cước và Cloudinary. Tiếp tục nhập tay. Tên miền, VPS, tải thực và nghiệm thu ở phòng khám chờ chủ dự án. Không coi diễn tập trên máy phát triển là đủ điều kiện phát hành. [Kết quả 4.24, 4.35, 6.19, 7.40 và diễn tập 8.22–8.24](evidence/oc07-local-readiness.md).
+
+## OC07-524
+
+**27/12/2026 · W2, W9 và LAN-05.** Kỳ xuất giữ nội dung và biên nhận riêng. Chưa có chính sách riêng và bằng chứng lưu tin cậy thì chặn thao tác tương ứng. Không tự cấp quyền. Đã diễn tập cục bộ nâng cấp 26 lên 54 bảng, hoàn tác trước ghi và đối chiếu khác biệt hai bản phục hồi chỉ đọc. [Bằng chứng 5.3, 5.24 và 6.21](evidence/oc07-period-persistence.md).
+
+## OC07-423
+
+**27/12/2026 · Bàn khám, Điều phối và Hồ sơ.** POS-15-S1/S2. Chọn rõ hình thức kết thúc, tách ngày ký và thời điểm nhập. Vẫn chặn khi còn việc dù đã đủ buổi. Chuyển viện giữ số thực và chưa ghi ra viện. [Kết quả và ảnh 4.23](evidence/oc07-course-closure.md).
+
 ## OC07-411
 
 **27/12/2026 · Hồ sơ và quầy.** W5A/D07, POS-05-S2/S4. Đối chiếu đúng đợt và phiên bản quyết định trước khi ghi. Tách thời điểm và người hoàn thiện với người ghi ra viện. Tái kiểm giữ mốc cũ và nhắc xuất lại. [Kết quả, thao tác và ảnh Chrome](evidence/oc07-record-confirmation.md).

@@ -1,3 +1,4 @@
+import {assertCourseCanClose} from '../../../domain/clinical/course-closure.js'
 import { nextSession, requireFact } from '../../../domain/clinical/intake.js'
 import type { Identity } from '../../ports/clinical/intake.js'
 import type { DeskDependencies } from '../../ports/clinical/desk.js'
@@ -25,8 +26,7 @@ export class CloseCourse {
   constructor(private readonly d:DeskDependencies){}
   execute(user:Identity,input:Target){
     return execute(this.d,user,input,'COURSE_CLOSED','course:close',async({repo,course,visit})=>{
-      requireFact(course.status==='ACTIVE','INACTIVE_COURSE')
-      requireFact(!visit && !await repo.hasOpenWork(course.id),'COURSE_WORK_OPEN')
+      assertCourseCanClose(course.status,visit?'VISIT':await repo.closureBlock(course.id))
       return async state=>{
         await repo.close(course,user.actor,state.now)
         return {courseId:course.id,completed:course.completed,total:course.total,version:course.version+1,

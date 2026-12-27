@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler, type Response } from 'express'
-import { TLSSocket } from 'node:tls'
+import {stationFingerprint} from './station-web.js'
 import { clinicalRoutes } from './clinical-flow.js'
 import type { FlowApi } from '../../application/contracts/clinical-flow.js'
 import { z } from 'zod'
@@ -20,6 +20,7 @@ import type { BoardEvents } from './board-events.js'
 interface Handlers {
   workbook:express.Router
   legacyEntry:express.Router
+  periods:express.Router
   importEnabled(tx:TransactionContext):Promise<boolean>
   administration:express.Router
   templates:express.Router
@@ -66,15 +67,16 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
       next()
       return
     }
-    const socket = req.socket
-    if (!(socket instanceof TLSSocket) || !socket.authorized) throw new DomainError('STATION_NOT_AUTHORIZED')
-    const peer = socket.getPeerX509Certificate()
-    if (!peer || Date.now() >= peer.validToDate.getTime()) throw new DomainError('STATION_NOT_AUTHORIZED')
-    const fingerprint = peer.fingerprint256.replaceAll(':', '').toLowerCase()
-    if (req.get('Host') !== origin.host || ((req.method !== 'GET' || req.get('Origin') !== undefined) &&
-      req.get('Origin') !== server.origin)) throw new DomainError('FORBIDDEN')
-    verifyDestination({ kind: 'STATION', origin: server.origin,
-      datasetId: req.get('X-ClinicFlow-Dataset') ?? '', protocol: Number(req.get('X-ClinicFlow-Protocol')) }, server)
+    const fingerprint=stationFingerprint(req,origin)
+    // EventSource cannot attach custom headers. Only this read-only route may use the
+    // public installation binding from the page. Session and certificate checks still run.
+    const stream=req.method==='GET'&&req.path==='/auth/events'&&req.get('Accept')==='text/event-stream'
+    const binding=stream&&Object.keys(req.query).length?
+      z.strictObject({dataset:z.uuid(),protocol:z.string().regex(/^[1-9][0-9]*$/)}).parse(req.query):undefined
+    if(binding&&(req.get('X-ClinicFlow-Dataset')!==undefined||req.get('X-ClinicFlow-Protocol')!==undefined))
+      throw new DomainError('INVALID_DATA')
+    verifyDestination({kind:'STATION',origin:server.origin,datasetId:binding?.dataset??req.get('X-ClinicFlow-Dataset')??'',
+      protocol:Number(binding?.protocol??req.get('X-ClinicFlow-Protocol'))},server)
     res.locals.fingerprint=fingerprint
     next()
   })
@@ -89,12 +91,13 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
     await api.sessions.execute(res.locals.credential,false,async()=>{throw new DomainError('FORBIDDEN')})
   })
   router.use(api.workbook)
-  router.use('/legacy-entry',(req,res,next)=>{
+  router.use(['/legacy-entry','/record-periods'],(req,res,next)=>{
     const viewer=req.get('X-ClinicFlow-Viewer')
     if(viewer&&viewer!==res.locals.credential.subject)throw new DomainError('UNAUTHENTICATED')
     next()
   })
   router.use(api.legacyEntry)
+  router.use(api.periods)
   router.use(api.templates)
   if(local)router.use(api.administration)
   if(local)router.use((req,res,next)=>{
@@ -121,7 +124,7 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
       res.locals.credential.fingerprint=grant.fingerprint
       req.body={...input,position:grant.position}
     }
-    const { username, password, position } = login.parse(req.body)
+    const { username, password, position } = login.partial({position:true}).parse(req.body)
     await issue(res, await api.login.execute(res.locals.credential.fingerprint, username, password, position))
   })
   router.post('/auth/change-password',json,async(req,res)=>{
@@ -227,7 +230,7 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
     const status: Record<string, number> = { WORK_NOT_FOUND:404, UNAUTHENTICATED: 401, FORBIDDEN: 403, INVALID_EMPLOYEE_LINK: 403,
       FEATURE_DISABLED:403,RESOURCE_CONFLICT:409,INVALID_PASSWORD:422,OUTSIDE_WINDOW:409, INVALID_WINDOW:422, RECIPIENT_UNAVAILABLE:409, RECORD_RECIPIENT_REQUIRED:409, STALE_REVISION:409, IDENTITY_UNCHANGED:409, ALREADY_MEASURED:409, IDEMPOTENCY_KEY_REUSED:409, INVALID_MEASUREMENT:422,
       CATEGORY_REVIEW_REQUIRED:409,INVALID_CATEGORY_DECISION:422,INVALID_CLOSURE:422,CLOSURE_PAPER_PENDING:409,EXECUTION_REVIEW_PENDING:409,
-      WRONG_CLINIC: 403, INCOMPATIBLE_PROTOCOL: 409, STATION_NOT_AUTHORIZED: 403, RATE_LIMIT: 429, INVALID_DATA: 422 }
+      INCOMPLETE_EXPORT:409,WRONG_CLINIC: 403, INCOMPATIBLE_PROTOCOL: 409, STATION_NOT_AUTHORIZED: 403, RATE_LIMIT: 429, INVALID_DATA: 422 }
     res.status(status[code] ?? (err instanceof DomainError?409:503)).json({error:{code}})
   }
   router.use(errors)

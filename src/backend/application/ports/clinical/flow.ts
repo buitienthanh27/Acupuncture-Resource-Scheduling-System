@@ -88,7 +88,7 @@ export interface FlowStore {
   closureWork(tx:Tx,code:string,mayClose:boolean,mayCorrect:boolean):Promise<ClosureWork[]>
   paperSigners(tx:Tx,id?:string):Promise<{id:string;name:string}[]>
   writeClosure(tx:Tx,v:FlowVisit,actor:string,doc:ClosureDecision & {source:ClosureDocument['source'];signedBy:string;
-    signedOn:string;reason?:string|undefined}):Promise<void>
+    signedOn:string;reason?:string|undefined}):Promise<number>
   recordHistory(tx:Tx,v:FlowVisit,actor:string):Promise<RecordHistory>
   reviewExecution(tx:Tx,v:FlowVisit,actor:string,reviewId:string,closeIfLast:boolean):Promise<void>
   reviewClosure(tx:Tx,v:FlowVisit,actor:string,revision:number,reason?:string):Promise<void>

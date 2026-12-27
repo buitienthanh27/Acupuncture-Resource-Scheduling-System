@@ -1,0 +1,185 @@
+// Only the disposable demo database and ephemeral loopback certificate authority are used.
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {mkdir} from 'node:fs/promises'
+import {join} from 'node:path'
+import {Pool} from 'pg'
+import {certificates,hostConfig} from '../tests/web-certificates.ts'
+import {composeWebAccess} from '../dist/backend/bootstrap/web-access.js'
+import {startWebHost} from '../dist/backend/bootstrap/web-host.js'
+import {secrets} from '../dist/backend/infrastructure/security/argon.js'
+import {PgUnitOfWork} from '../dist/backend/infrastructure/database/pg-unit-of-work.js'
+import {launchBrowser} from './demo/browser.mjs'
+import {sandbox} from './demo/database.mjs'
+import {demoFixture} from './demo/seed.mjs'
+import {seedPositions} from './demo/positions.mjs'
+
+const tls=await certificates()
+const db=await sandbox()
+const runtime=new Pool(db.restricted.db)
+const output=process.env.CLINICFLOW_SHOTS
+const interrupt=process.argv.includes('--disconnect')
+let withheldStatus
+let web,host,browser
+try{
+  const password=randomUUID()
+  await demoFixture(db).seed(password)
+  await seedPositions(db)
+  host=await startWebHost(hostConfig,tls.server,(req,res)=>{
+    if(!web)return res.writeHead(503).end()
+    web.app(req,res)
+  })
+  const origin='https://127.0.0.1:'+host.port
+  web=composeWebAccess(new PgUnitOfWork(runtime),{...hostConfig,origin,datasetId:db.datasetId},
+    {failureLimit:5,cooldownMs:60000,attemptsPerMinute:20})
+  await web.serveClient('dist/web')
+  const adminDigest=secrets.digest(randomUUID())
+  await db.pool.query(`INSERT INTO user_sessions (id,recovery_epoch,user_id,token_sha256,expires_at)
+      SELECT uuidv4(),$1,id,$2,clock_timestamp()+interval '1 hour' FROM users WHERE username='owner'`,
+    [db.epoch,adminDigest])
+  for(const peer of [tls.a,tls.b])await web.administration.register.execute(adminDigest,peer.fingerprint,Date.now()+3600000)
+  browser=await launchBrowser()
+  async function login(peer,username,width,height){
+    // The test CA has no public trust. Certificate validation is tested separately by the Node TLS suite.
+    const profile=await browser.newContext({ignoreHTTPSErrors:true,hasTouch:true,viewport:{width,height},
+      clientCertificates:[{origin,cert:Buffer.from(peer.cert),key:Buffer.from(peer.key)}]})
+    const page=await profile.newPage()
+    page.setDefaultTimeout(12000)
+    page.on('pageerror',error=>console.warn('Page error',error.name))
+    page.on('response',res=>{if(res.status()>=400)console.info(new URL(res.url()).pathname,res.status())})
+    await page.goto(origin+'/login')
+    await page.locator('[name=username]').fill(username)
+    await page.locator('[name=password]').fill(password)
+    const [result]=await Promise.all([page.waitForResponse(r=>r.url()===origin+'/api/v1/worklist'),
+      page.getByRole('button',{name:'Đăng nhập',exact:true}).click()])
+    assert.equal(result.status(),200)
+    assert.equal(result.headers()['cache-control'],'no-store')
+    return page
+  }
+  const desk=await login(tls.b,'dispatch',1440,900)
+  const phone=await login(tls.a,'guide',390,844)
+  const start=phone.getByRole('button',{name:'Đón người bệnh',exact:true})
+  const finish=phone.getByRole('button',{name:'Hoàn tất hướng dẫn',exact:true})
+  async function capture(name,page=phone){
+    if(!output)return
+    await mkdir(output,{recursive:true})
+    const previous=page.viewportSize()
+    for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,680]]){
+      await page.setViewportSize({width,height})
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await page.screenshot({path:join(output,name+width+'.png'),animations:'disabled'})
+    }
+    await page.setViewportSize(previous)
+  }
+  await start.waitFor()
+  await capture('nhan-')
+  await start.tap()
+  await finish.waitFor()
+  await phone.reload()
+  await finish.waitFor()
+  await capture('dang-')
+  await finish.tap()
+  const confirm=phone.locator('[role=alertdialog],[role=dialog],dialog').getByRole('button',{name:'Hoàn tất hướng dẫn',exact:true})
+  await confirm.waitFor()
+  // Wait out Chromium's native touch feedback before capturing the dialog.
+  await phone.waitForTimeout(420)
+  await capture('hoan-tat-')
+  if(interrupt){
+    await phone.context().setOffline(true)
+    await phone.getByText('Chưa thể kiểm tra phiên').waitFor()
+    assert.equal(await confirm.count(),0)
+    assert.doesNotMatch(await phone.locator('body').innerText(),/CF7-/)
+    await capture('mat-mang-')
+    await phone.context().setOffline(false)
+    await finish.waitFor()
+    assert.equal((await db.pool.query("SELECT 1 FROM audit_logs WHERE action_code='FINISH_GUIDE'")).rowCount,0)
+    await finish.tap()
+    await confirm.waitFor()
+  }
+  // Model a stale tab on A. Use real middleware against the same server and leave B connected.
+  let submitted=0
+  const referrals='**/api/v1/visits/*/referrals'
+  await phone.route(referrals,async route=>{
+    if(route.request().method()!=='POST')return route.continue()
+    submitted++
+    if(submitted===2&&interrupt){
+      // Forward once through the authorized TLS profile, withhold the successful response from the page.
+      const response=await route.fetch({maxRetries:0,maxRedirects:0})
+      const status=response.status()
+      await response.dispose()
+      withheldStatus=status
+      return route.abort('connectionreset')
+    }
+    if(submitted!==1)return route.continue()
+    return route.continue({headers:{...route.request().headers(),'x-clinicflow-protocol':'0'}})
+  })
+  const [rejected]=await Promise.all([phone.waitForResponse(r=>r.url().endsWith('/referrals')&&r.request().method()==='POST'),confirm.tap()])
+  assert.equal(rejected.status(),409)
+  assert.equal((await rejected.json()).error.code,'INCOMPATIBLE_PROTOCOL')
+  const reload=phone.getByRole('button',{name:'Đã đối chiếu, tải lại'})
+  await reload.waitFor()
+  assert.doesNotMatch(await phone.locator('body').innerText(),/CF7-/)
+  assert.deepEqual((await db.pool.query("SELECT version FROM visit_work_assignments WHERE position='GUIDE'")).rows,[{version:2}])
+  await capture('phien-ban-cu-')
+  await reload.tap()
+  await finish.waitFor()
+  assert.equal(submitted,1)
+  await finish.tap()
+  await confirm.waitFor()
+  let returned=false
+  phone.on('response',r=>{
+    if(!r.url().endsWith('/referrals')||!r.ok())return
+    if(r.request().method()==='POST')returned=true
+  })
+  const [refresh]=await Promise.all([desk.waitForResponse(r=>r.url()===origin+'/api/v1/worklist'),confirm.tap(),
+    interrupt?phone.waitForEvent('requestfailed',r=>r.method()==='POST'&&r.url().endsWith('/referrals')):Promise.resolve()])
+  assert.equal(refresh.status(),200)
+  const updated=await refresh.json()
+  assert.equal(updated.position,'DISPATCH')
+  assert.ok(JSON.stringify(updated).includes('CF7-03'))
+  if(interrupt){
+    assert.equal(withheldStatus,200)
+    // Reconnect explicitly after the simulated wire loss. No successful response may have reached A.
+    await phone.context().setOffline(true)
+    await phone.getByText('Chưa thể kiểm tra phiên').waitFor()
+    assert.equal(returned,false)
+    const [rechecked]=await Promise.all([phone.waitForResponse(r=>r.url()===origin+'/api/v1/worklist'),phone.context().setOffline(false)])
+    assert.equal(rechecked.status(),200)
+    const assignment=await db.pool.query("SELECT version,status FROM visit_work_assignments WHERE position='GUIDE'")
+    assert.deepEqual(assignment.rows,[{version:3,status:'DONE'}])
+    assert.equal((await db.pool.query("SELECT 1 FROM audit_logs WHERE action_code='FINISH_GUIDE'")).rowCount,1)
+    console.info('8.13 · offline before submit, response dropped after commit, one completion and one audit')
+  }
+  await finish.waitFor({state:'hidden'})
+  assert.equal(await phone.evaluate(()=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(v=>v.includes('CF7-'))),false)
+  assert.equal(submitted,2)
+  // Revoke the dispatch station while it is connected. Never send its session to A.
+  const blocked=desk.getByRole('alert').filter({hasText:'Thiết bị chưa được cấp quyền'})
+  const began=performance.now()
+  await web.administration.revoke.execute(adminDigest,tls.b.fingerprint)
+  await blocked.waitFor()
+  console.info('8.11 · revoked station hid worklist, ms including transaction',Math.round(performance.now()-began))
+  assert.doesNotMatch(await desk.locator('body').innerText(),/CF7-/)
+  await capture('thu-hoi-',desk)
+  // After a hard reload the revoked station must not even receive the SPA.
+  const denied=await desk.reload()
+  assert.equal(denied.status(),403)
+  assert.equal(denied.headers()['cache-control'],'no-store')
+  assert.doesNotMatch(await denied.text(),/CF7-|clinicflow-dataset|<script/i)
+  assert.equal(await desk.locator('[name=username]').count(),0)
+  assert.equal(await desk.evaluate(()=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(v=>v.includes('CF7-'))),false)
+  const [allowed]=await Promise.all([phone.waitForResponse(r=>r.url()===origin+'/api/v1/worklist'),phone.reload()])
+  assert.equal(allowed.status(),200)
+  assert.equal((await allowed.json()).position,'GUIDE')
+  await phone.close()
+  console.info('8.3 · Old client blocked before write, no replay, manual retry observed on compatible station')
+  const state=await db.pool.query("SELECT version,status FROM visit_work_assignments WHERE position='GUIDE'")
+  assert.deepEqual(state.rows,[{version:3,status:'DONE'}])
+  console.info('6.19 · HTTPS · two mTLS stations · touch, reload, one completion and live dispatch refresh')
+}finally{
+  await browser?.close()
+  web?.events.close()
+  await host?.close()
+  await runtime.end()
+  await db.close()
+}

@@ -1,5 +1,6 @@
 export type RecordRecipient={id:string;name:string}
 export type ClosureOutcome='COMPLETE'|'EARLY_STOP'|'TRANSFER'
+export type ClosureBlock='VISIT'|'TREATMENT'|'CLEANUP'|'SESSION_COUNT'|'RESOURCE'
 export type ClosureSummary={outcome:ClosureOutcome;decision:string;destination:string|null;signer:string;signedOn:string}
 export type ClosureDocument=ClosureSummary & {source:'DOCTOR'|'SIGNED_PAPER';revision:number;signedBy:string;
   recorder:string;recordedAt:number;correctionReason:string|null;requestReason:string|null;reviewedAt:number|null;previous?:ClosureSummary|null}
@@ -14,6 +15,7 @@ export type RecordHistory={
   reviews:ExecutionReview[]
 }
 export type RecordData={
+  closureBlock?:ClosureBlock|null
   legacyTargets?:LegacyTarget[]
   recordHistory?:RecordHistory;workOpen?:boolean
   courseId?:string;courseVersion?:number;recipients?:RecordRecipient[]

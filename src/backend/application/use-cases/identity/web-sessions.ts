@@ -1,6 +1,6 @@
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import { absoluteMs, validate } from '../../../domain/identity/permissions.js'
-import { selectPosition, type ActivePosition, type Position } from '../../../domain/identity/positions.js'
+import { positions, selectPosition, type ActivePosition, type Position } from '../../../domain/identity/positions.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { WebDependencies, WebPrincipal } from '../../ports/workstations.js'
 import type { Store } from '../../ports/identity.js'
@@ -10,10 +10,12 @@ type Context = Awaited<ReturnType<typeof trustedStation>>
 type AccountRef = { id: string; employeeId: string | null; version: number }
 export type WebCredential = { fingerprint: string; digest: string; subject?:string; action?:string }
 
-export async function activePosition(d: WebDependencies, tx: Tx, { devices }: Pick<Context,'devices'>, account: AccountRef, role: Position) {
+export async function activePosition(d: WebDependencies, tx: Tx, { devices }: Pick<Context,'devices'>, account: AccountRef, requested: Position|undefined) {
   const grants = await devices.positions(account.id, account.employeeId)
   const employee = account.employeeId ? await d.employee(tx, account.employeeId) : null
   if (account.employeeId && employee?.employeeId !== account.employeeId) throw new DomainError('INVALID_EMPLOYEE_LINK')
+  const role=requested??positions.find(position=>grants.some(g=>g.position===position))
+  if(!role)throw new DomainError('FORBIDDEN')
   const medicalStaff = grants.some(g => g.position === role && g.medicalStaff)
   return selectPosition(account.id, grants, role, employee && { ...employee, accountId: account.id, medicalStaff })
 }
@@ -47,7 +49,7 @@ function issued(d: WebDependencies, result: Awaited<ReturnType<typeof replace>> 
 
 export class WebLogin {
   constructor(private readonly d: WebDependencies) {}
-  async execute(fingerprint: string, username: string, password: string, position: Position) {
+  async execute(fingerprint: string, username: string, password: string, position: Position|undefined) {
     const d = this.d
     const result = await d.uow.run(async tx => {
       const ctx = await trustedStation(d, tx, fingerprint, true)

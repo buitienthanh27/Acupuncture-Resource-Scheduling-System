@@ -2,6 +2,7 @@ import {demoFixture} from './demo/seed.mjs'
 import {sandbox} from './demo/database.mjs'
 import {seedPositions} from './demo/positions.mjs'
 import {PgOrderDrafts} from '../dist/backend/infrastructure/repositories/clinical/order-drafts.js'
+import {PgSettings} from '../dist/backend/infrastructure/repositories/resources/web-settings.js'
 import {PgFlow} from '../dist/backend/infrastructure/repositories/clinical/flow.js'
 import {prepareBook} from './demo/book-draft.mjs'
 import assert from 'node:assert/strict'
@@ -20,7 +21,8 @@ try{
   const flow=new PgFlow(()=>db)
   const base=await flow.lastOrder(null,subject)
   await db.query(`INSERT INTO visit_order_drafts(visit_id,exam_id,version,doctor_id,recipient_id,actor_id,status,content,current_version)
-    SELECT $1,$2,n,$3,$4,$3,'REQUESTED','{"before":{"procedures":[]},"entry":{"procedures":[]},"configVersion":1}',n=50000
+    SELECT $1,$2,n,$3,$4,$3,'REQUESTED',jsonb_build_object('before','{"procedures":[]}'::jsonb,'entry','{"procedures":[]}'::jsonb,
+      'configVersion',(SELECT config_version FROM clinic_operational_state WHERE id=1)),n=50000
       FROM generate_series(1,50000) n`,[who.id,who.exam,who.doctor,who.recipient])
   await db.query('ANALYZE visit_order_drafts')
   const row=await store.current(null,who.id),jobs=await store.pending(null,who.recipient)
@@ -30,15 +32,32 @@ try{
     await fn({query:async(sql,vals)=>{
       const result=await connection.query('EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) '+sql,vals)
       plan=result.rows[0]['QUERY PLAN'][0]
-      return {rows:[]}
+      return {rows:label==='pending'?[{count:0}]:[]}
     }})
     const q=plan.Plan
     console.log(label,q['Actual Rows'],q['Shared Hit Blocks'],q['Shared Read Blocks'],plan['Execution Time'],JSON.stringify(q).match(/"Index Name":"[^"]+"/g))
   }
   const read=async()=>{
     await explain('latest',p=>new PgOrderDrafts(()=>p).current(null,who.id))
+    await explain('pending',p=>new PgOrderDrafts(()=>p).pendingCount(null))
     await explain('queue',p=>new PgOrderDrafts(()=>p).pending(null,who.recipient))
   }
+  assert.equal(await store.pendingCount(null),jobs.length)
+  const settings=new PgSettings(()=>db)
+  const old=await settings.read(null,false)
+  assert.equal(old.version,row.content.configVersion)
+  const draftVersion=async()=>(await store.current(null,who.id)).content.configVersion
+  const first=await settings.save(null,{...old,drafts:!old.drafts})
+  assert.equal(await draftVersion(),first.version)
+  const next=await settings.save(null,{...first,simulation:!first.simulation})
+  assert.equal(await draftVersion(),next.version)
+  await db.query('UPDATE clinic_operational_state SET config_version=config_version+1 WHERE id=1')
+  assert.equal(await draftVersion(),old.version)
+  const changed=await settings.save(null,{...next,drafts:old.drafts})
+  assert.equal(await draftVersion(),old.version)
+  await settings.save(null,{...changed,days:changed.days===7?5:7,simulation:old.simulation})
+  assert.equal(await draftVersion(),old.version)
+  assert.equal((await db.query('SELECT isempty(draft_switch_versions) AS reset FROM clinic_operational_state WHERE id=1')).rows[0].reset,true)
   await read()
   await explain('order',p=>new PgFlow(()=>p).lastOrder(null,subject))
   console.log((await db.query("SELECT relname,pg_relation_size(oid) bytes FROM pg_class WHERE relnamespace=current_schema()::regnamespace AND relname LIKE '%order_draft%'")).rows)

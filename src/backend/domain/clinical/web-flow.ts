@@ -74,6 +74,7 @@ export function assertPhase(employee:string|null,current:string|null,version:num
 
 export function assertClarification(v:{courseStatus:string;state:string;decision:string|null;verified:boolean;
   recordId:string|null;recordVersion:number|null;recipient:string|null;signerId:string|null;
+  closure?:RecordAssignment['closure'];pendingExecutionReview?:boolean
   query:{id:string;signerId:string;reply:string|null}|null},actor:{accountId:string;mayCloseCourse:boolean;mayCompleteRecord:boolean},
   command:{action:'REQUEST_DETAIL';recordId:string;recordVersion:number}|{action:'SUBMIT_DETAIL';queryId:string}) {
   requireFact(['COMPLETED','INTERRUPTED'].includes(v.state) && v.courseStatus==='COMPLETED' && v.decision?.trim() && !v.verified &&
@@ -81,6 +82,8 @@ export function assertClarification(v:{courseStatus:string;state:string;decision
   if(command.action==='REQUEST_DETAIL') {
     requireFact(actor.mayCompleteRecord && v.recipient===actor.accountId,'FORBIDDEN')
     requireFact(v.recordId===command.recordId && v.recordVersion===command.recordVersion,'STALE_REVISION')
+    requireFact(!closurePaperPending(v.closure),'CLOSURE_PAPER_PENDING')
+    requireFact(!v.pendingExecutionReview,'EXECUTION_REVIEW_PENDING')
     requireFact(v.query?.reply!==null,'REPLY_PENDING')
   } else {
     requireFact(actor.mayCloseCourse && actor.accountId===v.signerId && actor.accountId===v.query?.signerId,'FORBIDDEN')
@@ -91,7 +94,7 @@ export function assertClarification(v:{courseStatus:string;state:string;decision
 interface RecordAssignment {
   recordId:string|null;recordVersion:number|null;recipient:string|null
   verified:boolean;discharged:boolean;pendingExecutionReview?:boolean
-  closure?:{revision:number;decision:string;requestReason:string|null;reviewedAt:number|null}|null
+  closure?:{source?:string;revision:number;decision:string;requestReason:string|null;reviewedAt:number|null}|null
 }
 interface RecordActor {accountId:string;mayCompleteRecord:boolean;mayRecordDischarge:boolean}
 export type RecordAction='COMPLETE_RECORD'|'DISCHARGE'|'COMPLETE_AND_DISCHARGE'
@@ -108,6 +111,17 @@ export function assertRecord(v:RecordAssignment & {courseStatus:string;state:str
     (!v.query||v.query.reply?.trim()) && v.verified===(action==='DISCHARGE'),'RECORD_NOT_READY')
   // Legacy courses only have closure_decision. A versioned decision must agree with it.
   requireFact(!v.closure||v.closure.decision===v.decision,'STALE_REVISION')
+}
+
+// A correction is separate from the administrative completion and discharge.
+export function assertPaperReview(v:RecordAssignment,actor:RecordActor,
+  input:{action:'RETURN_CLOSURE_PAPER'|'REVIEW_CLOSURE_PAPER';revision:number;recordId:string;recordVersion:number}){
+  requireFact(actor.mayCompleteRecord,'FORBIDDEN')
+  requireFact(v.recipient===actor.accountId,'WORK_NOT_FOUND')
+  requireFact(v.recordId===input.recordId && v.recordVersion===input.recordVersion &&
+    v.closure?.source==='SIGNED_PAPER' && v.closure.revision===input.revision,'STALE_REVISION')
+  const pending=closurePaperPending(v.closure)
+  requireFact(!v.closure.requestReason && (pending || input.action==='RETURN_CLOSURE_PAPER'&&!v.discharged),'RECORD_NOT_READY')
 }
 
 // Only the last review may end the assignment. It never records another discharge.

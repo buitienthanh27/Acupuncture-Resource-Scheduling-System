@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { UpdateActiveStep } from '../../src/backend/application/use-cases/treatments/execution.js'
-import { assertApprover, assertClarification, assertExam, assertPhase, assertRecord, executionReviewMayEndWork, assertReuse,
+import { assertApprover, assertClarification, assertExam, assertPhase, assertRecord, assertPaperReview, executionReviewMayEndWork, assertReuse,
   examPair } from '../../src/backend/domain/clinical/web-flow.js'
 import { requireFlowAction } from '../../src/backend/application/use-cases/patients/visit-workflow.js'
 import { proxyAfter } from '../../src/backend/application/use-cases/treatments/web-steps.js'
@@ -195,4 +195,41 @@ it('POS-14-S5 applies the current performer interval and parallel work constrain
     expect(proxyAfter(actor,machine,[machine,step])).toBeNull()
     expect(proxyAfter(actor,machine,[machine,{...step,status:'COMPLETED'}])).toBe(14)
   }
+})
+
+it('4.24 POS-15-S3 only the current recipient may return a second discrepancy to the source',()=>{
+  const answer={id:'first',signerId:'signer',reply:'Đã bổ sung'}
+  const returned=Object.freeze({...signed,query:answer,recipient:'second',recordId:'new-assignment',recordVersion:1,completed:6})
+  const request={action:'REQUEST_DETAIL' as const,recordId:'new-assignment',recordVersion:1}
+  const next={...position,accountId:'second'}
+  assertClarification(returned,next,request)
+  expect(()=>assertClarification(returned,position,request)).toThrow('FORBIDDEN')
+  expect(()=>assertClarification(returned,next,{...request,recordId:'assigned'})).toThrow('STALE_REVISION')
+  expect(()=>assertClarification({...returned,query:{...answer,reply:null}},next,request)).toThrow('REPLY_PENDING')
+  expect(()=>assertClarification({...returned,pendingExecutionReview:true},next,request)).toThrow('EXECUTION_REVIEW_PENDING')
+  expect(()=>assertClarification({...returned,closure:{revision:2,decision:'Nội dung',reviewedAt:null,requestReason:null}},next,request))
+    .toThrow('CLOSURE_PAPER_PENDING')
+  expect(()=>assertRecord(returned,position,'assigned',5,'COMPLETE_RECORD')).toThrow('WORK_NOT_FOUND')
+  expect(returned.completed).toBe(6)
+})
+
+it('4.24 POS-15-S4/S5 paper review is scoped to its recipient and revision, including after discharge',()=>{
+  const decision={source:'SIGNED_PAPER',decision:signed.decision,revision:2,reviewedAt:null,requestReason:null}
+  const original=Object.freeze({...signed,closure:decision,verified:true,discharged:true,dischargedAt:3456,completed:6})
+  const review={action:'REVIEW_CLOSURE_PAPER' as const,recordId:'assigned',recordVersion:5,revision:2}
+  const sendBack={...review,action:'RETURN_CLOSURE_PAPER' as const}
+  assertPaperReview(original,position,review)
+  assertPaperReview(original,position,sendBack)
+  for(const input of [review,sendBack]){
+    expect(()=>assertPaperReview(original,{...position,accountId:'peer'},input)).toThrow('WORK_NOT_FOUND')
+    expect(()=>assertPaperReview(original,{...position,mayCompleteRecord:false,mayRecordDischarge:true},input)).toThrow('FORBIDDEN')
+    for(const stale of [{recordId:'previous'},{recordVersion:4},{revision:1}])
+      expect(()=>assertPaperReview(original,position,{...input,...stale})).toThrow('STALE_REVISION')
+    expect(()=>assertPaperReview({...original,closure:{...decision,source:'DOCTOR'}},position,input)).toThrow('STALE_REVISION')
+    for(const patch of [{requestReason:'Còn thiếu'},{reviewedAt:4567}]){
+      expect(()=>assertPaperReview({...original,closure:{...decision,...patch}},position,input)).toThrow('RECORD_NOT_READY')
+    }
+  }
+  expect(()=>assertRecord(original,{...position,mayRecordDischarge:true},'assigned',5,'DISCHARGE')).toThrow('STALE_REVISION')
+  expect(original).toMatchObject({completed:6,dischargedAt:3456,verified:true,discharged:true})
 })

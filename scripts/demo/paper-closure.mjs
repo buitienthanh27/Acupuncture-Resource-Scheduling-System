@@ -7,6 +7,8 @@ const transferred='Quyết định chuyển viện theo giấy đã ký'
 const revised='Đã đối chiếu nội dung giấy chuyển viện'
 const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())
 
+const priorDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(Date.now()-86400000)
+
 export async function exercisePaperClosure({doctor,dispatch,records,station,fixture,click,button,confirm,layout}){
   await fixture.pool.query(await readFile('tests/integration/fixtures/oc07-course-closure.sql','utf8'))
   await fixture.pool.query(`WITH t AS (
@@ -30,7 +32,22 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
     return (await fixture.pool.query(`SELECT v.id AS visit,c.id AS course,c.version,c.completed_sessions,c.total_sessions,
       c.status,c.discharge_recorded_at,c.discharge_recorded_by,c.record_completed_at,c.record_completed_by,
       (SELECT jsonb_agg(to_jsonb(d) ORDER BY d.revision) FROM course_closure_documents d WHERE d.course_id=c.id) AS docs
-      FROM patients p JOIN treatment_courses c ON c.patient_id=p.id JOIN visits v ON v.course_id=c.id WHERE p.internal_code=$1`,[code])).rows[0]
+      FROM patients p JOIN treatment_courses c ON c.patient_id=p.id JOIN visits v ON v.course_id=c.id WHERE p.internal_code=$1 ORDER BY v.arrived_at DESC,v.id DESC LIMIT 1`,[code])).rows[0]
+  }
+  async function checkAudit(course,source){
+    const {rows}=await fixture.pool.query(`SELECT actor_user_id,after_state FROM audit_logs WHERE entity_id=$1
+      AND action_code IN ('WEB_CLOSE_WITH_PAPER','WEB_CLOSE_COURSE','WEB_CORRECT_CLOSURE_PAPER')
+      ORDER BY (after_state->>'closureRevision')::int`,[course.visit])
+    assert.equal(rows.length,course.docs.length)
+    for(const [i,doc] of course.docs.entries()){
+      const {actor_user_id,after_state}=rows[i]
+      assert.equal(actor_user_id,doc.recorded_by)
+      assert.equal(after_state.courseId,course.course)
+      assert.equal(after_state.closureSource,source)
+      assert.equal(after_state.closureRevision,doc.revision)
+      assert.equal(after_state.recordedAt,Date.parse(doc.recorded_at))
+      assert.equal(after_state.position,source==='DOCTOR'?'DOCTOR':'DISPATCH')
+    }
   }
   async function write(x,visit,state,command,path,key=crypto.randomUUID()){
     const auth=await get(x,'auth/me')
@@ -45,10 +62,17 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
     const candidate=paperRow(code)
     await candidate.waitFor()
     await candidate.click()
-    await signerField.waitFor()
+    if(code==='POS15-BUSY'||code==='POS15-HOLD'){
+      await dispatch.page.getByText('Chưa thể kết thúc đợt',{exact:true}).waitFor()
+      assert.equal(await signerField.count(),0)
+    }else await signerField.waitFor()
   }
   async function sendDialog(x,label,accept=label){
     await click(x,label)
+    if(label==='Ghi nhận theo giấy ký'){
+      await x.page.getByRole('alertdialog').waitFor()
+      await layout(x,'xac-nhan-giay')
+    }
     const [response]=await Promise.all([x.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/courses/')),
       confirm(x,accept)])
     assert.equal(response.status(),200,await response.text())
@@ -56,9 +80,31 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
   }
   const before=await db(dischargePaper)
   assert.equal((await otherRecords.get('courses/closure-work?code='+dischargePaper)).status(),403)
+  await row(doctor,'POS15-HOLD').click()
+  await doctor.page.getByText('Chờ chốt tính buổi hoặc bảo lưu.').waitFor()
+  assert.equal(await button(doctor,'Kết thúc và giao hồ sơ').count(),0)
+  await layout(doctor,'bac-si-cho-buoi')
+  await row(doctor,'POS15-MOVE').click()
+  const form=doctor.page.getByLabel('Hình thức kết thúc')
+  await form.selectOption('TRANSFER')
+  await doctor.page.getByLabel('Nơi chuyển đến (tùy chọn)').fill('Cơ sở mẫu B')
+  await doctor.page.getByLabel('Người nhận hồ sơ').selectOption({label:'Hồ sơ'})
+  await doctor.page.getByLabel('Căn cứ kết thúc đợt').fill('Quyết định chuyển viện của bác sĩ')
+  await layout(doctor,'bac-si-chuyen-vien')
+  await sendDialog(doctor,'Kết thúc và giao hồ sơ')
+  const moved=await db('POS15-MOVE')
+  assert.equal(moved.docs[0].outcome,'TRANSFER')
+  assert.equal(moved.docs[0].destination,'Cơ sở mẫu B')
+  assert.equal(moved.completed_sessions,6)
+  assert.equal(moved.discharge_recorded_at,null)
+  await row(otherRecords,'POS15-MOVE').waitFor()
   await row(doctor,'POS15-DIRECT').click()
   await doctor.page.getByLabel('Người nhận hồ sơ').selectOption({label:'Hồ sơ'})
   await doctor.page.getByLabel('Căn cứ kết thúc đợt').fill('Bác sĩ xác nhận kết thúc sớm')
+  assert.ok(await button(doctor,'Kết thúc và giao hồ sơ').isDisabled())
+  assert.ok(await form.locator('option[value="COMPLETE"]').isDisabled())
+  await form.selectOption('EARLY_STOP')
+  await layout(doctor,'bac-si-ket-thuc')
   await sendDialog(doctor,'Kết thúc và giao hồ sơ')
   const direct=await db('POS15-DIRECT')
   assert.equal(direct.completed_sessions,6)
@@ -73,6 +119,11 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
   await search('POS15-BUSY')
   const busy=await db('POS15-BUSY')
   const scopedBusy=await get(dispatch,'flow/'+busy.visit)
+  assert.equal(scopedBusy.closureBlock,'CLEANUP')
+  assert.equal(busy.completed_sessions,15)
+  await layout(dispatch,'cho-ve-sinh')
+  await click(dispatch,'Kiểm tra lại đợt')
+  await dispatch.page.getByText('Chờ xác nhận vệ sinh giường.').waitFor()
   const signedBy=scopedBusy.signers[0].id
   const recipient=scopedBusy.recipients.find(p=>p.name==='Hồ sơ có quyền ra viện').id
   const closeCommand=state=>({action:'CLOSE_WITH_PAPER',visitId:state.visitId,visitVersion:state.visitVersion,
@@ -82,13 +133,30 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
   assert.equal(refused.status(),409,await refused.text())
   assert.equal((await refused.json()).error.code,'COURSE_WORK_OPEN')
   assert.equal((await db('POS15-BUSY')).docs,null)
+  await search('POS15-HOLD')
+  const hold=await db('POS15-HOLD')
+  const h=await get(dispatch,'flow/'+hold.visit)
+  assert.equal(h.closureBlock,'SESSION_COUNT')
+  assert.equal(hold.completed_sessions,15)
+  await layout(dispatch,'cho-bao-luu')
+  const denied=await write(dispatch,hold,h,{...closeCommand(h),outcome:'COMPLETE'},'closure-paper')
+  assert.equal(denied.status(),409,await denied.text())
+  assert.equal((await denied.json()).error.code,'COURSE_WORK_OPEN')
+  const directCommand={action:'CLOSE_COURSE',visitId:h.visitId,visitVersion:h.visitVersion,courseId:h.courseId,
+    courseVersion:h.courseVersion,outcome:'COMPLETE',decision:original,recordRecipient:recipient}
+  const pending=await write(doctor,hold,h,directCommand,'close')
+  assert.equal(pending.status(),409,await pending.text())
+  assert.equal((await pending.json()).error.code,'COURSE_WORK_OPEN')
+  assert.equal((await write(records,hold,h,directCommand,'close')).status(),403)
+  assert.deepEqual(await db('POS15-HOLD'),hold)
   await search(dischargePaper)
   const detail=await get(dispatch,'flow/'+before.visit)
   const invalid=await write(dispatch,before,detail,{...closeCommand(detail),signedOn:'2099-01-01'},'closure-paper')
   assert.equal(invalid.status(),422,await invalid.text())
+  await dispatch.page.getByLabel('Hình thức kết thúc').selectOption('EARLY_STOP')
   await dispatch.page.getByLabel('Căn cứ trên giấy').fill(original)
   const signatureDate=dispatch.page.getByLabel('Ngày bác sĩ ký')
-  const displayDay=day.split('-').reverse().join('/')
+  const displayDay=priorDay.split('-').reverse().join('/')
   await signatureDate.fill(displayDay)
   assert.equal(await signatureDate.inputValue(),displayDay)
   const picker=dispatch.page.getByRole('dialog',{name:'Bác sĩ ký'})
@@ -116,7 +184,7 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
   assert.ok(await button(dispatch,'Ghi nhận theo giấy ký').isDisabled())
   await dispatch.page.getByLabel('Tôi đã đối chiếu bản giấy gốc').check()
   await layout(dispatch,'giay-ket-thuc')
-  await sendDialog(dispatch,'Ghi nhận theo giấy ký')
+  const submitted=await sendDialog(dispatch,'Ghi nhận theo giấy ký')
   await records.page.getByLabel('Tìm hồ sơ').fill('POS15-ABC')
   await records.page.getByText('Không tìm thấy hồ sơ').waitFor()
   await records.page.getByLabel('Tìm hồ sơ').fill(dischargePaper)
@@ -138,10 +206,29 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
   assert.equal(early.total_sessions,15)
   assert.equal(early.docs[0].outcome,'EARLY_STOP')
   assert.equal(early.docs[0].signed_by,signedBy)
+  assert.equal(early.docs[0].signed_on,priorDay)
+  assert.equal((await submitted.json()).value.at,Date.parse(early.docs[0].recorded_at))
   assert.notEqual(early.docs[0].signed_by,early.docs[0].recorded_by)
   assert.equal(early.discharge_recorded_at,null)
   console.info('POS-15-S1 · Bác sĩ và Điều phối ghi riêng nguồn, giữ 6/15, chặn khi còn vệ sinh và không sinh ra viện')
 
+  // The dispatcher recording a paper is not the clinician who signed the order.
+  await click(records,'Yêu cầu bổ sung')
+  await records.page.getByLabel('Mục còn thiếu và lý do').fill('Buổi 6 cần bổ sung căn cứ trên chỉ định')
+  await sendDialog(records,'Gửi yêu cầu')
+  await row(records,dischargePaper).filter({hasText:'Chờ bác sĩ bổ sung'}).waitFor()
+  await row(doctor,dischargePaper).click()
+  await doctor.page.getByLabel('Nội dung bổ sung').fill('Đã đối chiếu chỉ định buổi 6')
+  await layout(doctor,'bo-sung-giay')
+  await sendDialog(doctor,'Gửi bổ sung')
+  await row(records,dischargePaper).filter({hasText:'Đã có bổ sung'}).waitFor()
+  await layout(records,'doi-chieu-bo-sung')
+  const queries=await fixture.pool.query(`SELECT q.signer_id,o.confirmed_by_user_id,q.reply FROM course_record_queries q
+    JOIN treatment_orders o ON o.visit_id=q.visit_id WHERE q.course_id=$1`,[before.course])
+  assert.equal(queries.rowCount,1)
+  assert.equal(queries.rows[0].signer_id,queries.rows[0].confirmed_by_user_id)
+  assert.notEqual(queries.rows[0].signer_id,early.docs[0].recorded_by)
+  assert.equal(queries.rows[0].reply,'Đã đối chiếu chỉ định buổi 6')
   await sendDialog(records,'Chỉ hoàn thiện','Xác nhận hoàn thiện')
   await button(records,'Ghi nhận ra viện').waitFor()
   await layout(records,'ho-so-cho-ra-vien')
@@ -253,5 +340,41 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
   assert.ok(final.docs[2].reviewed_at)
   assert.deepEqual(final.docs.slice(0,2),discharged.docs)
   assert.equal((await records.get('flow/'+before.visit)).status(),404)
+  // Resolve the synthetic pending count as preserved, then open an earlier unfinished visit
+  // between the preview and the write, without changing the selected visit's version.
+  const pool=fixture.pool
+  await pool.query("UPDATE visits SET status='INTERRUPTED',counted_in_course=false WHERE id=$1",[hold.visit])
+  await pool.query(`UPDATE treatment_sessions SET status='INTERRUPTED',treatment_outcome='INTERRUPTED_PRESERVED'
+    WHERE visit_id=$1`,[hold.visit])
+  const ready=await get(dispatch,'flow/'+hold.visit)
+  assert.equal(ready.closureBlock,null)
+  const {rows:[prior]}=await pool.query(`INSERT INTO visits(id,patient_id,course_id,session_number_target,status,arrived_at,
+    checked_in_by_user_id,intake_window_snapshot)
+    SELECT uuidv4(),patient_id,course_id,14,'PENDING_EXTERNAL',arrived_at-interval '1 day',checked_in_by_user_id,intake_window_snapshot
+    FROM visits WHERE id=$1 RETURNING id`,[hold.visit])
+  const lastMinute={...closeCommand(ready),outcome:'TRANSFER'}
+  const late=await write(dispatch,hold,ready,lastMinute,'closure-paper')
+  assert.equal(late.status(),409,await late.text())
+  assert.equal((await late.json()).error.code,'COURSE_WORK_OPEN')
+  assert.equal((await get(dispatch,'flow/'+hold.visit)).closureBlock,'VISIT')
+  assert.deepEqual(await db('POS15-HOLD'),hold)
+  await pool.query("UPDATE visits SET status='LEFT_WAITING' WHERE id=$1",[prior.id])
+  const key=crypto.randomUUID()
+  const receipt=await write(dispatch,hold,ready,lastMinute,'closure-paper',key)
+  assert.equal(receipt.status(),200,await receipt.text())
+  const again=await write(dispatch,hold,ready,lastMinute,'closure-paper',key)
+  assert.equal(again.status(),200,await again.text())
+  assert.deepEqual((await again.json()).value,(await receipt.json()).value)
+  const saved=await db('POS15-HOLD')
+  assert.equal(saved.completed_sessions,15)
+  assert.equal(saved.docs.length,1)
+  assert.equal(saved.docs[0].outcome,'TRANSFER')
+  assert.equal(saved.docs[0].destination,null)
+  assert.equal(saved.discharge_recorded_at,null)
+  await checkAudit(saved,'SIGNED_PAPER')
+  console.info('4.23 · Việc mới sau xem trước chặn ghi. Sau khi xử lý, chuyển viện không ghi nơi đến, gửi lặp chỉ tạo một bản.')
+  await checkAudit(direct,'DOCTOR')
+  await checkAudit(moved,'DOCTOR')
+  await checkAudit(final,'SIGNED_PAPER')
   console.info('POS-15-S5 · Mất phản hồi sau khi ghi đính chính. Đọc bản đã lưu, không tạo thêm phiên bản, giữ mốc và người ra viện')
 }

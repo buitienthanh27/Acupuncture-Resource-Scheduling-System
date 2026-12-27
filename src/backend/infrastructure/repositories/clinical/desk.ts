@@ -3,6 +3,7 @@ import type { TransactionContext as Tx } from '../../../domain/shared/transactio
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import type { DeskStore, Person, Waiting, Hold, Examination } from '../../../application/ports/clinical/desk.js'
 import type { RepositoryScope } from '../../../application/ports/repository-scope.js'
+import type {ClosureBlock} from '../../../domain/clinical/course-closure.js'
 import type { Visit } from '../../../domain/clinical/intake.js'
 
 const ms=(expr:string)=>'floor(extract(epoch FROM '+expr+')*1000)::float8'
@@ -136,7 +137,7 @@ export class PgDeskScope implements RepositoryScope<DeskStore>{
           actor,at,reason},v.id,v.version,c.version,c.completed,c.total])
         changed(update.rowCount)
       },
-      async hasOpenWork(courseId,mode){
+      async closureBlock(courseId,mode){
         if(mode!=='preview'){
           await db().query('SELECT id FROM visits WHERE course_id=$1 ORDER BY id FOR UPDATE',[courseId])
           await db().query('SELECT id FROM initial_examinations WHERE course_id=$1 ORDER BY id FOR UPDATE',[courseId])
@@ -146,18 +147,23 @@ export class PgDeskScope implements RepositoryScope<DeskStore>{
             LEFT JOIN treatment_sessions s ON s.id=r.session_id LEFT JOIN visits v ON v.id=s.visit_id
             WHERE e.course_id=$1 OR v.course_id=$1 ORDER BY r.id FOR UPDATE OF r`,[courseId])
         }
-        const work=await db().query(`SELECT 1 FROM visits v LEFT JOIN initial_examinations x ON x.visit_id=v.id
-          WHERE v.course_id=$1 AND (v.status NOT IN ('COMPLETED','LEFT_WAITING','INTERRUPTED')
-          OR x.status IN ('WAITING','IN_PROGRESS') OR (v.counted_in_course AND v.course_counted_at IS NULL)
-          OR EXISTS(SELECT FROM treatment_sessions t WHERE t.visit_id=v.id AND (
-            t.status IN ('RESERVED','IN_PROGRESS','AWAITING_CLEANUP')
-            OR (t.status IN ('COMPLETED','INTERRUPTED') AND t.dispatch_source<>'RETROACTIVE'
-              AND (t.cleanup_confirmed_at IS NULL OR v.counted_in_course IS NULL))
-            OR EXISTS(SELECT FROM resource_reservations r WHERE r.session_id=t.id AND r.status='ACTIVE'
-              AND r.occupied_range && tstzrange(clock_timestamp(),NULL,'[)'))))
-          OR EXISTS(SELECT FROM resource_reservations r WHERE r.initial_exam_id=x.id AND r.status='ACTIVE'
-            AND r.occupied_range && tstzrange(clock_timestamp(),NULL,'[)'))) LIMIT 1`,[courseId])
-        return !!work.rowCount
+        // The preview and the locked write use exactly the same conditions.
+        const work=await db().query<{reason:ClosureBlock}>(`WITH checks AS MATERIALIZED (
+          SELECT v.arrived_at,v.id,CASE
+            WHEN t.status IN ('RESERVED','IN_PROGRESS') THEN 'TREATMENT'
+            WHEN t.status='AWAITING_CLEANUP' OR (t.status IN ('COMPLETED','INTERRUPTED')
+              AND t.dispatch_source<>'RETROACTIVE' AND t.cleanup_confirmed_at IS NULL) THEN 'CLEANUP'
+            WHEN (v.counted_in_course AND v.course_counted_at IS NULL) OR (t.status IN ('COMPLETED','INTERRUPTED')
+              AND t.dispatch_source<>'RETROACTIVE' AND v.counted_in_course IS NULL) THEN 'SESSION_COUNT'
+            WHEN v.status NOT IN ('COMPLETED','LEFT_WAITING','INTERRUPTED') OR x.status IN ('WAITING','IN_PROGRESS') THEN 'VISIT'
+            WHEN EXISTS(SELECT FROM resource_reservations r WHERE r.session_id=t.id AND r.status='ACTIVE'
+              AND r.occupied_range && tstzrange(clock_timestamp(),NULL,'[)'))
+              OR EXISTS(SELECT FROM resource_reservations r WHERE r.initial_exam_id=x.id AND r.status='ACTIVE'
+              AND r.occupied_range && tstzrange(clock_timestamp(),NULL,'[)')) THEN 'RESOURCE'
+          END AS reason FROM visits v LEFT JOIN initial_examinations x ON x.visit_id=v.id
+          LEFT JOIN treatment_sessions t ON t.visit_id=v.id WHERE v.course_id=$1
+        ) SELECT reason FROM checks WHERE reason IS NOT NULL ORDER BY arrived_at DESC,id DESC,reason LIMIT 1`,[courseId])
+        return work.rows[0]?.reason??null
       },
       async close(course,actor,now){
         const result=await db().query(`UPDATE treatment_courses SET status='COMPLETED',version=version+1,

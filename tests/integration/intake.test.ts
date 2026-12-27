@@ -747,13 +747,10 @@ it('INT-03/05/06/11 complete under lock, supersede with source and reapprove sco
   expect(JSON.stringify((await runtime.query('SELECT * FROM audit_logs WHERE entity_id=$1',[visitId])).rows)).not.toContain('private-')
 },20000)
 
-it('INT-16 blocks unresolved cleanup and serializes closing an early course against check-in',async()=>{
-  await setupGate()
-  await action('/intake/gate',await config(),{windowKey,gate:'OPEN'}).expect(200)
-  const doctor=await authorized('endcourse','TEAM_LEAD'),ver=await config()
+async function closingCourse(total:number,completed:number){
   const p=await patient(),c=await course(p),v=await visit(p,c,windowKey),order=id(),session=id()
-  await runtime.query(`UPDATE treatment_courses SET status='ACTIVE',total_sessions=10,completed_sessions=3,
-    default_package_id=(SELECT id FROM service_packages LIMIT 1) WHERE id=$1`,[c])
+  await runtime.query(`UPDATE treatment_courses SET status='ACTIVE',total_sessions=$2,completed_sessions=$3,
+    default_package_id=(SELECT id FROM service_packages LIMIT 1) WHERE id=$1`,[c,total,completed])
   await runtime.query("UPDATE visits SET status='COMPLETED',counted_in_course=true,course_counted_at=now() WHERE id=$1",[v])
   await runtime.query(`INSERT INTO treatment_orders(id,visit_id,ordered_items,confirmed_by_user_id)
     VALUES($1,$2,'[{"orderItemId":"x"}]',$3)`,[order,v,operator])
@@ -762,6 +759,32 @@ it('INT-16 blocks unresolved cleanup and serializes closing an early course agai
     SELECT $1,$2,$3,(SELECT id FROM beds LIMIT 1),(SELECT id FROM employees LIMIT 1),id,
       now()-interval '8 min',now()-interval '1 min',now()+interval '1 min','AUTO_ASSIGN','AWAITING_CLEANUP'
       FROM scheduling_policies LIMIT 1`,[session,v,order])
+  return {p,c,v,session}
+}
+
+it('POS-15-S2 blocks active treatment and an outstanding bed hold even at 15/15',async()=>{
+  await setupGate()
+  const doctor=await authorized('fullcourse','TEAM_LEAD')
+  const {p,c,session}=await closingCourse(15,15)
+  const close=()=>doctor('/courses/'+c+'/close',{patientId:p,courseVersion:1})
+  await runtime.query("UPDATE treatment_sessions SET status='IN_PROGRESS' WHERE id=$1",[session])
+  expect((await close().expect(409)).body.error.code).toBe('COURSE_WORK_OPEN')
+  await runtime.query("UPDATE treatment_sessions SET status='COMPLETED',cleanup_confirmed_at=now(),cleanup_confirmed_by=$2 WHERE id=$1",[session,operator])
+  await runtime.query(`INSERT INTO resource_reservations(id,resource_kind,resource_id,session_id,reservation_phase,occupied_range)
+    SELECT uuidv4(),'BED',bed_id,id,'PLANNED',tstzrange(now(),now()+interval '1 hour','[)')
+    FROM treatment_sessions WHERE id=$1`,[session])
+  expect((await close().expect(409)).body.error.code).toBe('COURSE_WORK_OPEN')
+  expect((await runtime.query('SELECT status,completed_sessions,version FROM treatment_courses WHERE id=$1',[c])).rows)
+    .toEqual([{status:'ACTIVE',completed_sessions:15,version:1}])
+  await runtime.query("UPDATE resource_reservations SET status='RELEASED' WHERE session_id=$1",[session])
+  await close().expect(200)
+})
+
+it('INT-16 blocks unresolved cleanup and serializes closing an early course against check-in',async()=>{
+  await setupGate()
+  await action('/intake/gate',await config(),{windowKey,gate:'OPEN'}).expect(200)
+  const doctor=await authorized('endcourse','TEAM_LEAD'),ver=await config()
+  const {p,c,session}=await closingCourse(10,3)
   const close=()=>doctor('/courses/'+c+'/close',{patientId:p,courseVersion:1})
   expect((await close().expect(409)).body.error.code).toBe('COURSE_WORK_OPEN')
   await runtime.query("UPDATE treatment_sessions SET status='COMPLETED',cleanup_confirmed_at=now(),cleanup_confirmed_by=$2 WHERE id=$1",[session,operator])

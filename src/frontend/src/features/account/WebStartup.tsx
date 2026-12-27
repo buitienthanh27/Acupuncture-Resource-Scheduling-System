@@ -28,7 +28,8 @@ export function WebStartup({children}:{children:ReactNode}){
     const c=new AbortController()
     function stop(event:Event){
       c.abort()
-      set((event as CustomEvent<string>).detail)
+      const code=(event as CustomEvent<string>).detail
+      set(previous=>previous==='ready'&&code==='INCOMPATIBLE_PROTOCOL'?'outdated':code)
     }
     window.addEventListener('clinicflow-endpoint',stop)
     void check(AbortSignal.any([c.signal,AbortSignal.timeout(8000)]))
@@ -38,6 +39,9 @@ export function WebStartup({children}:{children:ReactNode}){
   },[attempt])
   if(state==='ready')return children
   if(state==='checking')return <Frame note=""><p role="status">Đang kiểm tra kết nối…</p></Frame>
+  if(state==='outdated')return <Frame note=""><h1>Cần cập nhật giao diện</h1>
+    <p role="alert">Bản cũ đã bị chặn ghi. Đối chiếu phần đang nhập với trạm đã cập nhật trước khi tải lại.</p>
+    <button onClick={()=>window.location.reload()}>Đã đối chiếu, tải lại</button></Frame>
   const reload=state==='INCOMPATIBLE_PROTOCOL'||state==='WRONG_CLINIC'
   return <Frame note=""><h1>Chưa thể mở ClinicFlow</h1>
     <p role="alert">{messages[state]??messages.CONNECTION}</p>

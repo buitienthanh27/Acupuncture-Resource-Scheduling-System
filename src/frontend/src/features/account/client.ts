@@ -6,3 +6,11 @@ export function clientHeaders(original?:HeadersInit){
   }
   return headers
 }
+
+export function worklistEvents(){
+  const path='/api/v1/auth/events'
+  if(location.protocol!=='https:')return new EventSource(path)
+  const headers=clientHeaders()
+  const binding=new URLSearchParams({dataset:headers.get('X-ClinicFlow-Dataset')??'',protocol:headers.get('X-ClinicFlow-Protocol')??''})
+  return new EventSource(path+'?'+binding)
+}

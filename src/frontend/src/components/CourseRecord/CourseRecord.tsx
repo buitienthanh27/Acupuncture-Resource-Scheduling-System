@@ -6,7 +6,7 @@ import {useConfirmation} from '../../features/Confirmation'
 import ExecutionReview from '../ExecutionReview'
 import medicalRecordApi from '../../apis/medical-record.api'
 import {Action,Sheet} from '../../features/clinical/Workspace'
-import {ClosureDetails,ClosureFields} from '../../features/clinical/ClosureFields'
+import {ClosureDetails,ClosureFields,ClosureWait,closureLabel} from '../CourseClosure'
 import {ClosureReview,RecordSummary,RecordTimeline} from './RecordSummary'
 import {can,type Action as Command,type Control,type Detail,type Job,type Station} from '../../features/clinical/types'
 import type {ClosureOutcome,RecordRecipient} from '../../types/medical-record.type'
@@ -29,13 +29,13 @@ type Props={job:Job;data:Detail;control:Control;viewer:string;draft:(changed:boo
 export function CourseRecord({job,data,viewer,control,draft}:Props){
   const {busy,send}=control
   const {visitId,visitVersion,courseId,courseVersion,recordId,recordVersion,query,decision,verified,closure,discharged}=data
-  const {ask,modal}=useConfirmation(busy)
   const key=['course',viewer,data.position,visitId,recordId,recordVersion,courseVersion,query?.id].join('-')
+  const {ask,modal}=useConfirmation(busy,[key,visitVersion,data.closureBlock].join(':'))
   const mayFinish=data.total!==null&&data.completed>=data.total
   const [form,update]=useEditorState(key,{text:'',recipient:'',returning:false,paper:false,
-    outcome:(mayFinish?'COMPLETE':'EARLY_STOP') as ClosureOutcome,destination:''})
+    outcome:'' as ClosureOutcome|'',destination:''})
   const [handoff,transfer]=useState(false)
-  const dirty=!!(form.text||form.recipient||form.destination)
+  const dirty=!!(form.text||form.recipient||form.destination||form.outcome)
   useEffect(()=>{draft(dirty)},[dirty,draft])
   const assigned=(data.position==='RECORDS'||data.position==='DOCTOR'&&data.mayCompleteRecord)&&recordId===job.id&&recordVersion===job.version
   const waiting=query?.reply===null
@@ -110,8 +110,8 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
           <h3>Yêu cầu bổ sung</h3><p>{query.reason}</p>
           {query.reply&&<><h3>Bác sĩ đã bổ sung</h3><p>{query.reply}</p></>}
         </section>}
-        {closing&&<>
-          <p>Chỉ kết thúc khi có quyết định chuyên môn. Nếu còn điều trị, giữ đợt đang mở.</p>
+        {closing&&data.closureBlock&&<ClosureWait reason={data.closureBlock}/>}
+        {closing&&!data.closureBlock&&<>
           <ClosureFields outcome={form.outcome} destination={form.destination} busy={busy} mayComplete={mayFinish}
             change={(outcome,destination)=>update({...form,outcome,destination})}/>
           <label>Người nhận hồ sơ
@@ -122,7 +122,7 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
           </label>
           {!data.recipients?.length&&<p role="status">Chưa có người đủ quyền nhận hồ sơ.</p>}
         </>}
-        {(closing||replying||returning)&&<label>
+        {((closing&&!data.closureBlock)||replying||returning)&&<label>
           {closing?'Căn cứ kết thúc đợt':replying?'Nội dung bổ sung':form.paper?'Thông tin trên giấy cần sửa và lý do':'Mục còn thiếu và lý do'}
           <textarea ref={field} rows={4} disabled={busy} required maxLength={closing?255:500} value={form.text}
             onChange={e=>update({...form,text:e.target.value})}/>
@@ -135,8 +135,9 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
       {canTransfer&&!returning&&((requestMore||complete||discharge||returnPaper||reviewExecution)?
         <ActionMenu label="Thêm thao tác hồ sơ" disabled={busy} actions={[{label:'Bàn giao hồ sơ',run:()=>transfer(true)}]}/>:
         <button className={r.transfer} disabled={busy} onClick={()=>transfer(true)}>Bàn giao hồ sơ</button>)}
-      {closing&&<Action busy={busy} disabled={!recipient||!text} onClick={()=>recipient&&confirm('Kết thúc đợt điều trị?',
-        'Giao hồ sơ cho '+recipient.name+'. Bước này chưa ghi ra viện.','Kết thúc và giao hồ sơ',
+      {closing&&data.closureBlock&&<button type="button" disabled={busy} onClick={control.refresh}>Kiểm tra lại đợt</button>}
+      {closing&&!data.closureBlock&&<Action busy={busy} disabled={!recipient||!text||!form.outcome} onClick={()=>recipient&&form.outcome&&confirm('Kết thúc đợt điều trị?',
+        closureLabel(form.outcome,form.destination)+'. Giao hồ sơ cho '+recipient.name+'. Chưa ghi ra viện.','Kết thúc và giao hồ sơ',
         {...ref,action:'CLOSE_COURSE',courseVersion,recordRecipient:recipient.id,decision:text,outcome:form.outcome,
           ...(form.destination.trim()?{destination:form.destination.trim()}:{} )},'Đã kết thúc đợt và giao hồ sơ.')}>Kết thúc và giao hồ sơ</Action>}
       {replying&&query&&<Action busy={busy} disabled={!text} onClick={()=>confirm('Gửi lại hồ sơ?',

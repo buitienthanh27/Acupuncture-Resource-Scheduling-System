@@ -1,6 +1,7 @@
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { DispatchConfigurationPort, EmployeeDutyPort, IntakeDeskPort, ResourceCommitPort,
   ResourceMetricsPort } from '../../contracts/resources.js'
+import type {ClosureBlock} from '../../../domain/clinical/course-closure.js'
 import type { Course, Visit } from '../../../domain/clinical/intake.js'
 import type { RepositoryScope } from '../repository-scope.js'
 import type { VisitDependencies } from './intake.js'
@@ -35,7 +36,7 @@ export interface DeskStore {
   changePresence(visit:Visit):Promise<void>
   requireExam(visit:Visit,id:string,actor:string,now:number,reason:string):Promise<void>
   acknowledge(visit:Visit,course:Course,actor:string,at:number,reason:string):Promise<void>
-  hasOpenWork(courseId:string,mode?:'preview'):Promise<boolean>
+  closureBlock(courseId:string,mode?:'preview'):Promise<ClosureBlock|null>
   close(course:Course,actor:string,now:number):Promise<void>
 }
 export interface DeskDependencies extends VisitDependencies {

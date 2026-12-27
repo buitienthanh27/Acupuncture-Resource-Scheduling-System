@@ -5,12 +5,25 @@ import type {DraftStore,DraftRevision} from '../../../application/ports/clinical
 
 export class PgOrderDrafts implements DraftStore {
   constructor(private readonly db:(tx:Tx)=>PoolClient){}
+  async pendingCount(tx:Tx){
+    const result=await this.db(tx).query<{count:number}>(`SELECT count(*)::int AS count
+      FROM visit_order_drafts d JOIN visits v ON v.id=d.visit_id
+      JOIN initial_examinations e ON e.id=d.exam_id AND e.visit_id=v.id
+      WHERE d.current_version AND d.status='REQUESTED' AND NOT v.is_retroactive_backfill
+        AND v.status IN ('IN_INITIAL_EXAM','PENDING_ORDER_DETAILS')`)
+    return result.rows[0]!.count
+  }
   async current(tx:Tx,id:string){
     const result=await this.db(tx).query<NonNullable<Awaited<ReturnType<DraftStore['current']>>>>(`
-      SELECT d.visit_id AS "visitId",d.exam_id AS "examId",d.version,d.status,d.content,
+      SELECT d.visit_id AS "visitId",d.exam_id AS "examId",d.version,d.status,
+        CASE WHEN s.config_version <@ s.draft_switch_versions
+          AND (d.content->>'configVersion')::int <@ s.draft_switch_versions
+          THEN jsonb_set(d.content,'{configVersion}',to_jsonb(s.config_version))
+          ELSE d.content END AS content,
         d.doctor_id AS "doctorId",d.recipient_id AS "recipientId",d.actor_id AS "actorId",
         p.display_name AS doctor,r.display_name AS recipient,extract(epoch FROM d.recorded_at)::float8*1000 AS at
       FROM visit_order_drafts d JOIN users p ON p.id=d.doctor_id JOIN users r ON r.id=d.recipient_id
+      JOIN clinic_operational_state s ON s.id=1
       WHERE d.visit_id=$1 AND d.current_version`,[id])
     return result.rows[0]??null
   }

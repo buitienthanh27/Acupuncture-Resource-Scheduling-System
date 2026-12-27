@@ -107,9 +107,10 @@ export class ActiveSessions {
   }
 }
 
-type Selection=Omit<Settings,'dedicated'|'periodVersion'|'services'|'allocation'>
+type Selection=Omit<Settings,'dedicated'|'periodVersion'|'services'|'allocation'>&{pendingDrafts?:number|undefined}
 export class WorkflowSettings {
-  constructor(private readonly d:WebDependencies,private readonly repo:SettingsStore<TransactionContext>){}
+  constructor(private readonly d:WebDependencies,private readonly repo:SettingsStore<TransactionContext>,
+    private readonly drafts:{pendingCount(tx:TransactionContext):Promise<number>}){}
   async features(hash:string,permission:'history:preview'|'simulations:run'|'events:board'){
     const gates=workflowAccess(await this.execute(hash,undefined,permission))
     return {history:gates.history,simulation:gates.simulation}
@@ -119,12 +120,14 @@ export class WorkflowSettings {
       const store=this.d.scope.forTransaction(tx)
       const actor=await authenticated(this.d,store,hash,{permission:checkFeature??'users:manage'})
       const prior=await this.repo.read(tx,!!next)
-      if(!next)return prior
+      if(!next)return checkFeature?prior:{...prior,pendingDrafts:await this.drafts.pendingCount(tx)}
       if(checkFeature||next.epoch!==prior.epoch||next.version!==prior.version)throw new DomainError('STALE_REVISION')
       // The settings lock can wait behind a calendar edit. Recheck the session before writing.
       const authorized=await authenticated(this.d,store,hash,{permission:'users:manage'})
       if(authorized.id!==actor.id)throw new DomainError('UNAUTHENTICATED')
-      const result=await this.repo.save(tx,{...prior,...next})
+      const {pendingDrafts,...selection}=next
+      if(prior.drafts&&!next.drafts&&(pendingDrafts??0)!==await this.drafts.pendingCount(tx))throw new DomainError('STALE_REVISION')
+      const result=await this.repo.save(tx,{...prior,...selection})
       await store.audit({actor:actor.id,event:'WORKFLOW_SETTINGS_CHANGED',at:0,reason:'WORKFLOW_SETTINGS_CHANGED',
         before:prior,after:result},authorized.roles)
       return result

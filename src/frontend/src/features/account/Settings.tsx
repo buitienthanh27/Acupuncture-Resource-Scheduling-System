@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import LocalDateField from '../../components/LocalDateField'
 import RecordDeskEditor from '../../components/RecordDeskEditor'
-import {ToggleSwitch} from '../../shared/ui/ToggleSwitch'
+import WorkflowSwitches from '../../components/WorkflowSwitches'
 import {useEditorState} from './EditorMemory'
 import {Link} from 'react-router'
 import {Drawer} from '../dispatch/Workspace'
@@ -12,7 +12,7 @@ import type {Session} from '../resources/resources'
 import {Shell,useSystem,type SystemState} from './SystemLayout'
 import s from './System.module.css'
 
-type Flags={dedicated:boolean;qr:boolean;history:boolean;simulation:boolean;drafts:boolean;days:number;basis:'CALENDAR'|'TREATMENT';
+type Flags={pendingDrafts:number;dedicated:boolean;qr:boolean;history:boolean;simulation:boolean;drafts:boolean;days:number;basis:'CALENDAR'|'TREATMENT';
   epoch:string;version:number;periodVersion:number}
 interface Config {flags:Flags;schedule:Schedule}
 type UI=SystemState<Config>
@@ -21,12 +21,6 @@ async function readConfig(user:Session){
   const [flags,plan]=await Promise.all([request<Flags>('system/settings'),schedule(user)])
   return {flags,schedule:plan}
 }
-const switches=[
-  ['history','Nhập lịch sử Excel','Khi tắt, quầy vẫn tra cứu được lịch sử đã nhập.'],
-  ['simulation','Mô phỏng công suất','Không ảnh hưởng đến dự báo của ca thật.'],
-  ['qr','Quét QR căn cước','Lưu lựa chọn cho bước quét QR. Vẫn có thể nhập tay.'],
-  ['drafts','Nháp qua Hồ sơ','Lưu lựa chọn cho yêu cầu nhập nháp. Giữ bước hoàn thiện hồ sơ.'],
-] as const
 const weekdayNames=['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy','Chủ nhật']
 const dateLabel=(date:string)=>date.split('-').reverse().join('/')
 const shiftName=(code:string)=>code==='AM'?'Sáng':code==='PM'?'Chiều':code
@@ -50,15 +44,8 @@ export function Settings(){
       <button key={t} aria-pressed={i===tab} disabled={ui.busy} onClick={()=>select(i)}>{t}</button>)}</nav>
     {data&&<div className={s.scroll}>
       {tab===0&&<section className={s.group}><h2>Chức năng tại phòng khám</h2>
-        {switches.map(([key,title,hint])=><div key={key} className={s.between}>
-          <div><strong>{title}</strong><p>{hint}</p></div>
-          <ToggleSwitch aria-label={title} aria-checked={data.flags[key]}
-            disabled={ui.busy||ui.uncertain} onClick={()=>{
-              const enable=!data.flags[key]
-              ui.confirm.ask({title:(enable?'Bật ':'Tắt ')+title.toLocaleLowerCase('vi')+'?',message:'Áp dụng cho toàn phòng khám. '+hint,
-                action:enable?'Bật chức năng':'Tắt chức năng',run:()=>void update(ui,data.flags,{[key]:enable},close)})
-            }}/>
-        </div>)}
+        <WorkflowSwitches flags={data.flags} disabled={ui.busy||ui.uncertain} ask={ui.confirm.ask}
+          onChange={(key,value)=>update(ui,data.flags,{[key]:value},close)}/>
         <div className={s.between}><div><strong>Hoàn thiện hồ sơ</strong>
           <p>{data.flags.dedicated?'Phòng Hồ sơ':'Bác sĩ kiêm nhiệm'}</p></div>
           <button disabled={ui.busy||ui.uncertain} onClick={()=>edit('records')}>Đổi nơi nhận</button>
@@ -84,7 +71,8 @@ export function Settings(){
 }
 function update(ui:UI,flags:Flags,changes:Partial<Flags>,close:()=>void){
   const {epoch,version,qr,history,simulation,drafts,basis,days}=flags
-  return ui.run(()=>ui.command('system/settings',{epoch,version,qr,history,simulation,drafts,basis,days,...changes},'PATCH'),
+  const impact=changes.drafts===false?{pendingDrafts:flags.pendingDrafts}:{}
+  return ui.run(()=>ui.command('system/settings',{epoch,version,qr,history,simulation,drafts,basis,days,...changes,...impact},'PATCH'),
     'Đã cập nhật cấu hình.',()=>{close();window.dispatchEvent(new Event('clinicflow-settings'))})
 }
 

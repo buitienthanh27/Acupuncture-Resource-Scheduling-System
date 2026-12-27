@@ -41,6 +41,11 @@ export class PgSettings implements SettingsStore<Tx>, PeriodPolicyReader<Tx> {
   async save(tx:Tx,s:Settings){
     // 061 advances both versions on a switch change. A period-only edit must also advance them.
     await this.db(tx).query(`UPDATE clinic_operational_state SET
+      draft_switch_versions=CASE WHEN (record_period_days,record_period_basis)=($5::int,$6::text)
+        AND (qr_enabled,record_drafts_enabled,history_import_enabled,simulation_enabled)
+          IS DISTINCT FROM ($1::boolean,$2::boolean,$3::boolean,$4::boolean)
+        THEN int4range(CASE WHEN config_version <@ draft_switch_versions THEN lower(draft_switch_versions)
+          ELSE config_version END,config_version+1,'[]') ELSE 'empty'::int4range END,
       qr_enabled=$1, record_drafts_enabled=$2,history_import_enabled=$3,simulation_enabled=$4,
       record_period_version=record_period_version+((record_period_days,record_period_basis) IS DISTINCT FROM ($5::int,$6::text))::int,
       record_period_days=$5,record_period_basis=$6,config_version=config_version+1,board_revision=board_revision+1 WHERE id=1`,

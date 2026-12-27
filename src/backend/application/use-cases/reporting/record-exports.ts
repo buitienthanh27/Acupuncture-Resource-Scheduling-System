@@ -24,7 +24,7 @@ function current(rows:readonly PeriodRow[],target:Pick<PreparePeriod,'start'|'en
   return row
 }
 function output(file:PeriodFile){
-  return {exportId:file.id,sha256:file.sha256,bytes:file.bytes.slice()}
+  return {exportId:file.id,sha256:file.sha256,bytes:new Uint8Array(file.bytes)}
 }
 
 export class RecordExports {

@@ -1,7 +1,12 @@
+import {readFile} from 'node:fs/promises'
+import {resolve} from 'node:path'
+import {stationWeb} from '../presentation/routers/station-web.js'
 import { PgWebAdmin } from '../infrastructure/repositories/identity/web-admin.js'
 import { ReadDirectory,SaveWebAccount,ActiveSessions,WorkflowSettings } from '../application/use-cases/identity/web-admin.js'
 import { webAdminRouter } from '../presentation/routers/web-admin.js'
+import { PgOrderDrafts } from '../infrastructure/repositories/clinical/order-drafts.js'
 import { PgSettings } from '../infrastructure/repositories/resources/web-settings.js'
+import {webPeriods,type WebPeriodPolicy} from './web-periods.js'
 import {webHistory} from './web-history.js'
 import {webLegacyEntry,type LegacyFieldPolicy} from './web-legacy-entry.js'
 import { ListTemplates,ManageTemplate } from '../application/use-cases/identity/templates.js'
@@ -42,7 +47,7 @@ import { webAccessRouter } from '../presentation/routers/web-access.js'
 
 export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
   limits: { failureLimit: number; cooldownMs: number; attemptsPerMinute: number }, local?:LoopbackPortal,
-  legacyPolicy?:LegacyFieldPolicy) {
+  legacyPolicy?:LegacyFieldPolicy,periodPolicy?:WebPeriodPolicy) {
   const host = webEndpoint(endpoint)
   if (host.kind !== 'HOST' || ![limits.failureLimit,limits.cooldownMs,limits.attemptsPerMinute]
     .every(v => Number.isSafeInteger(v) && v > 0)) throw new Error('Invalid web configuration')
@@ -139,17 +144,18 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
   const templates=new PgTemplates(uow.resolve)
   const admin=new PgWebAdmin(uow.resolve)
   const recordDesk=new RecordDeskHandover(deps,switches,jobs,recipients)
-  const settings=new WorkflowSettings(deps,switches)
+  const settings=new WorkflowSettings(deps,switches,new PgOrderDrafts(uow.resolve))
   const entry=webLegacyEntry(uow,deps,sessions,()=>events.publish(),legacyPolicy)
+  const station=new CheckWorkstation(deps)
   const router=webAccessRouter(host, {
     administration:webAdminRouter(new ReadDirectory(deps,admin),new SaveWebAccount(deps,admin,templates),
       new ActiveSessions(deps,admin),settings,recordDesk,()=>events.publish()),
     templates:templateRouter(new ListTemplates(deps,templates),new ManageTemplate(deps,templates)),
     importEnabled:async tx=>(await switches.read(tx,false)).history,
     workbook:webHistory(uow,deps,sessions,resources,()=>events.publish()),
-    legacyEntry:entry.router,
+    legacyEntry:entry.router,periods:webPeriods(uow,deps,entry.periods,periodPolicy),
     flow:clinicalFlow(uow,deps,resources,referrals,entry.targets),
-    station: new CheckWorkstation(deps), login: new WebLogin(deps), change: new ChangeWebPosition(deps),
+    station, login: new WebLogin(deps), change: new ChangeWebPosition(deps),
     worklist: async (tx, actor, filter) => {
       const { epoch, configVersion } = await resources.forTransaction(tx).operations(false)
       return { ...await worklist.execute(tx,actor,filter), epoch, configVersion }
@@ -163,7 +169,16 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
     revision: tx => resources.forTransaction(tx).operations(false),
   }, limits.attemptsPerMinute,tokens,local)
   app.use('/api/v1',router)
-  return { app, router, sessions, events, administration: {
+  async function serveClient(directory:string){
+    if(local)throw new Error('Use the local portal for demo assets')
+    const template=await readFile(resolve(directory,'index.html'),'utf8')
+    if(!template.includes('</head>')||/name=["']clinicflow-(origin|dataset)["']/.test(template))
+      throw new Error('Invalid web template')
+    const html=template.replace('</head>',`<meta name="clinicflow-origin" content="${host.origin}"><meta name="clinicflow-dataset" content="${host.datasetId}"></head>`)
+    app.use(stationWeb(host,station,resolve(directory,'assets'),html))
+    return app
+  }
+  return { app, router, sessions, events, serveClient, administration: {
     recordDesk,
     register: new RegisterWorkstation(deps), revoke: new RevokeWorkstation(deps),
   } }

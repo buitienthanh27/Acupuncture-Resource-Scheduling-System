@@ -1,4 +1,10 @@
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
+import {PgRecordPeriods} from '../../src/backend/infrastructure/repositories/identity/record-periods.js'
+import {PgReadSnapshotRunner} from '../../src/backend/infrastructure/database/pg-read-snapshot.js'
+import {PgIdentityScope} from '../../src/backend/infrastructure/repositories/identity/identity.js'
+import {RecordExports} from '../../src/backend/application/use-cases/reporting/record-exports.js'
+import type {PeriodDependencies} from '../../src/backend/application/ports/reporting.js'
+import {DomainError} from '../../src/backend/domain/shared/domain-error.js'
 import type {Pool,PoolClient} from 'pg'
 import {expect} from 'vitest'
 import {composeRecordReconciliation} from '../../src/backend/bootstrap/legacy-entry.js'
@@ -153,4 +159,108 @@ export async function checkLegacyReceipts(uow:PgUnitOfWork,pool:Pool){
   await expect(list()).rejects.toThrow('FORBIDDEN')
   await expect(uow.run(tx=>uow.resolve(tx).query('DELETE FROM legacy_entry_receipts WHERE visit_id=$1',[target.visitId])))
     .rejects.toThrow(/permission denied/)
+}
+
+export async function checkPeriodRace(uow:PgUnitOfWork,pool:Pool){
+  const seed=await pool.connect()
+  const day='2025-01-01'
+  async function prepare(){
+    try{
+      const key=await course(seed,day)
+      const move=await backfill(seed,key,'2025-01-07')
+      await backfill(seed,key,'2025-01-09')
+      await seed.query("UPDATE treatment_courses SET status='COMPLETED',completed_at=$2 WHERE id=$1",
+        [key.courseId,'2025-01-10T12:00:00+07:00'])
+      const actor=(await seed.query("SELECT id FROM users WHERE username='records'")).rows[0].id as string
+      return {actor,key,move}
+    }finally{seed.release()}
+  }
+  const {actor,key,move}=await prepare()
+  const catalog=new PgCatalogScope(uow.resolve)
+  const scope=new PgIdentityScope(uow.resolve,async(tx,lock)=>{
+    const state=await catalog.forTransaction(tx).operations(lock)
+    return {id:state.datasetId,recovery:state.recovery,epoch:state.epoch}
+  })
+  const {periods}=composeRecordReconciliation(uow,async()=>null,()=>{})
+  const archive=new PgRecordPeriods(uow.resolve)
+  const reader=new PgReadSnapshotRunner(uow)
+  let allowed=true,sessionId=randomUUID(),failAudit=false
+  // The permission boundary, encoder and save proof are test adapters for this PG suite.
+  const d:PeriodDependencies={
+    uow,archive,clinical:periods,read:fn=>reader.runWithLocks(fn),id:randomUUID,
+    sha256:bytes=>createHash('sha256').update(bytes).digest('hex'),
+    state:(tx,lock)=>catalog.forTransaction(tx).operations(lock),
+    authorize:async(_tx,user,course)=>{
+      if(!allowed||user!==actor||course.courseId!==key.courseId||course.patientId!==key.patientId)throw new DomainError('FORBIDDEN')
+      return {sessionId}
+    },
+    trustedPeriodSave:input=>input.proof==='test-only',
+    record:async(tx,event)=>{
+      await scope.forTransaction(tx).audit(event,[])
+      if(failAudit)throw Error('ROLLBACK')
+    },
+    write:async content=>new TextEncoder().encode(JSON.stringify(content)),
+  }
+  const service=new RecordExports(d)
+  const signal=new AbortController().signal
+  const list=()=>service.list(actor,key)
+  const [a,b]=await list()
+  expect(a).toMatchObject({start:day,end:'2025-01-07',status:'DUE',delivery:'READY'})
+  expect(b).toMatchObject({start:'2025-01-08',end:'2025-01-10',status:'FINAL',delivery:'READY'})
+  const request=(period:NonNullable<typeof a>)=>({...key,epoch:period.epoch,contentId:period.contentId,start:period.start,end:period.end,requestId:randomUUID()})
+  const one=request(a!),two=request(b!)
+  failAudit=true
+  await expect(service.issue(actor,one,signal)).rejects.toThrow('ROLLBACK')
+  failAudit=false
+  expect(await uow.run(tx=>archive.byRequest(tx,actor,one.requestId))).toBeNull()
+  const [issued,again]=await Promise.all([service.issue(actor,one,signal),service.issue(actor,one,signal)])
+  expect(again.exportId).toBe(issued.exportId)
+  const final=await service.issue(actor,two,signal)
+  expect((await list()).map(p=>p.delivery)).toEqual(['AWAITING_CONFIRMATION','AWAITING_CONFIRMATION'])
+  expect(await service.download(actor,key,final.exportId,signal)).toEqual(final)
+  const confirm=(f:typeof final)=>service.confirm(actor,key,{exportId:f.exportId,sha256:f.sha256,proof:'test-only'})
+  await Promise.all([confirm(issued),confirm(issued),confirm(final)])
+  expect((await list()).map(p=>p.delivery)).toEqual(['SAVED','SAVED'])
+  const pause=Promise.withResolvers<void>(),proceed=Promise.withResolvers<void>()
+  const slow=new RecordExports({...d,write:async(content,signal)=>{
+    pause.resolve()
+    await proceed.promise
+    return d.write(content,signal)
+  }})
+  const racing=request(a!)
+  const stale=slow.issue(actor,racing,signal)
+  await Promise.race([pause.promise,stale])
+  try{
+    // A second transaction commits a change crossing the boundary while the file is encoded.
+    await uow.run(async tx=>{
+      const client=uow.resolve(tx)
+      const {epoch}=await catalog.forTransaction(tx).operations(true)
+      const revision=(await client.query('UPDATE clinic_operational_state SET board_revision=board_revision+1 WHERE id=1 RETURNING board_revision::text AS revision')).rows[0].revision
+      const updated=await client.query(`UPDATE treatment_session_steps SET actual_started_at=actual_started_at+interval '1 day',
+        actual_ended_at=actual_ended_at+interval '1 day' WHERE procedure_execution_id=$1 AND session_id=$2`,[move.sourceId,move.session])
+      expect(updated.rowCount).toBe(1)
+      await scope.forTransaction(tx).audit({actor,at:0,entityType:'session',entity:move.session,event:'EXECUTION_CORRECT',
+        reason:'Thử đính chính qua kỳ',before:null,after:{periodCorrection:{...key,epoch,revision,visitId:move.target.visitId,
+          sessionId:move.session,executionId:move.sourceId,version:2,from:'2025-01-07',to:'2025-01-08'}}},[])
+    })
+  }finally{proceed.resolve()}
+  await expect(stale).rejects.toThrow('STALE_REVISION')
+  expect(await uow.run(tx=>archive.byRequest(tx,actor,racing.requestId))).toBeNull()
+  const revised=await list()
+  expect(revised.map(p=>[p.delivery,p.services.length])).toEqual([['REISSUE',0],['REISSUE',2]])
+  expect(await service.download(actor,key,issued.exportId,signal)).toEqual(issued)
+  await expect(confirm(issued)).rejects.toThrow('STALE_REVISION')
+  const newer=await service.issue(actor,request(revised[1]!),signal)
+  expect((await list()).map(p=>p.delivery)).toEqual(['REISSUE','REISSUE'])
+  await confirm(newer)
+  expect((await list()).map(p=>p.delivery)).toEqual(['REISSUE','SAVED'])
+  allowed=false
+  await expect(service.download(actor,key,final.exportId,signal)).rejects.toThrow('FORBIDDEN')
+  allowed=true
+  sessionId=randomUUID()
+  await expect(service.download(actor,key,final.exportId,signal)).rejects.toThrow('FORBIDDEN')
+  const counts=await pool.query(`SELECT count(*) AS files,count(s.file_id) AS saved
+    FROM record_period_files f LEFT JOIN record_period_saves s ON s.file_id=f.id WHERE course_id=$1`,[key.courseId])
+  expect(counts.rows[0]).toEqual({files:'3',saved:'3'})
+  await expect(uow.run(tx=>uow.resolve(tx).query('DELETE FROM record_period_files WHERE id=$1',[final.exportId]))).rejects.toThrow(/permission denied/)
 }

@@ -1,7 +1,9 @@
 import { request as httpsRequest } from 'node:https'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Pool } from 'pg'
 import { afterAll, beforeAll, beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { readMigration } from '../migrations.js'
@@ -24,7 +26,7 @@ import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-
 import { secrets } from '../../src/backend/infrastructure/security/argon.js'
 import { fixture } from './catalog-fixture.js'
 import { testDatabase } from './provider.js'
-import {checkLegacyReceipts,checkTreatmentDays,legacyTarget} from './period-reconciliation.js'
+import {checkLegacyReceipts,checkTreatmentDays,legacyTarget,checkPeriodRace} from './period-reconciliation.js'
 
 const db = fixture()
 const role = 'runtime_' + db.schema
@@ -112,6 +114,8 @@ beforeAll(async () => {
     await client.query(await readMigration('088_guide_proxy_scope'))
     await client.query(await readMigration('089_legacy_entry'))
     await client.query(await readMigration('090_record_responsibility'))
+    await client.query(await readMigration('091_draft_switches'))
+    await client.query(await readMigration('092_record_period_files'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(0)
     await client.query(`INSERT INTO condition_groups(id,code,name,notes) VALUES
@@ -238,6 +242,52 @@ it('LAN-05-S1 migration leaves legacy accounts and Owner unchanged, clears sessi
   expect((await api(tls.a,'login',{}, { ...credentials, username: 'former' })).status).toBe(403)
 })
 
+it('6.19 LAN-03-S5/S6 serves only the approved web entry points and invalidates old worklist links', async()=>{
+  const root=await mkdtemp(join(tmpdir(),'cf-web-'))
+  const index=join(root,'index.html'),assets=join(root,'assets'),bundle=join(assets,'web.js')
+  await mkdir(assets)
+  await writeFile(index,'<!doctype html><html><head></head><body><script src="/assets/web.js"></script></body></html>')
+  await writeFile(bundle,'export {}')
+  try{
+    await web.serveClient(root)
+    const get=(route:string)=>call(host.port,tls.a,route,{})
+    for(const route of ['/','/login','/worklist','/change-password']){
+      const page=await get(route)
+      expect(page.status).toBe(200)
+      expect(page.text).toContain('name="clinicflow-dataset" content="'+db.dataset+'"')
+      expect(page.text).toContain('name="clinicflow-origin" content="'+config.origin+'"')
+      expect(page.headers['cache-control']).toBe('no-store')
+      expect(page.headers['content-security-policy']).toContain("frame-ancestors 'none'")
+    }
+    expect((await get('/assets/web.js')).text).toBe('export {}')
+    for(const route of ['/','/assets/web.js'])expect((await call(host.port,tls.b,route,{})).status).toBe(403)
+    for(const route of ['/exports/archive.xlsx','/assets/missing.js','/system','/.env'])expect((await get(route)).status).toBe(404)
+    const session=cookies(await api(tls.a,'login',{}, {username:credentials.username,password}))
+    const me=await api(tls.a,'me',session)
+    expect(JSON.parse(me.text).roles).toHaveLength(1)
+    expect(me.headers['cache-control']).toBe('no-store')
+    expect((await api(tls.a,'logout',{Cookie:session.Cookie},{})).status).toBe(403)
+    expect((await api(tls.a,'logout',{...session,Origin:'https://other.test'},{})).status).toBe(403)
+    const read=()=>call(host.port,tls.a,'/api/v1/worklist',{...base,...session})
+    expect((await read()).status).toBe(200)
+    const stream={Cookie:session.Cookie,Accept:'text/event-stream'}
+    const eventPath=path+'events?dataset='+db.dataset+'&protocol=1'
+    expect((await call(host.port,tls.a,eventPath.replace(db.dataset,randomUUID()),stream)).status).toBe(403)
+    expect((await call(host.port,tls.a,eventPath,{...stream,...base})).status).toBe(422)
+    expect((await api(tls.a,'logout',session,{})).status).toBe(204)
+    expect((await read()).status).toBe(401)
+    expect((await api(tls.a,'activity',session,{})).status).toBe(401)
+    expect((await call(host.port,tls.a,eventPath,stream)).status).toBe(401)
+    await web.administration.revoke.execute(adminDigest,tls.a.fingerprint)
+    expect((await get('/worklist')).status).toBe(403)
+  }finally{
+    await unlink(bundle)
+    await unlink(index)
+    await rmdir(assets)
+    await rmdir(root)
+  }
+})
+
 it('LAN-02-S2 LAN-03-S3 origin, TLS identity and protocol are checked independently. No admin routes', async () => {
   const client='/api/v1/system/client'
   const ready=await call(host.port,tls.a,client,base)
@@ -276,9 +326,9 @@ it('LAN-02-S3 LAN-03-S2 rotating workstation A closes its SSE stream and leaves 
   const replacement=await tls.issue('a.test')
   const client='/api/v1/system/client'
   expect((await call(host.port,replacement,client,base)).status).toBe(403)
-  const stream=httpsRequest({hostname:'127.0.0.1',port:host.port,path:path+'events',agent:false,
+  const stream=httpsRequest({hostname:'127.0.0.1',port:host.port,path:path+'events?dataset='+db.dataset+'&protocol=1',agent:false,
     servername:'clinic.test',cert:tls.a.cert,key:tls.a.key,ca:tls.a.ca,
-    headers:{...base,...first,Host:'clinic.test',Origin:hostConfig.origin,Accept:'text/event-stream'}})
+    headers:{Cookie:first.Cookie,Host:'clinic.test',Origin:hostConfig.origin,Accept:'text/event-stream'}})
   try{
     const ready=once(stream,'response')
     stream.end()
@@ -2537,8 +2587,82 @@ it('POS-15-S4 assigned staff need both rights for atomic completion and discharg
   }finally{await change(['COMPLETE_RECORD','RECORD_DISCHARGE'])}
 },30000)
 
+it('5.24 POS-26-S2/S3 rechecks cross-period corrections during issue and keeps earlier files',()=>checkPeriodRace(uow,db.pool))
 it('POS-26-S4 reads real dates, multiple visits and late backfill from PostgreSQL',()=>checkTreatmentDays(uow))
 it('POS-18-S5 binds receipts to a visit, revision, position and active grant',()=>checkLegacyReceipts(uow,db.pool))
+
+it('6.21 POS-26-S3 blocks file access without a policy or after access is withdrawn',async()=>{
+  const {target}=await legacyTarget(db.pool)
+  const key={patientId:target.patientId,courseId:target.courseId}
+  await db.pool.query("UPDATE treatment_courses SET status='COMPLETED',completed_at='2025-03-08T16:30:00+07:00' WHERE id=$1",[key.courseId])
+  const route='/api/v1/record-periods/'
+  const auth=cookies(await api(tls.a,'login',{},{...credentials,position:'RECORDS'}))
+  expect((await call(host.port,tls.a,route+'list',{...base,...auth},key)).status).toBe(403)
+  let allowed=true,download=true
+  const proof=randomUUID()
+  const scoped=composeWebAccess(uow,config,{failureLimit:5,cooldownMs:60000,attemptsPerMinute:15},undefined,undefined,{
+    async allows(_tx,actor,_station,object,op){
+      return allowed&&actor.accountId===worker&&actor.position==='RECORDS'&&
+        object.patientId===key.patientId&&object.courseId===key.courseId&&(op!=='DOWNLOAD'||download)
+    },
+    write:async data=>new TextEncoder().encode(JSON.stringify(data)),
+    trustedPeriodSave:input=>input.proof===proof,
+  })
+  const server=await startWebHost(config,tls.server,scoped.app)
+  try{
+    const login=async(position:string)=>cookies(await call(server.port,tls.a,path+'login',base,{...credentials,position}))
+    const wrong=await login('DOCTOR')
+    expect((await call(server.port,tls.a,route+'list',{...base,...wrong},key)).status).toBe(403)
+    const user=await login('RECORDS')
+    const post=(name:string,body:object,headers={})=>call(server.port,tls.a,route+name,{...base,...user,...headers},body)
+    const list=async()=>{
+      const response=await post('list',key)
+      expect(response.status,response.text).toBe(200)
+      return JSON.parse(response.text)
+    }
+    expect((await post('list',{...key,patientId:randomUUID()})).status).toBe(403)
+    expect((await post('list',key,{'X-CSRF-Token':''})).status).toBe(403)
+    const items=await list()
+    expect(items).toMatchObject([{status:'FINAL',delivery:'READY',start:'2025-03-06',end:'2025-03-08'}])
+    const {epoch,contentId,start,end}=items[0]
+    const input={...key,epoch,contentId,start,end}
+    const issue=()=>post('issue',input,{'Idempotency-Key':requestId})
+    const requestId=randomUUID()
+    download=false
+    expect((await issue()).status).toBe(403)
+    download=true
+    const first=await issue()
+    expect(first.status,first.text).toBe(200)
+    expect(first.headers['cache-control']).toBe('no-store')
+    const exportId=first.headers['x-clinicflow-export']
+    const sha256=first.headers['x-clinicflow-sha256']
+    expect(exportId).toBeTruthy()
+    expect(JSON.parse(first.text).services).toHaveLength(1)
+    const again=await issue()
+    expect(again.headers['x-clinicflow-export']).toEqual(exportId)
+    expect(again.text).toBe(first.text)
+    const targetFile={...key,exportId}
+    const fetchFile=()=>post('download',targetFile)
+    expect((await fetchFile()).text).toBe(first.text)
+    expect((await list())[0].delivery).toBe('AWAITING_CONFIRMATION')
+    const save={...targetFile,sha256,proof}
+    expect((await post('confirm',{...save,proof:'untrusted'})).status).toBe(403)
+    expect((await list())[0].delivery).toBe('AWAITING_CONFIRMATION')
+    expect((await post('confirm',save)).status).toBe(204)
+    expect((await list())[0].delivery).toBe('SAVED')
+    allowed=false
+    for(const read of [fetchFile,issue,()=>post('confirm',save)]){
+      const response=await read()
+      expect(response.status).toBe(403)
+      expect(response.headers['x-clinicflow-export']).toBeUndefined()
+      expect(response.text).not.toContain(key.patientId)
+    }
+    allowed=true
+    await scoped.administration.revoke.execute(adminDigest,tls.a.fingerprint)
+    expect((await fetchFile()).status).toBe(403)
+    expect((await db.pool.query("SELECT 1 FROM audit_logs WHERE entity_id=$1 AND action_code='RECORD_PERIOD_SAVED'",[key.courseId])).rowCount).toBe(1)
+  }finally{scoped.events.close();await server.close()}
+})
 
 it('POS-18-S5 denies W9 by default even for an authenticated records operator',async()=>{
   const auth=cookies(await api(tls.a,'login',{},{...credentials,position:'RECORDS'}))

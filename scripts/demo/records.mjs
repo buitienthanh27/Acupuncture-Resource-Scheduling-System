@@ -135,6 +135,7 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   const before=await read(doctor)
   assert.equal(before.completed,1)
   const person=doctor.page.getByLabel('Người nhận hồ sơ')
+  await doctor.page.getByLabel('Hình thức kết thúc').selectOption('EARLY_STOP')
   await person.selectOption({label:'Hồ sơ'})
   assert.ok(await button(doctor,'Kết thúc và giao hồ sơ').isDisabled())
   await doctor.page.getByLabel('Căn cứ kết thúc đợt').fill(decision)

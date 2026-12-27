@@ -1,3 +1,4 @@
+import {worklistEvents} from './client'
 import {historyRights} from '../intake/history'
 import {lazy,useEffect,useState} from 'react'
 import {Clinical} from '../clinical/Clinical'
@@ -38,7 +39,7 @@ export function Worklist(){
         fail(false)
       }catch{if(live&&seq===current){set(undefined);fail(true)}}
     }
-    const events=new EventSource('/api/v1/auth/events')
+    const events=worklistEvents()
     events.onmessage=event=>{
       try{
         const signal=JSON.parse(event.data)

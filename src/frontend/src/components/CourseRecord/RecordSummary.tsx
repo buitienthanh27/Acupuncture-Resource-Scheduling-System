@@ -1,6 +1,6 @@
 import ExecutionReview from '../ExecutionReview'
 import RecordDiffViewer,{type DiffField} from '../RecordDiffViewer'
-import {dateLabel,outcomes} from '../../features/clinical/ClosureFields'
+import {dateLabel,outcomes} from '../CourseClosure'
 import type {ClosureDocument,ClosureSummary} from '../../types/medical-record.type'
 import type {Detail} from '../../features/clinical/types'
 import r from './CourseRecord.module.css'
