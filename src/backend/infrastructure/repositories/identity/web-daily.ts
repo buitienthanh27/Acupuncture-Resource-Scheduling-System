@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {lstat,mkdir,mkdtemp,readdir,realpath,rename,rmdir,unlink} from 'node:fs/promises'
+import {lstat,mkdir,mkdtemp,open,readdir,realpath,rename,rmdir,unlink} from 'node:fs/promises'
 import {join} from 'node:path'
 import type {Pool} from 'pg'
 import {z} from 'zod'
@@ -15,7 +15,28 @@ type Job={
 }
 
 async function directory(path:string){
-  if(!(await lstat(path)).isDirectory())throw Error('UNSAFE_DIRECTORY')
+  const info=await lstat(path,{bigint:true})
+  if(!info.isDirectory())throw Error('UNSAFE_DIRECTORY')
+  return info
+}
+
+async function sync(path:string,folder=false){
+  // A Windows directory handle cannot be fsynced through node:fs.
+  if(folder&&process.platform==='win32')return
+  const handle=await open(path,folder?'r':'r+')
+  try{await handle.sync()}finally{await handle.close()}
+}
+
+// Only remove files which the archive writer can create, in our own unpublished stage.
+async function discard(stage:string){
+  await directory(stage)
+  for(const name of await readdir(stage)){
+    if(!/^[0-9a-f-]{36}\.(json|enc)(\.part)?$/.test(name))throw Error('UNSAFE_FILE')
+    const file=join(stage,name)
+    if(!(await lstat(file)).isFile())throw Error('UNSAFE_FILE')
+    await unlink(file)
+  }
+  await rmdir(stage)
 }
 async function inspect(folder:string,date:string,job:Job){
   await directory(folder)
@@ -48,6 +69,7 @@ export async function webDaily(pool:Pool,job:Job){
     const check=async()=>{
       if(dropped)throw Error('LOCK_LOST')
       const source=await client.query('SELECT 1 FROM clinic_operational_state WHERE id=1 AND dataset_id=$1 AND recovery_epoch=$2 AND NOT recovery_review_required',[datasetId,epoch])
+      if(dropped)throw Error('LOCK_LOST')
       if(source.rowCount!==1)throw Error('SOURCE_CHANGED')
     }
     await check()
@@ -56,10 +78,20 @@ export async function webDaily(pool:Pool,job:Job){
     if(space.missing||space.freeBytes===null)throw Error('TARGET')
     const root=join(target,'daily-'+epoch)
     await mkdir(root,{recursive:true,mode:0o700})
-    await directory(root)
+    const initial=await directory(root)
     const date=clinicDate(Date.now())
+    const recheck=async()=>{
+      const now=await directory(root)
+      if(now.dev!==initial.dev||now.ino!==initial.ino||await realpath(job.target)!==target||
+         (await measureTarget(target,datasetId,requiredBytes)).missing)throw Error('TARGET')
+      await check()
+      if(date!==clinicDate(Date.now()))throw Error('DAY_CHANGED')
+    }
     const entries=[]
-    for(const day of (await readdir(root)).sort()){
+    const inventory=(await readdir(root)).sort()
+    // A crashed writer may leave unowned files. Alert without deleting or counting them.
+    const pendingCleanup=inventory.some(name=>/^\.(partial|retired)-/.test(name))
+    for(const day of inventory){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(day))continue
       if(day>date)throw Error('CLOCK_ROLLBACK')
       entries.push(await inspect(join(root,day),day,job))
@@ -68,19 +100,37 @@ export async function webDaily(pool:Pool,job:Job){
     if(!current){
       if(space.freeBytes<requiredBytes)throw Error('SPACE')
       const stage=await mkdtemp(join(root,'.partial-'))
-      await job.createVerifiedBase(stage)
-      await inspect(stage,date,job)
-      await check()
       const folder=join(root,date)
-      await rename(stage,folder)
+      const original=await directory(stage)
+      try{
+        await job.createVerifiedBase(stage)
+        const verified=await inspect(stage,date,job)
+        await sync(join(stage,verified.id+'.enc'))
+        await sync(verified.file)
+        await sync(stage,true)
+        // An older survivor may have been damaged during a long base backup.
+        const previous=entries.at(-1)
+        if(previous&&(await inspect(previous.folder,previous.date,job)).id!==previous.id)throw Error('WRONG_GENERATION')
+        await recheck()
+        await rename(stage,folder)
+      }catch(error){
+        const currentStage=await directory(stage)
+        if(currentStage.dev===original.dev&&currentStage.ino===original.ino)await discard(stage)
+        throw error
+      }
       entries.push(await inspect(folder,date,job))
     }
+    // A failed directory flush must stop rotation, including a retry after a crash.
+    await sync(root,true)
+    await sync(target,true)
+    await recheck()
     const keep=entries.slice(-2)
     for(const old of entries.slice(0,-2)){
       if(old.pinned)continue
-      await check()
       const fresh=await inspect(old.folder,old.date,job)
       if(fresh.pinned||fresh.id!==old.id)continue
+      await recheck()
+      if((await readdir(old.folder)).includes('PIN'))continue
       // Withdraw the entire pair first. Interrupted cleanup cannot expose half a generation.
       const retired=join(root,'.retired-'+randomUUID())
       await rename(old.folder,retired)
@@ -88,7 +138,7 @@ export async function webDaily(pool:Pool,job:Job){
       await unlink(join(retired,old.id+'.enc'))
       await rmdir(retired)
     }
-    return {status:current?'CURRENT':'CREATED',insufficient:keep.length<2,keep} as const
+    return {status:current?'CURRENT':'CREATED',insufficient:keep.length<2,pendingCleanup,keep} as const
   }finally{
     client.off('error',lost)
     // Dedicated connection, also releases the session lock after any exception.

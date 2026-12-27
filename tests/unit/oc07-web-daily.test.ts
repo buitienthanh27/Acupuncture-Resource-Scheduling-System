@@ -1,6 +1,6 @@
 import {it,expect,vi} from 'vitest'
 import {generateKeyPairSync,randomUUID} from 'node:crypto'
-import {mkdtemp,writeFile,readFile,readdir,rm} from 'node:fs/promises'
+import {mkdir,mkdtemp,writeFile,readFile,readdir,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Readable} from 'node:stream'
@@ -48,6 +48,11 @@ it('LAN-05-S6/S7 switches at 17:00 UTC, rejects unproven or broken generations a
     expect(await published()).toEqual(old)
     await expect(webDaily(pool,job)).resolves.toMatchObject({status:'CREATED',keep:[{date:'2030-01-02'},{date:'2030-01-05'}]})
     expect(await published()).toEqual([...old,'2030-01-05'])
+    const orphan=join(root,'.partial-interrupted')
+    await mkdir(orphan)
+    await writeFile(join(orphan,'unknown'),'keep')
+    await expect(webDaily(pool,job)).resolves.toMatchObject({status:'CURRENT',pendingCleanup:true,insufficient:false})
+    expect(await readFile(join(orphan,'unknown'),'utf8')).toBe('keep')
     const latest=join(root,'2030-01-05')
     const enc=(await readdir(latest)).find(n=>n.endsWith('.enc'))!
     await writeFile(join(latest,enc),Buffer.alloc(1))
@@ -55,8 +60,67 @@ it('LAN-05-S6/S7 switches at 17:00 UTC, rejects unproven or broken generations a
     expect(await published()).toEqual([...old,'2030-01-05'])
     expect(await readFile(pin,'utf8')).toBe('keep')
     expect(await readFile(join(dir,'test.wal'),'utf8')).toBe('keep')
-    expect(release).toHaveBeenCalledTimes(6)
+    expect(release).toHaveBeenCalledTimes(7)
     expect(release).toHaveBeenCalledWith(true)
+  }finally{
+    vi.useRealTimers()
+    secret.fill(0)
+    await rm(dir,{recursive:true})
+  }
+},20000)
+
+it('LAN-05-S6 cannot publish on lock loss, target replacement, midnight or publication conflict',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'cf-daily-faults-'))
+  const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072})
+  const pub=publicKey.export({type:'spki',format:'pem'}).toString()
+  const secret=Buffer.from(privateKey.export({type:'pkcs8',format:'pem'}))
+  const datasetId=randomUUID(),epoch=randomUUID()
+  const root=join(dir,'daily-'+epoch)
+  let disconnect=()=>{}
+  const release=vi.fn()
+  const pool={connect:async()=>({
+    on:(_event:string,report:()=>void)=>{disconnect=report},off:vi.fn(),release,
+    query:async()=>({rows:[{acquired:true}],rowCount:1}),
+  })} as unknown as Pool
+  const marker=join(dir,'dataset.id')
+  const job={target:dir,datasetId,epoch,requiredBytes:100,
+    verify:(file:string)=>verifyArchive(file,datasetId,secret),
+    async createVerifiedBase(stage:string){
+      await sealArchive(Readable.from([Buffer.alloc(64)]),Promise.resolve(),stage,pub,datasetId,epoch,'CLINICFLOW-BASE-1')
+    }}
+  const next='2030-01-03'
+  const failed=(fault:()=>Promise<void>|void)=>webDaily(pool,{...job,async createVerifiedBase(stage){
+    await job.createVerifiedBase(stage)
+    await fault()
+  }})
+  try{
+    await writeFile(marker,datasetId)
+    vi.useFakeTimers({toFake:['Date']})
+    vi.setSystemTime(Date.parse('2030-01-01T00:00:00Z'))
+    await webDaily(pool,job)
+    vi.setSystemTime(Date.parse('2030-01-02T00:00:00Z'))
+    await webDaily(pool,job)
+    vi.setSystemTime(Date.parse(next+'T16:59:59Z'))
+    await expect(failed(()=>disconnect())).rejects.toThrow('LOCK_LOST')
+    await expect(failed(()=>writeFile(marker,randomUUID()))).rejects.toThrow('TARGET')
+    await writeFile(marker,datasetId)
+    await expect(failed(()=>{vi.setSystemTime(Date.parse(next+'T17:00:00Z'))})).rejects.toThrow('DAY_CHANGED')
+    expect((await readdir(root)).sort()).toEqual(['2030-01-01','2030-01-02'])
+    vi.setSystemTime(Date.parse(next+'T16:59:59Z'))
+    const previous=join(root,'2030-01-02')
+    const payload=join(previous,(await readdir(previous)).find(name=>name.endsWith('.enc'))!)
+    const original=await readFile(payload)
+    await expect(failed(()=>writeFile(payload,Buffer.alloc(1)))).rejects.toThrow('ARCHIVE_DAMAGED')
+    expect((await readdir(root)).sort()).toEqual(['2030-01-01','2030-01-02'])
+    await writeFile(payload,original)
+    const conflict=join(root,next)
+    await expect(failed(async()=>{
+      await mkdir(conflict)
+      await writeFile(join(conflict,'PIN'),'keep')
+    })).rejects.toThrow()
+    expect(await readFile(join(conflict,'PIN'),'utf8')).toBe('keep')
+    expect((await readdir(root)).sort()).toEqual(['2030-01-01','2030-01-02',next])
+    expect(release).toHaveBeenCalledTimes(7)
   }finally{
     vi.useRealTimers()
     secret.fill(0)

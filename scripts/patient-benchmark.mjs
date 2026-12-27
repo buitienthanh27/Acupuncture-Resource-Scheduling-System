@@ -7,6 +7,11 @@ import { PgFlow } from '../dist/backend/infrastructure/repositories/clinical/flo
 import { PgWorklist } from '../dist/backend/infrastructure/repositories/clinical/worklist.js'
 import { PgOrders } from '../dist/backend/infrastructure/repositories/clinical/orders.js'
 import { sandbox } from './demo/database.mjs'
+import { physicalTables, workstation } from './web-migrations.mjs'
+
+// Hold only the seven indexes being measured. Query both plans against the same current web schema.
+const measuredMigrations = ['072_patient_lookup_indexes','073_patient_today']
+assert.ok(measuredMigrations.every(name=>workstation.includes(name)))
 
 // sandbox() rejects non-local/non-test databases and drops only its own generated schema.
 const db = await sandbox()
@@ -18,11 +23,11 @@ async function seed() {
   try {
     await client.query('BEGIN')
     await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[db.role])
-    await client.query(await migration('060_workstations'))
-    await client.query(await migration('061_web_configuration'))
-    await client.query(await migration('062_visit_assignments'))
-    await client.query(await migration('070_patient_number'))
-    await client.query(await migration('071_patient_identity'))
+    for(const name of workstation){
+      if(!measuredMigrations.includes(name))await client.query(await migration(name))
+    }
+    const {rows:[schema]}=await client.query('SELECT count(*)::int AS n FROM pg_tables WHERE schemaname=current_schema()')
+    assert.equal(schema.n,physicalTables)
     await client.query("INSERT INTO users(id,username,display_name,password_hash,must_change_password) VALUES($1,'bench','Bench','test',false)",[ids])
     await client.query(`INSERT INTO patients(id,internal_code,external_ref_code,display_name,birth_year,birth_date,phone_normalized)
       SELECT uuidv4(),'BN-'||lpad(n::text,6,'0'),'EXT-'||n,'Hồ sơ mẫu '||n,extract(year FROM d)::int,d,
@@ -167,8 +172,7 @@ try {
   const cases=await queries(person)
   const before=await measure(cases,'before')
   await writes('before')
-  await db.pool.query(await migration('072_patient_lookup_indexes'))
-  await db.pool.query(await migration('073_patient_today'))
+  for(const name of measuredMigrations)await db.pool.query(await migration(name))
   const after=await measure(cases,'after')
   assert.deepEqual(after,before)
   assert.deepEqual(after.get('offset'),after.get('cursor'))

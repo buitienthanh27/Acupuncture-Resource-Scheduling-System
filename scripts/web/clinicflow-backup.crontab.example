@@ -1,0 +1,7 @@
+# Example for the backup account's own crontab. The cron daemon must run in UTC.
+# 17:00 UTC is 00:00 the next day in Asia/Ho_Chi_Minh. For a Vietnam-local
+# daemon change 17 to 0; do not install two schedules. Route cron output to the operator.
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+0 17 * * * umask 077 && /usr/bin/node /opt/clinicflow/scripts/web/backup.mjs /etc/clinicflow/backup.json --daily
+@reboot umask 077 && /usr/bin/node /opt/clinicflow/scripts/web/backup.mjs /etc/clinicflow/backup.json --catch-up

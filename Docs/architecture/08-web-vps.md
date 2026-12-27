@@ -20,16 +20,18 @@ Giả định để thử, 120 lượt/ngày × 300 ngày/năm = 36.000 lượt/
 
 | Tăng mỗi lượt | Sau 5 năm, 180.000 lượt | Sau 10 năm, 360.000 lượt | Đĩa 5 năm | Đĩa 10 năm |
 |---|---:|---:|---:|---:|
-| 50 kB | 9 GB | 18 GB | 102 GB | 150 GB |
-| 100 kB | 18 GB | 36 GB | 150 GB | 246 GB |
+| 50 kB | 9 GB | 18 GB | 114 GB | 174 GB |
+| 100 kB | 18 GB | 36 GB | 174 GB | 294 GB |
 
-Cách ước lượng bảo thủ cho lúc tạo bản mới là làm tròn lên `(4 × D + 40 GB) / 0,75`. D là dữ liệu đang chạy. Hệ số 4 gồm một bản đang chạy, hai bản tốt và một bản đang tạo, chưa giả định nén. Dự phòng 40 GB cho hệ điều hành, dịch vụ, WAL ngắn hạn, log và vùng tạm, giữ 25% trống. Nếu công cụ tạo thêm một bản trung gian đầy đủ trước mã hóa, phải cộng thêm chính dung lượng đó trước khi chia. Phục hồi thử trên máy tách biệt. Ảnh tùy chọn, dữ liệu có sẵn và tốc độ tạo WAL có thể làm kết quả khác đáng kể.
+Với [tác vụ web hiện tại](../../scripts/web/physical-base.mjs) và cùng một ổ, làm tròn lên `(5 × D + 40 GB) / 0,75`. D là dung lượng một bộ dữ liệu. Tính cả dữ liệu đang chạy, hai bản tốt, một bản vật lý tạm để kiểm và một bản đang mã hóa. Chưa giả định nén. Dự phòng 40 GB cho hệ điều hành, dịch vụ, WAL ngắn hạn, log và vùng tạm khác, giữ 25% trống. Nếu tách ổ, tính riêng đỉnh của từng ổ. Cộng thêm bản ghim và WAL ngoài dự phòng khi có. Phục hồi thử trên máy tách biệt. Ảnh tùy chọn, dữ liệu có sẵn và tốc độ tạo WAL có thể làm kết quả khác đáng kể.
 
 Đo kích thước cơ sở dữ liệu, thư mục tệp và mức đỉnh khi sao lưu trong 30 ngày đầu. Lấy mẫu ngày cao điểm, đo độ trễ tìm kiếm và điều phối khi sao lưu, thử 20 phiên giả lập theo NFR-05 trước khi chốt tải. Dự báo lại theo quý hoặc khi thay đổi lượng ảnh, người dùng và thủ thuật. Dùng mốc 75% như ngưỡng xem xét nâng đĩa đề xuất, đồng thời kiểm đủ chỗ tạo bản kế tiếp. Không xóa lịch sử người bệnh để đạt mục tiêu dung lượng.
 
 **Vòng đời công nghệ.** Lập lịch bảo trì, thử nâng phiên bản chính trên bản sao và kiểm khả năng quay lui. PostgreSQL công bố ngày kết thúc hỗ trợ 18 là 14/11/2030 theo [chính sách phiên bản](https://www.postgresql.org/support/versioning/). Cần có kế hoạch nâng trước đó kể cả khi VPS còn dư tải.
 
 ## Cron và hai bản sao
+
+[Hướng dẫn chạy và kết quả thử trên máy phát triển](../process/evidence/oc07-local-operations.md) · [Mẫu crontab cho hệ thống UTC](../../scripts/web/clinicflow-backup.crontab.example). Chưa cài lịch trên VPS. Cần cấu hình riêng bên xác minh do Chủ kiểm soát và nơi nhận cảnh báo trước khi vận hành.
 
 1. Chọn đúng **một** lịch theo múi giờ bộ lập lịch. Với cron dùng Asia/Ho_Chi_Minh chạy `0 0 * * *`. Nếu cron dùng UTC, chạy `0 17 * * *` của ngày UTC liền trước. Xác định kỳ theo giờ Việt Nam, kể cả ngày nghỉ và ngày lễ. Kiểm thực tế giờ chạy theo [cú pháp crontab](https://manpages.debian.org/trixie/cron/crontab.5.en.html) trên hệ điều hành đã chọn. Đây là biểu thức lịch, chưa phải lệnh đã cài.
 2. Khóa theo bộ dữ liệu. Mỗi ngày nghiệp vụ chỉ công bố một bản định kỳ thành công. Nếu máy tắt lúc 00:00, kiểm tra và chạy bù khi dịch vụ sẵn sàng. Ghi thời điểm thực, không tạo giả nhiều điểm phục hồi cho những ngày máy không chạy.

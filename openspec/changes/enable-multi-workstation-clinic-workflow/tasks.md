@@ -193,7 +193,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 
 - [x] 5.1 LAN-05-S1 Soạn phần IAM của migration và quyền SQL. PG kiểm nâng cấp không thêm vai trò cho người cũ, giữ một Owner.
 - [x] 5.2 POS-05-S1 POS-05-S2 Soạn phần lâm sàng và ràng buộc hồ sơ. PG chặn sai lượt, sai liệu trình và ra viện lần hai.
-- [ ] 5.3 LAN-05-S1 Cập nhật manifest cho cài mới và nâng cấp. PG đối chiếu định danh, lịch sử, phiên bị loại và số bảng theo G3. [Manifest thử 26 → 54, chờ G3](../../../Docs/process/evidence/oc07-period-persistence.md)
+- [ ] 5.3 LAN-05-S1 Cập nhật manifest cho cài mới và nâng cấp. PG đối chiếu định danh, lịch sử, phiên bị loại và số bảng theo G3. [Manifest thử 26 → 54, chờ G3](../../../Docs/process/evidence/oc07-period-persistence.md) [Kiểm lại 39 migration](../../../Docs/process/evidence/oc07-local-operations.md)
 - [x] 5.4 LAN-02-S3 LAN-03-S2 Lưu trạm và phiên. PG thu hồi máy hoặc quyền khi đang thao tác không để lọt lệnh ghi tiếp theo.
 - [x] 5.5 POS-01-S2 POS-03-S3 Truy vấn danh sách có phạm vi. PG thay phân công loại dữ liệu cũ khỏi cả danh sách và chi tiết.
 - [x] 5.6 LAN-04-S1 POS-02-S2 PG chạy song song hai lần tiếp nhận và xác nhận sổ. Chỉ một lượt, một mục hàng chờ.
@@ -311,12 +311,12 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 8.4 LAN-06-S2 Thử quay lui trước ghi mới. Đối chiếu phiên bản và chỉ một nguồn ghi mở lại. [Hoàn tác SQL cục bộ trước ghi](../../../Docs/process/evidence/oc07-period-persistence.md)
 - [ ] 8.5 LAN-06-S2 Diễn tập hoàn tác sau ghi mới. Xác nhận cô lập, bảo toàn giao dịch, đối chiếu chênh lệch và người duyệt mở lại. [Phát hiện chênh lệch ở chế độ chỉ đọc](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 8.6 LAN-01-S1 LAN-06-S1 Thử web từ hai mạng, mất Internet phải chặn ghi. Tách kết quả khỏi OC-06 6.27 Windows, xuất Excel đúng quyền, lưu hash.
-- [ ] 8.7 LAN-05-S2 LAN-06-S1 Đối chiếu OC-06 6.28 khi Restart thật và 00:00 chưa đăng nhập. Kiểm chạy bù sau PG chậm, không trùng việc.
+- [ ] 8.7 LAN-05-S2 LAN-06-S1 Đối chiếu OC-06 6.28 khi Restart thật và 00:00 chưa đăng nhập. Kiểm chạy bù sau PG chậm, không trùng việc. [Khởi động PG chậm, chưa reboot OS](../../../Docs/process/evidence/oc07-local-operations.md)
 - [ ] 8.8 LAN-01-S1 LAN-06-S1 Đối chiếu OC-06 6.30 khi được phép dùng đích Cloudinary thử. Kiểm checksum, mất mạng, retry và mốc WAL.
 - [ ] 8.9 LAN-05-S3 Đối chiếu OC-06 6.32 khi được cấp quyền. Owner mở khóa và phục hồi độc lập lên máy tách biệt, nguồn cũ bị cô lập.
 - [ ] 8.10 LAN-05-S3 LAN-04-S2 Đo RPO và RTO gồm đối chiếu OPS-05. Chặn kỳ, phiên và lệnh cũ trên mọi máy trước và sau mở lại.
-- [ ] 8.11 LAN-02-S3 LAN-03-S2 Đối chiếu OC-06 7.1 về phiên, quyền và SSE. Ghi độ trễ thu hồi và tải theo profile đã chốt. [Đo thu hồi trên loopback](../../../Docs/process/evidence/oc07-local-readiness.md)
-- [ ] 8.12 LAN-01-S1 LAN-06-S1 Đối chiếu phần còn lại OC-06 7.1 về tải, backup và báo cáo. Ghi counts, bộ nhớ, thời gian và kết luận từng NFR.
+- [ ] 8.11 LAN-02-S3 LAN-03-S2 Đối chiếu OC-06 7.1 về phiên, quyền và SSE. Ghi độ trễ thu hồi và tải theo profile đã chốt. [Đo thu hồi trên loopback](../../../Docs/process/evidence/oc07-local-readiness.md) [20 phiên giả lập](../../../Docs/process/evidence/oc07-local-operations.md)
+- [ ] 8.12 LAN-01-S1 LAN-06-S1 Đối chiếu phần còn lại OC-06 7.1 về tải, backup và báo cáo. Ghi counts, bộ nhớ, thời gian và kết luận từng NFR. [Đo API khi sao lưu](../../../Docs/process/evidence/oc07-local-operations.md)
 - [ ] 8.13 LAN-04-S1 LAN-04-S2 LAN-04-S3 Thử đồng thời trên các máy thật, ngắt Internet trước và sau commit. Đối chiếu audit, cả hai màn hình và số lượt. [Đã cắt phản hồi sau ghi trên hai phiên Chrome, chờ kiểm thực địa](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 8.14 POS-02-S1 POS-03-S1 POS-04-S1 POS-05-S2 Diễn tập một lượt từ quầy đến ra viện theo G2. Ghi từng người, bước, trạng thái, dữ liệu đếm và bằng chứng bản cài.
 - [ ] 8.15 POS-17-S1 POS-18-S4 Kiểm máy đọc thật bằng dữ liệu giả và kiểm sao chép và đối chiếu thủ công. Ghi rõ giới hạn thiết bị.
@@ -325,15 +325,15 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 - [ ] 8.18 POS-24-S4 LAN-05-S5 Kiểm đợt mở, ảnh đã xóa, giá, trạm và nhắc kỳ sau phục hồi. Chưa đối chiếu xong thì chặn sử dụng.
 - [ ] 8.19 LAN-01-S3 LAN-03-S5 LAN-03-S6 Kiểm hai thiết bị thật và mạng đứt. Ghi phiên bản trình duyệt, bằng chứng thu hồi và quyền tệp. [Hai hồ sơ mTLS, chờ hai thiết bị thật](../../../Docs/process/evidence/oc07-local-readiness.md)
 - [ ] 8.20 POS-26-S1 POS-26-S2 POS-29-S3 POS-31-S2 Diễn tập đợt qua ba kỳ và sửa sau xuất. So lượt, pha, ngày vắng, tổng tiền và dữ liệu nhận.
-- [ ] 8.21 LAN-01-S1 LAN-06-S1 Thử đầy đủ HTTPS, gia hạn chứng thư, tài nguyên tĩnh, API và SSE trên một tên miền thử. Kiểm CSDL chỉ có đường riêng.
-- [ ] 8.22 LAN-05-S6 LAN-05-S7 Tạo tác vụ cron 00:00 Việt Nam, khóa và chạy bù. Kiểm kỳ Việt Nam khi VPS dùng UTC, mất điện và khởi động hai tác vụ. [Diễn tập local, chưa thử VPS](../../../Docs/process/evidence/oc07-local-readiness.md)
-- [ ] 8.23 LAN-05-S6 Luân phiên hai bản đã kiểm. Kiểm lỗi khóa, hết chỗ, bản hỏng, lỗi công bố và giữ đủ WAL, không xóa bản tốt trước. [Diễn tập local, chưa thử VPS](../../../Docs/process/evidence/oc07-local-readiness.md)
-- [ ] 8.24 LAN-05-S7 LAN-06-S2 Thử khôi phục cả hai bản bằng dữ liệu giả cách ly. Đo dung lượng đỉnh, thời gian và so kịch bản tăng trưởng 5–10 năm. [Diễn tập local, chưa thử VPS](../../../Docs/process/evidence/oc07-local-readiness.md)
+- [ ] 8.21 LAN-01-S1 LAN-06-S1 Thử đầy đủ HTTPS, gia hạn chứng thư, tài nguyên tĩnh, API và SSE trên một tên miền thử. Kiểm CSDL chỉ có đường riêng. [Cấp lại trên clinic.test](../../../Docs/process/evidence/oc07-local-operations.md)
+- [ ] 8.22 LAN-05-S6 LAN-05-S7 Tạo tác vụ cron 00:00 Việt Nam, khóa và chạy bù. Kiểm kỳ Việt Nam khi VPS dùng UTC, mất điện và khởi động hai tác vụ. [Diễn tập local, chưa thử VPS](../../../Docs/process/evidence/oc07-local-readiness.md) [Tác vụ web và phục hồi thử](../../../Docs/process/evidence/oc07-local-operations.md)
+- [ ] 8.23 LAN-05-S6 Luân phiên hai bản đã kiểm. Kiểm lỗi khóa, hết chỗ, bản hỏng, lỗi công bố và giữ đủ WAL, không xóa bản tốt trước. [Diễn tập local, chưa thử VPS](../../../Docs/process/evidence/oc07-local-readiness.md) [Tác vụ web và phục hồi thử](../../../Docs/process/evidence/oc07-local-operations.md)
+- [ ] 8.24 LAN-05-S7 LAN-06-S2 Thử khôi phục cả hai bản bằng dữ liệu giả cách ly. Đo dung lượng đỉnh, thời gian và so kịch bản tăng trưởng 5–10 năm. [Diễn tập local, chưa thử VPS](../../../Docs/process/evidence/oc07-local-readiness.md) [Tác vụ web và phục hồi thử](../../../Docs/process/evidence/oc07-local-operations.md)
 - [ ] 8.25 LAN-04-S6 LAN-04-S7 POS-29-S10 POS-29-S12 POS-29-S13 POS-19-S5 Diễn tập hai trạm bằng dữ liệu giả. Đổi người, giờ, quyền và chính sách khi chờ. Đối chiếu lịch, nhật ký và không phát sinh khám hay giữ tài nguyên trùng. [Hai phiên Chrome cục bộ, chưa chạy tại cơ sở](../../../Docs/process/evidence/oc07-local-readiness.md)
 
 ## 9. G5–G7, quyết định và bàn giao
 
-- [ ] 9.1 LAN-06-S1 G5 ghi revision, lint, typecheck, build, test và scan. Liệt kê lỗi, người xử lý và kết quả chạy lại. [Phần đã kiểm](../../../Docs/process/evidence/oc07-local-readiness.md)
+- [ ] 9.1 LAN-06-S1 G5 ghi revision, lint, typecheck, build, test và scan. Liệt kê lỗi, người xử lý và kết quả chạy lại. [Phần đã kiểm](../../../Docs/process/evidence/oc07-local-readiness.md) [Hồi quy sau 32a97f8](../../../Docs/process/evidence/oc07-local-operations.md)
 - [ ] 9.2 LAN-06-S1 POS-01-S2 Self-review ARC-05 ở lượt riêng, xác minh OpenSpec, quyền và rollback. Không còn phát hiện chặn chưa xử lý.
 - [ ] 9.3 POS-02-S3 POS-03-S2 POS-04-S4 POS-05-S4 Ghi kết quả UAT của đúng người cho ca ngoại lệ, thiếu dữ liệu, ghi thay và đính chính. Không tự ký UAT.
 - [ ] 9.4 LAN-06-S1 G6 đối chiếu artifact, hash, bộ cài, NFR, ca từ xa, UAT và phương án sự cố. Ghi Go hoặc No-Go có nguồn và điều kiện.

@@ -38,6 +38,10 @@ try{
       SELECT uuidv4(),$1,id,$2,clock_timestamp()+interval '1 hour' FROM users WHERE username='owner'`,
     [db.epoch,adminDigest])
   for(const peer of [tls.a,tls.b])await web.administration.register.execute(adminDigest,peer.fingerprint,Date.now()+3600000)
+  if(process.argv.includes('--renew')){
+    const {rehearseRenewal}=await import('./demo/renew-station.mjs')
+    await rehearseRenewal(runtime,db.datasetId,tls,password)
+  }
   browser=await launchBrowser()
   async function login(peer,username,width,height){
     // The test CA has no public trust. Certificate validation is tested separately by the Node TLS suite.

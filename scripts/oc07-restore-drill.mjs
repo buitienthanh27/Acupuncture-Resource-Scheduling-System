@@ -12,7 +12,9 @@ import {sandbox} from './demo/database.mjs'
 import {demoFixture} from './demo/seed.mjs'
 import {seedPositions} from './demo/positions.mjs'
 import {webDaily} from '../dist/backend/infrastructure/repositories/identity/web-daily.js'
-import {sealArchive,decryptArchiveToFile,verifyArchive} from '../dist/backend/infrastructure/repositories/identity/archive.js'
+import {createPhysicalBase} from './web/physical-base.mjs'
+import {clinicDate} from '../dist/backend/domain/shared/clinic-date.js'
+import {decryptArchiveToFile,verifyArchive} from '../dist/backend/infrastructure/repositories/identity/archive.js'
 
 const windows=process.platform==='win32'
 const bin=await realpath(process.env.CLINICFLOW_DRILL_BIN||'tmp/pgsql/bin')
@@ -27,9 +29,9 @@ const run=(name,args)=>promisify(execFile)(name,args,{env,windowsHide:true,timeo
 const status=await run(tool('pg_ctl'),['--version'])
 assert.match(status.stdout,/PostgreSQL\) 18\./)
 const active=new Set()
-async function launch(data,reviewOnly=false){
+async function launch(data,reviewOnly=false,requestedPort=0){
   const probe=createServer()
-  await new Promise((ok,fail)=>probe.once('error',fail).listen(0,'127.0.0.1',ok))
+  await new Promise((ok,fail)=>probe.once('error',fail).listen(requestedPort,'127.0.0.1',ok))
   const port=probe.address().port
   await new Promise(ok=>probe.close(ok))
   assert.equal(dirname(await realpath(data)),dir)
@@ -59,15 +61,15 @@ async function size(folder){
   }
   return n
 }
-let db,secret,peak=0
+let db,secret,peak=0,backupPeak=0
 const now=Date.now
 try{
   const data=join(dir,'source')
-  const passfile=join(dir,'init-only')
-  await writeFile(passfile,password+'\n',{mode:0o600,flag:'wx'})
+  const initFile=join(dir,'init-only')
+  await writeFile(initFile,password+'\n',{mode:0o600,flag:'wx'})
   try{
-    await run(tool('initdb'),['-D',data,'-U',user,'--auth=scram-sha-256','--pwfile='+passfile,'--locale=C','--encoding=UTF8'])
-  }finally{await unlink(passfile)}
+    await run(tool('initdb'),['-D',data,'-U',user,'--auth=scram-sha-256','--pwfile='+initFile,'--locale=C','--encoding=UTF8'])
+  }finally{await unlink(initFile)}
   const port=await launch(data)
   await query(port,'postgres','CREATE DATABASE clinicflow_test')
   await query(port,database,'CREATE EXTENSION btree_gist')
@@ -75,7 +77,8 @@ try{
   Object.assign(process.env,{NODE_ENV:'test',CLINICFLOW_DB_NAME:database,CLINICFLOW_TEST_DB:database,
     CLINICFLOW_DB_USER:user,CLINICFLOW_DB_PASSWORD:password,CLINICFLOW_DB_PORT:String(port)})
   db=await sandbox()
-  await demoFixture(db).seed(randomUUID())
+  const loginPassword=randomUUID()
+  await demoFixture(db).seed(loginPassword)
   await seedPositions(db)
   const schema=(await db.pool.query('SELECT current_schema() AS name')).rows[0].name
   assert.match(schema,/^cf_demo_[0-9a-f]{32}$/)
@@ -111,20 +114,41 @@ try{
   const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072})
   const pem=publicKey.export({type:'spki',format:'pem'}).toString()
   secret=Buffer.from(privateKey.export({type:'pkcs8',format:'pem'}))
+  const scratch=join(dir,'scratch'),publicKeyFile=join(dir,'owner.pub'),passfile=join(dir,'worker.pgpass')
+  const verifier=join(dir,'verification-fixture.mjs'),configFile=join(dir,'daily.json')
+  const writePrivate=(file,content)=>writeFile(file,content,{flag:'wx',mode:0o600})
+  await mkdir(scratch,{mode:0o700})
+  const worker='cf_drill_backup',temporary=randomUUID()
+  await db.pool.query(`CREATE ROLE cf_drill_backup WITH LOGIN REPLICATION NOSUPERUSER PASSWORD '${temporary}';
+    GRANT USAGE ON SCHEMA ${schema} TO cf_drill_backup;
+    GRANT SELECT(id,dataset_id,recovery_epoch,recovery_review_required) ON clinic_operational_state TO cf_drill_backup`)
+  await writePrivate(passfile,'127.0.0.1:'+port+':*:'+worker+':'+temporary+'\n')
+  await writePrivate(publicKeyFile,pem)
+  // Only this throwaway drill has a local verifier. Its key belongs to the synthetic cluster.
+  const keyFile=join(dir,'fixture-only.key')
+  await writePrivate(keyFile,secret)
+  await writePrivate(verifier,`import {readFile} from 'node:fs/promises'
+    import {verifyArchive} from '${new URL('../dist/backend/infrastructure/repositories/identity/archive.js',import.meta.url).href}'
+    if(process.env.PGPASSWORD||process.env.PGPASSFILE)throw Error('Unexpected database credentials')
+    const key=await readFile(new URL('./fixture-only.key',import.meta.url))
+    try{console.log(JSON.stringify(await verifyArchive(process.argv[2],process.argv[3],key)))}
+    finally{key.fill(0)}`)
+  const cfg={datasetId:db.datasetId,epoch:db.epoch,port,user:worker,database,schema,bin,target,scratch,verifier,
+    publicKey:publicKeyFile,passfile,requiredBytes:3*await size(data),timeoutMs:90000}
+  await writePrivate(configFile,JSON.stringify(cfg))
+  async function runCron(mode){
+    const {stdout}=await promisify(execFile)(process.execPath,['scripts/web/backup.mjs',configFile,mode],
+      {env:{...env,TZ:'UTC',PGPASSWORD:'must-not-use-ambient'},windowsHide:true,timeout:120000})
+    return JSON.parse(stdout)
+  }
   let created=0
-  const job={target,epoch:db.epoch,datasetId:db.datasetId,requiredBytes:3*await size(data),
+  const job={target,epoch:db.epoch,datasetId:db.datasetId,requiredBytes:cfg.requiredBytes,
     verify:file=>verifyArchive(file,db.datasetId,secret),
     async createVerifiedBase(stage){
-      const temp=await mkdtemp(join(dir,'base-'))
-      await run(tool('pg_basebackup'),['-h','127.0.0.1','-p',String(port),'-U',user,'--no-password','-D',temp,
-        '--wal-method=stream','--checkpoint=fast','--manifest-checksums=SHA256'])
-      await run(tool('pg_verifybackup'),[temp])
-      const stream=spawn(tar,['-cf','-','-C',temp,'.'],{stdio:['ignore','pipe','inherit'],windowsHide:true})
-      const done=new Promise((ok,fail)=>{stream.once('error',fail);stream.once('close',code=>code===0?ok():fail(Error('TAR_FAILED')))})
-      await sealArchive(stream.stdout,done,stage,pem,db.datasetId,db.epoch,'CLINICFLOW-BASE-1')
-      peak=Math.max(peak,await size(dir))
-      if(dirname(await realpath(temp))!==dir||!basename(temp).startsWith('base-'))throw Error('WRONG_TEMP')
-      await rm(temp,{recursive:true})
+      const {PGPASSWORD:ignored,...baseEnv}=env
+      await createPhysicalBase(cfg,stage,{...baseEnv,PGPASSFILE:passfile},async()=>{
+        backupPeak=Math.max(backupPeak,await size(dir))
+      })
       created++
     }}
   const expected=new Map()
@@ -143,9 +167,39 @@ try{
       await assert.rejects(webDaily(db.pool,{...job,createVerifiedBase:async()=>{throw Error('PG_FAILED')}}),/PG_FAILED/)
       assert.equal(created,2)
     }
-    const workers=await Promise.all([webDaily(db.pool,job),webDaily(db.pool,job)])
-    assert.deepEqual(workers.map(w=>w.status).sort(),['BUSY','CREATED'])
-    const generations=workers.find(w=>w.status==='CREATED').keep
+    if(offset)await webDaily(db.pool,job)
+    else{
+      Date.now=now
+      for(const invalid of [{scratch:target},{scratch:data},{target:join(data,'base')}]){
+        await writeFile(configFile,JSON.stringify({...cfg,...invalid}))
+        await assert.rejects(runCron('--daily'),error=>error.code===1&&
+          error.stderr.trim()===JSON.stringify({status:'FAILED',code:'UNSAFE_DIRECTORY'})&&!error.stdout)
+      }
+      await writeFile(configFile,JSON.stringify(cfg))
+      await writeFile(passfile,'127.0.0.1:'+port+':*:other_account:unusable\n')
+      await assert.rejects(runCron('--daily'),error=>error.code===1&&
+        error.stderr.trim()===JSON.stringify({status:'FAILED',code:'PASSFILE_UNAVAILABLE'})&&!error.stdout)
+      await writeFile(passfile,'127.0.0.1:'+port+':*:'+worker+':'+temporary+'\n')
+      console.info('8.23 · overlapping directories, PGDATA and wrong passfile refused OK')
+      // The failed verifier may not leak its error, publish a generation or retire either good one.
+      await unlink(keyFile)
+      await assert.rejects(runCron('--daily'),error=>error.code===1&&
+        error.stderr.trim()===JSON.stringify({status:'FAILED',code:'VERIFICATION_FAILED'})&&!error.stdout)
+      await writePrivate(keyFile,secret)
+      const held=join(target,'daily-'+db.epoch)
+      assert.equal((await readdir(held)).length,2)
+      const workers=await Promise.all([runCron('--daily'),runCron('--catch-up')])
+      assert.deepEqual(workers.map(w=>w.status).sort(),['BUSY','CREATED'])
+      const published=workers.find(w=>w.status==='CREATED')
+      assert.equal(published.generations,2)
+      assert.equal(published.date,clinicDate(now()))
+      assert.equal((await runCron('--catch-up')).status,'CURRENT')
+      assert.deepEqual(await readdir(scratch),[])
+      assert.equal((await readdir(held)).length,2)
+      console.info('8.22 · UTC process, dedicated replication role, daily + catch-up, no duplicate on restart OK')
+      created++
+    }
+    const generations=(await webDaily(db.pool,job)).keep
     assert.equal(generations.length,2)
     expected.set(generations.at(-1).id,await checkpointAt(port))
   }
@@ -155,10 +209,36 @@ try{
   assert.equal(last.insufficient,false)
   assert.deepEqual(last.keep.map(k=>k.id),[...expected.keys()])
   console.info('8.22/23 · 3 bases, 2 retained, duplicate scheduling, low space, failed run and catch-up OK')
+  if(process.argv.includes('--load')){
+    // The load sample is separate from the two retained restore checkpoints.
+    const {stationLoad}=await import('./demo/station-load.mjs')
+    const measurement=join(dir,'measurement')
+    await mkdir(measurement,{mode:0o700})
+    await writePrivate(join(measurement,'dataset.id'),cfg.datasetId)
+    await writeFile(configFile,JSON.stringify({...cfg,target:measurement}))
+    try{await stationLoad(db,loginPassword,()=>runCron('--daily'))}
+    finally{await writeFile(configFile,JSON.stringify(cfg))}
+  }
   await db.pool.end()
   const datasetId=db.datasetId
   db=undefined
   await stop(data)
+  const interrupted=join(target,'daily-'+cfg.epoch,'.retired-interrupted')
+  await mkdir(interrupted)
+  await writePrivate(join(interrupted,'marker'),'keep')
+  // Simulate @reboot starting before PostgreSQL, with the same bound port and no other cluster.
+  const [afterRestart]=await Promise.all([runCron('--catch-up'),(async()=>{
+    await new Promise(resolve=>setTimeout(resolve,1800))
+    await launch(data,false,port)
+  })()])
+  assert.equal(afterRestart.status,'CURRENT')
+  assert.equal(afterRestart.generations,2)
+  assert.equal(afterRestart.maintenance,'CHECK_UNPUBLISHED_FILES')
+  assert.deepEqual(await readdir(interrupted),['marker'])
+  await stop(data)
+  await unlink(keyFile)
+  await unlink(passfile)
+  console.info('8.22 · startup before PostgreSQL, retry and verify existing pair OK')
   let prior
   for(const [i,g] of last.keep.entries()){
     const started=performance.now()
@@ -189,7 +269,9 @@ try{
     const {tables,patients,visits,orders,positions,logs}=rows[0]
     console.info('8.24',i+1,{tables,patients,visits,orders,positions,logs,elapsedMs:Math.round(performance.now()-started)})
   }
-  console.info('Measured largest workspace snapshot, bytes',peak)
+  console.info('8.24 · sampled bytes, not continuous high-water marks',{
+    source:await size(data),retainedPair:await size(target),firstTwoBaseRuns:backupPeak,twoRestoreWorkspace:peak
+  })
 }finally{
   Date.now=now
   secret?.fill(0)
