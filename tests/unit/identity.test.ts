@@ -87,6 +87,13 @@ it('POS-31-S2 rechecks the price permission after a role change or session revoc
   await expect(read()).rejects.toThrow('UNAUTHENTICATED')
 })
 
+it('POS-32 keeps only an execution count in the discharge export receipt', () => {
+  for(const executions of [0,2]) expect(auditSnapshot({executions})).toEqual({executions})
+  for(const executions of ['2',-1,2.5,Number.MAX_SAFE_INTEGER+1,null,[{name:'Test'}],{id:'Test'}]){
+    expect(auditSnapshot({data:{executions}})).toEqual({data:{}})
+  }
+})
+
 it('SEC-03 excludes credential and clinical notes recursively and snapshots rather than retaining mutable references', () => {
   const value = { id: '1', data: { name: 'Test', password: 's', temporaryPassword: 's', notes: 's', token: 's' } }
   const safe = auditSnapshot(value)

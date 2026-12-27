@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {checkReportStations} from './demo/report-stations.mjs'
 
-export async function testOverview({pool,browser,demo,desk,board,write,shot}){
+export async function testOverview({pool,browser,demo,desk,board,write,shot,technician}){
   const context=await browser.newContext({baseURL:demo.origin,viewport:{width:1440,height:900},hasTouch:true})
   const page=await context.newPage()
   const errors=[]
@@ -83,7 +85,8 @@ export async function testOverview({pool,browser,demo,desk,board,write,shot}){
     await page.getByRole('region',{name:'Bảng chỉ số'}).waitFor()
     await page.getByRole('button',{name:'Tổng quan',exact:true}).tap()
     await live.waitFor()
-    await testReports({pool,page,shot,desk,demo})
+    const {course,today}=await testReports({pool,page,shot,desk,demo})
+    await checkReportStations({pool,page,shot,browser,demo,technician,course,today})
     assert.deepEqual(errors,[])
     console.info('OK · POS-23 · Hai phiên, 5 khổ màn hình, 10 lượt, giữ thêm 2 giường, kỳ cũ, quyền, cảm ứng và bàn phím')
   }finally{await context.close()}
@@ -100,8 +103,10 @@ async function testReports({pool,page,shot,desk,demo}){
         jsonb_build_object('id',uuidv4(),'actorId',(SELECT id FROM users WHERE username='owner'),'source','Web test','kind','DIRECT','employeeId',(SELECT id FROM employees WHERE code='CF7-T2'),
           'start',floor(extract(epoch FROM now())*1000)-65000,'end',floor(extract(epoch FROM now())*1000)-15000))
       FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id WHERE t.id=s.session_id AND v.course_id=$1`,[course])
-  await pool.query(`UPDATE treatment_sessions t SET status='COMPLETED',actual_started_at=now()-interval '2 minutes',
-      actual_treatment_end_at=now()-interval '15 seconds',treatment_outcome='NORMAL'
+  await pool.query(await readFile('tests/integration/fixtures/oc07-report-step.sql','utf8'),[course])
+  await pool.query(`UPDATE treatment_sessions t SET status='COMPLETED',actual_started_at=(SELECT min(actual_started_at)
+      FROM treatment_session_steps WHERE session_id=t.id),actual_treatment_end_at=(SELECT max(actual_ended_at)
+      FROM treatment_session_steps WHERE session_id=t.id),treatment_outcome='NORMAL'
       FROM visits v WHERE t.visit_id=v.id AND v.course_id=$1`,[course])
   await pool.query("UPDATE visits SET status='COMPLETED',counted_in_course=true,course_counted_at=now() WHERE course_id=$1",[course])
   await pool.query(`UPDATE treatment_courses SET status='COMPLETED',completed_sessions=1,completed_at=now(),
@@ -113,10 +118,12 @@ async function testReports({pool,page,shot,desk,demo}){
     assert.ok([401,403,404].includes((await desk.request.get(demo.origin+'/api/v1/reports/discharges'+suffix)).status()))
   for(const [tab,label] of [['daily','Báo cáo ngày'],['discharges','Bệnh nhân ra viện']]){
     await page.getByRole('link',{name:label,exact:true}).click()
-    const patient=page.getByRole('button',{name:'Người bệnh mẫu 12'})
+    const patient=(tab==='daily'?page.getByRole('row').filter({hasText:'CF7-T2'}):page)
+      .getByRole('button',{name:'Người bệnh mẫu 12'})
     await patient.waitFor()
     if(tab==='daily'){
-      assert.equal(await page.locator('tbody tr').count(),1)
+      assert.equal(await page.locator('tbody tr').count(),2)
+      assert.match(await page.locator('tbody').innerText(),/CF7-T4/)
       assert.match(await page.locator('tbody').innerText(),/CF7-T3/)
       assert.match(await page.locator('tbody').innerText(),/CF7-T2/)
     }else{
@@ -143,7 +150,6 @@ async function testReports({pool,page,shot,desk,demo}){
     assert.equal(await file.failure(),null)
     assert.match(file.suggestedFilename(),/\.xlsx$/)
     const {unzipSync,strFromU8}=await import('fflate')
-    const {readFile}=await import('node:fs/promises')
     const zip=unzipSync(await readFile(await file.path()))
     if(process.env.CLINICFLOW_SHOTS)await file.saveAs(process.env.CLINICFLOW_SHOTS+'/ClinicFlow-demo-'+tab+'.xlsx')
     assert.ok(strFromU8(zip['xl/worksheets/sheet1.xml']).includes(course))
@@ -158,4 +164,5 @@ async function testReports({pool,page,shot,desk,demo}){
     await page.setViewportSize({width:1440,height:900})
   }
   console.info('OK · POS-32 · 2 tabs × 5 sizes, handoff, detail, 2 downloads, linked sheets, empty, denied')
+  return {course,today}
 }

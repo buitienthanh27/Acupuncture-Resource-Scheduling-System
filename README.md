@@ -121,7 +121,8 @@ Sau khi đã khởi động PostgreSQL thử và build web, chạy `node --env-f
 | `npm run lint` và `npm run typecheck` | Kiến trúc và TypeScript |
 | `npm test` | Unit, HTTP và component |
 | `npm run test:pg` | PostgreSQL trong môi trường thử |
-| `npm run verify:local` | [Kiểm tra bản web local](Docs/process/evidence/oc07-local-workflow.md) với PostgreSQL 18 thử đang chạy, Chrome hoặc Edge. Lưu kết quả và ảnh trong thư mục riêng `tmp/oc07-check-*`. |
+| `npm run verify:local` | [Kiểm tra bản web local](Docs/process/evidence/oc07-local-workflow.md) với PostgreSQL 18 thử đang chạy, Chrome hoặc Edge. Gồm 13 bước, kết thúc bằng đối soát báo cáo hai trạm. Lưu kết quả và ảnh trong thư mục riêng `tmp/oc07-check-*`. |
+| `npm run test:report-stations` | [Đối soát báo cáo trên hai trạm](Docs/process/evidence/oc07-report-stations.md), Excel, thay đổi cấu hình và thu hồi quyền trong PostgreSQL thử. Thêm `-- --headed` để xem Chrome. |
 | `npm run test:journey` | Diễn tập HTTPS một lượt qua sáu vị trí bằng dữ liệu giả, gồm chờ đủ thời gian vệ sinh. Cần PostgreSQL thử đang chạy. |
 | `npm run test:station-load` | [Đo tải API khi sao lưu](Docs/process/evidence/oc07-local-operations.md) trên cụm dùng một lần, cần bộ công cụ PostgreSQL 18. |
 | `npm run test:web` | Trình duyệt trên web local |

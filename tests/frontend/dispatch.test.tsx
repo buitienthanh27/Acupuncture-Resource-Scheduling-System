@@ -209,6 +209,21 @@ it('SIM-04 cancels work without posting another command',async()=>{
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
+it('LAN-04-S5 refreshes feature settings on stale submission without discarding the scenario',async()=>{
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(Response.json(user))
+    .mockResolvedValueOnce(Response.json({error:{code:'FEATURE_DISABLED'}},{status:403})))
+  const sync=vi.fn()
+  window.addEventListener('clinicflow-settings',sync)
+  try{
+    render(<MemoryRouter><SimulationPage/></MemoryRouter>)
+    const run=await screen.findByRole('button',{name:'Chạy mô phỏng'})
+    fill(/Lượt đang chờ/,'7')
+    await act(async()=>{fireEvent.click(run)})
+    expect(sync).toHaveBeenCalledTimes(1)
+    expect((screen.getByLabelText(/Lượt đang chờ/) as HTMLInputElement).value).toBe('7')
+  }finally{window.removeEventListener('clinicflow-settings',sync)}
+})
+
 function careModel(){
   const ui=model('bed')
   const step={id:'step',execution:'x',name:'Điện châm',procedure:'e',device:'m',machine:'m',

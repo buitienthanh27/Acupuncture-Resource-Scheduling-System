@@ -21,7 +21,7 @@ export function DeskLayout(){
   const active=page?.locationKey===key?page:undefined
   const refresh=useCallback(()=>active?.refresh(),[active])
   return <PageRegistration.Provider value={register}>
-    <FeatureGate watch={!!user&&!user.position&&['/settings','/users','/sessions','/audit','/role-templates'].includes(pathname)}><Feedback><div className={s.shell} data-web={import.meta.env.MODE==='web'}>
+    <FeatureGate watch={!!user&&!user.position&&(pathname.startsWith('/reports/')||['/simulation','/settings','/users','/sessions','/audit','/role-templates'].includes(pathname))}><Feedback><div className={s.shell} data-web={import.meta.env.MODE==='web'}>
       <Sidebar user={user} section={sidebarSection(pathname)} locationKey={key} busy={active?.busy??true}
         readOnly={active?.readOnly??false} refresh={refresh}/>
       <Suspense fallback={<main className={s.main}><p role="status">Đang mở…</p></main>}>

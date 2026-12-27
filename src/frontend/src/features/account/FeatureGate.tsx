@@ -27,7 +27,7 @@ export function FeatureGate({children,watch}:{children:ReactNode;watch:boolean})
     if(stream){
       stream.onmessage=e=>{
         const type=JSON.parse(e.data).type
-        if(type==='invalidate'||type==='resync_required')sync()
+        if(type==='ready'||type==='invalidate'||type==='resync_required')sync()
       }
       stream.onerror=()=>window.dispatchEvent(new Event('clinicflow-check-session'))
     }

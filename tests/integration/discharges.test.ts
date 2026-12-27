@@ -68,5 +68,5 @@ it('POS-32-S2/S3 uses the correct event for each course and rechecks access befo
   await desk(api.get(url+'.xlsx').query(range)).expect(401)
   const issued=await runtime.query("SELECT after_state FROM audit_logs WHERE action_code='DISCHARGE_EXPORT_ISSUED'")
   expect(issued.rows).toHaveLength(1)
-  expect(issued.rows[0].after_state).toMatchObject({rowCount:1,sha256:createHash('sha256').update(file.body).digest('hex')})
+  expect(issued.rows[0].after_state).toMatchObject({rowCount:1,executions:0,sha256:createHash('sha256').update(file.body).digest('hex')})
 },18000)

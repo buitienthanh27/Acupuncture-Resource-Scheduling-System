@@ -19,6 +19,8 @@ const fields = new Set([
 export function auditSnapshot(value: unknown): unknown {
   if (value === null || typeof value !== 'object') return value
   if (Array.isArray(value)) return Object.freeze(value.map(auditSnapshot))
-  return Object.freeze(Object.fromEntries(Object.entries(value).filter(([name]) => fields.has(name))
+  // The discharge receipt contains a count. Never retain the report's execution rows.
+  return Object.freeze(Object.fromEntries(Object.entries(value).filter(([name, entry]) =>
+    fields.has(name) || (name==='executions' && Number.isSafeInteger(entry) && entry>=0))
     .map(([key, v]) => [key, auditSnapshot(v)])))
 }

@@ -44,6 +44,7 @@ for(const flag of ['combined-discharge','record-recheck','paper-closure','shared
   check(flag,['--env-file=.env','scripts/oc07-clinical-smoke.mjs','--'+flag])
 }
 check('web-access',['--env-file=.env','scripts/web-access-smoke.mjs'])
+check('report-stations',['--env-file=.env','scripts/oc07-team-smoke.mjs','--overview'])
 if(result.revision.sourceSha256!==revision().sourceSha256)throw new Error('Source changed during local verification')
 result.structure=JSON.parse(readFileSync('tmp/oc07-web-manifest.json','utf8')).structure
 result.passed=true

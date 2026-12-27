@@ -1,6 +1,7 @@
 import LocalDateField from '../../components/LocalDateField'
 import {useRef,useEffect,useState} from 'react'
 import {Link} from 'react-router'
+import {useFeatures} from '../account/FeatureGate'
 import {DeskModal} from '../Confirmation'
 import {Drawer} from '../dispatch/Workspace'
 import base from '../resources/Resources.module.css'
@@ -156,7 +157,7 @@ function indicators(d:Metrics):Row[]{
   ]
 }
 
-function Mix({data:d}:{data:Metrics}){
+function Mix({data:d,simulation}:{data:Metrics;simulation:boolean}){
   const sim=d.simulation
   const groups=(['packages','methods'] as const).flatMap(group=>{
     const a=d.actual[group],h=d.history[group]
@@ -169,11 +170,11 @@ function Mix({data:d}:{data:Metrics}){
       <thead><tr><th>Nhóm</th><th>Tên và phiên bản</th><th>Thực tế</th><th>Nhập bù</th></tr></thead>
       <tbody>{groups}</tbody></table>:<p>Chưa có gói hoặc thủ thuật hoàn tất trong kỳ.</p>}</div>
     <p>Mỗi lần thực hiện thủ thuật chỉ tính một lần dù có nhiều người tham gia.</p>
-    <section className={k.sim}><div><h2>Năng suất biên · Mô phỏng</h2>
+    {simulation&&<section className={k.sim}><div><h2>Năng suất biên · Mô phỏng</h2>
       {sim?.comparable?<p>Chênh lệch khi thêm một nguồn lực · {value(sim.completedDelta,'lượt')} · {value(sim.waitingDelta,'điểm chờ')}</p>:
         <p>Chưa có hai lần chạy đủ điều kiện so sánh trong báo cáo này.</p>}
       {sim&&<small>{[sim.base,sim.extra].map(x=>x==='TIMEOUT'?'Hết thời gian':x==='INFEASIBLE'?'Không khả thi':'Phương án tìm được').join(' / ')}</small>}
-    </div><Link to="/simulation">Mở mô phỏng</Link></section>
+    </div><Link to="/simulation">Mở mô phỏng</Link></section>}
   </>
 }
 
@@ -210,6 +211,7 @@ function Export({data,close}:{data:Metrics;close(message?:string):void}){
 }
 
 export function Kpis({revision,reload}:{revision:number;reload():void}){
+  const simulation=useFeatures().simulation===true
   const [range,select]=useState(()=>localDay(text(Date.now()).slice(0,10)))
   const [view,switchView]=useState<'summary'|'details'|'mix'>('summary')
   const [show,expand]=useState<Row>()
@@ -229,7 +231,7 @@ export function Kpis({revision,reload}:{revision:number;reload():void}){
       <div className={k.views} role="group" aria-label="Nội dung KPI">
         <button aria-pressed={view==='summary'} onClick={()=>switchView('summary')}>Tổng quan</button>
         <button aria-label="Hiệu suất và thời gian chờ" aria-pressed={view==='details'} onClick={()=>switchView('details')}>Hiệu suất<span> và thời gian chờ</span></button>
-        <button aria-label="Cơ cấu và mô phỏng" aria-pressed={view==='mix'} onClick={()=>switchView('mix')}>Cơ cấu<span> và mô phỏng</span></button>
+        <button aria-label={simulation?'Cơ cấu và mô phỏng':'Cơ cấu'} aria-pressed={view==='mix'} onClick={()=>switchView('mix')}>Cơ cấu{simulation&&<span> và mô phỏng</span>}</button>
       </div>
       {view==='summary'?<Overview data={d}/>:<>
       <section className={k.volume} aria-label="Kết quả điều trị">
@@ -238,7 +240,7 @@ export function Kpis({revision,reload}:{revision:number;reload():void}){
         <div><span>Bảo lưu</span><b>{d.actual.interruptedPreserved}</b></div>
         <div><span>Nhập bù · tính riêng</span><b>{d.history.normal+d.history.interruptedCounted+d.history.interruptedPreserved}</b></div>
       </section>
-      {view==='mix'?<Mix data={d}/>:<>
+      {view==='mix'?<Mix data={d} simulation={simulation}/>:<>
         {d.missing.exits>0&&<p className={s.note}>{d.missing.exits} lượt rời hàng chưa có đủ mốc để thống kê.</p>}
         <div className={s.table} tabIndex={0} role="region" aria-label="Bảng chỉ số">
           <table className={k.metrics}><thead><tr><th>Chỉ số</th><th>Giá trị</th><th>Mẫu hoặc căn cứ</th><th>Nguồn</th><th>Chi tiết</th></tr></thead>

@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
+import {useFeatures} from '../account/FeatureGate'
 import {hour} from '../intake/desk'
 import {ApiError} from '../resources/api'
 import type {Session} from '../resources/resources'
@@ -15,6 +16,7 @@ export function SimulationPage(){
 }
 const tabs=['Kết quả','So sánh A và B','Giới hạn','Thông tin lần chạy']
 function Simulator({user,expire}:{user:Session;expire():void}){
+  const enabled=useFeatures().simulation===true
   const [setup,set]=useState(defaults),[extra,change]=useState<Addition>('staff')
   const [result,update]=useState<Comparison>(),[tab,select]=useState(0),[second,show]=useState(false)
   const [busy,working]=useState(false),[error,fail]=useState('')
@@ -24,7 +26,7 @@ function Simulator({user,expire}:{user:Session;expire():void}){
   useEffect(()=>()=>ref.current?.abort(),[])
   function clear(){update(undefined);fail('');select(0);show(false)}
   async function run(){
-    if(ref.current)return
+    if(!enabled||ref.current)return
     const job=new AbortController()
     ref.current=job;working(true);clear()
     try{
@@ -35,7 +37,9 @@ function Simulator({user,expire}:{user:Session;expire():void}){
       else update(value)
     }catch(e){
       if(job.signal.aborted)return
-      if(e instanceof ApiError&&[401,403].includes(e.status))expire()
+      if(e instanceof ApiError&&e.code==='FEATURE_DISABLED'){
+        window.dispatchEvent(new Event('clinicflow-settings'))
+      }else if(e instanceof ApiError&&[401,403].includes(e.status))expire()
       else fail(problem(e))
     }finally{if(job===ref.current){working(false);ref.current=undefined}}
   }
@@ -51,7 +55,8 @@ function Simulator({user,expire}:{user:Session;expire():void}){
         <Note>Dữ liệu giả lập · Không ghi vào lịch thật</Note></div>
       <div className={s.simulator}>
         <form className={s.box} onSubmit={e=>{e.preventDefault();void run()}}>
-          <fieldset disabled={busy}><h2>A · Thiết lập ban đầu</h2>
+          {!enabled&&<Note warn>Mô phỏng đã tắt. Thiết lập đang nhập được giữ trên trang.</Note>}
+          <fieldset disabled={busy||!enabled}><h2>A · Thiết lập ban đầu</h2>
             <div className={s.pair}>{field('visits','Lượt đang chờ',200)}{field('window','Kỳ tính (phút)',720)}
               {field('beds','Giường',100)}{field('staff','Nhân viên',100)}
               {field('duration','Thủ thuật (phút)',240)}{field('cleanup','Dọn cuối (phút)',60)}</div>
@@ -63,14 +68,14 @@ function Simulator({user,expire}:{user:Session;expire():void}){
             </details>
             <label>B · Thay đổi để so sánh<select value={extra} onChange={e=>{clear();change(e.target.value as Addition)}}>
               {Object.entries(additions).map(([key,label])=><option value={key} key={key}>{label}</option>)}</select></label>
-            {!busy&&<button className={base.primary} type="submit">Chạy mô phỏng</button>}
+            {!busy&&enabled&&<button className={base.primary} type="submit">Chạy mô phỏng</button>}
           </fieldset>
           {busy&&<button type="button" onClick={()=>{ref.current?.abort();fail('Đã hủy mô phỏng.')}}>Hủy mô phỏng</button>}
         </form>
         <section className={s.box} aria-busy={busy}>
           {!result||!selected?<div className={s.empty}>{error?<Note warn>{error}</Note>:<div role="status">
-            <h2>{busy?'Đang kiểm tra hai phương án…':'Hai phương án, cùng một hàng chờ'}</h2>
-            <p>{busy?'Bạn có thể hủy và điều chỉnh thiết lập.':'Chạy mô phỏng để so số lượt hoàn tất, thời gian chờ và mức sử dụng giường.'}</p>
+            <h2>{busy?'Đang kiểm tra hai phương án…':enabled?'Hai phương án, cùng một hàng chờ':'Chưa có kết quả'}</h2>
+            {(busy||enabled)&&<p>{busy?'Bạn có thể hủy và điều chỉnh thiết lập.':'Chạy mô phỏng để so số lượt hoàn tất, thời gian chờ và mức sử dụng giường.'}</p>}
             </div>}</div>:<>
             <div className={s.tabs}>{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>select(i)}>{t}</button>)}</div>
             {result.comparison.stops.some(timed)&&<Note warn>Đã chạm giới hạn. Chỉ so sánh các lịch hợp lệ đã tìm thấy.</Note>}
