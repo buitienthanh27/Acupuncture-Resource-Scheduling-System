@@ -12,6 +12,7 @@ import {ActionMenu,AnimatedTabs,EmptyState} from '../../shared/ui/Workspace'
 import {useConfirmation} from '../Confirmation'
 import {Details,deleteDecision,type Disease,type Room} from './Directory'
 import s from './Resources.module.css'
+import {navigateResults} from '../../utils/navigateResults'
 import c from './Conditions.module.css'
 
 export interface Group {id:string;version:number;code:string;name:string;notes:string;active:boolean}
@@ -218,7 +219,7 @@ export function Conditions({ui,data,view,setView}:Omit<Props,'remember'>&{view:G
       </PageHeader>
       {!selection&&<Feedback ui={ui}/>}
       <div className={c.panes}>
-        <section aria-label="Nhóm bệnh" className={c.master}>
+        <section aria-label="Nhóm bệnh" className={c.master} onKeyDown={navigateResults}>
           <div className={c.search}>
             <div><h2>Nhóm bệnh <span>{rows.length}</span></h2>
               <select value={status} aria-label="Lọc trạng thái nhóm" onChange={e=>setView({...view,status:e.target.value})}>
@@ -227,7 +228,7 @@ export function Conditions({ui,data,view,setView}:Omit<Props,'remember'>&{view:G
             </div>
             <Search query={query} set={query=>setView({...view,query})} label="Tìm nhóm hoặc bệnh"/>
           </div>
-          <div className={c.list}>{rows.map(g=><button key={g.id} ref={group?.id===g.id?selectedRow:null} aria-pressed={group?.id===g.id}
+          <div className={c.list}>{rows.map(g=><button data-open-result key={g.id} ref={group?.id===g.id?selectedRow:null} aria-pressed={group?.id===g.id}
             onClick={()=>setView({...view,code:g.code})}>
             <span><strong>{g.name}</strong><small>{g.code}{!g.active?' · Đã ngừng':''}</small></span>
             <span className={c.count}>{details.get(g.id)?.length??0} bệnh</span>

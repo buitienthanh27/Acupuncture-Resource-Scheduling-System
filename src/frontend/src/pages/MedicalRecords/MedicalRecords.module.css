@@ -22,3 +22,6 @@
   .patientHeader{padding:10px 12px;gap:8px}
   .patientHeader .initials{display:none}
 }
+
+.filterCount{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.queue .filterCount button{background:transparent;border:0;color:var(--cf-green);padding:0 6px;font-size:13px;min-height:44px;margin-block:-9px}

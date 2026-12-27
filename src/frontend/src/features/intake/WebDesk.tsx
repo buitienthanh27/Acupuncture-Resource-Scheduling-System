@@ -1,3 +1,4 @@
+import {navigateResults} from '../../utils/navigateResults'
 import WorkstationHeader from '../../components/WorkstationHeader'
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {AnimatedTabs,EmptyState,LoadingSkeleton} from '../../shared/ui/Workspace'
@@ -190,7 +191,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
     <button onClick={()=>openHistory({patientId:row.patientId,visitId:row.visitId,day:localDay.format(row.arrivedAt)})}>
       Xem chi tiết lượt</button>}
   </li>)
-  const pager=(back:()=>void,next:()=>void,hasBack:boolean,hasNext:boolean)=><div className={s.pagination}>
+  const pager=(back:()=>void,next:()=>void,hasBack:boolean,hasNext:boolean)=>(hasBack||hasNext)&&<div className={s.pagination}>
     <button disabled={!hasBack} onClick={back}>Trang trước</button><button disabled={!hasNext} onClick={next}>Trang sau</button>
   </div>
   const directoryView=<>
@@ -202,13 +203,17 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
       <span className={s.dates}>{p.days?.map(d=><button key={d}
         aria-label={`Lịch sử ${p.internalCode} ngày ${displayDay(d)}`}
         onClick={()=>openHistory({patientId:p.id,day:d})}>{displayDay(d)}</button>)}</span>
-      <button onClick={()=>select(p)} aria-label={'Mở hồ sơ '+p.internalCode}>Mở hồ sơ</button>
+      <div className={s.shortcuts}>
+        <button data-open-result onClick={()=>select(p)} aria-label={'Mở hồ sơ '+p.internalCode}>Mở hồ sơ</button>
+        {canRead&&p.currentVisit&&<button disabled={writing||!!pending} aria-label={'Mở lượt '+p.internalCode}
+          onClick={()=>viewVisit({visitId:p.currentVisit!.id,displayName:p.displayName,internalCode:p.internalCode})}>Mở lượt</button>}
+      </div>
     </li>)}</ul>{pager(()=>{listed(undefined);setCursor(cursor.slice(0,-1))},()=>{
       listed(undefined);setCursor([...cursor,directory.nextCode!])
     },!!cursor.length,!!directory.nextCode)}</>}
   </>
   const searchBar=<div className={s.searchBar}>
-    <label><span>Tìm bệnh nhân</span><input ref={searchRef} type="search" maxLength={120} value={term}
+    <label><span>Tìm bệnh nhân</span><input ref={searchRef} data-lookup type="search" maxLength={120} value={term}
       placeholder="Mã, họ tên, điện thoại, ngày sinh hoặc căn cước" autoComplete="off" onChange={e=>searchFor(e.target.value)}/></label>
     {can('CREATE_PATIENT')&&<button className={base.primary} disabled={!!pending||writing||tab==='desk'&&!can('CHECK_IN')}
       onClick={()=>setCreate(true)}>{tab==='people'?'Tạo hồ sơ':'Tạo và tiếp nhận'}</button>}
@@ -235,7 +240,9 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
       {pending&&canRetry&&<button disabled={writing} onClick={()=>void run(pending.body,pending,true)}>Gửi lại đúng lệnh vừa đối chiếu</button>}
       {saved&&<div className={s.saved} role="status"><span>Vừa tiếp nhận <strong>{saved.label}</strong></span>
         <button onClick={()=>viewVisit({visitId:saved.visitId,displayName:saved.label,internalCode:''})}>Mở lượt vừa nhận</button></div>}
-      <div className={s.layout}><section className={s.results}>
+      <div className={s.layout}><section className={s.results} onKeyDown={event=>{
+        if(showDirectory&&!writing&&!pending&&!fetchError&&directory)navigateResults(event,!afterCode&&!directory.nextCode)
+      }}>
         <AnimatedTabs label="Bệnh nhân" value={tab==='tracking'&&!canTrack?'desk':tab} onChange={changeTab} tabs={[
           {id:'desk',label:'Tiếp nhận',content:<>{searchBar}{term.trim()?directoryView:
             <><h2>Còn việc tại quầy</h2>{items?.length?<ul className={s.rows}>{items.map(j=><li key={j.id}>

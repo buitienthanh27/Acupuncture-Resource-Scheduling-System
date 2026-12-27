@@ -8,6 +8,8 @@ import {canManage,type Session} from '../resources/resources'
 import {ApiError} from '../resources/api'
 import {useConfirmation} from '../Confirmation'
 import {write} from './Session'
+import ResetFilters from '../../components/ResetFilters'
+import {navigateResults} from '../../utils/navigateResults'
 import s from './System.module.css'
 
 export function SystemNav({user}:{user:Session}){
@@ -98,17 +100,18 @@ export function Shell<T>({ui,title,children,actions,drawer,editing=false}:{
   </DeskPage>
 }
 export function Search({value,onChange,label}:{value:string;onChange:(v:string)=>void;label:string}){
-  return <label className={s.search}><Icon name="search"/><input type="search" aria-label={label} placeholder={label}
+  return <label className={s.search}><Icon name="search"/><input data-lookup type="search" aria-label={label} placeholder={label}
     value={value} onChange={e=>onChange(e.target.value)}/></label>
 }
-export function List<T>({rows,columns,render,empty,filters}:{rows:T[];columns:string[];render:(item:T)=>ReactNode;empty:string;filters?:ReactNode}){
+export function List<T>({rows,columns,render,empty,filters,reset,resetLabel='Xóa lọc'}:{resetLabel?:string;reset?:(()=>void)|undefined;rows:T[];columns:string[];render:(item:T)=>ReactNode;empty:string;filters?:ReactNode}){
   const [page,move]=useState(0),[size,resize]=useState(15)
   const count=rows.length,current=Math.min(page,Math.max(0,Math.ceil(count/size)-1))
   const start=current*size
   const body=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(body.current)body.current.scrollTop=0},[current,size])
-  return <section className={s.list}>
-    {filters&&<div className={s.filters} onChangeCapture={()=>move(0)}>{filters}</div>}
+  return <section className={s.list} onKeyDown={event=>navigateResults(event,count===1)}>
+    {filters&&<div className={s.filters} onChangeCapture={()=>move(0)}>{filters}
+      {reset&&<ResetFilters className={s.resetFilters} label={resetLabel} reset={()=>{move(0);reset()}}/>}</div>}
     <div className={s.body} ref={body} role="region" aria-label={columns.join(', ')} tabIndex={0}>
       <table><thead><tr>{columns.map(c=><th key={c} scope="col">{c}</th>)}</tr></thead>
         <tbody>{rows.slice(start,start+size).map(render)}</tbody>

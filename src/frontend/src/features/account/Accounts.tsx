@@ -32,6 +32,7 @@ export function Accounts(){
     drawer={panel&&data&&<ProfilePanel {...panel} ui={ui} data={data} close={close} give={give}
       change={()=>show({...panel,edit:true})}/>}>
     {data&&<List rows={rows} empty="Không tìm thấy tài khoản phù hợp."
+      reset={scope||filter?()=>{search('');position('');select('')}:undefined}
       columns={['Tài khoản','Nhân viên liên kết','Vai trò / Vị trí','Trạng thái','Thao tác']}
       filters={<><Search label="Tìm tên, tài khoản, mã NV" value={query} onChange={search}/>
         <SearchSelect aria-label="Vai trò hoặc vị trí" value={scope} onChange={e=>position(e.target.value)}>
@@ -49,7 +50,7 @@ export function Accounts(){
             <div><strong>{a.displayName}</strong><small>{a.username}{a.id===ui.user.id?' · Bạn':''}</small></div></div></td>
           <td data-field="Nhân viên">{person?person.code+' · '+person.name:'—'}</td><td data-field="Vai trò, vị trí">{names(a)||'Chưa cấp'}</td>
           <td data-field="Trạng thái"><span className={s.badge} data-off={!a.active} data-warn={a.temporary}>{status(a)}</span></td>
-          <td><button className={s.text} aria-label={'Chi tiết '+a.username} onClick={()=>show({item:a,edit:false})}>Chi tiết</button></td>
+          <td><button data-open-result className={s.text} aria-label={'Chi tiết '+a.username} onClick={()=>show({item:a,edit:false})}>Chi tiết</button></td>
         </tr>
       }}/>}
     {secret&&<DeskModal title="Mật khẩu tạm chỉ hiển thị một lần">

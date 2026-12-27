@@ -7,6 +7,8 @@ import { blank, Definition, problem, types, values, VersionSummary } from './Def
 import { Comparison, DataTable, Feedback, format, matchText, PageHeader, Panel, Search } from './Panel'
 import { sameVersion, type Controls } from './useAdministration'
 import { Icon, StatusBadge } from './Art'
+import ResetFilters from '../../components/ResetFilters'
+import {navigateResults} from '../../utils/navigateResults'
 import s from './Resources.module.css'
 
 const states={ACTIVE:'Đang áp dụng',DRAFT:'Bản nháp',SUPERSEDED:'Đã thay thế',RETIRED:'Đã ngừng'}
@@ -147,20 +149,22 @@ export function CatalogPage({data,ui,kind}:Props) {
   const rows=data[kind].filter(r=>matchText(r.code+' '+nameOf(r),query) && (!state || r.status===state))
     .sort((a,b)=>a.code.localeCompare(b.code,'vi',{numeric:true}) || b.version-a.version)
   return <>
-    <main className={s.main+' '+s.directory}>
+    <main className={s.main+' '+s.directory} onKeyDown={navigateResults}>
       <PageHeader title={headings[kind]}>{rights.draft && (kind!=='policies' || !data.policies.some(p=>p.status==='DRAFT'||p.status==='ACTIVE')) &&
         <button className={s.primary} onClick={()=>pick({mode:'edit',source:data})}><Icon name="plus"/>Thêm {types[kind]}</button>}</PageHeader>
       {!selection && <Feedback ui={ui}/>}
       <Search query={query} set={search} label={'Tìm mã hoặc tên '+types[kind]}>
         <select aria-label="Lọc phiên bản" value={state} onChange={e=>filter(e.target.value)}>
           <option value="">Tất cả trạng thái</option>{Object.entries(states).filter(([k])=>rights.draft||k==='ACTIVE')
-            .map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Search>
+            .map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+        {state&&!!rows.length&&<ResetFilters reset={()=>{search('');filter('')}}/>}
+      </Search>
       <DataTable label={headings[kind]} empty={!rows.length&&(data[kind].length?
         <EmptyState title="Không có kết quả phù hợp." reset={()=>{search('');filter('')}}/>:
         <EmptyState title={'Chưa có '+types[kind]+'.'}/>)}>
         <thead><tr><th>{headings[kind]} · {rows.length}</th><th>Chi tiết</th>
         <th>Phiên bản</th><th>Trạng thái</th>{rights.draft&&<th>Thao tác</th>}</tr></thead><tbody>{rows.map(r=><tr key={r.id} data-picked={r.id===selection?.row?.id} className={s.versionRow}>
-          <td><button onClick={()=>pick({mode:'detail',row:r,source:data})} aria-label={r.code+' · '+nameOf(r)+' · v'+r.version}>
+          <td><button data-open-result onClick={()=>pick({mode:'detail',row:r,source:data})} aria-label={r.code+' · '+nameOf(r)+' · v'+r.version}>
             <span><strong>{nameOf(r)}</strong><small>{r.code}</small></span></button></td>
           <td>{describe(r)}</td><td data-caption="Phiên bản">v{r.version}</td><td><StatusBadge state={r.status}>{states[r.status]}</StatusBadge></td>
           {rights.draft&&<td><div className={s.rowActions}>

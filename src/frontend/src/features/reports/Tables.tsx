@@ -70,8 +70,20 @@ export function Daily({revision,initial,save}:{revision:number;initial:string|nu
   const dirty=date!==filter.date||emp!==(filter.employeeId??'')||method!==(filter.procedureId??'')
   function preview(filter:Filter,page=1){expand(false);open(undefined);apply({filter,page,version:version+1})}
   const ready=data&&!dirty&&!data.limited?data:null
+  function step(offset:-1|0|1){
+    if(dirty||!data)return
+    const next=offset?dateFormat.format(Date.parse(filter.date+'T00:00:00Z')+offset*86400000):dateFormat.format(Date.now())
+    if(next===filter.date||!/^\d{4}-\d{2}-\d{2}$/.test(next))return
+    change(next)
+    preview({...filter,date:next})
+  }
   return <>
-    <header><div><h1>Báo cáo ngày{ready?' · '+day(filter.date):''}</h1><small>Mỗi dòng là một lần thực hiện thủ thuật.</small></div>
+    <header><h1>Báo cáo ngày · {day(filter.date)}</h1>
+      <div className={s.daySteps} role="group" aria-label="Chuyển ngày báo cáo">
+        <button aria-label="Ngày trước" title="Ngày trước" disabled={dirty||!data} onClick={()=>step(-1)}>‹</button>
+        <button disabled={dirty||!data} onClick={()=>step(0)}>Hôm nay</button>
+        <button aria-label="Ngày sau" title="Ngày sau" disabled={dirty||!data} onClick={()=>step(1)}>›</button>
+      </div>
       <button className={base.primary} disabled={!ready} onClick={()=>save(filter)}>Lưu Excel</button></header>
     <ReportFilters open={expanded} label={dirty?'Chưa áp dụng':emp||method?'Đang lọc':'Cả ngày'} toggle={()=>expand(!expanded)}/>
     <form className={s.filters} onSubmit={e=>{e.preventDefault();preview(filters(date,emp,method))}}>

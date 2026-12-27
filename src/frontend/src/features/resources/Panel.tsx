@@ -15,7 +15,7 @@ export function DataTable({label,children,empty}:{label:string;children:ReactNod
   </div>
 }
 export function Search({query,set,label,children,placeholder}:{query:string;set(v:string):void;label:string;children?:ReactNode;placeholder?:string}) {
-  return <div className={s.filters}><label><Icon name="search"/><input type="search" placeholder={placeholder??label}
+  return <div className={s.filters}><label><Icon name="search"/><input data-lookup type="search" placeholder={placeholder??label}
     aria-label={label} value={query} onChange={e=>set(e.target.value)}/></label>{children}</div>
 }
 export function Summary({rows}:{rows:[string,ReactNode][]}) {

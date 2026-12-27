@@ -207,3 +207,15 @@
   .shell[data-position=TECHNICIAN] .toolbar h1{font-size:16px;line-height:1.25}
   .shell[data-position=TECHNICIAN] .toolbar button{min-height:44px;min-width:44px;margin:0;padding-inline:6px;font-size:13px}
 }
+
+.queueItem{display:grid;grid-template-columns:minmax(0,1fr) 44px;border-bottom:1px solid #e1ebe6}
+.shell .queueItem .row,.shell .queueItem .inspect{border:0}
+.shell .board .list .queueItem .row{padding-right:4px;grid-template-columns:minmax(0,1fr)}
+.patientLine{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.row .patientLine strong{font-size:var(--cf-body);color:var(--cf-text)}
+.row .patientLine small{font-size:13px}
+.patientLine strong+small{white-space:nowrap}
+.shell .queueItem .inspect{padding:0;border-radius:0;color:var(--cf-secondary);min-height:44px}
+.shell .queueItem:has([aria-current=true]) .inspect{background:var(--cf-selection-surface)}
+.shell .queueItem .inspect:is(:hover,:focus-visible){color:var(--cf-text);background:var(--cf-tint)}
+.queueItem .inspect svg{width:18px;height:18px}

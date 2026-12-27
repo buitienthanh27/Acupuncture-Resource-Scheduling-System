@@ -157,3 +157,13 @@
   .page[data-system=true] .filterToggle[aria-expanded=false]+.filters{display:none}
   .page[data-system=true] .table>table{table-layout:fixed}
 }
+
+.daySteps{display:flex;align-items:center;gap:4px;margin-right:auto}
+.page[data-report=daily] .daySteps button{min-width:44px;min-height:44px;padding-inline:9px;font-size:14px}
+.page[data-report=daily] .daySteps button[aria-label]{font-size:22px;line-height:1}
+@media(max-width:800px){
+  .page[data-report=daily]>header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .page[data-report=daily]>header h1{grid-column:1/-1}
+  .page[data-report=daily]>header button{padding-inline:6px;font-size:13px}
+  .page[data-report=daily] .daySteps{gap:3px}
+}

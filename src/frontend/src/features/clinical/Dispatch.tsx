@@ -4,6 +4,8 @@ import StaffingReason from '../../components/StaffingReason'
 import {useEffect,useRef,useState} from 'react'
 import {useEditorState} from '../account/EditorMemory'
 import {useConfirmation} from '../Confirmation'
+import {navigateResults} from '../../utils/navigateResults'
+import {Icon} from '../resources/Art'
 import w from './Work.module.css'
 import {GuideAssignment} from './Guidance'
 import {CourseOverrun} from './CourseOverrun'
@@ -190,16 +192,22 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
       </button>)}
     </div>
     <div className={s.board+' '+w.dispatch}>
-      <section className={s.list+(screen===1&&!showQueue?' '+w.fold:'')} aria-label="Hàng chờ">
+      <section className={s.list+(screen===1&&!showQueue?' '+w.fold:'')} aria-label="Hàng chờ" onKeyDown={navigateResults}>
         <div className={s.head}><div><h2>Đang xem {queue.length}/{waiting.length}</h2>{filter===3&&<small>{queue.filter(v=>immediate.some(p=>p.visit===v.visitId)).length} xếp ngay · {blocked} vướng</small>}</div>
           {!!reminders.size&&<button onClick={()=>open('due')}>{reminders.size} đến hạn</button>}</div>
-        <input className={s.search} type="search" aria-label="Tìm trong hàng chờ" value={query} placeholder="Tên, mã hoặc thủ thuật" onChange={e=>search(e.target.value)}/>
+        <input className={s.search} data-lookup type="search" aria-label="Tìm trong hàng chờ" value={query} placeholder="Tên, mã hoặc thủ thuật" onChange={e=>search(e.target.value)}/>
         <div className={s.scroll}>
-          {queue.map(v=><button key={v.visitId} className={s.row} aria-current={v===active} onClick={()=>select(v.visitId)}>
-            <strong>{byId.get(v.visitId)?.patientName}</strong><small>{Math.max(0,Math.floor((data.now-v.since)/60000))} phút</small>
-            <span>{byId.get(v.visitId)?.patientCode}</span><small>{next(v,data)}</small>
-            {v.methods.length>0&&<span className={s.wide}>{v.methods.join(' · ')}</span>}
-          </button>)}
+          {queue.map(v=><div className={s.queueItem} key={v.visitId}>
+            <button data-open-result className={s.row} aria-current={v===active} onClick={()=>select(v.visitId)}>
+              <span className={s.patientLine}><strong>{byId.get(v.visitId)?.patientName}</strong>
+                <small>{Math.max(0,Math.floor((data.now-v.since)/60000))} phút</small></span>
+              <span className={s.patientLine}>{byId.get(v.visitId)?.patientCode}<small>{next(v,data)}</small></span>
+              {v.methods.length>0&&<span className={s.wide}>{v.methods.join(' · ')}</span>}
+            </button>
+            <button className={s.inspect} aria-label={'Chi tiết lượt của '+byId.get(v.visitId)?.patientName}
+              aria-description={byId.get(v.visitId)?.patientCode} title="Mở chi tiết lượt"
+              onClick={()=>inspect(v.visitId)}><Icon name="arrow"/></button>
+          </div>)}
           {!queue.length&&<p className={s.empty}>{query?'Không tìm thấy lượt phù hợp.':'Chưa có lượt trong nhóm này.'}</p>}
         </div>
       </section>

@@ -212,3 +212,6 @@
 .conflict section{display:grid;gap:4px;font-size:14px;overflow-wrap:anywhere}
 .conflict .between{gap:6px}
 .conflict button{min-height:44px;font-size:13px;flex:1;padding:6px 9px}
+
+.page .filters .resetFilters{min-height:44px;white-space:nowrap}
+@media(max-width:680px){.page .filters .resetFilters{grid-column:1/-1}}

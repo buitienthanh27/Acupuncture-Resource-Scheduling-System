@@ -22,6 +22,7 @@ import {ShiftHours} from './ShiftHours'
 import w from './Work.module.css'
 import {Technician,TechnicianExit,canExitWithStep} from './Technician'
 import {CompletionExitStatus} from './CompletionExitStatus'
+import AssignedQueue from '../../components/AssignedQueue'
 import type {Action,Board,Control,Detail,Job,ManualPreview,Preview,ReviewQueue as Queue,Send,Stamp,Station} from './types'
 import s from './Clinical.module.css'
 
@@ -236,15 +237,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
             detailError={!!detail?.error} viewer={user.id} busy={busy} control={controls} draft={edit} pick={pick}/>
         </Suspense>
         :<div className={s.split+' '+w.columns+(doctor?' '+w.doctorColumns:'')} data-selected={!!target}>
-          <section className={s.list} aria-label="Danh sách công việc">
-            <div className={s.head}><h2>{doctor?'Việc tại bàn khám':'Được phân công'}</h2><b>{jobs.length}</b></div>
-            <div className={s.scroll}>{jobs.map(j=><button className={s.row} key={j.visitId} aria-current={j===target}
-              disabled={busy} onClick={()=>pick(j.visitId)}>
-              <strong>{j.patientName}</strong><small>{j.patientCode}</small>
-              <span>{j.next}</span>{j.kind!=='RECORD'&&<small>{!doctor&&j.reminder?'Đến hạn':j.measured?'Đã đo':'Chờ đo'}</small>}
-            </button>)}
-            {!jobs.length&&<p className={s.empty}>Chưa có công việc tại vị trí này.</p>}</div>
-          </section>
+          <AssignedQueue key={position} jobs={jobs} doctor={doctor} target={target} busy={busy} pick={pick}/>
           <section className={s.panel}>
             {!target?<div className={s.empty}><Icon name={doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':'Chọn một lượt'}</h2>
               <p>{missing?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p></div>:

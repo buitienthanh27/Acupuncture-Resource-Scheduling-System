@@ -6,6 +6,10 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-QUICK-ACTIONS
+
+**27/12/2026 · Mở nhanh trong bảy module.** Tìm và chọn chỉ mở dữ liệu đúng phạm vi hiện có. Phím tắt không thực hiện lệnh nghiệp vụ. Giữ xác nhận khi bỏ nháp, ghi chuyên môn, đổi người, đổi quyền và xuất tệp. [Thao tác, giới hạn và kiểm thử](evidence/oc07-quick-actions.md). Mục 4.41 còn mở.
+
 ## OC07-SESSION-MENU
 
 **27/12/2026 · Một nút đăng xuất trên thanh đầu trang.** Cả sáu vị trí ở /worklist bấm tên để mở menu tài khoản. Chỉ khi chọn Đổi mật khẩu mới đi tới biểu mẫu cá nhân. KTV dùng nút Đăng xuất chung để chọn rời máy riêng hoặc ghi đúng bước rồi rời máy theo Q27A. [Ảnh và kiểm thử](evidence/oc07-workstation-menu.md).

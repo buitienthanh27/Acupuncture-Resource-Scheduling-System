@@ -23,6 +23,7 @@ export function Templates(){
     drawer={panel&&data&&<TemplatePanel key={panel.mode} data={data} ui={ui} {...panel} close={close}
       change={mode=>{ui.reset();open({...panel,mode})}}/>}>
     {data&&<List rows={rows} columns={['Tên mẫu','Vị trí','Quyền','Tài khoản','Trạng thái','Thao tác']}
+      resetLabel="Đặt lại" reset={position||state!=='active'?()=>{search('');filter('');status('active')}:undefined}
       empty={data.templates.length?'Không tìm thấy mẫu phù hợp.':'Chưa có mẫu phân quyền. Tạo mẫu đầu tiên cho một vị trí.'}
       filters={<><Search label="Tìm tên mẫu" value={query} onChange={search}/>
         <select aria-label="Vị trí áp dụng" value={position} onChange={e=>filter(e.target.value)}>
@@ -35,7 +36,7 @@ export function Templates(){
         <td><strong>{t.name}</strong><small>Phiên bản {t.version}</small></td><td data-field="Vị trí">{positions[t.position]}</td>
         <td data-field="Quyền">{t.actions.length} / {data.options[t.position]?.length}</td><td data-field="Tài khoản">{affected(data,t.id).length}</td>
         <td data-field="Trạng thái"><span className={s.badge} data-off={!t.active}>{t.active?'Đang dùng':'Đã ngừng'}</span></td>
-        <td><button className={s.text} onClick={()=>open({item:t,mode:'view'})}>Chi tiết</button></td></tr>}/>}
+        <td><button data-open-result className={s.text} onClick={()=>open({item:t,mode:'view'})}>Chi tiết</button></td></tr>}/>}
   </Shell>
 }
 

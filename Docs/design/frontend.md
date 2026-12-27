@@ -37,6 +37,9 @@ Dùng một bộ biến CSS theo vai trò cho cả ứng dụng và các lớp m
 
 ### Nhập nhanh và đối chiếu
 
+- Với danh sách tra cứu, dùng [navigateResults](../../src/frontend/src/utils/navigateResults.ts) trong đúng vùng tìm. Đánh dấu ô tìm bằng `data-lookup`, chỉ gắn `data-open-result` lên nút xem hoặc chọn. ↑ ↓ di chuyển tiêu điểm. Enter trong ô tìm chỉ mở khi có từ khóa và đúng một kết quả trên toàn phạm vi đã lọc. Không dùng cho lệnh ghi, chọn thay người dùng khi có nhiều kết quả, hay khi danh sách còn thiếu trang.
+- Dùng [ResetFilters](../../src/frontend/src/components/ResetFilters) khi cần xóa nhiều bộ lọc cùng lúc. Khôi phục tiêu điểm ô tìm khi thao tác bằng bàn phím. Giữ bàn phím ảo đóng sau khi chạm. Nếu màn hình có trạng thái mặc định riêng, dùng nhãn **Đặt lại** và khôi phục đúng mặc định đó.
+
 Áp dụng khi rà lại màn hình cũ và khi phát triển mới cho cả bảy module. Hệ thống kiểm điều kiện, người dùng nhìn thấy đúng đối tượng, việc tiếp theo và điều cần chú ý.
 
 - Dữ liệu tham chiếu dùng [SearchSelect](../../src/frontend/src/components/SearchSelect). Lọc tại chỗ theo tên hoặc mã được phép hiển thị, có hoặc không dấu. Tôn trọng nhóm, mục khóa, phiên bản và ID. Đổi quyền, hết phiên hoặc nguồn thay đổi phải hủy lựa chọn cũ. Không dùng dòng đầu thay quyết định của người dùng. Các trạng thái ngắn và quyết định cần so sánh được chọn trực tiếp. Trường mở có thể gợi ý giá trị từng dùng khi đúng nghĩa và phạm vi.

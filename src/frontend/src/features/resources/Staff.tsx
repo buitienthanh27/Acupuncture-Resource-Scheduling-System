@@ -9,6 +9,8 @@ import type { Controls } from './useAdministration'
 import {EmptyState} from '../../shared/ui/Workspace'
 import { DataTable, PageHeader, Comparison, Feedback, format, matchText, Panel, Search, Summary } from './Panel'
 import { Icon } from './Art'
+import ResetFilters from '../../components/ResetFilters'
+import {navigateResults} from '../../utils/navigateResults'
 import s from './Resources.module.css'
 
 const duties:Record<Duty,string>={ON_DUTY:'Đi làm',ON_BREAK:'Tạm nghỉ',OFF_DUTY:'Nghỉ'}
@@ -178,15 +180,16 @@ export function Staff({data,ui}:Props) {
   const rows=data.employees.filter(e=>matchText(e.code+' '+e.name,query) && (!job||e.jobTitle===job) && (!duty||status(e)===duty))
     .sort((a,b)=>a.code.localeCompare(b.code,'vi',{numeric:true}))
   return <>
-    <main className={s.main+' '+s.directory}>
+    <main className={s.main+' '+s.directory} onKeyDown={navigateResults}>
       <PageHeader title="Nhân viên">{rights.manage && <button className={s.primary}
         onClick={()=>pick({mode:'profile'})}><Icon name="plus"/>Thêm nhân viên</button>}</PageHeader>
       {!selection && <Feedback ui={ui}/>}
       <Search query={query} set={search} label="Tìm theo mã hoặc tên nhân viên">
-        <SearchSelect aria-label="Lọc chức danh" value={job} onChange={e=>filter(e.target.value)}><option value="">Tất cả chức danh</option>
+        <SearchSelect aria-label="Lọc chức danh" value={job} onChange={e=>filter(e.target.value)}><option value="">Mọi chức danh</option>
           {[...new Set(data.employees.map(e=>e.jobTitle))].map(t=><option key={t}>{t}</option>)}</SearchSelect>
-        <select aria-label="Lọc trực" value={duty} onChange={e=>show(e.target.value)}><option value="">Mọi trạng thái trực</option>
+        <select aria-label="Lọc trực" value={duty} onChange={e=>show(e.target.value)}><option value="">Mọi trạng thái</option>
           {[...new Set(data.employees.map(status))].map(t=><option key={t}>{t}</option>)}</select>
+        {(job||duty)&&!!rows.length&&<ResetFilters className={s.clearStaff} reset={()=>{search('');filter('');show('')}}/>}
       </Search>
       <DataTable label="Nhân viên" empty={!rows.length&&(data.employees.length?
         <EmptyState title="Không tìm thấy nhân viên phù hợp." reset={()=>{search('');filter('');show('')}}/>:
@@ -194,7 +197,7 @@ export function Staff({data,ui}:Props) {
         <thead><tr><th>Nhân viên · {rows.length}</th><th>Trạng thái trực</th>
         <th>Đang làm / đã xếp</th><th>Giám sát / trần</th></tr></thead>
         <tbody>{rows.map(e=><tr key={e.id} className={s.staffRow} data-picked={selection?.member?.id===e.id}>
-          <td><button onClick={()=>pick({member:e,mode:'detail'})}><span><strong>{e.name}</strong><small>{e.code} · {e.jobTitle}</small></span></button></td>
+          <td><button data-open-result onClick={()=>pick({member:e,mode:'detail'})}><span><strong>{e.name}</strong><small>{e.code} · {e.jobTitle}</small></span></button></td>
           <td>{rights.operate && !e.pending && e.employment==='ACTIVE' && !selection?
             <div className={s.duty}>{(Object.keys(duties) as Duty[]).map(target=><button key={target}
               aria-label={e.code+' · '+duties[target]} aria-pressed={target===e.duty} disabled={target===e.duty}
