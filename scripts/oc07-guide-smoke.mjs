@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {capture} from './demo/workspace-readiness.mjs'
+import {showStation} from './demo/browser.mjs'
 
 export async function testGuidance({desk,first,second,get,shot,button,jobs}){
   const directory=async()=> (await desk.get('referrals')).json()
@@ -13,6 +15,7 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
     return r
   }
   async function details(code,measured){
+    await showStation(desk.page)
     await button(desk,measured?/^Chờ phân giường/:/^Chờ đo/).click()
     const queue=desk.page.getByRole('region',{name:'Hàng chờ'})
     await queue.getByRole('button',{name:new RegExp(code)}).click()
@@ -25,9 +28,20 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
     const label=transfer?'Bàn giao hướng dẫn':'Giao hướng dẫn'
     await dlg.getByRole('radio',{name:transfer?/^Hướng dẫn B /:/^Hướng dẫn \d/}).check()
     if(transfer)await shot(desk,'guide-transfer')
-    await dlg.getByRole('button',{name:label,exact:true}).click()
+    const submit=dlg.getByRole('button',{name:label,exact:true})
+    await submit.click()
+    if(!transfer&&measured){
+      await confirm(desk,label).press('Escape')
+      await desk.page.getByRole('alertdialog').waitFor({state:'detached'})
+      assert.ok(await submit.evaluate(node=>document.activeElement===node))
+      await submit.press('Enter')
+    }
+    if(process.env.CLINICFLOW_SHOTS&&(transfer||measured))
+      await capture(desk.page,transfer?'handover':'assign',confirm(desk,label))
     await saved(desk,()=>confirm(desk,label).click())
     await dlg.waitFor({state:'hidden'})
+    await desk.page.getByRole('alertdialog').waitFor({state:'detached'})
+    assert.equal(await desk.page.locator('dialog[open]').count(),0)
   }
   const replay=async(user,request,data=request.postDataJSON())=>{
     const {csrfToken}=await (await user.get('auth/me')).json()
@@ -37,6 +51,7 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
   const a='CF7-07',b='CF7-10'
   await assign(a,true)
   await assign(b,false)
+  await showStation(first.page)
   const firstStart=await saved(first,()=>tap(first,a,'Đón người bệnh'))
   assert.equal((await replay(second,firstStart.request())).status(),404)
   const secondStart=await saved(first,()=>tap(first,b,'Đón người bệnh'))
@@ -45,6 +60,7 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
   await saved(first,()=>confirm(first,'Đã đo').tap(),'measurement')
   await task(first,b).getByText('Đã đo huyết áp').waitFor()
   await shot(first,'guide-phone')
+  if(process.env.CLINICFLOW_SHOTS)await capture(first.page,'two-guides',task(first,a))
   const busy=await get(desk)
   for(const code of [a,b]){
     const v=busy.visits.find(v=>v.visitId===visit(code))
@@ -56,9 +72,12 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
   const done=await saved(first,()=>confirm(first,'Hoàn tất hướng dẫn').tap())
   assert.deepEqual(await (await replay(first,done.request())).json(),await done.json())
   assert.equal(await workload('Hướng dẫn'),1)
+  await task(first,a).waitFor({state:'hidden'})
+  if(process.env.CLINICFLOW_SHOTS)await capture(first.page,'one-left',task(first,b))
   await tap(first,b,'Hoàn tất hướng dẫn')
   await confirm(first,'Hoàn tất hướng dẫn').waitFor()
   await assign(b,true,true)
+  await showStation(second.page)
   await task(first,b).waitFor({state:'hidden'})
   await first.page.getByRole('alertdialog').waitFor({state:'hidden'})
   const stale={...secondStart.request().postDataJSON(),action:'FINISH_GUIDE'}

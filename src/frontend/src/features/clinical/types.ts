@@ -11,7 +11,7 @@ export type Action={action:string;visitId?:string;[key:string]:unknown}
 export type Send=(source:Stamp,command:Action,message:string)=>Promise<boolean>
 export type ManualChoice={visit:string;bed:string;employee:string|null;machine:string|null;monitor:string|null;closer:string|null;mover:string|null}
 export type ManualPreview={proposal:string;plan:Placement}
-export interface Control {busy:boolean;send:Send;refresh:()=>void;exit?:(source:Stamp,command:Action)=>void}
+export interface Control {busy:boolean;send:Send;refresh:()=>void}
 export type Preview=(revision:string,choice:ManualChoice,signal:AbortSignal)=>Promise<ManualPreview>
 export type Named={id:string;name:string;code:string}
 export type Pair={primaryGroupId:string;overlapRuleId:string;runWithDirect:[string,string];allowSameEmployee:boolean}

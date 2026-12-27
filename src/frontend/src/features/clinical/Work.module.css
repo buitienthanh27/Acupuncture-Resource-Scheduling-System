@@ -136,7 +136,14 @@
 .progress li[data-active=true]:before{background:var(--teal)}
 .progress li[data-done=true]:before{background:#a6ddc5}
 .actionBar button{flex:1 1 180px;min-height:48px;white-space:normal}
-.actionBar .more{flex:0 1 auto}
+.actionBar button.more{flex:0 0 48px;padding:0}
+.exitChoice{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin:0 0 18px;padding:14px;border:0;border-radius:var(--cf-radius);background:var(--cf-tint,#edf6f2);overflow:auto}
+.exitChoice>strong{font-size:14px;color:var(--cf-secondary)}
+.exitChoice label{display:grid;gap:5px;font-size:14px;font-weight:600;min-width:0}
+.exitChoice :is(select,textarea){box-sizing:border-box;width:100%;min-height:44px;border:1px solid var(--control,#789792);background:white;color:inherit;padding:8px;font:inherit;font-size:16px;font-weight:400;border-radius:var(--cf-radius,8px);resize:vertical}
+.exitChoice.exitChoice button:disabled{cursor:default}
+.exitChoice :focus-visible{outline:2px solid var(--focus,#167674);outline-offset:2px}
+@media(max-width:360px){.exitChoice+footer button{padding-inline:6px}}
 @keyframes enter{from{opacity:.5}to{opacity:1}}
 @keyframes slide{from{transform:translateX(20px)}}
 @media(max-width:1050px){
@@ -156,7 +163,7 @@
   .reviewBar,.actionBar{padding:9px 10px max(9px,env(safe-area-inset-bottom))}
   .reviewBar>div{flex-basis:100%}
   .actionBar{gap:6px}
-  .actionBar button,.actionBar .more{flex:1 1 100%}
+  .actionBar button{flex:1 1 100%}
   .sheet[open]{height:auto;max-height:92dvh;inset:auto 0 0;margin:0 auto;border-radius:18px 18px 0 0;animation-name:rise}
   .sheetBody{padding:16px}
   .sheetBody button,.quick button,.legend button{min-height:44px}
@@ -204,7 +211,7 @@ button.toggle.toggle{display:none}
 .summary{display:grid;gap:4px;background:#edf8f2;padding:14px;border-radius:12px;animation:enter var(--motion-base) ease-out}
 .timer[data-machine=true][data-due=false]{background:#e8f3fb;color:#124e74}
 .timer[data-machine=true] progress{accent-color:#186696}
-.actionBar .blocked.blocked{min-height:22px;flex:1 0 100%;padding:0;background:transparent;border:none;font-size:12px;opacity:1;color:#47625d}
+.actionBar .blocked.blocked{order:-1;min-height:22px;flex:1 0 100%;padding:0;background:transparent;border:none;font-size:12px;opacity:1;color:#47625d}
 .lane button[data-live=true]{background:#c4e6fb;border-color:#196890}
 .lane button[data-late=true]{background:#ffebcb;border-color:#af6014;color:#7c3e06}
 .dispatch .lane button[aria-current=true][data-late=true]{box-shadow:inset 0 0 0 2px #a6580b}
@@ -214,9 +221,7 @@ button.toggle.toggle{display:none}
   .group li>div span:first-child{grid-column:1/-1}
   .taskBody.taskBody{padding:12px;gap:8px}
   .taskBody .progress li{padding:8px 0}
-  .actionBar .blocked.blocked{order:-1}
   .actionBar button{flex:1 1 150px}
-  .actionBar button.more{flex:1 0 116px;font-size:13px;padding:5px}
 }
 @media(prefers-reduced-motion:reduce){.summary{animation:none}}
 

@@ -368,8 +368,8 @@ Kỹ thuật viên MUST làm đúng việc cá nhân trên trình duyệt đư�
 
 #### Scenario: POS-14-S1 Rời máy
 - **GIVEN** T đăng nhập bằng mật khẩu và đã hoàn thành một số phần việc
-- **WHEN** chọn Xác nhận và đăng xuất cho phần việc cuối đang chọn
-- **THEN** ghi một lần rồi kết thúc phiên tại máy, người kế tiếp không thấy nháp, đăng xuất riêng không hoàn tất việc
+- **WHEN** mở Đăng xuất từ thanh đầu trang, đối chiếu đúng phần việc đã làm xong và chọn xác nhận kèm đăng xuất. Hoàn tất sớm vẫn cần lý do.
+- **THEN** ghi một lần rồi kết thúc phiên tại máy, người kế tiếp không thấy nháp, đăng xuất riêng không hoàn tất việc. Không lặp nút rời máy ở thanh công việc. Cả sáu vị trí dùng chung menu khi nhấn tên tài khoản, tách đổi mật khẩu khỏi chuyển vị trí và chỉ hiển thị lựa chọn theo quyền.
 
 #### Scenario: POS-14-S2 Ghi thay
 - **GIVEN** T báo trực tiếp hoặc Điều phối có quyền đã tự xác minh

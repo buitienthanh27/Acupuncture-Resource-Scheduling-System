@@ -16,14 +16,16 @@ export function AnimatedTabs<T extends string>({label,value,onChange,tabs}:{
 }
 
 type Action={label:string;name?:string;danger?:boolean;blocked?:string;run():void}
-export function ActionMenu({label,actions,disabled}:{label:string;actions:Action[];disabled?:boolean}){
+export function ActionMenu({label,actions,disabled,children,heading}:{
+  label:string;actions:Action[];disabled?:boolean;children?:ReactNode;heading?:ReactNode
+}){
   const trigger=useRef<HTMLButtonElement>(null)
   const next=useRef<Action|null>(null)
   return <Menu.Root modal={false}>
-    <Menu.Trigger aria-label={label} title={label} className={s.more} ref={trigger} disabled={!!disabled}>
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+    <Menu.Trigger aria-label={label} title={label} className={children?undefined:s.more} ref={trigger} disabled={!!disabled}>
+      {children??<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         {[4,10,16].map(x=><circle key={x} cx={x} cy="10" r="1.6"/>)}
-      </svg>
+      </svg>}
     </Menu.Trigger>
     <Menu.Portal>
       <Menu.Content className={s.menu} align="end" collisionPadding={12} sideOffset={6}
@@ -37,6 +39,7 @@ export function ActionMenu({label,actions,disabled}:{label:string;actions:Action
           trigger.current.focus({preventScroll:true})
           action.run()
         }}>
+        {heading&&<Menu.Label>{heading}</Menu.Label>}
         {actions.map(a=><Menu.Item key={a.label} aria-label={a.name??a.label} data-danger={a.danger}
           disabled={!!a.blocked} onSelect={()=>{next.current=a}}>
           {a.label}{a.blocked&&<small>{a.blocked}</small>}

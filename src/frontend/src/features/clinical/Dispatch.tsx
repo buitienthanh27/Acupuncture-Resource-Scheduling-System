@@ -321,10 +321,10 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
                 visitVersion:active.version,reviewId:review.id,reviewVersion:review.version,confirmed:true},'Đã ghi nhận người bệnh ra về.')})
           }}>Người bệnh đã ra về</button>}
         {((active.state==='QUEUED_FOR_BED'&&active.methods.length>0)||active.guiding||active.guidanceDone)&&can(data,'REFERRAL_TARGETS')&&
-          <GuideAssignment key={active.visitId} board={data} visit={active} viewer={viewer}
+          <GuideAssignment key={'guide/'+active.visitId} board={data} visit={active} viewer={viewer}
             caption={caption(active.visitId)} control={control} done={()=>open(null)}/>}
         {active.issues.toReversed().map(i=><IssuePanel key={i.id} data={data} control={control} v={active} issue={i}/>)}
-        <VisitInterruption key={active.visitId} data={data} visit={active} control={control} patient={caption(active.visitId)}>
+        <VisitInterruption key={'interrupt/'+active.visitId} data={data} visit={active} control={control} patient={caption(active.visitId)}>
         {current&&<span>{time(current.start)} – {time(current.release)} · Dự kiến {Math.ceil((current.release-current.start)/60000)} phút</span>}
         {current&&plan&&<StaffingReason plan={plan} placement={current}/>}
         {active.signedPair&&<p className={s.info}>{current?(hasOverlap(current)?'Kết hợp trong pha máy':'Phương án tuần tự'):'Có chỉ định kết hợp'}</p>}

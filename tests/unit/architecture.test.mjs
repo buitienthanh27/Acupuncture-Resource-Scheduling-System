@@ -2,7 +2,30 @@ import path from 'node:path'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { expect, it } from 'vitest'
-import { checkFile } from '../../scripts/architecture.mjs'
+import { checkFile, checkWebFile } from '../../scripts/architecture.mjs'
+
+const web = path.resolve('src/frontend/src')
+const inspect = (file,source) => checkWebFile(web,path.join(web,file),source,{
+  moduleResolution:ts.ModuleResolutionKind.Bundler,jsx:ts.JsxEmit.ReactJSX,
+  paths:{'@clinic/*':[path.join(web,'*')]},pathsBasePath:process.cwd(),
+})
+
+it('keeps API, shared UI and contracts independent of page and feature implementations',()=>{
+  expect(inspect('apis/new.api.ts',"import type {Job} from '../features/clinical/types'")).toHaveLength(1)
+  expect(inspect('shared/ui/New.tsx',"export * from '@clinic/pages/MedicalRecords'")).toHaveLength(1)
+  expect(inspect('types/new.type.ts',"type V = import('../pages/MedicalRecords').View")).toHaveLength(1)
+  expect(inspect('utils/new.ts',"import('../features/account/client')")).toHaveLength(1)
+  expect(inspect('apis/clinical.api.ts',"import type {Stamp} from '../features/clinical/types'")).toEqual([])
+  expect(inspect('apis/clinical.api.ts',"import {can} from '../features/clinical/types'")).toHaveLength(1)
+  expect(inspect('apis/new.api.ts',"import {request} from '../utils/http'")).toEqual([])
+})
+
+it('isolates page internals from other pages, shared components and hooks',()=>{
+  expect(inspect('pages/HistoryImport/View.tsx',"import '../MedicalRecords/Record.module.css'")).toHaveLength(1)
+  expect(inspect('pages/MedicalRecords/View.tsx',"import './Record.module.css'")).toEqual([])
+  expect(inspect('components/Pill/Pill.tsx',"import('../../pages/MedicalRecords')")).toHaveLength(1)
+  expect(inspect('hooks/useQueue.ts',"require('../pages/MedicalRecords')")).toHaveLength(1)
+})
 
 const root = path.resolve('src/backend')
 const options = {

@@ -6,6 +6,16 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-SESSION-MENU
+
+**27/12/2026 · Một nút đăng xuất trên thanh đầu trang.** Cả sáu vị trí ở /worklist bấm tên để mở menu tài khoản. Chỉ khi chọn Đổi mật khẩu mới đi tới biểu mẫu cá nhân. KTV dùng nút Đăng xuất chung để chọn rời máy riêng hoặc ghi đúng bước rồi rời máy theo Q27A. [Ảnh và kiểm thử](evidence/oc07-workstation-menu.md).
+
+## OC07-525
+
+Đã [đối chiếu sáu phát hiện của báo cáo](evidence/oc07-review-after-525.md). Kiểm chiều import web khi lint. Tệp ghi âm cũ vẫn thuộc lịch sử Git, cần rà quyền truy cập kho.
+
+**27/12/2026 · Giao việc đồng thời.** D11, W7A và W5A/D07 đã kiểm trên PostgreSQL 18. Giữ một người nhận mỗi việc, đúng quyền ở vị trí nhận, một giường cho hai pha, không tự kết thúc. Bàn giao khi tắt phòng mới kiểm ở cấp giao dịch. 4.41 và 6.21 còn mở. [Kết quả và 72 ảnh Chrome](evidence/oc07-concurrent-assignments.md).
+
 ## OC07-749
 
 **27/12/2026 · Đối chiếu trên web.** Kiểm W9 theo trường được cấp riêng, W6B theo người được giao và Q41A theo căn cứ. Mặc định đóng W9 khi chưa có chính sách. Chưa mở chuyển dữ liệu thực tế. Áp dụng [quy tắc 3 giây và khung chọn component](../design/frontend.md) cho bảy module. [Cách review và bằng chứng 7.49](evidence/oc07-legacy-clipboard.md).

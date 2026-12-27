@@ -91,6 +91,11 @@ export function checkFile(root, file, source, options) {
       report(statement, 'public contracts must be type-only')
     }
   }
+  visitImports(ast,check)
+  return problems
+}
+
+function visitImports(ast,check) {
   function visit(node) {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) check(node.moduleSpecifier)
     if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) check(node.argument.literal)
@@ -100,6 +105,43 @@ export function checkFile(root, file, source, options) {
     ts.forEachChild(node, visit)
   }
   visit(ast)
+}
+
+// Explicit migration debt. Remove an edge as soon as its shared contract moves out of features.
+const priorWebEdges = new Set([
+  'apis/clinical.api.ts -> type features/clinical/types.ts',
+  'apis/clinical.api.ts -> type features/resources/resources.ts',
+  'apis/medical-record.api.ts -> type features/clinical/types.ts',
+  'apis/history.api.ts -> type features/resources/resources.ts',
+  'apis/history.api.ts -> features/resources/api.ts',
+  'shared/ui/Feedback.tsx -> features/resources/Art.tsx',
+  'utils/http.ts -> features/account/client.ts',
+])
+
+export function checkWebFile(root,file,source,options) {
+  const relative = name => path.relative(root,name).split(path.sep).join('/')
+  const name = relative(file)
+  const [layer,page] = name.split('/')
+  const base = ['apis','types','utils','shared'].includes(layer)
+  if (!base && !['components','hooks','pages'].includes(layer)) return []
+  const ast = ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true)
+  const problems = []
+  visitImports(ast,node=>{
+    const line = ast.getLineAndCharacterOfPosition(node.getStart()).line+1
+    const reject = detail => problems.push(name+':'+line+' -> '+detail)
+    if (!ts.isStringLiteralLike(node)) return reject('computed import')
+    const target = ts.resolveModuleName(node.text,file,options,ts.sys).resolvedModule
+    if (target?.isExternalLibraryImport) return
+    // Relative CSS modules need the same boundary check even without declarations.
+    if (!target && !node.text.startsWith('.')) return
+    const dest = relative(target?.resolvedFileName ?? path.resolve(path.dirname(file),node.text))
+    const [folder,other] = dest.split('/')
+    if (folder==='pages' && (layer!=='pages' || page!==other)) reject(dest)
+    if (base && folder==='features') {
+      const type = ts.isImportDeclaration(node.parent) && node.parent.importClause?.isTypeOnly
+      if (!priorWebEdges.has(name+' -> '+(type?'type ':'')+dest)) reject(dest)
+    }
+  })
   return problems
 }
 
@@ -119,8 +161,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const file of files) {
     problems.push(...checkFile(root, file, ts.sys.readFile(file), options))
   }
+  const frontend = path.resolve('src/frontend')
+  const web = path.join(frontend,'src')
+  const configPath = path.join(frontend,'tsconfig.json')
+  const webConfig = ts.readConfigFile(configPath,ts.sys.readFile).config
+  const settings = ts.parseJsonConfigFileContent(webConfig,ts.sys,frontend,{},configPath)
+  const sources = ts.sys.readDirectory(web,['.ts','.tsx','.mts','.cts','.js','.mjs','.cjs'])
+  for (const file of sources) problems.push(...checkWebFile(web,file,ts.sys.readFile(file),settings.options))
   if (problems.length) {
     console.error(problems.join('\n'))
     process.exitCode = 1
-  } else console.info('Architecture checks passed for five layers, three owners and ' + files.length + ' files')
+  } else console.info('Architecture checks passed for five layers, three owners and ' + files.length +
+    ' backend files. Checked import boundaries in the web source tree ('+sources.length+' files).')
 }

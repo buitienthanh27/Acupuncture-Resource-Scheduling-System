@@ -27,3 +27,8 @@ export type ReferralInput = {
 export interface RecipientDirectory {
   candidates(desk:Desk, targetId?:string):Promise<(Recipient & {employeeId:string|null})[]>
 }
+
+export interface RecordDeskJobs<Tx> {
+  openRecords(tx:Tx):Promise<Assignment[]>
+  transferRecord(tx:Tx,previous:Assignment,recipient:string,by:string):Promise<Assignment>
+}

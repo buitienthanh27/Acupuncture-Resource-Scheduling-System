@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {useEditorState} from '../account/EditorMemory'
-import {useConfirmation} from '../Confirmation'
-import {can,issueNames,label,time,type Control,type Detail,type Job,type Step} from './types'
+import {Confirmation,useConfirmation} from '../Confirmation'
+import {can,issueNames,label,time,type Action as Command,type Control,type Detail,type Job,type Step} from './types'
 import {Action,duration,Sheet,useClock} from './Workspace'
 import w from './Work.module.css'
 import buttons from '../resources/Resources.module.css'
@@ -75,9 +75,62 @@ function Exceptions({data,control,steps,close}:{data:Detail;control:Control;step
   </Sheet>
 }
 
+const eligibleSteps=(data:Detail)=>data.steps?.filter(step=>active(step)&&step.canFinish)??[]
+
+export function canExitWithStep(data:Detail){
+  return data.position==='TECHNICIAN'&&data.sessionStatus!=='AWAITING_CLEANUP'&&
+    can(data,'COMPLETE_STEP')&&eligibleSteps(data).length>0
+}
+
+// Keep the initial choice bound to the same visit even if another workstation updates it.
+export function TechnicianExit({original,data,patientCode,stale,busy,cancel,refresh,logout,confirm}:{
+  original:Detail;data:Detail|undefined;patientCode:string|undefined;stale:boolean;busy:boolean
+  cancel:()=>void;refresh:()=>void;logout:()=>void;confirm:(source:Detail,command:Command)=>void
+}){
+  const [stepId,choose]=useState(()=>{
+    const available=eligibleSteps(original)
+    return available.length===1?available[0]!.id:''
+  })
+  const [reason,note]=useState('')
+  const [explain,showReason]=useState(false)
+  const now=useClock(data?.now??original.now)
+  const available=data&&data.visitId===original.visitId&&data.epoch===original.epoch&&
+    data.configVersion===original.configVersion&&data.sessionVersion===original.sessionVersion&&
+    data.visitVersion===original.visitVersion&&canExitWithStep(data)?eligibleSteps(data):[]
+  const step=available.find(x=>x.id===stepId)
+  const invalid=stale||!available.length||!!stepId&&!step||!stepId&&available.length===1
+  const early=step?.deadline!=null&&now<step.deadline
+  const submit=()=>{
+    if(!data||!step||busy||invalid||early&&!reason.trim())return
+    confirm(data,{action:'COMPLETE_STEP',visitId:data.visitId,sessionVersion:data.sessionVersion,
+      stepId:step.id,...(early?{earlyReason:reason.trim()}:{})})
+  }
+  return <Confirmation blocked={busy} cancel={()=>{if(!busy)cancel()}} accept={logout}
+    value={{title:'Đăng xuất?',compact:true,message:'Chỉ đăng xuất sẽ giữ nguyên công việc đang chạy.',
+      action:'Chỉ đăng xuất',cancel:'Ở lại',run:logout,details:
+        <fieldset className={w.exitChoice} disabled={busy}>
+          {invalid?<><p role="alert">Công đoạn hoặc phân công đã thay đổi.</p>
+            <button type="button" onClick={()=>{cancel();refresh()}}>Xem dữ liệu mới</button></>:
+            <>
+              <strong>{[patientCode,data?.bedCode].filter(Boolean).join(' · ')}</strong>
+              {available.length>1?<label>Công đoạn đã hoàn tất
+                <select value={stepId} onChange={e=>{choose(e.target.value);note('');showReason(false)}}>
+                  <option value="">Chọn công đoạn</option>
+                  {available.map(x=><option key={x.id} value={x.id}>{title(x)}</option>)}
+                </select>
+              </label>:step&&<span>{title(step)}</span>}
+              {early&&explain&&<label>Lý do hoàn tất sớm
+                <textarea autoFocus rows={2} maxLength={300} value={reason} onChange={e=>note(e.target.value)}/>
+              </label>}
+            </>}
+          {!invalid&&early&&!explain?
+            <button type="button" onClick={()=>showReason(true)}>Hoàn tất sớm và đăng xuất…</button>:
+            <button type="button" disabled={invalid||!step||early&&!reason.trim()} onClick={submit}>Xác nhận và đăng xuất</button>}
+        </fieldset>}}/>
+}
+
 export function Technician({data,job,control}:{data:Detail;job:Job;control:Control}){
   const [early,review]=useState<Step|null>(null)
-  const [exitVersion,leave]=useState<number|null>(null),[exitId,chooseExit]=useState('')
   const [reason,note]=useState(''),[error,fail]=useState(false)
   const {ask,modal}=useConfirmation(control.busy)
   const [show,open]=useEditorState('report-open-'+data.visitId,false)
@@ -85,10 +138,6 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
   const {visitId,sessionVersion,steps=[],cleanAfter}=data
   const pending=steps.filter(x=>['IN_PROGRESS','PLANNED','PAUSED'].includes(x.status)).sort((a,b)=>a.planned-b.planned)
   const live=pending.filter(active).sort((a,b)=>Number(b.canFinish)-Number(a.canFinish))
-  const finishable=live.filter(x=>x.canFinish)
-  const exitChanged=exitVersion!==sessionVersion||!finishable.length||!!exitId&&!finishable.some(x=>x.id===exitId)
-  const exitStep=exitChanged?undefined:finishable.find(x=>x.id===exitId)
-  const earlyExit=exitStep?.deadline!=null&&now<exitStep.deadline
   const paused=pending.find(x=>x.status==='PAUSED')
   const next=pending.find(x=>x.status==='PLANNED'&&ready(x,now))
   const run=live.find(x=>x.kind==='MACHINE_RUN')
@@ -160,35 +209,13 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
             if(x.deadline!==null&&now<x.deadline)review(x)
             else submit('COMPLETE_STEP','Đã hoàn tất bước.',x)
           }}>{x.canFinish?'Hoàn tất '+title(x):'Chờ hoàn tất '+(live.find(p=>p.kind==='DIRECT')?.method??'thủ thuật trực tiếp')+' để kết thúc máy'}</button>)}
-        {control.exit&&can(data,'COMPLETE_STEP')&&finishable.length>0&&
-          <button disabled={control.busy} onClick={()=>{
-            chooseExit(finishable.length===1?finishable[0]!.id:'')
-            note('')
-            leave(sessionVersion)
-          }}>Xác nhận và đăng xuất</button>}
-        {menu&&<button className={w.more} disabled={control.busy} onClick={()=>open(true)}>Thêm thao tác</button>}
+        {menu&&<button className={w.more} aria-label="Thêm thao tác" title="Thêm thao tác" disabled={control.busy} onClick={()=>open(true)}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="currentColor">
+            {[4,11,18].map(x=><circle key={x} cx={x} cy="11" r="1.8"/>)}
+          </svg>
+        </button>}
       </>}
     </div>
-    {exitVersion!==null&&<Sheet title="Xác nhận và đăng xuất" busy={control.busy} dismiss={()=>{note('');leave(null)}}>
-      <strong>{job.patientCode} · {data.bedCode}</strong>
-      <p>Chỉ xác nhận công đoạn đã hoàn tất. Phiên trên máy này sẽ kết thúc.</p>
-      <fieldset className={s.fields} disabled={control.busy}>
-        {exitChanged?<><p role="alert">Công đoạn hoặc phân công đã thay đổi.</p>
-          <button type="button" onClick={()=>{leave(null);chooseExit('');note('');control.refresh()}}>Xem dữ liệu mới</button></>:
-          finishable.length>1?<label>Công đoạn
-          <select value={exitStep?.id??''} onChange={e=>{chooseExit(e.target.value);note('')}}>
-            <option value="">Chọn công đoạn đã hoàn tất</option>
-            {finishable.map(step=><option value={step.id} key={step.id}>{title(step)}</option>)}
-          </select>
-        </label>:exitStep&&<strong>{title(exitStep)}</strong>}
-        {earlyExit&&<label>Lý do hoàn tất sớm
-          <textarea maxLength={300} value={reason} onChange={e=>note(e.target.value)}/>
-        </label>}
-        <Action busy={control.busy} disabled={!exitStep||earlyExit&&!reason.trim()}
-          onClick={()=>exitStep&&control.exit?.(data,{action:'COMPLETE_STEP',visitId,sessionVersion,stepId:exitStep.id,
-            ...(earlyExit?{earlyReason:reason.trim()}:{})})}>Xác nhận và đăng xuất</Action>
-      </fieldset>
-    </Sheet>}
     {early&&<Sheet title="Hoàn tất trước giờ dự kiến?" busy={control.busy} dismiss={dismiss}>
       <strong>{job.patientCode} · {data.bedCode} · {title(early)}</strong>
       {current?<fieldset className={s.fields} disabled={control.busy}>

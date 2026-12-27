@@ -1,0 +1,14 @@
+.bar.bar>.controls{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:nowrap}
+.controls.controls>button{min-height:44px;white-space:nowrap;gap:6px;padding-inline:12px}
+.controls>button[aria-haspopup=menu]{min-width:0}
+.controls>button[aria-expanded=true]{background:#245550}
+.controls>button:focus-visible{outline:2px solid #b8f5e5;outline-offset:1px}
+.controls>button>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:26ch}
+.controls>button>svg,.controls>button:last-child{flex:none}
+.identity{display:grid;gap:2px;padding:8px 12px 12px;margin-bottom:4px;overflow-wrap:anywhere;border-bottom:1px solid var(--cf-border,#d5e2dc)}
+.identity span{font-size:13px;color:var(--cf-secondary)}
+@media(max-width:760px){
+  header.bar.bar{flex-wrap:nowrap;padding-block:5px}
+  .bar.bar>.controls{gap:4px}
+  .controls.controls>button{font-size:13px;padding-inline:7px}
+}

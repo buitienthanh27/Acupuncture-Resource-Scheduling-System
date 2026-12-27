@@ -18,6 +18,7 @@ import { ConfirmVisitMeasurement } from '../application/use-cases/patients/measu
 import { PgMeasurement } from '../infrastructure/repositories/clinical/measurement.js'
 import { PgRecipients } from '../infrastructure/repositories/identity/recipients.js'
 import { PgReferrals } from '../infrastructure/repositories/clinical/referrals.js'
+import { RecordDeskHandover } from '../application/use-cases/identity/record-desk-handover.js'
 import { ChangeReferral, ReadReferralTargets } from '../application/use-cases/patients/referrals.js'
 import type { ReferralActor, ReferralInput } from '../application/contracts/referrals.js'
 import type { ReferralDependencies } from '../application/ports/clinical/referrals.js'
@@ -93,8 +94,9 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
   }
   const readTime=new ReadWorkingTime(shifts)
   const adjustTime=new AdjustWorkingTime(shifts)
+  const jobs=new PgReferrals(uow.resolve)
   const referrals:ReferralDependencies={
-    clinical:new PgReferrals(uow.resolve),
+    clinical:jobs,
     state:(tx,lock)=>resources.forTransaction(tx).operations(lock),
     async candidates(tx,desk,target) {
       const accounts=await new PgRecipients(uow.resolve(tx)).candidates(desk,target)
@@ -153,6 +155,7 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
   }, limits.attemptsPerMinute,tokens,local)
   app.use('/api/v1',router)
   return { app, router, sessions, events, administration: {
+    recordDesk:new RecordDeskHandover(deps,switches,jobs),
     register: new RegisterWorkstation(deps), revoke: new RevokeWorkstation(deps),
   } }
 }

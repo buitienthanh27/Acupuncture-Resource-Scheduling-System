@@ -1,7 +1,5 @@
-import {historyRights} from '../intake/history'
+import WorkstationHeader from '../../components/WorkstationHeader'
 import {useEffect,useRef,useState,type ReactNode} from 'react'
-import {Link} from 'react-router'
-import mark from '../../app/mark.svg'
 import {AnimatedTabs,EmptyState,LoadingSkeleton} from '../../shared/ui/Workspace'
 import {useSaveNotice} from '../../shared/ui/Feedback'
 import {useConfirmation} from '../Confirmation'
@@ -23,8 +21,8 @@ type Tab='desk'|'people'|'today'|'tracking'
 type HistorySelection={patientId:string;day:string;visitId?:string}
 const filters:Record<TodayFilter,string>={OPEN:'Chưa xong',COMPLETED:'Hoàn tất',LEFT:'Đã rời',RETURNING:'Hẹn quay lại',ALL:'Tất cả'}
 
-export function WebDesk({user,items,failed,refresh,locking,logout,account,error,changeRole,names}:{
-  user:Session;items:Job[]|undefined;failed:boolean;refresh:()=>void;locking:boolean;logout:()=>void;
+export function WebDesk({user,items,failed,refresh,locking,logout,endSession,account,error,changeRole,names}:{
+  user:Session;items:Job[]|undefined;failed:boolean;refresh:()=>void;locking:boolean;logout:()=>void;endSession:()=>void;
   account:ReactNode;error:string;changeRole:(position:string)=>void;names:Record<string,string>
 }){
   const [state,station]=useState<DeskState>(),[stationError,failStation]=useState('')
@@ -224,13 +222,10 @@ export function WebDesk({user,items,failed,refresh,locking,logout,account,error,
     else action()
   }
   return <div className={base.shell+' '+workspace.shell+' '+s.desk}>
-    <header className={base.bar}><strong><img src={mark} alt=""/>ClinicFlow</strong><div>
-      <Link to="/change-password">{user.displayName}</Link>
-      {historyRights(user).visible&&<Link to="/worklist?history=1">Nhập lịch sử</Link>}
-        {user.positions?.filter(p=>p!==user.position).map(p=><button key={p} disabled={locking||writing}
-        onClick={()=>leave(()=>changeRole(p))}>Chuyển sang {names[p]}</button>)}
-      <button disabled={locking||writing} onClick={()=>leave(logout)}>Đăng xuất</button>
-    </div></header>
+    <WorkstationHeader user={user} names={names} busy={locking||writing}
+      switchTo={p=>leave(()=>changeRole(p))}
+      logout={()=>pending?ask({title:'Đăng xuất khi kết quả chưa rõ?',message:'Lệnh có thể đã được ghi. Đối chiếu trước khi nhập lại.',
+        action:'Đăng xuất',cancel:'Ở lại',run:endSession}):logout()}/>
     <main className={s.main}>
       <div className={s.heading}><div><h1>Bệnh nhân</h1>
         <p>{state?.accepting?'Đang nhận bệnh':state?'Đã ngừng nhận':'Đang kiểm tra ca'}{state?.cutoff&&` · Ngừng nhận ${clock.format(state.cutoff)}`}</p>

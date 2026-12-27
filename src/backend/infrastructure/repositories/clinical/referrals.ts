@@ -1,12 +1,22 @@
 import type { PoolClient } from 'pg'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { DomainError } from '../../../domain/shared/domain-error.js'
-import type { Assignment, Desk } from '../../../application/contracts/referrals.js'
+import type { Assignment, Desk, RecordDeskJobs } from '../../../application/contracts/referrals.js'
 import type { ReferralRepository } from '../../../application/ports/clinical/referrals.js'
 
 const fields='id,version,visit_id AS "visitId",recipient_id AS "recipientId",status'
-export class PgReferrals implements ReferralRepository {
+export class PgReferrals implements ReferralRepository,RecordDeskJobs<Tx> {
   constructor(private readonly resolve:(tx:Tx)=>PoolClient) {}
+  // The caller already holds the workflow settings lock, shared with all assignment writes.
+  async openRecords(tx:Tx) {
+    const rows=await this.resolve(tx).query<Assignment>(`SELECT ${fields} FROM visit_work_assignments
+      WHERE position='RECORDS' AND ended_at IS NULL ORDER BY visit_id FOR UPDATE`)
+    return rows.rows
+  }
+  async transferRecord(tx:Tx,previous:Assignment,recipient:string,by:string) {
+    await this.close(tx,previous,'CANCELLED')
+    return this.assign(tx,previous.visitId,'RECORDS',recipient,by)
+  }
   async assignments(tx:Tx) {
     const rows=await this.resolve(tx).query<Assignment>(`SELECT ${fields} FROM visit_work_assignments
       WHERE position='GUIDE' AND ended_at IS NULL AND visit_id IN

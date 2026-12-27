@@ -18,7 +18,7 @@ const names:Record<string,string>={RECEPTION:'Tiếp nhận',DISPATCH:'Điều p
 
 export function Worklist(){
   const user=useOutletContext<Session>()
-  const {logout,modal,busy,error}=useLogout(user)
+  const {logout,endSession,modal,busy,error}=useLogout(user)
   const navigate=useNavigate(),location=useLocation()
   const choosing=!!location.state?.choose&&(user.positions?.length??0)>1
   const [items,set]=useState<Job[]>()
@@ -74,8 +74,8 @@ export function Worklist(){
     <HistoryImport key={user.id+user.position} user={user} title={names[user.position!]!}/></Feedback>
   if(['DOCTOR','DISPATCH','TECHNICIAN','GUIDE','RECORDS'].includes(user.position!))return <Feedback>
     <Clinical user={user} items={items} failed={failed} refresh={()=>retry(n=>n+1)} locking={busy||switching}
-      logout={logout} account={modal} error={error} changeRole={switchTo} names={names}/>
+      logout={logout} endSession={endSession} account={modal} error={error} changeRole={switchTo} names={names}/>
   </Feedback>
   return <Feedback><WebDesk user={user} items={items} failed={failed} refresh={()=>retry(n=>n+1)}
-    locking={busy||switching} logout={logout} account={modal} error={error} changeRole={switchTo} names={names}/></Feedback>
+    locking={busy||switching} logout={logout} endSession={endSession} account={modal} error={error} changeRole={switchTo} names={names}/></Feedback>
 }

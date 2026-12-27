@@ -1,6 +1,7 @@
 // Run after web:build. All SQL is scoped to sandbox(), which owns and drops this schema.
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {PgReferrals} from '../dist/backend/infrastructure/repositories/clinical/referrals.js'
 import {sandbox} from './demo/database.mjs'
 import {demoFixture} from './demo/seed.mjs'
 import {seedPositions} from './demo/positions.mjs'
@@ -10,17 +11,19 @@ try{
   await demoFixture(db).seed(randomUUID())
   await seedPositions(db)
   const client=await db.pool.connect()
-  try{
+  sample:try{
     await client.query('BEGIN')
     const q=(sql,args=[])=>client.query(sql,args)
     const guide=process.argv.includes('--guide'),legacy=process.argv.includes('--legacy')
+    const desk=process.argv.includes('--desk')
+    assert.ok([guide,legacy,desk].filter(Boolean).length<=1)
     const index=legacy?'legacy_entry_receipts_pkey':guide?'guide_jobs_by_visit':'record_jobs_by_visit'
     const definition=legacy?'ALTER TABLE legacy_entry_receipts ADD PRIMARY KEY (visit_id,clinic_day,recovery_epoch,source_id,field_code,source_revision)':
       (await q('SELECT indexdef FROM pg_indexes WHERE schemaname=current_schema() AND indexname=$1',[index])).rows[0].indexdef
     if(legacy){
       assert.equal((await q('SELECT current_schema() AS name')).rows[0].name,db.role.slice('runtime_'.length))
       await q('ALTER TABLE legacy_entry_receipts DROP CONSTRAINT legacy_entry_receipts_pkey')
-    }else await q('DROP INDEX '+index)
+    }else if(!desk)await q('DROP INDEX '+index)
     await q(`CREATE TEMP TABLE batch AS SELECT uuidv4() AS patient,uuidv4() AS course,uuidv4() AS visit,n
       FROM generate_series(1,30000) n;
       INSERT INTO patients(id,internal_code,display_name)
@@ -37,6 +40,24 @@ try{
       SELECT uuidv4(),visit,'${guide?'GUIDE':'RECORDS'}',u.id,u.id,'DONE',now()-interval '1 minute',now()
       FROM batch JOIN users u ON u.username='${guide?'guide':'records'}' WHERE n<=$1`
     await q(insert,[30000])
+    if(desk){
+      // Keep the existing partial indexes. Model open jobs among completed historical jobs.
+      await q(`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by)
+        SELECT uuidv4(),visit,'RECORDS',u.id,u.id FROM batch JOIN users u ON u.username='records' WHERE n<=50`)
+      await q('ANALYZE visit_work_assignments')
+      const expected=await q(`SELECT id FROM visit_work_assignments
+        WHERE position='RECORDS' AND status IN ('ASSIGNED','IN_PROGRESS') ORDER BY visit_id`)
+      const statements=[]
+      const repo=new PgReferrals(()=>({query(sql){statements.push(sql);return q(sql)}}))
+      const live=await repo.openRecords()
+      assert.deepEqual(live.map(r=>r.id),expected.rows.map(r=>r.id))
+      assert.equal(statements.length,1)
+      await measure('lock open records',statements[0],[])
+      await measure('1000 inserts',insert,[1000])
+      console.info((await q(`SELECT pg_relation_size('single_visit_recipient') AS unique_bytes,
+        pg_relation_size('open_recipient_work') AS recipient_bytes`)).rows[0])
+      break sample
+    }
     await q('ANALYZE visits; ANALYZE visit_work_assignments; ANALYZE legacy_entry_receipts')
     const {course,visit,patient}=(await q('SELECT course,visit,patient FROM batch WHERE n=5000')).rows[0]
     const args=legacy?[visit,db.epoch,patient,course]:[guide?visit:course]
@@ -54,7 +75,8 @@ try{
       const {rows}=await q('EXPLAIN (ANALYZE,BUFFERS,WAL,FORMAT JSON) '+sql,args)
       const report=rows[0]['QUERY PLAN'][0],plan=report.Plan
       console.info(label,{ms:report['Execution Time'],hit:plan['Shared Hit Blocks'],read:plan['Shared Read Blocks'],
-        walBytes:plan['WAL Bytes'],usesNewIndex:JSON.stringify(plan).includes(index)})
+        walBytes:plan['WAL Bytes'],...(desk?{rows:plan['Actual Rows'],indexes:JSON.stringify(plan).match(/"Index Name":"[^"]+"/g)}
+          :{usesNewIndex:JSON.stringify(plan).includes(index)})})
     }
     for(const step of ['before','after']){
       if(step==='after'){

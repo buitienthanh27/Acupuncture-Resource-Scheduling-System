@@ -1,7 +1,5 @@
-import {historyRights} from '../intake/history'
+import WorkstationHeader from '../../components/WorkstationHeader'
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ReactNode} from 'react'
-import {Link,useNavigate} from 'react-router'
-import mark from '../../app/mark.svg'
 import {useSaveNotice} from '../../shared/ui/Feedback'
 import {useDraft} from '../DraftGuard'
 import {useEditorState} from '../account/EditorMemory'
@@ -17,12 +15,12 @@ import {ReviewQueue} from './ReviewQueue'
 import {CourseRecord,doctorTask} from '../../components/CourseRecord'
 import {sendClinical} from '../../apis/clinical.api'
 import {PaperCourse} from './PaperCourse'
-import {ActionMenu,LoadingSkeleton} from '../../shared/ui/Workspace'
+import {LoadingSkeleton} from '../../shared/ui/Workspace'
 import {Dispatch} from './Dispatch'
 import {Running} from './Workspace'
 import {ShiftHours} from './ShiftHours'
 import w from './Work.module.css'
-import {Technician} from './Technician'
+import {Technician,TechnicianExit,canExitWithStep} from './Technician'
 import {CompletionExitStatus} from './CompletionExitStatus'
 import type {Action,Board,Control,Detail,Job,ManualPreview,Preview,ReviewQueue as Queue,Send,Stamp,Station} from './types'
 import s from './Clinical.module.css'
@@ -87,8 +85,8 @@ function useRead<T extends Stamp>(user:Session,url:string,revision:Job[]|undefin
   return url && revision && snap?.url===url?{...snap,refreshing:snap.revision!==revision||snap.tick!==tick}:undefined
 }
 
-export function Clinical({user,items,failed,refresh,locking,logout,account,error,changeRole,names}:{
-  user:Session;items:Job[]|undefined;failed:boolean;refresh:()=>void;locking:boolean;logout:()=>void;
+export function Clinical({user,items,failed,refresh,locking,logout,endSession,account,error,changeRole,names}:{
+  user:Session;items:Job[]|undefined;failed:boolean;refresh:()=>void;locking:boolean;logout:()=>void;endSession:()=>void;
   account:ReactNode;error:string;changeRole:(position:string)=>void;names:Record<string,string>
 }){
   const position=user.position!
@@ -191,28 +189,24 @@ export function Clinical({user,items,failed,refresh,locking,logout,account,error
   const stationControl:Control={busy:busy||!!root?.refreshing,send,refresh:refreshAll}
   // A roster refresh for another visit must not disable a tap on the current one.
   const staleVisit=!!detail && (detail.tick!==tick || (!!target && !!source && target.visitVersion>source.visitVersion))
-  const controls:Control={busy:busy||staleVisit,send,refresh:refreshAll,exit:confirmExit}
+  const controls:Control={busy:busy||staleVisit,send,refresh:refreshAll}
   const warning=error||notice||(failed?'Đã ngắt kết nối. Tải lại danh sách để đối chiếu.':root?.error||detail?.error)
   const title=board?'Điều phối điều trị':names[position]
-  const navigate=useNavigate()
-  return <div className={base.shell+' '+s.shell} data-doctor={doctor}>
-    <header className={base.bar}><strong><img src={mark} alt=""/>ClinicFlow</strong>
-      <div className={s.sessionLinks}><Link to="/change-password">{user.displayName}</Link>
-        {historyRights(user).visible&&<Link to="/worklist?history=1">Nhập lịch sử</Link>}
-        {user.positions?.filter(p=>p!==position).map(p=><button key={p} disabled={busy}
-          onClick={()=>leave(()=>changeRole(p))}>Chuyển sang {names[p]}</button>)}
-        <button disabled={busy} onClick={()=>leave(logout)}>Đăng xuất</button></div>
-      {doctor&&<div className={s.accountMenu}>
-        <b aria-hidden="true">{title}</b>
-        <span aria-hidden="true" title={user.displayName}>{user.displayName}</span>
-        <ActionMenu label={user.displayName+' · Menu tài khoản'} disabled={busy} actions={[
-          {label:'Đổi mật khẩu',run:()=>leave(()=>navigate('/change-password'))},
-          ...(historyRights(user).visible?[{label:'Nhập lịch sử',run:()=>leave(()=>navigate('/worklist?history=1'))}]:[]),
-          ...(user.positions??[]).filter(p=>p!==position).map(p=>({label:'Chuyển sang '+names[p],run:()=>leave(()=>changeRole(p))})),
-          {label:'Đăng xuất',run:()=>leave(logout)},
-        ]}/>
-      </div>}
-    </header>
+  const [leaving,setLeaving]=useState<Detail>()
+  const selected=position==='TECHNICIAN'&&!isRecord&&target&&source?.visitId===target.visitId?source:undefined
+  function requestLogout(){
+    if(busy)return
+    if(draft&&!missing){
+      ask({title:'Bỏ thay đổi và đăng xuất?',message:'Nội dung chưa lưu sẽ mất. Các lượt điều trị đang chạy vẫn được giữ nguyên.',
+        action:'Bỏ thay đổi và đăng xuất',cancel:'Tiếp tục nhập',danger:true,run:endSession})
+    }else if(selected&&!staleVisit&&canExitWithStep(selected))setLeaving(selected)
+    else logout()
+  }
+  return <div className={base.shell+' '+s.shell} data-doctor={doctor} data-position={position}>
+    <WorkstationHeader user={user} names={names} busy={busy} switchTo={p=>leave(()=>changeRole(p))} logout={requestLogout}/>
+    {leaving&&<TechnicianExit original={leaving} data={selected} patientCode={target?.patientCode} busy={busy} stale={staleVisit}
+      cancel={()=>setLeaving(undefined)} refresh={refreshAll} confirm={confirmExit}
+      logout={()=>{setLeaving(undefined);endSession()}}/>}
     <main data-clinical-workspace className={s.main}>
       <div className={s.toolbar}><h1>{title}</h1>
         {board && root?.data && 'plan' in root.data && <span className={s.chip}>{root.data.accepting?'Đang nhận bệnh':'Ngừng nhận'}</span>}

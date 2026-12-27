@@ -10,7 +10,7 @@ type Context = Awaited<ReturnType<typeof trustedStation>>
 type AccountRef = { id: string; employeeId: string | null; version: number }
 export type WebCredential = { fingerprint: string; digest: string; subject?:string; action?:string }
 
-async function activePosition(d: WebDependencies, tx: Tx, { devices }: Context, account: AccountRef, role: Position) {
+export async function activePosition(d: WebDependencies, tx: Tx, { devices }: Pick<Context,'devices'>, account: AccountRef, role: Position) {
   const grants = await devices.positions(account.id, account.employeeId)
   const employee = account.employeeId ? await d.employee(tx, account.employeeId) : null
   if (account.employeeId && employee?.employeeId !== account.employeeId) throw new DomainError('INVALID_EMPLOYEE_LINK')

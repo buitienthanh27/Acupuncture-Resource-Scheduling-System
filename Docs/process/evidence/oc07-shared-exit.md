@@ -1,6 +1,6 @@
 # OC-07 · Xác nhận công đoạn và đăng xuất
 
-Phạm vi 4.22, POS-14-S1 và LAN-03-S4. Kỹ thuật viên mở công việc đang làm, chọn **Xác nhận và đăng xuất** và kiểm đúng công đoạn trước khi xác nhận. Nếu có nhiều công đoạn đang đủ điều kiện hoàn tất, phải chọn công đoạn đã làm xong. Xác nhận sớm dùng cùng yêu cầu về lý do với luồng hoàn tất hiện tại.
+Phạm vi 4.22, POS-14-S1 và LAN-03-S4. Kỹ thuật viên mở công việc đang làm và bấm **Đăng xuất** trên thanh đầu trang. Chọn **Chỉ đăng xuất** để giữ công việc đang chạy hoặc đối chiếu công đoạn rồi chọn **Xác nhận và đăng xuất**. [Bản cập nhật chung cho sáu vị trí](oc07-workstation-menu.md). Nếu có nhiều công đoạn đang đủ điều kiện hoàn tất, phải chọn công đoạn đã làm xong. Xác nhận sớm dùng cùng yêu cầu về lý do với luồng hoàn tất hiện tại.
 
 ## Khi mất phản hồi
 

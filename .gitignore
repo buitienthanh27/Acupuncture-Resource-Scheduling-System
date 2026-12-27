@@ -25,4 +25,10 @@ __pycache__/
 *.log
 *.tmp
 
+# Private recordings, exported videos and generated repository maps
+/Docs/GhiAm/
+*.m4a
+*.mp4
+/.archify/
+
 # Keep .agents, Docs, glossary, OpenSpec and reviewed evidence versionable.

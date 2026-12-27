@@ -735,7 +735,8 @@ try {
   console.info('Mẫu vị trí · quyền quản trị, gán, ngừng, bản cũ, quyền riêng, thu hồi JWT, refresh và SSE OK')
 
   await b.login('doctor','DOCTOR')
-  await b.page.getByRole('button',{name:'Chuyển sang Hồ sơ'}).click()
+  await b.page.getByRole('button',{name:/Menu tài khoản/}).click()
+  await b.page.getByRole('menuitem',{name:'Chuyển sang Hồ sơ'}).click()
   await b.page.getByRole('heading',{name:'Hồ sơ',exact:true}).waitFor()
   const before=await b.page.context().cookies(demo.origin)
   await b.page.context().clearCookies({name:'clinicflow-access'})

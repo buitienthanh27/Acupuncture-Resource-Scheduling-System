@@ -1,15 +1,8 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
-import { chromium } from 'playwright-core'
+import { launchBrowser } from './demo/browser.mjs'
 import { sandbox } from './demo/database.mjs'
 import { startLocalWeb } from './web.mjs'
 
-const executablePath = [
-  process.env.CLINICFLOW_BROWSER,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find(file => file && existsSync(file))
-if (!executablePath) throw new Error('Cần Chrome hoặc Edge, có thể đặt CLINICFLOW_BROWSER')
 const examining=process.argv.includes('--examining')
 const manual=process.argv.includes('--manual')
 const automatic=process.argv.includes('--automatic')
@@ -43,8 +36,7 @@ try {
       SELECT uuidv4(),v.id,'GUIDE',u.id,o.id FROM visits v JOIN patients p ON p.id=v.patient_id
       CROSS JOIN users u CROSS JOIN users o WHERE p.internal_code='CF7-06' AND u.username='guide' AND o.username='dispatch'`)
   }
-  browser = await chromium.launch({executablePath,headless:true})
-  console.info('OC-07 · Chromium ' + browser.version())
+  browser = await launchBrowser()
   const [desk,other,first,second] = await Promise.all([0,1,2,3].map(async i=>{
     const origin=demo.origin
     const profile=await browser.newContext(i>=2?{hasTouch:true,reducedMotion:'reduce'}:{})

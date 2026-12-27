@@ -47,6 +47,8 @@ Dùng một bộ biến CSS theo vai trò cho cả ứng dụng và các lớp m
 
 ## 3. Quy tắc phản hồi
 
+- Sáu vị trí ở /worklist dùng chung [WorkstationHeader](../../src/frontend/src/components/WorkstationHeader). Tên người dùng mở menu, chuyển vị trí chỉ liệt kê quyền hiện có. Đăng xuất luôn ở đầu trang. Không lặp ở menu hay thanh công việc. Nếu cần quyết định khi rời máy, gộp trong cùng một hộp thoại. Không biến thao tác đăng xuất riêng thành xác nhận chuyên môn.
+
 | Tình huống | Đặt phản hồi ở đâu | Ví dụ |
 |---|---|---|
 | Ghi thường đã thành công | Một toast nhẹ, không lấy focus | Đã lưu mẫu phân quyền. |
@@ -110,6 +112,7 @@ Các liên kết được đối chiếu từ tên trên ảnh, cần xác minh 
 
 ## 6. Kiểm trước khi nghiệm thu UI
 
+- Chạy `npm run lint` để kiểm chiều import bằng [TypeScript AST](../../scripts/architecture.mjs). Các thư mục `apis`, `types`, `shared`, `utils` không nhập từ `pages` hoặc `features`. Các hook và component dùng chung không nhập từ trang. Mỗi trang chỉ nhập phần riêng của chính trang đó. Khi tách hợp đồng hoặc component cũ, bỏ đúng ngoại lệ tương ứng trong `priorWebEdges` và chạy lại [kiểm thử kiến trúc](../../tests/unit/architecture.test.mjs).
 - Đối chiếu cùng tác vụ trên hai trang dùng chung. Kiểm 1440×900, 1024×768 và 390×844 khi có di động. Thử bàn phím, chuột, cảm ứng, focus, zoom 200%, giảm chuyển động và nền đặc. Đo tương phản trên nền thực tế, tối thiểu 4,5:1 cho chữ thường và 3:1 cho dấu hiệu nhận diện điều khiển thiết yếu.
 - Thử lưu thành công, nhấn đôi, lỗi cạnh trường, hủy có nháp, mất phản hồi, thu hồi quyền, đổi người và SSE khi đang chọn. Quan sát thanh điều hướng có bị dựng lại, vị trí nhảy, toast lặp hoặc thông báo lộ dữ liệu. Đo bằng React Profiler và Performance khi thay đổi shell hoặc danh sách lớn.
 - Ghi màn hình, vai trò, trạng thái, component dùng lại, nguồn ngoài nếu có và kết quả kiểm. Ảnh tĩnh chỉ chứng minh bố cục. Kiểm tương tác và chuyển động trên trình duyệt, ghi riêng phần chưa chạy.

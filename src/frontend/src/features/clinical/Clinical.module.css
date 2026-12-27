@@ -1,7 +1,5 @@
 .shell.shell{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;min-width:0;overflow:hidden;color:var(--ink);background:var(--paper);font-size:14px}
 .shell>header{min-height:60px}
-.shell>header a{color:inherit}
-.shell>header>.accountMenu{display:none}
 .main{display:flex;min-width:0;min-height:0;flex-direction:column;padding:14px clamp(14px,2vw,34px) 18px;gap:12px}
 .main :is(h1,h2,h3,p){margin:0;overflow-wrap:anywhere;line-height:1.42}
 .main h1{font-size:clamp(21px,2vw,29px);letter-spacing:-.035em}
@@ -126,12 +124,6 @@
  .nav span{display:none}
 }
 @media(max-width:760px){
- .shell[data-doctor=true]>header{flex-wrap:nowrap;padding-block:4px}
- .shell[data-doctor=true]>header>.sessionLinks{display:none}
- .shell[data-doctor=true]>header>.accountMenu{display:flex;flex-wrap:nowrap}
- .shell[data-doctor=true]>header>.accountMenu b{margin-right:auto;white-space:nowrap}
- .shell[data-doctor=true]>header>.accountMenu span{min-width:0;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
- .shell[data-doctor=true]>header>.accountMenu button{width:44px;min-height:44px;flex:none;color:white}
  .doctorHeader .doctorIdentity h2{flex-basis:100%}
  .doctorHeader .doctorIdentity{gap:2px 6px}
  .doctorHeader .doctorIdentity .chip{margin-inline-start:0;padding:2px 6px}
@@ -143,7 +135,6 @@
  .shell>header{padding:8px 12px;min-height:54px;display:flex;gap:8px;flex-wrap:wrap}
  .shell>header>strong{font-size:0;gap:0}
  .shell>header>div{display:flex;gap:6px;flex-wrap:wrap;min-width:0;flex:1;justify-content:flex-end;align-items:center}
- .shell>header a{font-size:12px;overflow-wrap:anywhere}
  .shell>header button{font-size:12px;min-height:42px;padding:6px 9px;white-space:normal}
  .main{gap:8px;padding:8px;overflow-y:auto}
  .split,.board{display:flex;flex-direction:column;gap:10px}
@@ -196,7 +187,7 @@
  .shell>header>div{gap:4px}
  .shell>header button{padding:6px}
  .shell>header>strong img{width:30px}
- .shell>header a{max-width:clamp(98px,42vw,180px)}
+
 }
 
 .receipts{display:grid;gap:6px;flex:none;max-height:30%;overflow:auto}
@@ -210,3 +201,9 @@
 .proxyFacts dt{color:var(--cf-secondary)}
 .proxyFacts dd{margin:0;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:420px){.proxyFacts{grid-template-columns:1fr;gap:2px}.proxyFacts dt{font-size:12px;margin-top:5px}}
+
+@media(max-width:375px){
+  .shell[data-position=TECHNICIAN] .toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px}
+  .shell[data-position=TECHNICIAN] .toolbar h1{font-size:16px;line-height:1.25}
+  .shell[data-position=TECHNICIAN] .toolbar button{min-height:44px;min-width:44px;margin:0;padding-inline:6px;font-size:13px}
+}
