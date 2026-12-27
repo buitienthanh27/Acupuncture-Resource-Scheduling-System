@@ -24,14 +24,22 @@ it('POS-32-S2/S3 uses the correct event for each course and rechecks access befo
     await db.pool.query(`INSERT INTO treatment_courses(id,patient_id,course_no,default_package_id,total_sessions,completed_sessions,
       status,started_at,completed_at,closure_decision,record_completed_at,record_completed_by,discharge_recorded_at,discharge_recorded_by)
       SELECT $1,$2,$3,g.id,10,8,'COMPLETED','2026-09-01','2026-09-18','Đã kết thúc','2026-09-18T17:02:00Z',u.id,
-        CASE WHEN $4 THEN '2026-09-19T17:05:00Z'::timestamptz END,CASE WHEN $4 THEN u.id END
-      FROM service_packages g CROSS JOIN users u LIMIT 1`,[course,patient,i+1,i===1])
+        CASE WHEN $4 THEN '2026-09-19T17:05:00Z'::timestamptz END,CASE WHEN $4 THEN w.id END
+      FROM service_packages g CROSS JOIN users u CROSS JOIN users w
+      WHERE u.username='dischargereader' AND w.id<>u.id ORDER BY w.id LIMIT 1`,[course,patient,i+1,i===1])
   }
   const range={from:'2026-09-19',to:'2026-09-19'}
   const list=async(q:object)=>(await auth(api.get(url).query({...range,...q})).expect(200)).body
-  expect((await list({})).rows).toMatchObject([{courseId:waiting,discharged:null,checked:range.from,recordedBy:null,birthYear:1978}])
+  expect((await list({})).rows).toMatchObject([{courseId:waiting,discharged:null,checked:range.from,recordedBy:null,birthYear:1978,
+    checkedBy:'Test',checkedTime:'00:02:00',dischargedTime:null}])
   expect((await list({status:'DISCHARGED'})).rows).toHaveLength(0)
-  expect((await list({from:'2026-09-20',to:'2026-09-20'})).rows).toMatchObject([{courseId:done,discharged:'2026-09-20'}])
+  const {rows:[recorder]}=await db.pool.query(`SELECT display_name FROM users WHERE id=(SELECT discharge_recorded_by
+    FROM treatment_courses WHERE id=$1)`,[done])
+  const completed={from:'2026-09-20',to:'2026-09-20'}
+  const expected={courseId:done,courseNo:2,checked:'2026-09-19',checkedBy:'Test',checkedTime:'00:02:00',
+    discharged:'2026-09-20',dischargedTime:'00:05:00',recordedBy:recorder.display_name}
+  expect((await list(completed)).rows).toMatchObject([expected])
+  expect((await list({...completed,courseId:done})).course).toMatchObject(expected)
   expect((await list({courseId:waiting})).executions).toEqual([])
   await auth(api.get(url).query({...range,courseId:done})).expect(409)
   await auth(api.get(url).query({...range,to:'2026-09-18'})).expect(422)

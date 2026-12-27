@@ -88,13 +88,34 @@ export function assertClarification(v:{courseStatus:string;state:string;decision
   }
 }
 
-export function assertRecord(v:{courseStatus:string;state:string;decision:string|null;verified:boolean;discharged:boolean;
-  query:{reply:string|null}|null;recordId:string|null;
-  recordVersion:number|null;recipient:string|null},actor:{accountId:string;mayCompleteRecord:boolean;mayRecordDischarge:boolean},
-  recordId:string,version:number,discharge:boolean) {
+interface RecordAssignment {
+  recordId:string|null;recordVersion:number|null;recipient:string|null
+  verified:boolean;discharged:boolean;pendingExecutionReview?:boolean
+  closure?:{revision:number;decision:string;requestReason:string|null;reviewedAt:number|null}|null
+}
+interface RecordActor {accountId:string;mayCompleteRecord:boolean;mayRecordDischarge:boolean}
+export type RecordAction='COMPLETE_RECORD'|'DISCHARGE'|'COMPLETE_AND_DISCHARGE'
+
+export function assertRecord(v:RecordAssignment & {courseStatus:string;state:string;decision:string|null;
+  query:{reply:string|null}|null},actor:RecordActor,recordId:string,version:number,action:RecordAction) {
   requireFact(v.recipient===actor.accountId,'WORK_NOT_FOUND')
-  requireFact(discharge?actor.mayRecordDischarge:actor.mayCompleteRecord,'FORBIDDEN')
+  if(action!=='DISCHARGE')requireFact(actor.mayCompleteRecord,'FORBIDDEN')
+  if(action!=='COMPLETE_RECORD')requireFact(actor.mayRecordDischarge,'FORBIDDEN')
   requireFact(v.recordId===recordId && v.recordVersion===version && !v.discharged,'STALE_REVISION')
+  requireFact(!v.pendingExecutionReview,'EXECUTION_REVIEW_PENDING')
+  requireFact(!closurePaperPending(v.closure),'CLOSURE_PAPER_PENDING')
   requireFact(v.courseStatus==='COMPLETED' && ['COMPLETED','INTERRUPTED'].includes(v.state) && v.decision?.trim() &&
-    v.query?.reply!==null && v.verified===discharge,'RECORD_NOT_READY')
+    (!v.query||v.query.reply?.trim()) && v.verified===(action==='DISCHARGE'),'RECORD_NOT_READY')
+  // Legacy courses only have closure_decision. A versioned decision must agree with it.
+  requireFact(!v.closure||v.closure.decision===v.decision,'STALE_REVISION')
+}
+
+// Only the last review may end the assignment. It never records another discharge.
+export function executionReviewMayEndWork(v:RecordAssignment & {courseId:string},actor:RecordActor,
+  input:{courseId:string;recordId:string;recordVersion:number;confirmed:boolean}){
+  requireFact(actor.mayCompleteRecord,'FORBIDDEN')
+  requireFact(v.courseId===input.courseId && v.recipient===actor.accountId && v.recordId===input.recordId &&
+    v.recordVersion===input.recordVersion,'STALE_REVISION')
+  requireFact(v.verified && v.pendingExecutionReview && input.confirmed,'RECORD_NOT_READY')
+  return v.discharged&&!closurePaperPending(v.closure)
 }

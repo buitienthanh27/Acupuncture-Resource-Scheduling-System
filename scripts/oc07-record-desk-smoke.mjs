@@ -130,7 +130,12 @@ try{
     await page.getByLabel('Giao tất cả cho').selectOption({label:'Bác sĩ mẫu B'})
     await capture(page,'replace')
     await button(page,'Giao lại').click()
-    await button(page,'Xác nhận chuyển').click()
+    const [moved]=await Promise.all([
+      page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/system/record-desk')),
+      button(page,'Xác nhận chuyển').click()
+    ])
+    assert.equal(moved.status(),200,await moved.text())
+    await page.getByLabel('Giao tất cả cho').waitFor({state:'detached'})
     await page.getByText('Bác sĩ kiêm nhiệm',{exact:true}).waitFor()
     await transfer(page,'Hồ sơ','restore')
   })

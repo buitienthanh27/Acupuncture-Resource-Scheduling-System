@@ -1,6 +1,6 @@
 // Clinical commands supply identifiers, progress and window metadata only.
 const fields = new Set([
-  'periodCorrection',
+  'periodCorrection','courseVersion','closureRevision','closureSource','reviewId',
   'birthPrecision','numberAdded',
   'groupId','machineVersionId','directVersionId','allowSameEmployee','approvedBy','previousId','primaryGroupId','overlapRuleId',
   'qr','drafts','history','simulation','basis','days','periodVersion','weekly','exceptions','weekday','date','grants','permissions','medicalStaff','actions','templateId','userId','position','minimumFreeGB','from','to','exportId','epoch','correctionRevision','rowCount','sha256',

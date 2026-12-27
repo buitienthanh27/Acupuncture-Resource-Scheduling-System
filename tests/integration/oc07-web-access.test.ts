@@ -2436,6 +2436,9 @@ it('POS-15-S4 assigned staff need both rights for atomic completion and discharg
   const key=randomUUID()
   const read=async()=> (await db.pool.query(`
     SELECT c.version,c.completed_sessions,c.closure_decision,c.record_completed_at,c.record_completed_by,
+      c.total_sessions,c.completed_at,c.status AS course_status,c.completed_by_user_id,
+      (SELECT count(*) FROM treatment_orders o WHERE o.visit_id=v.id) AS orders,
+      (SELECT count(*) FROM treatment_sessions s WHERE s.visit_id=v.id) AS sessions,
       c.discharge_recorded_at,c.discharge_recorded_by,a.status,a.version AS assignment_version,a.ended_at
     FROM treatment_courses c JOIN visits v ON v.course_id=c.id
     JOIN visit_work_assignments a ON a.visit_id=v.id WHERE a.id=$1`,[reference.recordId])).rows[0]
@@ -2468,6 +2471,20 @@ it('POS-15-S4 assigned staff need both rights for atomic completion and discharg
   expect(await read()).toEqual(before)
   await db.pool.query("UPDATE course_record_queries SET reply='Đã đối chiếu',replied_at=clock_timestamp() WHERE id=$1",[queryId])
   await send(checker,initial,409,key)
+
+  // A document for a different visit of this same course must not fall back to a legacy decision.
+  const otherVisit=randomUUID()
+  await db.pool.query(`INSERT INTO visits(id,patient_id,course_id,session_number_target,status,arrived_at,
+      checked_in_by_user_id,intake_window_snapshot)
+    SELECT $1,patient_id,course_id,1,'LEFT_WAITING',arrived_at-interval '1 day',checked_in_by_user_id,intake_window_snapshot
+    FROM visits WHERE id=$2`,[otherVisit,reference.visitId])
+  await db.pool.query(`INSERT INTO course_closure_documents(course_id,visit_id,revision,source,outcome,decision,
+    signed_by,signed_on,recorded_by) SELECT id,$1,1,'DOCTOR','COMPLETE',closure_decision,
+    completed_by_user_id,(completed_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,completed_by_user_id
+    FROM treatment_courses WHERE id=$2`,[otherVisit,reference.courseId])
+  await send(checker,combined,409,key)
+  expect(await read()).toEqual(before)
+  await db.pool.query('DELETE FROM course_closure_documents WHERE visit_id=$1',[otherVisit])
 
   // Fail after the course update, while ending the assignment.
   await db.pool.query(`
@@ -2502,13 +2519,16 @@ it('POS-15-S4 assigned staff need both rights for atomic completion and discharg
   const after=await read()
   expect(after).toMatchObject({status:'DONE',version:before.version+1,assignment_version:reference.recordVersion+1,
     completed_sessions:before.completed_sessions,closure_decision:before.closure_decision,
+    total_sessions:before.total_sessions,completed_at:before.completed_at,course_status:before.course_status,
+    completed_by_user_id:before.completed_by_user_id,orders:before.orders,sessions:before.sessions,
     record_completed_by:recipient,discharge_recorded_by:recipient})
   expect(after.record_completed_at).toBeInstanceOf(Date)
   expect(after.discharge_recorded_at).toEqual(after.record_completed_at)
   expect(after.ended_at.getTime()).toBeGreaterThanOrEqual(after.discharge_recorded_at.getTime())
   expect((await db.pool.query('SELECT actor_user_id,action_code,after_state FROM audit_logs WHERE entity_id=$1',
     [reference.visitId])).rows).toMatchObject([{actor_user_id:recipient,action_code:'WEB_COMPLETE_RECORD',
-    after_state:{id:reference.recordId,courseId:reference.courseId,version:reference.recordVersion+1,status:'DISCHARGED'}}])
+    after_state:{id:reference.recordId,courseId:reference.courseId,version:reference.recordVersion+1,status:'DISCHARGED',
+      courseVersion:before.version,closureRevision:null,closureSource:'COURSE_DECISION'}}])
   await change(['COMPLETE_RECORD'])
   try{
     await send(checker,combined,401,key)

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { UpdateActiveStep } from '../../src/backend/application/use-cases/treatments/execution.js'
-import { assertApprover, assertClarification, assertExam, assertPhase, assertRecord, assertReuse,
+import { assertApprover, assertClarification, assertExam, assertPhase, assertRecord, executionReviewMayEndWork, assertReuse,
   examPair } from '../../src/backend/domain/clinical/web-flow.js'
 import { requireFlowAction } from '../../src/backend/application/use-cases/patients/visit-workflow.js'
 import { proxyAfter } from '../../src/backend/application/use-cases/treatments/web-steps.js'
@@ -76,23 +76,56 @@ it('POS-05 the desk returns and the signing clinician supplies additional inform
   expect(()=>assertClarification(waiting,position,reply)).toThrow()
   expect(()=>assertClarification(waiting,{...position,mayCloseCourse:true,accountId:'other'},reply)).toThrow()
   assertClarification(waiting,{...position,mayCloseCourse:true,accountId:'signer'},reply)
-  expect(()=>assertRecord(waiting,position,'assigned',5,false)).toThrow()
-  assertRecord({...signed,query:{reply:'examined'}},position,'assigned',5,false)
+  expect(()=>assertRecord(waiting,position,'assigned',5,'COMPLETE_RECORD')).toThrow()
+  assertRecord({...signed,query:{reply:'examined'}},position,'assigned',5,'COMPLETE_RECORD')
 })
 it('POS-05 unrelated assignments, early closure and a repeated discharge are blocked',()=>{
   const actor={...position,mayRecordDischarge:true}
-  expect(()=>assertRecord(signed,actor,'assigned',5,true)).toThrow()
-  expect(()=>assertRecord(signed,actor,'old',5,false)).toThrow()
-  expect(()=>assertRecord({...signed,courseStatus:'ACTIVE'},actor,'assigned',5,false)).toThrow()
+  expect(()=>assertRecord(signed,actor,'assigned',5,'DISCHARGE')).toThrow()
+  expect(()=>assertRecord(signed,actor,'old',5,'COMPLETE_RECORD')).toThrow()
+  expect(()=>assertRecord({...signed,courseStatus:'ACTIVE'},actor,'assigned',5,'COMPLETE_RECORD')).toThrow()
   const ready={...signed,verified:true}
-  expect(()=>assertRecord(ready,position,'assigned',5,true)).toThrow()
-  assertRecord(ready,actor,'assigned',5,true)
-  expect(()=>assertRecord({...ready,discharged:true},actor,'assigned',5,true)).toThrow()
+  expect(()=>assertRecord(ready,position,'assigned',5,'DISCHARGE')).toThrow()
+  assertRecord(ready,actor,'assigned',5,'DISCHARGE')
+  expect(()=>assertRecord({...ready,discharged:true},actor,'assigned',5,'DISCHARGE')).toThrow()
   const input={action:'DISCHARGE' as const,key:'key',expectedRecoveryEpoch:'epoch',expectedConfigVersion:1,
     courseId:'c',visitId:'v',visitVersion:1,recordVersion:5,recordId:'assigned',confirmed:true as const}
   expect(()=>requireFlowAction(position,input)).toThrow()
   expect(()=>requireFlowAction({...actor,position:'TECHNICIAN'},input)).toThrow()
   requireFlowAction(actor,input)
+})
+
+it('4.11 POS-05-S2 keeps the clinical decision, order and count independent of desk grants',()=>{
+  const closure={revision:1,decision:signed.decision,requestReason:null,reviewedAt:null}
+  const course=Object.freeze({...signed,closure,completed:1,total:3,order:'signed-order'})
+  const both={...position,mayRecordDischarge:true}
+  const release={...both,mayCompleteRecord:false}
+  assertRecord(course,both,'assigned',5,'COMPLETE_AND_DISCHARGE')
+  for(const actor of [position,release])
+    expect(()=>assertRecord(course,actor,'assigned',5,'COMPLETE_AND_DISCHARGE')).toThrow('FORBIDDEN')
+  assertRecord({...course,verified:true},release,'assigned',5,'DISCHARGE')
+  for(const change of [{courseStatus:'ACTIVE'},{decision:' '},{state:'IN_PROGRESS'},{query:{reply:'   '}}])
+    expect(()=>assertRecord({...course,...change},both,'assigned',5,'COMPLETE_AND_DISCHARGE')).toThrow('RECORD_NOT_READY')
+  expect(()=>assertRecord({...course,closure:{...closure,decision:'other'}},position,'assigned',5,'COMPLETE_RECORD')).toThrow('STALE_REVISION')
+  expect(()=>assertRecord({...course,verified:true,pendingExecutionReview:true},release,'assigned',5,'DISCHARGE')).toThrow('EXECUTION_REVIEW_PENDING')
+  expect(()=>assertRecord({...course,closure:{...closure,revision:2}},both,'assigned',5,'COMPLETE_AND_DISCHARGE')).toThrow('CLOSURE_PAPER_PENDING')
+  expect(course).toMatchObject({...signed,completed:1,total:3,order:'signed-order'})
+})
+
+it('4.11 POS-05-S4 only allows closing the review assignment after discharge with no pending paper',()=>{
+  const input={courseId:'course',recordId:'assigned',recordVersion:5,confirmed:true}
+  const record=Object.freeze({...signed,courseId:'course',pendingExecutionReview:true,verified:true,completed:2})
+  expect(executionReviewMayEndWork(record,position,input)).toBe(false)
+  const discharged={...record,discharged:true}
+  expect(executionReviewMayEndWork(discharged,position,input)).toBe(true)
+  const closure={revision:2,decision:'signed',requestReason:null,reviewedAt:null}
+  expect(executionReviewMayEndWork({...discharged,closure},position,input)).toBe(false)
+  for(const change of [{recordVersion:4},{courseId:'another'},{recordId:'stale'},{recipient:'other'}])
+    expect(()=>executionReviewMayEndWork({...record,...change},position,input)).toThrow('STALE_REVISION')
+  for(const change of [{verified:false},{pendingExecutionReview:false}])
+    expect(()=>executionReviewMayEndWork({...record,...change},position,input)).toThrow('RECORD_NOT_READY')
+  expect(()=>executionReviewMayEndWork(record,position,{...input,confirmed:false})).toThrow('RECORD_NOT_READY')
+  expect(record).toMatchObject({completed:2,verified:true,discharged:false})
 })
 
 it('POS-05-S4 uses record confirmation, not discharge or clinical privileges, for a recheck',()=>{

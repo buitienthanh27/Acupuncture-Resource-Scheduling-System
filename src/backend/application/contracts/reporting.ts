@@ -58,6 +58,7 @@ export interface DischargeFilter {from:string;to:string;status:'ALL'|'WAITING'|'
 export interface DischargeRow {
   courseId:string;courseNo:number;patientCode:string;patientName:string;birthYear:number|null
   admitted:string;checked:string;discharged:string|null;doctor:string|null;recordedBy:string|null
+  checkedTime:string;checkedBy:string|null;dischargedTime:string|null
   completed:number;total:number|null;diagnosis:string|null;secondary:string[]
 }
 export interface OverrunFilter {

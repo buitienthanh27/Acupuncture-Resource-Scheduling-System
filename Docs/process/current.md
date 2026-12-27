@@ -6,6 +6,10 @@
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
 
+## OC07-411
+
+**27/12/2026 · Hồ sơ và quầy.** W5A/D07, POS-05-S2/S4. Đối chiếu đúng đợt và phiên bản quyết định trước khi ghi. Tách thời điểm và người hoàn thiện với người ghi ra viện. Tái kiểm giữ mốc cũ và nhắc xuất lại. [Kết quả, thao tác và ảnh Chrome](evidence/oc07-record-confirmation.md).
+
 ## OC07-441
 
 **27/12/2026 · W5A và D07.** Nơi hoàn thiện hồ sơ là Phòng Hồ sơ hoặc Bác sĩ kiêm nhiệm. Chuyển cấu hình và các việc chưa xong cùng giao dịch, tách riêng quyền nhập nháp và quyền ghi ra viện. Khi mất người nhận hợp lệ, quản lý chọn lại đích danh. Tồn cuối ngày tách kỹ thuật đến hạn, hồ sơ đợt đã kết thúc và việc còn phải đối chiếu. [Màn hình, điều kiện và kiểm thử](evidence/oc07-record-responsibility.md).

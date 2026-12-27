@@ -275,6 +275,8 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
           input.action==='REVIEW_EXECUTION'?{courseId:input.courseId,id:input.recordId,reviewId:input.reviewId,
             version:input.recordVersion+1,status:'EXECUTION_REVIEWED'}:
           recordWrite?{courseId:recordWrite.courseId,id:recordWrite.recordId,version:recordWrite.recordVersion+1,
+            courseVersion:visit?.courseVersion,closureRevision:visit?.closure?.revision??null,
+            closureSource:visit?.closure?.source??'COURSE_DECISION',
             status:recordWrite.action==='DISCHARGE'||recordWrite.discharge===true?'DISCHARGED':'RECORD_COMPLETED',
             employeeId:actor.employeeId}:
           {employeeId:actor.employeeId}}},[])

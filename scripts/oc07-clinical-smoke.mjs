@@ -21,6 +21,7 @@ const overrunPreview=process.argv.includes('--overrun-preview')
 const courseTracking=process.argv.includes('--course-tracking')
 const selfResume=process.argv.includes('--self-resume')
 const combinedDischarge=process.argv.includes('--combined-discharge')
+const dischargeDesk=process.argv.includes('--discharge-desk')
 const sharedExit=process.argv.includes('--shared-exit')
 const proxyCompletion=process.argv.includes('--proxy-completion')
 const recordRecheck=process.argv.includes('--record-recheck')
@@ -33,7 +34,7 @@ const paperClosure=process.argv.includes('--paper-closure')
 let fixture,recordPolicy
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
   legacyPolicy:recordRecheck?async(...args)=>recordPolicy?.(...args)??null:undefined,
-  ...(templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
+  ...(templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -188,6 +189,8 @@ clinicalSmoke: try {
   if(combinedDischarge){
     const {reviewCombinedRecords}=await import('./demo/records.mjs')
     await reviewCombinedRecords({checker:a,receiver:c,fixture,click,button,confirm,layout})
+    const {reviewDischargeDesk}=await import('./demo/discharge-desk.mjs')
+    await reviewDischargeDesk({desk:b,restricted:a,password:demo.password,fixture,click,layout})
     assert.deepEqual(errors,[])
     break clinicalSmoke
   }
@@ -1125,6 +1128,10 @@ clinicalSmoke: try {
       console.info('OK · Thu máy, rời giường, đợi đủ thời gian vệ sinh, giường sẵn sàng')
       const {reviewRecords}=await import('./demo/records.mjs')
       await reviewRecords({station,doctor:a,tech:c,id,click,button,confirm,layout,errors})
+      if(dischargeDesk){
+        const {reviewDischargeDesk}=await import('./demo/discharge-desk.mjs')
+        await reviewDischargeDesk({desk:await station(2),restricted:c,password:demo.password,fixture,click,layout,visit:id})
+      }
       assert.equal((await board()).beds.find(d=>d.id===allocation.bed).state,'READY')
       assert.deepEqual(errors,[])
     }

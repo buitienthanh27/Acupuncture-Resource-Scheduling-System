@@ -41,12 +41,15 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
         (c.started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS admitted,
         (c.record_completed_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS checked,
         (c.discharge_recorded_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS discharged,
-        confirmer.display_name AS "recordedBy",doctor.full_name AS doctor,
+        to_char(c.record_completed_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI:SS') AS "checkedTime",
+        to_char(c.discharge_recorded_at AT TIME ZONE 'Asia/Ho_Chi_Minh','HH24:MI:SS') AS "dischargedTime",
+        checker.display_name AS "checkedBy",confirmer.display_name AS "recordedBy",doctor.full_name AS doctor,
         nullif(concat_ws(' · ',d.info->>'code',d.info->>'name'),'') AS diagnosis,
         ARRAY(SELECT DISTINCT trim(concat_ws(' · ',x->>'code',x->>'name'))
           FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.info->'secondary')='array'
             THEN d.info->'secondary' ELSE '[]' END) x WHERE x->>'code' IS NOT NULL OR x->>'name' IS NOT NULL) AS secondary
       FROM treatment_courses c JOIN patients p ON p.id=c.patient_id
+      LEFT JOIN users checker ON checker.id=c.record_completed_by
       LEFT JOIN users confirmer ON confirmer.id=c.discharge_recorded_by
       LEFT JOIN LATERAL (
         SELECT v.diagnosis_snapshot AS info,pd.confirmed_by_employee_id AS clinician

@@ -1,3 +1,4 @@
+import type {RecordAction} from '../../../domain/clinical/web-flow.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { ClosureDecision, FlowActor, TodayQuery } from '../../contracts/clinical-flow.js'
 import type { PatientIdentities } from './patient-identity.js'
@@ -92,7 +93,7 @@ export interface FlowStore {
   reviewExecution(tx:Tx,v:FlowVisit,actor:string,reviewId:string,closeIfLast:boolean):Promise<void>
   reviewClosure(tx:Tx,v:FlowVisit,actor:string,revision:number,reason?:string):Promise<void>
   clarify(tx:Tx,v:FlowVisit,actor:FlowActor,detail:{reason:string}|{queryId:string;reply:string}):Promise<void>
-  record(tx:Tx,v:FlowVisit,actor:FlowActor,action:'COMPLETE_RECORD'|'DISCHARGE'|'COMPLETE_AND_DISCHARGE'):Promise<void>
+  record(tx:Tx,v:FlowVisit,actor:FlowActor,action:RecordAction):Promise<void>
   earlierExchanges(tx:Tx,actor:FlowActor,visit:FlowVisit):Promise<RecordExchange[]>
   followUp(tx:Tx,actor:FlowActor):Promise<{visitId:string;patientCode:string;patientName:string;status:string}[]>
 }

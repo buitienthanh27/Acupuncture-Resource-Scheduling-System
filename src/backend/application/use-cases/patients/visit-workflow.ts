@@ -4,7 +4,7 @@ import { checkSeparatePerson, identityFields } from '../../../domain/clinical/pa
 import { clinicDate } from '../../../domain/shared/clinic-date.js'
 import {checkStepSequence,lastDirect,latestInsertion,running,type RunWithDirect} from '../../../domain/clinical/execution.js'
 import {DomainError} from '../../../domain/shared/domain-error.js'
-import { assertExam, assertRecord, assertClarification, assertReuse, assertDayApproval, mayApproveResume, closurePaperPending } from '../../../domain/clinical/web-flow.js'
+import { assertExam, assertRecord, executionReviewMayEndWork, assertClarification, assertReuse, assertDayApproval, mayApproveResume, closurePaperPending } from '../../../domain/clinical/web-flow.js'
 import type { BookQuery, DirectoryPage, DuplicateReview, FlowActor, TodayQuery, WorkflowChange } from '../../contracts/clinical-flow.js'
 import { reviewChain } from './duplicate-review.js'
 import type { SharedDecisions } from '../../ports/clinical/shared-reviews.js'
@@ -534,10 +534,8 @@ export class VisitWorkflow {
         status:'COMPLETED',at:now,actor:actor.accountId,closureRevision:(v.closure?.revision??0)+1,discharged:v.discharged}
     }
     if(i.action==='REVIEW_EXECUTION'){
-      check(v.version===i.visitVersion&&v.courseId===i.courseId&&v.recipient===actor.accountId&&
-        v.recordId===i.recordId&&v.recordVersion===i.recordVersion,'STALE_REVISION')
-      check(v.verified&&v.pendingExecutionReview&&i.confirmed,'RECORD_NOT_READY')
-      await web.store.reviewExecution(tx,v,actor.accountId,i.reviewId,v.discharged&&!closurePaperPending(v.closure))
+      const mayEndWork=executionReviewMayEndWork(v,actor,i)
+      await web.store.reviewExecution(tx,v,actor.accountId,i.reviewId,mayEndWork)
       return {visitId:v.visitId,reviewId:i.reviewId,discharged:v.discharged,recordVersion:i.recordVersion+1}
     }
     if(i.action==='RETURN_CLOSURE_PAPER'||i.action==='REVIEW_CLOSURE_PAPER'){
@@ -554,12 +552,10 @@ export class VisitWorkflow {
       return {visitId:v.visitId,awaitingReply:i.action==='REQUEST_DETAIL'}
     }
     if(i.action==='COMPLETE_RECORD'||i.action==='DISCHARGE'){
-      check(!v.pendingExecutionReview,'EXECUTION_REVIEW_PENDING')
-      check(!closurePaperPending(v.closure),'CLOSURE_PAPER_PENDING')
-      assertRecord(v,actor,i.recordId,i.recordVersion,i.action==='DISCHARGE')
+      const action=i.action==='COMPLETE_RECORD'&&i.discharge?'COMPLETE_AND_DISCHARGE':i.action
+      assertRecord(v,actor,i.recordId,i.recordVersion,action)
       if(i.action==='COMPLETE_RECORD')check((v.query?.id??undefined)===i.queryId,'STALE_REVISION')
       check(!await o.desk.forTransaction(tx).hasOpenWork(v.courseId),'COURSE_WORK_OPEN')
-      const action=i.action==='COMPLETE_RECORD'&&i.discharge?'COMPLETE_AND_DISCHARGE':i.action
       await web.store.record(tx,v,actor,action)
       return {visitId:v.visitId,verified:true,discharged:action!=='COMPLETE_RECORD',recordVersion:i.recordVersion+1}
     }

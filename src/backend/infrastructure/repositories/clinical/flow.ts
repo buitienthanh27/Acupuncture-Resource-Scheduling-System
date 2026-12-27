@@ -375,13 +375,15 @@ export class PgFlow implements FlowStore {
         discharge_recorded_by=CASE WHEN $5 THEN $2 ELSE c.discharge_recorded_by END,
         version=version+1
       FROM recorded WHERE id=$1
-      AND status='COMPLETED' AND version=$3 AND closure_decision IS NOT NULL AND discharge_recorded_at IS NULL
+      AND status='COMPLETED' AND version=$3 AND closure_decision=$6 AND discharge_recorded_at IS NULL
+      AND (SELECT d.revision FROM course_closure_documents d WHERE d.course_id=c.id
+           ORDER BY d.revision DESC LIMIT 1) IS NOT DISTINCT FROM $7::integer
       AND (record_completed_at IS NULL)=$4
       AND NOT EXISTS(SELECT FROM course_execution_reviews r WHERE r.course_id=c.id AND r.reviewed_at IS NULL)
       AND NOT EXISTS(SELECT FROM course_record_queries q WHERE q.course_id=c.id AND q.replied_at IS NULL)
       AND NOT EXISTS (
         SELECT 1 FROM visits v WHERE v.course_id=c.id AND v.status NOT IN ('COMPLETED','INTERRUPTED','LEFT_WAITING'))`,
-      [v.courseId,actor.accountId,v.courseVersion,complete,discharge])).rowCount)
+      [v.courseId,actor.accountId,v.courseVersion,complete,discharge,v.decision,v.closure?.revision??null])).rowCount)
     changed((await db.query(`UPDATE visit_work_assignments SET version=version+1,status=$1,
       ended_at=CASE WHEN $1='DONE' THEN clock_timestamp() END WHERE id=$2 AND recipient_id=$3 AND version=$4 AND ended_at IS NULL`,
       [discharge?'DONE':'IN_PROGRESS',v.recordId,actor.accountId,v.recordVersion])).rowCount)

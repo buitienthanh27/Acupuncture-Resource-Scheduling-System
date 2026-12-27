@@ -9,7 +9,8 @@ import s from '../account/Desk.module.css'
 import {Daily,Overruns,type Filter,day,time} from './Tables'
 
 import {Kpis,type KpiFilter} from './Kpis'
-import {Discharges,type DischargeFilter} from './Discharges'
+import {Discharges} from './Discharges'
+import type {DischargeFilter} from '../../types/discharge.type'
 
 type Tab='daily'|'pending'|'overruns'|'kpis'|'discharges'
 type Pending={items:{date:string;at:number}[]}

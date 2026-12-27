@@ -2,7 +2,7 @@ import {clientHeaders} from '../account/client'
 import {useMemo} from 'react'
 import type {Filter} from './Tables'
 import type {KpiFilter} from './Kpis'
-import type {DischargeFilter} from './Discharges'
+import type {DischargeFilter} from '../../types/discharge.type'
 
 const xlsx='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 

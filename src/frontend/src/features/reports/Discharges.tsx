@@ -6,22 +6,31 @@ import base from '../resources/Resources.module.css'
 import {day,span,ReportFilters,StaffPeriods,type Row} from './Tables'
 import {useReport} from './useReport'
 
-export type DischargeFilter={from:string;to:string;status:'ALL'|'WAITING'|'DISCHARGED'}
-type Course={courseId:string;courseNo:number;patientCode:string;patientName:string;birthYear:number|null
-  admitted:string;checked:string;discharged:string|null;doctor:string|null;recordedBy:string|null
-  completed:number;total:number|null;diagnosis:string|null;secondary:string[]}
+import type {DischargeCourse as Course,DischargeFilter} from '../../types/discharge.type'
+import styles from './Discharges.module.css'
+
+function Milestone({label,date,time,person}:{label:string;date:string;time:string|null;person:string|null}){
+  return <div><dt>{label}</dt><dd>
+    <time dateTime={time?date+'T'+time+'+07:00':date}>{day(date)}{time&&<span>{time}</span>}</time>
+    <small>{person??'Chưa ghi người xác nhận'}</small>
+  </dd></div>
+}
 
 function CourseDetail({path,revision,close}:{path:string;revision:number;close():void}){
   const {data,feedback}=useReport<{course:Course;executions:(Row & {reportDate:string})[]}>(path,revision)
   const r=data?.course
   return <Drawer title="Chi tiết đợt điều trị" sub={r?r.patientName+' · '+r.patientCode+' · Đợt '+r.courseNo:'Hồ sơ điều trị'} close={close}>
     {feedback}
+    {r&&<dl aria-label="Mốc xác nhận hồ sơ" className={styles.milestones}>
+      <Milestone label="Hoàn thiện hồ sơ" date={r.checked} time={r.checkedTime} person={r.checkedBy}/>
+      {r.discharged?<Milestone label="Ghi ra viện" date={r.discharged} time={r.dischargedTime} person={r.recordedBy}/>:
+        <div><dt>Ra viện</dt><dd>Chờ ra viện</dd></div>}
+    </dl>}
     {r&&<dl className={s.detail}>
-      <dt>Ngày vào</dt><dd>{day(r.admitted)}</dd><dt>Hoàn thiện</dt><dd>{day(r.checked)}</dd>
-      <dt>Ra viện</dt><dd>{r.discharged?day(r.discharged):'Chờ ra viện'}</dd>
+      <dt>Ngày vào</dt><dd>{day(r.admitted)}</dd>
       <dt>Bệnh chính</dt><dd>{r.diagnosis||'Chưa ghi'}</dd>
       <dt>Bệnh kèm</dt><dd>{r.secondary.join(', ')||'Chưa ghi'}</dd>
-      <dt>Bác sĩ</dt><dd>{r.doctor??'Chưa ghi'}</dd><dt>Xác nhận ra viện</dt><dd>{r.recordedBy??'—'}</dd>
+      <dt>Bác sĩ</dt><dd>{r.doctor??'Chưa ghi'}</dd>
       <dt>Buổi đã làm / duyệt</dt><dd>{r.completed} / {r.total??'—'}</dd>
     </dl>}
     {data&&<><p>{new Set(data.executions.map(e=>e.reportDate)).size} ngày thực hiện · {data.executions.filter(e=>e.executionStatus==='COMPLETED').length} lần hoàn tất</p><h3>Thủ thuật trong đợt · {data.executions.length}</h3>
@@ -67,7 +76,8 @@ export function Discharges({revision,save}:{revision:number;save:(filter:Dischar
             <small>{r.patientCode} · {r.birthYear??'—'} · Đợt {r.courseNo}</small></td>
           <td data-field="Ngày vào">{day(r.admitted)}</td>
           <td data-field="Trạng thái"><strong>{r.discharged?'Đã ra viện':'Chờ ra viện'}</strong>
-            <small>{r.discharged?'Ra viện '+day(r.discharged):'Hoàn thiện '+day(r.checked)}</small></td>
+            <small>{r.discharged?'Ra viện '+day(r.discharged):'Hoàn thiện '+day(r.checked)} {' · '}
+              {r.discharged?r.dischargedTime:r.checkedTime}</small></td>
           <td data-field="Bệnh chính">{r.diagnosis??'Chưa ghi'}<small>Kèm · {r.secondary.join(', ')||'Chưa ghi'}</small></td>
           <td data-field="Buổi / duyệt">{r.completed} / {r.total??'—'}</td>
           <td data-field="Bác sĩ">{r.doctor??'—'}</td><td data-field="Xác nhận ra viện">{r.recordedBy??'—'}</td>

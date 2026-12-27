@@ -271,7 +271,17 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   await row(receiver).waitFor({state:'detached'})
   assert.deepEqual(await facts(),original)
   assert.equal((await receiver.get(path)).status(),404)
-  assert.equal((await pool.query("SELECT FROM audit_logs WHERE action_code='WEB_REVIEW_EXECUTION'")).rowCount,3)
+  const {rows:audits}=await pool.query(`SELECT entity_id,actor_user_id,after_state FROM audit_logs
+    WHERE action_code='WEB_REVIEW_EXECUTION'`)
+  assert.equal(audits.length,3)
+  assert.deepEqual(audits.map(a=>a.after_state.reviewId).sort(),after.recordHistory.reviews.map(r=>r.id).sort())
+  for(const audit of audits){
+    assert.equal(audit.entity_id,source.target)
+    assert.equal(audit.actor_user_id,source.recipient)
+    assert.equal(audit.after_state.courseId,source.course)
+    assert.equal(audit.after_state.status,'EXECUTION_REVIEWED')
+    assert.ok(!('evidence' in audit.after_state))
+  }
   const pending=await writer.get('reports/daily-executions/pending')
   assert.equal(pending.status(),200)
   assert.ok((await pending.text()).includes(source.day))
