@@ -97,5 +97,7 @@ export function gapFinder(s:Snapshot, programs:readonly Program[], targetMinutes
     }
     return n
   }
-  return {find,score}
+  // The solver can exchange parallel visits only if the tie-breaker ignores
+  // visit identities and looks exclusively at resource occupancy.
+  return {find,score:Object.assign(score,{occupancyOnly:true as const})}
 }

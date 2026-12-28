@@ -101,6 +101,13 @@ try {
   const board=await get(desk)
   const {plan}=board
   console.info('Đề xuất',plan?.immediate.length,'xếp sau',plan?.future.length,plan?.termination)
+  if(leaveRace){
+    assert.equal(plan.termination,'BEST_FOUND')
+    assert.equal(plan.immediate.length,3)
+    assert.equal(plan.future.length,2)
+    assert.equal(plan.skipped.length,3)
+    assert.ok(plan.skipped.every(v=>v.reason==='MISSING'))
+  }
   if(gapReview){
     const {testGapReview}=await import('./demo/gap-review.mjs')
     await testGapReview({desk,other,first,get,button,jobs,board,pool:fixture.pool})

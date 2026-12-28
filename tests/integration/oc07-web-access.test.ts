@@ -1889,15 +1889,16 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const signer=await asUser('doctor','DOCTOR')
   const course=await flow(signer,id)
   const recordRecipient=course.recipients.find((r:{name:string})=>r.name==='Hồ sơ có quyền ra viện').id
+  const firstRecipient=(await db.pool.query("SELECT id FROM users WHERE username='records'")).rows[0].id
   const courseId=course.courseId
   expect(ok(await call(host.port,tls.a,'/api/v1/courses/follow-up',{...base,...signer})).followUp)
     .toContainEqual(expect.objectContaining({visitId}))
   await send(signer,{action:'CLOSE_COURSE',visitId,courseId,visitVersion:course.visitVersion,courseVersion:course.courseVersion,
-    recordRecipient,decision:'Căn cứ kiểm thử'})
-  await flow(await asUser('records','RECORDS'),id,404)
-  const recipient=await asUser('discharge','RECORDS')
+    recordRecipient:firstRecipient,decision:'Căn cứ kiểm thử'})
+  await flow(await asUser('discharge','RECORDS'),id,404)
+  const recipient=await asUser('records','RECORDS')
   const initial=await flow(recipient,id)
-  expect(initial).toMatchObject({mayCompleteRecord:true,mayRecordDischarge:true,verified:false})
+  expect(initial).toMatchObject({mayCompleteRecord:true,mayRecordDischarge:false,verified:false})
   const ref={visitId,courseId,visitVersion:initial.visitVersion,recordId:initial.recordId,recordVersion:initial.recordVersion}
   await send(recipient,{...ref,action:'REQUEST_DETAIL',reason:' '},422)
   const requestDetail={...ref,action:'REQUEST_DETAIL',reason:'Đối chiếu căn cứ kết thúc'}
@@ -1918,12 +1919,46 @@ it('OC07 six positions from presence to treatment and protected release',async()
   expect((await flow(clinician)).followUp).toContainEqual(expect.objectContaining({visitId,status:'DETAIL_REQUESTED'}))
   await send(clinician,response)
   await send(clinician,response,409)
+  // 4.24: an answered issue still needs desk review. Transfer the same closed
+  // course, then request a second clarification without losing the first one.
+  // All these users sign in on station A. Each sign-in revokes the previous session.
+  await flow(recipient,id,401)
+  await flow(await asUser('discharge','RECORDS'),id,404)
+  const recordSender=await asUser('records','RECORDS')
+  const answered=await flow(recordSender,id)
+  expect(answered.query.reply).toBe(response.reply)
+  const transferRecord={...stamp,action:'TRANSFER_RECORD',visitVersion:answered.visitVersion,
+    current:{id:answered.recordId,version:answered.recordVersion},recipientId:recordRecipient}
+  ok(await sendReferral(recordSender,visitId,transferRecord))
+  await flow(recordSender,id,404)
+  await send(recordSender,{...requestDetail,recordVersion:answered.recordVersion},404)
+  const receiver=await asUser('discharge','RECORDS')
+  const assignedRecord=await flow(receiver,id)
+  expect(assignedRecord.query).toEqual(answered.query)
+  expect(assignedRecord.recordId).not.toBe(answered.recordId)
+  const transferredRef={...ref,recordId:assignedRecord.recordId,recordVersion:assignedRecord.recordVersion}
+  const retryIssue={...transferredRef,action:'REQUEST_DETAIL',reason:'Đối chiếu lần hai theo giấy thử'}
+  await send(receiver,retryIssue)
+  const pendingAgain=await flow(receiver,id)
+  expect(pendingAgain.query.id).not.toBe(response.queryId)
+  await send(receiver,{...transferredRef,recordVersion:pendingAgain.recordVersion,action:'COMPLETE_RECORD',
+    queryId:pendingAgain.query.id,confirmed:true,discharge:true},409)
+  const signerAgain=await asUser('doctor','DOCTOR')
+  await send(signerAgain,response,409)
+  const secondReply={...response,queryId:pendingAgain.query.id,reply:'Đã bổ sung lần hai'}
+  await send(signerAgain,secondReply)
   const checker=await asUser('discharge','RECORDS')
   const facts=await flow(checker,id)
-  expect(facts.query.reply).toBe(response.reply)
+  expect(facts.query.reply).toBe(secondReply.reply)
+  expect((await db.pool.query(`SELECT requested_by,reason,reply FROM course_record_queries
+    WHERE visit_id=$1 AND course_id=$2 ORDER BY requested_at`,[visitId,courseId])).rows).toEqual([
+    {requested_by:firstRecipient,reason:requestDetail.reason,reply:response.reply},
+    {requested_by:recordRecipient,reason:retryIssue.reason,reply:secondReply.reply},
+  ])
   expect(facts.completed).toBe(1)
-  const proof={...ref,recordVersion:facts.recordVersion,confirmed:true}
+  const proof={...transferredRef,recordVersion:facts.recordVersion,confirmed:true}
   await send(checker,{...proof,action:'DISCHARGE'},409)
+  await send(checker,{...proof,action:'COMPLETE_RECORD',queryId:response.queryId},409)
   await send(checker,{...proof,action:'COMPLETE_RECORD',queryId:randomUUID()},409)
   await send(checker,{...proof,action:'COMPLETE_RECORD',queryId:facts.query.id})
   const release={...proof,action:'DISCHARGE',recordVersion:(await flow(checker,id)).recordVersion}

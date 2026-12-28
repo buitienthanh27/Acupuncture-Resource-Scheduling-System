@@ -41,8 +41,14 @@ export async function checkPlan(ctx){
       assert.ok(q.release<=p.start||p.release<=q.start,'Overlapping appointments')
     }
   }
-  // A capped search may allocate a verified prefix but cannot certify a gap.
-  if(plan.termination==='CANDIDATE_LIMIT')assert.equal(plan.gap,null)
+  // Two full waves fit this synthetic hour. The remaining time is too short
+  // for the same work. A capped search is no longer sufficient here.
+  assert.equal(plan.termination,'BEST_FOUND')
+  assert.equal(plan.future.length,9)
+  assert.equal(plan.skipped.length,waiting-planned.length)
+  assert.ok(plan.gap)
+  assert.equal(plan.gap.targetReached,false)
+  assert.ok(plan.future.every(p=>p.start===plan.immediate[0].release))
   for(const g of plan.gap?.slots??[]){
     assert.ok(g.end<=snapshot.end&&g.end-g.start>=60000*g.requiredMinutes)
     for(const q of planned)if(q.bed===g.bed||q.parts[0].employee===g.employee){
@@ -53,8 +59,7 @@ export async function checkPlan(ctx){
   await capture(page,'Lịch giường trước khi phân')
   await button(page,/^Khoảng trống/).click()
   await page.getByRole('dialog',{name:'Khoảng có thể xếp'}).waitFor()
-  if(!plan.gap)await page.getByText(/Chưa có kết quả tính khoảng trống/).waitFor()
-  await capture(page,plan.gap?'Đối chiếu khoảng trống đủ nguồn lực':'Chưa đủ căn cứ công bố khoảng trống')
+  await capture(page,'Đối chiếu khoảng trống đủ nguồn lực')
   await page.keyboard.press('Escape')
   await button(page,'Bảng điều phối').click()
   return snapshot

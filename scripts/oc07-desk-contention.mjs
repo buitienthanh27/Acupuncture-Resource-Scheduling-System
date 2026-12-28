@@ -14,7 +14,8 @@ const browser=await chromium.launch({headless:!headed,executablePath:process.env
 const book=process.argv.includes('--namesakes')
 const surge=process.argv.includes('--surge')
 assert.ok(!(book&&surge))
-const waiting=surge?36:24
+const waiting=surge?Number(process.argv.find(arg=>arg.startsWith('--waiting='))?.split('=')[1]??36):24
+if(surge)assert.ok([30,36,40,50].includes(waiting))
 let db,demo
 const errors=[],pages=[],photos=[]
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
@@ -65,7 +66,7 @@ async function prepare(p){
     const proposal=button(p,surge?'Phân 9 lượt':/^Phân giường G01/)
     await proposal.waitFor()
     await p.getByRole('heading',{name:'Đang xem '+waiting+'/'+waiting,exact:true}).waitFor()
-    if(p===pages[0])await capture(p,surge?'36 người chờ, 9 đề xuất ngay':'24 người đủ điều kiện, một giường')
+    if(p===pages[0])await capture(p,surge?waiting+' người chờ, 9 đề xuất ngay':'24 người đủ điều kiện, một giường')
     await proposal.click()
     const review=p.getByRole('alertdialog')
     await review.waitFor()

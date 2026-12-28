@@ -99,6 +99,75 @@ function assertInputs(s: Snapshot, horizon: number) {
     throw new DomainError('INVALID_SNAPSHOT')
 }
 
+function directItem(v: Demand | undefined) {
+  if (!v || v.guard !== 'ELIGIBLE' || !v.orderId || v.orderVersion < 1 || v.waitUntil !== null ||
+      v.manual || v.needsExam || v.runWithDirect || v.prior.length || v.previousPrimary || v.items.length !== 1) return
+  const item = v.items[0]!
+  if (!item.device && !item.dependsOn.length && item.steps.length === 1 &&
+      item.steps[0]?.stepKind === 'DIRECT' && !item.steps[0].requiresDoctor) return item
+}
+
+function sameDirect(a: Demand, b: Demand | undefined) {
+  const x = directItem(a), y = directItem(b)
+  return !!x && !!y && x.procedureId === y.procedureId && x.versionId === y.versionId &&
+    x.steps[0]!.durationMinutes === y.steps[0]!.durationMinutes
+}
+
+// Every pair at the earliest start is legal. If N beds and N employees can
+// serve the next N interchangeable visits, priority forces all N to start
+// together. Every permutation leaves identical holds, load and gap scores.
+// Only the first differing (bed, employee) in the final JSON key matters.
+function parallelChoice(queue: readonly Demand[], index: number, options: Placement[]) {
+  const visit = queue[index]!
+  if (options.length < 4 || !directItem(visit)) return
+  const count = Math.sqrt(options.length)
+  if (!Number.isInteger(count) || queue.length - index < count) return
+  for (let j = 1; j < count; j++) {
+    if (!sameDirect(visit, queue[index + j])) return
+  }
+  const beds = new Set<string>(), employees = new Set<string>(), pairs = new Set<string>()
+  let first: Placement | undefined, firstKey = ''
+  for (const plan of options) {
+    const employee = plan.parts[0]!.employee
+    beds.add(plan.bed)
+    employees.add(employee)
+    const key = JSON.stringify([plan.bed, employee])
+    pairs.add(key)
+    if (!first || key < firstKey) { first = plan; firstKey = key }
+  }
+  if (beds.size === count && employees.size === count && pairs.size === options.length) return first
+}
+
+// With only direct work left, a swap of two beds preserves every future
+// placement if their occupancy and fixed-device availability are identical.
+// Keep employees distinct: their skills, hours and workloads can still differ.
+function bedClasses(s: Snapshot) {
+  const fixed = new Map<string, string[]>()
+  for (const m of s.machines) {
+    if (!m.location || m.admin !== 'ACTIVE' || m.mobility !== 'FIXED_TO_STATION') continue
+    const busy = s.holds.filter(h => h.kind === 'MACHINE' && h.id === m.id).map(h => [h.start, h.end])
+    const devices = fixed.get(m.location) ?? []
+    devices.push(JSON.stringify([m.device, busy]))
+    fixed.set(m.location, devices)
+  }
+  return (options: Placement[], holds: readonly Hold[]) => {
+    const keys = new Map<string, string>()
+    const keep = new Map<string, Placement>()
+    for (const p of options) {
+      let key = keys.get(p.bed)
+      if (!key) {
+        const busy = holds.filter(h => h.kind === 'BED' && h.id === p.bed).map(h => [h.start, h.end])
+        key = JSON.stringify([fixed.get(p.bed) ?? [], busy])
+        keys.set(p.bed, key)
+      }
+      const pair = key + p.parts[0]!.employee
+      const best = keep.get(pair)
+      if (!best || JSON.stringify(p.bed) < JSON.stringify(best.bed)) keep.set(pair, p)
+    }
+    return keep.values()
+  }
+}
+
 export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Result) => void,
   stopWhenAllFit = false, gapScore?: (plan:Schedule)=>number): Result {
   assertInputs(s, horizon)
@@ -107,6 +176,8 @@ export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Res
   const queue = cohort(s)
   const skipped: Result['skipped'] = []
   const schedule: Placement[] = []
+  const canExchange = !stopWhenAllFit && (!gapScore || ('occupancyOnly' in gapScore && gapScore.occupancyOnly === true))
+  const distinctBeds = canExchange && queue.every(v => v.guard !== 'ELIGIBLE' || directItem(v)) ? bedClasses(s) : null
   function finish() {
     const candidate: Result = { schedule: [...schedule], score: score(s, schedule, horizon), horizon,
       termination: 'BEST_FOUND', exploredCount: s.policy.candidates - budget.left, skipped: [...skipped] }
@@ -137,12 +208,21 @@ export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Res
     }
     if (!options.length || waiting) {
       skipped.push({ visit: v.id, reason: waiting ? 'WAIT_REVIEW' : v.guard === 'ELIGIBLE' ? 'NO_SLOT' : v.guard })
+      let next = i + 1
+      // Only reuse a complete negative search, with exactly the same holds.
+      // Never carry it past a different order, guard, wait or manual request.
+      while (!options.length && sameDirect(v, queue[next])) {
+        skipped.push({ visit: queue[next]!.id, reason: 'NO_SLOT' })
+        next++
+      }
       if (waiting && options.length) finish()
-      else search(i + 1, holds)
-      skipped.pop()
+      else search(next, holds)
+      skipped.length -= next - i
       return
     }
-    for (const option of options) {
+    const first = canExchange && parallelChoice(queue, i, options)
+    const choices = first ? [first] : distinctBeds && options.length > 1 ? distinctBeds(options, holds) : options
+    for (const option of choices) {
       schedule.push(option)
       search(i + 1, [...holds, ...claims(option)])
       schedule.pop()

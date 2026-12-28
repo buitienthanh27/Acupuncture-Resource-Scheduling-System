@@ -4,6 +4,8 @@
 
 ## OC07-POS-28-S6 · Điều phối ca đông
 
+Chỉ rút gọn lựa chọn đã chứng minh tương đương trong cùng lần tính. Giữ quy tắc thứ tự, quyền, kiểm lại khi ghi và không giữ chỗ cho kế hoạch tương lai. [Đo trước và sau trên năm mẫu](evidence/oc07-dispatch-peak-proof.md) · [Điều kiện còn thiếu theo từng mã OC-07](evidence/oc07-local-queue.md).
+
 Khi có cảnh báo lịch đổi, sơ đồ co theo chiều cao còn lại để giữ đủ chín giường. Tách kết quả chưa tính hết với kết quả đã xác định không còn khoảng trống. [Kiểm hai quầy, bàn giao và mất phản hồi trên Chrome](evidence/oc07-peak-shift.md).
 
 ## OC07-POS-25-S2 · Chọn mẫu trên Bàn khám
