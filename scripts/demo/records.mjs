@@ -85,6 +85,7 @@ export async function reviewCombinedRecords({checker,receiver,fixture,click,butt
 
 // Continue the real clinical run after cleanup. Independent browser sessions, no SQL shortcuts.
 export async function reviewRecords({station,doctor,tech,id,click,button,confirm,layout,errors}){
+  const {inspectSummary}=await import('./visit-summary.mjs')
   const [desk,release,other]=await Promise.all([1,2,0].map(station))
   for(const x of [desk,release,other])x.page.on('pageerror',e=>errors.push(e.message))
   await Promise.all([desk.login('records','RECORDS'),release.login('discharge','RECORDS'),other.login('doctor2','DOCTOR')])
@@ -235,6 +236,11 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   assert.equal(handoff.query.reply,secondReply)
   console.info('OK · Trả lần hai, lịch sử đúng đợt và người nhận, bàn phím và cảm ứng')
   await layout(release,'record-release')
+  const summary=await inspectSummary(release.page,'ps-records')
+  assert.equal(summary.visitId,id)
+  assert.ok(summary.summary.record.completedAt)
+  assert.equal(summary.summary.record.dischargedAt,null)
+  assert.equal((await desk.get('worklist/'+summary.id+'/summary')).status(),404)
   const [written]=await Promise.all([
     release.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/courses/'+before.courseId+'/discharge')),
     submit(release,'Ghi nhận ra viện','Xác nhận ra viện')

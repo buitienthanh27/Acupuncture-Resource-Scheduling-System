@@ -1,3 +1,4 @@
+import PatientSummaryPanel from '../../components/PatientSummaryPanel'
 import SearchSelect from '../../components/SearchSelect'
 import DispatchGaps,{TimeBudget} from '../../components/DispatchGaps'
 import useDispatchGaps from '../../hooks/useDispatchGaps'
@@ -93,7 +94,7 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
   const [selection,choose]=useState(''),[axis,scale]=useState('bed')
   const stage=useRef<HTMLDivElement>(null)
   const [manual,setManual]=useEditorState('dispatch-manual-visit','')
-  const [drawer,open]=useState<'visit'|'gaps'|'alerts'|'absent'|'due'|'tasks'|null>(null)
+  const [drawer,open]=useState<'visit'|'guide'|'gaps'|'alerts'|'absent'|'due'|'tasks'|null>(null)
   const manageTasks=can(data,'WORK_PREFERENCES')&&!!data.tasks
   const [proxyStep,chooseProxy]=useState<string|null>(null)
   function inspect(id:string){choose(id);open('visit')}
@@ -122,6 +123,8 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
   const matches=(v:BoardVisit)=>keyText([caption(v.visitId),...v.methods].join(' ')).includes(keyText(query))
   const queue=waiting.filter(v=>bucket(v)===filter&&matches(v))
   const active=all.find(v=>v.visitId===selection)
+  const guideEligible=active?.state==='QUEUED_FOR_BED'&&active.methods.length>0&&can(data,'REFERRAL_TARGETS')
+  const firstGuide=guideEligible&&!active.guiding&&!active.guidanceDone&&can(data,'ASSIGN_GUIDE')
   const immediate=plan?.immediate??[]
   const ready=immediate.length>0 && immediate.every(p=>{
     const v=all.find(x=>x.visitId===p.visit)
@@ -129,8 +132,9 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
   })
   const hasOverlap=(p:Placement)=>p.parts.some(d=>d.kind==='DIRECT'&&p.parts.some(r=>r.kind==='MACHINE_RUN'&&d.start<r.end&&d.end<=r.end))
   const location=(id:string|null)=>[bed(id)?.zone,bed(id)?.code].filter(Boolean).join(' / ')
-  const summary=(p:Placement)=>[caption(p.visit),location(p.bed),team(p.parts)].join(' · ')
   const resource=(id:string|null)=>data.machines.find(m=>m.id===id)?.code
+  const summary=(p:Placement)=>[caption(p.visit),location(p.bed),
+    ...new Set(p.parts.map(part=>resource(part.equipment))),team(p.parts)].filter(Boolean).join(' · ')
   const phaseName=(p:{kind:string;equipment:string|null})=>[label[p.kind]??p.kind,resource(p.equipment)].filter(Boolean).join(' · ')
   function allocate(){
     if(!ready||!plan)return
@@ -261,6 +265,7 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
               <div><strong>{active?caption(selection):plan?'Chưa có lượt phân ngay':'Kiểm tra ca và chính sách'}</strong>
                 <small>{active?next(active,data):plan?'Tính lúc '+time(plan.asOf)+' · '+plan.future.length+' lượt xếp sau':''}</small></div>}
             {(active||selectedPlan)&&<button onClick={()=>inspect(active?.visitId??selectedPlan!.visit)}>Xem chi tiết</button>}
+            {firstGuide&&<button disabled={control.busy} onClick={()=>open('guide')}>Giao hướng dẫn</button>}
             {can(data,'ALLOCATE')&&target&&plan?.options.some(o=>o.visit===target)&&
               <button disabled={control.busy} onClick={()=>setManual(target)}>Phân thủ công</button>}
             {!automatic&&can(data,'ALLOCATE')&&immediate.length>0&&(!active||current&&immediate.includes(current))&&
@@ -292,9 +297,16 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
     {drawer==='gaps'&&<Sheet title="Khoảng có thể xếp" dismiss={()=>open(null)}>
       <DispatchGaps data={data} openings={openings} room={room}/>
     </Sheet>}
+    {drawer==='guide'&&<Sheet title="Giao hướng dẫn" dismiss={()=>open(null)} busy={control.busy}>
+      {active&&firstGuide?<GuideAssignment key={active.visitId} quick board={data} visit={active} viewer={viewer}
+        caption={caption(active.visitId)} control={control} done={()=>open(null)}/>:
+        <p role="alert">Lượt hoặc quyền đã thay đổi. Kiểm tra lại hàng chờ.</p>}
+    </Sheet>}
     {drawer==='visit'&&<Sheet title={active?caption(selection):'Lượt đã thay đổi'} dismiss={()=>open(null)} busy={control.busy}>
       {!active?<p>Kiểm tra lại danh sách hiện tại.</p>:<>
-        <strong>{[location(current?.bed??active.bed),next(active,data)].filter(Boolean).join(' · ')}</strong>
+        <div className={s.line}><strong>{[location(current?.bed??active.bed),next(active,data)].filter(Boolean).join(' · ')}</strong>
+          {can(data,'READ_DETAIL')&&<PatientSummaryPanel visitId={active.visitId} code={byId.get(active.visitId)?.patientCode??''}/>}
+        </div>
         {plan&&<TimeBudget plan={plan} visit={active.visitId}/>}
         <CourseOverrun key={active.visitId+'/'+active.overrun?.courseVersion} visit={active} data={data}
           control={control} caption={caption(active.visitId)}/>
@@ -309,7 +321,7 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
               action:'Xác nhận đã ra về',run:()=>void control.send(data,{action:'REVIEW_DEPARTURE',visitId:active.visitId,
                 visitVersion:active.version,reviewId:review.id,reviewVersion:review.version,confirmed:true},'Đã ghi nhận người bệnh ra về.')})
           }}>Người bệnh đã ra về</button>}
-        {((active.state==='QUEUED_FOR_BED'&&active.methods.length>0)||active.guiding||active.guidanceDone)&&can(data,'REFERRAL_TARGETS')&&
+        {(guideEligible||active.guiding||active.guidanceDone)&&can(data,'REFERRAL_TARGETS')&&
           <GuideAssignment key={'guide/'+active.visitId} board={data} visit={active} viewer={viewer}
             caption={caption(active.visitId)} control={control} done={()=>open(null)}/>}
         {active.issues.toReversed().map(i=><IssuePanel key={i.id} data={data} control={control} v={active} issue={i}/>)}

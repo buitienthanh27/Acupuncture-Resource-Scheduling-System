@@ -8,10 +8,9 @@
 .heading,.panelHeader{justify-content:space-between}
 .heading p,.panelHeader p,.subtle,.main small,.drawer small{color:var(--cf-secondary)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--cf-space);flex:1;align-items:start}
-.layout:has(.panel){grid-template-columns:minmax(0,1fr) minmax(275px,360px)}
 .results,.panel{min-width:0;min-height:0;background:var(--cf-surface);border:1px solid var(--cf-rule);border-radius:var(--cf-radius)}
 .results{align-self:stretch;display:flex;flex-direction:column}
-.panel{position:sticky;top:0;overflow:hidden}
+.panel{overflow:hidden}
 .panelHeader,.panelBody{padding:var(--cf-space)}
 .panelHeader{border-bottom:1px solid var(--cf-rule)}
 .panelBody,.panelBody form,.dateForm,.drawerBody fieldset{display:grid;gap:12px}
@@ -89,9 +88,26 @@ dialog[open]:has(>.activity)>:not(.activity){flex-shrink:0}
 .history .discharge{display:grid;gap:3px;margin:4px 0;color:var(--cf-text);line-height:1.45}
 .history .discharge strong{color:var(--cf-green)}
 .history .discharge time{font-variant-numeric:tabular-nums}
+@media(width>900px){
+  .layout{min-height:18rem;grid-template-rows:minmax(0,1fr);align-items:stretch}
+  .layout:has(.panel){grid-template-columns:minmax(540px,1fr) minmax(0,1fr)}
+  .results :global([role=tablist]){flex-wrap:wrap}
+  .panel{display:grid;grid-template-rows:auto minmax(0,1fr)}
+  .panelHeader,.panelBody{padding-inline:clamp(16px,1.65vw,28px)}
+  .panelBody{display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;scroll-padding:8px}
+  .panelBody>*{flex:none}
+  .panelBody>button{align-self:flex-start}
+  .historyLinks{margin-top:auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--cf-selection-surface)}
+  .historyLinks h3{font-size:14px}
+  .historyLinks button{font-size:14px}
+  .shortcuts{flex-wrap:wrap}
+}
+@media(min-width:1200px) and (min-height:840px){
+  .panelHeader,.panelBody{padding-block:20px}
+  .panelBody{gap:16px}
+}
 @media(max-width:900px){
-  .layout:has(.panel){grid-template-columns:minmax(0,1fr)}
-  .panel{position:relative;grid-row:1}
+  .panel{grid-row:1}
   .desk>header{flex-wrap:wrap}
 }
 @media(max-width:520px){
@@ -160,4 +176,18 @@ dialog[open]:has(>.activity)>:not(.activity){flex-shrink:0}
 }
 
 .shortcuts{display:flex;gap:6px;flex-wrap:wrap}
+.main .measure .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.main .measure small{margin-top:-7px}
+.main .measure .check{display:flex;align-items:center;min-height:44px;gap:10px}
+.main .measure .check input{margin:0;flex:none}
+.main .measure button{width:100%}
+.main .measure{gap:8px}
+.shortcuts button.compare{background:var(--cf-tint);color:var(--cf-green);border-color:transparent}
+.shortcuts button.compare:enabled:hover{background:var(--cf-green);color:white}
 @media(max-width:680px){.shortcuts{flex-direction:column}}
+@media(max-width:520px){
+  .rows li:has(.shortcuts){grid-template-columns:minmax(0,1fr)}
+  .rows li>.dates:empty{display:none}
+  .rows li>.shortcuts{flex-direction:row}
+  .shortcuts button{flex:1 1 auto;padding-inline:6px}
+}

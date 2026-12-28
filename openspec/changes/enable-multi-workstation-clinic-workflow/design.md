@@ -22,6 +22,12 @@ Loại trừ ghi ngoại tuyến, đồng bộ nhiều CSDL, API truyền hồ s
 
 ## Decisions
 
+### POS-27-S9 · Patient Summary Panel · phương án B
+
+Từ Tiếp nhận, mở hồ sơ có lượt hoặc chi tiết lượt. Tại năm vị trí còn lại, dùng ngay trong ngữ cảnh của việc được chọn. Đọc theo khóa công việc, đối chiếu ID lượt và vị trí. Backend kiểm READ_DETAIL và lọc lại theo cùng truy vấn danh sách việc trong một câu SQL. Chỉ truy vấn khi xem một việc, không tải tóm tắt cả hàng chờ. Không thay payload danh sách, không cache bền. Thay người hoặc vị trí phải hủy yêu cầu cũ. Tận dụng sự kiện và lần tải lại hiện có.
+
+Chỉ hiển thị mốc có căn cứ trên lượt. Hướng dẫn không có giờ bắt đầu riêng, chỉ hiện giờ hoàn tất nếu đã ghi. Thời điểm phân giường là lúc tạo phiên hợp lệ, không phải giờ bắt đầu điều trị. Gắn hoàn thiện và ra viện của đợt với lượt có việc Hồ sơ tương ứng. Giữ nút tác nghiệp và đồng hồ ở vị trí cũ. Lượt chưa có mã nghiệp vụ riêng dùng ngày và giờ đến kèm mã rút gọn chỉ để nhận diện.
+
 **Ưu tiên triển khai theo [đối chiếu BRD](../../../Docs/requirements/oc07-brd-review.md) và 10 xác nhận của chủ dự án.** Chốt luồng vận hành trước. Tạm hoãn tính công, phân bổ tiền công và vật tư y tế. Giữ lịch sử người thực hiện, lượt khám và chống đếm trùng. Phần giá nền đã kiểm giữ nguyên, chưa mở tính công hay quyền kho. Các yêu cầu liên quan tiếp tục lưu để làm sau.
 
 - D01. Giờ cá nhân do chính nhân viên khai báo. Điều phối chỉnh tăng ca có phiên bản, người và thời điểm. Tính lại giờ ngừng nhận dựa trên cuối ca, kiểm cả nhân lực, giường, máy, đệm và mốc chờ. Tìm một khoảng khả thi liên tục mục tiêu 30 phút sau khi bảo vệ các lượt trước. Chỉ dồn phần chưa thực hiện. Chuyển nguyên điều trị chưa bắt đầu sang chiều cần xác nhận có mặt mới và liên kết kết quả khám sáng, không nhân đôi lượt khám. Không lấy lịch dự kiến làm hồ sơ thực tế. Lưu mốc kết thúc trước lần tăng đầu tiên của ca. Theo ĐP08B, giờ khai riêng cần bao phủ phần người đó phải làm trong thời gian tăng thêm, kể cả giám sát và đệm. Không có giờ riêng thì giới hạn về mốc ban đầu cho việc mới. Không cộng dồn mặc định sau hai lần tăng. Dùng cùng điều kiện cho ghép bàn, hướng dẫn, phân giường, xem trước, đặt tay, Auto và dự báo.
@@ -125,7 +131,7 @@ sequenceDiagram
       Q->>S: Tạo và tiếp nhận theo căn cứ thực tế
       S->>S: Lưu hồ sơ sau đối chiếu
     else Khách cũ có sổ ký khớp chỉ định hiện hành
-      Q->>S: Đã đối chiếu sổ và tiếp nhận
+      Q->>S: Tiếp nhận theo sổ sau khi xác nhận có mặt và sổ khớp
     else Khách cũ cần khám hoặc xác minh
       Q->>S: Xác nhận có mặt và chọn đúng nguồn
     end
@@ -343,7 +349,8 @@ Migration 081 sau 080 lưu từng lần sửa EXE-11 sau hoàn thiện trong `co
 
 - **Đọc trước khi ghi.** Tiếp nhận mở ô tìm hoặc quét trên toàn kho được phép, lượt còn việc bên dưới. Giới hạn trường trả về theo quyền cả khi kết quả chỉ có một người. Xem trước đúng người, lượt và phiên bản đợt. Đọc và quét không mở lượt. Danh sách bệnh nhân cho lưu riêng, mở ba ngày có hoạt động gần nhất trên cùng dòng theo ngày Việt Nam, mở rộng theo khoảng. Lượt hôm nay đếm theo lượt, mặc định chưa xong, chuyển sang đã xong, đã rời hoặc tất cả. Tạm vắng không tăng số đang có mặt.
 - **Định danh.** Giữ ID nội bộ và mọi mã cũ. Đề xuất dùng bộ sinh số của PostgreSQL cùng ràng buộc duy nhất cho mã mới dạng BN-000123, kiểm va chạm với mã cũ trước nâng cấp. Không dùng MAX+1, không đặt lại theo năm, không cam kết lấp số trống sau hoàn tác. Phân biệt ngày đủ, chỉ năm, chưa rõ cần bổ sung. Tên, năm sinh hoặc điện thoại chỉ gợi ý đối chiếu. Cho xác nhận hai người khác nhau khi đủ dữ kiện. Kiểm lại khi ghi, chặn xung đột định danh duy nhất và tình huống chưa phân biệt được.
-- **Một thao tác tại quầy.** “Tạo và tiếp nhận” phân biệt đã lưu người với đã mở lượt. “Đã đối chiếu sổ và tiếp nhận” kiểm lại hiện diện, quyền, ca, lượt mở và phiên bản chỉ định trên máy chủ. Nếu sổ đổi, không tự áp dụng bản mới. Khi đã mở lượt, trả đúng lượt để tiếp tục kiểm tra. Không mang phê duyệt riêng từng lượt, kết quả đo hoặc thời điểm khám cũ sang lượt mới.
+- **Một lần xác nhận tại quầy.** “Tạo và tiếp nhận” phân biệt đã lưu người với đã mở lượt. Từ dòng tìm ở Tiếp nhận hoặc từ hồ sơ, “Đối chiếu sổ” mới tải tóm tắt. “Tiếp nhận theo sổ” là lần xác nhận có mặt và khớp sổ ngay trong hộp đó. Máy chủ kiểm lại hiện diện, quyền, ca, lượt mở và phiên bản chỉ định. Nếu sổ đổi, không tự áp dụng bản mới. Khi đã mở lượt, trả đúng lượt để tiếp tục kiểm tra. Không mang phê duyệt riêng từng lượt, kết quả đo hoặc thời điểm khám cũ sang lượt mới.
+- **Giao hướng dẫn lần đầu.** Từ lượt được chọn, mở danh sách đủ điều kiện, xem tải, chọn một người và xác nhận ngay trong ngăn. Giữ đường vào từ chi tiết. Bàn giao cho người khác phải xác nhận riêng việc thu hồi quyền của người cũ.
 - **Tranh chấp và mất phản hồi.** Mỗi bước ghi độc lập có phạm vi chống lặp, khóa và kiểm lại đúng người, đợt và lượt liên quan. Ghi kết quả, nhật ký và chống lặp cùng giao dịch từng bước, phát sự kiện sau commit. Nếu ca đóng sau khi tạo, trả mã người và nguyên nhân chưa nhận. Nếu chưa rõ kết quả, đối chiếu từng bước theo LAN-04 trước khi cho tiếp tục. Hai trạm không mở hai lượt hoạt động. Thu quyền chặn cả đọc lại kết quả. Chưa chốt giao diện API mới.
 - [BN09A–BN16A](../../../Docs/requirements/oc07-patient-review.md#7-tám-quyết-định-tiếp-theo) chốt trả focus sau khi xong, chuyển nháp sang lưu riêng khi hết giờ, nhắc nhẹ khi thiếu năm sinh và thống kê theo ngày thực đến. Tách lượt hẹn khỏi lượt có mặt. Sai lệch căn cước, kết luận sau đo và nhận nhầm dùng đúng người có quyền và giữ vết.
 - Đối chiếu người nghi trùng theo trang 50 hồ sơ. Sau trang cuối, yêu cầu xác nhận rõ và gửi mã ngắn của chuỗi ID và phiên bản đã xem. Máy chủ dựng lại chuỗi trong giao dịch ghi và kiểm dữ kiện phân biệt. Hồ sơ mới hoặc đã sửa làm mã cũ mất hiệu lực.

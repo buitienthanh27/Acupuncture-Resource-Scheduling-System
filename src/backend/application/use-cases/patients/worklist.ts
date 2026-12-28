@@ -36,6 +36,8 @@ function next(row: Candidate) {
 export class ReadWorklist {
   constructor(private readonly source: WorklistReader) {}
   async execute(tx: TransactionContext, viewer: WorkViewer, filter: WorkFilter): Promise<WorkResult> {
+    if (filter.summary && (!filter.id || (viewer.actions && !viewer.actions.includes('READ_DETAIL'))))
+      throw new DomainError('FORBIDDEN')
     if (filter.reminders && !['TECHNICIAN','DISPATCH'].includes(viewer.position)) throw new DomainError('FORBIDDEN')
     const rows = await this.source.read(tx, viewer, filter)
     const items: WorkItem[] = []
@@ -43,6 +45,7 @@ export class ReadWorklist {
       if (!visible(viewer,row) || (filter.id && row.id !== filter.id) || (filter.reminders && !row.reminder)) continue
       const { id, kind, visitId, patientCode, patientName, status, version } = row
       items.push({ id, kind, visitId, visitVersion:row.visitVersion, measured:row.measured,
+        ...(filter.summary && row.summary ? {summary:row.summary} : {}),
         patientCode, patientName, status, version, next:next(row),
         services:kind === 'PHASE' || kind === 'GUIDANCE' ? row.services : [],
         ...(kind==='RECORD'&&row.closedCourse?{pending:row.recordReview==='VERIFIED'?'DISCHARGE' as const:

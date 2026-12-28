@@ -8,6 +8,8 @@
 
 ## What Changes
 
+- POS-27-S9 · Dùng chung tóm tắt tiến trình theo lượt cho sáu vị trí web, ưu tiên tra tại Tiếp nhận. Giữ nguyên quyền xử lý, luồng nghiệp vụ và dữ liệu gốc.
+
 - POS-25-S9 thử Drizzle ORM trong CRUD Nhóm bệnh, Bệnh chi tiết và Phòng. Đối chiếu SQL thuần trên cùng PostgreSQL, giữ nguyên hành vi API, dữ liệu và phân quyền.
 
 **Trải nghiệm web dùng chung.** Áp dụng [chuẩn frontend](../../../Docs/design/frontend.md) cho bảy module. Tái sử dụng component, thống nhất chuyển động và cách báo kết quả. Review theo tác vụ, quyền và khả năng truy cập. Stitch là nguồn tham khảo tùy chọn. Giữ nguyên phạm vi đã giao và tiêu chí nghiệp vụ.

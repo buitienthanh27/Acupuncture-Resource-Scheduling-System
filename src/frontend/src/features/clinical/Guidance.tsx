@@ -1,3 +1,4 @@
+import PatientSummaryPanel from '../../components/PatientSummaryPanel'
 import {useEffect,useState} from 'react'
 import {useConfirmation} from '../Confirmation'
 import {request} from '../resources/api'
@@ -9,7 +10,7 @@ import s from './Guidance.module.css'
 interface Target {id:string;name:string;inProgress:number}
 interface Assignment {id:string;version:number;visitId:string;recipientId:string;status:'ASSIGNED'|'IN_PROGRESS'}
 interface Directory {desk:'GUIDE';epoch:string;configVersion:number;targets:Target[];assignments:Assignment[]}
-interface DispatchProps {board:Board;visit:BoardVisit;caption:string;control:Control;viewer:string;done():void}
+interface DispatchProps {board:Board;visit:BoardVisit;caption:string;control:Control;viewer:string;quick?:boolean;done():void}
 
 export function GuideAssignment(props:DispatchProps){
   const {board,visit,viewer,control}=props
@@ -29,11 +30,11 @@ export function GuideAssignment(props:DispatchProps){
   if(!data||data.desk!=='GUIDE'||board.epoch!==data.epoch||board.configVersion!==data.configVersion||!!current!==visit.guiding)
     return <div role="alert">Cần cập nhật phân công hướng dẫn.
       <button onClick={control.refresh} disabled={control.busy}>Tải lại</button></div>
-  return <Chooser {...props} key={[visit.visitId,visit.version,current?.id,current?.version].join('/')}
+  return <Chooser {...props} key={[board.epoch,board.configVersion,visit.visitId,visit.version,current?.id,current?.version].join('/')}
     targets={data.targets} current={current} reading={snapshot.source!==board}/>
 }
 
-function Chooser({board,visit,control,caption,done,targets,current,reading}:DispatchProps&{
+function Chooser({board,visit,control,caption,done,targets,current,reading,quick}:DispatchProps&{
   targets:Target[];current:Assignment|undefined;reading:boolean
 }){
   const [choice,select]=useState('')
@@ -42,16 +43,20 @@ function Chooser({board,visit,control,caption,done,targets,current,reading}:Disp
   const previous=targets.find(t=>t.id===current?.recipientId)
   const target=targets.find(t=>t.id===choice&&t.id!==current?.recipientId)
   const label=current?'Bàn giao hướng dẫn':'Giao hướng dẫn'
+  const direct=quick&&!current
+  const consequence='Chờ hoàn tất hướng dẫn trước khi phân giường.'
   function assign(to:Target){
+    if(reading||control.busy||!can(board,'ASSIGN_GUIDE'))return
     const action=()=>void control.send(board,{action:'ASSIGN_GUIDE',visitId:visit.visitId,
       visitVersion:visit.version,recipientId:to.id,current:current?{id:current.id,version:current.version}:null
     },current?'Đã bàn giao hướng dẫn.':'Đã giao hướng dẫn.').then(ok=>{if(ok)done();else fail(true)})
+    if(direct)return action()
     ask({title:label+'?',action:label,run:action,message:caption+' · '+to.name+'. '+(current?
       'Người cũ sẽ không còn quyền cập nhật lượt này. Người mới cần nhận lại.':
-      'Chờ hoàn tất hướng dẫn trước khi phân giường.')})
+      consequence)})
   }
   return <section className={s.assign} aria-label="Phân công hướng dẫn">
-    <h3>Hướng dẫn</h3>
+    <h3>{direct?caption:'Hướng dẫn'}</h3>
     {current&&<p>{previous?.name??'Người đã được giao'} · {current.status==='IN_PROGRESS'?'Đang hướng dẫn':'Chờ nhận'}</p>}
     {!targets.length?<p>Chưa có nhân viên hướng dẫn đủ điều kiện trong ca.</p>:
       <fieldset disabled={control.busy||reading||!can(board,'ASSIGN_GUIDE')}>
@@ -61,8 +66,12 @@ function Chooser({board,visit,control,caption,done,targets,current,reading}:Disp
             onChange={()=>select(t.id)}/>
           <span>{t.name}</span><small>{t.inProgress} đang hướng dẫn</small>
         </label>)}
+        {direct&&<div className={s.review} role="status">
+          {target&&<strong>{caption} → {target.name}</strong>}
+          <span>{consequence}</span>
+        </div>}
         {can(board,'ASSIGN_GUIDE')&&<Action busy={control.busy} disabled={!target||reading}
-          onClick={()=>target&&assign(target)}>{label}</Action>}
+          onClick={()=>target&&assign(target)}>{direct?'Xác nhận giao':label}</Action>}
       </fieldset>}
     {failed&&<p role="alert">Chưa xác nhận được thay đổi. Đối chiếu phân công mới trước khi thử lại.</p>}
     {modal}
@@ -79,7 +88,9 @@ function GuideJob({job,source,control}:{job:Job;source:Stamp;control:Control}){
   const send=()=>void control.send(source,{action,visitId:job.visitId,visitVersion:job.visitVersion,
     current:{id:job.id,version:job.version}},started?'Đã hoàn tất hướng dẫn.':'Đã nhận hướng dẫn.')
   return <li className={s.job}>
-    <div><h3>{job.patientName}</h3><small>{job.patientCode}</small></div>
+    <div><div><h3>{job.patientName}</h3><small>{job.patientCode}</small></div>
+      {can(source,'READ_DETAIL')&&<PatientSummaryPanel visitId={job.visitId} code={job.patientCode}/>}
+    </div>
     <p>{job.services.join(' · ')||'Chưa có thông tin thủ thuật'}</p>
     <div className={s.vitals}>
       <span>{job.measured?'Đã đo huyết áp':'Chưa xác nhận đo huyết áp'}</span>

@@ -50,6 +50,16 @@ export {deskPost} from '../../apis/clinical.api'
 export function deskStamp(source:Stamp){
   return {expectedRecoveryEpoch:source.epoch,expectedConfigVersion:source.configVersion}
 }
+export function canCheckIn(person:Person,state:DeskState,can:(action:string)=>boolean){
+  return !person.currentVisit&&state.accepting&&!!state.windowKey&&person.active&&can('CHECK_IN')
+}
+export function canCompareBook(person:Person,state:DeskState,can:(action:string)=>boolean){
+  return canCheckIn(person,state,can)&&can('LOOKUP')&&can('READ_DETAIL')&&can('REUSE_ORDER')&&person.course?.status==='ACTIVE'
+}
+export function arrivalCommand(person:Person,state:DeskState){
+  return {action:'CHECK_IN',present:true,patientId:person.id,patientVersion:person.version,
+    courseId:person.course?.id??null,courseVersion:person.course?.version??null,windowKey:state.windowKey}
+}
 export function commandBody(source:Stamp,command:Command,next?:Command){
   return {...deskStamp(source),command,...(next&&{next:{...next,key:crypto.randomUUID()}})}
 }

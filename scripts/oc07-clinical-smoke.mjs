@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {inspectSummary} from './demo/visit-summary.mjs'
 import {capture} from './demo/workspace-readiness.mjs'
 import { startLocalWeb } from './web.mjs'
 import { sandbox } from './demo/database.mjs'
@@ -34,11 +35,12 @@ const workspaceReadiness=process.argv.includes('--workspace-readiness')
 const touchDispatch=workspaceReadiness&&process.argv.includes('--touch-dispatch')
 const interruptWorkspace=process.argv.includes('--interrupt-workspace')
 const paperClosure=process.argv.includes('--paper-closure')
+const summaryReview=process.argv.includes('--summary')
 let fixture,recordPolicy
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
   periodPolicy:periodReview?.policy,
   legacyPolicy:recordRecheck?async(...args)=>recordPolicy?.(...args)??null:undefined,
-  ...(templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||changedInsertion||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
+  ...(summaryReview||templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||changedInsertion||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -179,6 +181,15 @@ clinicalSmoke: try {
     for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,680]]){
       await x.page.setViewportSize({width,height})
       await x.page.evaluate(()=>document.fonts.ready.then(()=>undefined))
+      if(file==='dispatch'&&width>=1024){
+        const beds=x.page.locator('button[data-state][aria-current]').filter({hasText:/G\d{2}/})
+        assert.equal(await beds.count(),9)
+        const hidden=await beds.evaluateAll(nodes=>nodes.filter(node=>{
+          const box=node.getBoundingClientRect()
+          return !node.contains(document.elementFromPoint(box.left+box.width/2,box.bottom-3))
+        }).map(node=>node.querySelector('strong')?.textContent))
+        assert.deepEqual(hidden,[],file+' '+width+' giường bị che')
+      }
       assert.deepEqual(await x.page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,main section')].filter(
         e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>[e.tagName,e.clientWidth,e.scrollWidth])),[],file+' '+width)
       if(process.env.CLINICFLOW_SHOTS)await x.page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SHOTS+'/'+file+width+'.png'})
@@ -847,6 +858,23 @@ clinicalSmoke: try {
   assert.equal(await pair.isChecked(),true)
   assert.equal((await board()).visits.find(v=>v.visitId===id).signedPair,false)
   await layout(a,'doctor')
+  const examSummary=await inspectSummary(a.page,'ps-doctor')
+  assert.equal(examSummary.visitId,id)
+  assert.ok(examSummary.summary.examination.startedAt)
+  assert.equal(examSummary.summary.allocation,null)
+  const front=summaryReview?await station(1):null
+  if(front){
+    await fixture.pool.query("UPDATE patients SET birth_date='1986-03-19',birth_year=1986,gender='FEMALE' WHERE internal_code='CF7-01'")
+    await front.login('reception','RECEPTION')
+    await front.page.getByRole('searchbox',{name:'Tìm bệnh nhân'}).fill('CF7-01')
+    await front.page.getByRole('button',{name:'Mở hồ sơ CF7-01'}).click()
+    const panel=front.page.getByRole('complementary',{name:'Hồ sơ bệnh nhân'})
+    await panel.getByText('Đang khám',{exact:true}).waitFor()
+    const actual=await panel.locator('time').evaluateAll(nodes=>nodes.map(n=>n.dateTime))
+    assert.deepEqual(actual,[examSummary.summary.arrivedAt,examSummary.summary.measuredAt,examSummary.summary.examination.startedAt])
+    await capture(front.page,'ps-exam',panel)
+    await showStation(a.page)
+  }
   if(sequential)await pair.uncheck()
   if(draftHandoff){
     // Keep the old signed request in transit. Change just the assignment in this disposable schema,
@@ -898,6 +926,16 @@ clinicalSmoke: try {
     await confirm(a,'Ký chỉ định')
   }
   await button(b,/^Phân giường G/).waitFor()
+  if(front){
+    await showStation(front.page)
+    const panel=front.page.getByRole('complementary',{name:'Hồ sơ bệnh nhân'})
+    await panel.getByText('Chờ giường',{exact:true}).waitFor()
+    await panel.locator('li[data-state="current"]').getByText('Phân giường').waitFor()
+    await capture(front.page,'ps-signed',panel)
+    await front.page.context().close()
+    await showStation(b.page)
+    console.info('OK · Tiếp nhận thấy cùng lượt đổi từ Đang khám sang Chờ giường qua SSE')
+  }
   const {plan,visits}=await board()
   assert.equal(visits.find(v=>v.visitId===id).signedPair,!sequential)
   const allocation=plan.immediate.find(p=>p.visit===id)
@@ -996,6 +1034,11 @@ clinicalSmoke: try {
     assert.ok(await button(c,'Bắt đầu Thiết lập').evaluate(element=>
       getComputedStyle(element).transitionDuration.split(',').every(value=>parseFloat(value)===0)))
     await layout(c,'steps')
+    const timeline=c.page.locator('details').filter({has:c.page.locator('summary',{hasText:'Tiến độ'})})
+    assert.equal(await timeline.evaluate(node=>node.open),false)
+    await timeline.locator('summary').tap()
+    assert.equal(await timeline.getByRole('listitem').count(),(await read(c)).steps.length)
+    await timeline.locator('summary').tap()
     assert.equal(await button(c,'Bắt đầu Trực tiếp').count(),0)
     await step('Bắt đầu Thiết lập')
     if(sharedExit){
@@ -1099,6 +1142,11 @@ clinicalSmoke: try {
       await c.page.getByRole('timer').nth(1).waitFor()
       assert.deepEqual(await running(),clocks)
       await layout(c,'parallel')
+      const techSummary=await inspectSummary(c.page,'ps-tech')
+      assert.equal(techSummary.visitId,id)
+      assert.ok(techSummary.summary.allocation.startedAt)
+      assert.equal(techSummary.summary.allocation.finishedAt,null)
+      assert.deepEqual(await running(),clocks)
       assert.equal(await c.page.getByRole('button',{name:'Xác nhận và đăng xuất'}).count(),0)
       await click(c,'Đăng xuất')
       const leave=c.page.getByRole('alertdialog',{name:'Đăng xuất?'})
@@ -1143,6 +1191,7 @@ clinicalSmoke: try {
       await click(c,'Đã rời giường · Bắt đầu vệ sinh')
       await button(c,'Xác nhận sạch').waitFor()
       assert.ok(await button(c,'Xác nhận sạch').isDisabled())
+      if(process.env.CLINICFLOW_SHOTS)await capture(c.page,'fig-clean',button(c,'Xác nhận sạch'))
       // On a narrow viewport the list is already hidden while a step is selected.
       // Read the board only after the actual CLEAN transaction has committed.
       const [clean]=await Promise.all([

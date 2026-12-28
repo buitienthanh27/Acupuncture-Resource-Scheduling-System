@@ -46,7 +46,7 @@ Quầy SHALL giữ đúng định danh bệnh nhân, lượt và liệu trình k
 
 #### Scenario: POS-02-S2 Cùng liệu trình và chỉ định còn hiệu lực
 - **GIVEN** bệnh nhân quay lại có sổ đã ký khớp chỉ định còn hiệu lực và mọi điều kiện hiện hành đều đạt
-- **WHEN** sau khi xem đúng người, đợt, chỉ định và tiến độ, quầy chọn “Đã đối chiếu sổ và tiếp nhận” một lần để xác nhận có mặt và sổ khớp
+- **WHEN** quầy mở “Đối chiếu sổ” từ dòng tìm tại Tiếp nhận hoặc hồ sơ, kiểm đúng người, đợt, chỉ định và tiến độ, rồi chọn “Tiếp nhận theo sổ” trong cùng hộp để xác nhận có mặt và sổ khớp
 - **THEN** lượt mới vào hàng chờ điều trị một lần với căn cứ đúng phiên bản, không tạo cuộc khám giả hoặc tự bắt đầu thủ thuật
 
 #### Scenario: POS-02-S3 Thiếu chứng cứ hoặc thay đổi chỉ định
@@ -808,11 +808,19 @@ Quầy SHALL tìm toàn kho được phép theo mã nội bộ, mã ngoài, căn
 - **WHEN** chọn lưu hồ sơ trong Danh sách bệnh nhân
 - **THEN** nhận mã để tra cứu, không sinh lượt đến, chỉ định, phân công hay số liệu có mặt
 
+#### Scenario: POS-27-S9 Tóm tắt đúng lượt tại sáu vị trí
+- **GIVEN** người dùng có quyền đọc chi tiết công việc tại vị trí hiện hành và người bệnh có thể có nhiều lượt trong cùng ngày
+- **WHEN** mở hồ sơ có lượt tại Tiếp nhận hoặc xem việc tại Bàn khám, Hướng dẫn, Điều phối, Thực hiện hay Hồ sơ
+- **THEN** dùng chung phần nhận diện, trạng thái và tiến trình của đúng lượt với giờ địa phương đã ghi. Tiếp nhận xem trực tiếp, màn nhỏ có thể thu gọn. Chỉ hiển thị trường trong phạm vi vị trí
+- **AND** tách đo khỏi khám, phân giường khỏi bắt đầu làm, kết thúc điều trị khỏi hoàn thiện hồ sơ và ghi ra viện. Bỏ qua bước không áp dụng, phân biệt chưa có giờ với đã làm. Không tạo giờ từ lịch hoặc tự suy hoàn tất
+- **AND** khi đổi người, vị trí, thu hồi quyền hoặc bàn giao, bỏ dữ liệu cũ và chặn đọc lại ngoài phạm vi. Không sinh thao tác ghi, quyền hay dữ liệu khám mới
+
 ### Requirement: POS-28 Phòng và hướng dẫn
 Điều phối SHALL chọn phòng phù hợp hoặc chờ có ghi nhận. Giao hướng dẫn đích danh khi có chỉ định phù hợp, kể cả đang chờ đo. Chỉ người nhận hiện hành được nhận và hoàn tất. Đếm tải riêng, không cấp quyền thực hiện. Nếu đã giao, phải xong hướng dẫn trước phân giường ở mọi chế độ. Không tạo bước giả. Gợi ý hiển thị và duyệt nguyên nhóm có thể xếp ngay.
 
 #### Scenario: POS-28-S1 Tải hướng dẫn
 - **GIVEN** Điều phối giao đích danh hai bệnh nhân cho A và A đã nhận cả hai
+- **AND** khi giao lần đầu từ hàng chờ đã chọn, Điều phối xem tải, chọn người và xác nhận đúng lượt trong một ngăn, bàn giao đổi người vẫn xác nhận riêng
 - **WHEN** đánh dấu một người đã hướng dẫn rồi gửi lại lệnh
 - **THEN** tải của A còn một, người khác không thể nhận hoặc hoàn tất thay, không ghi hoàn thành thủ thuật
 

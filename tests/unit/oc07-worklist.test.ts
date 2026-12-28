@@ -36,6 +36,20 @@ it('POS-01-S1 switching position cannot combine any other job or broaden record 
   expect((await read.execute(tx,{...actor,position:'RECEPTION'},{})).items).toMatchObject([{id:'4',services:[],phase:null}])
 })
 
+it('POS-27-S9 requires a single assigned item, detail grant and no blanket expansion of worklists',async()=>{
+  const summary={state:'IN_TREATMENT',arrivedAt:'2026-06-03T01:02:00Z',measuredAt:null,screeningPending:false,
+    examination:null,allocation:null,guidance:null,record:null}
+  const queue=new ReadWorklist({async read(){return [{...base,summary}]}})
+  expect((await queue.execute(tx,actor,{})).items[0]).not.toHaveProperty('summary')
+  await expect(queue.execute(tx,actor,{summary:true})).rejects.toThrow('FORBIDDEN')
+  const filter={id:'1',summary:true}
+  await expect(queue.execute(tx,{...actor,actions:['START_STEP']},filter)).rejects.toThrow('FORBIDDEN')
+  const approved={...actor,actions:['READ_DETAIL']}
+  expect((await queue.execute(tx,approved,filter)).items[0]?.summary).toEqual(summary)
+  await expect(queue.execute(tx,{...approved,employeeId:'T2'},filter)).rejects.toThrow('WORK_NOT_FOUND')
+  await expect(queue.execute(tx,{...approved,position:'GUIDE'},filter)).rejects.toThrow('WORK_NOT_FOUND')
+})
+
 it('POS-30-S2 keeps acknowledged overdue work visible without treating an active course as a discharge',async()=>{
   const queue=new ReadWorklist({async read(){return [
     {...base,reminder:false,unconfirmed:true},

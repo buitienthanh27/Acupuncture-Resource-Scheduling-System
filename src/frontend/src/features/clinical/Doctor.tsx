@@ -203,6 +203,8 @@ function Prescription(props:Props & {options:Options}){
   const changesRequested=review?.status==='RETURNED'||review?.status==='DECLINED'
   const reviewFresh=review?.draft.historyRevision===options.historyRevision
   const reviseSent=changesRequested&&reviewFresh&&review
+  const offerReview=(needsDiagnosis||changingCategory||canRecordSameGroup)&&(!reviewFresh||changesRequested)
+  const reviewFirst=offerReview&&blocked&&!baseBlocked&&!changesRequested&&!(enabled&&!fits)
   function sendReview(previous=false){
     if(previous?(!reviseSent||!reviewNote.trim()):(baseBlocked||enabled&&!fits||changesRequested&&!reviewNote.trim()))return
     const draftToSend=previous&&reviseSent?reviseSent.draft:prescription
@@ -335,12 +337,15 @@ function Prescription(props:Props & {options:Options}){
               </section>}
             </div>
           </div>
-          {initial&&template&&template.fields.length>0&&<div className={w.quick}>
+          {initial&&template&&template.fields.length>0&&<details className={w.history} key={template.id}>
+            <summary>Gợi ý ghi nhận định · {template.fields.length}</summary>
+            <div className={w.quick}>
             {template.fields.map(field=><button key={field} onClick={()=>{
               const next=(result?result+'\n':'')+field+' — '
               if(next.length<=500){update({result:next});noteField.current?.focus()}
             }} disabled={result.length+field.length+4>500}>+ {field}</button>)}
-          </div>}
+            </div>
+          </details>}
           <label>Căn cứ chỉ định<input value={source} maxLength={120} onChange={e=>update({source:e.target.value})} placeholder="Sổ khám hoặc kết quả đã đối chiếu"/></label>
           {options.previous?.source&&options.previous.code===selectedCode?.code&&!source&&
             <button onClick={()=>update({source:options.previous!.source})}>Dùng lại căn cứ đã đối chiếu · {options.previous.source}</button>}
@@ -393,8 +398,8 @@ function Prescription(props:Props & {options:Options}){
         action:'Trả bàn',run:()=>void send(data,{action:'FINISH_PENDING',...input,result:result.trim()},'Đã trả bàn. Lượt đang chờ bổ sung.')
       })}>Lưu kết quả và trả bàn</button>}
       {reviseSent&&<button disabled={busy||!fresh||!reviewNote.trim()} onClick={()=>sendReview(true)}>Gửi lại để duyệt</button>}
-      {(needsDiagnosis||changingCategory||canRecordSameGroup)&&(!reviewFresh||changesRequested)&&
-        <button disabled={baseBlocked||enabled&&!fits||changesRequested&&!reviewNote.trim()} onClick={()=>sendReview()}>
+      {offerReview&&
+        <button className={reviewFirst?b.primary:undefined} disabled={baseBlocked||enabled&&!fits||changesRequested&&!reviewNote.trim()} onClick={()=>sendReview()}>
           {review?'Gửi bản chỉnh sửa':'Gửi duyệt chuyên môn'}</button>}
       <div className={w.signActions}>
         {data.orderBase&&!review&&(duration?<span>{scopeLabel}</span>:

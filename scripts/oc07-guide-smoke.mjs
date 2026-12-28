@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {inspectSummary} from './demo/visit-summary.mjs'
 import {capture} from './demo/workspace-readiness.mjs'
 import {showStation} from './demo/browser.mjs'
 
@@ -14,19 +15,34 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
     assert.equal(r.status(),200,await r.text())
     return r
   }
-  async function details(code,measured){
+  async function details(code,measured,quick=false){
     await showStation(desk.page)
     await button(desk,measured?/^Chờ phân giường/:/^Chờ đo/).click()
     const queue=desk.page.getByRole('region',{name:'Hàng chờ'})
     await queue.getByRole('button',{name:new RegExp(code)}).click()
-    await button(desk,'Xem chi tiết').click()
+    if(measured&&code===a&&process.env.CLINICFLOW_SHOTS){
+      const footer=desk.page.locator('footer[data-revision]').filter({hasText:code})
+      await footer.getByRole('button',{name:'Giao hướng dẫn',exact:true}).waitFor()
+      await capture(desk.page,'fig-placement',footer)
+    }
+    if(quick){
+      if(process.env.CLINICFLOW_SHOTS)await capture(desk.page,'fig-selected',button(desk,'Giao hướng dẫn'))
+      await desk.page.evaluate(()=>{
+        window.guideClicks=[]
+        document.addEventListener('click',e=>window.guideClicks.push(e.target.closest('button')?.innerText??e.target.type),true)
+      })
+    }
+    await button(desk,quick?'Giao hướng dẫn':'Xem chi tiết').click()
     await desk.page.getByRole('dialog').getByText(new RegExp(code)).first().waitFor()
   }
   async function assign(code,measured,transfer=false){
     const offline=route=>route.abort('failed')
     if(code===a)await desk.page.route('**/api/v1/referrals',offline)
-    await details(code,measured)
+    const quick=code===b&&!transfer
+    await details(code,measured,quick)
     const dlg=desk.page.getByRole('dialog')
+    const quickSubmit=dlg.getByRole('button',{name:'Xác nhận giao',exact:true})
+    if(quick)assert.equal(await quickSubmit.isEnabled(),false)
     if(code===a){
       const retry=dlg.getByRole('alert').filter({hasText:'Cần cập nhật phân công hướng dẫn'})
       await retry.waitFor()
@@ -34,9 +50,24 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
       if(process.env.CLINICFLOW_SHOTS)await capture(desk.page,'741-guide-retry',retry)
       await desk.page.unroute('**/api/v1/referrals',offline)
       await retry.getByRole('button',{name:'Tải lại'}).click()
+      const summary=await inspectSummary(desk.page,'ps-dispatch',dlg)
+      assert.equal(summary.visitId,visit(code))
+      assert.equal(summary.summary.guidance,null)
     }
     const label=transfer?'Bàn giao hướng dẫn':'Giao hướng dẫn'
     await dlg.getByRole('radio',{name:transfer?/^Hướng dẫn B /:/^Hướng dẫn \d/}).check()
+    if(quick){
+      const chosen=await dlg.locator('label:has(input:checked) span').innerText()
+      assert.equal(chosen,'Hướng dẫn')
+      assert.equal(await dlg.getByRole('status').locator('strong').innerText(),code+' · '+jobs.find(j=>j.patientCode===code).patientName+' → '+chosen)
+      if(process.env.CLINICFLOW_SHOTS)await capture(desk.page,'fig-guide',quickSubmit)
+      await saved(desk,()=>quickSubmit.click())
+      await dlg.waitFor({state:'hidden'})
+      assert.deepEqual(await desk.page.evaluate(()=>window.guideClicks),['Giao hướng dẫn','radio','Xác nhận giao'])
+      assert.equal(await desk.page.locator('dialog[open]').count(),0)
+      console.info('Giao hướng dẫn · 3 lần bấm từ lượt đã chọn, đủ người nhận và mã')
+      return
+    }
     if(transfer)await shot(desk,'guide-transfer')
     const submit=dlg.getByRole('button',{name:label,exact:true})
     await submit.click()
@@ -71,6 +102,9 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
   await saved(first,()=>confirm(first,'Đã đo').tap(),'measurement')
   await task(first,b).getByText('Đã đo huyết áp').waitFor()
   await shot(first,'guide-phone')
+  const summary=await inspectSummary(first.page,'ps-guide',task(first,b))
+  assert.equal(summary.visitId,visit(b))
+  assert.deepEqual(summary.summary.guidance,{status:'IN_PROGRESS',finishedAt:null})
   if(process.env.CLINICFLOW_SHOTS)await capture(first.page,'two-guides',task(first,a))
   const search=first.page.getByRole('searchbox',{name:'Tìm trong lượt hướng dẫn'})
   await search.fill('nguoi benh mau 10')
@@ -102,6 +136,7 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
   await tap(first,b,'Hoàn tất hướng dẫn')
   await confirm(first,'Hoàn tất hướng dẫn').waitFor()
   await assign(b,true,true)
+  assert.equal((await first.get('worklist/'+summary.id+'/summary')).status(),404)
   await showStation(second.page)
   await task(first,b).waitFor({state:'hidden'})
   await first.page.getByRole('alertdialog').waitFor({state:'hidden'})

@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-POS-27-S9 · Tóm tắt lượt
+
+Chốt B, dùng chung Patient Summary Panel tại sáu vị trí, ưu tiên Tiếp nhận. Mốc thực theo lượt, trường theo quyền và phân công còn hiệu lực. Không đổi quy trình chuyên môn. Xem [thiết kế OC-07](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) và việc 7.54.
+
 ## OC07-YHCT
 
 **26/12/2026 · Quy trình riêng của khách.** Tra nguồn chính thống Việt Nam trước mỗi bước nghiệp vụ để xác định ràng buộc. Thiết kế theo ghi âm và các quyết định mới nhất đã chốt. Rà dữ liệu liên quan và gửi báo cáo từng màn hình, từng chức năng sau mỗi đợt thiết kế hoặc triển khai. [Cách đối chiếu và mẫu báo cáo](yhct-vietnam.md).
@@ -12,7 +16,7 @@
 
 ## OC07-WEB-UX
 
-**28/12/2026 · 7.41 sau d647602.** Đã chốt phần local 7.42. [Lịch sử, mẫu và hướng dẫn](evidence/oc07-web-ux-741.md) kiểm trên Chrome với dữ liệu giả. Chờ kiểm điện thoại thật ngoài cơ sở. [Đối chiếu Figma Ca sáng](evidence/oc07-figma-flow-review.md) là đề xuất để duyệt, giữ nguyên quyền và xác nhận đã chốt.
+**28/12/2026 · 7.41 local chốt tại b789377.** [Lịch sử, mẫu và hướng dẫn](evidence/oc07-web-ux-741.md) đã kiểm trên Chrome. Chờ kiểm điện thoại thật ngoài cơ sở. Chủ dự án duyệt [hướng tinh giản theo Figma Ca sáng](evidence/oc07-figma-flow-review.md). Tại Tiếp nhận, mở đối chiếu từ dòng rồi xác nhận theo sổ ngay trong hộp. Điều phối chọn đích danh và xác nhận giao trong một ngăn. Bàn giao vẫn hỏi riêng. [Kiểm thử và hướng dẫn xem ảnh](evidence/oc07-figma-intake.md).
 
 ## OC07-LOCAL-PERIODS
 

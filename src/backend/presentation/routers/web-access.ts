@@ -151,6 +151,17 @@ export function webAccessRouter(server: Endpoint, api: Handlers, attemptsPerMinu
     res.locals.browser.clear()
     res.sendStatus(204)
   })
+  router.get('/worklist/:id/summary',async(req,res)=>{
+    const id=z.uuid().parse(req.params.id)
+    const viewer=req.get('X-ClinicFlow-Viewer')
+    if(viewer&&viewer!==res.locals.credential.subject)throw new DomainError('UNAUTHENTICATED')
+    const result=await api.sessions.execute({...res.locals.credential,action:'READ_DETAIL'},false,
+      (tx,actor)=>api.worklist(tx,actor,{id,summary:true}))
+    const item=result.items[0]
+    if(!item?.summary)throw new DomainError('WORK_NOT_FOUND')
+    res.set('Cache-Control','no-store').json({position:result.position,id:item.id,visitId:item.visitId,
+      patientCode:item.patientCode,patientName:item.patientName,summary:item.summary})
+  })
   router.get(['/worklist','/worklist/:id'], async (req, res) => {
     const { reminders } = z.strictObject({ reminders:z.enum(['true','false']).optional() }).parse(req.query)
     const id = z.uuid().optional().parse(req.params.id)

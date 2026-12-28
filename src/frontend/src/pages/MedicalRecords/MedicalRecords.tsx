@@ -1,3 +1,4 @@
+import PatientSummaryPanel from '../../components/PatientSummaryPanel'
 import BookReply from './components/BookReply'
 import {CourseRecord} from '../../components/CourseRecord'
 import type {Control,Detail,Job} from '../../features/clinical/types'
@@ -35,6 +36,7 @@ export default function MedicalRecords({jobs,selected,target,source,detailError,
         <p>{selected?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p>
       </div>:<>
         <RecordPatientHeader job={target} busy={busy} back={()=>pick('')}>
+          {current&&<PatientSummaryPanel visitId={target.visitId} code={target.patientCode}/>}
           {current?.periodTarget&&current.periodTarget.courseId===current.courseId&&
             <PeriodReview key={[viewer,current.epoch,target.id,current.courseId,current.periodTarget.patientId].join(':')}
               viewer={viewer} csrfToken={csrfToken} target={current.periodTarget} epoch={current.epoch}

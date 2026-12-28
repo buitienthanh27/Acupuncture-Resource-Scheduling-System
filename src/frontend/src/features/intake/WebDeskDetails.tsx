@@ -1,3 +1,5 @@
+import PatientSummaryPanel,{PatientHeading} from '../../components/PatientSummaryPanel'
+import {Icon} from '../resources/Art'
 import usePatientActivity from '../../hooks/usePatientActivity'
 import {participationRoles} from '../../utils/participationRoles'
 import LocalDateField from '../../components/LocalDateField'
@@ -6,54 +8,39 @@ import {DeskModal,useConfirmation} from '../Confirmation'
 import type {Session} from '../resources/resources'
 import type {Job} from '../clinical/types'
 import base from '../resources/Resources.module.css'
-import {clock,commandBody,deskPost,deskProblem,deskRead,deskStamp,displayDay,localDay,states,
-  type Book,type DeskState,type Person,type Visit} from './web-desk'
+import {arrivalCommand,canCheckIn,canCompareBook,clock,commandBody,deskPost,deskProblem,deskRead,deskStamp,displayDay,localDay,states,
+  type DeskState,type Person,type Visit} from './web-desk'
 import s from './WebDesk.module.css'
 
-export function PersonPanel({person,user,state,can,busy,close,onVisit,run,identityUpdated}:{
+export function PersonPanel({person,user,state,can,busy,close,onVisit,run,compare,identityUpdated}:{
   person:Person;user:Session;state:DeskState;can:(action:string)=>boolean;busy:boolean;close:()=>void;
   onVisit:(id:string)=>void;run:(command:ReturnType<typeof commandBody>)=>Promise<boolean>
+  compare:()=>void
   identityUpdated:(version:number)=>void
 }){
-  const [busyRead,loading]=useState(false),[book,showBook]=useState<Book>(),[note,report]=useState('')
   const [range,showRange]=useState<string>()
   const [newYear,setNewYear]=useState(''),[editYear,showYearForm]=useState(false)
   const [numberMode,showNumberForm]=useState<'ADD'|'CORRECT'>()
-  const {ask,modal}=useConfirmation(busy||busyRead)
-  const previewController=useRef<AbortController|null>(null)
+  const {ask,modal}=useConfirmation(busy)
   const course=person.course
   const currentVisit=person.currentVisit
-  useEffect(()=>()=>previewController.current?.abort(),[])
-  function checkIn(){
-    return {action:'CHECK_IN',present:true,patientId:person.id,patientVersion:person.version,
-      courseId:course?.id??null,courseVersion:course?.version??null,windowKey:state.windowKey}
-  }
-  async function inspect(){
-    if(!course||previewController.current)return
-    const controller=new AbortController()
-    previewController.current=controller
-    showBook(undefined);loading(true);report('')
-    try{
-      const result=await deskPost<Book>(user,'patients/book-preview',{patientId:person.id,patientVersion:person.version,
-        courseId:course.id,courseVersion:course.version},undefined,controller.signal)
-      if(controller.signal.aborted)return
-      showBook(result)
-      if(result.status==='ACTIVE_VISIT'&&result.visitId)onVisit(result.visitId)
-    }catch(e){if(!controller.signal.aborted)report(deskProblem(e))}
-    finally{previewController.current=null;if(!controller.signal.aborted)loading(false)}
-  }
-  const canEnter=!currentVisit&&state.accepting&&state.windowKey&&person.active&&can('CHECK_IN')
-  const canPreview=can('READ_DETAIL')&&can('REUSE_ORDER')&&course?.status==='ACTIVE'
+  const canEnter=canCheckIn(person,state,can)
+  const canPreview=canCompareBook(person,state,can)
   function admit(){
     ask({title:'Xác nhận có mặt?',message:`${person.displayName} · ${person.internalCode}`,
-      action:'Tiếp nhận',run:()=>void run(commandBody(state,checkIn()))})
+      action:'Tiếp nhận',run:()=>void run(commandBody(state,arrivalCommand(person,state)))})
   }
   return <aside className={s.panel} aria-label="Hồ sơ bệnh nhân">
-    <div className={s.panelHeader}><div><small>{person.internalCode}</small><h2>{person.displayName}</h2></div>
-      <button disabled={busy} onClick={close}>Đóng hồ sơ</button></div>
+    <div className={s.panelHeader}><PatientHeading code={person.internalCode} name={person.displayName}>
+      <button disabled={busy} onClick={close} aria-label="Đóng hồ sơ"><Icon name="close"/></button>
+    </PatientHeading></div>
     <div className={s.panelBody}>
-      <p>{person.birthDate?displayDay(person.birthDate):person.birthYear??'Chưa rõ năm sinh'}
-        {person.phoneTail&&` · •••• ${person.phoneTail}`}</p>
+      {currentVisit&&can('READ_DETAIL')?<PatientSummaryPanel mode="profile" visitId={currentVisit.id} code={person.internalCode}
+        fallback={<p>Lượt đang mở · {states[currentVisit.status]??currentVisit.status}</p>}/>:
+        <p>{person.birthDate?displayDay(person.birthDate):person.birthYear??'Chưa rõ năm sinh'}</p>}
+      {person.phoneTail&&<small>Điện thoại · •••• {person.phoneTail}</small>}
+      {currentVisit&&can('READ_DETAIL')&&<button className={base.primary} disabled={busy}
+        onClick={()=>onVisit(currentVisit.id)}>Mở lượt đang có</button>}
       {!!person.needsBirthYear&&<p className={s.subtle}>Có thể bổ sung năm sinh khi xác minh được.</p>}
       {person.needsBirthYear&&can('SUPPLEMENT_IDENTITY')&&can('LOOKUP')&&
         (editYear?<form onSubmit={e=>{
@@ -69,33 +56,17 @@ export function PersonPanel({person,user,state,can,busy,close,onVisit,run,identi
           <div className={s.actions}><button type="submit" disabled={busy}>Lưu năm sinh</button>
             <button type="button" onClick={()=>showYearForm(false)} disabled={busy}>Hủy</button></div>
         </form>:<button type="button" onClick={()=>showYearForm(true)} disabled={busy}>Bổ sung năm sinh</button>)}
-      {note&&<p role="alert" className={s.warning}>{note}</p>}
-      {currentVisit&&<div className={s.summary}>
-        <h3>Lượt đang mở</h3>
-        <p>{states[currentVisit.status]??currentVisit.status}</p>
-        <button className={base.primary} onClick={()=>onVisit(currentVisit.id)}>Mở lượt đang có</button>
-      </div>}
-      {course?.progress?.total!=null&&<p>Liệu trình · Đã thực hiện {course.progress.completed}/{course.progress.total} buổi</p>}
+      {(!currentVisit||!can('READ_DETAIL'))&&course?.progress?.total!=null&&<p>Liệu trình · Đã thực hiện {course.progress.completed}/{course.progress.total} buổi</p>}
       {person.hasNumber&&person.active&&can('CORRECT_PATIENT_NUMBER')&&can('LOOKUP')&&can('READ_DETAIL')&&
         <button disabled={busy} onClick={()=>showNumberForm('CORRECT')}>Đính chính căn cước</button>}
       {person.hasNumber===false&&person.active&&can('SUPPLEMENT_IDENTITY')&&can('LOOKUP')&&can('READ_DETAIL')&&
         <button disabled={busy} onClick={()=>showNumberForm('ADD')}>Bổ sung căn cước</button>}
       {canEnter&&<div className={s.actions}>
-        {canPreview&&<button className={base.primary} disabled={busy||busyRead} onClick={()=>void inspect()}>
-          {busyRead?'Đang lấy chỉ định…':'Đối chiếu sổ'}</button>}
-        <button className={!canPreview?base.primary:undefined} disabled={busy||busyRead} onClick={admit}>
+        {canPreview&&<button className={base.primary} disabled={busy} onClick={compare}>Đối chiếu sổ</button>}
+        <button className={!canPreview?base.primary:undefined} disabled={busy} onClick={admit}>
           {canPreview?'Tiếp nhận để rà chỉ định':'Tiếp nhận'}</button>
       </div>}
-      {book?.status==='RECHECK_REQUIRED'&&<p role="status" className={s.warning}>Chỉ định cần được rà lại. Có thể tiếp nhận để người có quyền kiểm tra.</p>}
-      {book?.status==='COMPARE_BOOK'&&<section className={s.summary} aria-label="Chỉ định để đối chiếu">
-        <h3>Chỉ định trên hồ sơ</h3><p>{book.services.join(' · ')}</p><p>Đã thực hiện {book.completed}/{book.total} buổi</p>
-        <button className={base.primary} disabled={!canEnter||busy} onClick={()=>ask({
-          title:'Đã đối chiếu sổ và có mặt?',message:`${person.displayName} · ${person.internalCode}. Xác nhận nội dung vừa xem khớp sổ đang có.`,
-          action:'Tiếp nhận theo sổ',run:()=>void run(commandBody(state,checkIn(),{action:'REUSE_ORDER',
-            matchedBook:true,sourceOrderId:book.sourceOrderId,sourceVersion:book.sourceVersion})).then(ok=>{if(ok)showBook(undefined)})
-        })}>Đã đối chiếu sổ và tiếp nhận</button>
-      </section>}
-      {can('LOOKUP')&&can('READ_DETAIL')&&<div className={s.summary}>
+      {can('LOOKUP')&&can('READ_DETAIL')&&<div className={s.summary+' '+s.historyLinks}>
         <h3>Lịch sử đến</h3>
         <div className={s.actions}>{person.days?.map(day=><button key={day} onClick={()=>showRange(day)}>{displayDay(day)}</button>)}
           <button onClick={()=>showRange('all')}>Xem theo khoảng ngày</button></div>
@@ -245,11 +216,14 @@ export function VisitPanel({visit,user,busy,can,close,next,reload,refresh,run}:{
     finally{inFlight.current=false;send(false);refresh()}
   }
   return <aside className={s.panel} aria-label="Chi tiết lượt">
-    <div className={s.panelHeader}><div><small>{visit.internalCode}</small><h2>{visit.displayName}</h2></div>
-      <button disabled={sending} onClick={close}>Đóng lượt</button></div>
+    <div className={s.panelHeader}><PatientHeading code={visit.internalCode} name={visit.displayName}>
+      <button disabled={sending} onClick={close} aria-label="Đóng lượt"><Icon name="close"/></button>
+    </PatientHeading></div>
     <div className={s.panelBody}>
       {notice&&<p role="alert" className={s.warning}>{notice}</p>}
-      {detail?<><p>{states[detail.state]??detail.state} · {detail.measured?'Đã đo huyết áp':'Chưa xác nhận đo huyết áp'}</p>
+      {detail?<>{can('READ_DETAIL')&&<PatientSummaryPanel mode="visit" visitId={visit.visitId} code={visit.internalCode}
+        fallback={<span>{states[detail.state]??detail.state}</span>}/>}
+        <p>{detail.measured?'Đã đo huyết áp':'Chưa xác nhận đo huyết áp'}</p>
         {!!detail.over&&detail.total!=null&&<p className={detail.overrunApproved?s.subtle:s.warning} role="status">
           Dự kiến {detail.next}/{detail.total} buổi · Vượt {detail.over}.
           {detail.overrunApproved?' Điều phối đã xác nhận cho lượt này.':' Chờ Điều phối xác nhận cho lượt này.'}
@@ -271,12 +245,12 @@ export function VisitPanel({visit,user,busy,can,close,next,reload,refresh,run}:{
                   visitVersion:detail.visitVersion,matchedBook:true,sourceOrderId:prior.sourceOrderId,sourceVersion:prior.sourceVersion}))})
             }}>Dùng chỉ định theo sổ</button>
           </section>}
-        {!detail.measured&&detail.canMeasure&&can('MEASURE')&&<form onSubmit={e=>void measure(e)}>
+        {!detail.measured&&detail.canMeasure&&can('MEASURE')&&<form className={s.measure} onSubmit={e=>void measure(e)}>
           <div className={s.fields}><label>Tâm thu<input type="number" min={1} max={2147483647} value={systolic}
             onChange={e=>{high(e.target.value);measurementKey.current=null}}/></label>
           <label>Tâm trương<input type="number" min={1} max={2147483647} value={diastolic}
             onChange={e=>{low(e.target.value);measurementKey.current=null}}/></label></div>
-          <p className={s.subtle}>Có thể xác nhận đã đo khi chưa nhập số đo.</p>
+          <small>Hai số đo không bắt buộc.</small>
           <label className={s.check}><input type="checkbox" checked={reviewRequired}
             onChange={e=>{requireReview(e.target.checked);measurementKey.current=null}}/> Cần bác sĩ xem lại</label>
           <button disabled={busy||sending} className={base.primary}>Xác nhận đã đo</button>

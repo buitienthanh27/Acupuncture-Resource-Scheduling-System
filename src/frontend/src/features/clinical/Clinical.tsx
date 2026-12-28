@@ -1,3 +1,4 @@
+import PatientSummaryPanel from '../../components/PatientSummaryPanel'
 import WorkstationHeader from '../../components/WorkstationHeader'
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ReactNode} from 'react'
 import {useSaveNotice} from '../../shared/ui/Feedback'
@@ -246,15 +247,13 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
           <section className={s.panel}>
             {!target?<div className={s.empty}><Icon name={doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':'Chọn một lượt'}</h2>
               <p>{missing?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p></div>:
-              <><div className={s.head+(doctor?' '+s.doctorHeader:'')}>
+              <><div className={s.head+' '+s.doctorHeader}>
                 <button className={s.back} onClick={()=>pick('')}>Quay lại</button>
-                {doctor?<div className={s.doctorIdentity}>
+                <div className={s.doctorIdentity}>
                   <h2>{target.patientName}</h2><small>{target.patientCode}</small>
                   <span className={s.chip}>{source?.deskCode||source?.bedCode||target.next}</span>
-                </div>:<>
-                  <h2>{target.patientName}</h2><small>{target.patientCode}</small>
-                  <span className={s.chip}>{source?.deskCode||source?.bedCode||target.next}</span>
-                </>}
+                </div>
+                {source?.visitId===target.visitId&&<PatientSummaryPanel visitId={target.visitId} code={target.patientCode}/>}
               </div>
               {source&&source.visitId===target.visitId?
                 isRecord?<CourseRecord key={[target.visitId,source.recordId,source.recordVersion,source.query?.id,source.courseVersion,source.closure?.requestReason,source.closure?.reviewedAt].join(':')}

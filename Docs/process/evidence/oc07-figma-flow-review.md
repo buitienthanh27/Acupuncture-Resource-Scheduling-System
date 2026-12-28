@@ -2,7 +2,9 @@
 
 **28/12/2026 · Đề xuất để duyệt.** Đã thao tác trên [prototype Ca sáng](https://www.figma.com/proto/svLlnEw3qqdjoXw1WgrYQB/ClinicFlow-%E2%80%A2-Thi%E1%BA%BFt-k%E1%BA%BF-UI-UX-ph%C3%B2ng-kh%C3%A1m-Y-h%E1%BB%8Dc-c%E1%BB%95-truy%E1%BB%81n?page-id=0%3A1&node-id=2-41&starting-point-node-id=2%3A41&scaling=scale-down&content-scaling=fixed) ở chế độ khách, đi qua 16 khung 2-41 đến 2-56. Đã thử cả thiếu ngày sinh, không tìm thấy mã, chọn giường đang vệ sinh và trở về đầu ca. Các số lần bấm dưới đây lấy từ kịch bản Chrome của ứng dụng và các nút trong mã nguồn. Đích thiết kế là ước tính, chưa đo thời gian tại quầy. [Kết quả thực hiện 7.41](oc07-web-ux-741.md) tách riêng.
 
-## Kết luận cần chốt
+## Hướng đã chốt
+
+Sau mốc local b789377, xem [thay đổi và phép đo trên ứng dụng](oc07-figma-intake.md). Bảng dưới giữ lại so sánh ban đầu.
 
 Giữ người dùng tại nơi họ làm việc. Khi chọn một lượt, giữ tên, mã, trạng thái và hành động kế tiếp ở vị trí ổn định. Sau khi ghi thành công, cập nhật danh sách người nhận theo quyền và đưa người vừa làm về việc tiếp theo. Việc chuyển vai trong Figma chỉ để trình diễn một ca qua nhiều bàn.
 

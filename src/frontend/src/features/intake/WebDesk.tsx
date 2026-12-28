@@ -1,5 +1,6 @@
 import {navigateResults} from '../../utils/navigateResults'
 import WorkstationHeader from '../../components/WorkstationHeader'
+import BookCheckIn from '../../components/BookCheckIn'
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {AnimatedTabs,EmptyState,LoadingSkeleton} from '../../shared/ui/Workspace'
 import {useSaveNotice} from '../../shared/ui/Feedback'
@@ -14,7 +15,7 @@ import workspace from '../clinical/Clinical.module.css'
 import {WebPatientForm} from './WebPatientForm'
 import {CourseTracking} from './CourseTracking'
 import {ActivityView,PersonPanel,VisitPanel} from './WebDeskDetails'
-import {clock,commandBody,deskPost,deskProblem,deskRead,displayDay,localDay,states,
+import {arrivalCommand,canCompareBook,clock,commandBody,deskPost,deskProblem,deskRead,displayDay,localDay,states,
   type Arrival,type DeskState,type Directory,type Outcome,type Person,type Submission,type Today,type TodayFilter} from './web-desk'
 import s from './WebDesk.module.css'
 
@@ -35,11 +36,12 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
   const [filter,setFilter]=useEditorState<TodayFilter>('patients-today-filter','OPEN')
   const [offset,setOffset]=useState(0)
   const [history,openHistory]=useState<HistorySelection>()
+  const [comparison,compare]=useState<{person:Person;state:DeskState;fromList:boolean}>()
   const [person,pick]=useState<Person>(),[visit,openVisit]=useState<{visitId:string;displayName:string;internalCode:string}>()
   const [create,setCreate]=useEditorState('patients-create-open',false)
   const [writing,setWriting]=useState(false),[pending,uncertain]=useState<Submission>()
   const [canRetry,setCanRetry]=useState(false)
-  const [message,report]=useSaveNotice(),[saved,showSaved]=useState<{visitId:string;label:string}>()
+  const [message,report]=useSaveNotice(),[saved,showSaved]=useState<{visitId:string;label:string;internalCode:string}>()
   const [focusSearch,returnFocus]=useState(0)
   const searchRef=useRef<HTMLInputElement>(null),writeLock=useRef(false)
   const {ask,modal}=useConfirmation(writing||locking)
@@ -65,6 +67,20 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
   const canTrack=!!(state?.actions?.includes('TRACK_OPEN_COURSES')&&items)
   const afterCode=cursor.at(-1)
   const showDirectory=canLookup&&(tab==='people'||tab==='desk'&&!!term.trim())
+  const target=comparison?.person
+  const latest=comparison?.fromList?directory?.items.find(row=>row.id===target?.id):person
+  // A refresh must never substitute another identity, course or shift in an open confirmation.
+  const valid=!!(target&&state&&latest&&latest.id===target.id&&latest.version===target.version&&
+    latest.course?.id===target.course?.id&&latest.course?.version===target.course?.version&&
+    comparison.state.windowKey===state.windowKey&&comparison.state.epoch===state.epoch&&
+    comparison.state.configVersion===state.configVersion&&canCompareBook(latest,state,can)&&
+    !locking&&!pending&&!writing&&!stationError&&!failed)
+  useEffect(()=>{
+    if(comparison&&!valid){
+      compare(undefined)
+      if(!stationError&&!failed)report('Dữ liệu đã thay đổi. Hãy kiểm tra lại trước khi tiếp nhận.')
+    }
+  },[comparison,valid,report,stationError,failed])
   useEffect(()=>{
     if(!showDirectory)return
     const controller=new AbortController()
@@ -115,12 +131,13 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
   }
   async function run(body:Submission['body'],previous?:Submission,retryWrite=false){
     if(writeLock.current)return false
-    const selectedPerson=person?.id===body.command.patientId?person:undefined
+    const selectedPerson=[target,person].find(p=>p&&p.id===body.command.patientId)
     const selectedVisit=visit?.visitId===body.command.visitId?visit:undefined
     const submitted=previous??{key:crypto.randomUUID(),body,
       label:String(body.command.displayName??selectedPerson?.displayName??selectedVisit?.displayName??'Bệnh nhân'),
       internalCode:selectedPerson?.internalCode??selectedVisit?.internalCode??''}
     writeLock.current=true;setWriting(true);report('');setCanRetry(false)
+    if(body.command.action==='CHECK_IN'||body.next?.action==='CHECK_IN')showSaved(undefined)
     const path=previous&&!retryWrite?'flow/intake-result':body.next?'flow/intake':
       body.command.action==='REUSE_ORDER'?'visits/'+body.command.visitId+'/confirm-order':'flow'
     try{
@@ -158,7 +175,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
         report(firstValue.visitId?'Đã mở lượt. Mở lại lượt để kiểm tra trạng thái chỉ định.':'Đã lưu hồ sơ. Chưa thấy lượt mới, hãy mở hồ sơ để tiếp nhận nếu khách còn ở quầy.')
       }else if(finalValue.visitId){
         const row={visitId:finalValue.visitId,displayName:label,internalCode:firstValue.internalCode??internalCode}
-        showSaved({visitId:row.visitId,label})
+        showSaved({visitId:row.visitId,label,internalCode:row.internalCode})
         if(can('MEASURE')&&!String(finalValue.status).match(/COMPLETED|LEFT_WAITING|INTERRUPTED/))viewVisit(row)
         else{openVisit(undefined);pick(undefined);searchFor('');setTab('desk');returnFocus(n=>n+1)}
         report('Đã ghi nhận lượt tại quầy.',true)
@@ -205,6 +222,9 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
         onClick={()=>openHistory({id:p.id,internalCode:p.internalCode,displayName:p.displayName,day:d,days:p.days??[]})}>{displayDay(d)}</button>)}</span>
       <div className={s.shortcuts}>
         <button data-open-result onClick={()=>select(p)} aria-label={'Mở hồ sơ '+p.internalCode}>Mở hồ sơ</button>
+        {tab==='desk'&&state&&canCompareBook(p,state,can)&&<button className={s.compare}
+          disabled={writing||!!pending||locking||!!stationError||failed} aria-label={'Đối chiếu sổ '+p.internalCode}
+          onClick={()=>compare({person:p,state,fromList:true})}>Đối chiếu sổ</button>}
         {canRead&&p.currentVisit&&<button disabled={writing||!!pending} aria-label={'Mở lượt '+p.internalCode}
           onClick={()=>viewVisit({visitId:p.currentVisit!.id,displayName:p.displayName,internalCode:p.internalCode})}>Mở lượt</button>}
       </div>
@@ -215,7 +235,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
   const searchBar=<div className={s.searchBar}>
     <label><span>Tìm bệnh nhân</span><input ref={searchRef} data-lookup type="search" maxLength={120} value={term}
       placeholder="Mã, họ tên, điện thoại, ngày sinh hoặc căn cước" autoComplete="off" onChange={e=>searchFor(e.target.value)}/></label>
-    {can('CREATE_PATIENT')&&<button className={base.primary} disabled={!!pending||writing||tab==='desk'&&!can('CHECK_IN')}
+    {can('CREATE_PATIENT')&&<button className={tab==='desk'&&term.trim()&&directory?.items.length?undefined:base.primary} disabled={!!pending||writing||tab==='desk'&&!can('CHECK_IN')}
       onClick={()=>setCreate(true)}>{tab==='people'?'Tạo hồ sơ':'Tạo và tiếp nhận'}</button>}
   </div>
   const allVisits=today?Object.values(today.counts).reduce((n,v)=>n+v,0):0
@@ -238,8 +258,8 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
       {(error||message||stationError||failed)&&<div className={s.warning} role="alert">{error||message||stationError||'Chưa cập nhật được danh sách. Kiểm tra kết nối.'}</div>}
       {pending&&<button disabled={writing} onClick={()=>void run(pending.body,pending)}>Đối chiếu kết quả lệnh vừa gửi</button>}
       {pending&&canRetry&&<button disabled={writing} onClick={()=>void run(pending.body,pending,true)}>Gửi lại đúng lệnh vừa đối chiếu</button>}
-      {saved&&<div className={s.saved} role="status"><span>Vừa tiếp nhận <strong>{saved.label}</strong></span>
-        <button onClick={()=>viewVisit({visitId:saved.visitId,displayName:saved.label,internalCode:''})}>Mở lượt vừa nhận</button></div>}
+      {saved&&!visit&&!person&&tab==='desk'&&!term.trim()&&<div className={s.saved} role="status"><span>Vừa tiếp nhận <strong>{saved.label}</strong></span>
+        <button onClick={()=>viewVisit({visitId:saved.visitId,displayName:saved.label,internalCode:saved.internalCode})}>Mở lượt vừa nhận</button></div>}
       <div className={s.layout}><section className={s.results} onKeyDown={event=>{
         if(showDirectory&&!writing&&!pending&&!fetchError&&directory)navigateResults(event,!afterCode&&!directory.nextCode)
       }}>
@@ -268,6 +288,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
         ]}/>
       </section>
       {state&&person&&<PersonPanel key={person.id+':'+person.version} person={person} user={user} state={state}
+        compare={()=>compare({person,state,fromList:false})}
         busy={writing||!!pending} can={can} close={()=>pick(undefined)} onVisit={id=>viewVisit({visitId:id,
           displayName:person.displayName,internalCode:person.internalCode})} run={run}
         identityUpdated={version=>{pick({...person,version,hasNumber:true});refreshAll();report('Đã lưu thông tin căn cước.',true)}}/>}
@@ -277,6 +298,14 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
         }}/>}
       </div>
     </main>
+    {valid&&target&&state&&<BookCheckIn user={user} person={target} close={()=>compare(undefined)}
+      viewVisit={visitId=>{compare(undefined);viewVisit({visitId,displayName:target.displayName,internalCode:target.internalCode})}}
+      review={()=>{compare(undefined);select(target)}}
+      accept={book=>{
+        compare(undefined)
+        void run(commandBody(state,arrivalCommand(target,state),{action:'REUSE_ORDER',matchedBook:true,
+          sourceOrderId:book.sourceOrderId,sourceVersion:book.sourceVersion}))
+      }}/>}
     {state&&create&&can('CREATE_PATIENT')&&<WebPatientForm user={user} state={state} arrive={tab==='desk'} term={term}
       close={()=>setCreate(false)} busy={writing} save={save} canLookup={canLookup} canReceive={can('CHECK_IN')}
       lookup={code=>{setCreate(false);searchFor(code);pick(undefined);openVisit(undefined)}}/>}

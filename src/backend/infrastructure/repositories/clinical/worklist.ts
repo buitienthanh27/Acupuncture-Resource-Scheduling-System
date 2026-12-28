@@ -1,3 +1,4 @@
+import { withVisitSummary } from './visit-summary.js'
 import type { PoolClient } from 'pg'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { WorkFilter, WorkViewer } from '../../../application/contracts/worklist.js'
@@ -83,6 +84,7 @@ export class PgWorklist implements WorklistReader {
     const sql = `SELECT * FROM (${scope}) work
       WHERE ($1::uuid IS NULL OR id=$1) AND (NOT $2::boolean OR reminder)
       ORDER BY arrival,"visitId",id`
-    return (await this.resolve(tx).query<Candidate>(sql,args)).rows
+    const query=filter.id && filter.summary ? withVisitSummary(sql,viewer) : sql
+    return (await this.resolve(tx).query<Candidate>(query,args)).rows
   }
 }

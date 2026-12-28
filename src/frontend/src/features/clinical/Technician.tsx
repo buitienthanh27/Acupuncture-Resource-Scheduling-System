@@ -180,7 +180,7 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
       {cleaning?null:
         data.guiding?<p className={s.info}>Chờ hoàn tất hướng dẫn trước khi bắt đầu công đoạn tiếp theo.</p>:
         !pending.length||(!next&&!live.length&&!paused)?<p className={s.info}>Chờ công đoạn trước hoặc kiểm tra lại phân công.</p>:null}
-      <details className={w.history} key={cleaning?'cleanup':'work'} open={!cleaning}>
+      <details className={w.history} key={cleaning?'cleanup':'work'}>
         <summary>{cleaning?'Công đoạn đã xong':'Tiến độ'} · {steps.filter(x=>x.status==='COMPLETED').length}/{steps.length}</summary>
       <ol className={w.progress}>{steps.toSorted((a,b)=>a.planned-b.planned).map(step=>
         <li key={step.id} data-active={active(step)||step===next} data-done={step.status==='COMPLETED'}>

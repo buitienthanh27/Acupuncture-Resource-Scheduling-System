@@ -1,6 +1,7 @@
 import {worklistEvents} from './client'
 import {historyRights} from '../intake/history'
-import {lazy,useEffect,useState} from 'react'
+import {lazy,useEffect,useMemo,useState} from 'react'
+import {SummaryScope} from '../../hooks/usePatientSummary'
 import {Clinical} from '../clinical/Clinical'
 import {WebDesk} from '../intake/WebDesk'
 import type {Job} from '../clinical/types'
@@ -23,6 +24,9 @@ export function Worklist(){
   const navigate=useNavigate(),location=useLocation()
   const choosing=!!location.state?.choose&&(user.positions?.length??0)>1
   const [items,set]=useState<Job[]>()
+  const scope=useMemo(()=>({viewer:user.id,position:user.position!,jobs:new Map(items
+    ?.filter(job=>user.position!=='DISPATCH'||job.kind==='VISIT').map(job=>[job.visitId,job]))}),
+    [items,user.id,user.position])
   const [failed,fail]=useState(false)
   const [switching,change]=useState(false)
   const [attempt,retry]=useState(0)
@@ -73,10 +77,11 @@ export function Worklist(){
   </Frame>
   if(location.search==='?history=1'&&historyRights(user).visible)return <Feedback>
     <HistoryImport key={user.id+user.position} user={user} title={names[user.position!]!}/></Feedback>
-  if(['DOCTOR','DISPATCH','TECHNICIAN','GUIDE','RECORDS'].includes(user.position!))return <Feedback>
+  return <SummaryScope.Provider value={scope}><Feedback>
+    {user.position!=='RECEPTION'?
     <Clinical user={user} items={items} failed={failed} refresh={()=>retry(n=>n+1)} locking={busy||switching}
       logout={logout} endSession={endSession} account={modal} error={error} changeRole={switchTo} names={names}/>
-  </Feedback>
-  return <Feedback><WebDesk user={user} items={items} failed={failed} refresh={()=>retry(n=>n+1)}
-    locking={busy||switching} logout={logout} endSession={endSession} account={modal} error={error} changeRole={switchTo} names={names}/></Feedback>
+    :<WebDesk user={user} items={items} failed={failed} refresh={()=>retry(n=>n+1)}
+      locking={busy||switching} logout={logout} endSession={endSession} account={modal} error={error} changeRole={switchTo} names={names}/>}
+  </Feedback></SummaryScope.Provider>
 }

@@ -102,6 +102,13 @@
 .reviewBar>div,.reviewBar>strong{flex:1 1 168px;min-width:0;overflow-wrap:anywhere}
 .reviewBar>strong+div{flex:2 1 420px}
 .reviewBar small{display:block;margin-top:4px}
+@media(min-width:761px) and (max-width:1210px){
+  .reviewBar:has(>button:nth-of-type(3)){gap:6px;padding:8px}
+  .reviewBar:has(>button:nth-of-type(3))>button{padding-inline:8px;min-height:44px;font-size:13px}
+  .reviewBar:has(>button:nth-of-type(3))>div{font-size:13px;line-height:1.4}
+  .reviewBar:has(>button:nth-of-type(3)) small{font-size:12px}
+  .stage:has(+.reviewBar>button:nth-of-type(3)) .bedArt>svg{height:48px;width:66px}
+}
 .legend{padding:8px 14px;border-bottom:1px solid #d9e7e3;color:#355b54;font-size:13px;gap:12px}
 .legend span:before{content:'';display:inline-block;width:11px;height:11px;background:#b8d7f0;margin-right:5px;border-radius:3px}
 .legend span:nth-child(2):before{background:#daf6e9;border:1px dashed #0d6357}

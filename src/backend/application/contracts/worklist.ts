@@ -10,8 +10,25 @@ export interface WorkViewer {
 export interface WorkFilter {
   id?: string
   reminders?: boolean
+  summary?: boolean
+}
+/** Actual visit events only. Absent fields are outside this viewer's scope. */
+export interface VisitSummary {
+  state:string
+  arrivedAt:string
+  measuredAt:string|null
+  screeningPending:boolean
+  examination:null|{startedAt:string|null;finishedAt:string|null}
+  guidance:null|{status:string;finishedAt:string|null}
+  allocation:null|{allocatedAt:string;startedAt:string|null;finishedAt:string|null;bed:string|null;status:string}
+  record:null|{status:string;completedAt:string|null;dischargedAt:string|null}
+  identity?:{birthDate:string|null;birthYear:number|null;gender:'MALE'|'FEMALE'|'OTHER'|null}
+  course?:{completed:number;total:number|null}
+  desk?:string|null
+  examiner?:string|null
 }
 export interface WorkItem {
+  summary?: VisitSummary
   id: string
   kind: 'VISIT' | 'EXAM' | 'GUIDANCE' | 'PHASE' | 'RECORD'
   visitId: string

@@ -49,7 +49,7 @@ Nguồn là lựa chọn A cho cả tám câu của chủ dự án. Cột thứ 
 | BN03A | Không cần căn cước. Biết đến ngày hoặc năm thì ghi đúng mức đó, chưa rõ thì đánh dấu cần bổ sung | Giảm tắc quầy, cần đối chiếu kỹ hơn khi thiếu năm. Không tự gán 01/01 | POS-27-S4 · 3.6, 5.28 |
 | BN04A | Tên, năm sinh hoặc số liên hệ tương tự thì so sánh. Quầy được xác nhận là hai người khi đủ dữ kiện | Tránh chờ quản trị khi người nhà chung số. Chưa đủ căn cứ hoặc trùng định danh duy nhất vẫn chặn | POS-27-S1, S5–S6 · 4.38, 5.28, 6.24 |
 | BN05A | Khách mới có mặt dùng “Tạo và tiếp nhận”. Muốn chỉ lưu người thì dùng Danh sách bệnh nhân | Bớt một lần bấm, phải báo riêng kết quả lưu người và mở lượt nếu bị gián đoạn | POS-02-S5–S6, POS-27-S8, LAN-04-S8 · 4.46, 6.24, 7.9 |
-| BN06A | Khi sổ đã ký khớp cùng đợt còn hiệu lực, xem tóm tắt cạnh hồ sơ và bấm “Đã đối chiếu sổ và tiếp nhận” | Giảm nhập lại, vẫn kiểm người, đợt, phiên bản, giới hạn, đo và hướng dẫn. Sổ khác chuyển kiểm tra | POS-02-S2–S3, S7 · 4.5, 6.24, 7.10 |
+| BN06A | Chọn “Đối chiếu sổ” từ kết quả tìm hoặc hồ sơ. Khi người bệnh có mặt và sổ đã ký khớp cùng đợt còn hiệu lực, bấm “Tiếp nhận theo sổ” trong hộp đối chiếu | Giảm nhập lại, vẫn kiểm người, đợt, phiên bản, giới hạn, đo và hướng dẫn. Sổ khác chuyển kiểm tra | POS-02-S2–S3, S7 · 4.5, 6.24, 7.10 |
 | BN07A | Mở ngay tại dòng ba ngày có hoạt động gần nhất, xem thêm theo khoảng | Dễ đọc nhiều người, rà dài hơn cần mở rộng. Giữ nguyên toàn bộ lịch sử và kỳ xuất | POS-27-S2 · 4.38, 7.43 |
 | BN08A | Lượt hôm nay mở ở chưa xong, có đếm và chuyển nhanh sang đã xong, đã rời hoặc cả ngày | Ưu tiên việc còn thiếu. Cuối ngày chuyển bộ lọc để đối soát. Giữ bộ lọc và vị trí khi xem chi tiết | POS-27-S7 · 7.52 |
 
