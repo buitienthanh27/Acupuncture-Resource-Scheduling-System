@@ -1,11 +1,9 @@
-import {base} from '../web-migrations.mjs'
+import {base,loadWebMigrations} from '../web-migrations.mjs'
 import {readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {Pool} from 'pg'
 import {settings} from '../../dist/backend/config/settings.js'
 import {initializeCatalog} from '../../dist/backend/infrastructure/database/initialize-catalog.js'
-
-const migration=name=>readFile('src/backend/infrastructure/database/migrations/'+name+'.sql','utf8')
 
 // Development fixtures only. Never attach to the default schema or a real clinic installation.
 export async function sandbox({emptyCatalog=false}={}){
@@ -13,6 +11,7 @@ export async function sandbox({emptyCatalog=false}={}){
   if(config.mode==='production'||db?.host!=='127.0.0.1'||db.database!=='clinicflow_test'||
     db.user!=='clinicflow_dev'||process.env.CLINICFLOW_TEST_DB!==db.database||!process.env.CLINICFLOW_DB_PORT)
     throw new Error('Requires isolated local clinicflow_test')
+  const {sql}=await loadWebMigrations()
   const schema='cf_demo_'+randomUUID().replaceAll('-',''),role='runtime_'+schema
   const datasetId=randomUUID(),epoch=randomUUID()
   const pool=new Pool({...db,options:'-c search_path='+schema+',public',connectionTimeoutMillis:3000})
@@ -26,10 +25,10 @@ export async function sandbox({emptyCatalog=false}={}){
     await client.query('CREATE SCHEMA '+schema)
     await client.query('CREATE ROLE '+role+' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE')
     await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[role])
-    await initializeCatalog(client,await migration('010_resources_catalog'),datasetId,epoch)
+    await initializeCatalog(client,sql['010_resources_catalog'],datasetId,epoch)
     if(!emptyCatalog)await client.query(await readFile('tests/integration/fixtures/oc02-demo.sql','utf8'))
     for(const name of base.slice(2))
-      await client.query(await migration(name))
+      await client.query(sql[name])
     await client.query('COMMIT')
   }catch(e){
     await client.query('ROLLBACK')

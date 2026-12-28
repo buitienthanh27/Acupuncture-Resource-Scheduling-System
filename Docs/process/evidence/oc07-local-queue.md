@@ -1,10 +1,10 @@
 # OC-07 · Phần còn mở sau kiểm ca đông
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc 3054f83 và [kiểm hồ sơ giữa đợt](oc07-mid-record-check.md). Có 175 mục đã đánh dấu và 79 mục còn mở. Mỗi mã trong bảng xuất hiện một lần, theo điều kiện chính còn thiếu để khép mục. Mục ghép có thể vướng thêm quyết định khác. [Quyết định phạm vi local](../current.md#oc07-local-first) giữ tính công, vật tư, QR, ảnh căn cước và Cloudinary ngoài đợt đầu. Phần giá trị dịch vụ và phân bổ đang hoãn theo cùng quyết định.
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc f1e4f71 và [diễn tập nâng cấp, khôi phục](oc07-53-upgrade-restore.md). Có 175 mục đã đánh dấu và 79 mục còn mở. Mỗi mã trong bảng xuất hiện một lần, theo điều kiện chính còn thiếu để khép mục. Mục ghép có thể vướng thêm quyết định khác. [Quyết định phạm vi local](../current.md#oc07-local-first) giữ tính công, vật tư, QR, ảnh căn cước và Cloudinary ngoài đợt đầu. Phần giá trị dịch vụ và phân bổ đang hoãn theo cùng quyết định.
 
 | Nhóm | Mã | Việc cần làm để nghiệm thu |
 | --- | --- | --- |
-| Đã kiểm local | 5.3 | Duyệt G3 cho manifest, phiên cũ bị loại và bộ nâng cấp đích. Đã kiểm cài mới và nâng cấp tách schema. |
+| Đã kiểm local | 5.3 | Duyệt G3 cho manifest và bộ nâng cấp đích. [Đã thử hai đường cài, hoàn tác, khôi phục trước nâng cấp và hai bản sao web](oc07-53-upgrade-restore.md). |
 | Đã kiểm local | 9.1 | Sau khi chủ dự án duyệt thay đổi, chốt revision G5 và đối chiếu lại bản dựng, scan, hồi quy, lỗi và người chịu trách nhiệm. |
 | Cần duyệt | 1.2, 1.6 | Cơ sở chốt tải, số máy, số ca, mốc phản hồi và tiêu chí khi mất mạng. Chỉ số mô phỏng chưa là ngưỡng nghiệm thu. |
 | Cần duyệt | 1.3, 1.4, 1.5, 1.13, 1.19 | Diễn lại quy trình kiêm nhiệm, dùng sổ, sai lệch từng buổi, dữ liệu thiếu, mốc khám và lịch nghỉ với đúng người làm. |

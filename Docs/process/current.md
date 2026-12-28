@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-53 · Nâng cấp và khôi phục trên máy thử
+
+Giữ nguyên 39 tệp SQL. Cài mới và nâng cấp từ 040 phải cùng cấu trúc và quyền ứng dụng. Đối chiếu từng bảng cũ, định danh, kỳ phục hồi và phiên đăng nhập. Bản sao trước nâng cấp chỉ dùng trong môi trường cô lập. Sau khi có ghi mới phải đối chiếu chênh lệch trước khi xem xét quay lui. Chờ chủ dự án duyệt G3 trước khi áp dụng trên máy đích. [Bằng chứng 5.3](evidence/oc07-53-upgrade-restore.md).
+
 ## OC07-POS-15-S3 · Phương án A
 
 Chỉ khi có sai lệch giữa đợt, Điều phối được cấp quyền chọn lượt và giao đích danh người kiểm theo D07/W5. Theo dõi qua mọi lần trả, bổ sung và bàn giao. Xong việc kiểm vẫn giữ đợt mở. Hoàn thiện và ghi ra viện theo quyền riêng sau quyết định kết thúc. [Luồng, phạm vi kiểm và giới hạn](evidence/oc07-mid-record-check.md).

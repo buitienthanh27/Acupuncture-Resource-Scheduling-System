@@ -18,7 +18,7 @@ export function demoFixture({datasetId,epoch,restricted,pool}){
   ]
 
   // Bootstrap through a non-listening API on the isolated demo dataset.
-  async function seed(demoPassword,{emptyQueue=false}={}){
+  async function seed(demoPassword,{emptyQueue=false,keepLegacySessions=false}={}){
     const runtime=new Pool(restricted.db)
     const origin='https://127.0.0.1:4100'
     let init=true
@@ -115,6 +115,7 @@ export function demoFixture({datasetId,epoch,restricted,pool}){
       const saved=await history('confirm',[choice(ready.groups[0])])
       if(saved.results[0]?.status!=='IMPORTED')throw Error('Demo history import failed')
       if(demoPassword){
+        if(keepLegacySessions)return []
         for(const account of accounts)await post('auth/logout',account).send({}).expect(204)
         return []
       }

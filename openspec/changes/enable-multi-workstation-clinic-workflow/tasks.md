@@ -195,7 +195,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 
 - [x] 5.1 LAN-05-S1 Soạn phần IAM của migration và quyền SQL. PG kiểm nâng cấp không thêm vai trò cho người cũ, giữ một Owner.
 - [x] 5.2 POS-05-S1 POS-05-S2 Soạn phần lâm sàng và ràng buộc hồ sơ. PG chặn sai lượt, sai liệu trình và ra viện lần hai.
-- [ ] 5.3 LAN-05-S1 Cập nhật manifest cho cài mới và nâng cấp. PG đối chiếu định danh, lịch sử, phiên bị loại và số bảng theo G3. [Manifest thử 26 → 54, chờ G3](../../../Docs/process/evidence/oc07-period-persistence.md) [Kiểm lại 39 migration](../../../Docs/process/evidence/oc07-local-operations.md)
+- [ ] 5.3 LAN-05-S1 Cập nhật manifest cho cài mới và nâng cấp. PG đối chiếu định danh, lịch sử, phiên bị loại và số bảng theo G3. [Đã kiểm local 26 → 54, hoàn tác, phục hồi rồi nâng cấp lại và đối chiếu hai bản web. Chờ duyệt G3](../../../Docs/process/evidence/oc07-53-upgrade-restore.md)
 - [x] 5.4 LAN-02-S3 LAN-03-S2 Lưu trạm và phiên. PG thu hồi máy hoặc quyền khi đang thao tác không để lọt lệnh ghi tiếp theo.
 - [x] 5.5 POS-01-S2 POS-03-S3 Truy vấn danh sách có phạm vi. PG thay phân công loại dữ liệu cũ khỏi cả danh sách và chi tiết.
 - [x] 5.6 LAN-04-S1 POS-02-S2 PG chạy song song hai lần tiếp nhận và xác nhận sổ. Chỉ một lượt, một mục hàng chờ.

@@ -34,6 +34,7 @@
     "web": "npm run db:init && npm run db:up && npm run web:build && npm run web:serve",
     "web:build": "npm run preflight && tsc -p tsconfig.web.json && vite build src/frontend --mode web --outDir ../../dist/web",
     "web:serve": "node --env-file=.env scripts/web.mjs",
+    "test:web-upgrade": "npm run test:web-schema && node scripts/oc07-restore-drill.mjs",
     "test:web-schema": "npm run web:build && node --env-file=.env scripts/oc07-schema-check.mjs",
     "bench:periods": "node --env-file=.env scripts/bench-record-periods.mjs",
     "test:insert-change": "npm run web:build && node --env-file=.env scripts/oc07-clinical-smoke.mjs --insert-handoff && node --env-file=.env scripts/oc07-clinical-smoke.mjs --insert-rule",

@@ -4,11 +4,12 @@ import {createHash,generateKeyPairSync,randomUUID} from 'node:crypto'
 import {execFile,spawn} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createServer} from 'node:net'
-import {readFile,mkdir,mkdtemp,realpath,stat,readdir,writeFile,rm,unlink} from 'node:fs/promises'
+import {cp,copyFile,readFile,mkdir,mkdtemp,realpath,stat,readdir,writeFile,rm,unlink} from 'node:fs/promises'
 import {join,resolve,dirname,basename} from 'node:path'
 import {Client} from 'pg'
 import {eligible,fenceWriters,reviewRestored} from './demo/restore-review.mjs'
 import {physicalTables} from './web-migrations.mjs'
+import {baseline,reconcile,rehearseUpgrade,verify} from './demo/schema-manifest.mjs'
 import {sandbox} from './demo/database.mjs'
 import {demoFixture} from './demo/seed.mjs'
 import {seedPositions} from './demo/positions.mjs'
@@ -79,16 +80,32 @@ try{
     CLINICFLOW_DB_USER:user,CLINICFLOW_DB_PASSWORD:password,CLINICFLOW_DB_PORT:String(port)})
   db=await sandbox()
   const loginPassword=randomUUID()
-  await demoFixture(db).seed(loginPassword)
+  await demoFixture(db).seed(loginPassword,{keepLegacySessions:true})
+  const binding={role:db.role,datasetId:db.datasetId,epoch:db.epoch}
+  const before=await baseline(db.pool,binding)
+  assert.ok(before.active.length&&before.data.treatment_session_steps.count)
+  // An independent checkpoint for rollback, never one of the two daily web generations.
+  const original=join(dir,'pre-web')
+  await run(tool('pg_basebackup'),['-h','127.0.0.1','-p',String(port),'-U',user,'--no-password',
+    '-D',original,'--wal-method=stream','--checkpoint=fast','--manifest-checksums=SHA256'])
+  await run(tool('pg_verifybackup'),[original])
   await seedPositions(db)
+  await verify(db.pool,binding,'web')
+  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM user_sessions WHERE revoked_at IS NULL')).rows[0].n,0)
   const runtime=db.restricted.db
   await db.pool.query(await readFile('tests/integration/fixtures/oc07-restore-review.sql','utf8'))
   const schema=(await db.pool.query('SELECT current_schema() AS name')).rows[0].name
   assert.match(schema,/^cf_demo_[0-9a-f]{32}$/)
+  const connectCopy=async server=>{
+    const client=new Client({host:'127.0.0.1',port:server,user,password,database,options:'-c search_path='+schema+',public'})
+    await client.connect()
+    return client
+  }
   const checkpoint=`SELECT dataset_id,recovery_epoch,config_version,board_revision,
     (SELECT count(*) FROM ${schema}.patients) AS patients,(SELECT count(*) FROM ${schema}.visits) AS visits,
     (SELECT count(*) FROM ${schema}.treatment_orders) AS orders,(SELECT count(*) FROM ${schema}.audit_logs) AS logs,
     (SELECT count(*) FROM ${schema}.user_positions) AS positions,
+    (SELECT jsonb_build_array(last_value,is_called) FROM ${schema}.patient_number) AS numbering,
     (SELECT count(*) FROM pg_tables WHERE schemaname='${schema}') AS tables
     FROM ${schema}.clinic_operational_state WHERE id=1`
   async function checkpointAt(server){
@@ -250,6 +267,34 @@ try{
   await unlink(keyFile)
   await unlink(passfile)
   console.info('8.22 · startup before PostgreSQL, retry and verify existing pair OK')
+  // Keep the backup intact. A one-byte change in an expendable copy must prevent startup.
+  assert.equal(active.size,0)
+  const rollback=join(dir,'rollback')
+  await cp(original,rollback,{recursive:true,errorOnExist:true,force:false})
+  const control=join(rollback,'global','pg_control')
+  const damaged=await readFile(control)
+  damaged[0]^=1
+  await writeFile(control,damaged)
+  await assert.rejects(run(tool('pg_verifybackup'),[rollback]),e=>e.code===1&&e.stderr.includes('pg_control'))
+  await copyFile(join(original,'global','pg_control'),control)
+  await run(tool('pg_verifybackup'),[rollback])
+  const priorPort=await launch(rollback,true)
+  const recovered=await connectCopy(priorPort)
+  try{
+    await assert.rejects(recovered.query('DELETE FROM patients WHERE false'),{code:'25006'})
+    await verify(recovered,binding,'legacy')
+    await reconcile(recovered,before,false)
+    // Exclusive rehearsal only, no application listener. Only this transaction can write.
+    await recovered.query('BEGIN READ WRITE')
+    try{
+      await rehearseUpgrade(recovered,binding,before)
+      await recovered.query('COMMIT')
+    }catch(error){await recovered.query('ROLLBACK');throw error}
+    await verify(recovered,binding,'web')
+    await reconcile(recovered,before,true)
+  }finally{await recovered.end();await stop(rollback)}
+  await run(tool('pg_verifybackup'),[original])
+  console.info('5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 54')
   let prior,selected
   for(const [i,g] of last.keep.entries()){
     const started=performance.now()
@@ -262,6 +307,8 @@ try{
     assert.equal(active.size,0)
     const restoredPort=await launch(to,true)
     await assert.rejects(query(restoredPort,database,`DELETE FROM ${schema}.record_period_saves WHERE false`),{code:'25006'})
+    const restored=await connectCopy(restoredPort)
+    try{await verify(restored,binding,'web')}finally{await restored.end()}
     const actual=await checkpointAt(restoredPort)
     const rows=actual.summary
     // Never print the row payload, even on failure.

@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto'
+import {readFile,readdir} from 'node:fs/promises'
+
 // Candidate for G3 review. 001 is a database prerequisite. 010 uses initializeCatalog.
 export const base=Object.freeze(["001_extensions","010_resources_catalog","020_identity_audit","030_intake_diagnoses","031_exam_reservations","040_treatment_execution"])
 export const workstation=Object.freeze([
@@ -37,5 +40,32 @@ export const workstation=Object.freeze([
 ])
 export const physicalTables=54
 export const migrationNames=Object.freeze([...base,...workstation])
+export const legacyTables=26
 // Hash of ordered {name,sha256} pairs after CRLF normalization. Review changes to existing steps.
 export const batchSha256='0c3106a9f2b2e222bb38231909820f6dfd18e7699d8f5dd9abb96610b49f2832'
+
+const sha256=text=>createHash('sha256').update(text).digest('hex')
+export async function loadWebMigrations(){
+  const source='src/backend/infrastructure/database/migrations/'
+  const files=(await readdir(source)).filter(n=>n.endsWith('.sql')).sort()
+  if(JSON.stringify(files)!==JSON.stringify(migrationNames.map(n=>n+'.sql')))
+    throw Error('MIGRATION_INVENTORY_MISMATCH')
+  const sql=Object.freeze(Object.fromEntries(await Promise.all(migrationNames.map(async name=>
+    [name,(await readFile(source+name+'.sql','utf8')).replaceAll('\r\n','\n')]))))
+  const migrations=migrationNames.map(name=>({name,sha256:sha256(sql[name])}))
+  if(sha256(JSON.stringify(migrations))!==batchSha256)throw Error('MIGRATION_BATCH_MISMATCH')
+  // Execute the very bytes we checked, even if files change during the transaction.
+  return {sql,migrations}
+}
+
+// Both demo startup and the independent upgrade drill must use the same ordered batch.
+export async function migrateWorkstations(client,role){
+  const {sql}=await loadWebMigrations()
+  await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[role])
+  for(const name of workstation)await client.query(sql[name])
+}
+
+export const localProfiles=Object.freeze({
+  legacy:Object.freeze({tables:legacyTables,structure:'a044084f6fa4afb2adb317c188287a1fe2e0d58cb81f182043aa18735803746b'}),
+  web:Object.freeze({tables:physicalTables,structure:'0c4e7b67b57d9b4d7e2706fd6675863c050e557f4175bb18bb3530e1d46fd087'})
+})

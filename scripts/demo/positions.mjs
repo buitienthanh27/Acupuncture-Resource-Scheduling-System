@@ -1,4 +1,4 @@
-import {workstation} from '../web-migrations.mjs'
+import {migrateWorkstations} from '../web-migrations.mjs'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { Pool } from 'pg'
@@ -11,10 +11,7 @@ export async function seedPositions(db,team=false,dispatch=false,{emptyQueue=fal
   const client=await db.pool.connect()
   try {
     await client.query('BEGIN')
-    await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[db.role])
-    for (const migration of workstation) {
-      await client.query(await readFile('src/backend/infrastructure/database/migrations/'+migration+'.sql','utf8'))
-    }
+    await migrateWorkstations(client,db.role)
     if(emptyQueue)await client.query("SET LOCAL clinicflow.fixture_empty_queue='on'")
     await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
     await client.query(await readFile('tests/integration/fixtures/oc07-conditions.sql','utf8'))
