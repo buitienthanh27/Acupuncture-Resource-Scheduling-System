@@ -155,6 +155,10 @@ try{
     console.info('8.13 · offline before submit, response dropped after commit, one completion and one audit')
   }
   await finish.waitFor({state:'hidden'})
+  if(interrupt){
+    await capture('sau-ket-noi-')
+    await capture('dieu-phoi-cap-nhat-',desk)
+  }
   assert.equal(await phone.evaluate(()=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(v=>v.includes('CF7-'))),false)
   assert.equal(submitted,2)
   // Revoke the dispatch station while it is connected. Never send its session to A.

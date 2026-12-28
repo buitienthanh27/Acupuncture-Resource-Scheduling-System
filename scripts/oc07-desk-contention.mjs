@@ -12,12 +12,16 @@ await mkdir(out,{recursive:true})
 const headed=process.argv.includes('--headed')
 const browser=await chromium.launch({headless:!headed,executablePath:process.env.CLINICFLOW_BROWSER||'C:/Program Files/Google/Chrome/Application/chrome.exe'})
 const book=process.argv.includes('--namesakes')
+const surge=process.argv.includes('--surge')
+assert.ok(!(book&&surge))
+const waiting=surge?36:24
 let db,demo
 const errors=[],pages=[],photos=[]
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
 const query=async q=>(await db.pool.query(q)).rows
 async function desk(username,position){
-  const page=await browser.newPage({viewport:{width:1440,height:900},locale:'vi-VN'})
+  const mobile=position==='TECHNICIAN'
+  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:900},hasTouch:mobile,locale:'vi-VN'})
   pages.push(page)
   page.setDefaultTimeout(14000)
   page.on('pageerror',err=>errors.push(err.name))
@@ -35,7 +39,7 @@ async function capture(p,title){
   await p.evaluate(()=>document.fonts.ready)
   await delay(headed?850:240)
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
-  const filename='0'+(photos.length+1)+'.png'
+  const filename=String(photos.length+1).padStart(2,'0')+'.png'
   await p.screenshot({path:out+'/'+filename,animations:'disabled'})
   photos.push({title,filename})
   console.info(title)
@@ -58,17 +62,17 @@ async function prepare(p){
     assert.match(await region.innerText(),/1\s*\/\s*2/)
     await button(p,'Tiếp nhận theo sổ').waitFor()
   }else{
-    const proposal=button(p,/^Phân giường G01/)
+    const proposal=button(p,surge?'Phân 9 lượt':/^Phân giường G01/)
     await proposal.waitFor()
-    await p.getByRole('heading',{name:'Đang xem 24/24',exact:true}).waitFor()
-    if(p===pages[0])await capture(p,'24 người đủ điều kiện, một giường')
+    await p.getByRole('heading',{name:'Đang xem '+waiting+'/'+waiting,exact:true}).waitFor()
+    if(p===pages[0])await capture(p,surge?'36 người chờ, 9 đề xuất ngay':'24 người đủ điều kiện, một giường')
     await proposal.click()
     const review=p.getByRole('alertdialog')
     await review.waitFor()
-    assert.equal(await review.getByRole('listitem').count(),1)
+    assert.equal(await review.getByRole('listitem').count(),surge?9:1)
     assert.match(await review.innerText(),/G01/)
   }
-  await capture(p,'Quầy '+(pages.indexOf(p)+1)+(book?' đối chiếu RE-002':' kiểm tra giường G01'))
+  await capture(p,'Quầy '+(pages.indexOf(p)+1)+(book?' đối chiếu RE-002':surge?' kiểm tra 9 lượt':' kiểm tra giường G01'))
 }
 async function compete(){
   let ready
@@ -119,16 +123,22 @@ async function compete(){
 }
 try{
   demo=await startLocalWeb({port:0,emptyQueue:true,createDb:async()=>{db=await sandbox();return db}})
-  await prepareVisitCase(db.pool,book,{namesakes:book,contended:!book})
-  if(!book){
+  await prepareVisitCase(db.pool,book,{namesakes:book,contended:!book,waiting})
+  const load=surge?await import('./demo/peak-shift.mjs'):null
+  if(surge)await load.addTeam(query)
+  else if(!book){
     await query("UPDATE beds SET admin_status='MAINTENANCE' WHERE station_kind='TREATMENT_BED' AND code<>'G01'")
     await query("UPDATE employees SET accepts_treatment=false WHERE code<>'CF7-T2'")
   }
   const actors=book?['reception','nurse']:['dispatch','proxy']
   for(const who of actors)await desk(who,book?'RECEPTION':'DISPATCH')
+  const ctx={desk,query,capture,button,page:pages[0],origin:demo.origin,waiting}
+  const initial=surge?await load.checkPlan(ctx):null
   for(const p of pages)await prepare(p)
   const result=await compete()
-  if(book){
+  if(surge){
+    result.surge=await load.startAll({...ctx,page:pages[2-result.winner],winner:pages[result.winner-1]},initial)
+  }else if(book){
     const rows=await query(`SELECT p.internal_code AS code,count(*)::int AS visits,
       count(*) FILTER(WHERE v.status<>'COMPLETED')::int AS opened,
       count(*) FILTER(WHERE o.clinical_review ? 'sourceOrder')::int AS reused
@@ -163,7 +173,7 @@ try{
     result.rows=rows
   }
   assert.deepEqual(errors,[])
-  await writeFile(out+'/results.json',JSON.stringify({case:book?'namesakes':'beds',photos,actors,headed,...result},null,2))
+  await writeFile(out+'/results.json',JSON.stringify({case:book?'namesakes':surge?'surge':'beds',photos,actors,headed,...result},null,2))
   console.info('OK')
 }catch(err){
   for(const p of pages)if(!p.isClosed()&&await p.locator('h1').count()){

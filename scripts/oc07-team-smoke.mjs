@@ -15,10 +15,11 @@ const overview=process.argv.includes('--overview')
 const guidance=process.argv.includes('--guidance')
 const roomRace=process.argv.includes('--room')
 const gapReview=process.argv.includes('--gap-review')
+const leaveRace=process.argv.includes('--leave-race')
 const tenVisits=gapReview||process.argv.includes('--dispatch')
 const dispatch=roomRace||guidance||overview||background||tenVisits||examining||manual||automatic
 const demo = await startLocalWeb({team:!dispatch,dispatch,
-  ...(background||overview||roomRace||tenVisits?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
+  ...(background||overview||roomRace||tenVisits||leaveRace?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
   port:Number(process.env.CLINICFLOW_SMOKE_PORT??0)})
 let browser
 try {
@@ -327,10 +328,19 @@ try {
     assert.ok(done.phases[0].actualEnd>=live.phases[0].actualStart)
     assert.equal(done.examVersion,null)
     console.info('OK · Kéo do bác sĩ được phân thực hiện, không tạo khám, chặn KTV xem và nhận thay.')
-  }else if(process.argv.includes('--handoff')){
+  }else if(leaveRace||process.argv.includes('--handoff')){
+    const helpers=leaveRace?await import('./demo/shift-handoff.mjs'):null
     const id=mine.find(j=>j.patientCode==='CF7-04').visitId
     const before=await get(first,id)
     const step=before.steps.find(s=>s.status==='IN_PROGRESS')
+    const checkLeave=await helpers?.requestLeave(browser,demo,fixture)
+    if(leaveRace){
+      const waiting=await get(desk)
+      const former=board.technicians.find(t=>t.name==='Kỹ thuật viên mẫu A')
+      assert.ok(former)
+      assert.ok([...waiting.plan.immediate,...waiting.plan.future].every(p=>p.parts.every(part=>part.employee!==former.id)))
+      assert.equal(waiting.beds.find(b=>b.id===waiting.visits.find(v=>v.visitId===id).bed).code,before.bedCode)
+    }
     const command={action:'COMPLETE_STEP',visitId:id,sessionVersion:before.sessionVersion,stepId:step.id}
     assert.equal((await second.get('flow/'+id)).status(),404)
     assert.equal((await write(second,before,command)).status(),404)
@@ -341,7 +351,7 @@ try {
     await situation.getByRole('button',{name:'Cần bàn giao'}).tap()
     assert.equal(await situation.getByRole('button',{name:'Cần bàn giao'}).getAttribute('aria-pressed'),'true')
     assert.ok(await button(first,'Gửi Điều phối').isDisabled())
-    await first.page.getByLabel('Nội dung báo cáo').fill('Bàn giao cuối ca thử')
+    await first.page.getByLabel('Nội dung báo cáo').fill(leaveRace?'Nghỉ đột xuất, cần người thay':'Bàn giao cuối ca thử')
     await capture(first.page,'tech-handoff',button(first,'Gửi Điều phối'))
     await button(first,'Gửi Điều phối').tap()
     await button(desk,/^Cần nhận/).click()
@@ -363,10 +373,21 @@ try {
     await capture(desk.page,'dispatch-confirm',desk.page.getByRole('alertdialog'))
     assert.match(await desk.page.getByRole('alertdialog').innerText(),/CF7-04/)
     await shot(desk,'handoff')
+    const finishLate=await helpers?.overlapCompletion(first,button)
     const changed=desk.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/flow'))
     await desk.page.getByRole('alertdialog').getByRole('button',{name:'Bàn giao',exact:true}).click()
     const response=await changed
     assert.equal(response.status(),200,(await response.json()).error?.code)
+    if(leaveRace){
+      await finishLate()
+      const posted=response.request()
+      const sent=posted.postDataJSON()
+      const retry=await write(desk,{epoch:sent.expectedRecoveryEpoch,configVersion:sent.expectedConfigVersion},
+        sent.command,await posted.headerValue('idempotency-key'))
+      assert.equal(retry.status(),200)
+      assert.deepEqual(await retry.json(),await response.json())
+      await checkLeave()
+    }
     await button(second,/CF7-04/).first().tap()
     await button(first,'Hoàn tất Trực tiếp').waitFor({state:'detached'})
     await button(second,'Hoàn tất Trực tiếp').waitFor()
@@ -378,6 +399,18 @@ try {
       assert.equal((await write(first,current,{...command,sessionVersion})).status(),404)
     const live=(await get(desk)).visits.find(v=>v.visitId===id)
     assert.equal(live.phases[0].employee,recipient.id)
+    if(leaveRace){
+      const history=await fixture.pool.query('SELECT effective_segments FROM treatment_session_steps WHERE id=$1',[step.id])
+      const segments=history.rows[0].effective_segments.filter(s=>s.kind==='DIRECT')
+      assert.equal(segments.length,2)
+      assert.notEqual(segments[0].employeeId,segments[1].employeeId)
+      assert.equal(segments[1].employeeId,recipient.id)
+      assert.equal(segments[0].end,segments[1].start)
+      assert.equal(segments[1].end,null)
+      await capture(first.page,'former-station')
+      await capture(second.page,'new-station',button(second,'Hoàn tất Trực tiếp'))
+      console.info('OK · Gửi lại giữ nguyên kết quả. Hai đoạn liên tiếp, không nhân đôi')
+    }
     await shot(second,'received')
     await button(second,'Hoàn tất Trực tiếp').tap()
     await button(second,'Đã rời giường · Bắt đầu vệ sinh').waitFor()

@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-POS-28-S6 · Điều phối ca đông
+
+Khi có cảnh báo lịch đổi, sơ đồ co theo chiều cao còn lại để giữ đủ chín giường. Tách kết quả chưa tính hết với kết quả đã xác định không còn khoảng trống. [Kiểm hai quầy, bàn giao và mất phản hồi trên Chrome](evidence/oc07-peak-shift.md).
+
 ## OC07-POS-25-S2 · Chọn mẫu trên Bàn khám
 
 Khi phần liệu trình còn trống, bác sĩ có thể chọn nhóm và áp dụng mẫu cùng lúc. Mã gợi ý vẫn cần chọn riêng. Giữ đường chọn từng trường, phiên bản, phạm vi và bước ký. [Đo thao tác và tranh chấp hai quầy](evidence/oc07-quick-desks.md).

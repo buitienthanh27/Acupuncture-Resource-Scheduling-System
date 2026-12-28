@@ -1,5 +1,6 @@
 // Only for the disposable Chrome dataset. No ongoing visits are changed during measurement.
-export async function prepareVisitCase(pool,returning,{namesakes=false,contended=false}={}){
+export async function prepareVisitCase(pool,returning,{namesakes=false,contended=false,waiting=24}={}){
+  if(!Number.isInteger(waiting)||waiting<1||waiting>50)throw new RangeError('Expected 1–50 synthetic arrivals')
   if(namesakes&&!returning||contended&&returning)throw new Error('Invalid fixture combination')
   if(!returning&&!contended){
     // Queue for a different procedure. The only KTV on duty is qualified for direct work only.
@@ -11,9 +12,9 @@ export async function prepareVisitCase(pool,returning,{namesakes=false,contended
     SELECT n,uuidv4() AS patient,uuidv4() AS course,uuidv4() AS diagnosis,uuidv4() AS visit,uuidv4() AS ord,
       u.id AS doctor,u.employee_id AS clinician,r.id AS nurse,r.employee_id AS employee,d.id AS dc,d.version AS dv,
       g.id AS pkg,g.version AS gv,m.id AS method,pv.id AS pv, cg.id AS grp,
-      CASE WHEN $1 THEN now()-interval '1 day' ELSE now()-(25-n)*interval '1 minute' END AS arrival,
+      CASE WHEN $1 THEN now()-interval '1 day' ELSE now()-($4::int+1-n)*interval '1 minute' END AS arrival,
       $1 OR $3 OR n>8 AS measured
-    FROM generate_series(1,CASE WHEN $2 THEN 2 WHEN $1 THEN 1 ELSE 24 END) n
+    FROM generate_series(1,CASE WHEN $2 THEN 2 WHEN $1 THEN 1 ELSE $4::int END) n
     CROSS JOIN users u JOIN users r ON r.username='nurse' JOIN diagnosis_codes d ON d.code='DEMO-01'
     JOIN service_packages g ON g.code=CASE WHEN $1 OR $3 THEN 'PKG_M' ELSE 'PKG_E' END
     JOIN procedures m ON m.code=CASE WHEN $1 OR $3 THEN 'MASSAGE' ELSE 'ELECTRO_ACUPUNCTURE' END
@@ -53,5 +54,5 @@ export async function prepareVisitCase(pool,returning,{namesakes=false,contended
     actual_treatment_end_at,treatment_outcome)
   SELECT uuidv4(),visit,ord,(SELECT id FROM employees WHERE code='CF7-T2'),'RETROACTIVE','COMPLETED',
     arrival+interval '1 minute',arrival+interval '2 minutes','NORMAL' FROM setup WHERE $1`
-  await pool.query(query,[returning,namesakes,contended])
+  await pool.query(query,[returning,namesakes,contended,waiting])
 }
