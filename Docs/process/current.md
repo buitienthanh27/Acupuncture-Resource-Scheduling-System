@@ -10,6 +10,10 @@
 
 **27/12/2026 · Đợt web đầu.** Hoàn thành phần kiểm được trên máy phát triển trước. Tạm hoãn tính công, vật tư y tế, QR, ảnh căn cước và Cloudinary. Tiếp tục nhập tay. Tên miền, VPS, tải thực và nghiệm thu ở phòng khám chờ chủ dự án. Không coi diễn tập trên máy phát triển là đủ điều kiện phát hành. [Kết quả 4.24, 4.35, 6.19, 7.40 và diễn tập 8.22–8.24](evidence/oc07-local-readiness.md).
 
+## OC07-LOCAL-PERIODS
+
+**27/12/2026 · Sau 365f0fa.** [8.20 · Đợt qua ba kỳ](evidence/oc07-three-periods.md) kiểm ngày đến và ngày hoàn tất từng lần làm, các pha khi chuyển giường, hai kỳ xuất lại và biên nhận theo trường. Lưu tệp nội bộ không thay bằng chứng phần mềm khác đã nhận. Chưa kiểm tổng tiền khi còn hoãn tính công, chưa đối chiếu với đích thật. Không thay đổi quyền hay luồng thường dùng.
+
 ## OC07-LOCAL-RECOVERY
 
 **27/12/2026 · Sau fe0f722.** [8.5 và 8.18](evidence/oc07-restored-periods.md) đối chiếu bản sao với nguồn đã dừng ghi. Nếu cả hai bản đều thiếu giao dịch thì không mở ghi. Qua lần phục hồi đã duyệt, giữ nhắc xuất theo đúng người và đợt, không kế thừa quyền truy cập tệp hay phiên cũ. Giữ 8.18 mở ở phần ảnh và phân bổ đã hoãn. Không dùng kết quả diễn tập làm xác nhận triển khai tại cơ sở.

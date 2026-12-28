@@ -9,8 +9,9 @@ import { rehearseRemainder } from './demo/remainder.mjs'
 
 // Each rehearsal owns a new synthetic dataset. No reset of a running demonstration.
 async function rehearse(scenario) {
+  const drill=scenario==='three-periods'?(await import('./demo/three-periods.mjs')).threePeriods():null
   const db=await sandbox()
-  const app=await startLocalWeb({port:0,dispatch:true,createDb:async()=>db})
+  const app=await startLocalWeb({port:0,dispatch:true,createDb:async()=>db,...drill?.policies})
   const clients=[]
   const sql=async(query,args=[])=>(await db.pool.query(query,args)).rows
   async function station(username,position) {
@@ -39,6 +40,7 @@ async function rehearse(scenario) {
     const [a,b]=await Promise.all([station('dispatch','DISPATCH'),station('proxy','DISPATCH')])
     // Load both sessions before collecting a common revision. Startup can flag the overdue demo step.
     await Promise.all([a.read(),b.read()])
+    if(drill)return await drill.run({db,station,sql,id,a,b})
     if(scenario==='remainder')return await rehearseRemainder({station,sql,id,a,b})
     const target=async n=>{
       const {visitVersion,examVersion}=await b.read(id(n))
@@ -175,7 +177,7 @@ async function rehearse(scenario) {
   }
 }
 
-for(const scenario of process.argv.includes('--remainder')?['remainder']:['stale-group','original-end','two-desks','direct-exam-first','direct-treatment-first','monitor-exam-first','monitor-treatment-first','race']){
+for(const scenario of process.argv.includes('--three-periods')?['three-periods']:process.argv.includes('--remainder')?['remainder']:['stale-group','original-end','two-desks','direct-exam-first','direct-treatment-first','monitor-exam-first','monitor-treatment-first','race']){
   await rehearse(scenario)
   console.log('OC-07 · '+scenario+' OK')
 }

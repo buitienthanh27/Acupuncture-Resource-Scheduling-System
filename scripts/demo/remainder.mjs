@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 
 // Real HTTP sessions on a disposable database. Leave the clock and all safety buffers intact.
-export async function rehearseRemainder({station,sql,id,a,b}){
+export async function rehearseRemainder({station,sql,id,a,b},priorSessions=0){
   const visitId=id(12)
   const doctor=await station('doctor','DOCTOR')
   const wrong=await station('doctor2','DOCTOR')
@@ -63,7 +63,7 @@ export async function rehearseRemainder({station,sql,id,a,b}){
   const moved=await snapshot()
   assert.equal(moved.id,first.id)
   assert.equal(moved.bed_id,confirm.targetBedId)
-  assert.equal(moved.sessions,0)
+  assert.equal(moved.sessions,priorSessions)
   assert.equal(moved.buffered,true)
   assert.equal(moved.info.execution.replans.length,1)
   assert.deepEqual(await readStep(),started)
@@ -84,7 +84,7 @@ export async function rehearseRemainder({station,sql,id,a,b}){
   await change(tech,clean)
   assert.deepEqual((await beds()).map(x=>[x.state,x.status,x.admin_status]),
     [['READY','RELEASED','ACTIVE'],['IN_TREATMENT','ACTIVE','ACTIVE']])
-  assert.equal((await snapshot()).sessions,0)
+  assert.equal((await snapshot()).sessions,priorSessions)
   const clients=new Map([['tech2',other]])
   for(const part of ready.plan.parts){
     const [{username}]=await sql('SELECT username FROM users WHERE employee_id=$1',[part.employee])
@@ -103,7 +103,7 @@ export async function rehearseRemainder({station,sql,id,a,b}){
   console.log('POS-29 · prior bed released, three machine phases OK')
   await delay(Math.max(0,cleanAfter-Date.now()+150))
   await change(last,{action:'CLEAN'})
-  assert.equal((await snapshot()).sessions,1)
+  assert.equal((await snapshot()).sessions,priorSessions+1)
   assert.equal((await snapshot()).status,'COMPLETED')
   const audit=await sql(`SELECT action_code FROM audit_logs WHERE action_code IN
     ('WEB_SUPPLEMENT','WEB_ASSIGN_REMAINDER','WEB_CLEAN_OLD') AND entity_id=$1 ORDER BY action_code`,[visitId])

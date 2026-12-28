@@ -55,7 +55,7 @@ export async function seedPositions(db,team=false,dispatch=false,{emptyQueue=fal
   } finally {client.release()}
 }
 
-export function localPortal(db,origin,desk,limits,events,legacyPolicy) {
+export function localPortal(db,origin,desk,limits,events,legacyPolicy,periodPolicy) {
   const runtime=new Pool(db.restricted.db)
   const local={origin,desk,events,async prepare(username,requested){
     const result=await db.pool.query(`SELECT p.position FROM users u JOIN user_positions p ON p.user_id=u.id
@@ -72,6 +72,6 @@ export function localPortal(db,origin,desk,limits,events,legacyPolicy) {
     return {fingerprint,position}
   }}
   const web=composeWebAccess(new PgUnitOfWork(runtime),
-    {kind:'HOST',origin:'https://localhost',protocol:1,datasetId:db.datasetId},limits,local,legacyPolicy)
+    {kind:'HOST',origin:'https://localhost',protocol:1,datasetId:db.datasetId},limits,local,legacyPolicy,periodPolicy)
   return {router:web.router,async close(){web.events.close();await runtime.end()}}
 }
