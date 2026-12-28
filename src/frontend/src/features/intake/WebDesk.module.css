@@ -55,7 +55,36 @@
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .dateForm{margin-block:10px}
 .activityPerson{margin:6px 0 12px;overflow-wrap:anywhere}
-.activity{max-height:45dvh;overflow:auto}
+.dateForm .recent{display:flex;flex-wrap:wrap;gap:4px}
+.dateForm .recent button{padding:4px;min-height:44px;font-size:13px;font-weight:500;flex:1 1 5.5em;font-variant-numeric:tabular-nums}
+.dateForm .recent button[aria-pressed=true]{color:white;background:var(--cf-green);border-color:var(--cf-green)}
+.dateForm [role=alert],.execution strong{color:var(--cf-warning)}
+.dateForm button:disabled{cursor:default}
+dialog[open]:has(>.activity){display:flex;flex-direction:column}
+dialog[open]:has(>.activity)>:not(.activity){flex-shrink:0}
+.activity{min-height:min-content;max-height:clamp(180px,40dvh,400px);overflow:auto;overscroll-behavior:contain}
+.activity:has(.history){min-height:112px}
+@media(max-width:520px){
+  dialog[open]:has(>.activity){padding:14px}
+  dialog[open]:has(>.activity)>h2{font-size:18px}
+  .activityPerson{margin:4px 0}
+  .activityPerson+.dateForm{gap:8px}
+  .activity+.pagination button{padding-inline:8px;min-height:44px}
+}
+@media(min-width:376px){
+  .activityPerson+.dateForm .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.activity [role=alert]{display:grid;gap:8px;color:var(--cf-warning)}
+.activity [role=alert] button{min-height:44px}
+.visitHeading,.execution>div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;font-size:13px}
+.visitHeading span,.execution>div{color:var(--cf-secondary)}
+.visitHeading strong{font-size:14px}
+.execution{padding:8px 10px;background:var(--cf-selection-surface);border-radius:var(--cf-radius);font-size:14px}
+.execution>div{padding-top:3px;font-variant-numeric:tabular-nums}
+.activity .history p{font-size:13px;margin:0}
+@media(max-width:375px){
+ .dateForm .recent button{font-size:12px;padding-inline:2px}
+}
 .history li{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding-block:10px;border-bottom:1px solid var(--cf-rule);overflow-wrap:anywhere}
 .history .discharge{display:grid;gap:3px;margin:4px 0;color:var(--cf-text);line-height:1.45}
 .history .discharge strong{color:var(--cf-green)}

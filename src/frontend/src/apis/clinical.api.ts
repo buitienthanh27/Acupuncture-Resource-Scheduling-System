@@ -3,6 +3,12 @@ import type {Session} from '../features/resources/resources'
 import {request} from '../utils/http'
 import {coursePath} from './medical-record.api'
 
+export function deskPost<T>(user:Session,path:string,body:unknown,key?:string,signal?:AbortSignal){
+  return request<T>(path,{method:'POST',headers:{'Content-Type':'application/json',
+    'X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id,...(key&&{'Idempotency-Key':key})},
+    body:JSON.stringify(body),...(signal&&{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])})})
+}
+
 function destination(command:Action){
   const visit='visits/'+command.visitId
   switch(command.action){

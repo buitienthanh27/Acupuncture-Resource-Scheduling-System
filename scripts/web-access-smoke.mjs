@@ -4,6 +4,7 @@ import { startLocalWeb } from './web.mjs'
 import { launchBrowser, showStation } from './demo/browser.mjs'
 import { sandbox } from './demo/database.mjs'
 import { seedPatientDirectory,seedPatientDay } from './demo/patients.mjs'
+import {capture} from './demo/workspace-readiness.mjs'
 
 let database
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),
@@ -140,13 +141,41 @@ try {
   const historyButtons=a.page.getByRole('button',{name:/^Lịch sử WEB-LARGE-0026/})
   await historyButtons.first().waitFor()
   assert.equal(await historyButtons.count(),3)
-  const dayButton=a.page.getByRole('button',{name:'Lịch sử WEB-LARGE-0026 ngày 14/01/2025'})
+  const dayButton=a.page.getByRole('button',{name:'Lịch sử WEB-LARGE-0026 ngày 22/01/2025'})
+  if(process.env.CLINICFLOW_SHOTS)await capture(a.page,'741-directory',dayButton)
   await dayButton.click()
   const history=a.page.getByRole('dialog',{name:'Lịch sử đến và thực hiện'})
-  await history.getByText('14/01/2025 · 09:00').waitFor()
-  await history.getByLabel('Từ ngày').fill('2025-01-11')
+  const quick=day=>history.getByRole('button',{name:day+'/01/2025',exact:true})
+  const arrival=day=>history.getByText(day+'/01/2025 · 09:00')
+  await arrival(22).waitFor()
+  await history.getByText('Minh Mẫu · Trực tiếp').waitFor()
+  await history.getByText('Lan Mẫu · Trực tiếp').waitFor()
+  assert.equal(await history.getByText(/09:05.*09:25/).count(),1)
+  assert.equal(await history.getByText(/09:27.*09:42/).count(),1)
+  if(process.env.CLINICFLOW_SHOTS)await capture(a.page,'741-procedures',arrival(22))
+  await quick(15).press('Enter')
+  await arrival(15).waitFor()
+  assert.equal(await arrival(22).count(),0)
+  await quick(22).click()
+  await arrival(22).waitFor()
+  await history.getByLabel('Từ ngày').fill('2025-01-10')
+  assert.equal(await arrival(22).count(),0)
   await history.getByRole('button',{name:'Xem khoảng ngày'}).click()
-  await history.getByText('11/01/2025 · 09:00').waitFor()
+  await arrival(10).waitFor()
+  assert.equal(await history.getByText(/\/01\/2025 · 09:00/).count(),4)
+  if(process.env.CLINICFLOW_SHOTS)await capture(a.page,'741-history',arrival(10))
+  for(const [width,height] of [[320,680],[390,844],[1440,900]]){
+    await a.page.setViewportSize({width,height})
+    assert.ok(await history.evaluate(el=>el.scrollHeight<=el.clientHeight+1),'Lịch sử chỉ cuộn vùng lượt, '+width)
+  }
+  await a.page.route('**/api/v1/patients/activity',route=>route.abort('failed'),{times:1})
+  await quick(12).click()
+  const retryHistory=history.getByRole('alert').getByRole('button',{name:'Tải lại'})
+  await retryHistory.waitFor()
+  assert.equal(await history.getByRole('listitem').count(),0)
+  if(process.env.CLINICFLOW_SHOTS)await capture(a.page,'741-history-error',retryHistory)
+  await retryHistory.click()
+  await arrival(12).waitFor()
   await a.page.keyboard.press('Escape')
   assert.equal(await dayButton.evaluate(node=>document.activeElement===node),true)
   assert.equal(await queryBox.inputValue(),'Mẫu danh sách dài')
@@ -170,9 +199,11 @@ try {
     await phone.getByRole('tab',{name:'Danh sách bệnh nhân'}).tap()
     const phoneSearch=phone.getByRole('searchbox',{name:'Tìm bệnh nhân'})
     await phoneSearch.fill('WEB-LARGE-0026')
-    await phone.getByRole('button',{name:'Lịch sử WEB-LARGE-0026 ngày 14/01/2025'}).tap()
+    await phone.getByRole('button',{name:'Lịch sử WEB-LARGE-0026 ngày 22/01/2025'}).tap()
     const phoneHistory=phone.getByRole('dialog',{name:'Lịch sử đến và thực hiện'})
-    await phoneHistory.getByText('14/01/2025 · 09:00').waitFor()
+    await phoneHistory.getByText('22/01/2025 · 09:00').waitFor()
+    await phoneHistory.getByRole('button',{name:'15/01/2025',exact:true}).tap()
+    await phoneHistory.getByText('15/01/2025 · 09:00').waitFor()
     await phoneHistory.getByRole('button',{name:'Đóng',exact:true}).tap()
     assert.equal(await phoneHistory.count(),0)
   }finally{await touch.close()}

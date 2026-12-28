@@ -10,6 +10,10 @@
 
 **27/12/2026 · Đợt web đầu.** Hoàn thành phần kiểm được trên máy phát triển trước. Tạm hoãn tính công, vật tư y tế, QR, ảnh căn cước và Cloudinary. Tiếp tục nhập tay. Tên miền, VPS, tải thực và nghiệm thu ở phòng khám chờ chủ dự án. Không coi diễn tập trên máy phát triển là đủ điều kiện phát hành. [Kết quả 4.24, 4.35, 6.19, 7.40 và diễn tập 8.22–8.24](evidence/oc07-local-readiness.md).
 
+## OC07-WEB-UX
+
+**28/12/2026 · 7.41 sau d647602.** Đã chốt phần local 7.42. [Lịch sử, mẫu và hướng dẫn](evidence/oc07-web-ux-741.md) kiểm trên Chrome với dữ liệu giả. Chờ kiểm điện thoại thật ngoài cơ sở. [Đối chiếu Figma Ca sáng](evidence/oc07-figma-flow-review.md) là đề xuất để duyệt, giữ nguyên quyền và xác nhận đã chốt.
+
 ## OC07-LOCAL-PERIODS
 
 **28/12/2026 · 7.42 sau 9c26b26.** Đã chốt giao diện vận hành 7.46. [Rà khoảng trống, hồ sơ và báo cáo](evidence/oc07-gap-ux.md) giữ riêng từng phương án đủ người, giường và máy. Cùng giờ có nhiều lựa chọn chưa thể suy ra số bệnh nhân nhận thêm. Chỉ tiêu 30 phút là mục tiêu mềm. Phần giao diện giá máy POS-31-S1 vẫn hoãn.

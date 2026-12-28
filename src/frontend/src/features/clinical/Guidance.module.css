@@ -2,6 +2,10 @@
 .assign{border-block:1px solid var(--cf-rule);padding-block:16px}
 .assign fieldset{border:0;margin:0;padding:0;gap:6px}
 .assign legend{font-weight:600;margin-bottom:8px}
+.search{display:flex;align-items:center;gap:8px}
+.search input[type=search]{flex:1;min-width:0;min-height:44px}
+.search input::-webkit-search-cancel-button{display:none}
+.search button{min-height:44px;flex:none}
 .assign label,.vitals,.job>div:first-child,.queue h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .assign fieldset label{flex-direction:row;min-height:48px;padding:8px 10px;cursor:pointer;border-radius:var(--cf-radius);background:var(--cf-canvas);transition:background var(--motion-fast)}
 .assign label:has(:checked){background:var(--cf-tint)}

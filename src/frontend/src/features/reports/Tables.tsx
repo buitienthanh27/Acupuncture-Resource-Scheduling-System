@@ -1,4 +1,5 @@
 import SearchSelect from '../../components/SearchSelect'
+import {participationRoles as jobs} from '../../utils/participationRoles'
 import LocalDateField from '../../components/LocalDateField'
 import {useState} from 'react'
 import {useNavigate,useOutletContext} from 'react-router'
@@ -26,7 +27,6 @@ export type Row={patientName:string;patientCode:string;employeeName:string;emplo
 type Option={label:string;id:string}
 type Preview={employees:Option[];procedures:Option[];generatedAt:number;ongoing:number;page:number;pageSize:number}&(
   {limited:true}|{limited:false;completedPatients:number;completedExecutions:number;rowCount:number;distinctExecutions:number;rows:Row[]})
-const jobs:Record<string,string>={MONITOR:'Giám sát',SETUP_DIRECT:'Chuẩn bị',DIRECT:'Trực tiếp',CLOSEOUT:'Kết thúc'}
 function roles(r:Row){return r.rolesPerformed.split(', ').map(x=>jobs[x]??x).join(', ')}
 export function ReportFilters({label,open,toggle}:{label:string;open:boolean;toggle:()=>void}){
   return <button className={s.filterToggle} aria-expanded={open} onClick={toggle}><strong>Bộ lọc</strong>{label}</button>

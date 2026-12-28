@@ -19,7 +19,7 @@ import {clock,commandBody,deskPost,deskProblem,deskRead,displayDay,localDay,stat
 import s from './WebDesk.module.css'
 
 type Tab='desk'|'people'|'today'|'tracking'
-type HistorySelection={id:string;internalCode:string;displayName:string;day:string;visitId?:string}
+type HistorySelection={id:string;internalCode:string;displayName:string;day:string;days?:string[];visitId?:string}
 const filters:Record<TodayFilter,string>={OPEN:'Chưa xong',COMPLETED:'Hoàn tất',LEFT:'Đã rời',RETURNING:'Hẹn quay lại',ALL:'Tất cả'}
 
 export function WebDesk({user,items,failed,refresh,locking,logout,endSession,account,error,changeRole,names}:{
@@ -188,7 +188,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
     {row.bucket==='RETURNING'?<button disabled={!canLookup||!!pending} onClick={()=>{
       searchFor(row.internalCode);setTab('desk');openVisit(undefined);pick(undefined)
     }}>Tra hồ sơ</button>:row.bucket==='OPEN'?<button onClick={()=>viewVisit(row)}>Mở lượt</button>:
-    <button onClick={()=>openHistory({id:row.patientId,internalCode:row.internalCode,displayName:row.displayName,visitId:row.visitId,day:localDay.format(row.arrivedAt)})}>
+    canLookup&&canRead&&<button onClick={()=>openHistory({id:row.patientId,internalCode:row.internalCode,displayName:row.displayName,visitId:row.visitId,day:localDay.format(row.arrivedAt)})}>
       Xem chi tiết lượt</button>}
   </li>)
   const pager=(back:()=>void,next:()=>void,hasBack:boolean,hasNext:boolean)=>(hasBack||hasNext)&&<div className={s.pagination}>
@@ -200,9 +200,9 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
     !directory.items.length?<EmptyState title="Chưa tìm thấy hồ sơ"/>:
     <><ul className={s.rows}>{directory.items.map(p=><li key={p.id} data-selected={p.id===person?.id}>
       <div><strong>{p.displayName}</strong><small>{p.internalCode} · {p.birthYear??'Chưa rõ năm sinh'}{p.phoneTail&&` · •••• ${p.phoneTail}`}</small></div>
-      <span className={s.dates}>{p.days?.map(d=><button key={d}
+      <span className={s.dates}>{canRead&&p.days?.map(d=><button key={d}
         aria-label={`Lịch sử ${p.internalCode} ngày ${displayDay(d)}`}
-        onClick={()=>openHistory({id:p.id,internalCode:p.internalCode,displayName:p.displayName,day:d})}>{displayDay(d)}</button>)}</span>
+        onClick={()=>openHistory({id:p.id,internalCode:p.internalCode,displayName:p.displayName,day:d,days:p.days??[]})}>{displayDay(d)}</button>)}</span>
       <div className={s.shortcuts}>
         <button data-open-result onClick={()=>select(p)} aria-label={'Mở hồ sơ '+p.internalCode}>Mở hồ sơ</button>
         {canRead&&p.currentVisit&&<button disabled={writing||!!pending} aria-label={'Mở lượt '+p.internalCode}
@@ -280,7 +280,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
     {state&&create&&can('CREATE_PATIENT')&&<WebPatientForm user={user} state={state} arrive={tab==='desk'} term={term}
       close={()=>setCreate(false)} busy={writing} save={save} canLookup={canLookup} canReceive={can('CHECK_IN')}
       lookup={code=>{setCreate(false);searchFor(code);pick(undefined);openVisit(undefined)}}/>}
-    {history&&state&&<ActivityView key={history.id} user={user} person={history}
+    {history&&state&&canLookup&&canRead&&<ActivityView key={history.id} user={user} person={history}
       {...(history.visitId&&{visitId:history.visitId})}
       now={state.now} range={history.day} close={()=>openHistory(undefined)}/>}
     {account}{modal}

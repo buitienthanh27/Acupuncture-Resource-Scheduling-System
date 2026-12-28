@@ -24,7 +24,8 @@
 .doctorFoot .signActions button:last-child{margin-inline-start:0}
 @media(min-width:1024px){
   .doctorColumns.doctorColumns{grid-template-columns:minmax(185px,19%) minmax(0,1fr)}
-  .doctorBody .prescription{grid-template-columns:minmax(0,52fr) minmax(0,48fr);gap:clamp(14px,1.6vw,24px)}
+  .doctorBody .prescription{--cf-order-columns:minmax(0,3fr) minmax(0,2fr);grid-template-columns:minmax(0,52fr) minmax(0,48fr);gap:clamp(14px,1.6vw,24px)}
+  .fieldPair{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
   .doctorBody .treatment{border-top:0;padding-top:0;border-inline-start:1px solid var(--cf-rule);padding-inline-start:clamp(14px,1.6vw,24px)}
 }
 @media(max-width:760px){
@@ -47,6 +48,8 @@
 .quick button[aria-pressed=true],.legend button[aria-pressed=true]{background:var(--teal);color:white}
 .template{display:flex;flex-wrap:wrap;align-items:center;gap:var(--cf-gap);padding:4px 6px 4px 10px;min-width:0;border-radius:var(--cf-radius);background:var(--cf-tint);color:var(--cf-text);animation:enter var(--motion-base) ease-out}
 .template strong{overflow-wrap:anywhere}
+.templatePreview{display:grid;flex:1 1 170px;gap:3px;line-height:1.45;min-width:0;padding-block:4px;overflow-wrap:anywhere}
+.template button{min-height:44px}
 .methods,.progress{margin:0;padding:0;list-style:none}
 .methods li,.progress li{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #dfebe5}
 .methods small,.progress small{margin-left:auto;text-align:right}

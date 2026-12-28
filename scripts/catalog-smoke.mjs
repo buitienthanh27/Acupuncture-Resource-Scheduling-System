@@ -153,6 +153,12 @@ try {
     assert.ok(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth&&d.querySelector('fieldset').scrollWidth<=d.clientWidth),'drawer overflow '+width)
     await modal.getByRole('button',{name:'Hủy',exact:true}).click()
   }
+  if(process.env.CLINICFLOW_SHOTS){
+    await page.bringToFront()
+    await page.mouse.move(0,0)
+    if(await button('Đóng thông báo').isVisible())await click('Đóng thông báo')
+    await capture(page,'741-template-v2',button('Lịch sử mẫu'))
+  }
   await click('Ngừng mẫu')
   await click('Ngừng áp dụng mẫu',modal)
   await click('Ngừng áp dụng mẫu',page.getByRole('alertdialog'))

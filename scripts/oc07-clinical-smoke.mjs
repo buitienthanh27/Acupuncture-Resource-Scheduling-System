@@ -407,6 +407,25 @@ clinicalSmoke: try {
     assert.equal(await a.page.getByText(/Gói tham chiếu/).count(),0)
     const lastMethod=a.page.getByRole('listitem').filter({hasText:desired.at(-1).name}).last()
     await capture(a.page,'3523-khong-goi',lastMethod)
+    if(process.argv.includes('--retired-template')){
+      // Simulate a withdrawal by the catalog owner while a draft is open in this isolated browser fixture.
+      const retired=await fixture.pool.query('UPDATE condition_templates SET ended_at=clock_timestamp() WHERE id=$1 AND ended_at IS NULL',[template.id])
+      assert.equal(retired.rowCount,1)
+      await click(a,'Cập nhật danh sách')
+      const warning=a.page.getByRole('alert').filter({hasText:'Mẫu đã đổi hoặc ngừng áp dụng'})
+      await warning.waitFor()
+      assert.equal(await button(a,'Ký chỉ định').isDisabled(),true)
+      assert.equal(await a.page.getByLabel('Nhận định của bác sĩ').inputValue(),'Khám thử tại bàn')
+      assert.equal((await read(a)).options.templates.some(t=>t.groupId===template.groupId),false)
+      await capture(a.page,'741-template-expired',warning)
+      await warning.getByRole('button',{name:'Chọn lại danh mục'}).click()
+      await group.selectOption({label:'Cổ'})
+      assert.equal(await button(a,'Áp dụng mẫu').count(),0)
+      assert.equal((await fixture.pool.query('SELECT id FROM treatment_orders WHERE visit_id=$1',[id])).rowCount,0)
+      assert.deepEqual(errors,[])
+      console.info('POS-25-S1 · Chặn ký nháp sau ngừng mẫu, giữ nhận định và không gợi lại mẫu cũ')
+      break clinicalSmoke
+    }
     await click(a,'Ký chỉ định')
     await capture(a.page,'3523-ky',a.page.getByRole('alertdialog'))
     const [response]=await Promise.all([
@@ -504,8 +523,10 @@ clinicalSmoke: try {
   }
   await a.page.getByLabel('Mã bệnh').selectOption({index:1})
   await a.page.getByLabel('Căn cứ chỉ định').fill('Sổ thử nghiệm')
+  if(categoryReview&&process.env.CLINICFLOW_SHOTS)await capture(a.page,'741-template-before',button(a,'Áp dụng mẫu'))
   await click(a,'Áp dụng mẫu')
   await a.page.getByText(/Đã áp dụng mẫu Vai gáy/).waitFor()
+  if(categoryReview&&process.env.CLINICFLOW_SHOTS)await capture(a.page,'741-template-applied',a.page.getByText(/Đã áp dụng mẫu Vai gáy/))
   if(bookDraft){
     const {exerciseBook}=await import('./demo/book-draft.mjs')
     await exerciseBook({a,b,button,confirm,click,station,id,read,fixture,board,password:demo.password})

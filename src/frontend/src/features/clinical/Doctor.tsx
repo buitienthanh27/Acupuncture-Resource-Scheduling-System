@@ -131,18 +131,22 @@ function Prescription(props:Props & {options:Options}){
   const noteField=useRef<HTMLTextAreaElement>(null)
   const scopeField=useRef<HTMLDivElement>(null)
   const template=options.templates?.find(t=>t.groupId===primary)
-  const suggested=template?.available?template.procedures.map(id=>options.methods.find(m=>m.id===id)?.procedureId):[]
+  const templateMethods=template?.available?template.procedures.map(id=>options.methods.find(m=>m.id===id)):[]
+  const suggested=templateMethods.map(method=>method?.procedureId)
+  const applicable=!!suggested.length&&suggested.every(Boolean)
+  const templateChanged=!!form.applied&&(form.applied!==template?.id||!applicable)
   const matches=options.packages.filter(p=>p.available&&p.procedureIds.length===suggested.length&&
     suggested.every((id,i)=>id===p.procedureIds[i]))
   const match=matches.find(p=>p.id===packageId)??(matches.length===1?matches[0]:undefined)
   const codes=options.diagnoses.filter(d=>template?.diagnoses.includes(d.id))
   function applyTemplate(){
-    if(!template||!suggested.length||!suggested.every(Boolean))return
+    if(!template||!applicable||!fresh||busy)return
     const run=()=>{
       update({applied:template.id,packageId:match?.id??'',ids:suggested.filter(id=>id!==undefined),total:String(data.total??template.sessions??match?.defaultSessions??'')})
       approve('')
     }
-    if(ids.length)ask({title:'Áp dụng mẫu liệu trình?',message:'Thay danh sách thủ thuật và số buổi đề xuất.',action:'Áp dụng mẫu',run})
+    if(ids.length)ask({title:'Áp dụng mẫu liệu trình?',message:'Mẫu '+selectedGroup?.name+' · v'+template.version+
+      '. Thay danh sách thủ thuật'+(data.total==null?' và số buổi đề xuất.':'. Giữ số buổi của đợt.'),action:'Áp dụng mẫu',run})
     else run()
   }
   const selected=options.packages.find(p=>p.id===packageId)
@@ -182,7 +186,7 @@ function Prescription(props:Props & {options:Options}){
   const canAssessDiagnosis=!!data.mayReviewDiagnosis
   const review=data.clinicalReview
   const baseBlocked=!!needBook||!!data.orderBase&&!duration||busy||!fresh||!selectedCode||secondaryCodes.length!==secondaryDiagnosisIds.length||
-    !!primary&&!selectedGroup||!!packageId&&!selected||!!form.applied&&template?.id!==form.applied||!ids.length||exceedsLimit||!list.every(Boolean)||!source.trim()||
+    !!primary&&!selectedGroup||!!packageId&&!selected||templateChanged||!ids.length||exceedsLimit||!list.every(Boolean)||!source.trim()||
     (initial&&!result.trim())||invalidTotal||!can(data,'SIGN_ORDER')
   const blocked=baseBlocked||!!review||
     (wantsCategory&&(!canAssessCategory||!readyAssessment(form.categoryEvidence)))||
@@ -240,15 +244,21 @@ function Prescription(props:Props & {options:Options}){
         data.measured?'Đã ký và chuyển sang chờ phân giường.':'Đã ký. Chờ xác nhận đo huyết áp.')})
   }
   const templateAction=template&&form.applied!==template.id&&<div key={template.id} className={w.template}>
-    <strong>Mẫu {selectedGroup?.name} · v{template.version}</strong>
-    {template.available?<button onClick={applyTemplate}>Áp dụng mẫu</button>:<small>Cần kiểm lại phiên bản thủ thuật.</small>}
+    <div className={w.templatePreview}>
+      <strong>Mẫu {selectedGroup?.name} · v{template.version}</strong>
+      {applicable?<small>{templateMethods.map(m=>m?.name).join(' → ')}
+        {data.total!=null?' · Giữ '+data.total+' buổi':template.sessions?' · '+template.sessions+' buổi':''}</small>:
+        <small role="status">Cần kiểm lại phiên bản thủ thuật.</small>}
+    </div>
+    {applicable&&<button disabled={!fresh||busy} onClick={applyTemplate}>Áp dụng mẫu</button>}
   </div>
   return <>
     <div className={s.body+' '+w.doctorBody}>
       <Screening {...props}/>
       {restored&&fresh&&(result||source||packageId)&&<p className={s.info} role="status">Đã khôi phục nháp. Kiểm tra lại chỉ định và chọn lại cách kết hợp trước khi ký.</p>}
       {!synced?<div className={s.warning} role="status">Đang đối chiếu phiên bản lượt khám.</div>:
-        revision!==data.configVersion?<div className={s.warning} role="alert">Dữ liệu đã thay đổi. Rà lại thông tin trước khi ký.
+        revision!==data.configVersion||templateChanged?<div className={s.warning} role="alert">
+        {templateChanged?'Mẫu đã đổi hoặc ngừng áp dụng. Rà lại chỉ định trước khi ký.':'Dữ liệu đã thay đổi. Rà lại thông tin trước khi ký.'}
         <button onClick={()=>{update({revision:data.configVersion,primary:'',diagnosis:'',secondaryDiagnosisIds:[],packageId:'',applied:'',ids:[],
           recordCategory:false,categoryEvidence:assessmentDraft,diagnosisEvidence:assessmentDraft});approve('');control.refresh()}}>Chọn lại danh mục</button></div>:
         !fresh&&<div className={s.warning} role="alert">Lượt khám đã thay đổi. Đối chiếu lại trước khi tiếp tục.
@@ -354,7 +364,7 @@ function Prescription(props:Props & {options:Options}){
           {(selected||form.applied)&&<>
             {!editing&&exceedsLimit&&<p className={s.warning} role="alert">Vượt giới hạn {ids.length-limit!} thủ thuật. Mở điều chỉnh để bỏ bớt.</p>}
             <div className={w.summary}>
-              {template&&form.applied===template.id&&<small>Đã áp dụng mẫu {selectedGroup?.name} · v{template.version}</small>}
+              {template&&!templateChanged&&form.applied===template.id&&<small>Đã áp dụng mẫu {selectedGroup?.name} · v{template.version}</small>}
               {selected&&form.applied!==template?.id&&<small>Gói tham chiếu · {selected.name}</small>}
               <strong>{selected&&matchesPackage?selected.name:ids.length+' mục thủ thuật'} · {total||'Chưa đặt số'} buổi</strong>
             </div>

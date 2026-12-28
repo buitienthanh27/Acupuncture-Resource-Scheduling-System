@@ -23,8 +23,18 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
     await desk.page.getByRole('dialog').getByText(new RegExp(code)).first().waitFor()
   }
   async function assign(code,measured,transfer=false){
+    const offline=route=>route.abort('failed')
+    if(code===a)await desk.page.route('**/api/v1/referrals',offline)
     await details(code,measured)
     const dlg=desk.page.getByRole('dialog')
+    if(code===a){
+      const retry=dlg.getByRole('alert').filter({hasText:'Cần cập nhật phân công hướng dẫn'})
+      await retry.waitFor()
+      assert.equal(await dlg.getByRole('radio').count(),0)
+      if(process.env.CLINICFLOW_SHOTS)await capture(desk.page,'741-guide-retry',retry)
+      await desk.page.unroute('**/api/v1/referrals',offline)
+      await retry.getByRole('button',{name:'Tải lại'}).click()
+    }
     const label=transfer?'Bàn giao hướng dẫn':'Giao hướng dẫn'
     await dlg.getByRole('radio',{name:transfer?/^Hướng dẫn B /:/^Hướng dẫn \d/}).check()
     if(transfer)await shot(desk,'guide-transfer')
@@ -56,11 +66,25 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
   assert.equal((await replay(second,firstStart.request())).status(),404)
   const secondStart=await saved(first,()=>tap(first,b,'Đón người bệnh'))
   assert.equal(await workload('Hướng dẫn'),2)
+  await task(first,b).getByRole('button',{name:'Hoàn tất hướng dẫn'}).waitFor()
   await tap(first,b,'Xác nhận đã đo')
   await saved(first,()=>confirm(first,'Đã đo').tap(),'measurement')
   await task(first,b).getByText('Đã đo huyết áp').waitFor()
   await shot(first,'guide-phone')
   if(process.env.CLINICFLOW_SHOTS)await capture(first.page,'two-guides',task(first,a))
+  const search=first.page.getByRole('searchbox',{name:'Tìm trong lượt hướng dẫn'})
+  await search.fill('nguoi benh mau 10')
+  await first.page.getByRole('heading',{name:'Đang hướng dẫn 1 / 2'}).waitFor()
+  assert.equal(await task(first,a).count(),0)
+  await task(first,b).waitFor()
+  if(process.env.CLINICFLOW_SHOTS)await capture(first.page,'741-guide-filter',task(first,b))
+  await search.fill('CF7-99')
+  assert.equal(await first.page.getByRole('listitem').count(),0)
+  assert.equal(await workload('Hướng dẫn'),2)
+  await search.fill(a.toLowerCase())
+  assert.equal(await task(first,a).count(),1)
+  await first.page.getByRole('button',{name:'Xóa lọc'}).tap()
+  await task(first,b).waitFor()
   const busy=await get(desk)
   for(const code of [a,b]){
     const v=busy.visits.find(v=>v.visitId===visit(code))
@@ -69,6 +93,7 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
     assert.ok(![...busy.plan.immediate,...busy.plan.future].some(p=>p.visit===v.visitId))
   }
   await tap(first,a,'Hoàn tất hướng dẫn')
+  if(process.env.CLINICFLOW_SHOTS)await capture(first.page,'741-guide-confirm',confirm(first,'Hoàn tất hướng dẫn'))
   const done=await saved(first,()=>confirm(first,'Hoàn tất hướng dẫn').tap())
   assert.deepEqual(await (await replay(first,done.request())).json(),await done.json())
   assert.equal(await workload('Hướng dẫn'),1)

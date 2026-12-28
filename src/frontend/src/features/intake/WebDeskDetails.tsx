@@ -1,4 +1,5 @@
-import type {PatientActivity} from '../../types/patient-activity.type'
+import usePatientActivity from '../../hooks/usePatientActivity'
+import {participationRoles} from '../../utils/participationRoles'
 import LocalDateField from '../../components/LocalDateField'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {DeskModal,useConfirmation} from '../Confirmation'
@@ -94,13 +95,13 @@ export function PersonPanel({person,user,state,can,busy,close,onVisit,run,identi
             matchedBook:true,sourceOrderId:book.sourceOrderId,sourceVersion:book.sourceVersion})).then(ok=>{if(ok)showBook(undefined)})
         })}>Đã đối chiếu sổ và tiếp nhận</button>
       </section>}
-      {can('READ_DETAIL')&&<div className={s.summary}>
+      {can('LOOKUP')&&can('READ_DETAIL')&&<div className={s.summary}>
         <h3>Lịch sử đến</h3>
         <div className={s.actions}>{person.days?.map(day=><button key={day} onClick={()=>showRange(day)}>{displayDay(day)}</button>)}
           <button onClick={()=>showRange('all')}>Xem theo khoảng ngày</button></div>
       </div>}
     </div>
-    {range&&<ActivityView key={person.id} user={user} person={person} now={state.now} range={range} close={()=>showRange(undefined)}/>}
+    {range&&can('LOOKUP')&&can('READ_DETAIL')&&<ActivityView key={person.id} user={user} person={person} now={state.now} range={range} close={()=>showRange(undefined)}/>}
     {numberMode&&<NumberForm correcting={numberMode==='CORRECT'} person={person} user={user} state={state}
       close={()=>showNumberForm(undefined)} saved={version=>{showNumberForm(undefined);identityUpdated(version)}}/>}
     {modal}
@@ -156,41 +157,43 @@ function NumberForm({person,user,state,correcting,close,saved}:{
 }
 
 export function ActivityView({user,person,now,range,close,visitId}:{
-  person:{id:string;internalCode:string;displayName:string}
+  person:{id:string;internalCode:string;displayName:string;days?:string[]}
   user:Session;now:number;range:string;close:()=>void;visitId?:string
 }){
   const patientId=person.id
   const start=range==='all'?localDay.format(now-30*86400000):range,end=range==='all'?localDay.format(now):range
-  const [from,setFrom]=useState(start),[to,setTo]=useState(end)
-  const [query,setQuery]=useState({from:start,to:end,offset:0}),[result,setResult]=useState<PatientActivity>(),[note,report]=useState('')
-  useEffect(()=>{
-    const controller=new AbortController()
-    void deskPost<PatientActivity>(user,'patients/activity',{patientId,visitId,...query},undefined,controller.signal).then(rows=>{
-      if(!controller.signal.aborted){setResult(rows);report('')}
-    }).catch(e=>{if(!controller.signal.aborted){setResult(undefined);report(deskProblem(e))}})
-    return ()=>controller.abort()
-  },[user,patientId,visitId,query])
+  const {range:{from,to},setRange,load,changed,offset,result,note,retry}=usePatientActivity(user,patientId,visitId,{from:start,to:end})
+  const invalid=!!from&&!!to&&from>to
   return <DeskModal title={visitId?'Chi tiết lượt trong lịch sử':'Lịch sử đến và thực hiện'} dismiss={close}>
-    <p className={s.activityPerson}><strong>{person.displayName}</strong> · {person.internalCode}</p>
-    {!visitId&&<form className={s.dateForm} onSubmit={e=>{e.preventDefault();report('');setResult(undefined);setQuery({from,to,offset:0})}}>
-      <div className={s.fields}><label>Từ ngày<LocalDateField type="date" required value={from} max={to} onValue={value=>setFrom(value)}/></label>
-        <label>Đến ngày<LocalDateField type="date" required min={from} value={to} onValue={value=>setTo(value)}/></label></div>
-      <button type="submit">Xem khoảng ngày</button>
+    <div className={s.activityPerson}><strong>{person.displayName}</strong> · {person.internalCode}</div>
+    {!visitId&&<form className={s.dateForm} onSubmit={e=>{e.preventDefault();if(!invalid&&from&&to)load()}}>
+      {!!person.days?.length&&<div className={s.recent} role="group" aria-label="Ngày đến gần nhất">
+        {person.days.map(day=><button key={day} type="button" aria-pressed={from===day&&to===day&&!changed}
+          onClick={()=>load({from:day,to:day})}>{displayDay(day)}</button>)}
+      </div>}
+      <div className={s.fields}><label>Từ ngày<LocalDateField type="date" required value={from} max={to} onValue={value=>setRange({from:value,to})}/></label>
+        <label>Đến ngày<LocalDateField type="date" required min={from} value={to} onValue={value=>setRange({from,to:value})}/></label></div>
+      {invalid&&<span role="alert">Ngày kết thúc phải từ ngày bắt đầu trở đi.</span>}
+      <button type="submit" disabled={!from||!to||invalid||(!changed&&!result&&!note)}>Xem khoảng ngày</button>
     </form>}
-    <div className={s.activity}>{note?<p role="alert">{note}</p>:!result?<p role="status">Đang tải lịch sử…</p>:
-      result.items.length===0?<p>Chưa có lượt trong khoảng đã chọn.</p>:<ul className={s.history}>
-        {result.items.map(row=><li key={row.visitId}><strong>{displayDay(row.day)} · {clock.format(row.arrivedAt)}</strong>
-          <span>{row.status==='COMPLETED'?'Đã hoàn tất lượt':states[row.status]??row.status}</span>
+    <div className={s.activity}>{changed?null:note?<div role="alert">{note}
+      {retry&&<button type="button" onClick={retry}>Tải lại</button>}</div>:!result?<span role="status">Đang tải lịch sử…</span>:
+      result.items.length===0?<span role="status">Chưa có lượt trong khoảng đã chọn.</span>:<ul className={s.history}>
+        {result.items.map(row=><li key={row.visitId}><div className={s.visitHeading}>
+          <strong>{displayDay(row.day)} · {clock.format(row.arrivedAt)}</strong>
+          <span>{row.status==='COMPLETED'?'Đã hoàn tất lượt':states[row.status]??row.status}</span></div>
           {row.discharge&&<p className={s.discharge}><strong>Đợt {row.discharge.courseNo} · Đã ghi ra viện</strong>
             <span><time dateTime={new Date(row.discharge.at).toISOString()}>{clock.format(row.discharge.at)} · {displayDay(localDay.format(row.discharge.at))}</time>
               {row.discharge.by&&<> · Người ghi {row.discharge.by}</>}</span></p>}
           {row.exam&&<p>Người khám {row.exam.name??'—'} · {clock.format(row.exam.start)}{row.exam.end?`–${clock.format(row.exam.end)}`:''}</p>}
-          {row.procedures.map(p=><div key={p.executionId}><b>{p.name}</b>{p.participants.map((part,index)=>
-            <p key={index}>{part.name} · {clock.format(part.start)}–{clock.format(part.end)}</p>)}</div>)}</li>)}
+          {row.procedures.map(p=><div className={s.execution} key={p.executionId}><b>{p.name}</b>
+            {p.status==='INTERRUPTED'&&<strong> · Gián đoạn</strong>}
+            {p.participants.map((part,index)=><div key={index}><span>{part.name} · {participationRoles[part.role]??part.role}</span>
+              <time>{clock.format(part.start)}–{clock.format(part.end)}</time></div>)}</div>)}</li>)}
       </ul>}</div>
     <div className={s.pagination}><button onClick={close}>Đóng</button>
-      {!visitId&&(query.offset>0||result?.hasMore)&&<><button disabled={!result||!query.offset} onClick={()=>{setResult(undefined);setQuery({...query,offset:query.offset-25})}}>Trang trước</button>
-      <button disabled={!result?.hasMore} onClick={()=>{setResult(undefined);setQuery({...query,offset:query.offset+25})}}>Trang sau</button></>}</div>
+      {!visitId&&!changed&&result&&(offset>0||result.hasMore)&&<><button disabled={!offset} onClick={()=>load({from,to},offset-25)}>Trang trước</button>
+      <button disabled={!result.hasMore} onClick={()=>load({from,to},offset+25)}>Trang sau</button></>}</div>
   </DeskModal>
 }
 

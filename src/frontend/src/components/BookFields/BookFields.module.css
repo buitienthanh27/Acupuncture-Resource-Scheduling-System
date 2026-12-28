@@ -4,7 +4,7 @@
   border:1px solid var(--cf-rule);border-radius:var(--cf-radius);cursor:pointer;font-size:14px}
 .scope label[data-selected=true]{border-color:var(--cf-green);background:var(--cf-tint)}
 .scope input[type=radio]{accent-color:var(--cf-green);width:18px;height:18px;min-height:0}
-.fieldPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--cf-space);align-items:start}
+.fieldPair{display:grid;grid-template-columns:var(--cf-order-columns,repeat(auto-fit,minmax(min(100%,220px),1fr)));gap:var(--cf-space);align-items:start}
 .total{display:grid;gap:6px;min-width:0}
 .item{display:flex;align-items:center;gap:8px;font-size:14px}
 .item span{flex:1;min-width:0;overflow-wrap:anywhere}

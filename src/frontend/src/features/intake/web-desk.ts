@@ -46,11 +46,7 @@ export const states:Record<string,string>={
 export function deskRead<T>(user:Session,path:string,signal?:AbortSignal){
   return request<T>(path,{headers:{'X-ClinicFlow-Viewer':user.id},...(signal&&{signal})})
 }
-export function deskPost<T>(user:Session,path:string,body:unknown,key?:string,signal?:AbortSignal){
-  return request<T>(path,{method:'POST',headers:{'Content-Type':'application/json',
-    'X-CSRF-Token':user.csrfToken,'X-ClinicFlow-Viewer':user.id,...(key&&{'Idempotency-Key':key})},
-    body:JSON.stringify(body),...(signal&&{signal})})
-}
+export {deskPost} from '../../apis/clinical.api'
 export function deskStamp(source:Stamp){
   return {expectedRecoveryEpoch:source.epoch,expectedConfigVersion:source.configVersion}
 }

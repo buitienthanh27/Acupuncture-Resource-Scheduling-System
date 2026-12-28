@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react'
 import {useConfirmation} from '../Confirmation'
 import {request} from '../resources/api'
 import {Action} from './Workspace'
+import {normalizeSearch} from '../../utils/search'
 import {can,type Board,type BoardVisit,type Control,type Job,type Stamp} from './types'
 import s from './Guidance.module.css'
 
@@ -37,7 +38,7 @@ function Chooser({board,visit,control,caption,done,targets,current,reading}:Disp
 }){
   const [choice,select]=useState('')
   const [failed,fail]=useState(false)
-  const {ask,modal}=useConfirmation(control.busy)
+  const {ask,modal}=useConfirmation(control.busy,JSON.stringify([board.epoch,board.configVersion,targets.find(t=>t.id===choice)?.id,can(board,'ASSIGN_GUIDE')]))
   const previous=targets.find(t=>t.id===current?.recipientId)
   const target=targets.find(t=>t.id===choice&&t.id!==current?.recipientId)
   const label=current?'Bàn giao hướng dẫn':'Giao hướng dẫn'
@@ -69,7 +70,8 @@ function Chooser({board,visit,control,caption,done,targets,current,reading}:Disp
 }
 
 function GuideJob({job,source,control}:{job:Job;source:Stamp;control:Control}){
-  const {ask,modal}=useConfirmation(control.busy)
+  const {ask,modal}=useConfirmation(control.busy,JSON.stringify([source.epoch,source.configVersion,
+    job.id,job.visitId,job.version,job.visitVersion,source.actions,source.canMeasure]))
   const started=job.status==='IN_PROGRESS'
   const action=started?'FINISH_GUIDE':'START_GUIDE'
   const label=started?'Hoàn tất hướng dẫn':'Đón người bệnh'
@@ -94,16 +96,27 @@ function GuideJob({job,source,control}:{job:Job;source:Stamp;control:Control}){
 }
 
 export function Guidance({jobs,source,control}:{jobs:Job[];source:Stamp;control:Control}){
+  const [query,search]=useState('')
   const active=jobs.filter(j=>j.kind==='GUIDANCE'&&j.status==='IN_PROGRESS')
   const waiting=jobs.filter(j=>j.kind==='GUIDANCE'&&j.status==='ASSIGNED')
-  return <div className={s.queue}>
-    {[{label:'Đang hướng dẫn',rows:active},{label:'Chờ nhận',rows:waiting}].map(({label,rows})=>
-      <section aria-label={label} key={label}>
-        <h2>{label} <span>{rows.length}</span></h2>
-        {rows.length?<ul>{rows.map(job=><GuideJob key={job.id+'/'+job.version+'/'+job.visitVersion}
-          job={job} source={source} control={control}/>)}</ul>:<p className={s.empty}>
-          {rows===active?'Chưa có lượt đang hướng dẫn.':'Đã nhận hết các lượt được giao.'}
-        </p>}
-      </section>)}
-  </div>
+  const term=normalizeSearch(query)
+  return <>
+    {(active.length+waiting.length>=3||query)&&<div className={s.search}>
+      <input type="search" autoComplete="off" placeholder="Tên hoặc mã người bệnh" aria-label="Tìm trong lượt hướng dẫn"
+        value={query} onChange={e=>search(e.target.value)}/>
+      {query&&<button onClick={()=>search('')}>Xóa lọc</button>}
+    </div>}
+    <div className={s.queue}>
+      {[{label:'Đang hướng dẫn',rows:active},{label:'Chờ nhận',rows:waiting}].map(({label,rows})=>{
+        const visible=term?rows.filter(j=>normalizeSearch(j.patientName+' '+j.patientCode).includes(term)):rows
+        return <section aria-label={label} key={label}>
+          <h2>{label} <span>{term?visible.length+' / ':''}{rows.length}</span></h2>
+          {visible.length?<ul>{visible.map(job=><GuideJob key={job.id+'/'+job.version+'/'+job.visitVersion}
+            job={job} source={source} control={control}/>)}</ul>:<p className={s.empty}>
+            {rows.length?'Không có lượt khớp.':rows===active?'Chưa có lượt đang hướng dẫn.':'Đã nhận hết các lượt được giao.'}
+          </p>}
+        </section>
+      })}
+    </div>
+  </>
 }
