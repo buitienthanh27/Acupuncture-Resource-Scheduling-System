@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-POS-25-S2 · Chọn mẫu trên Bàn khám
+
+Khi phần liệu trình còn trống, bác sĩ có thể chọn nhóm và áp dụng mẫu cùng lúc. Mã gợi ý vẫn cần chọn riêng. Giữ đường chọn từng trường, phiên bản, phạm vi và bước ký. [Đo thao tác và tranh chấp hai quầy](evidence/oc07-quick-desks.md).
+
 ## OC07-POS-04-S6 · Kiểm lại bước tuần tự
 
 Sau khi hoàn tất bước trước, nếu trễ lịch làm mất hiệu lực dự kiến, KTV được giao yêu cầu kiểm lại khi bắt đầu thủ thuật tuần tự kế tiếp. Giữ đệm thật và mọi kiểm tra của lệnh bắt đầu. Không cấp quyền gỡ chặn khác. [Đo sáu vị trí](evidence/oc07-local-workflow.md#ba-ca-trên-chrome).

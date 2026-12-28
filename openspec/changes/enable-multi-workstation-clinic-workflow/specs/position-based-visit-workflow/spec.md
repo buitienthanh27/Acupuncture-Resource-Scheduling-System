@@ -690,6 +690,7 @@ Mỗi bệnh chi tiết SHALL thuộc một nhóm. Mỗi nhóm có một mẫu h
 - **THEN** kiểm số mục theo chính sách, lưu bản đã ký riêng, loại, mã chính, mã kèm và mẫu phân biệt, không tự sửa lượt sau
 - **AND** bác sĩ kiểm được đúng người bệnh, từng mục thủ thuật và phạm vi áp dụng trong hộp thoại ký
 - **AND** khóa thêm mục khi đã đủ giới hạn, cho thay tại chỗ và giữ đủ các mục khi mẫu cũ vượt giới hạn để bác sĩ tự điều chỉnh
+- **AND** ở lần khám đầu với phần liệu trình trống, bác sĩ có thể chọn nhóm cùng mẫu hiện hành. Chỉ đưa mã gợi ý vào chỉ định sau khi bác sĩ chọn. Không tự ghi nhận định, căn cứ, quyền kết hợp hoặc chữ ký. Giữ cách chọn từng trường và xác nhận trước khi thay danh sách đang có.
 
 #### Scenario: POS-25-S3 Hai loại dùng cùng gói
 - **GIVEN** dữ liệu giả có hai loại A và B cùng dùng gói X, chỉ A có cấu hình hiệu lực cho cặp pha máy của P với pha trực tiếp của Q
@@ -767,6 +768,7 @@ Quầy SHALL tìm toàn kho được phép theo mã nội bộ, mã ngoài, căn
 - **GIVEN** hai người cùng tên và ngày sinh
 - **WHEN** quét hoặc gõ để tìm, sau đó xác minh và chọn một người
 - **THEN** chỉ điền đúng bản đã chọn, mã sinh chống trùng, không tự gộp hoặc lộ số đầy đủ
+- **AND** tìm theo tên trùng rồi nhấn Enter không chọn hộ. Hai quầy cùng tiếp nhận theo sổ đã đối chiếu của cùng một mã chỉ mở một lượt và áp dụng chỉ định một lần. Quầy còn lại thấy đã mở lượt có sẵn.
 
 #### Scenario: POS-27-S2 Hàng nghìn người
 - **GIVEN** danh sách phân trang có người P01 với hoạt động ngày 10, 12, 15 và 22, trong đó ngày 22 có nhiều thủ thuật
@@ -852,6 +854,7 @@ Quầy SHALL tìm toàn kho được phép theo mã nội bộ, mã ngoài, căn
 - **WHEN** cả hai xác nhận cùng phiên bản với hai khóa lệnh khác nhau
 - **THEN** chỉ một giao dịch giữ đủ ba giường, phiên còn lại nhận STALE_REVISION và phải rà lại danh sách
 - **AND** gửi lại đúng khóa của lệnh đã thành công trả cùng kết quả, không ghi thêm, không khởi động điều trị hoặc giữ hai lượt tương lai
+- **AND** khi nhiều lượt cùng cần giường duy nhất, chỉ một lượt được giữ tại thời điểm xác nhận, các lượt còn lại vẫn chờ. Kế hoạch và giữ giường thực tế cùng tham chiếu một phiên.
 
 ### Requirement: POS-29 Khoảng trống và kết hợp các pha
 Bộ giải SHALL giữ ưu tiên hàng chờ, dồn phần chưa chạy theo ca, chỉ ra cả khe ngắn đủ việc. Nhân viên đặt giờ, Điều phối chỉnh tăng ca có lưu vết. Việc mới dùng thời gian tăng thêm cần giờ cá nhân bao phủ cả đệm. Mặc định tuần tự. Chỉ chồng theo POS-25 với duyệt của bác sĩ trên lượt, đúng chính sách, gói áp dụng và đủ nguồn lực. Ưu tiên kiêm nhiệm hợp lệ trên cùng người bệnh và giường, sau đó xét người thứ hai hoặc tuần tự theo POS-19.

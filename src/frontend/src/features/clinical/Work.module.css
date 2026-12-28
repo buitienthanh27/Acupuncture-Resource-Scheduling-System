@@ -63,6 +63,7 @@
 .template strong{overflow-wrap:anywhere}
 .templatePreview{display:grid;flex:1 1 170px;gap:3px;line-height:1.45;min-width:0;padding-block:4px;overflow-wrap:anywhere}
 .template button{min-height:44px}
+.prescription button.pickCode{min-height:44px;white-space:normal;overflow-wrap:anywhere}
 .methods,.progress{margin:0;padding:0;list-style:none}
 .methods li,.progress li{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #dfebe5}
 .methods small,.progress small{margin-left:auto;text-align:right}

@@ -7,7 +7,8 @@ import { sandbox } from './demo/database.mjs'
 import { startLocalWeb } from './web.mjs'
 import { prepareVisitCase } from './demo/visit-cases.mjs'
 
-const scenario=['multi','returning','crowded'].find(x=>process.argv.includes('--'+x))??'single'
+const scenario=['multi','returning','crowded','standard','quick','picker'].find(x=>process.argv.includes('--'+x))??'single'
+const templateCase=['standard','quick','picker'].includes(scenario)
 const multi=scenario==='multi'
 const returning=scenario==='returning',crowded=scenario==='crowded'
 const out=process.env.CLINICFLOW_SHOTS||'tmp/oc07-visit-'+scenario
@@ -36,6 +37,14 @@ async function setup(){
       jsonb_build_object('id',uuidv4(),'version_no',version_no+1,'ended_at',NULL,'is_active',true,
         'approved_at',now(),'staff_transition_minutes',0,'bed_cleanup_turnover_minutes',1))).* FROM prior`)
   if(returning||crowded)await prepareVisitCase(db.pool,returning)
+  if(templateCase)await sql(`WITH template AS (
+      INSERT INTO condition_templates(id,group_id,version,fields,sessions,notes,created_by)
+      SELECT uuidv4(),g.id,1,'{}',10,'Mẫu thử',u.id FROM condition_groups g CROSS JOIN users u
+      WHERE g.code IN ('NHOM_CO'${scenario==='picker'?",'NHOM_LUNG'":''}) AND u.username='owner' RETURNING id)
+    INSERT INTO condition_template_items(template_id,item_order,procedure_version_id,diagnosis_id)
+      SELECT t.id,1,v.id,NULL::uuid FROM template t JOIN procedures p ON p.code='MASSAGE'
+        JOIN procedure_versions v ON v.procedure_id=p.id AND v.status='ACTIVE'
+      UNION ALL SELECT t.id,2,NULL::uuid,d.id FROM template t JOIN diagnosis_codes d ON d.code='DEMO-01'`)
   browser=await chromium.launch({headless:!headed,
     executablePath:process.env.CLINICFLOW_BROWSER||'C:/Program Files/Google/Chrome/Application/chrome.exe'})
 }
@@ -76,8 +85,9 @@ async function choose(p,name,option){
   if(value===old)return
   if(await el.getAttribute('data-search-select')!==null){
     const list=p.getByRole('listbox')
+    const group=await el.evaluate((n,v)=>Array.from(n.options).find(o=>o.value===v)?.parentElement?.label,value)
     await click(p,{el,label:'Mở '+name},visible(list))
-    await click(p,{el:list.getByRole('option',{name:option,exact:true}),label:'Chọn '+option},hidden(list))
+    await click(p,{el:list.getByRole('option',{name:group?group+' '+option:option,exact:true}),label:'Chọn '+option},hidden(list))
   }else await op(p,'select',name,()=>el.selectOption({value}))
   if(await el.isVisible())assert.equal(await el.inputValue(),value)
 }
@@ -97,7 +107,7 @@ async function focus(p,phase){
 }
 async function login(role,user,position,phone=false){
   const context=await browser.newContext({viewport:phone?{width:390,height:844}:{width:1440,height:900},
-    hasTouch:phone,isMobile:phone,locale:'vi-VN'})
+    hasTouch:phone||scenario==='picker',isMobile:phone,locale:'vi-VN'})
   const p=await context.newPage()
   p.setDefaultTimeout(8500)
   p.on('pageerror',err=>issues.push(err.name))
@@ -169,9 +179,57 @@ async function journey(){
     const result=d.getByLabel('Nhận định của bác sĩ')
     await click(d,'Bắt đầu khám',visible(result),'flow')
     await fill(d,result,'Nhận định mẫu tại bàn khám','Nhận định')
-    await choose(d,'Nhóm bệnh chính','Cổ')
-    await choose(d,'Mã bệnh','DEMO-01 · Mã minh họa')
-    await choose(d,'Gói điều trị',multi?'Cứu + Xoa bóp · PKG_CM':'Xoa bóp · PKG_M')
+    if(scenario==='picker'){
+      const field=d.getByLabel('Chọn nhóm và áp dụng mẫu').first()
+      const search=d.locator('dialog input[type=search]')
+      const codes=d.getByLabel('Mã bệnh')
+      const suggested=button(d,'Chọn mã DEMO-01 · Mã minh họa')
+      await field.waitFor()
+      await d.emulateMedia({reducedMotion:'reduce'})
+      for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,680]]){
+        await d.setViewportSize({width,height})
+        await field.scrollIntoViewIfNeeded()
+        if(width<700)await field.tap()
+        else await field.press('Enter')
+        await search.fill('lung')
+        const result=d.getByRole('listbox').getByRole('option',{name:/Lưng/})
+        await result.waitFor()
+        assert.equal(await d.getByRole('listbox').getByRole('option').count(),1)
+        await shot(d,'Tìm mẫu không dấu · '+width,result)
+        await search.press('Escape')
+        await search.waitFor({state:'hidden'})
+        assert.equal(await field.inputValue(),'')
+        assert.equal(await field.evaluate(n=>document.activeElement===n),true)
+      }
+      await d.setViewportSize({width:390,height:844})
+      await field.tap()
+      await search.fill('co')
+      await d.getByRole('listbox').getByRole('option',{name:/^Cổ · v1/}).tap()
+      await suggested.waitFor()
+      assert.equal(await codes.inputValue(),'')
+      await shot(d,'Mã chờ bác sĩ chọn trên điện thoại',suggested)
+      await suggested.tap()
+      assert.ok(await codes.inputValue())
+      assert.equal(await d.getByLabel('Căn cứ chỉ định').inputValue(),'')
+      assert.equal((await sql('SELECT id FROM treatment_orders')).length,0)
+      return {layoutOnly:true}
+    }else if(scenario==='quick'){
+      const template=button(d,/^Cổ · v1/)
+      await template.waitFor()
+      await shot(d,'Chọn nhóm và mẫu trên cùng một dòng',template)
+      const code=button(d,'Chọn mã DEMO-01 · Mã minh họa')
+      await click(d,{el:template,label:'Chọn nhóm và áp dụng mẫu Cổ'},visible(code))
+      assert.equal(await d.getByLabel('Mã bệnh').inputValue(),'')
+      assert.equal(await d.getByLabel('Tổng số buổi').inputValue(),'10')
+      assert.equal(await d.getByRole('checkbox',{name:'Cho phép chồng thủ thuật'}).count(),0)
+      await shot(d,'Chưa chọn mã, chờ bác sĩ đối chiếu',code)
+      await click(d,'Chọn mã DEMO-01 · Mã minh họa',hidden(code))
+    }else{
+      await choose(d,'Nhóm bệnh chính','Cổ')
+      await choose(d,'Mã bệnh','DEMO-01 · Mã minh họa')
+      if(templateCase)await click(d,'Áp dụng mẫu')
+      else await choose(d,'Gói điều trị',multi?'Cứu + Xoa bóp · PKG_CM':'Xoa bóp · PKG_M')
+    }
     await button(d,'Điều chỉnh liệu trình').waitFor()
     assert.equal(await d.getByLabel('Tổng số buổi').isEditable(),true)
     await fill(d,d.getByLabel('Tổng số buổi'),'1','Số buổi')
@@ -181,6 +239,15 @@ async function journey(){
     await click(d,'Ký chỉ định',visible(dialog(d)))
     await shot(d,'Đối chiếu nội dung trước khi ký')
     await click(d,'Ký chỉ định',hidden(dialog(d)),'confirm-order',dialog(d))
+    if(templateCase){
+      const signed=await sql(`SELECT g.code AS grp,t.version,d.code,c.total_sessions AS sessions
+        FROM treatment_orders o JOIN visits v ON v.id=o.visit_id JOIN treatment_courses c ON v.course_id=c.id
+        JOIN condition_templates t ON t.id::text=o.clinical_review->'template'->>'id'
+        JOIN condition_groups g ON t.group_id=g.id AND g.id::text=o.clinical_review->'template'->>'groupId'
+        JOIN patient_diagnoses pd ON pd.id=v.patient_diagnosis_id JOIN diagnosis_codes d ON d.id=pd.diagnosis_code_id
+        WHERE t.version::text=o.clinical_review->'template'->>'version'`)
+      assert.deepEqual(signed,[{grp:'NHOM_CO',version:1,code:'DEMO-01',sessions:1}])
+    }
   }
   await focus(a,'Giao hướng dẫn')
   const q=a.getByRole('region',{name:'Hàng chờ'})

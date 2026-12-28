@@ -1,0 +1,4 @@
+.picker{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:600}
+.picker>div{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}
+.picker button{display:grid;justify-items:start;align-content:start;gap:3px;min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.picker small{font-weight:400;line-height:1.4}

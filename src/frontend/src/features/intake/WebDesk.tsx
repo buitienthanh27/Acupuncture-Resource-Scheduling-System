@@ -167,7 +167,8 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
       if(second?.status==='NOT_APPLIED'){
         if(firstValue.visitId)viewVisit({visitId:firstValue.visitId,displayName:label,internalCode})
         else if(firstValue.internalCode){setTab('people');searchFor(firstValue.internalCode);pick(undefined)}
-        report((firstValue.visitId?'Đã mở lượt. ':'Đã lưu hồ sơ. ')+
+        report(second.code==='ACTIVE_VISIT'&&firstValue.visitId?'Đã mở lượt có sẵn. Không tạo thêm lượt.':
+          (firstValue.visitId?'Đã mở lượt. ':'Đã lưu hồ sơ. ')+
           (second.code==='ACTIVE_VISIT'?'Lượt đã có. Mở lượt để tiếp tục.':deskProblem(new ApiError(409,second.code))))
       }else if(second?.status==='UNCONFIRMED'){
         if(firstValue.visitId)viewVisit({visitId:firstValue.visitId,displayName:label,internalCode})
@@ -216,7 +217,7 @@ export function WebDesk({user,items,failed,refresh,locking,logout,endSession,acc
     fetchError?<p role="alert">{fetchError}</p>:!directory?<LoadingSkeleton label="Đang tìm hồ sơ…"/>:
     !directory.items.length?<EmptyState title="Chưa tìm thấy hồ sơ"/>:
     <><ul className={s.rows}>{directory.items.map(p=><li key={p.id} data-selected={p.id===person?.id}>
-      <div><strong>{p.displayName}</strong><small>{p.internalCode} · {p.birthYear??'Chưa rõ năm sinh'}{p.phoneTail&&` · •••• ${p.phoneTail}`}</small></div>
+      <div><strong>{p.displayName}</strong><small>{p.internalCode} · {p.birthDate?displayDay(p.birthDate):p.birthYear??'Chưa rõ năm sinh'}{p.phoneTail&&` · •••• ${p.phoneTail}`}</small></div>
       <span className={s.dates}>{canRead&&p.days?.map(d=><button key={d}
         aria-label={`Lịch sử ${p.internalCode} ngày ${displayDay(d)}`}
         onClick={()=>openHistory({id:p.id,internalCode:p.internalCode,displayName:p.displayName,day:d,days:p.days??[]})}>{displayDay(d)}</button>)}</span>

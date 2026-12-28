@@ -4,7 +4,8 @@ import OrderSigningPreview,{signingAction} from '../../components/OrderSigningPr
 import type {Duration} from '../../types/order-draft.type'
 import SecondaryDiagnoses from '../../components/SecondaryDiagnoses'
 import SearchSelect from '../../components/SearchSelect'
-import {useState,useRef} from 'react'
+import TemplatePicker from '../../components/TemplatePicker'
+import {useMemo,useState,useRef} from 'react'
 import RecordDiffViewer, {type DiffField} from '../../components/RecordDiffViewer'
 import {Action,Sheet} from './Workspace'
 import w from './Work.module.css'
@@ -16,6 +17,17 @@ import {can,time,type Control,type Detail,type Job,type Options} from './types'
 import s from './Clinical.module.css'
 
 type Props={data:Detail;job:Job;control:Control;draft:(active:boolean)=>void}
+
+function resolveTemplate(options:Options,groupId:string,packageId:string){
+  const template=options.templates?.find(t=>t.groupId===groupId)
+  const methods=template?.available?template.procedures.map(id=>options.methods.find(m=>m.id===id)):[]
+  const ids=methods.flatMap(m=>m?[m.procedureId]:[])
+  const applicable=ids.length>0&&ids.length===methods.length
+  const matches=applicable?options.packages.filter(p=>p.available&&p.procedureIds.length===ids.length&&
+    ids.every((id,i)=>id===p.procedureIds[i])):[]
+  const match=matches.find(p=>p.id===packageId)??(matches.length===1?matches[0]:undefined)
+  return {template,methods,ids,applicable,match}
+}
 const assessmentDraft={source:'',reason:''}
 type AssessmentDraft=typeof assessmentDraft
 const readyAssessment=(value:AssessmentDraft)=>!!(value.source.trim()&&value.reason.trim())
@@ -133,19 +145,18 @@ function Prescription(props:Props & {options:Options}){
   const sourceField=useRef<HTMLInputElement>(null)
   const treatment=useRef<HTMLElement>(null)
   const scopeField=useRef<HTMLDivElement>(null)
-  const template=options.templates?.find(t=>t.groupId===primary)
-  const templateMethods=template?.available?template.procedures.map(id=>options.methods.find(m=>m.id===id)):[]
-  const suggested=templateMethods.map(method=>method?.procedureId)
-  const applicable=!!suggested.length&&suggested.every(Boolean)
+  const {template,methods:templateMethods,applicable}=resolveTemplate(options,primary,packageId)
   const templateChanged=!!form.applied&&(form.applied!==template?.id||!applicable)
-  const matches=options.packages.filter(p=>p.available&&p.procedureIds.length===suggested.length&&
-    suggested.every((id,i)=>id===p.procedureIds[i]))
-  const match=matches.find(p=>p.id===packageId)??(matches.length===1?matches[0]:undefined)
   const codes=options.diagnoses.filter(d=>template?.diagnoses.includes(d.id))
-  function applyTemplate(){
-    if(!template||!applicable||!fresh||busy)return
+  function chooseCode(id:string){
+    update({diagnosis:id,secondaryDiagnosisIds:secondaryDiagnosisIds.filter(other=>other!==id),diagnosisEvidence:assessmentDraft})
+  }
+  function applyTemplate(group=primary){
+    const {template,ids:suggested,match,applicable}=resolveTemplate(options,group,packageId)
+    if(!template||!applicable||!fresh||busy||group!==primary&&!quickChoices.some(c=>c.id===template.id))return
     const run=()=>{
-      update({applied:template.id,packageId:match?.id??'',ids:suggested.filter(id=>id!==undefined),total:String(data.total??template.sessions??match?.defaultSessions??'')})
+      update({applied:template.id,packageId:match?.id??'',ids:suggested,total:String(data.total??template.sessions??match?.defaultSessions??''),
+        ...(group!==primary?{primary:group,recordCategory:false,categoryEvidence:assessmentDraft}:{})})
       approve('')
     }
     if(ids.length)ask({title:'Áp dụng mẫu liệu trình?',message:'Mẫu '+selectedGroup?.name+' · v'+template.version+
@@ -269,8 +280,25 @@ function Prescription(props:Props & {options:Options}){
         {data.total!=null?' · Giữ '+data.total+' buổi':template.sessions?' · '+template.sessions+' buổi':''}</small>:
         <small role="status">Cần kiểm lại phiên bản thủ thuật.</small>}
     </div>
-    {applicable&&<button disabled={!fresh||busy} onClick={applyTemplate}>Áp dụng mẫu</button>}
+    {applicable&&<button disabled={!fresh||busy} onClick={()=>applyTemplate()}>Áp dụng mẫu</button>}
   </div>
+  const offerTemplates=initial&&fresh&&!busy&&!review&&!needBook&&!data.orderBase&&!primary&&!packageId&&!ids.length&&
+    !form.applied&&!editing&&!total&&data.total==null&&can(data,'SIGN_ORDER')
+  const quickChoices=useMemo(()=>{
+    if(!offerTemplates)return []
+    const groups=new Map(options.primaryGroups.map(g=>[g.id,g.name]))
+    return (options.templates??[]).flatMap(t=>{
+      const group=groups.get(t.groupId)
+      if(!group||!t.available)return []
+      const {template,methods,applicable,match}=resolveTemplate(options,t.groupId,'')
+      if(template!==t||!applicable)return []
+      const count=t.sessions??match?.defaultSessions
+      return [{id:t.id,groupId:t.groupId,group,version:t.version,
+        description:methods.map(m=>m?.name).join(' → ')+(count?' · '+count+' buổi':'')}]
+    })
+  },[offerTemplates,options])
+  const suggestedCode=form.applied&&!templateChanged&&!diagnosis&&fresh&&!busy&&!review&&!needBook&&can(data,'SIGN_ORDER')&&
+    codes.length===1&&codes[0]&&!secondaryDiagnosisIds.includes(codes[0].id)?codes[0]:null
   return <>
     <div className={s.body+' '+w.doctorBody}>
       <div className={w.examTop}>
@@ -338,13 +366,16 @@ function Prescription(props:Props & {options:Options}){
               </section>}
             </div>
             <div className={s.fields}>
-              <label ref={codeField}>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>update({diagnosis:e.target.value,
-                secondaryDiagnosisIds:secondaryDiagnosisIds.filter(id=>id!==e.target.value),diagnosisEvidence:assessmentDraft})}>
+              <label ref={codeField}>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>chooseCode(e.target.value)}>
                 <option value="">Chọn mã đã đối chiếu</option>
                 {codes.length>0&&<optgroup label="Gợi ý từ mẫu">{codes.map(d=>
                   <option value={d.id} key={d.id}>{d.code} · {d.name}</option>)}</optgroup>}
                 {options.diagnoses.filter(d=>!codes.includes(d)).map(d=><option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
               </SearchSelect></label>
+              {suggestedCode&&<button type="button" className={w.pickCode}
+                onClick={()=>{chooseCode(suggestedCode.id);codeField.current?.control?.focus()}}>
+                Chọn mã {suggestedCode.code} · {suggestedCode.name}
+              </button>}
               <SecondaryDiagnoses codes={options.diagnoses} primaryId={diagnosis} ids={secondaryDiagnosisIds}
                 suggested={template?.diagnoses??[]} change={secondaryDiagnosisIds=>update({secondaryDiagnosisIds})}/>
               {needsDiagnosis&&canAssessDiagnosis&&!review&&<section className={s.reviewFields} aria-label="Kết quả rà chuỗi mã">
@@ -376,6 +407,12 @@ function Prescription(props:Props & {options:Options}){
           <div className={w.treatmentHead}><h3>Liệu trình điều trị</h3>
             {(selected||form.applied)&&<button onClick={()=>edit(true)}>Điều chỉnh liệu trình</button>}
           </div>
+          <TemplatePicker choices={quickChoices} choose={id=>{
+            const choice=quickChoices.find(c=>c.id===id)
+            if(!choice)return
+            applyTemplate(choice.groupId)
+            if(!diagnosis)codeField.current?.control?.focus()
+          }}/>
           {!selected&&!form.applied&&!editing&&templateAction}
           {(!selected&&!form.applied||editing)&&<SheetOrFields editing={editing} busy={busy} close={()=>edit(false)}
             canFinish={!exceedsLimit&&!invalidTotal}>
