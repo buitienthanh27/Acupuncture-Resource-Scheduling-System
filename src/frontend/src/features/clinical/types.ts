@@ -59,13 +59,14 @@ export type BoardVisit={visitId:string;state:string;version:number;since:number;
 export type Bed={id:string;code:string;zone:string;admin:string;state:'READY'|'RESERVED'|'IN_TREATMENT'|'CLEANING'}
 export type Part={kind:string;item:string;employee:string;equipment:string|null;start:number;end:number;busyUntil:number}
 export type Placement={visit:string;bed:string;start:number;release:number;parts:Part[]}
-export type Slot={start:number;end:number;employee:string;bed:string;machine:string|null;packageId:string;requiredMinutes:number}
+export type Slot={start:number;end:number;employee:string;bed:string;machine:string|null;packageId:string;packageVersion:number;requiredMinutes:number}
+export type Shortfall={visit:string;minimumMissingMinutes:number;remainingMinutes:number;treatmentMinutes:number;bufferMinutes:number;requiredMinutes:number}
 export type ManualOption={visit:string;doctor:boolean;monitor:boolean;closer:boolean;machines:string[];machineRequired:boolean}
 export type Plan={
   preference:'CONTINUITY'|'BALANCE_LOAD'
   assignments:{visit:string;whole:boolean;changes:number;nested:boolean;shared:boolean}[]
   mode:'RECOMMEND_ONLY'|'AUTO_ASSIGN';autoPaused:boolean;options:ManualOption[];revision:string;proposal:string;asOf:number;immediate:Placement[];future:Placement[];
-  skipped:{visit:string;reason:string}[];shortfalls:{visit:string;minimumMissingMinutes:number}[];
+  skipped:{visit:string;reason:string}[];shortfalls:Shortfall[];
   categoryNotices?:{visitId:string;status:'DUE'|'UNKNOWN';day:number|null}[];
   gap:{slot:Slot|null;durationMinutes:number;targetMinutes:number;targetReached:boolean;intakeOpen:boolean;slots:Slot[]}|null;
   termination:string}

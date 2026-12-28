@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import { launchBrowser } from './demo/browser.mjs'
 import { sandbox } from './demo/database.mjs'
 import { startLocalWeb } from './web.mjs'
@@ -12,7 +13,8 @@ let reminders=0
 const overview=process.argv.includes('--overview')
 const guidance=process.argv.includes('--guidance')
 const roomRace=process.argv.includes('--room')
-const tenVisits=process.argv.includes('--dispatch')
+const gapReview=process.argv.includes('--gap-review')
+const tenVisits=gapReview||process.argv.includes('--dispatch')
 const dispatch=roomRace||guidance||overview||background||tenVisits||examining||manual||automatic
 const demo = await startLocalWeb({team:!dispatch,dispatch,
   ...(background||overview||roomRace||tenVisits?{createDb:async()=>{fixture=await sandbox();return fixture},onReminder:()=>reminders++}:{}),
@@ -28,6 +30,7 @@ try {
       WHERE active_window_key='DEMO' AND
         (to_timestamp((active_window_snapshot->>'end')::bigint/1000) AT TIME ZONE 'Asia/Ho_Chi_Minh')::time >= time '23:50'`)
   }
+  if(gapReview)await fixture.pool.query(await readFile('scripts/demo/gap-review.sql','utf8'))
   if(roomRace){
     // This sandbox has a single-bed room. CF7-06 is first in the queue but still needs guidance.
     await fixture.pool.query(`INSERT INTO clinic_rooms(id,code,name) VALUES(uuidv4(),'P03','Phòng thử');
@@ -96,7 +99,10 @@ try {
   const board=await get(desk)
   const {plan}=board
   console.info('Đề xuất',plan?.immediate.length,'xếp sau',plan?.future.length,plan?.termination)
-  if(roomRace){
+  if(gapReview){
+    const {testGapReview}=await import('./demo/gap-review.mjs')
+    await testGapReview({desk,other,first,get,button,jobs,board,pool:fixture.pool})
+  }else if(roomRace){
     const {testRoomRace}=await import('./oc07-room-smoke.mjs')
     await testRoomRace({desk,first,other,get,write,shot,button,jobs,board})
   }else if(guidance){
@@ -234,7 +240,9 @@ try {
       }
       await button(x,/^Khoảng trống/).click()
       await page.getByLabel('Lọc theo gói').selectOption({label:'Cứu'})
-      await page.getByRole('dialog').getByText(/22 phút · Cứu · Cần 17 phút/).first().waitFor()
+      const gap=page.getByRole('dialog').locator('section').filter({hasText:'Cứu · Cần 17 phút'}).first()
+      await gap.getByText('22 phút',{exact:true}).waitFor()
+      await gap.getByText('Dư 5 phút',{exact:true}).waitFor()
       await page.getByRole('dialog').getByText(/Chưa đạt 30 phút/).first().waitFor()
       await shot(x,'short-gap'+width)
       await page.keyboard.press('Escape')

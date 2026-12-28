@@ -4,9 +4,23 @@ import { byId, minute, type Program, type Schedule, type Snapshot, type Hold } f
 type Window = { start:number; end:number; employee:string; bed:string; machine:string|null;
   packageId:string; packageVersion:number; requiredMinutes:number }
 
+function timing(s:Snapshot, program:Program) {
+  const treatmentMinutes=program.items.reduce((total,item)=>total+item.steps.reduce((n,step)=>n+step.durationMinutes,0),0)
+  const bufferMinutes=Math.max(0,program.items.length-1)*s.policy.between + Math.max(s.policy.cleanup,s.policy.transition)
+  return {treatmentMinutes,bufferMinutes,requiredMinutes:treatmentMinutes+bufferMinutes}
+}
+
 export function requiredMinutes(s:Snapshot, program:Program) {
-  return program.items.reduce((total,item)=>total+item.steps.reduce((n,step)=>n+step.durationMinutes,0),0)
-    + Math.max(0,program.items.length-1)*s.policy.between + Math.max(s.policy.cleanup,s.policy.transition)
+  return timing(s,program).requiredMinutes
+}
+
+// A lower bound for a sequential visit. Resource conflicts can only delay its start.
+export function shiftShortfall(s:Snapshot, program:Program) {
+  const needed=timing(s,program)
+  const available=(s.shiftEnd-s.asOf)/minute
+  const minimumMissingMinutes=Math.ceil(needed.requiredMinutes-available)
+  if(minimumMissingMinutes<=0)return null
+  return {...needed,remainingMinutes:Math.max(0,Math.floor(available)),minimumMissingMinutes}
 }
 
 // A conservative opportunity, never a reservation. Require the same ready bed, a single

@@ -202,6 +202,10 @@ button.toggle.toggle{display:none}
   .dispatch .lane button{min-height:42px;height:42px}
   .dispatch .lane{height:44px}
   .dispatch>section:last-child{height:75dvh}
+  .dispatch>section:has(.schedule){height:auto}
+  .stage:has(.schedule){flex:none}
+  .stage .schedule{flex:none;height:clamp(236px,34dvh,360px)}
+  .dispatch .legend button{min-height:44px}
 }
 .group{margin:0;padding:0 4px 0 0;overflow:auto;list-style:none;overscroll-behavior:contain}
 .group li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding:14px 0;border-top:1px solid #d2e6dc}

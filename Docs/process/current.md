@@ -12,6 +12,8 @@
 
 ## OC07-LOCAL-PERIODS
 
+**28/12/2026 · 7.42 sau 9c26b26.** Đã chốt giao diện vận hành 7.46. [Rà khoảng trống, hồ sơ và báo cáo](evidence/oc07-gap-ux.md) giữ riêng từng phương án đủ người, giường và máy. Cùng giờ có nhiều lựa chọn chưa thể suy ra số bệnh nhân nhận thêm. Chỉ tiêu 30 phút là mục tiêu mềm. Phần giao diện giá máy POS-31-S1 vẫn hoãn.
+
 **28/12/2026 · Rà UX 7.46 và 7.42.** [Đợt chỉnh sau khi xem 76 ảnh](evidence/oc07-period-ux.md) tách số bệnh nhân có thủ thuật hoàn tất khỏi số thực đến, giữ riêng số gián đoạn. Chỉ áp dụng bàn giao sau khi xác nhận đúng người nhận và đủ việc. Đây là bản để duyệt giao diện, chưa nghiệm thu cuối.
 
 **28/12/2026 · Sau 990b66c.** [7.46 · Đối chiếu kỳ và ngày](evidence/oc07-period-review.md) ở Hồ sơ chỉ hiện khi được giao đúng đợt và có quyền liệt kê kỳ. Tách ngày đến, giờ hoàn tất và trạng thái lưu nội bộ. Đính chính qua nửa đêm giữ cả hai nhắc kỳ và hai ngày liên quan. Kiểm tồn cuối ngày theo người phụ trách. Giữ mở phần báo cáo giá máy theo phạm vi tài chính đã hoãn.

@@ -1,9 +1,43 @@
 import { describe,it,expect } from 'vitest'
-import { gapFinder,requiredMinutes } from '../../src/backend/domain/scheduling/gaps.js'
+import { gapFinder,requiredMinutes,shiftShortfall } from '../../src/backend/domain/scheduling/gaps.js'
 import { solve } from '../../src/backend/domain/scheduling/solve.js'
 import { at,fixture,demand,busy,direct,electric,staff } from './scheduling-fixture.js'
 
 describe('POS-29 continuous opportunity',()=>{
+  it('POS-29-S1 explains the two-minute shortfall without extending the shift or creating a hold',()=>{
+    const visit=demand('P',[direct('heat',45)]),s=fixture([visit],45)
+    const original=structuredClone(s)
+    expect(shiftShortfall(s,visit)).toEqual({treatmentMinutes:45,bufferMinutes:2,requiredMinutes:47,
+      remainingMinutes:45,minimumMissingMinutes:2})
+    expect(gapFinder(s,[visit]).find([]).slot).toBeNull()
+    expect(solve(s,s.shiftEnd).schedule).toHaveLength(0)
+    expect(s).toEqual(original)
+    s.shiftEnd=at(47)
+    expect(shiftShortfall(s,visit)).toBeNull()
+    expect(gapFinder(s,[visit]).find([]).slot?.requiredMinutes).toBe(47)
+    s.asOf+=1
+    expect(shiftShortfall(s,visit)).toMatchObject({remainingMinutes:46,minimumMissingMinutes:1})
+  })
+  it('counts the between-item interval and only the longer of cleanup and transition',()=>{
+    const s=fixture([],45),visit=demand('P',[electric,direct('heat',15)])
+    s.policy.transition=4
+    expect(shiftShortfall(s,visit)).toEqual({treatmentMinutes:42,bufferMinutes:5,requiredMinutes:47,
+      remainingMinutes:45,minimumMissingMinutes:2})
+  })
+  it('POS-29-S1 a soft gap cannot displace an earlier visit that fits with its buffer',()=>{
+    const first=demand('first',[direct('heat',45)],at(-15))
+    const short=demand('short',[direct('heat',15)],at(-5))
+    const s=fixture([short,first],45)
+    const fit=()=>solve(s,s.shiftEnd,undefined,false,gapFinder(s,[short]).score)
+    const limited=fit()
+    expect(limited.skipped).toContainEqual({visit:first.id,reason:'NO_SLOT'})
+    expect(limited.schedule.map(x=>x.visit)).toEqual([short.id])
+    expect(limited.schedule[0]!.release).toBeLessThanOrEqual(s.shiftEnd)
+    s.shiftEnd=at(47)
+    const exact=fit()
+    expect(exact.schedule.map(x=>x.visit)).toEqual([first.id])
+    expect(exact.schedule[0]!.release).toBe(s.shiftEnd)
+  })
   it('keeps the equipped bed for an uninterrupted opening without delaying the waiting patient',()=>{
     const s=fixture([demand()],40)
     s.employees=[staff('A',['heat']),staff('B',['electric'])]

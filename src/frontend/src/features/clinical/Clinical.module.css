@@ -171,6 +171,13 @@
  .start{margin-top:1vh!important}
 }
 @media(prefers-reduced-motion:reduce){.main button{transition:none!important;transform:none!important}}
+@media(max-width:520px){
+ .shell .scheduleHead{display:grid;grid-template-columns:38fr 17fr 45fr;padding:8px 10px}
+ .shell .scheduleHead select{width:100%;min-height:44px;font-size:13px}
+ .shell .scheduleHead select:first-of-type{grid-area:2/1/3/3}
+ .shell .scheduleHead select:last-of-type{grid-area:2/3/3/4}
+ .shell .scheduleHead button{grid-area:1/2/2/4;min-height:44px;font-size:13px;padding:6px;white-space:normal}
+}
 .step>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .step[data-live=true]{background:#eef9f3;padding:14px;border-radius:12px}
 

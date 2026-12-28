@@ -8,7 +8,7 @@ import type { ManualRequest } from '../../contracts/clinical-flow.js'
 import type { Inputs } from '../../ports/clinical/scheduling.js'
 import { previewManual } from '../../../domain/scheduling/manual.js'
 import { solve,staffingSummary } from '../../../domain/scheduling/solve.js'
-import { gapFinder,requiredMinutes } from '../../../domain/scheduling/gaps.js'
+import { gapFinder,shiftShortfall } from '../../../domain/scheduling/gaps.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
 import { allocateGroup, lockQueue } from './commit.js'
 
@@ -70,8 +70,8 @@ export class WebPlan {
     const shortfalls=skipped.flatMap(x=>{
       const visit=queue.find(v=>v.id===x.visit)
       if(x.reason!=='NO_SLOT'||!visit||visit.needsExam||visit.runWithDirect)return []
-      const minutes= Math.ceil(requiredMinutes(s,visit)-(s.shiftEnd-s.asOf)/60000)
-      return minutes>0?[{visit:x.visit,minimumMissingMinutes:minutes}]:[]
+      const shortage=shiftShortfall(s,visit)
+      return shortage?[{visit:x.visit,...shortage}]:[]
     })
     const immediate=result.schedule.filter(p=>p.start===s.asOf)
     const selection:Selection={

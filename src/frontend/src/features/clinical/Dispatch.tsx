@@ -1,4 +1,6 @@
 import SearchSelect from '../../components/SearchSelect'
+import DispatchGaps,{TimeBudget} from '../../components/DispatchGaps'
+import useDispatchGaps from '../../hooks/useDispatchGaps'
 import WorkPreferences from '../../components/WorkPreferences'
 import StaffingReason from '../../components/StaffingReason'
 import {useEffect,useRef,useState} from 'react'
@@ -88,7 +90,6 @@ function TimeLeft({server,end}:{server:number;end:number}){
 
 export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{viewer:string;recorder:string;data:Board;jobs:Job[];control:Control;preview:Preview;draft:(v:boolean)=>void}){
   const [screen,tab]=useState(0),[filter,group]=useState(3),[query,search]=useState(''),[room,zone]=useState('')
-  const [program,filterProgram]=useState('')
   const [selection,choose]=useState(''),[axis,scale]=useState('bed')
   const stage=useRef<HTMLDivElement>(null)
   const [manual,setManual]=useEditorState('dispatch-manual-visit','')
@@ -147,17 +148,9 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
       run:()=>void control.send(data,{action:'ALLOCATE',revision:plan.revision,proposal:plan.proposal},
         'Đã phân '+immediate.length+' lượt. Chờ nhân viên bắt đầu.')})
   }
-  const slots=plan?.gap?.slots??[]
+  const {openings,longest}=useDispatchGaps(screen===1?plan?.gap?.slots:undefined,data.beds,room)
   const blocked=queue.filter(v=>[1,2].includes(bucket(v))||v.guiding||bucket(v)===3&&!proposal(v)).length
   const current=active&&proposal(active)
-  const seen=new Set<string>()
-  const offers=slots.filter(x=>{
-    const key=[x.bed,x.start,x.end,x.packageId].join('/')
-    if(seen.has(key)||!beds.some(b=>b.id===x.bed))return false
-    seen.add(key);return true
-  }).sort((a,b)=>a.start-b.start)
-  const packageIds=new Set(offers.map(x=>x.packageId))
-  const visibleOffers=program&&packageIds.has(program)?offers.filter(x=>x.packageId===program):offers
   const [showQueue,toggleQueue]=useState(false)
   const archived=data.outstanding.filter(v=>!all.some(a=>a.visitId===v.visitId))
   const alerts=all.filter(v=>v.issues.some(i=>!i.ackAt))
@@ -170,7 +163,6 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
   const details=current?.parts.map(p=>({...p,method:active?.itemNames[p.item]}))??active?.phases??[]
   const employees=new Set(details.map(x=>x.employee))
   const tail=current&&details.length?Math.round((current.release-Math.max(...details.map(x=>x.end)))/60000):0
-  const best=offers.toSorted((a,b)=>(b.end-b.start)-(a.end-a.start))[0]
   return <>
     <div className={s.nav}>
       <div className={w.tabs}>
@@ -212,7 +204,7 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
         </div>
       </section>
       <section className={s.panel}>
-        <div className={s.head}>
+        <div className={s.head+(screen===1?' '+s.scheduleHead:'')}>
           <h2>{screen===1?'Lịch trong ca':screen===2?'Phòng thủ thuật':'Sơ đồ giường'}</h2>
           <SearchSelect aria-label="Lọc phòng" value={room} onChange={e=>zone(e.target.value)}>
             <option value="">Tất cả phòng</option>
@@ -221,7 +213,7 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
           {screen===1&&<select aria-label="Trục thời gian" value={axis} onChange={e=>scale(e.target.value)}>
             <option value="bed">Giường</option><option value="staff">Nhân viên</option><option value="machine">Máy</option>
           </select>}
-          {screen===1&&<button onClick={()=>{filterProgram('');open('gaps')}}>Khoảng trống{best?' · '+Math.floor((best.end-best.start)/60000)+' phút':''}</button>}
+          {screen===1&&<button onClick={()=>open('gaps')}>Khoảng trống{longest?' · '+longest+' phút':''}</button>}
         </div>
         <div className={w.stage} ref={stage}>
           {screen===1?<Timeline data={data} beds={beds} all={all} plans={plans} caption={caption} axis={axis} select={inspect} selection={selection}/>:
@@ -298,23 +290,12 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
       {!alertCount&&<p>Đã nhận hết báo cáo.</p>}
     </Sheet>}
     {drawer==='gaps'&&<Sheet title="Khoảng có thể xếp" dismiss={()=>open(null)}>
-      {plan?.gap&&!plan.gap.intakeOpen&&<p className={s.warning}>Đã ngừng nhận mới. Chỉ xem xét các lượt trong ca.</p>}
-      {!!offers.length&&<label className={s.fields}>Lọc theo gói
-        <SearchSelect value={packageIds.has(program)?program:''} onChange={e=>filterProgram(e.target.value)}>
-          <option value="">Tất cả gói phù hợp</option>
-          {data.programs.filter(p=>packageIds.has(p.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
-        </SearchSelect>
-      </label>}
-      {!offers.length&&<p>Chưa xác định được khoảng đủ nguồn lực.</p>}
-      {visibleOffers.map(x=><div className={w.slot} key={[x.bed,x.start,x.end,x.packageId].join('/')}>
-        <strong>{location(x.bed)} · {time(x.start)} – {time(x.end)}</strong>
-        <span>Trống {Math.floor((x.end-x.start)/60000)} phút · {data.programs.find(p=>p.id===x.packageId)?.name} · Cần {x.requiredMinutes} phút</span>
-        <small>{name(x.employee)} {resource(x.machine)} · {x.end-x.start>=(plan?.gap?.targetMinutes??Infinity)*60000?'Đạt mục tiêu':'Đủ gói · Chưa đạt '+plan?.gap?.targetMinutes+' phút'}</small>
-      </div>)}
+      <DispatchGaps data={data} openings={openings} room={room}/>
     </Sheet>}
     {drawer==='visit'&&<Sheet title={active?caption(selection):'Lượt đã thay đổi'} dismiss={()=>open(null)} busy={control.busy}>
       {!active?<p>Kiểm tra lại danh sách hiện tại.</p>:<>
         <strong>{[location(current?.bed??active.bed),next(active,data)].filter(Boolean).join(' · ')}</strong>
+        {plan&&<TimeBudget plan={plan} visit={active.visitId}/>}
         <CourseOverrun key={active.visitId+'/'+active.overrun?.courseVersion} visit={active} data={data}
           control={control} caption={caption(active.visitId)}/>
         {categoryNotice&&<p className={s.info}>{categoryNotice.status==='DUE'?
