@@ -28,8 +28,8 @@ export function selectableActions(position:Position):readonly string[]{
   if(position==='RECEPTION')return [...templateActions.RECEPTION,'CORRECT_OWN_RECEPTION','CORRECT_PATIENT_NUMBER',
     'REQUEST_ORDER_VERIFICATION','TRACK_OPEN_COURSES',...history]
   if(position==='RECORDS')return [...templateActions.RECORDS,...history]
-  if(position==='DOCTOR')return [...templateActions.DOCTOR,'REVIEW_DIAGNOSIS','VERIFY_EXTERNAL_ORDER',...history,'HISTORY_VERIFY']
-  if(position==='DISPATCH')return [...templateActions.DISPATCH,'CLOSE_WITH_PAPER','CORRECT_CLOSURE_PAPER']
+  if(position==='DOCTOR')return [...templateActions.DOCTOR,'REVIEW_DIAGNOSIS','VERIFY_EXTERNAL_ORDER','REQUEST_DETAIL',...history,'HISTORY_VERIFY']
+  if(position==='DISPATCH')return [...templateActions.DISPATCH,'CLOSE_WITH_PAPER','CORRECT_CLOSURE_PAPER','ASSIGN_RECORD_CHECK']
   return templateActions[position]
 }
 

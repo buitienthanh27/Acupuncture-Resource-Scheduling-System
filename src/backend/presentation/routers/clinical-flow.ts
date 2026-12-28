@@ -102,7 +102,9 @@ const command=z.discriminatedUnion('action',[
   z.strictObject({...record,action:z.literal('RETURN_CLOSURE_PAPER'),recordId:id,recordVersion:version,revision:version,reason:text.max(500)}),
   z.strictObject({...record,action:z.literal('REVIEW_EXECUTION'),recordId:id,recordVersion:version,reviewId:id,confirmed:z.literal(true)}),
   z.strictObject({...record,action:z.literal('REVIEW_CLOSURE_PAPER'),recordId:id,recordVersion:version,revision:version,confirmed:z.literal(true)}),
-  z.strictObject({...record,action:z.literal('REQUEST_DETAIL'),recordId:id,recordVersion:version,reason:text.max(500)}),
+  z.strictObject({...record,action:z.literal('ASSIGN_RECORD_CHECK'),courseVersion:version,recordRecipient:id}),
+  z.strictObject({...record,action:z.literal('RESOLVE_RECORD_CHECK'),recordId:id,recordVersion:version,queryId:id.optional(),confirmed:z.literal(true)}),
+  z.strictObject({...record,action:z.literal('REQUEST_DETAIL'),item:z.enum(['Chỉ định','Kết quả thực hiện','Thời gian','Thông tin trên giấy']).optional(),recordId:id,recordVersion:version,reason:text.max(500)}),
   z.strictObject({...record,action:z.literal('SUBMIT_DETAIL'),queryId:id,reply:text.max(500)}),
   z.strictObject({...record,action:z.literal('COMPLETE_RECORD'),queryId:id.optional(),recordId:id,recordVersion:version,
     confirmed:z.literal(true),discharge:z.literal(true).optional()}),
@@ -271,7 +273,7 @@ export function clinicalRoutes(flow:FlowApi<Tx>,sessions:WithWebSession,events:B
       command.action==='CLARIFY_DRAFT'?'SUBMIT_DRAFT':command.action==='RECALL_DRAFT'?'REQUEST_DRAFT':
       command.action==='DECIDE_CLINICAL_REVIEW'?'READ_DETAIL':command.action==='REVIEW_DEPARTURE'?'DEFER':
       command.action==='RESOLVE_ORDER_VERIFICATION'?'VERIFY_EXTERNAL_ORDER':
-      command.action==='REVIEW_EXECUTION'||command.action==='RETURN_CLOSURE_PAPER'||command.action==='REVIEW_CLOSURE_PAPER'?'COMPLETE_RECORD':
+      command.action==='RESOLVE_RECORD_CHECK'||command.action==='REVIEW_EXECUTION'||command.action==='RETURN_CLOSURE_PAPER'||command.action==='REVIEW_CLOSURE_PAPER'?'COMPLETE_RECORD':
       command.action==='CLEAN_OLD'?'CLEAN':command.action
     const result=await sessions.execute({...res.locals.credential,action},true,(tx,actor,s)=>
       flow.change(tx,{...actor,stationId:s.stationId},{...command,...stamp,key}))

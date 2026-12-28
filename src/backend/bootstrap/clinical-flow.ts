@@ -280,6 +280,11 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
           input.action==='CLOSE_COURSE'||input.action==='CLOSE_WITH_PAPER'||input.action==='CORRECT_CLOSURE_PAPER'?
             {courseId:input.courseId,courseVersion:input.courseVersion,closureRevision:(visit?.closure?.revision??0)+1,
               closureSource:input.action==='CLOSE_COURSE'?'DOCTOR':'SIGNED_PAPER',recordedAt:(value as {at:number}).at}:
+          input.action==='ASSIGN_RECORD_CHECK'?{courseId:input.courseId,id:(value as {recordId:string}).recordId,
+            recipientId:input.recordRecipient,status:'CHECK_ASSIGNED'}:
+          input.action==='RESOLVE_RECORD_CHECK'||input.action==='REQUEST_DETAIL'||input.action==='SUBMIT_DETAIL'?
+            {courseId:input.courseId,id:visit?.recordId,recipientId:visit?.recipient,queryId:visit?.query?.id??null,
+              version:(visit?.recordVersion??0)+1,status:input.action}:
           input.action==='REVIEW_EXECUTION'?{courseId:input.courseId,id:input.recordId,reviewId:input.reviewId,
             version:input.recordVersion+1,status:'EXECUTION_REVIEWED'}:
           recordWrite?{courseId:recordWrite.courseId,id:recordWrite.recordId,version:recordWrite.recordVersion+1,

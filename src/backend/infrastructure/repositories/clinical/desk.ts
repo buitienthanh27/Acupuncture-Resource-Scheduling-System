@@ -148,7 +148,7 @@ export class PgDeskScope implements RepositoryScope<DeskStore>{
             WHERE e.course_id=$1 OR v.course_id=$1 ORDER BY r.id FOR UPDATE OF r`,[courseId])
         }
         // The preview and the locked write use exactly the same conditions.
-        const work=await db().query<{reason:ClosureBlock}>(`WITH checks AS MATERIALIZED (
+        const work=await db().query<{reason:ClosureBlock|null;checkRecords:boolean}>(`WITH checks AS MATERIALIZED (
           SELECT v.arrived_at,v.id,CASE
             WHEN t.status IN ('RESERVED','IN_PROGRESS') THEN 'TREATMENT'
             WHEN t.status='AWAITING_CLEANUP' OR (t.status IN ('COMPLETED','INTERRUPTED')
@@ -162,8 +162,16 @@ export class PgDeskScope implements RepositoryScope<DeskStore>{
               AND r.occupied_range && tstzrange(clock_timestamp(),NULL,'[)')) THEN 'RESOURCE'
           END AS reason FROM visits v LEFT JOIN initial_examinations x ON x.visit_id=v.id
           LEFT JOIN treatment_sessions t ON t.visit_id=v.id WHERE v.course_id=$1
-        ) SELECT reason FROM checks WHERE reason IS NOT NULL ORDER BY arrived_at DESC,id DESC,reason LIMIT 1`,[courseId])
-        return work.rows[0]?.reason??null
+        ) SELECT (SELECT reason FROM checks WHERE reason IS NOT NULL ORDER BY arrived_at DESC,id DESC,reason LIMIT 1) AS reason,
+          EXISTS(SELECT FROM treatment_courses c WHERE c.id=$1 AND c.status='ACTIVE'
+            AND to_jsonb(c) ? 'closure_decision') AS "checkRecords"`,[courseId])
+        // Migration 062 introduces both closure_decision and assignments. Older snapshots have neither.
+        // A completed course may have a live final review, which must not block its own verification.
+        const {reason,checkRecords}=work.rows[0]!
+        if(reason||!checkRecords)return reason
+        const review=await db().query(`SELECT FROM visits v JOIN visit_work_assignments a ON a.visit_id=v.id
+          WHERE v.course_id=$1 AND a.position='RECORDS' AND a.ended_at IS NULL LIMIT 1`,[courseId])
+        return review.rowCount?'RECORD_CHECK':null
       },
       async close(course,actor,now){
         const result=await db().query(`UPDATE treatment_courses SET status='COMPLETED',version=version+1,

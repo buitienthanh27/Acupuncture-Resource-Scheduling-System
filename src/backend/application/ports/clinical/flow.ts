@@ -20,7 +20,7 @@ export type ClosureDocument=ClosureDecision & {revision:number;source:'DOCTOR'|'
   signedOn:string;recordedAt:number;recorder:string;correctionReason:string|null;requestReason:string|null;reviewedAt:number|null;
   previous?:{outcome:ClosureDecision['outcome'];decision:string;destination:string|null;signer:string;signedOn:string}|null}
 export type ClosureWork={visitId:string;patientName:string;patientCode:string;courseNo:number;startedOn:string;completed:number;total:number|null;
-  status:'OPEN'|'PAPER'|'CORRECTION_REQUESTED'|'REVIEW_PENDING';discharged:boolean}
+  day?:string;status:'CHECK'|'OPEN'|'PAPER'|'CORRECTION_REQUESTED'|'REVIEW_PENDING';discharged:boolean}
 export type ExecutionReview={
   id:string;procedure:string;reason:string;evidence:string;actor:string;at:number;dates:string[]
   previous:{employee:string;start:number;end:number};corrected:{employee:string;start:number;end:number}
@@ -32,7 +32,8 @@ export type RecordHistory={
   reviews:ExecutionReview[]
 }
 export interface FlowVisit {
-  pendingExecutionReview?:boolean
+  checkDetails?:{signer:string|null;start:number|null;end:number|null}
+  checkDay?:string;pendingExecutionReview?:boolean
   screeningPending?:boolean
   systolic?:number|null;diastolic?:number|null;measuredAt?:number|null;returning?:boolean
   patientId:string; patientCode?:string; courseId:string; courseVersion:number; visitId:string; version:number
@@ -85,6 +86,9 @@ export interface FlowStore {
   copyOrder(tx:Tx,v:FlowVisit,source:string,version:number,actor:string,now:number):Promise<void>
   endGuidance(tx:Tx,id:string):Promise<void>
   close(tx:Tx,v:FlowVisit,actor:FlowActor,recipient:string,decision:string):Promise<void>
+  reviewWork(tx:Tx,code:string):Promise<ClosureWork[]>
+  assignCheck(tx:Tx,v:FlowVisit,actor:string,recipient:string):Promise<string>
+  resolveCheck(tx:Tx,v:FlowVisit,actor:string):Promise<void>
   closureWork(tx:Tx,code:string,mayClose:boolean,mayCorrect:boolean):Promise<ClosureWork[]>
   paperSigners(tx:Tx,id?:string):Promise<{id:string;name:string}[]>
   writeClosure(tx:Tx,v:FlowVisit,actor:string,doc:ClosureDecision & {source:ClosureDocument['source'];signedBy:string;

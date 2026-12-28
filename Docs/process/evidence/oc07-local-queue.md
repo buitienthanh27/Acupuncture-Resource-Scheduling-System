@@ -1,10 +1,9 @@
 # OC-07 · Phần còn mở sau kiểm ca đông
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) trên main từ 41cc260. Có 172 mục đã đánh dấu và 82 mục còn mở. Mỗi mã trong bảng xuất hiện một lần, theo điều kiện chính còn thiếu để khép mục. Mục ghép có thể vướng thêm quyết định khác. [Quyết định phạm vi local](../current.md#oc07-local-first) giữ tính công, vật tư, QR, ảnh căn cước và Cloudinary ngoài đợt đầu. Phần giá trị dịch vụ và phân bổ đang hoãn theo cùng quyết định.
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc 3054f83 và [kiểm hồ sơ giữa đợt](oc07-mid-record-check.md). Có 175 mục đã đánh dấu và 79 mục còn mở. Mỗi mã trong bảng xuất hiện một lần, theo điều kiện chính còn thiếu để khép mục. Mục ghép có thể vướng thêm quyết định khác. [Quyết định phạm vi local](../current.md#oc07-local-first) giữ tính công, vật tư, QR, ảnh căn cước và Cloudinary ngoài đợt đầu. Phần giá trị dịch vụ và phân bổ đang hoãn theo cùng quyết định.
 
 | Nhóm | Mã | Việc cần làm để nghiệm thu |
 | --- | --- | --- |
-| Đã kiểm local | 2.9, 4.24, 7.17 | Chốt G2 với Hồ sơ và bác sĩ theo 1.5. Phân biệt trả bổ sung cho đợt đã kết thúc với mở yêu cầu khi đợt còn hoạt động. Chưa cấp thêm quyền đọc giữa đợt. |
 | Đã kiểm local | 5.3 | Duyệt G3 cho manifest, phiên cũ bị loại và bộ nâng cấp đích. Đã kiểm cài mới và nâng cấp tách schema. |
 | Đã kiểm local | 9.1 | Sau khi chủ dự án duyệt thay đổi, chốt revision G5 và đối chiếu lại bản dựng, scan, hồi quy, lỗi và người chịu trách nhiệm. |
 | Cần duyệt | 1.2, 1.6 | Cơ sở chốt tải, số máy, số ca, mốc phản hồi và tiêu chí khi mất mạng. Chỉ số mô phỏng chưa là ngưỡng nghiệm thu. |
@@ -24,6 +23,6 @@
 
 ## Thứ tự tiếp theo
 
-1. Rà sai lệch khi đợt còn hoạt động, trước hết xác định ai được giao kiểm ở buổi 6, ai là người sửa nguồn, và khi nào một yêu cầu được đóng. Xem [phiếu G2](oc07-record-recheck.md) và [kiểm cục bộ](oc07-local-readiness.md).
+1. Diễn lại phương án A tại cơ sở theo 1.5. Đối chiếu mẫu thực tế, loại sai lệch, trường bắt buộc và người có thẩm quyền ký. Xem [phiếu G2](oc07-record-recheck.md) và [kiểm cục bộ](oc07-local-readiness.md).
 2. Đối chiếu manifest và phiên bản bàn giao với [kiểm nâng cấp](oc07-local-operations.md). Không áp migration lên dữ liệu vận hành.
 3. Từ [phép đo tại máy phát triển](oc07-dispatch-peak-proof.md), chọn tải cùng phòng khám để diễn tập trên thiết bị đích. Xác định riêng chỉ tiêu phản hồi API và thời gian thao tác của người dùng.

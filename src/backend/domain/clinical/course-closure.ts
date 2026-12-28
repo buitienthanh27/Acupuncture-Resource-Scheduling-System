@@ -2,7 +2,7 @@ import {clinicDate,dayNumber} from '../shared/clinic-date.js'
 import {requireFact} from './intake.js'
 
 export type ClosureOutcome='COMPLETE'|'EARLY_STOP'|'TRANSFER'
-export type ClosureBlock='VISIT'|'TREATMENT'|'CLEANUP'|'SESSION_COUNT'|'RESOURCE'
+export type ClosureBlock='VISIT'|'TREATMENT'|'CLEANUP'|'SESSION_COUNT'|'RESOURCE'|'RECORD_CHECK'
 type DecisionInput={decision:string;destination?:string|undefined} & (
   {action:'CLOSE_COURSE';outcome?:ClosureOutcome|undefined} |
   {action:'CLOSE_WITH_PAPER'|'CORRECT_CLOSURE_PAPER';signedBy:string;signedOn:string;originalSeen:boolean;outcome:ClosureOutcome}

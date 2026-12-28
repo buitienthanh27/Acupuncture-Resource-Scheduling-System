@@ -29,7 +29,7 @@ export const labels:Record<string,string>={
   REPORT_ISSUE:'Báo Điều phối',ACK_ISSUE:'Nhận báo cáo từ KTV',
   BED_CONTACT:'Ghi nhận dùng giường',VACATE:'Rời giường',CLEAN:'Vệ sinh giường',TRANSFER_RECORD:'Bàn giao hồ sơ',
   REQUEST_DETAIL:'Yêu cầu bổ sung',COMPLETE_RECORD:'Hoàn thiện hồ sơ',DISCHARGE:'Ghi nhận ra viện',RECORD_DISCHARGE:'Ghi nhận ra viện',
-  CLOSE_WITH_PAPER:'Kết thúc đợt theo giấy bác sĩ ký',CORRECT_CLOSURE_PAPER:'Đính chính giấy kết thúc đợt',
+  ASSIGN_RECORD_CHECK:'Giao kiểm hồ sơ giữa đợt',CLOSE_WITH_PAPER:'Kết thúc đợt theo giấy bác sĩ ký',CORRECT_CLOSURE_PAPER:'Đính chính giấy kết thúc đợt',
 }
 export const personalAction=(key:string)=>key==='CONFIRM_FOR_OTHER'?'PROXY_COMPLETE':key==='RECORD_DISCHARGE'?'DISCHARGE':key
 export {match} from '../../utils/search'

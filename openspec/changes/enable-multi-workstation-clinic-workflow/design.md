@@ -22,6 +22,23 @@ Loại trừ ghi ngoại tuyến, đồng bộ nhiều CSDL, API truyền hồ s
 
 ## Decisions
 
+### POS-15-S3 · Giao kiểm giữa đợt theo phương án A
+
+Điều phối được cấp riêng `ASSIGN_RECORD_CHECK` tra theo mã, chọn lượt đã kết thúc có chỉ định ký và giường đã vệ sinh. Khi đợt còn mở, chọn người có quyền kiểm theo D07 và W5. Không sinh việc cho mọi lượt. Bác sĩ kiêm nhiệm cần liên kết đang hoạt động, quyền hoàn thiện và đọc chi tiết. Quyền yêu cầu bổ sung cấp riêng. Chỉ bác sĩ đã ký có quyền gửi lại nội dung nguồn. Các vị trí không cộng quyền.
+
+Dùng bản giao `RECORDS` còn mở trong `visit_work_assignments`, lưu từng cặp hỏi đáp trong `course_record_queries`. Khóa người bệnh, đợt, lượt và phân công, kiểm lại phiên bản và người nhận trước ghi. Giữ một việc kiểm đang mở trên đợt, phù hợp ràng buộc một câu chưa trả lời. Bàn giao hủy bản giao cũ và giữ chuỗi trao đổi. Chỉ sau khi đã đối chiếu xong mới kết thúc việc kiểm. Không đưa câu trả lời đã xử lý vào yêu cầu mới. Không mở lại giường, không đổi chỉ định, thời gian thực hay bộ đếm. Không dùng thao tác kiểm để sửa dữ liệu nguồn.
+
+| Trạng thái hiện tại | Thao tác và điều kiện | Trạng thái sau |
+| --- | --- | --- |
+| Đợt mở, có sai lệch | Điều phối chọn đúng lượt và người kiểm | Đã giao kiểm |
+| Đã giao hoặc đã bổ sung | Người nhận chọn mục và nêu lý do | Chờ bác sĩ đã ký |
+| Đang chờ | Bác sĩ gửi nội dung bổ sung | Đã bổ sung, vẫn chờ người kiểm |
+| Đã đối chiếu, không còn câu chờ | Người được giao xác nhận đã kiểm | Xong việc kiểm, đợt vẫn mở |
+| Đợt kết thúc đúng thẩm quyền | Người được giao đủ căn cứ hoàn thiện | Chờ ghi ra viện hoặc ghi gộp nếu có cả hai quyền và đã xác nhận |
+| Đã hoàn thiện hoặc đã ra viện | Sửa giấy hoặc đính chính thực hiện theo đúng quyền | Cần kiểm lại. Giữ mốc cũ, kiểm từng thay đổi trước khi ghi ra viện nếu chưa ghi |
+
+[Kiểm chứng theo trạng thái](../../../Docs/process/evidence/oc07-mid-record-check.md). Chốt tình huống thực tế tại cơ sở theo 1.5.
+
 ### POS-27-S9 · Patient Summary Panel · phương án B
 
 Từ Tiếp nhận, mở hồ sơ có lượt hoặc chi tiết lượt. Tại năm vị trí còn lại, dùng ngay trong ngữ cảnh của việc được chọn. Đọc theo khóa công việc, đối chiếu ID lượt và vị trí. Backend kiểm READ_DETAIL và lọc lại theo cùng truy vấn danh sách việc trong một câu SQL. Chỉ truy vấn khi xem một việc, không tải tóm tắt cả hàng chờ. Không thay payload danh sách, không cache bền. Thay người hoặc vị trí phải hủy yêu cầu cũ. Tận dụng sự kiện và lần tải lại hiện có.

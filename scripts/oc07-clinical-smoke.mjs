@@ -34,13 +34,14 @@ const bookDraft=process.argv.includes('--book-draft')
 const workspaceReadiness=process.argv.includes('--workspace-readiness')
 const touchDispatch=workspaceReadiness&&process.argv.includes('--touch-dispatch')
 const interruptWorkspace=process.argv.includes('--interrupt-workspace')
+const recordCheck=process.argv.includes('--record-check')
 const paperClosure=process.argv.includes('--paper-closure')
 const summaryReview=process.argv.includes('--summary')
 let fixture,recordPolicy
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
   periodPolicy:periodReview?.policy,
   legacyPolicy:recordRecheck?async(...args)=>recordPolicy?.(...args)??null:undefined,
-  ...(summaryReview||templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||changedInsertion||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
+  ...(summaryReview||templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||changedInsertion||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||recordCheck||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -195,6 +196,12 @@ clinicalSmoke: try {
       if(process.env.CLINICFLOW_SHOTS)await x.page.screenshot({animations:'disabled',path:process.env.CLINICFLOW_SHOTS+'/'+file+width+'.png'})
     }
     await x.page.setViewportSize(previous)
+  }
+  if(recordCheck){
+    const {exerciseRecordCheck}=await import('./demo/record-check.mjs')
+    await exerciseRecordCheck({browser,demo,doctor:a,dispatch:b,records:c,station,fixture,click,button,confirm,layout})
+    assert.deepEqual(errors,[])
+    break clinicalSmoke
   }
   if(recordRecheck){
     const {exerciseRecordRecheck}=await import('./demo/record-recheck.mjs')

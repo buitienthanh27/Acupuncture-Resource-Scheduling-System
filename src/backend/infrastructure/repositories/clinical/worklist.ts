@@ -32,7 +32,10 @@ const referral = (doctor:boolean)=>`SELECT a.id,CASE WHEN a.position='GUIDE' THE
       WHERE d.course_id=v.course_id ORDER BY d.revision DESC LIMIT 1),
     CASE WHEN EXISTS(SELECT FROM treatment_courses c WHERE c.id=v.course_id AND c.record_completed_at IS NOT NULL)
       THEN 'VERIFIED' ELSE (SELECT CASE WHEN q.replied_at IS NULL THEN 'WAITING' ELSE 'ANSWERED' END
-        FROM course_record_queries q WHERE q.visit_id=v.id ORDER BY q.requested_at DESC,q.id LIMIT 1)
+        FROM course_record_queries q WHERE q.visit_id=v.id AND q.course_id=v.course_id
+          AND NOT EXISTS(SELECT FROM visit_work_assignments done WHERE done.visit_id=v.id
+            AND done.position='RECORDS' AND done.status='DONE' AND done.ended_at>=q.requested_at)
+        ORDER BY q.requested_at DESC,q.id LIMIT 1)
     END)
   END AS "recordReview",
   CASE WHEN a.position='GUIDE' THEN ARRAY(

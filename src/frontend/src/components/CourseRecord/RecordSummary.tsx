@@ -12,7 +12,7 @@ export function RecordSummary({data,paperPending,waiting}:{data:Detail;paperPend
   const early=closure?.outcome==='EARLY_STOP'
   const course=early?'Đã kết thúc sớm':decision?'Đã kết thúc đợt':state==='INTERRUPTED'?'Lượt đã dừng':'Đã kết thúc lượt'
   const record=discharged?'Đã ghi ra viện':verified?'Đã hoàn thiện hồ sơ':waiting?'Chờ bác sĩ bổ sung':
-    decision?'Đang đối chiếu':'Chưa có quyết định kết thúc'
+    data.midCourse?'Kiểm giữa đợt':decision?'Đang đối chiếu':'Chưa có quyết định kết thúc'
   const paper=closure?.requestReason?'Chờ Điều phối đính chính':paperPending?'Cần kiểm lại giấy':
     closure?.reviewedAt?'Đã kiểm đính chính':null
   const progressText=completed+(total!==null?' / '+total:'')+' buổi'

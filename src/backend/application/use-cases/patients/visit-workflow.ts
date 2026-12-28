@@ -5,7 +5,7 @@ import {closureDecision} from '../../../domain/clinical/course-closure.js'
 import { clinicDate } from '../../../domain/shared/clinic-date.js'
 import {checkStepSequence,lastDirect,latestInsertion,mayRecheckOverrun,running,type RunWithDirect} from '../../../domain/clinical/execution.js'
 import {DomainError} from '../../../domain/shared/domain-error.js'
-import { assertExam, assertRecord, assertPaperReview, executionReviewMayEndWork, assertClarification, assertReuse, assertDayApproval, mayApproveResume, closurePaperPending } from '../../../domain/clinical/web-flow.js'
+import { assertCheckResolution, assertExam, assertRecord, assertPaperReview, executionReviewMayEndWork, assertClarification, assertReuse, assertDayApproval, mayApproveResume, closurePaperPending } from '../../../domain/clinical/web-flow.js'
 import type { BookQuery, DirectoryPage, DuplicateReview, FlowActor, TodayQuery, WorkflowChange } from '../../contracts/clinical-flow.js'
 import { reviewChain } from './duplicate-review.js'
 import type { SharedDecisions } from '../../ports/clinical/shared-reviews.js'
@@ -29,10 +29,10 @@ import { canCopyOrder,reuseOrder } from '../treatments/reuse-order.js'
 
 const roleFor={
   RECEPTION:['CREATE_PATIENT','SUPPLEMENT_IDENTITY','CORRECT_PATIENT_NUMBER','CORRECT_OWN_RECEPTION','CHECK_IN','REUSE_ORDER','DEFER','REVIEW_DEPARTURE','REQUEST_ORDER_VERIFICATION'],
-  DISPATCH:['ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','MANUAL','ASSIGN_REMAINDER','DISPATCH_MODE','RESUME_AUTO','INTAKE_GATE','DEFER','REVIEW_DEPARTURE','CLOSE_WITH_PAPER','CORRECT_CLOSURE_PAPER'],
-  DOCTOR:['REQUEST_DRAFT','RECALL_DRAFT','APPROVE_DAY','START_EXAM','SIGN_ORDER','OPEN_CLINICAL_REVIEW','DECIDE_CLINICAL_REVIEW','RESOLVE_SCREENING','SUPPLEMENT','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','COMPLETE_RECORD','DISCHARGE','REVIEW_EXECUTION','REVIEW_CLOSURE_PAPER','RETURN_CLOSURE_PAPER','APPROVE_RESUME','RESOLVE_ORDER_VERIFICATION'],
+  DISPATCH:['ASSIGN_RECORD_CHECK','ACK_ISSUE','HANDOFF','INTERRUPT','ACK_OVERRUN','PROXY_COMPLETE','ASSIGN_EXAM','ALLOCATE','MANUAL','ASSIGN_REMAINDER','DISPATCH_MODE','RESUME_AUTO','INTAKE_GATE','DEFER','REVIEW_DEPARTURE','CLOSE_WITH_PAPER','CORRECT_CLOSURE_PAPER'],
+  DOCTOR:['REQUEST_DETAIL','RESOLVE_RECORD_CHECK','REQUEST_DRAFT','RECALL_DRAFT','APPROVE_DAY','START_EXAM','SIGN_ORDER','OPEN_CLINICAL_REVIEW','DECIDE_CLINICAL_REVIEW','RESOLVE_SCREENING','SUPPLEMENT','FINISH_PENDING','CLOSE_COURSE','SUBMIT_DETAIL','COMPLETE_RECORD','DISCHARGE','REVIEW_EXECUTION','REVIEW_CLOSURE_PAPER','RETURN_CLOSURE_PAPER','APPROVE_RESUME','RESOLVE_ORDER_VERIFICATION'],
   TECHNICIAN:['REPORT_ISSUE','BED_CONTACT','START_STEP','COMPLETE_STEP','PAUSE_STEP','RESUME_STEP','VACATE','CLEAN','CLEAN_OLD'],
-  RECORDS:['SUBMIT_DRAFT','CLARIFY_DRAFT','REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE','REVIEW_EXECUTION','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'],
+  RECORDS:['RESOLVE_RECORD_CHECK','SUBMIT_DRAFT','CLARIFY_DRAFT','REQUEST_DETAIL','COMPLETE_RECORD','DISCHARGE','REVIEW_EXECUTION','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'],
   GUIDE:['PROXY_COMPLETE'],
 } satisfies Record<FlowActor['position'],WorkflowChange['action'][]>
 
@@ -75,11 +75,14 @@ export function requireFlowAction(actor:FlowActor,input:WorkflowChange) {
       input.reason.trim().length<=255,'INVALID_PROXY')
   }
   if(input.action==='CLOSE_COURSE'||input.action==='SUBMIT_DETAIL')check(actor.mayCloseCourse,'FORBIDDEN')
-  if(input.action==='CLOSE_WITH_PAPER'||input.action==='CORRECT_CLOSURE_PAPER')
+  if(input.action==='ASSIGN_RECORD_CHECK'||input.action==='CLOSE_WITH_PAPER'||input.action==='CORRECT_CLOSURE_PAPER')
     check(actor.actions?.includes(input.action)&&actor.actions.includes('READ_DETAIL'),'FORBIDDEN')
   if(input.action==='APPROVE_RESUME')check(actor.mayApproveResume,'FORBIDDEN')
   if(['COMPLETE_RECORD','REQUEST_DETAIL','REVIEW_EXECUTION','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER'].includes(input.action))
     check(actor.mayCompleteRecord,'FORBIDDEN')
+  if(input.action==='RESOLVE_RECORD_CHECK'||input.action==='REQUEST_DETAIL')
+    check(actor.mayCompleteRecord&&(!actor.actions||actor.actions.includes('READ_DETAIL')&&actor.actions.includes('COMPLETE_RECORD')&&
+      (input.action!=='REQUEST_DETAIL'||actor.actions.includes('REQUEST_DETAIL'))),'FORBIDDEN')
   if(input.action==='REVIEW_EXECUTION')check(!actor.actions||actor.actions.includes('READ_DETAIL')&&
     actor.actions.includes('COMPLETE_RECORD'),'FORBIDDEN')
   if(input.action==='DISCHARGE'||(input.action==='COMPLETE_RECORD'&&input.discharge))
@@ -87,7 +90,7 @@ export function requireFlowAction(actor:FlowActor,input:WorkflowChange) {
 }
 
 export function recordAction(action:WorkflowChange['action']){
-  return ['COMPLETE_RECORD','DISCHARGE','REQUEST_DETAIL','REVIEW_EXECUTION','REVIEW_CLOSURE_PAPER','RETURN_CLOSURE_PAPER'].includes(action)
+  return ['RESOLVE_RECORD_CHECK','COMPLETE_RECORD','DISCHARGE','REQUEST_DETAIL','REVIEW_EXECUTION','REVIEW_CLOSURE_PAPER','RETURN_CLOSURE_PAPER'].includes(action)
 }
 
 function assignedRecord(v:FlowVisit,actor:FlowActor){
@@ -190,9 +193,11 @@ export class VisitWorkflow {
   async closureWork(tx:Tx,actor:FlowActor,code:string){
     const mayClose=actor.actions?.includes('CLOSE_WITH_PAPER')===true
     const mayCorrect=actor.actions?.includes('CORRECT_CLOSURE_PAPER')===true
-    check(actor.position==='DISPATCH'&&actor.actions?.includes('READ_DETAIL')&&(mayClose||mayCorrect),'FORBIDDEN')
+    const mayAssign=actor.actions?.includes('ASSIGN_RECORD_CHECK')===true
+    check(actor.position==='DISPATCH'&&actor.actions?.includes('READ_DETAIL')&&(mayAssign||mayClose||mayCorrect),'FORBIDDEN')
     check(!(await this.d.orders.windows.current(tx,false)).recovery,'RECOVERY_REQUIRED')
-    return this.web.store.closureWork(tx,code,mayClose,mayCorrect)
+    const papers=mayClose||mayCorrect?await this.web.store.closureWork(tx,code,mayClose,mayCorrect):[]
+    return mayAssign?[...await this.web.store.reviewWork(tx,code),...papers]:papers
   }
   async read(tx:Tx,actor:FlowActor,id?:string) {
     const o=this.d.orders
@@ -266,10 +271,11 @@ export class VisitWorkflow {
     }
     if(record){
       check(!v.discharged||closurePaperPending(v.closure)||v.pendingExecutionReview,'WORK_NOT_FOUND')
-      return {...info,recordId:v.recordId,recordVersion:v.recordVersion,query:v.query,decision:v.decision,
+      const midCourse=v.courseStatus==='ACTIVE'
+      return {...info,...(midCourse?{midCourse,checkDay:v.checkDay,checkDetails:v.checkDetails}:{}),recordId:v.recordId,recordVersion:v.recordVersion,query:v.query,decision:v.decision,
         mayCloseCourse:actor.position==='DOCTOR'&&actor.mayCloseCourse&&v.signerId===actor.accountId&&v.query?.signerId===actor.accountId,
         closure:v.closure,discharged:v.discharged,
-        workOpen:!v.discharged&&!!await o.desk.forTransaction(tx).closureBlock(v.courseId,'preview'),
+        workOpen:!midCourse&&!v.discharged&&!!await o.desk.forTransaction(tx).closureBlock(v.courseId,'preview'),
         recordHistory:await this.web.store.recordHistory(tx,v,actor.accountId),
         earlier:v.query?await this.web.store.earlierExchanges(tx,actor,v):[],
         verified:v.verified,completed:v.completed,total:v.total,mayCompleteRecord:actor.mayCompleteRecord,
@@ -279,10 +285,13 @@ export class VisitWorkflow {
       if(actor.position==='DISPATCH'&&['COMPLETED','INTERRUPTED'].includes(v.state)){
         const closing=v.courseStatus==='ACTIVE'&&actor.actions?.includes('CLOSE_WITH_PAPER')===true
         const correcting=v.closure?.source==='SIGNED_PAPER'&&actor.actions?.includes('CORRECT_CLOSURE_PAPER')===true
-        if(closing||correcting)return {...info,closure:v.closure,discharged:v.discharged,
+        const assign=v.courseStatus==='ACTIVE'&&actor.actions?.includes('ASSIGN_RECORD_CHECK')===true&&
+          (await this.web.store.reviewWork(tx,v.patientCode??'')).some(row=>row.visitId===v.visitId)
+        if(closing||correcting||assign)return {...info,closure:v.closure,discharged:v.discharged,
+          ...(assign?{canAssignRecordCheck:true,checkDay:v.checkDay}:{}),
           mayCloseWithPaper:closing,mayCorrectClosurePaper:correcting,
           closureBlock:closing?await o.desk.forTransaction(tx).closureBlock(v.courseId,'preview'):null,
-          recipients:closing?await this.web.records(tx):[],signers:await this.web.store.paperSigners(tx)}
+          recipients:closing||assign?await this.web.records(tx):[],signers:closing||correcting?await this.web.store.paperSigners(tx):[]}
       }
       if(actor.position==='DISPATCH' && actor.mayInterrupt && v.sessionId && v.sessionStatus==='RESERVED'){
         const t=await this.execution.load(tx,v.sessionId,false)
@@ -307,9 +316,10 @@ export class VisitWorkflow {
     if(actor.position==='DOCTOR' && v.state==='QUEUED_FOR_BED' && v.signerId===actor.accountId)
       return {...info,pressure:{systolic:v.systolic,diastolic:v.diastolic,at:v.measuredAt}}
     if(actor.position==='DOCTOR' && ['COMPLETED','INTERRUPTED'].includes(v.state)){
-      if(v.courseStatus==='COMPLETED'){
+      if(v.courseStatus==='COMPLETED'||v.query?.reply===null){
         check(actor.mayCloseCourse && v.query?.signerId===actor.accountId && v.query.reply===null,'WORK_NOT_FOUND')
-        return {...info,query:v.query,decision:v.decision,mayCloseCourse:actor.mayCloseCourse}
+        return {...info,query:v.query,decision:v.decision,mayCloseCourse:actor.mayCloseCourse,
+          ...(v.courseStatus==='ACTIVE'?{midCourse:true,checkDay:v.checkDay,checkDetails:v.checkDetails}:{})}
       }
       check(v.signerId===actor.accountId && v.courseStatus==='ACTIVE','WORK_NOT_FOUND')
       return {...info,completed:v.completed,total:v.total,courseVersion:v.courseVersion,mayCloseCourse:actor.mayCloseCourse,
@@ -534,6 +544,18 @@ export class VisitWorkflow {
       return {courseId:v.courseId,visitId:v.visitId,completed:v.completed,total:v.total,version:v.courseVersion+1,
         status:'COMPLETED',at:recordedAt,actor:actor.accountId,closureRevision:(v.closure?.revision??0)+1,discharged:v.discharged}
     }
+    if(i.action==='ASSIGN_RECORD_CHECK'){
+      check(v.courseVersion===i.courseVersion&&v.courseStatus==='ACTIVE'&&!v.recordId,'STALE_REVISION')
+      check((await web.store.reviewWork(tx,v.patientCode??'')).some(r=>r.visitId===v.visitId),'RECORD_NOT_READY')
+      check((await web.records(tx,i.recordRecipient)).some(r=>r.id===i.recordRecipient),'RECIPIENT_UNAVAILABLE')
+      const recordId=await web.store.assignCheck(tx,v,actor.accountId,i.recordRecipient)
+      return {courseId:v.courseId,visitId:v.visitId,recordId,recordVersion:1}
+    }
+    if(i.action==='RESOLVE_RECORD_CHECK'){
+      assertCheckResolution(v,actor,i)
+      await web.store.resolveCheck(tx,v,actor.accountId)
+      return {courseId:v.courseId,visitId:v.visitId,recordId:v.recordId,recordVersion:i.recordVersion+1}
+    }
     if(i.action==='REVIEW_EXECUTION'){
       const mayEndWork=executionReviewMayEndWork(v,actor,i)
       await web.store.reviewExecution(tx,v,actor.accountId,i.reviewId,mayEndWork)
@@ -546,7 +568,12 @@ export class VisitWorkflow {
     }
     if(i.action==='REQUEST_DETAIL'||i.action==='SUBMIT_DETAIL'){
       assertClarification(v,actor,i)
-      await web.store.clarify(tx,v,actor,i)
+      if(i.action==='REQUEST_DETAIL'&&v.courseStatus!=='ACTIVE'){
+        check(actor.position==='RECORDS','FORBIDDEN')
+        check(!i.item,'INVALID_DATA')
+      }
+      await web.store.clarify(tx,v,actor,i.action==='REQUEST_DETAIL'&&i.item?
+        {reason:i.item+' · '+i.reason.trim()}:i)
       return {visitId:v.visitId,awaitingReply:i.action==='REQUEST_DETAIL'}
     }
     if(i.action==='COMPLETE_RECORD'||i.action==='DISCHARGE'){

@@ -115,7 +115,8 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
   const queue=useRead<Queue>(user,doctor?'clinical-reviews':'',items,tick)
   const records=position==='RECORDS'
   const root=useRead<Board|Station>(user,'flow',items,tick)
-  const allowedPaper=board&&root?.data?.actions?.some(a=>a==='CLOSE_WITH_PAPER'||a==='CORRECT_CLOSURE_PAPER')
+  const canAssignCheck=board&&root?.data?.actions?.includes('ASSIGN_RECORD_CHECK')
+  const allowedPaper=canAssignCheck||board&&root?.data?.actions?.some(a=>a==='CLOSE_WITH_PAPER'||a==='CORRECT_CLOSURE_PAPER')
   const station=!board?root?.data as Station|undefined:undefined
   const jobs=[...new Map((items??[]).map(j=>[j.visitId,j])).values()]
   if(!board)for(const next of station?.followUp??[]){
@@ -154,7 +155,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
     try{
       await sendClinical(user,source,command)
       if(action==='CLEAN'||action==='SIGN_ORDER')finish(n=>n+1)
-      if(['SUBMIT_DRAFT','CLARIFY_DRAFT','SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','DISCHARGE','TRANSFER_RECORD'].includes(action)||
+      if(['SUBMIT_DRAFT','CLARIFY_DRAFT','SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','RESOLVE_RECORD_CHECK','DISCHARGE','TRANSFER_RECORD'].includes(action)||
         (action==='COMPLETE_RECORD'&&command.discharge===true)){select('');edit(false)}
       if(['FINISH_PENDING','REQUEST_DETAIL','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER','REVIEW_EXECUTION'].includes(action))edit(false)
       report(message,true)
@@ -221,7 +222,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
         {board && root?.data && 'plan' in root.data && <span className={s.chip}>{root.data.accepting?'Đang nhận bệnh':'Ngừng nhận'}</span>}
         {root?.data&&<ShiftHours data={root.data} control={stationControl}/>}
         {allowedPaper&&<button disabled={busy} onClick={()=>leave(()=>showPaper(!paper))}>
-          {paper?'Về Điều phối':'Giấy kết thúc đợt'}</button>}
+          {paper?'Về Điều phối':canAssignCheck?'Hồ sơ điều trị':'Giấy kết thúc đợt'}</button>}
         {doctor&&queue?.data&&(queue.data.enabled||queue.data.verificationEnabled)&&!shared&&<button className={s.queueButton} disabled={busy}
           onClick={()=>leave(()=>showShared(true))}>Hàng chờ duyệt · {queue.data.items.length+(queue.data.verifications?.length??0)}</button>}
         <button aria-label="Cập nhật danh sách" disabled={busy} onClick={refreshAll}><Icon name="reload"/></button>
@@ -237,7 +238,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
             <button onClick={()=>showShared(false)}>Về Bàn khám</button></div>
         :guide?
         station?<Guidance jobs={jobs} source={station} control={stationControl}/>:!root?.error&&<p role="status">Đang tải…</p>
-        :allowedPaper&&paper?<PaperCourse jobs={jobs} viewer={user.id} control={stationControl} draft={edit} leave={leave}/>
+        :allowedPaper&&paper?<PaperCourse canAssignCheck={!!canAssignCheck} jobs={jobs} viewer={user.id} control={stationControl} draft={edit} leave={leave}/>
         :board?
         root?.data&&'plan' in root.data?<Dispatch viewer={user.id} recorder={user.displayName||'Tài khoản đang trực'} data={root.data} jobs={items} control={stationControl} preview={preview} draft={edit}/>:!root?.error&&<p>Đang kiểm tra nguồn lực…</p>
         :records?<Suspense fallback={<LoadingSkeleton label="Đang tải hồ sơ…"/>}>

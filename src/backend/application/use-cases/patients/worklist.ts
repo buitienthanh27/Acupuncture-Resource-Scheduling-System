@@ -25,7 +25,7 @@ function next(row: Candidate) {
       row.recordReview === 'PAPER_WAITING' ? 'Chờ đính chính giấy' :
       row.recordReview === 'PAPER_REVIEW' ? 'Cần kiểm lại giấy' :
       row.recordReview === 'ANSWERED' ? 'Đã có bổ sung' :
-      row.recordReview === 'VERIFIED' ? 'Chờ ghi ra viện' : 'Đối chiếu hồ sơ'
+      row.recordReview === 'VERIFIED' ? 'Chờ ghi ra viện' : row.closedCourse===false ? 'Kiểm giữa đợt' : 'Đối chiếu hồ sơ'
     case 'PHASE': return row.status === 'PAUSED' ? 'Chờ xác nhận chuyên môn' :
       row.reminder ? 'Kiểm tra bước đến hạn' : row.status === 'PLANNED' ? 'Kiểm tra trước khi bắt đầu' : 'Theo dõi thực hiện'
     case 'VISIT': return row.status === 'WAITING_INITIAL_EXAM' ? 'Chờ khám' :

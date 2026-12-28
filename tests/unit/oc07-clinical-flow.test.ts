@@ -1,6 +1,7 @@
+import {selectableActions,templateActions} from '../../src/backend/domain/identity/templates.js'
 import { expect, it } from 'vitest'
 import { UpdateActiveStep } from '../../src/backend/application/use-cases/treatments/execution.js'
-import { assertApprover, assertClarification, assertExam, assertPhase, assertRecord, assertPaperReview, executionReviewMayEndWork, assertReuse,
+import { assertCheckResolution, assertApprover, assertClarification, assertExam, assertPhase, assertRecord, assertPaperReview, executionReviewMayEndWork, assertReuse,
   examPair } from '../../src/backend/domain/clinical/web-flow.js'
 import { requireFlowAction } from '../../src/backend/application/use-cases/patients/visit-workflow.js'
 import { proxyAfter } from '../../src/backend/application/use-cases/treatments/web-steps.js'
@@ -79,6 +80,36 @@ it('POS-05 the desk returns and the signing clinician supplies additional inform
   expect(()=>assertRecord(waiting,position,'assigned',5,'COMPLETE_RECORD')).toThrow()
   assertRecord({...signed,query:{reply:'examined'}},position,'assigned',5,'COMPLETE_RECORD')
 })
+it('POS-15-S3 separates optional assignment and clinical clarification permissions by position',()=>{
+  expect(selectableActions('DISPATCH')).toContain('ASSIGN_RECORD_CHECK')
+  expect(templateActions.DISPATCH).not.toContain('ASSIGN_RECORD_CHECK')
+  expect(selectableActions('DOCTOR')).not.toContain('ASSIGN_RECORD_CHECK')
+  expect(selectableActions('DOCTOR')).toContain('REQUEST_DETAIL')
+  expect(templateActions.DOCTOR).not.toContain('REQUEST_DETAIL')
+  expect(selectableActions('RECORDS')).not.toContain('ASSIGN_RECORD_CHECK')
+})
+
+it('POS-15-S3 keeps the exact assignment and question open until checked, independently of the session count',()=>{
+  const visit={...signed,courseStatus:'ACTIVE',decision:null,completed:6,total:15}
+  const request={action:'REQUEST_DETAIL' as const,recordId:'assigned',recordVersion:5,item:'Thời gian',reason:'Kiểm phiếu'}
+  const resolve={recordId:'assigned',recordVersion:5,confirmed:true as const}
+  assertClarification(visit,position,request)
+  expect(()=>assertClarification(visit,position,{...request,item:''})).toThrow()
+  expect(()=>assertClarification(visit,position,{...request,reason:'  '})).toThrow()
+  const pending={...visit,query:{id:'first',signerId:'signer',reply:null}}
+  const received={...visit,query:{...pending.query,reply:'Đã đối chiếu'}}
+  const command={...resolve,queryId:'first'}
+  expect(()=>assertCheckResolution(pending,position,command)).toThrow()
+  expect(()=>assertCheckResolution(received,position,resolve)).toThrow()
+  expect(()=>assertCheckResolution(received,position,{...command,recordVersion:4})).toThrow()
+  expect(()=>assertCheckResolution(received,{...position,accountId:'other'},command)).toThrow()
+  expect(()=>assertCheckResolution(received,{...position,mayCompleteRecord:false},command)).toThrow()
+  expect(()=>assertCheckResolution(signed,position,resolve)).toThrow()
+  expect(()=>assertRecord(received,position,'assigned',5,'COMPLETE_RECORD')).toThrow()
+  assertCheckResolution(received,position,command)
+  expect(received).toMatchObject({completed:6,courseStatus:'ACTIVE',verified:false,discharged:false})
+})
+
 it('POS-05 unrelated assignments, early closure and a repeated discharge are blocked',()=>{
   const actor={...position,mayRecordDischarge:true}
   expect(()=>assertRecord(signed,actor,'assigned',5,'DISCHARGE')).toThrow()

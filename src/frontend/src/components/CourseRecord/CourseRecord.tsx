@@ -5,7 +5,7 @@ import {useConfirmation} from '../../features/Confirmation'
 import ExecutionReview from '../ExecutionReview'
 import medicalRecordApi from '../../apis/medical-record.api'
 import {Action,Sheet} from '../../features/clinical/Workspace'
-import {ClosureDetails,ClosureFields,ClosureWait,closureLabel} from '../CourseClosure'
+import {ClosureDetails,ClosureFields,ClosureWait,closureLabel,dateLabel} from '../CourseClosure'
 import {ClosureReview,RecordSummary,RecordTimeline} from './RecordSummary'
 import {can,type Action as Command,type Control,type Detail,type Job,type Station} from '../../features/clinical/types'
 import type {ClosureOutcome,RecordRecipient} from '../../types/medical-record.type'
@@ -31,10 +31,10 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
   const key=['course',viewer,data.position,visitId,recordId,recordVersion,courseVersion,query?.id].join('-')
   const {ask,modal}=useConfirmation(busy,[key,visitVersion,data.closureBlock].join(':'))
   const mayFinish=data.total!==null&&data.completed>=data.total
-  const [form,update]=useEditorState(key,{text:'',recipient:'',returning:false,paper:false,
+  const [form,update]=useEditorState(key,{text:'',item:'',recipient:'',returning:false,paper:false,
     outcome:'' as ClosureOutcome|'',destination:''})
   const [handoff,transfer]=useState(false)
-  const dirty=!!(form.text||form.recipient||form.destination||form.outcome)
+  const dirty=!!(form.item||form.text||form.recipient||form.destination||form.outcome)
   useEffect(()=>{draft(dirty)},[dirty,draft])
   const assigned=(data.position==='RECORDS'||data.position==='DOCTOR'&&data.mayCompleteRecord)&&recordId===job.id&&recordVersion===job.version
   const waiting=query?.reply===null
@@ -48,9 +48,11 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
   const pending=data.recordHistory?.reviews.filter(item=>item.reviewedAt===null)??[]
   const current=pending[0]
   const reviewExecution=current&&assigned&&verified&&data.mayCompleteRecord&&can(data,'READ_DETAIL')&&can(data,'COMPLETE_RECORD')
-  const checking=assigned&&!current&&!verified&&!waiting&&!paperPending&&!!decision
-  const requestMore=checking&&data.position==='RECORDS'&&data.mayCompleteRecord&&can(data,'REQUEST_DETAIL')
-  const complete=checking&&!data.workOpen&&data.mayCompleteRecord&&can(data,'COMPLETE_RECORD')
+  const mid=data.midCourse===true
+  const checking=assigned&&!current&&!verified&&!waiting&&!paperPending&&(!!decision||mid)
+  const resolve=checking&&mid&&data.mayCompleteRecord&&can(data,'COMPLETE_RECORD')
+  const requestMore=checking&&(mid||data.position==='RECORDS')&&data.mayCompleteRecord&&can(data,'REQUEST_DETAIL')
+  const complete=checking&&!mid&&!data.workOpen&&data.mayCompleteRecord&&can(data,'COMPLETE_RECORD')
   const mayDischarge=data.mayRecordDischarge&&can(data,'DISCHARGE')
   const discharge=assigned&&!data.workOpen&&!current&&verified&&decision&&!waiting&&!discharged&&!paperPending&&mayDischarge
   const completeAndDischarge=complete&&mayDischarge
@@ -60,7 +62,7 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
   const reviewPaper=returnPaper&&paperPending
   const returning=form.returning&&(form.paper?returnPaper:requestMore)
   const field=useRef<HTMLTextAreaElement>(null)
-  useEffect(()=>{if(returning)field.current?.focus()},[returning])
+  useEffect(()=>{if(returning&&!mid)field.current?.focus()},[returning,mid])
   const text=form.text.trim()
   const ref={visitId,courseId,visitVersion}
   const record={...ref,recordId,recordVersion}
@@ -72,7 +74,7 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
     'Xác nhận đã đối chiếu đủ hồ sơ. Hồ sơ sẽ chờ ghi ra viện.','Xác nhận hoàn thiện',
     completeRecord,'Đã hoàn thiện hồ sơ.')
   function cancelRequest(){
-    const run=()=>update({...form,text:'',recipient:'',returning:false,paper:false})
+    const run=()=>update({...form,item:'',text:'',recipient:'',returning:false,paper:false})
     if(!dirty)return run()
     ask({title:'Bỏ yêu cầu bổ sung?',message:'Lý do đang nhập sẽ bị xóa.',action:'Bỏ yêu cầu',cancel:'Tiếp tục nhập',danger:true,run})
   }
@@ -85,7 +87,8 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
       <div className={r.content+' '+(!doctor?r.reviewContent:'')}>
         {!doctor&&current&&<ExecutionReview key={current.id} review={current}
           count={pending.length} total={data.recordHistory?.reviews.length??0}/>}
-        {!doctor&&!returning&&<p className={r.nextStep} role="status">{!decision?'Cần bác sĩ kết thúc đợt trước khi rà soát hồ sơ.':
+        {!doctor&&!returning&&<p className={r.nextStep} role="status">{mid?
+          (waiting?'Chờ bác sĩ đã ký bổ sung.':query?'Kiểm lại nội dung bác sĩ gửi.':'Đối chiếu buổi điều trị với giấy gốc.'):!decision?'Cần bác sĩ kết thúc đợt trước khi rà soát hồ sơ.':
           current?(!reviewExecution?'Cần người có quyền hoàn thiện hồ sơ kiểm lại phần thực hiện.':
             discharged?'Đã ra viện. Giữ nguyên người và thời điểm ghi ra viện.':
               'Kiểm từng thay đổi trước khi ghi ra viện. Giữ lời nhắc xuất lại báo cáo.'):
@@ -96,11 +99,17 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
           discharged?'Đã ghi ra viện.':
           verified?discharge?'Đối chiếu quyết định chuyên môn trước khi ghi ra viện.':'Hồ sơ đã hoàn thiện. Chờ người có quyền ghi ra viện.':
           complete?'Đối chiếu hồ sơ giấy và các buổi đã thực hiện trước khi xác nhận.':'Bạn chưa có quyền hoàn thiện hồ sơ.'}</p>}
+        {mid&&data.checkDay&&<strong>Buổi {dateLabel(data.checkDay)} · Đợt đang mở</strong>}
         {doctor?<div className={s.strip}><strong>{closing?'Đã kết thúc lượt này':'Cần bổ sung'}</strong>
           <span>Đã thực hiện <b>{data.completed}{data.total!==null?' / '+data.total:''} buổi</b></span>
         </div>:current?<details><summary>Thông tin đợt điều trị</summary>
           <RecordSummary data={data} paperPending={paperPending} waiting={waiting}/></details>:
           <RecordSummary data={data} paperPending={paperPending} waiting={waiting}/>}
+        {mid&&!returning&&data.checkDetails&&<dl className={r.facts}>
+          <div><dt>Người ký chỉ định</dt><dd>{data.checkDetails.signer??'—'}</dd></div>
+          <div><dt>Bắt đầu thực tế</dt><dd>{data.checkDetails.start?when.format(data.checkDetails.start):'—'}</dd></div>
+          <div><dt>Kết thúc thực tế</dt><dd>{data.checkDetails.end?when.format(data.checkDetails.end):'—'}</dd></div>
+        </dl>}
         {decision&&(doctor?<section><h3>Quyết định kết thúc đợt</h3>
           {closure?<><ClosureDetails value={closure}/><p>{closure.source==='SIGNED_PAPER'?'Theo giấy bác sĩ ký':'Bác sĩ ghi trực tiếp'}
             {' · '+closure.recorder+' · '+when.format(closure.recordedAt)}</p></>:<p>{decision}</p>}</section>:
@@ -122,15 +131,21 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
           </label>
           {!data.recipients?.length&&<p role="status">Chưa có người đủ quyền nhận hồ sơ.</p>}
         </>}
+        {returning&&mid&&<label>Mục cần kiểm
+          <select autoFocus required disabled={busy} value={form.item} onChange={e=>update({...form,item:e.target.value})}>
+            <option value="">Chọn mục</option>
+            {['Chỉ định','Kết quả thực hiện','Thời gian','Thông tin trên giấy'].map(item=><option key={item}>{item}</option>)}
+          </select>
+        </label>}
         {((closing&&!data.closureBlock)||replying||returning)&&<label>
-          {closing?'Căn cứ kết thúc đợt':replying?'Nội dung bổ sung':form.paper?'Thông tin trên giấy cần sửa và lý do':'Mục còn thiếu và lý do'}
-          <textarea ref={field} rows={4} disabled={busy} required maxLength={closing?255:500} value={form.text}
+          {closing?'Căn cứ kết thúc đợt':replying?'Nội dung bổ sung':form.paper?'Thông tin trên giấy cần sửa và lý do':mid?'Lý do yêu cầu':'Mục còn thiếu và lý do'}
+          <textarea ref={field} rows={4} disabled={busy} required maxLength={closing?255:returning&&mid?470:500} value={form.text}
             onChange={e=>update({...form,text:e.target.value})}/>
         </label>}
         {!doctor&&<RecordTimeline data={data}/>}
       </div>
     </div>
-    {(closing||replying||requestMore||complete||discharge||returnPaper||reviewExecution||canTransfer)&&<footer
+    {(closing||replying||requestMore||resolve||complete||discharge||returnPaper||reviewExecution||canTransfer)&&<footer
       className={s.foot+' '+(!doctor?r.actionBar:'')} aria-label={doctor?'Thao tác tại bàn khám':'Thao tác hồ sơ'}>
       {canTransfer&&!returning&&<button className={r.transfer} aria-label="Bàn giao hồ sơ" disabled={busy}
         onClick={()=>transfer(true)}>Bàn giao</button>}
@@ -143,12 +158,16 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
         'Người phụ trách sẽ nhận nội dung bổ sung để đối chiếu.','Gửi bổ sung',
         {...ref,action:'SUBMIT_DETAIL',queryId:query.id,reply:text},'Đã gửi lại hồ sơ.')}>Gửi bổ sung</Action>}
       {returning?<><button disabled={busy} onClick={cancelRequest}>Hủy</button>
-        <Action busy={busy} disabled={!text} onClick={()=>form.paper&&closure?
+        <Action busy={busy} disabled={!text||!!(mid&&!form.item)} onClick={()=>form.paper&&closure?
           confirm('Yêu cầu sửa?','Điều phối sẽ đối chiếu bản gốc. Hồ sơ chờ bản sửa.','Gửi yêu cầu',
             {...record,action:'RETURN_CLOSURE_PAPER',revision:closure.revision,reason:text},'Đã chuyển yêu cầu đính chính.'):
           confirm('Yêu cầu bổ sung?','Chuyển lý do đến bác sĩ đã ký. Hồ sơ sẽ chờ phản hồi.','Gửi yêu cầu',
-            {...record,action:'REQUEST_DETAIL',reason:text},'Đã chuyển yêu cầu đến bác sĩ.')}>Gửi yêu cầu</Action></>:
+            {...record,action:'REQUEST_DETAIL',reason:text,...(mid?{item:form.item}:{})},'Đã chuyển yêu cầu đến bác sĩ.')}>Gửi yêu cầu</Action></>:
         <>{requestMore&&<button disabled={busy} onClick={()=>update({...form,text:'',returning:true,paper:false})}>Yêu cầu bổ sung</button>}
+          {resolve&&<Action busy={busy} onClick={()=>confirm('Đã kiểm buổi điều trị?',
+            'Đóng việc kiểm này. Đợt điều trị vẫn mở.','Xác nhận đã kiểm',
+            {...record,action:'RESOLVE_RECORD_CHECK',confirmed:true,...(query?{queryId:query.id}:{})},
+            'Đã kiểm buổi điều trị.')}>Đã kiểm buổi</Action>}
           {returnPaper&&<button disabled={busy} onClick={()=>update({...form,text:'',returning:true,paper:true})}>Yêu cầu sửa</button>}
           {reviewPaper&&closure&&<Action busy={busy} onClick={()=>confirm('Đã kiểm phần đính chính?',
             'Xác nhận phần thay đổi khớp bản giấy gốc. Giữ các mốc ra viện đã ghi.','Xác nhận đã kiểm',

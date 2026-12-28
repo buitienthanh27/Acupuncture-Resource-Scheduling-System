@@ -1,6 +1,6 @@
 export type RecordRecipient={id:string;name:string}
 export type ClosureOutcome='COMPLETE'|'EARLY_STOP'|'TRANSFER'
-export type ClosureBlock='VISIT'|'TREATMENT'|'CLEANUP'|'SESSION_COUNT'|'RESOURCE'
+export type ClosureBlock='VISIT'|'TREATMENT'|'CLEANUP'|'SESSION_COUNT'|'RESOURCE'|'RECORD_CHECK'
 export type ClosureSummary={outcome:ClosureOutcome;decision:string;destination:string|null;signer:string;signedOn:string}
 export type ClosureDocument=ClosureSummary & {source:'DOCTOR'|'SIGNED_PAPER';revision:number;signedBy:string;
   recorder:string;recordedAt:number;correctionReason:string|null;requestReason:string|null;reviewedAt:number|null;previous?:ClosureSummary|null}
@@ -15,6 +15,8 @@ export type RecordHistory={
   reviews:ExecutionReview[]
 }
 export type RecordData={
+  midCourse?:boolean;checkDetails?:{signer:string|null;start:number|null;end:number|null}
+  checkDay?:string;canAssignRecordCheck?:boolean
   periodTarget?:PeriodTarget
   closureBlock?:ClosureBlock|null
   legacyTargets?:LegacyTarget[]
@@ -42,4 +44,4 @@ export type EntryItem=EntryItemKey & {value:string|null;status:'PENDING'|'CONFIR
 export type EntryView=LegacyTarget & {epoch:string;configVersion:number;items:EntryItem[]}
 export type EntryViewer={viewer:string;csrfToken:string}
 export type ClosureWorkRow={visitId:string;patientName:string;patientCode:string;courseNo:number;startedOn:string;completed:number;total:number|null;
-  status:'OPEN'|'PAPER'|'CORRECTION_REQUESTED'|'REVIEW_PENDING';discharged:boolean}
+  day?:string;status:'CHECK'|'OPEN'|'PAPER'|'CORRECTION_REQUESTED'|'REVIEW_PENDING';discharged:boolean}

@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-POS-15-S3 · Phương án A
+
+Chỉ khi có sai lệch giữa đợt, Điều phối được cấp quyền chọn lượt và giao đích danh người kiểm theo D07/W5. Theo dõi qua mọi lần trả, bổ sung và bàn giao. Xong việc kiểm vẫn giữ đợt mở. Hoàn thiện và ghi ra viện theo quyền riêng sau quyết định kết thúc. [Luồng, phạm vi kiểm và giới hạn](evidence/oc07-mid-record-check.md).
+
 ## OC07-POS-28-S6 · Điều phối ca đông
 
 Chỉ rút gọn lựa chọn đã chứng minh tương đương trong cùng lần tính. Giữ quy tắc thứ tự, quyền, kiểm lại khi ghi và không giữ chỗ cho kế hoạch tương lai. [Đo trước và sau trên năm mẫu](evidence/oc07-dispatch-peak-proof.md) · [Điều kiện còn thiếu theo từng mã OC-07](evidence/oc07-local-queue.md).

@@ -407,8 +407,10 @@ Hệ thống SHALL tách kết thúc điều trị khỏi rà soát hành chính
 
 #### Scenario: POS-15-S3 Sai sót giữa đợt
 - **GIVEN** dữ liệu thiếu hoặc giấy khác phần đã nhập ở buổi 6
+- **AND** chỉ khi có sai lệch, Điều phối có quyền giao kiểm tra chọn đúng lượt đã kết thúc và đích danh người có quyền Hồ sơ theo cấu hình, kể cả bác sĩ kiêm nhiệm. Buổi bình thường không cần giao.
 - **WHEN** Hồ sơ A gửi một yêu cầu có mục và lý do, người có quyền nguồn sửa và gửi lại
 - **THEN** cảnh báo tự hết nếu đã đúng nhưng yêu cầu vẫn chờ Hồ sơ, B chưa thấy yêu cầu trước bàn giao, sau bàn giao có lưu vết chỉ B được kiểm, giải quyết hoặc trả tiếp kèm lý do, A mất quyền với yêu cầu này
+- **AND** xử lý xong chỉ đóng việc kiểm của lượt. Không tự hoàn thiện hồ sơ, ghi ra viện, đổi giờ, chỉ định, giường hoặc số buổi. Khi vẫn còn yêu cầu mở thì chưa chốt đợt.
 
 #### Scenario: POS-15-S4 Rà soát cuối đợt
 - **GIVEN** đợt đã được đóng đúng thẩm quyền, đủ dữ liệu các buổi thực, không còn yêu cầu và đã đối chiếu giấy thủ công

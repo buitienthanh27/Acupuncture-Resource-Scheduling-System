@@ -6,6 +6,7 @@ export const outcomes:Record<ClosureOutcome,string>={
 }
 
 const pending:Record<ClosureBlock,string>={
+  RECORD_CHECK:'Còn hồ sơ giữa đợt đang kiểm.',
   VISIT:'Còn lượt khám hoặc lượt chờ trong đợt.',
   TREATMENT:'Còn buổi đang điều trị hoặc đã giữ chỗ.',
   CLEANUP:'Chờ xác nhận vệ sinh giường.',

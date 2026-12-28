@@ -1,3 +1,4 @@
+import AssignRecordCheck from '../../components/AssignRecordCheck'
 import LocalDateField from '../../components/LocalDateField'
 import SearchSelect from '../../components/SearchSelect'
 import {useEffect,useId,useState,type FormEvent} from 'react'
@@ -11,9 +12,9 @@ import type {ClosureOutcome,Control,Detail,Job} from './types'
 import s from './Clinical.module.css'
 import r from '../../components/CourseRecord/CourseRecord.module.css'
 
-const labels={OPEN:'Đợt đang mở',PAPER:'Đã ghi theo giấy',CORRECTION_REQUESTED:'Hồ sơ yêu cầu sửa',REVIEW_PENDING:'Chờ Hồ sơ kiểm lại'}
+const labels={CHECK:'Kiểm giữa đợt',OPEN:'Đợt đang mở',PAPER:'Đã ghi theo giấy',CORRECTION_REQUESTED:'Hồ sơ yêu cầu sửa',REVIEW_PENDING:'Chờ Hồ sơ kiểm lại'}
 
-export function PaperCourse({viewer,control,draft,leave,jobs=[]}:{viewer:string;control:Control;jobs?:Job[];
+export function PaperCourse({viewer,control,draft,leave,canAssignCheck,jobs=[]}:{canAssignCheck?:boolean;viewer:string;control:Control;jobs?:Job[];
   draft:(value:boolean)=>void;leave:(next:()=>void)=>void}){
   const list=useId()
   const patients=new Map(jobs.filter(j=>j.patientCode).map(j=>[j.patientCode,j.patientName]))
@@ -25,7 +26,7 @@ export function PaperCourse({viewer,control,draft,leave,jobs=[]}:{viewer:string;
   useEffect(()=>{
     if(!search.code)return
     const abort=new AbortController()
-    void medicalRecordApi.getClosureWork(viewer,search.code,abort.signal).then(setRows).catch(()=>{if(!abort.signal.aborted)fail('Chưa tra được đợt. Kiểm tra kết nối và quyền rồi thử lại.')})
+    void medicalRecordApi.getClosureWork(viewer,search.code,abort.signal).then(data=>{if(!abort.signal.aborted)setRows(data)}).catch(()=>{if(!abort.signal.aborted)fail('Chưa tra được đợt. Kiểm tra kết nối và quyền rồi thử lại.')})
     return ()=>abort.abort()
   },[search,viewer])
   const visitId=selected?.visitId
@@ -36,8 +37,8 @@ export function PaperCourse({viewer,control,draft,leave,jobs=[]}:{viewer:string;
     leave(()=>{select(undefined);paper.clear();setRows(undefined);fail('');query({code:code.trim(),revision:search.revision+1})})
   }
   function pick(row?:Row){
-    if(row?.visitId===visitId)return
-    leave(()=>{fail('');paper.clear();select(row);draft(false)})
+    if(row===selected)return
+    leave(()=>{fail('');if(row?.visitId!==visitId)paper.clear();select(row);draft(false)})
   }
   function refresh(){
     select(undefined);paper.clear();draft(false)
@@ -45,7 +46,7 @@ export function PaperCourse({viewer,control,draft,leave,jobs=[]}:{viewer:string;
     query({...search,revision:search.revision+1})
   }
   return <div className={s.split} data-selected={!!selected}>
-    <section className={s.list} aria-label="Đợt theo giấy kết thúc">
+    <section className={s.list} aria-label={canAssignCheck?'Hồ sơ điều trị':'Đợt theo giấy kết thúc'}>
       <div className={s.head}><h2>Tra cứu theo mã bệnh nhân</h2></div>
       <form className={r.paperSearch} onSubmit={start}>
         <label>Mã bệnh nhân<input list={list} autoComplete="off" value={code} onChange={e=>change(e.target.value)} maxLength={32} disabled={control.busy}/></label>
@@ -54,20 +55,22 @@ export function PaperCourse({viewer,control,draft,leave,jobs=[]}:{viewer:string;
       </form>
       {search.code&&!rows&&!error&&<p className={s.empty} role="status">Đang tải các đợt…</p>}
       {rows?.length===0&&<p className={s.empty}>Không tìm thấy đợt phù hợp trong phạm vi quyền.</p>}
-      <div className={s.scroll}>{!paper.unavailable&&rows?.map(row=><button type="button" className={s.row} key={row.visitId}
-        aria-current={row.visitId===visitId} disabled={control.busy} onClick={()=>pick(row)}>
+      <div className={s.scroll}>{!paper.unavailable&&rows?.map(row=><button type="button" className={s.row} key={row.status+row.visitId}
+        aria-current={row===selected} disabled={control.busy} onClick={()=>pick(row)}>
         <strong>{row.patientName}</strong><small>{row.patientCode}</small>
-        <span>{labels[row.status]}{row.discharged?' · Đã ra viện':''}</span>
+        <span>{labels[row.status]}{row.day?' · '+dateLabel(row.day):''}{row.discharged?' · Đã ra viện':''}</span>
         <small>Đợt {row.courseNo} · {dateLabel(row.startedOn)} · {row.completed}{row.total!==null?'/'+row.total:''} buổi</small>
       </button>)}</div>
     </section>
     <section className={s.panel}>
       {error&&<p className={s.warning} role="alert">{error}</p>}
-      {!selected?<p className={s.empty}>Chọn đợt để đối chiếu với giấy bác sĩ ký.</p>:<>
+      {!selected?<p className={s.empty}>{canAssignCheck?'Chọn lượt cần kiểm tra.':'Chọn đợt để đối chiếu với giấy bác sĩ ký.'}</p>:<>
         <div className={s.head}><button className={s.back} disabled={control.busy} onClick={()=>pick()}>Quay lại</button>
           {paper.unavailable?<h2>Không mở được đợt</h2>:
             <><h2>{selected.patientName}</h2><small>{selected.patientCode} · Đợt {selected.courseNo}</small></>}</div>
-        {paper.detail?.visitId===selected.visitId?<PaperForm
+        {paper.detail?.visitId===selected.visitId?selected.status==='CHECK'?
+          <AssignRecordCheck key={selected.visitId} data={paper.detail} patient={selected.patientName}
+            control={control} draft={draft} saved={refresh}/>:<PaperForm
           key={[paper.detail.visitId,paper.detail.courseVersion,paper.detail.closure?.revision].join(':')}
           data={paper.detail} patient={selected.patientName} control={control} draft={draft} saved={refresh} paper={paper}/>:
           paper.error?<div role="alert" className={s.warning}>{paper.error}

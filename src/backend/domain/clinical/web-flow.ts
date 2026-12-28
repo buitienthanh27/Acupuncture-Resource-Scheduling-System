@@ -72,14 +72,26 @@ export function assertPhase(employee:string|null,current:string|null,version:num
   requireFact(status===(action==='START_STEP'?'PLANNED':'IN_PROGRESS'),'INVALID_STEP')
 }
 
+// A check of a finished visit is independent of the course's final record.
+export function assertCheckResolution(v:RecordAssignment & {courseStatus:string;state:string;query:{id:string;reply:string|null}|null},
+  actor:RecordActor,cmd:{recordId:string;recordVersion:number;queryId?:string|undefined;confirmed:true}){
+  requireFact(actor.mayCompleteRecord && v.recipient===actor.accountId,'FORBIDDEN')
+  requireFact(v.courseStatus==='ACTIVE' && ['COMPLETED','INTERRUPTED'].includes(v.state) &&
+    !v.discharged && !v.verified && !v.pendingExecutionReview && cmd.confirmed,'RECORD_NOT_READY')
+  requireFact(v.recordId===cmd.recordId && v.recordVersion===cmd.recordVersion && v.query?.id===cmd.queryId,'STALE_REVISION')
+  requireFact(v.query?.reply!==null,'REPLY_PENDING')
+}
+
 export function assertClarification(v:{courseStatus:string;state:string;decision:string|null;verified:boolean;
   recordId:string|null;recordVersion:number|null;recipient:string|null;signerId:string|null;
   closure?:RecordAssignment['closure'];pendingExecutionReview?:boolean
   query:{id:string;signerId:string;reply:string|null}|null},actor:{accountId:string;mayCloseCourse:boolean;mayCompleteRecord:boolean},
-  command:{action:'REQUEST_DETAIL';recordId:string;recordVersion:number}|{action:'SUBMIT_DETAIL';queryId:string}) {
-  requireFact(['COMPLETED','INTERRUPTED'].includes(v.state) && v.courseStatus==='COMPLETED' && v.decision?.trim() && !v.verified &&
+  command:{action:'REQUEST_DETAIL';recordId:string;recordVersion:number;item?:string|undefined;reason?:string}|{action:'SUBMIT_DETAIL';queryId:string}) {
+  requireFact(['COMPLETED','INTERRUPTED'].includes(v.state) && (v.courseStatus==='ACTIVE' || (v.courseStatus==='COMPLETED' && v.decision?.trim())) && !v.verified &&
     v.signerId && v.recordId && v.recipient,'RECORD_NOT_READY')
   if(command.action==='REQUEST_DETAIL') {
+    if(v.courseStatus==='ACTIVE')requireFact(command.item && command.reason?.trim() &&
+      command.item.length+3+command.reason.trim().length<=500,'INVALID_DATA')
     requireFact(actor.mayCompleteRecord && v.recipient===actor.accountId,'FORBIDDEN')
     requireFact(v.recordId===command.recordId && v.recordVersion===command.recordVersion,'STALE_REVISION')
     requireFact(!closurePaperPending(v.closure),'CLOSURE_PAPER_PENDING')
