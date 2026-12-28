@@ -54,6 +54,7 @@ export class PgExecution implements ExecutionStore {
       t.bed_id AS bed,t.primary_employee_id AS "primary",t.treatment_outcome AS outcome,
       t.order_id AS "order",(t.dispatch_explanation->>'orderVersion')::int AS "orderVersion",
       t.dispatch_explanation ? 'pendingReview' AS review,coalesce(t.dispatch_explanation->'execution','{}') AS notes,
+      t.dispatch_explanation->'pendingReview' AS "pendingReview",
       ${ms('t.actual_started_at')} AS start,${ms('t.actual_treatment_end_at')} AS "end",
       v.patient_id AS patient,v.course_id AS course,v.intake_window_snapshot->>'windowKey' AS "window",
       v.counted_in_course AS counted,${ms('v.course_counted_at')} AS "countedAt"

@@ -3,7 +3,7 @@ import { patientData, requireFact as check, requireIntake, searchKey, nextSessio
 import { checkSeparatePerson, identityFields } from '../../../domain/clinical/patient-identity.js'
 import {closureDecision} from '../../../domain/clinical/course-closure.js'
 import { clinicDate } from '../../../domain/shared/clinic-date.js'
-import {checkStepSequence,lastDirect,latestInsertion,running,type RunWithDirect} from '../../../domain/clinical/execution.js'
+import {checkStepSequence,lastDirect,latestInsertion,mayRecheckOverrun,running,type RunWithDirect} from '../../../domain/clinical/execution.js'
 import {DomainError} from '../../../domain/shared/domain-error.js'
 import { assertExam, assertRecord, assertPaperReview, executionReviewMayEndWork, assertClarification, assertReuse, assertDayApproval, mayApproveResume, closurePaperPending } from '../../../domain/clinical/web-flow.js'
 import type { BookQuery, DirectoryPage, DuplicateReview, FlowActor, TodayQuery, WorkflowChange } from '../../contracts/clinical-flow.js'
@@ -364,14 +364,15 @@ export class VisitWorkflow {
       const at=Math.max(state.now,buffer)
       const pause=s.segments.find(e=>e.kind==='PAUSE'&&e.end===null)
       let canStart=false
-      if(policy && s.status==='PLANNED' && v.measured && !guiding && !t.review&&!t.beds.some(b=>b.bed!==t.bed&&!b.confirmed&&b.cleaner===s.employee)){
+      const recheck=mayRecheckOverrun(t,s)
+      if(policy && s.status==='PLANNED' && v.measured && !guiding && (!t.review||recheck)&&!t.beds.some(b=>b.bed!==t.bed&&!b.confirmed&&b.cleaner===s.employee)){
         try{
           checkStepSequence(t,s,{at,now:at},policy.between,approval,policy.transition)
           canStart=true
         }catch(error){if(!(error instanceof DomainError))throw error}
       }
       return {id:s.id,status:s.status,kind:s.kind,method:s.name,started:s.start,finished:s.end,early:s.end!==null&&s.start!==null&&s.end<s.start+s.due-s.planned,deadline:s.start===null?null:s.start+(s.due-s.planned),minutes:(s.due-s.planned)/60000,
-        planned:s.planned,canStart,earliest:buffer>state.now?buffer:null,
+        planned:s.planned,canStart,...(canStart&&recheck?{recheck:true}:{}),earliest:buffer>state.now?buffer:null,
         canFinish:s.status==='IN_PROGRESS'&&!(s.kind==='MACHINE_RUN'&&t.steps.some(x=>x.kind==='DIRECT'&&running(x))),
         pauseId:pause?.id??null,resumeApproved:!!pause&&t.notes.resume?.id===pause.id,
         ...(actor.position==='DOCTOR'&&actor.employeeId?{canApproveResume:mayApproveResume(actor.accountId,

@@ -1,5 +1,5 @@
 import BookTransfer from '../../components/BookTransfer'
-import BookFields,{OrderScope} from '../../components/BookFields'
+import BookFields,{OrderScope,SessionCount} from '../../components/BookFields'
 import OrderSigningPreview,{signingAction} from '../../components/OrderSigningPreview'
 import type {Duration} from '../../types/order-draft.type'
 import SecondaryDiagnoses from '../../components/SecondaryDiagnoses'
@@ -216,7 +216,7 @@ function Prescription(props:Props & {options:Options}){
     !ids.length||invalidTotal||exceedsLimit?{
       label:exceedsLimit?'Bớt thủ thuật':!ids.length?'Chọn thủ thuật':'Nhập số buổi',
       go:()=>{
-        if(selected||form.applied)return edit(true)
+        if((selected||form.applied)&&(!ids.length||exceedsLimit))return edit(true)
         const field=treatment.current?.querySelector<HTMLElement>(ids.length&&!exceedsLimit?'input[type=number]':'button:enabled, select:enabled')
         field?.focus()
         field?.scrollIntoView({block:'center'})
@@ -387,15 +387,18 @@ function Prescription(props:Props & {options:Options}){
           </SheetOrFields>}
           {(selected||form.applied)&&<>
             {!editing&&exceedsLimit&&<p className={s.warning} role="alert">Vượt giới hạn {ids.length-limit!} thủ thuật. Mở điều chỉnh để bỏ bớt.</p>}
-            <div className={w.summary}>
+            <div className={w.packageRow}><div className={w.summary}>
               {template&&!templateChanged&&form.applied===template.id&&<small>Đã áp dụng mẫu {selectedGroup?.name} · v{template.version}</small>}
               {selected&&!matchesPackage&&form.applied!==template?.id&&<small>Gói tham chiếu · {selected.name}</small>}
-              <strong>{selected&&matchesPackage?selected.name:ids.length+' mục thủ thuật'} · {total||'Chưa đặt số'} buổi</strong>
+              <strong>{selected&&matchesPackage?selected.name:ids.length+' mục thủ thuật'}{data.total!=null&&' · '+total+' buổi'}</strong>
+            </div>
+            {data.total==null&&!editing&&<SessionCount total={total} packageId={packageId} fixed={false}
+              onChange={value=>update({total:value})}/>}
             </div>
             <ol className={w.methods}>{list.map(m=>m&&<li key={m.id}>{m.name}<small>{m.totalMinutes} phút</small></li>)}</ol>
             {!ids.length&&<p className={s.warning}>Thêm ít nhất một thủ thuật trước khi ký.</p>}
             {selected?.conditions.some(c=>!c.allowed)&&<p className={s.warning}>Gói gốc có thủ thuật chạm giới hạn. Kiểm tra lại các mục trên lượt.</p>}
-            {pair&&fits?<div className={s.permit}>
+            {ids.length<2?null:pair&&fits?<div className={s.permit}>
               <label><input type="checkbox" checked={enabled} onChange={e=>approve(e.target.checked?pair.overlapRuleId:'')}/>
                 Cho phép chồng thủ thuật</label>
               <small>{list[1]?.name} khi {list[0]?.name} đang chạy máy. {enabled?'Đã chọn cho lượt này.':'Mặc định thực hiện tuần tự.'}</small>

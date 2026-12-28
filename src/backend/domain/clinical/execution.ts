@@ -40,10 +40,20 @@ export interface Notices {
 export interface Treatment {
   id:string; visit:string; patient:string; course:string; version:number; bed:string; primary:string
   order:string; orderVersion:number; window:string; review:boolean
+  pendingReview?:{reason:string;steps?:string[]}|null
   status:'RESERVED'|'IN_PROGRESS'|'AWAITING_CLEANUP'|'COMPLETED'|'INTERRUPTED'
   outcome:'NORMAL'|'INTERRUPTED_COUNTED'|'INTERRUPTED_PRESERVED'|null
   start:number|null; end:number|null; counted:boolean|null; countedAt:number|null
   steps:Step[]; beds:BedSegment[]; notes:Notices
+}
+// An overrun invalidates the plan, never the actual work. Only the next
+// sequential procedure may request a fresh, locked check from the workstation.
+export function mayRecheckOverrun(t:Treatment,s:Step){
+  const review=t.pendingReview
+  return t.review&&t.status==='IN_PROGRESS'&&!t.notes.awaitingPlan&&review?.reason==='ACTUAL_OVERRUN'&&
+    Array.isArray(review.steps)&&review.steps.includes(s.id)&&s.status==='PLANNED'&&
+    t.steps.find(x=>x.status!=='COMPLETED'&&x.status!=='SKIPPED')===s&&
+    t.steps.some(x=>x.status==='COMPLETED')&&!t.steps.some(x=>running(x)||x.execution===s.execution&&x.start!==null)
 }
 export interface Tick {
   at:number; now:number; actor:string; uid():string

@@ -94,7 +94,8 @@ export type WorkflowChange=Stamp & (
   | (Session & {action:'ASSIGN_REMAINDER';proposal:string;targetBedId:string;transferred:boolean;reason:string})
   | (Session & {action:'CLEAN_OLD';reservationId:string})
   | (Session & {action:'COMPLETE_STEP';stepId:string;earlyReason?:string|undefined})
-  | (Session & {action:'START_STEP'|'PAUSE_STEP';stepId:string})
+  | (Session & {action:'START_STEP';stepId:string;recheck?:true|undefined})
+  | (Session & {action:'PAUSE_STEP';stepId:string})
   | (Session & {action:'PROXY_COMPLETE';stepId:string;employeeId:string;effectiveAt:number;
       source:'STAFF_REPORT'|'DIRECT_OBSERVATION';reason:string})
   | (Session & {action:'RESUME_STEP';stepId:string;pauseId:string})

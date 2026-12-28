@@ -158,6 +158,7 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
   const menu=!cleaning&&pending.length>0&&(can(data,'REPORT_ISSUE')||run&&can(data,'PAUSE_STEP'))
   function submit(action:string,message:string,step?:Step){
     void control.send(data,{action,visitId,sessionVersion,...(step?{stepId:step.id}:{}),
+      ...(action==='START_STEP'&&step?.recheck?{recheck:true}:{}),
       ...(action==='RESUME_STEP'?{pauseId:step?.pauseId}:{})},message)
   }
   return <>
@@ -202,9 +203,9 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
         {cleanAfter?'Xác nhận sạch':'Đã rời giường · Bắt đầu vệ sinh'}</Action></div>:<>
         {paused?.resumeApproved&&can(data,'RESUME_STEP')&&<Action busy={control.busy}
           onClick={()=>submit('RESUME_STEP','Đã ghi nhận chạy lại máy.',paused)}>Chạy lại máy</Action>}
-        {next&&can(data,'START_STEP')&&<Action busy={control.busy} aria-label={'Bắt đầu '+label[next.kind]}
+        {next&&can(data,'START_STEP')&&<Action busy={control.busy} aria-label={next.recheck?'Kiểm lại và bắt đầu '+title(next):'Bắt đầu '+label[next.kind]}
           disabled={!!next.earliest&&now<next.earliest} onClick={()=>submit('START_STEP','Đã ghi nhận bắt đầu.',next)}>
-          Bắt đầu {title(next)}{next.earliest&&now<next.earliest?' · '+duration(next.earliest-now):''}</Action>}
+          {next.recheck?'Kiểm lại và bắt đầu':'Bắt đầu'} {title(next)}{next.earliest&&now<next.earliest?' · '+duration(next.earliest-now):''}</Action>}
         {can(data,'COMPLETE_STEP')&&live.map((x,i)=><button key={x.id} disabled={control.busy||!x.canFinish}
           className={!x.canFinish?w.blocked:!next&&!i?buttons.primary:''} aria-label={'Hoàn tất '+label[x.kind]}
           onClick={()=>{

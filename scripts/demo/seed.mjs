@@ -18,7 +18,7 @@ export function demoFixture({datasetId,epoch,restricted,pool}){
   ]
 
   // Bootstrap through a non-listening API on the isolated demo dataset.
-  async function seed(demoPassword){
+  async function seed(demoPassword,{emptyQueue=false}={}){
     const runtime=new Pool(restricted.db)
     const origin='https://127.0.0.1:4100'
     let init=true
@@ -44,6 +44,10 @@ export function demoFixture({datasetId,epoch,restricted,pool}){
           await post('auth/change-password',await login(username,current)).send({current,password}).expect(204)
         }
         accounts.push(await login(username,password))
+      }
+      if(emptyQueue){
+        for(const account of accounts)await post('auth/logout',account).send({}).expect(204)
+        return []
       }
       const now=Date.now()
       const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(now)

@@ -139,6 +139,7 @@ Kỹ thuật viên MUST chỉ bắt đầu và hoàn tất từng phần việc 
 - **GIVEN** hai công đoạn đang chạy với thời điểm bắt đầu thật và thời lượng riêng
 - **WHEN** mở lại trang, chuyển lượt hoặc một công đoạn đến hạn
 - **THEN** lấy mốc giờ máy chủ, hiển thị từng đồng hồ và nhắc kiểm tra công đoạn đến hạn, không tự hoàn thành, không kết thúc máy khi phần chèn còn chạy
+- **AND** khi thủ thuật trước đã hoàn tất nhưng vượt lịch làm mất hiệu lực phần dự kiến, KTV được giao thấy thời gian đệm và có thể yêu cầu kiểm lại khi bắt đầu thủ thuật tuần tự kế tiếp. Máy chủ chỉ cho bắt đầu nếu đúng lượt, đúng bước chịu ảnh hưởng, phiên bản, chỉ định, người, tài nguyên, đệm và ca còn hợp lệ. Không tự đổi phân công hay giải tỏa yêu cầu rà soát khác.
 
 #### Scenario: POS-04-S7 Hoàn thành sớm theo giờ thực
 - **GIVEN** công đoạn được giao đang chạy và chưa đến giờ dự kiến theo máy chủ

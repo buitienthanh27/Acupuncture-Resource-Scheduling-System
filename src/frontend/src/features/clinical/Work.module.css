@@ -25,6 +25,9 @@
 .fieldPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--cf-space);align-items:start}
 .treatment{border-top:1px solid var(--cf-rule);padding-top:var(--cf-space)}
 .prescription .treatment .summary{padding:10px 12px}
+.packageRow{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px}
+.packageRow .summary{flex:1 1 148px;min-height:44px;align-content:center;overflow-wrap:anywhere}
+.packageRow>div:not(.summary){flex:1 0 112px;max-width:156px}
 .prescription .methods{max-width:32rem}
 .prescription .methods li{padding:7px 0;overflow-wrap:anywhere}
 .prescription .methods small{white-space:nowrap;flex:none}

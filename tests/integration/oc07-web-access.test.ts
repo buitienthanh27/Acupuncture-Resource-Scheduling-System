@@ -1785,6 +1785,9 @@ it('OC07 six positions from presence to treatment and protected release',async()
   const session=async()=>({visitId,sessionVersion:(await flow(tech,id)).sessionVersion})
   const startStep={action:'START_STEP',stepId,...await session()}
   await send(tech,{...startStep,employeeId:employee},422)
+  await send(tech,{...startStep,action:'PAUSE_STEP',recheck:true},422)
+  expect((await send(tech,{...startStep,recheck:true},409)).error.code).toBe('RECHECK_REQUIRED')
+  expect(await session()).toEqual({visitId,sessionVersion:startStep.sessionVersion})
   // Simulate another desk inserting a new guidance request after allocation, while the KTV still has the old screen.
   const late=randomUUID()
   await db.pool.query(`INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by)

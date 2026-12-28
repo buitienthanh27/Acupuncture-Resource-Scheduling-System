@@ -28,7 +28,7 @@ export type Options={previous?:{source:string;code:string}|null;templates:Treatm
 export type Issue={id:string;stepId:string;category:'REFUSED'|'DEVICE'|'HANDOFF'|'STOP'|'TIME';reason:string;at:number;employee:string;ackAt?:number;ackBy?:string}
 export const issueNames={REFUSED:'Từ chối thủ thuật',DEVICE:'Sự cố thiết bị',HANDOFF:'Cần bàn giao',STOP:'Cần dừng điều trị',TIME:'Thời gian khác dự kiến'}
 export type Phase={plannedStart:number;plannedEnd:number;actualStart:number|null;actualEnd:number|null;id:string;kind:string;status:string;method:string;employee:string;equipment:string|null;start:number;end:number}
-export type Step=Pick<Phase,'kind'|'method'|'status'> & {id:string;started:number|null;finished:number|null;early?:boolean;deadline:number|null;planned:number;minutes:number;pauseId:string|null;resumeApproved:boolean;canApproveResume?:boolean;latest:number|null;canStart:boolean;canFinish:boolean;earliest:number|null}
+export type Step=Pick<Phase,'kind'|'method'|'status'> & {id:string;started:number|null;finished:number|null;early?:boolean;deadline:number|null;planned:number;minutes:number;pauseId:string|null;resumeApproved:boolean;canApproveResume?:boolean;latest:number|null;canStart:boolean;recheck?:boolean;canFinish:boolean;earliest:number|null}
 export type ReviewDraft={orderScope?:OrderBase & {duration:Duration};draftVersion?:number;visitId:string;visitVersion:number;examVersion:number;historyRevision:string;result?:string;
   packageId?:string|null;templateId?:string;diagnosisId:string;secondaryDiagnosisIds?:string[];total:number;source:string;primaryGroupId?:string;
   overlapRuleId?:string;runWithDirect?:[string,string];procedures?:string[]}

@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-POS-04-S6 · Kiểm lại bước tuần tự
+
+Sau khi hoàn tất bước trước, nếu trễ lịch làm mất hiệu lực dự kiến, KTV được giao yêu cầu kiểm lại khi bắt đầu thủ thuật tuần tự kế tiếp. Giữ đệm thật và mọi kiểm tra của lệnh bắt đầu. Không cấp quyền gỡ chặn khác. [Đo sáu vị trí](evidence/oc07-local-workflow.md#ba-ca-trên-chrome).
+
 ## OC07-POS-27-S9 · Tóm tắt lượt
 
 Chốt B, dùng chung Patient Summary Panel tại sáu vị trí, ưu tiên Tiếp nhận. Mốc thực theo lượt, trường theo quyền và phân công còn hiệu lực. Không đổi quy trình chuyên môn. Xem [thiết kế OC-07](../../openspec/changes/enable-multi-workstation-clinic-workflow/design.md) và việc 7.54.

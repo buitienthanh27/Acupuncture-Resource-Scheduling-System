@@ -1,1 +1,1 @@
-export {default,OrderScope,BookComparison} from './BookFields'
+export {default,OrderScope,BookComparison,SessionCount} from './BookFields'

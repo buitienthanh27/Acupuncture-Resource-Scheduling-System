@@ -1,7 +1,7 @@
 import {affectedDays,CorrectExecution} from '../../src/backend/application/use-cases/treatments/correct-execution.js'
 import type {Context} from '../../src/backend/application/use-cases/treatments/execution.js'
 import {expect,it} from 'vitest'
-import {actual,alarm,completeStep,confirmCleanup,contact,effectiveTime,finish,occupied,startCleanup,
+import {actual,alarm,completeStep,confirmCleanup,contact,effectiveTime,finish,mayRecheckOverrun,occupied,startCleanup,
   startStep,stop,vacate,type Treatment,type Step} from '../../src/backend/domain/clinical/execution.js'
 
 let serial=0
@@ -15,6 +15,26 @@ function sample():Treatment{
     counted:null,countedAt:null,notes:{},steps:[step],beds:[{id:'reservation',bed:'A',held:100,contact:null,
       vacated:null,cleaning:null,cleaner:null,minimum:null,pausedMs:0,pausedAt:null,confirmed:null}]}
 }
+it('POS-04-S6 rechecks only the affected sequential procedure, without shortening its buffer',()=>{
+  const t=sample(),first=t.steps[0]!
+  const next={...first,id:'second',execution:'second',planned:300,due:400,segments:[]}
+  t.steps.push(next)
+  startStep(t,first,clock(150),0)
+  t.review=true
+  t.pendingReview={reason:'ACTUAL_OVERRUN',steps:[next.id]}
+  expect(mayRecheckOverrun(t,next)).toBe(false)
+  completeStep(t,first,clock(300))
+  expect(mayRecheckOverrun(t,next)).toBe(true)
+  expect(()=>startStep(t,next,clock(60299),1)).toThrow()
+  expect(next.status).toBe('PLANNED')
+  for(const pendingReview of [null,{reason:'ACTUAL_OVERRUN',steps:['other']},{reason:'OTHER',steps:[next.id]}]){
+    expect(mayRecheckOverrun({...t,pendingReview},next)).toBe(false)
+  }
+  expect(mayRecheckOverrun({...t,notes:{awaitingPlan:true}},next)).toBe(false)
+  expect(mayRecheckOverrun({...t,review:false},next)).toBe(false)
+  startStep(t,next,clock(60300),1)
+  expect(mayRecheckOverrun(t,next)).toBe(false)
+})
 it('POS-26-S2 keeps backwards corrections directional and uses the whole execution across local midnight',async()=>{
   const midnight=Date.parse('2026-12-08T00:00:00+07:00')
   const t=sample(),step=t.steps[0]!,start=midnight-120000

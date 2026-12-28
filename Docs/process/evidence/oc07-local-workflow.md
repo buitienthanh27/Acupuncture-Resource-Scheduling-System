@@ -94,3 +94,53 @@ Dùng Node 24.21.0, Chrome hoặc Edge và PostgreSQL 18 thử riêng với cấ
 | G5 và bàn giao | Còn thay đổi chưa commit, chưa có định danh bản được phép phát hành | Nhóm phát triển rà riêng ARC-05, chủ dự án duyệt | Chỉ chạy local. Chưa push, archive hoặc triển khai |
 
 Nếu cần quay lại bản trước để so sánh, dùng bản dựng sạch của `cd01e22` trong thư mục tách biệt. Phần thay đổi sau mốc này không có migration. Không hoàn tác dữ liệu điều trị hoặc đặt lại kho đang có chỉnh sửa.
+
+## 8.14 · Đo một lượt trên Chrome sau mốc UX bd1966a
+
+Ngày 28/12/2026. Kịch bản bổ sung cho kiểm thử HTTPS ở trên. Web build của mốc UX, sáu phiên tách biệt trên một máy và một schema PostgreSQL 18 thử riêng. Không dùng hồ sơ thật. Giữ 8.14 mở cho diễn tập và nghiệm thu tại cơ sở.
+
+- Chạy `npm run web:build` rồi `node --env-file=.env scripts/oc07-visit-timing.mjs --headed` khi PostgreSQL 18 thử cục bộ của dự án đã sẵn sàng. [Kịch bản đo](../../../scripts/oc07-visit-timing.mjs) ghi ảnh và `measurements.json` ở `tmp/oc07-visit` hoặc thư mục `CLINICFLOW_SHOTS`. Không đưa hồ sơ, thông tin đăng nhập hay tệp ảnh vào Git.
+- Chỉ fixture thử khởi tạo hàng chờ rỗng, một bác sĩ và một KTV nhận việc, thời gian chuyển nhân viên 0 phút, một pha trực tiếp 1 phút và vệ sinh 1 phút. Đây là thông số để xác minh đồng hồ và đường đi. Không suy ra thời lượng chuyên môn. Mọi thay đổi của lượt đi qua giao diện.
+- Quy ước đo từng lệnh Playwright bằng đồng hồ đơn điệu. Bấm hoặc chạm để chuyển focus tính một lần, điền trọn một trường tính một lần. Bộ chọn có tìm kiếm tính hai lần mở và chọn. Select gốc tính một lệnh chọn. Không đếm tự cuộn, ảnh, chuyển cửa sổ và chờ. Tách đăng nhập và tra lại lịch sử khỏi chuỗi từ tạo lượt đến thông báo ra viện. HTTP ghi tính từ thời điểm phát yêu cầu tới hết phản hồi trong Chrome, đã nằm trong thời gian thao tác.
+- Đối chiếu [2.m4a](../../requirements/oc07-2026-12-22/2.md) 00:00–00:55, [7.m4a](../../requirements/oc07-2026-12-22/7.md) 03:30–05:00 và 10:30–12:20, [5.m4a](../../requirements/oc07-2026-12-22/5.md) 55:00–57:30. Giữ W4, D11, POS-15-S4. Tham chiếu [Luật Khám bệnh, chữa bệnh](https://vanban.chinhphu.vn/?docid=207396&pageid=27160) Điều 69 khi đối chiếu việc ghi nhận và bảo mật hồ sơ. Không đổi nghiệp vụ hay suy ra tính hợp lệ của chứng từ.
+
+### Kết quả Chrome có cửa sổ
+
+Google Chrome 159.0.8154.113, một lượt đạt. Hướng dẫn và KTV dùng cảm ứng mô phỏng, bốn vị trí khác dùng chuột. Trong 50 thao tác có 35 lần bấm, 8 lần chạm, 6 lần điền và 1 lần chọn danh sách gốc. Đầu ca có 31 thao tác đăng nhập cho sáu phiên. Tra lại ở quầy sau khi ghi ra viện thêm 3 thao tác.
+
+| Vị trí | Thao tác trong ca | Chrome | HTTP ghi | Đã đối chiếu |
+|---|---:|---:|---:|---|
+| Tiếp nhận · nurse | 6 | 0,82 s | 300 ms | Tạo và nhận BN-000001, xác nhận đo không nhập hai trị số |
+| Bàn khám · doctor | 26 | 1,27 s | 120 ms | 18 bước khám và ký, 8 bước kết thúc đợt và giao hồ sơ |
+| Điều phối · dispatch | 7 | 0,73 s | 101 ms | 5 bước giao hướng dẫn và 2 bước phân giường G02 |
+| Hướng dẫn · guide | 3 | 0,33 s | 61 ms | Nhận, hoàn tất và xác nhận |
+| KTV · tech2 | 5 | 0,78 s | 245 ms | Mở lượt, bắt đầu, hoàn tất sau khi đến hạn, ghi rời giường và xác nhận sạch sau khi mở khóa |
+| Hồ sơ · discharge | 3 | 0,21 s | 33 ms | Mở, kiểm và xác nhận hoàn thiện cùng ghi ra viện với đủ hai quyền |
+
+- Từ đầu đến cuối 137,64 giây. Chrome tự động thao tác 4,14 giây, trong đó 14 lệnh ghi HTTP mất tổng 860 ms. Chậm nhất là Kiểm tra và lưu ở quầy với 281 ms HTTP. Đợi hai đồng hồ còn 118,92 giây. Phụ trợ đo 14,58 giây gồm chuyển cửa sổ, chụp ảnh, đối chiếu và các khoảng chờ ngoài thao tác. Các đồng hồ tiếp tục chạy khi chụp ảnh. Không suy ra tốc độ con người, công suất hay SLA từ một lượt tự động.
+- Một người, một lượt, một chỉ định, một buổi, một lần ghi gộp. Đúng người và đợt xuyên suốt. Xác nhận sạch bị khóa khi chưa đủ thời gian, giường trở về READY. Mốc hoàn thiện và ghi ra viện cùng người, cùng giờ. Ban đầu truy vấn kiểm nhật ký so sánh sai kiểu varchar và UUID. Đã sửa trong kịch bản, chạy lại từ đầu trên schema mới. Chỉ lấy số liệu lượt đạt.
+- Hồi quy đạt `scripts/oc07-journey.mjs` và `scripts/web-access-smoke.mjs`, bao gồm sai người, bàn giao, thu quyền, gửi lặp và mất phản hồi. Hai bộ này đo riêng, không gộp ca vào số liệu trên.
+- Đề nghị thử cho sửa số buổi ngay cạnh gói để tránh hai lần bấm mở và đóng ngăn. Ẩn nhắc cặp chồng pha khi chỉ có một thủ thuật. Chưa thay đổi giao diện hay quy tắc. Đo tiếp khách tái khám với người thao tác tại quầy.
+
+## Ba ca trên Chrome
+
+28/12/2026 · OC-07 · 8.14, 7.15, 7.20–21, POS-02-S2, POS-04-S6/S7 và POS-15-S4. Dùng Chrome 159 có cửa sổ, PostgreSQL thử cô lập, bốn phiên 1440×900 và hai phiên cảm ứng mô phỏng 390×844 cho Hướng dẫn và KTV. Mỗi ca chạy hai lần sau sửa. Đếm bấm, chạm, chọn hoặc điền trọn trường, tính riêng lần đặt con trỏ nếu cần. Đăng nhập 31 thao tác, kiểm lịch sử 3 thao tác nằm ngoài số tổng. Số giây là tổng thao tác Chrome, gồm chờ phản hồi gắn với thao tác. Đếm riêng chờ đồng hồ, kiểm tra, ảnh và chuyển cửa sổ. Không đo tốc độ nhân viên.
+
+| Vị trí | Tái khám | Hai thủ thuật tuần tự | Hàng chờ 25 |
+|---|---:|---:|---:|
+| Tiếp nhận | 4 · 0,66 s | 6 · 0,98 s | 6 · 0,90 s |
+| Bàn khám | 8 · 0,34 s | 24 · 1,27 s | 24 · 1,38 s |
+| Điều phối | 6 · 0,69 s | 6 · 0,72 s | 8 · 1,07 s |
+| Hướng dẫn | 3 · 0,32 s | 3 · 0,45 s | 3 · 0,43 s |
+| KTV | 5 · 0,88 s | 7 · 1,73 s | 5 · 1,05 s |
+| Hồ sơ | 3 · 0,13 s | 3 · 0,20 s | 3 · 0,20 s |
+| Lần hai, tổng trước làm tròn | 29 · 3,02 s | 49 · 5,36 s | 49 · 5,03 s |
+| Lần một, tổng | 29 · 4,27 s | 49 · 5,76 s | 49 · 4,74 s |
+| Lần hai, từ quầy đến ghi ra viện, gồm chờ và phụ trợ | 136,49 s | 260,47 s | 142,13 s |
+
+- Sổ còn hiệu lực từ buổi 1/2. Quầy dùng lại sau đối chiếu. Không tạo khám đầu, giữ người ký, đúng buổi 2/2. Bác sĩ vào cuối đợt. Lần chuẩn bị đầu thiếu mốc tính buổi trước nên chặn kết thúc đúng. Chỉ sửa dữ liệu thử.
+- Ca hai thủ thuật từng kẹt sau Cứu dù đã chờ 135 giây. Khi lịch dự kiến mất hiệu lực do ACTUAL_OVERRUN, chỉ bước tuần tự bị ảnh hưởng của đúng KTV có thể gửi START_STEP kèm recheck=true. Kiểm dưới khóa và tái dùng lệnh bắt đầu hiện có. Từ chối yêu cầu kiểm lại ngoài phạm vi, bản cũ hoặc sai người. Xoa bóp bắt đầu sau Cứu 60,48 giây ở lần hai, một KTV, hai lần thực hiện, một buổi. Không tự hoàn thành. Thời lượng giả một phút mỗi thủ thuật, đệm và vệ sinh một phút.
+- 25 lượt gồm 17 lượt trong bộ lọc chờ giường và 8 chưa đo. Lọc mã ra đúng một người, còn nguyên 24 lượt nền chưa phân. Lượt nền dùng thủ thuật khác và thiếu nhân sự phù hợp. Chưa đo cạnh tranh cùng giường. Sửa số buổi ngay cạnh gói giảm 18 xuống 16 thao tác khám và ký, toàn ca 51 xuống 49. Giữ tổng đã cố định. Một thủ thuật không nhắc kết hợp.
+- Cả ba ca ghi ra viện đúng một lần và trả giường sẵn sàng. Chạy bằng `node --env-file=.env scripts/oc07-visit-timing.mjs --headed` thêm lần lượt `--returning`, `--multi`, `--crowded` với thư mục CLINICFLOW_SHOTS riêng. Mỗi lần có PNG và measurements.json, không đưa ảnh vào Git. Tệp xem local `tmp/ClinicFlow-OC07-Ba-ca.html` và CSV cùng tên gồm hai lần chạy. 55 ảnh sau sửa và 2 ảnh đối chiếu. Có chạy song song trên máy, không suy ra SLA.
+- Đạt 564 test unit, HTTP và frontend, 55 test tích hợp oc07-web-access và scheduling-overrun, oc07-journey, smoke workspace-ux, template-scope, book-draft và unbundled-order. Kịch bản nhập 0 đã kiểm nút ký được thay bằng Nhập số buổi, Enter trả focus tại chỗ. Đạt typecheck, lint, kiến trúc, web:build, OpenSpec và kiểm quy trình. Chưa nghiệm thu với nhân viên hay thiết bị tại cơ sở.
+- Nguồn tùy chỉnh [6.m4a · 10:55–12:20](../../requirements/oc07-2026-12-22/6.md) và [7.m4a · 03:30–06:35, 10:30–12:20](../../requirements/oc07-2026-12-22/7.md). Tham chiếu [Luật Khám bệnh, chữa bệnh, Điều 69](https://vanban.chinhphu.vn/?classid=2629&docid=217083&pageid=27160) về hồ sơ. Không lấy thời gian mô phỏng làm chuẩn điều trị.

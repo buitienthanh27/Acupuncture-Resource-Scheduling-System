@@ -43,9 +43,17 @@ export function BookComparison({catalog,before,entry}:{catalog:BookCatalog;befor
 
 type Props={catalog:BookCatalog;packageId:string;ids:string[];total:string;fixed:boolean;editing:boolean
   change:(id:string,ids:string[],total:string)=>void;limit?:number|null}
-export default function BookFields({catalog,packageId,ids,total,fixed,editing,change,limit}:Props){
+export function SessionCount({total,packageId,fixed,onChange}:Pick<Props,'total'|'fixed'|'packageId'> & {onChange:(value:string)=>void}){
   const invalid=!Number.isSafeInteger(+total)||+total<1
   const showError=invalid&&!!(total||packageId)
+  return <div className={s.total}>
+    <label>Tổng số buổi<input type="number" min={1} inputMode="numeric" value={total} readOnly={fixed}
+      aria-invalid={showError} aria-describedby={showError?'rx-total-error':undefined}
+      onChange={e=>onChange(e.target.value)}/></label>
+    {showError&&<span id="rx-total-error" role="alert" className={s.error}>Nhập số buổi nguyên từ 1 trở lên.</span>}
+  </div>
+}
+export default function BookFields({catalog,packageId,ids,total,fixed,editing,change,limit}:Props){
   const pickedPackage=catalog.packages.find(p=>p.id===packageId)
   const alternatives=catalog.methods.filter(m=>!ids.includes(m.procedureId))
   const full=limit!=null&&ids.length>=limit
@@ -58,12 +66,7 @@ export default function BookFields({catalog,packageId,ids,total,fixed,editing,ch
       }}><option value="">Không dùng gói</option>{catalog.packages.map(p=>
         <option key={p.id} disabled={'available' in p?!p.available:!p.procedureIds.every(id=>catalog.methods.some(m=>m.procedureId===id))}
           value={p.id}>{p.name} · {p.code}</option>)}</SearchSelect></label>
-      <div className={s.total}>
-        <label>Tổng số buổi<input type="number" min={1} value={total} readOnly={fixed}
-          aria-invalid={showError} aria-describedby={showError?'rx-total-error':undefined}
-          onChange={e=>change(packageId,ids,e.target.value)}/></label>
-        {showError&&<span id="rx-total-error" role="alert" className={s.error}>Nhập số buổi nguyên từ 1 trở lên.</span>}
-      </div>
+      <SessionCount packageId={packageId} total={total} fixed={fixed} onChange={value=>change(packageId,ids,value)}/>
     </div>
     {editing&&<>
       {limit!=null&&<p className={excess?s.limitWarning:s.limit} role={excess?'alert':undefined}>

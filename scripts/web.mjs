@@ -23,7 +23,7 @@ const links = new Map([
 const desktopOnly = /^\/(?:setup|recover|recovery-code|ops|api\/v1\/(?:auth\/owner|ops\/(?:status|backup-space-threshold|acknowledge|recovery)|system\/startup))(?:\/|$)/i
 
 export async function startLocalWeb({ port = 5173, team = false, dispatch = false, patients = false,
-  createDb = sandbox, onReminder, legacyPolicy, periodPolicy, password = randomUUID() } = {}) {
+  createDb = sandbox, onReminder, legacyPolicy, periodPolicy, password = randomUUID(), emptyQueue = false } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid web port')
   const assets = resolve(process.env.CLINICFLOW_WEB_ASSETS??'dist/web')
   await access(resolve(assets, 'index.html'))
@@ -61,8 +61,8 @@ export async function startLocalWeb({ port = 5173, team = false, dispatch = fals
     const origin = 'http://' + host
     db = await createDb()
     const { installation, bindings, seed } = demoFixture(db)
-    await seed(password)
-    await seedPositions(db,team,dispatch)
+    await seed(password,{emptyQueue})
+    await seedPositions(db,team,dispatch,{emptyQueue})
     if(patients){
       await seedPatientDirectory(db)
       await seedPatientDay(db)

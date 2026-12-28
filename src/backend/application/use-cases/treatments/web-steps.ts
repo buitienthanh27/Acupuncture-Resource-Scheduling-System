@@ -6,7 +6,7 @@ import type { ExecutionStore } from '../../ports/clinical/execution.js'
 import type { WriteDependencies } from '../scheduling/commit.js'
 import type { ResourceActions } from '../../contracts/resources.js'
 import { requireFact as check } from '../../../domain/clinical/intake.js'
-import { lastDirect, running, type Step } from '../../../domain/clinical/execution.js'
+import { lastDirect, mayRecheckOverrun, running, type Step } from '../../../domain/clinical/execution.js'
 import { assertPhase,covers,assertApprover } from '../../../domain/clinical/web-flow.js'
 import { ExecuteTreatment, type Command } from './execution.js'
 import { PlanRemainder } from './remainder.js'
@@ -146,7 +146,8 @@ export class PerformWebStep {
         next ? (step.execution===next.execution?0:policy.between):policy.cleanup
       check(hours.some(h=>h.id===operator && h.treat && covers(h,now,now+step.due-step.planned+Math.max(buffer,step.kind==='MACHINE_RUN'?0:policy.transition)*60000)),
         'EMPLOYEE_UNAVAILABLE')
-      return perform('START',{stepId})
+      if(input.recheck)check(mayRecheckOverrun(t,step),'RECHECK_REQUIRED')
+      return perform('START',{stepId,...(input.recheck?{revalidate:true}:{})})
     }
     const early=step.start!==null&&(proxy?.effectiveAt??now)<step.start+step.due-step.planned
     if(early&&!proxy)check(input.action==='COMPLETE_STEP'&&input.earlyReason?.trim(),'EARLY_COMPLETION_REASON')
