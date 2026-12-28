@@ -141,7 +141,7 @@ Chủ dự án đã trả lời cho bản website. Các nội dung triển khai 
 | Mã | Quyết định | Ảnh hưởng | Trường hợp phải kiểm |
 |---|---|---|---|
 | W1B | Máy chủ ngoài, truy cập từ xa | Web HTTPS, không truy cập trực tiếp CSDL. Mã LAN giữ cho truy vết. | Hai mạng khác nhau, mất Internet, hết phiên, thu hồi thiết bị. |
-| W2 | Cấu hình cách tính kỳ, có trang lịch ngày lễ và ngày nghỉ | Chọn ngày lịch hoặc ngày thực điều trị. Khởi tạo 7 ngày. Lịch quản lý mở cửa và kế hoạch. | Nghỉ xen kẽ, điều trị thật ngày nghỉ, thay cấu hình khi còn kỳ mở, kỳ lẻ. |
+| W2 | Cấu hình cách tính kỳ, có trang lịch ngày lễ và ngày nghỉ | Chọn ngày lịch hoặc ngày thực điều trị. [1.19A](../process/oc07-gates-local.md) khởi tạo 7 ngày lịch, giữ cấu hình cũ khi nâng cấp. Lịch quản lý mở cửa và kế hoạch. | Nghỉ xen kẽ, điều trị thật ngày nghỉ, thay cấu hình khi còn kỳ mở, kỳ lẻ. |
 | W3A | Ngày lịch thứ 21 kể từ xác nhận loại chính | Ngày xác nhận là ngày 1, tính cả lễ, vắng và ngày nghỉ. | Thay kỳ xuất hoặc sửa lịch không dịch cảnh báo. |
 | W4B | Xác nhận đã đo bắt buộc, hai số tùy chọn | Áp dụng cho cả mới và cũ. | Có số mà chưa xác nhận vẫn chờ. |
 | W5A | Cho bác sĩ có quyền thay phòng riêng | Giữ công việc dở và trách nhiệm cuối đợt. | Tắt phòng riêng khi chưa có người nhận. |

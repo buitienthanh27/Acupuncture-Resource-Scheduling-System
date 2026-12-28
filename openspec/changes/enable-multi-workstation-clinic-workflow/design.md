@@ -1,6 +1,6 @@
 # OC-07 · Thiết kế website dùng chung tại phòng khám
 
-**Proposed** · [Phạm vi](proposal.md) · [Máy và phiên](specs/clinic-lan-runtime/spec.md) · [Công việc theo vị trí](specs/position-based-visit-workflow/spec.md) · [Quyết định](adr-index.md) · [Kế hoạch](tasks.md)
+**Duyệt chuyển tiếp OC-01–06 và ADR-0001–0003 · 28/12/2026** · [Quyết định A và giới hạn G4 local](../../../Docs/process/oc07-gates-local.md) · [Phạm vi](proposal.md) · [Máy và phiên](specs/clinic-lan-runtime/spec.md) · [Công việc theo vị trí](specs/position-based-visit-workflow/spec.md) · [Quyết định](adr-index.md) · [Kế hoạch](tasks.md)
 
 ## Context
 
@@ -78,8 +78,8 @@ flowchart LR
   job -->|Bản mã hóa, thử lại khi có mạng| cloud
 ```
 
-- [ADR-0001](adr/0001-clinic-server.md) đề nghị dịch vụ độc lập trình duyệt trên máy chủ ngoài. Một tiến trình giữ khóa theo dataset qua kết nối PostgreSQL riêng cho AutoLoop và ReminderLoop. Mất khóa thì dừng vòng, kiểm lại trước ghi. UI và API cùng origin HTTPS. PostgreSQL chỉ nhận kết nối riêng tại máy chủ. Không công khai cổng DB, bootstrap, công cụ quản trị, sao lưu hoặc phục hồi.
-- [ADR-0004](adr/0004-workstation-trust.md) đề nghị thử chứng thư riêng từng thiết bị, kết hợp tài khoản cá nhân. Cần chứng minh cấp, thu hồi, xoay, hết hạn trên máy tính và điện thoại. Xác minh danh tính thiết bị tại điểm kết thúc TLS. Không tin header do trình duyệt tự khai. Chưa chọn nhà cung cấp, hệ điều hành máy chủ hoặc tên miền.
+- [ADR-0001](adr/0001-clinic-server.md) chốt dịch vụ độc lập trình duyệt trên máy chủ ngoài. Một tiến trình giữ khóa theo dataset qua kết nối PostgreSQL riêng cho AutoLoop và ReminderLoop. Mất khóa thì dừng vòng, kiểm lại trước ghi. UI và API cùng origin HTTPS. PostgreSQL chỉ nhận kết nối riêng tại máy chủ. Không công khai cổng DB, bootstrap, công cụ quản trị, sao lưu hoặc phục hồi.
+- [ADR-0004](adr/0004-workstation-trust.md) được phép thử chứng thư riêng từng thiết bị, kết hợp tài khoản cá nhân. Cần chứng minh cấp, thu hồi, xoay, hết hạn trên máy tính và điện thoại. Xác minh danh tính thiết bị tại điểm kết thúc TLS. Không tin header do trình duyệt tự khai. Chưa chọn nhà cung cấp, hệ điều hành máy chủ hoặc tên miền.
 - Giữ riêng luồng cục bộ có kiểm tra nguồn gọi cho bàn giao ban đầu, Owner recovery, quản trị đăng ký máy và phục hồi. Không dùng địa chỉ IP, mã khởi chạy của máy đơn hoặc header do trạm gửi làm căn cứ xác thực LAN. Không cung cấp bí mật, truy cập tệp tùy ý, SQL hoặc lệnh hệ điều hành qua trình duyệt. Kiểm origin và chống giả mạo yêu cầu khi dùng cookie, giới hạn thử đăng nhập theo SEC-01/05.
 - Kết nối ban đầu chỉ hiển thị kết quả tối thiểu về chứng thư, cơ sở, phiên bản và sẵn sàng. Giữ health riêng với `GET /api/v1/system/startup` và giới hạn kiểm PostgreSQL của FND-12 tại host. Kiểm đúng liên kết máy chủ, `dataset_id`, phiên bản giao thức và kỳ phục hồi trước hoạt động. Sai đích, sai phiên bản hay chưa đối chiếu thì khóa chức năng tương ứng, không tự tạo dataset thay thế.
 - Phiên gắn với máy đã xác thực, người, vai trò được chọn, phiên bản quyền và kỳ phục hồi. Giữ hạn 30 phút không thao tác và 10 giờ tuyệt đối ở máy chủ. Không kéo dài vì SSE. Thu hồi máy chặn mọi phiên của máy. Đổi quyền hoặc khóa người dùng thu hồi trên mọi máy. Cắt luồng khi mất quyền, kiểm cả trước phát sự kiện kế tiếp. Không ghi nháp hay hồ sơ xuống đĩa trạm. Xóa cache, lịch sử màn hình và nháp khi đổi người, vai trò, hết hạn hoặc thu hồi.
@@ -92,7 +92,7 @@ Miền identity-audit-reporting sở hữu mẫu theo vị trí, phiên bản, l
 
 ### 2. Ai được làm gì · POS-01–18 và POS-20–31
 
-Đề xuất [ADR-0002](adr/0002-position-scope.md). Sáu vị trí nghiệp vụ, hai vai trò quản lý và các quyền hẹp. Tên kỹ thuật dưới đây là đề xuất. Một tài khoản có thể kiêm nhiệm. Người hỗ trợ dùng cùng biểu mẫu khám trên lượt được chuyển. Mọi dòng còn chịu giới hạn hành động và đối tượng, kể cả OWNER/ADMIN.
+Đã duyệt [ADR-0002](adr/0002-position-scope.md). Sáu vị trí nghiệp vụ, hai vai trò quản lý và các quyền hẹp. Tên kỹ thuật dưới đây là đề xuất. Một tài khoản có thể kiêm nhiệm. Người hỗ trợ dùng cùng biểu mẫu khám trên lượt được chuyển. Mọi dòng còn chịu giới hạn hành động và đối tượng, kể cả OWNER/ADMIN.
 
 | Vai trò hoặc vị trí | Danh sách được thấy và lệnh được phép | Giới hạn và chứng cứ |
 |---|---|---|
@@ -309,7 +309,7 @@ Migration 081 sau 080 lưu từng lần sửa EXE-11 sau hoàn thiện trong `co
 - Ghép bàn dùng cùng cơ chế giữ chỗ hữu hạn cho bàn và nhân viên. Rà lại quyền nhận khám, lịch và đệm trước khi chuyển sang ACTUAL. Không có cặp thì giữ chờ. Khi phân giường, kiểm cả lượt đang chờ đo và trạng thái hiện tại tại commit. Đổi chính sách làm mất hiệu lực kế hoạch cũ. Tại bước đầu khóa theo bệnh nhân và ngày địa phương để hai ca hoặc mã khác nhau không cùng tiêu suất cuối.
 - Khóa phiên bản yêu cầu khi bác sĩ quyết định. Với một lần gửi hai kết quả, kiểm từng quyền và ghi nguyên tử. Một quyền chỉ gửi riêng phần cho phép. Bác sĩ xử lý đồng thời phải tải lại sau xung đột. Khóa chung đợt khi sửa, trả và xác nhận ra viện. Kỹ thuật viên xác nhận kèm đăng xuất chỉ thu hồi phiên gửi thành công trong giao dịch ghi công đoạn. Ngay khi bắt đầu, trình duyệt che nội dung, xóa nháp và yêu cầu đăng nhập cho phiên tiếp theo. Phiên đã chuẩn bị chỉ được xác nhận đúng mã hoặc đăng xuất. Trình duyệt giữ mã ngẫu nhiên để đối chiếu. Máy chủ gắn bản chuẩn bị với tài khoản, mã nhân viên và kỳ phục hồi, bỏ nội dung sau ghi thành công và từ chối dùng sau hạn 24 giờ.
 - Khi hoàn tất, use case lâm sàng chuyển dữ kiện duy nhất qua cổng báo cáo trong cùng giao dịch. Thiếu giá ghi trạng thái thiếu, không cản điều trị. Cấu hình chọn theo giờ bắt đầu thật, kỳ báo cáo thủ thuật theo hoàn thành. Giá trị dùng số nguyên đồng, chia trước lọc. Khi điền hoặc sửa giá, so lại tập ID, phiên bản và số tiền với bản xem trước, khác trả 409. Ghi lịch sử và tăng revision từng kỳ giao nhau có thay đổi trong cùng lệnh, không sửa tệp đã giao. Xem [quy tắc tính](specs/position-based-visit-workflow/spec.md).
-- Khi tắt tính năng, kiểm trên máy chủ lúc nhận công việc mới và trước trả dữ liệu. Chỉ cho hoàn tất đối tượng có bằng chứng đã mở trước mốc tắt và còn quyền. Giữ căn cứ toàn thời gian. Thu hồi quyền ưu tiên hơn hoàn tất việc cũ. Phiên chỉ mở màn hình chưa tạo việc. Lệnh đã commit trước khi tắt vẫn được đối chiếu khi mất phản hồi. Trường hợp tệp đang sinh đúng lúc tắt, đề xuất hủy giao tệp và giữ nhắc, chờ duyệt G2.
+- Khi tắt tính năng, kiểm trên máy chủ lúc nhận công việc mới và trước trả dữ liệu. Chỉ cho hoàn tất đối tượng có bằng chứng đã mở trước mốc tắt và còn quyền. Giữ căn cứ toàn thời gian. Thu hồi quyền ưu tiên hơn hoàn tất việc cũ. Phiên chỉ mở màn hình chưa tạo việc. Lệnh đã commit trước khi tắt vẫn được đối chiếu khi mất phản hồi. Theo 1.16A, tắt chức năng khi tệp thuộc chức năng đó đang sinh thì hủy giao, giữ nhắc hiện có và không đánh dấu đã lưu. Không áp công tắc giá trị cho báo cáo vận hành.
 
 **Mở rộng theo luồng web · POS-25–31**
 
@@ -407,6 +407,8 @@ Thử riêng luồng hướng dẫn và kỹ thuật viên ở 360×800 và 390�
 
 [Bảng review gốc v0.2](../../../Docs/requirements/oc07-review.md) và chú thích trong sáu gói phân định bản đang chạy với phần sẽ thay. Giữ nguyên lịch sử, đối chiếu bản sửa này tại G2–G4. Không mang phê duyệt một máy sang LAN.
 
+**28/12/2026 · Đã duyệt chuyển tiếp theo 1.7A–1.10A.** Chạy ca thử đầu bằng Gợi ý. Ưu tiên đối chiếu đợt mở. Thử Auto riêng sau đối chiếu. Giữ một nguồn ghi, giấy dự phòng và ngắt quyền trạm cũ sau phục hồi. Điều kiện kiểm đích ở nhóm 8 còn mở.
+
 | Change hiện có | Giữ và tái sử dụng | Cần đổi và chứng minh |
 |---|---|---|
 | [OC-01](../establish-clinicflow-local-foundation/tasks.md) | FND-04/06/11, pg và kiến trúc | FND-02/03/05/08/12/13 tách host, startup, trust và Electron. Thử đóng trạm, sai đích, máy chủ dừng |
@@ -442,6 +444,7 @@ Loại việc trong CSDL vẫn là RECORDS. Kiểm vị trí đang mở, ngườ
 
 ## Open Questions
 
+- **1.2A, 1.6A và 1.12A.** Kiểm một ca đủ sáu vị trí và một ca kiêm nhiệm. Dự toán 120 lượt/ngày, thử 20 phiên. Phân biệt lần đầu, lặp, tải hỗn hợp và khi sao lưu. Ghi số mẫu, lỗi, p50, p95, bộ nhớ và kiểm dữ liệu gốc. Đo API, SSE, che dữ liệu và thao tác người dùng riêng. Duyệt ngưỡng sau đo thăm dò trên thiết bị đích và trước chạy nghiệm thu độc lập theo LAN-06-S3. [Bằng chứng theo nhóm](../../../Docs/process/evidence/oc07-gates-checks.md).
 - **G1–G2**. Đối chiếu [các ca chưa đủ bằng chứng](../../../Docs/requirements/oc07-review.md) với đại diện từng vị trí. Không hỏi lại lựa chọn đã được thay thế. Mốc nguồn ngoài, ảnh, quyền ngoại lệ và các tình huống chưa có quy tắc phải có kết luận trước khi áp dụng phần liên quan.
 - **G2–G3**. Xác định máy thực, số phiên đồng thời cực đại, đường truyền, quản trị chứng thư, SLA hiển thị thay đổi, phát hiện mất kết nối và thu hồi. Dùng [hợp đồng kiểm chứng](../../../Docs/requirements/verification-contracts.md) làm gốc. Đo thêm độ trễ từ commit tới màn hình theo vị trí, chốt ngưỡng và tải trước thử, không suy từ máy phát triển.
 - **G4–G7**. Xác nhận năng lực thực, lịch kiểm tra UX, quyền thử trên máy tách biệt, kho riêng, người nghiệm thu và thời điểm bảo trì. Không đặt lịch triển khai khi còn chờ các điều kiện phát hành.

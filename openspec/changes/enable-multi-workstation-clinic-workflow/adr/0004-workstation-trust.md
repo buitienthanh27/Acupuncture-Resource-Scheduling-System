@@ -4,6 +4,8 @@
 
 Proposed
 
+28/12/2026 · [Chủ dự án chọn 1.11A](../../../../Docs/process/oc07-gates-local.md). Chỉ cho thử chứng thư riêng từng trạm. Chưa chấp nhận cấu hình đích cho tới khi kiểm cấp, gia hạn, mất, đổi, thu hồi trạm và SSE trên hai thiết bị, hai mạng.
+
 OC-07 · 20/12/2026 · [Yêu cầu thay đổi](../../../../Docs/process/records.md#cr-oc07-20261220) · [Thiết kế](../design.md)
 
 ## Context and Problem Statement
@@ -17,7 +19,7 @@ LAN-02 và LAN-03 yêu cầu đúng máy chủ, đúng cơ sở và có thể th
 
 ## Decision Outcome
 
-Đề xuất phương án thứ hai. Kiểm danh tính máy trước đăng nhập, còn hiệu lực khi đọc, ghi và mở luồng. Đối chiếu dấu vân tay trực tiếp tại bàn giao. Tách quản lý trạm khỏi quyền dùng chung ứng dụng. Thu hồi phải ngăn cả kết nối đang mở. Không dùng mã do JavaScript tự khai làm danh tính máy. Thử truy cập máy chủ ngoài từ hai mạng khác nhau trên cả máy tính và điện thoại được quản lý.
+Thử phương án thứ hai theo 1.11A. Chủ phòng khám xác minh và thu hồi từng trạm độc lập. Cần đủ kết quả trên hai máy, hai mạng, gồm mất máy và thay máy, trước khi xét chấp nhận cấu hình đích. Kiểm danh tính máy trước đăng nhập, còn hiệu lực khi đọc, ghi và mở luồng. Đối chiếu dấu vân tay trực tiếp tại bàn giao. Tách quản lý trạm khỏi quyền dùng chung ứng dụng. Thu hồi phải ngăn cả kết nối đang mở. Không dùng mã do JavaScript tự khai làm danh tính máy. Thử truy cập máy chủ ngoài từ hai mạng khác nhau trên cả máy tính và điện thoại được quản lý.
 
 ### Consequences
 

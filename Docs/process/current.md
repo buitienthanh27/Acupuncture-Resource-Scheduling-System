@@ -2,9 +2,15 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-G1-G4 · 28/12/2026
+
+Chủ dự án chọn [phương án A cho 14 mục](oc07-gates-local.md). Duyệt chuyển tiếp OC-01–06 và tiếp tục kiểm theo nhóm trên local. ADR-0001–0003 chấp nhận, 0004 chỉ thử chứng thư có điều kiện, 0005 hoãn, 0006 giữ ba danh mục. Ca thử đầu dùng Gợi ý. Cơ sở mới lấy kỳ 7 ngày lịch, nâng cấp giữ cấu hình. Khi tắt chức năng, kiểm quyền trước giao tệp. Không tự cấp thêm quyền hay bật nghiệp vụ hoãn.
+
+[Kiểm 1.16A và tải 8.12](evidence/oc07-gates-checks.md) · [Mục còn mở](evidence/oc07-local-queue.md). Dùng 20 phiên và 120 lượt/ngày làm giả định. Phải đo thăm dò trên máy đích, duyệt ngưỡng và chạy lại riêng. Còn chờ thiết bị, hạ tầng, đối chiếu quy trình và người ký tại cơ sở.
+
 ## OC07-94 · Chuẩn bị xét G6
 
-**28/12/2026.** Đã đồng bộ mốc tối ưu và 9.3 local `0352e33`. [Rà 78 mục](evidence/oc07-local-queue.md), [đối chiếu gói web và phục hồi hai bản](evidence/oc07-94-local.md). Phần kiểm kỹ thuật sau mốc này chờ duyệt. Giữ riêng nghiệm thu tại cơ sở, quyết định G6 và quyền triển khai.
+**28/12/2026.** Đã đồng bộ mốc tối ưu và 9.3 local `0352e33`. [Theo dõi sau khi rà 78 mục](evidence/oc07-local-queue.md), [đối chiếu gói web và phục hồi hai bản](evidence/oc07-94-local.md). Đã chốt phần chuẩn bị local tại mốc c5a395a. Giữ riêng nghiệm thu tại cơ sở, quyết định G6 và quyền triển khai.
 
 ## OC07-93 · Bốn ca ngoại lệ và bản web sau 9.1
 

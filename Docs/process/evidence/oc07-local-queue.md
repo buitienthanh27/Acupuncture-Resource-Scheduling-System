@@ -1,16 +1,16 @@
-# OC-07 · 78 mục còn mở trước khi xét phát hành
+# OC-07 · 73 mục còn mở trước khi xét phát hành
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc `0352e33` ngày 28/12/2026. Có 176/254 mục đã đánh dấu. Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc `c5a395a` ngày 28/12/2026. Có 181/254 mục đã đánh dấu. [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
 
-**41 mục** cần duyệt, hạ tầng hoặc kiểm thực tế, gồm cả 5.3 và các cổng phát hành. **26 mục** hoãn toàn phần. **11 mục** có cả phần được kiểm và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
+**36 mục** cần bằng chứng, hạ tầng hoặc kiểm thực tế, gồm cả 5.3 và các cổng phát hành. **26 mục** hoãn toàn phần. **11 mục** có cả phần được kiểm và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
 
 | Nhóm | Mã | Việc cần làm để nghiệm thu |
 | --- | --- | --- |
 | Đã kiểm local | 5.3 | Đã chốt bản local. Còn duyệt G3 cho manifest và bộ nâng cấp đích. [Đã thử hai đường cài, hoàn tác, khôi phục trước nâng cấp và hai bản sao web](oc07-53-upgrade-restore.md). |
-| Cần duyệt | 1.2, 1.6 | Cơ sở chốt tải, số máy, số ca, mốc phản hồi và tiêu chí khi mất mạng. Chỉ số mô phỏng chưa là ngưỡng nghiệm thu. |
-| Cần duyệt | 1.3, 1.4, 1.5, 1.13, 1.19 | Diễn lại quy trình kiêm nhiệm, dùng sổ, sai lệch từng buổi, dữ liệu thiếu, mốc khám và lịch nghỉ với đúng người làm. |
-| Cần duyệt | 1.7, 1.8, 1.9, 1.10, 1.11, 1.12 | Duyệt phạm vi chuyển từ một máy, phân quyền, quyết định kiến trúc, migration, bản chuẩn và phương án quay lui theo G2–G4. |
-| Cần duyệt | 1.16 | Chốt mẫu dữ liệu và cách xử lý tệp đang xuất lúc tắt tính năng. |
+| Cần bằng chứng | 1.2, 1.6 | Đã chọn giả định 20 phiên và 120 lượt/ngày. Chờ số máy, ngân sách, người trực, đo thăm dò trên mạng đích và duyệt ngưỡng trước lượt nghiệm thu riêng. |
+| Cần bằng chứng | 1.3, 1.4, 1.5, 1.13, 1.19 | Diễn lại quy trình kiêm nhiệm, dùng sổ, sai lệch từng buổi, dữ liệu thiếu, mốc khám và lịch nghỉ với đúng người làm. |
+| Cần bằng chứng | 1.11 | Đã chốt trạng thái từng ADR. Chờ thử chứng thư trên hai thiết bị, hai mạng, đối chiếu migration và cấu hình đích trước khi đồng bộ bản chuẩn. |
+| Cần bằng chứng | 1.16 | Đã có nguyên tắc tệp và bằng chứng Excel local. Kiểm mẫu ẩn danh, hai trạm, thời điểm nhận tệp, thu hồi và nhắc xuất lại. |
 | Đã hoãn | 1.14, 4.27, 5.14, 6.15, 7.36, 8.15 | Hoãn QR và ảnh căn cước đến khi có mẫu giả, máy quét, quyền và thời hạn giữ. Phần nhập tay và quyền xem đợt không phụ thuộc ảnh. |
 | Đã hoãn | 1.15, 1.17, 2.19, 2.20, 2.21, 3.7, 3.8, 4.30, 4.31, 4.32, 4.33, 4.42, 5.19, 5.20, 5.21, 6.17, 7.27, 7.37, 7.38 | Đợt sau mới chốt giá, công, phân bổ, sửa giá, đối soát tiền và tệp giá trị. Không cộng tiền vào báo cáo vận hành. |
 | Ghép phần hoãn | 1.20, 4.35, 5.24, 6.18, 6.21, 7.40, 7.42, 7.46, 8.18, 8.20 | Giữ bằng chứng riêng cho chồng pha, công tắc, kỳ, thu hồi quyền, khôi phục và báo cáo hoạt động. Còn phần giá, phân bổ hoặc ảnh. 1.20 và 8.20 cần mẫu đối chiếu từ cơ sở. |
@@ -19,7 +19,7 @@
 | VPS và phục hồi | 8.9, 8.10, 8.22, 8.23, 8.24 | Diễn tập với chủ giữ khóa và máy phục hồi riêng. Đo cron qua nửa đêm, chạy bù, WAL, hai bản tốt, dung lượng, RPO và RTO đến lúc đối chiếu xong. |
 | Ghép phần hoãn | 8.17 | [Đã kiểm hai phiên](oc07-report-stations.md) trên báo cáo vận hành, ngày và ra viện. Chờ POS-22-S3 về báo cáo giá trị bảy trang, cùng 5.21 và 7.37. |
 | Thiết bị và UAT | 6.11, 7.41, 8.13, 8.16, 8.19, 8.25 | Chạy hai thiết bị đích và trạm dùng chung với dữ liệu giả. Kiểm thu hồi, mất Internet trước và sau ghi, tranh chấp và trạng thái sau tải lại. |
-| Thiết bị và UAT | 8.11, 8.12 | Đo lại tải hỗn hợp, độ trễ và tài nguyên theo hồ sơ tải đã duyệt ở 1.2 và 1.6. |
+| Thiết bị và UAT | 8.11, 8.12 | [Đã thử 20 phiên và báo cáo khi sao lưu](oc07-gates-checks.md). Đo lại độ trễ và tài nguyên theo hồ sơ tải được chốt sau thăm dò 1.2 và 1.6. |
 | Thiết bị và UAT | 8.14, 9.3 | Đại diện sáu vị trí diễn lại ca khám và ngoại lệ trên bản được chọn. Người phụ trách ký kết quả của chính họ. [Bốn ca 9.3 và phiếu ghi kết quả](oc07-93-uat.md). |
 | Phát hành | 9.4, 9.5, 9.6 | Rà G5 đúng phiên bản đích trước khi G6 quyết định phát hành theo bằng chứng. Khi có quyền triển khai riêng mới chuyển dữ liệu và thử từng vai trò sau phát hành theo G7. |
 

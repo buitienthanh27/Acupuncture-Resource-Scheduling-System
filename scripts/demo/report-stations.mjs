@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {strFromU8,unzipSync} from 'fflate'
+import {reportReference,verifyReportRows} from './report-sample.mjs'
 import {request} from 'playwright-core'
 
 const api='/api/v1/'
@@ -53,30 +54,11 @@ async function compare({pool,client,username,paths,source,revision}){
   const list=await json(client,paths.list)
   const detail=await json(client,paths.detail)
   const kpi=await json(client,paths.kpi)
-  assert.equal(day.revision,revision.board)
-  assert.equal(kpi.revision,revision.board)
-  assert.equal(day.rowCount,2)
-  assert.equal(day.distinctExecutions,2)
-  assert.equal(day.patients,1)
-  assert.deepEqual(list.rows,[detail.course])
-  assert.equal(detail.course.courseId,source[0].course)
-  assert.equal(detail.course.completed,1)
-  assert.equal(detail.course.discharged,null)
-  assert.deepEqual(detail.executions,day.rows)
-  assert.equal(day.rows.flatMap(r=>r.staff).length,3)
+  verifyReportRows({day,list,detail,kpi},source,revision)
   const daily=await sheet(pool,client,username,paths.dailyFile,true,revision.board)
   const exit=await sheet(pool,client,username,paths.exitFile,false,revision.board)
   assert.ok(exit.summary.includes(source[0].course)&&exit.summary.includes('Chờ ra viện'))
   for(const [index,step] of source.entries()){
-    const row=day.rows[index]
-    assert.equal(row.procedureExecutionId,step.execution)
-    assert.equal(row.visitId,step.visit)
-    assert.equal(row.sessionId,step.session)
-    assert.equal(row.courseId,step.course)
-    assert.equal(row.methodCode,step.method)
-    assert.equal(row.patientCode,step.patient)
-    const periods=row.staff.flatMap(e=>e.periods.map(p=>({code:e.employeeCode,start:p.start,end:p.end})))
-    assert.deepEqual(periods,step.periods)
     assert.ok(daily.data[index].includes(step.execution))
     for(const xml of [daily.data[index],exit.data[index]]){
       for(const value of [step.method,step.visit,step.course,step.patient])assert.ok(xml.includes(value))
@@ -91,20 +73,7 @@ async function compare({pool,client,username,paths,source,revision}){
 }
 
 export async function checkReportStations({pool,page,shot,browser,demo,technician,course,today}){
-  const query='?from='+today+'&to='+today
-  const paths={day:'reports/daily-executions?date='+today,dailyFile:'reports/daily-executions.xlsx?date='+today,
-    list:'reports/discharges'+query,detail:'reports/discharges'+query+'&courseId='+course,
-    exitFile:'reports/discharges.xlsx'+query,kpi:'reports/kpis?date='+today,kpiFile:'reports/kpis.xlsx?date='+today}
-  const {rows:source}=await pool.query(`SELECT p.internal_code AS patient,v.id AS visit,v.course_id AS course,
-    t.id AS session,s.procedure_execution_id AS execution,m.code AS method,
-    jsonb_agg(jsonb_build_object('code',e.code,'start',seg->'start','end',seg->'end') ORDER BY seg->'start') AS periods
-    FROM patients p JOIN visits v ON v.patient_id=p.id JOIN treatment_sessions t ON t.visit_id=v.id
-    JOIN treatment_session_steps s ON s.session_id=t.id JOIN procedures m ON m.id=s.procedure_id
-    CROSS JOIN LATERAL jsonb_array_elements(s.effective_segments) seg
-    JOIN employees e ON e.id=(seg->>'employeeId')::uuid
-    WHERE v.course_id=$1 AND s.status='COMPLETED'
-    GROUP BY p.id,v.id,t.id,s.id,m.id ORDER BY s.actual_started_at`,[course])
-  assert.deepEqual(source.map(x=>x.periods.map(p=>p.code)),[['CF7-T3','CF7-T2'],['CF7-T4']])
+  const {paths,source}=await reportReference(pool,course,today)
   const context=await browser.newContext({baseURL:demo.origin,viewport:{width:1024,height:768}})
   const remote=await context.newPage()
   remote.setDefaultTimeout(12000)

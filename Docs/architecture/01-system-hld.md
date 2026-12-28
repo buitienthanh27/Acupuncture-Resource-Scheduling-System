@@ -1,5 +1,7 @@
 # 01. System HLD — ClinicFlow
 
+**[OC-07 · 28/12/2026](../process/oc07-gates-local.md)** · 1.7A và 1.10A chọn web. Trình duyệt chỉ là trạm. Máy chủ giữ điều phối, nhắc việc, phiên và một nguồn ghi. ADR-0001–0003 đã duyệt. ADR-0004 còn thử mTLS, chưa cho phép mở ra Internet.
+
 > **[OC-07 · Bệnh nhân BN01A–BN08A](../requirements/oc07-patient-review.md)** · Phạm vi web đã chốt ngày 23/12/2026. Cùng một người và lượt đi qua Tiếp nhận, Bác sĩ, Điều phối và các vị trí tiếp theo. Tra cứu không ghi nhận có mặt. Xác nhận tại quầy trả lượt và bước tiếp theo, kể cả khi còn chờ đo.
 
 > **OC-07 · Hệ thống**. Website cùng nguồn React và Express. Thử tại `http://localhost:5173`, triển khai ngoài máy qua HTTPS. Phần Windows bên dưới chỉ dùng để đối chiếu. Xem [quyết định B/A/B](../process/current.md#oc07-system).

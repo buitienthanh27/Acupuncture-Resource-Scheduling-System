@@ -262,7 +262,7 @@ try{
     // The load sample is separate from the two retained restore checkpoints.
     const {stationLoad}=await import('./demo/station-load.mjs')
     const {deskLoad}=await import('./demo/desk-load.mjs')
-    for(const [name,exercise] of [['station',run=>stationLoad(db,loginPassword,run)],['portal',deskLoad]]){
+    for(const [name,exercise] of [['station',run=>stationLoad(db,loginPassword,run)],['portal',deskLoad],['reports',run=>deskLoad(run,{reports:true})]]){
       const measurement=join(dir,'measurement-'+name)
       await mkdir(measurement,{mode:0o700})
       await writePrivate(join(measurement,'dataset.id'),cfg.datasetId)

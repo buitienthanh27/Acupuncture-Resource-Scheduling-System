@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict'
 import {setTimeout as delay} from 'node:timers/promises'
 import {sandbox} from './database.mjs'
+import {seedReportSample,reportReference,verifyReportRows} from './report-sample.mjs'
 import {startLocalWeb} from '../web.mjs'
 
-export async function deskLoad(backup){
+export async function deskLoad(backup,{reports=false}={}){
   let db
-  const site=await startLocalWeb({port:0,createDb:async()=>{db=await sandbox();return db}})
+  const site=await startLocalWeb({port:0,dispatch:reports,createDb:async()=>{db=await sandbox();return db}})
   const sessions=new Set()
   async function login(username){
     const headers={Origin:site.origin,'Content-Type':'application/json',
@@ -16,6 +17,7 @@ export async function deskLoad(backup){
         body:body&&JSON.stringify(body),signal:AbortSignal.timeout(15000),redirect:'error'})
       const json=await res.json()
       assert.equal(res.status,200,path+' '+(json.error?.code??res.status))
+      if(path.startsWith('reports/'))assert.match(res.headers.get('cache-control')??'',/no-store/)
       if(path==='auth/login'){
         headers.Cookie=res.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')
         assert.ok(headers.Cookie&&json.csrfToken)
@@ -31,9 +33,15 @@ export async function deskLoad(backup){
     const workers=[]
     for(let n=0;n<20;n++){
       const role=n<4?'reception':n===4?'dispatch':n===5?'owner':['guide','tech2','records','doctor'][n%4]
-      workers.push({role,api:await login(role)})
+      if(reports&&(n===6||n===7))workers.push({role:'reports',api:await login(n===6?'owner':'leader')})
+      else workers.push({role,api:await login(role)})
     }
     assert.equal(sessions.size,20)
+    let reference
+    if(reports){
+      const {course,today}=await seedReportSample(db.pool)
+      reference={...await reportReference(db.pool,course,today),course,today}
+    }
     const owner=workers[5].api
     const {value:board}=await owner('dispatch/board')
     const pkg=(await db.pool.query("SELECT id FROM service_packages WHERE code='PKG_M'")).rows[0]
@@ -43,15 +51,29 @@ export async function deskLoad(backup){
       (SELECT count(*) FROM treatment_orders) AS orders,(SELECT count(*) FROM visits) AS visits
       FROM clinic_operational_state WHERE id=1`)).rows
     const before=await snapshot()
-    console.info('8.12 · local portal',sessions.size,'sessions',board.visits.length,'board entries',board.beds.length,'resources')
+    console.info('8.12 ·',reports?'reports + portal':'local portal',sessions.size,'sessions',board.visits.length,'board entries',board.beds.length,'resources')
     async function stage(label,repeat){
       const metrics={search:[],plan:[],forecast:[],list:[]}
+      if(reports)Object.assign(metrics,{day:[],listExits:[],course:[],kpi:[]})
       let round=0,peak=0
       const states=new Set(),totals=new Set()
       do{
         const results=await Promise.allSettled(workers.map(async({api,role},n)=>{
           const began=performance.now()
-          if(role==='reception'){
+          if(role==='reports'){
+            const {paths,source}=reference
+            const timed=async(key,path)=>{
+              const start=performance.now()
+              const data=await api(path)
+              metrics[key].push(performance.now()-start)
+              return data
+            }
+            const day=await timed('day',paths.day)
+            const list=await timed('listExits',paths.list)
+            const detail=await timed('course',paths.detail)
+            const kpi=await timed('kpi',paths.kpi)
+            verifyReportRows({day,list,detail,kpi},source,{board:String(before[0].board_revision)})
+          }else if(role==='reception'){
             const term='BN-00'+(n+1)
             const found=await api('patients/lookup',{term})
             assert.equal(found.length,1)
@@ -88,10 +110,11 @@ export async function deskLoad(backup){
         await delay(80)
       }while(true)
       const values=Object.entries(metrics).map(([k,v])=>{
+        assert.ok(v.length>0,k)
         v.sort((a,b)=>a-b)
         return [k,{ok:v.length,p50:Math.round(v[Math.ceil(v.length/2)-1]),p95:Math.round(v[Math.ceil(.95*v.length)-1])}]
       })
-      console.info('8.12 ·',label,JSON.stringify({...Object.fromEntries(values),forecastStatus:[...states],totals:[...totals],errors:0,nodeRssMiB:Math.ceil(peak/2**20)}))
+      console.info('8.12 ·',reports?'reports-'+label:label,JSON.stringify({...Object.fromEntries(values),forecastStatus:[...states],totals:[...totals],errors:0,nodeRssMiB:Math.ceil(peak/2**20)}))
     }
     await stage('cold',()=>false)
     await stage('repeated',n=>n<10)
@@ -102,6 +125,7 @@ export async function deskLoad(backup){
       assert.equal(both[0].value.status,'CREATED')
     }
     assert.deepEqual(await snapshot(),before)
+    if(reference)assert.deepEqual((await reportReference(db.pool,reference.course,reference.today)).source,reference.source)
     console.info('8.12 · no writes to schedule, orders or holds OK')
   }finally{await site.close()}
 }

@@ -1,6 +1,8 @@
 # OC-07 · Website nhiều vị trí trong một phòng khám
 
-**Proposed · v0.4 · 22/12/2026** · [Yêu cầu và W1–W9](../../../Docs/requirements/oc07-web-review.md) · [Tám bản ghi](../../../Docs/requirements/oc07-trao-doi-2026-12-22.md) · [112 mục gốc](../../../Docs/requirements/oc07-decisions.md) · [Nhật ký thay đổi](../../../Docs/process/records.md#cr-oc07-web-20261222). Chủ dự án đã quyết định W1–W9. Phạm vi duyệt kỹ thuật và triển khai thực tế theo từng mốc.
+**Đang triển khai local · 28/12/2026** · [14 quyết định A, phạm vi G1–G4 và phần chờ cơ sở](../../../Docs/process/oc07-gates-local.md)
+
+**Đề xuất gốc · v0.4 · 22/12/2026** · [Yêu cầu và W1–W9](../../../Docs/requirements/oc07-web-review.md) · [Tám bản ghi](../../../Docs/requirements/oc07-trao-doi-2026-12-22.md) · [112 mục gốc](../../../Docs/requirements/oc07-decisions.md) · [Nhật ký thay đổi](../../../Docs/process/records.md#cr-oc07-web-20261222). Chủ dự án đã quyết định W1–W9. Phạm vi duyệt kỹ thuật và triển khai thực tế theo từng mốc.
 
 ## Why
 

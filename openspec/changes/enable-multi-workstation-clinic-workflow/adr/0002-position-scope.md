@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed
+Accepted
+
+28/12/2026 · [Chủ dự án chọn 1.11A](../../../../Docs/process/oc07-gates-local.md). Cấp quyền theo vị trí hiện hành, hành động và việc được giao. Không cộng quyền giữa các vị trí.
 
 OC-07 · 20/12/2026 · [Yêu cầu thay đổi](../../../../Docs/process/records.md#cr-oc07-20261220) · [Thiết kế](../design.md)
 
@@ -17,7 +19,7 @@ POS-01, POS-03 và POS-04 yêu cầu bác sĩ và kỹ thuật viên tự xác n
 
 ## Decision Outcome
 
-Đề xuất phương án thứ hai để mỗi xác nhận có một thẩm quyền xác định. Dùng lại tài khoản cá nhân và user_roles, kiểm liên kết nhân viên, nhiệm vụ hiện hành và năng lực theo pha. Giữ tập quyền hiện có của quầy thành danh sách tường minh. Tiếp nhận và Điều phối tách riêng, thêm Hướng dẫn theo POS-28 bên cạnh năm vị trí gốc và hai vai trò quản lý. Hướng dẫn được giao kiêm nhiệm tường minh, không tự có quyền thực hiện. W6B cho cấp quyền ghi thay tách riêng khỏi hướng dẫn, yêu cầu căn cứ đúng lượt và nhật ký người ghi khác người thực hiện. Bác sĩ kiêm Hồ sơ phải có quyền hoàn thiện riêng theo POS-30. Cấp từng quyền hẹp trong ngữ cảnh hiện hành. Một người đủ quyền được chuẩn bị và xác nhận nhóm lịch sử cùng phiên. Đổi vị trí thu hồi phiên trước. Bác sĩ xử lý danh sách chung theo loại yêu cầu mà không nhận toàn bộ lượt. Khóa theo phạm vi cả khi đọc chi tiết, nhận thông báo hoặc thử lại lệnh.
+Chọn phương án thứ hai để mỗi xác nhận có một thẩm quyền xác định. Dùng lại tài khoản cá nhân và user_roles, kiểm liên kết nhân viên, nhiệm vụ hiện hành và năng lực theo pha. Giữ tập quyền hiện có của quầy thành danh sách tường minh. Tiếp nhận và Điều phối tách riêng, thêm Hướng dẫn theo POS-28 bên cạnh năm vị trí gốc và hai vai trò quản lý. Hướng dẫn được giao kiêm nhiệm tường minh, không tự có quyền thực hiện. W6B cho cấp quyền ghi thay tách riêng khỏi hướng dẫn, yêu cầu căn cứ đúng lượt và nhật ký người ghi khác người thực hiện. Bác sĩ kiêm Hồ sơ phải có quyền hoàn thiện riêng theo POS-30. Cấp từng quyền hẹp trong ngữ cảnh hiện hành. Một người đủ quyền được chuẩn bị và xác nhận nhóm lịch sử cùng phiên. Đổi vị trí thu hồi phiên trước. Bác sĩ xử lý danh sách chung theo loại yêu cầu mà không nhận toàn bộ lượt. Khóa theo phạm vi cả khi đọc chi tiết, nhận thông báo hoặc thử lại lệnh.
 
 Cập nhật D10–11 theo [đối chiếu BRD](../../../../Docs/requirements/oc07-brd-review.md). Chỉ tài khoản liên kết nhân viên y tế đang hoạt động có quyền Đo riêng mới được xác nhận. Tiếp nhận đo cho hàng chờ ca hiện hành. Bác sĩ và Hướng dẫn chỉ đo cho lượt được giao. Điều phối giao Hướng dẫn đích danh. Người khác không nhận hoặc hoàn thành thay chỉ nhờ cùng vị trí.
 

@@ -677,6 +677,12 @@ OWNER/ADMIN SHALL được bật tắt riêng QR, nháp qua Hồ sơ, nhập l�
 - **WHEN** cấp thêm thiết bị, nâng cấp hoặc phục hồi rồi bật lại
 - **THEN** giữ lựa chọn đã lưu, xem được cả giai đoạn tắt với giá, người, đoạn, công đoạn chính và chế độ đúng phiên bản, không nhập lại
 
+#### Scenario: POS-24-S5 Tắt khi đang tạo tệp theo 1.16A
+- **GIVEN** người dùng có quyền và đã yêu cầu tệp thuộc chức năng đang bật
+- **WHEN** trạm khác tắt chức năng hoặc thu hồi quyền trước bước giao tệp
+- **THEN** máy chủ kiểm lại và từ chối giao, không trả nội dung, không đánh dấu đã lưu hay xóa nhắc hiện có
+- **AND** tệp đã giao trước mốc tắt không bị coi là đã thu hồi, chức năng độc lập giữ nguyên
+
 ### Requirement: POS-25 Danh mục loại và mẫu chi tiết
 Mỗi bệnh chi tiết SHALL thuộc một nhóm. Mỗi nhóm có một mẫu hiện hành có phiên bản. Bác sĩ chọn bệnh chính và kèm trên lượt, chỉnh mã, thủ thuật, số buổi và ghi chú trước ký. Gói chỉ chọn nhanh. Kết hợp cần phiên bản được duyệt, có hiệu lực cho loại chính và cặp pha đúng chiều. Thiếu, tắt, sai bản hoặc chưa rõ thì không kết hợp. Tách quyền kết hợp, kiêm nhiệm, người làm theo pha và rà giới hạn POS-11.
 
@@ -736,7 +742,7 @@ Mỗi bệnh chi tiết SHALL thuộc một nhóm. Mỗi nhóm có một mẫu h
 - **AND** lệnh SQL và Drizzle trong một giao dịch đọc được thay đổi của nhau, cùng rollback khi lỗi và không ghi trùng khi hai người sửa cùng phiên bản
 
 ### Requirement: POS-26 Xuất hồ sơ theo kỳ
-Hệ thống SHALL lập danh sách xuất theo chính sách có phiên bản, khởi tạo 7 ngày. Cấu hình ngày lịch hoặc ngày thực điều trị, hỗ trợ lịch tuần và ngày nghỉ lễ. Chỉ tổng hợp dịch vụ thực, tách kỳ xuất khỏi sao chép và ra viện. Người có quyền xác nhận xuất đúng phiên bản.
+Hệ thống SHALL lập danh sách xuất theo chính sách có phiên bản, khởi tạo 7 ngày lịch cho cơ sở mới, giữ chính sách hiện hành khi nâng cấp. Cấu hình ngày lịch hoặc ngày thực điều trị, hỗ trợ lịch tuần và ngày nghỉ lễ. Chỉ tổng hợp dịch vụ thực, tách kỳ xuất khỏi sao chép và ra viện. Người có quyền xác nhận xuất đúng phiên bản.
 
 #### Scenario: POS-26-S1 Đến kỳ theo ngày lịch
 - **GIVEN** đợt theo ngày lịch bắt đầu ngày 01, vắng ngày 03 và còn điều trị

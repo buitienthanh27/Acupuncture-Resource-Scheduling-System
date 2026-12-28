@@ -7,6 +7,8 @@ context: |
   on the server. Never infer medical privileges, duty or performer from a login.
   See Docs/process/current.md for the current decisions. Look up by requirement
   ID. Do not load historical Windows decisions as current instructions.
+  See Docs/process/oc07-gates-local.md for OC-07 G1-G4. Local trials only.
+  Separate exploratory load measurements from approved acceptance runs.
   Follow Docs/process/yhct-vietnam.md. Check official Vietnamese sources first
   for applicable constraints. Base custom workflows on relevant client recording
   excerpts and approved decisions. Flag conflicts before changing business rules.

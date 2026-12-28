@@ -121,6 +121,7 @@ Sau khi đã khởi động PostgreSQL thử và build web, chạy `node --env-f
 | `npm run lint` và `npm run typecheck` | Kiến trúc và TypeScript |
 | `npm test` | Unit, HTTP và component |
 | `npm run test:pg` | PostgreSQL trong môi trường thử |
+| `node scripts/oc07-restore-drill.mjs --load` | Sau khi dựng web và chuẩn bị PostgreSQL 18 thử, đo 20 phiên với báo cáo, lịch và tra cứu trong lúc sao lưu. [Điều kiện kiểm](Docs/process/oc07-gates-local.md) và [kết quả](Docs/process/evidence/oc07-gates-checks.md). Chạy riêng với bộ hồi quy để tránh nhiễu. |
 | `npm run verify:local` | [Kiểm tra bản web local](Docs/process/evidence/oc07-local-workflow.md) với PostgreSQL 18 thử đang chạy, Chrome hoặc Edge. 14 bước gồm kiểm thành phần gói, đối soát báo cáo hai trạm và kiểm lại nguồn, bản dựng, migration. Chỉ dùng kết quả có `passed: true` trong `tmp/oc07-check-*/checks.json`. Xem [phạm vi gói thử và G6](Docs/process/evidence/oc07-94-local.md). |
 | `node scripts/web/candidate.mjs <thư-mục-candidate> <sha256>` | Kiểm lại bản sao nguyên vẹn bằng dấu `candidate.sha256` đã lưu riêng từ lượt đạt. Không cài phụ thuộc hay thêm tệp vào thư mục dùng để đối chiếu. |
 | `npm run test:report-stations` | [Đối soát báo cáo trên hai trạm](Docs/process/evidence/oc07-report-stations.md), Excel, thay đổi cấu hình và thu hồi quyền trong PostgreSQL thử. Thêm `-- --headed` để xem Chrome. |

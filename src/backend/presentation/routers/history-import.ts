@@ -81,7 +81,10 @@ function mountWorkbook<Credential>(router:Router,auth:RequestHandler,open:OpenWo
   const base='/intake/history/'
   router.get(base+'template',auth,async(_req,res)=>{
     const {api,actor,finish}=await open(res.locals.credential,'template')
-    const file=await api.template(actor??res.locals.actor)
+    const file=await api.template(actor??res.locals.actor).catch(async error=>{
+      await finish?.('TEMPLATE_V1','FAILED',0)
+      throw error
+    })
     await finish?.('TEMPLATE_V1','OK',0)
     res.attachment('ClinicFlow-History-v1.xlsx').send(file)
   })
@@ -100,26 +103,28 @@ function mountWorkbook<Credential>(router:Router,auth:RequestHandler,open:OpenWo
       const bytes=Buffer.from(file,'base64')
       requireFact(bytes.toString('base64')===file,'INVALID_WORKBOOK')
       const source=api.digest(file)
-      try{
+      const prepare=async()=>{
         const input={rows:await api.read(bytes),digest:source}
         if(preview){
           const result=await api.preview.execute(actor,input,op==='verify')
           const invalid=result.groups.filter(g=>g.problems.length).length
-          await finish?.(source,invalid?'HAS_ERRORS':'OK',invalid)
-          res.json(op==='errors'?{file:source,groups:result.groups.map(({group,code,problems})=>({group,code,problems}))}:result)
-          return
+          const payload=op==='errors'?{file:source,groups:result.groups.map(({group,code,problems})=>({group,code,problems}))}:result
+          return {payload,status:invalid?'HAS_ERRORS':'OK',count:invalid}
         }
         const body=write.parse(req.body)
         const user:Identity={actor,key:z.string().min(1).max(128).parse(req.get('Idempotency-Key')),
           epoch:body.expectedRecoveryEpoch,expectedConfigVersion:body.expectedConfigVersion,reason:body.reason}
         const result=await api.confirm.execute(user,input,body.decisions,op==='verify')
         const done=result.results.filter(r=>r.status==='IMPORTED'||r.status==='VERIFIED').length
-        await finish?.(source,done===result.results.length?'OK':done?'PARTIAL':'REJECTED',done)
-        res.json(result)
-      }catch(error){
+        return {payload:result,status:done===result.results.length?'OK':done?'PARTIAL':'REJECTED',count:done}
+      }
+      const response=await prepare().catch(async error=>{
         await finish?.(source,'FAILED',0)
         throw error
-      }
+      })
+      // The delivery check records its own denial. Never retry it as a preparation failure.
+      await finish?.(source,response.status,response.count)
+      res.json(response.payload)
     })
   }
 }

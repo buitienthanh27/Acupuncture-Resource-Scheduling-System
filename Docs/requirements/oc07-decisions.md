@@ -37,9 +37,9 @@ Mốc nguồn ghi âm được nhóm trong [bảng đối chiếu](oc07-review.m
 
 | Nguồn | Nội dung gốc và tác động mới | Ca chính | Việc liên quan |
 |---|---|---|---|
-| [Q17C](../process/records.md#oc07-q17-20261220) | Hướng 17C, xử lý sai lệch trong đợt, rà tổng thể cuối đợt. Chờ xác minh G2. | POS-15-S4, POS-30-S2 | 4.24, 4.41, 6.14, 7.42, 7.46 |
+| [Q17C](../process/records.md#oc07-q17-20261220) | [1.5A](../process/oc07-gates-local.md) xử lý sai lệch từng lượt, rà cuối đợt. Chờ diễn tại cơ sở. | POS-15-S4, POS-30-S2 | 4.24, 4.41, 6.14, 7.42, 7.46 |
 | [Q18A](../process/records.md#oc07-q18-20261220) | Một yêu cầu bổ sung chỉ rõ mục thiếu hoặc sai và lý do. | POS-15-S3 | 4.24 |
-| [Q19A](../process/records.md#oc07-q19-20261220) | Đề xuất 19A, hoàn thiện và ghi nhận ra viện một lần sau đóng chuyên môn. Chờ G2. | POS-15-S4, POS-26-S1 | 1.19, 2.26, 4.24, 4.37, 6.14, 7.42, 8.20 |
+| [Q19A](../process/records.md#oc07-q19-20261220) | [1.5A](../process/oc07-gates-local.md) gộp sau đóng chuyên môn khi đủ căn cứ và người được giao có cả hai quyền. Còn lại tách bước. | POS-15-S4, POS-26-S1 | 1.19, 2.26, 4.24, 4.37, 6.14, 7.42, 8.20 |
 | [Q20A](../process/records.md#oc07-q20-20261220) | Xin dừng sớm giữ tiến độ thực và lý do, không tạo buổi chưa làm. | POS-15-S1, POS-15-S2 | 4.23, 7.34 |
 | [Q21C](../process/records.md#oc07-q21-20261220) | Khi kết thúc sớm, Hồ sơ đối chiếu xác nhận bác sĩ trên máy hoặc giấy trước ra viện. | POS-15-S4 | 4.24, 6.14 |
 | [Q22A](../process/records.md#oc07-q22-20261220) | Đợt cũ đã đóng chỉ lưu lịch sử, đợt dở tiếp tục đúng tiến độ. | POS-18-S1 | 4.28 |

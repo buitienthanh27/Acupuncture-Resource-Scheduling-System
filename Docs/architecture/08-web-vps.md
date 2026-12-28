@@ -1,5 +1,7 @@
 # OC-07 · Một tên miền và một VPS cho phòng khám
 
+**[OC-07 · 28/12/2026](../process/oc07-gates-local.md)** · 1.2A, 1.6A, 1.10A và 1.11A giữ một tên miền, một VPS có thể mở rộng, bản dự phòng độc lập và người giữ khóa trước vận hành thật. Mô phỏng 20 phiên và dự toán 120 lượt/ngày. Đo hai lượt tách biệt trên hạ tầng đích, chốt ngưỡng ở giữa. Chưa chốt ngân sách mua, cấu hình mTLS hay SLA.
+
 **22/12/2026 · Phương án mua và vận hành để review.** Chủ dự án dự kiến dùng một tên miền, một VPS và cron lúc 00:00 mỗi ngày, giữ hai phiên bản gần nhất. [Quyết định W1–W9](../requirements/oc07-web-review.md) xác định website có truy cập từ xa. Chưa chọn nhà cung cấp, mua dịch vụ, đổi DNS, cài cron hoặc sao chép hồ sơ thật.
 
 ## Chọn cấu hình

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {seedReportSample} from './demo/report-sample.mjs'
 import {checkReportStations} from './demo/report-stations.mjs'
 import {capture} from './demo/workspace-readiness.mjs'
 
@@ -95,25 +96,7 @@ export async function testOverview({pool,browser,demo,desk,board,write,shot,tech
 
 // A reserved demonstration visit becomes a closed, reconciled case in this isolated schema only.
 async function testReports({pool,page,shot,desk,demo}){
-  const {rows:[{course}]}=await pool.query(`SELECT c.id AS course FROM treatment_courses c JOIN patients p ON c.patient_id=p.id
-    WHERE p.internal_code='CF7-12'`)
-  await pool.query(`UPDATE treatment_session_steps s SET status='COMPLETED',actual_started_at=date_trunc('milliseconds',now())-interval '2 minutes',
-      actual_ended_at=now()-interval '15 seconds',effective_segments=jsonb_build_array(
-        jsonb_build_object('id',uuidv4(),'actorId',(SELECT id FROM users WHERE username='owner'),'source','Web test','kind','DIRECT','employeeId',s.assigned_employee_id,'start',floor(extract(epoch FROM now())*1000)-120000,
-          'end',floor(extract(epoch FROM now())*1000)-71000),
-        jsonb_build_object('id',uuidv4(),'actorId',(SELECT id FROM users WHERE username='owner'),'source','Web test','kind','DIRECT','employeeId',(SELECT id FROM employees WHERE code='CF7-T2'),
-          'start',floor(extract(epoch FROM now())*1000)-65000,'end',floor(extract(epoch FROM now())*1000)-15000))
-      FROM treatment_sessions t JOIN visits v ON v.id=t.visit_id WHERE t.id=s.session_id AND v.course_id=$1`,[course])
-  await pool.query(await readFile('tests/integration/fixtures/oc07-report-step.sql','utf8'),[course])
-  await pool.query(`UPDATE treatment_sessions t SET status='COMPLETED',actual_started_at=(SELECT min(actual_started_at)
-      FROM treatment_session_steps WHERE session_id=t.id),actual_treatment_end_at=(SELECT max(actual_ended_at)
-      FROM treatment_session_steps WHERE session_id=t.id),treatment_outcome='NORMAL'
-      FROM visits v WHERE t.visit_id=v.id AND v.course_id=$1`,[course])
-  await pool.query("UPDATE visits SET status='COMPLETED',counted_in_course=true,course_counted_at=now() WHERE course_id=$1",[course])
-  await pool.query(`UPDATE treatment_courses SET status='COMPLETED',completed_sessions=1,completed_at=now(),
-    closure_decision='Kết thúc đợt thử',record_completed_at=now(),record_completed_by=(SELECT id FROM users WHERE username='owner')
-    WHERE id=$1`,[course])
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(Date.now())
+  const {course,today}=await seedReportSample(pool)
   const query='?from='+today+'&to='+today
   for(const suffix of [query,query+'&courseId='+course,'.xlsx'+query])
     assert.ok([401,403,404].includes((await desk.request.get(demo.origin+'/api/v1/reports/discharges'+suffix)).status()))

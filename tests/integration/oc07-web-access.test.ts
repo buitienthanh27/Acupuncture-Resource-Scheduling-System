@@ -6,6 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Pool } from 'pg'
 import { afterAll, beforeAll, beforeEach, afterEach, expect, it, vi } from 'vitest'
+import {PgExportLog} from '../../src/backend/infrastructure/repositories/identity/export-log.js'
+import {historyLine,workbook} from '../history-fixture.js'
+import * as files from '../../src/backend/infrastructure/excel/history-workbook.js'
+import {PreviewTreatmentHistory} from '../../src/backend/application/use-cases/patients/history-import.js'
 import { readMigration } from '../migrations.js'
 import { call, certificates, hostConfig } from '../web-certificates.js'
 import { composeWebAccess } from '../../src/backend/bootstrap/web-access.js'
@@ -420,6 +424,64 @@ const list = (headers: object, suffix = '') => call(host.port,tls.a,'/api/v1/wor
 async function asUser(username: string, position: string) {
   return cookies(await api(tls.a,'login',{}, { username, password, position }))
 }
+it('POS-24-S5 rechecks access before delivery, preserves reminders and logs a single decision',async()=>{
+  const exports=new PgExportLog(db.tx.resolve)
+  const pending=()=>db.tx.run(tx=>exports.pending(tx))
+  await db.pool.query(`INSERT INTO audit_logs(id,actor_user_id,action_code,entity_type,entity_id,after_state)
+    VALUES(uuidv4(),$1,'DAILY_EXPORT_INVALIDATED','DAILY_EXPORT','2001-01-12','{"revision":"12"}')`,[owner])
+  const before=await pending()
+  expect(before).toContainEqual(expect.objectContaining({date:'2001-01-12',revision:'12'}))
+  const scope=" WHERE user_id=$1 AND position='RECORDS'"
+  await db.pool.query("UPDATE user_positions SET permissions=permissions||ARRAY['HISTORY_TEMPLATE','HISTORY_UPLOAD','HISTORY_PREVIEW','HISTORY_ERRORS']"+scope,[worker])
+  let headers={...base,...await asUser('staff','RECORDS')}
+  const get=(op:string,body?:object)=>call(host.port,tls.a,'/api/v1/intake/history/'+op,headers,body)
+  const log=async()=>(await db.pool.query(`SELECT action_code,after_state->>'status' AS status
+    FROM audit_logs WHERE actor_user_id=$1 AND action_code IN ('WEB_HISTORY_TEMPLATE','WEB_HISTORY_ERRORS') ORDER BY action_code`,[worker])).rows
+  const refused=(reply:Awaited<ReturnType<typeof get>>,status=403)=>{
+    expect(reply.status).toBe(status)
+    expect(reply.headers['cache-control']).toMatch(/no-store/)
+    expect(reply.headers['content-disposition']).toBeUndefined()
+    expect(reply.headers['content-type']).toMatch(/application\/json/)
+    expect(reply.text).not.toMatch(/groups|reviewers|packages|TEMPLATE_V1/)
+  }
+  const template=files.historyTemplate
+  const generate=vi.spyOn(files,'historyTemplate').mockImplementationOnce(async()=>{
+    const bytes=await template()
+    await db.pool.query("UPDATE user_positions SET permissions=array_remove(permissions,'HISTORY_TEMPLATE')"+scope,[worker])
+    return bytes
+  })
+  try{
+    refused(await get('template'),401)
+    expect((await list(headers)).status).toBe(401)
+    expect(generate).toHaveBeenCalledOnce()
+  }finally{generate.mockRestore()}
+  headers={...base,...await asUser('staff','RECORDS')}
+  refused(await get('template'))
+  const file=workbook([historyLine()]).toString('base64')
+  const execute=PreviewTreatmentHistory.prototype.execute
+  const produce=vi.spyOn(PreviewTreatmentHistory.prototype,'execute').mockImplementationOnce(async function(this:PreviewTreatmentHistory,...args){
+    const report=await execute.apply(this,args)
+    await db.pool.query('UPDATE clinic_operational_state SET history_import_enabled=false')
+    return report
+  })
+  try{
+    refused(await get('errors',{file}))
+    expect(produce).toHaveBeenCalledOnce()
+    expect((await db.pool.query('SELECT history_import_enabled FROM clinic_operational_state')).rows[0].history_import_enabled).toBe(false)
+    expect(await log()).toEqual([
+      {action_code:'WEB_HISTORY_ERRORS',status:'DENIED'},
+      {action_code:'WEB_HISTORY_TEMPLATE',status:'DENIED'}
+    ])
+    expect((await list(headers)).status).toBe(200)
+  }finally{
+    produce.mockRestore()
+    await db.pool.query('UPDATE clinic_operational_state SET history_import_enabled=true')
+  }
+  expect((await get('errors',{file})).status).toBe(200)
+  refused(await get('template'))
+  expect(await pending()).toEqual(before)
+},20000)
+
 type Item = { id:string; patientCode:string; kind:string; services:string[]; reminder:boolean }
 async function items(headers: object, suffix = ''): Promise<Item[]> {
   const response = await list(headers,suffix)

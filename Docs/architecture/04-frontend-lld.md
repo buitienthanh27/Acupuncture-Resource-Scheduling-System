@@ -1,5 +1,7 @@
 # 04. Frontend LLD — React 19/Vite 8
 
+**[OC-07 · 28/12/2026](../process/oc07-gates-local.md)** · 1.3A, 1.5A và 1.16A giới hạn thao tác theo vị trí và người được giao. Quầy hiển thị hiện tại, báo cáo theo kỳ. Phân biệt người, lượt, buổi, chờ trung bình đủ mốc và người đang chờ lâu nhất. Lỗi giao tệp giữ nhắc hiện có. Không lưu nội dung sang phiên sau.
+
 ## OC-07 · Kiến trúc web hiện hành
 
 Áp dụng [chuẩn ShopeeClone của dự án](../design/frontend.md) và [quy tắc bắt buộc](../../AGENTS.md). Các mô tả Windows phía dưới chỉ dùng để tra cứu lịch sử khi khác quyết định web.

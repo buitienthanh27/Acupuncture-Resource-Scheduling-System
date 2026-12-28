@@ -1,6 +1,6 @@
 # Tra cứu quyết định đã lưu
 
-Dùng [sổ hiện hành](current.md) cho công việc mới. Chỉ mục này giữ các liên kết cũ. Chọn tên mục để xem nội dung trong [lịch sử](../_archive/decisions-2026-12-23.md).
+Dùng [sổ hiện hành](current.md) và [quyết định 1.2–1.13, 1.16, 1.19](oc07-gates-local.md) cho công việc mới. Chỉ mục này giữ các liên kết cũ. Chọn tên mục để xem nội dung trong [lịch sử](../_archive/decisions-2026-12-23.md).
 
 ## [REVIEW-FIX-20261202](../_archive/decisions-2026-12-23.md#review-fix-20261202)
 

@@ -185,3 +185,9 @@ Bản phát hành SHALL có định danh cố định, kiểm chứng trên máy
 - **GIVEN** không thể đồng bộ đúng lượt sau nâng cấp và đã có lệnh ghi mới
 - **WHEN** người phụ trách kỹ thuật kích hoạt phương án hoàn tác đã diễn tập
 - **THEN** dừng ghi trên mọi trạm, bảo toàn dữ liệu phát sinh và đối chiếu chênh lệch trước khi mở một nguồn ghi tương thích duy nhất
+
+#### Scenario: LAN-06-S3 Đo thăm dò trước nghiệm thu theo 1.6A
+- **GIVEN** đã xác định từng luồng thử, tải dự kiến và các điều kiện an toàn
+- **WHEN** đo lần đầu, lặp, ca đông và khi sao lưu trên thiết bị và mạng đích
+- **THEN** tách độ trễ API, cập nhật SSE, che dữ liệu và thao tác trên trạm, ghi số mẫu và lỗi
+- **AND** chỉ đánh giá đạt sau một lượt riêng dùng hồ sơ tải và ngưỡng đã duyệt, không dùng 20 phiên giả lập trên máy phát triển để kết luận

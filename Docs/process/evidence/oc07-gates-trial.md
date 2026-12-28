@@ -1,0 +1,44 @@
+# OC-07 · Phiếu thử tại cơ sở sau khi chốt 14 mục
+
+**Chưa chạy tại cơ sở.** Dùng một bản sao cho từng lượt diễn tập. [Lựa chọn đã duyệt](../oc07-gates-local.md) · [Kết quả trên máy phát triển](oc07-gates-checks.md) · [Bốn ngoại lệ UAT](oc07-93-uat.md). Chỉ ghi mã giả, không kèm tên bệnh nhân, chứng thư, cookie hay khóa. Để trống các ô chưa đo.
+
+## 1.2A · Xác nhận điều kiện
+
+| Dữ kiện | Dự kiến để thử | Thực tế và người xác nhận |
+|---|---|---|
+| Phân công | Một ca đủ sáu vị trí và một ca kiêm nhiệm. Ghi mã người, ca, quyền đã cấp, người trực thay | |
+| Quy mô | Ghi riêng PC, điện thoại, phiên đồng thời cao nhất và số lượt cao điểm. 20 phiên tổng hợp và 120 lượt/ngày chỉ là giả định | |
+| Hạ tầng | Một tên miền, một VPS, PostgreSQL, dung lượng hiện có, tăng trưởng, bản độc lập, chủ giữ khóa và trực sự cố | |
+| Kế hoạch | Ngày thử, hai mạng, chi phí dự kiến và người phê duyệt. Dừng nếu nhầm môi trường hoặc còn kết nối nguồn thật | |
+
+## 1.6A · Hai lượt kiểm riêng
+
+**Lượt A — thăm dò.** Ghi revision, dấu gói, mã bộ giả, số lượt, thiết bị và trình duyệt, mạng, số phiên cùng lúc, thời gian bắt đầu và kết thúc, tình trạng sao lưu. Tách yêu cầu đầu tiên, lặp, ca đông và khi sao lưu. Dùng cùng một đồng hồ đo khoảng thời gian cho từng mẫu. Chỉ báo cáo số đo khi chưa có ngưỡng. Không lấy thời gian chạy tự động thay thời gian thao tác thật.
+
+**Giữa hai lượt.** Chủ dự án duyệt cấu hình và ngưỡng riêng theo từng luồng, ngày và người duyệt. Lưu mã hồ sơ tải, số mẫu tối thiểu, tỷ lệ lỗi cho phép và mốc p95. Nếu đổi cấu hình liên quan, ghi rõ thay đổi và lấy lại mốc tham chiếu. Không thay ngưỡng dựa vào kết quả lượt B.
+
+**Lượt B — nghiệm thu.** Dùng một lần chạy mới với hồ sơ đã duyệt. Ghi lại cả lỗi và lần hết thời gian. Với n mẫu thành công, xếp tăng dần rồi lấy phần tử ở vị trí làm tròn lên của 0,95 × n tính từ 1. Không gộp các luồng. Không kết luận khi thiếu số mẫu hoặc dữ liệu sai.
+
+| Luồng đo | Mốc đầu → cuối | Lượt A, số mẫu, lỗi, p50, p95 | Ngưỡng và người duyệt | Lượt B và kết quả |
+|---|---|---|---|---|
+| API | Lúc gửi → nhận và đọc xong phản hồi. Tách tìm kiếm, danh sách, phân, dự báo, ngày, ra viện, chi tiết và KPI | | | |
+| Cập nhật trạm | Lệnh đã ghi → trạm kia hiển thị đúng phiên bản. Ghi riêng lần nối lại SSE | | | |
+| Thu hồi | Yêu cầu thu hồi → trạm che nội dung. Kiểm API, luồng tin và đăng nhập người sau | | | |
+| Người dùng | Nhận diện đúng người → hoàn tất tác vụ. Ghi số thao tác và thời gian theo sáu vị trí, không tính thời lượng điều trị | | | |
+| Máy chủ | Mẫu CPU, bộ nhớ, dung lượng đĩa và tải PostgreSQL trong cùng khoảng đo. Tách từng tiến trình | | | |
+
+Sai người, sai đợt, ghi lặp, lộ nội dung, còn quyền sau thu hồi, trùng giường hoặc lệch tổng là lý do dừng và giữ bằng chứng. Đo RPO, RTO trong lần phục hồi riêng với chủ giữ khóa. Tính RTO đến khi rà xong và mở an toàn.
+
+## Chạy hai ca và ghi ngoại lệ
+
+| Mã | Tình huống đối chiếu | Dấu cần thấy | Kết quả, người xác nhận và mã bằng chứng |
+|---|---|---|---|
+| 1.3A | Quầy thuần và người kiêm nhiệm đổi vị trí giữa ca | Không cộng quyền. Thử thiếu liên kết, đo riêng, ghi thay, Auto và thu hồi quyền giữa hai trạm | |
+| 1.4A | Sổ khớp, đổi gói, thiếu căn cứ, bản cũ | Chỉ nhận một lượt. Giữ chờ khi lệch, chưa giữ tài nguyên. Đo trước khi thực hiện | |
+| 1.5A | Thiếu giấy, đợt dừng ở buổi 6/15, sửa sau ghi ra viện | Theo [phiếu rà hồ sơ](oc07-record-recheck.md), thử đủ và thiếu từng quyền, bảo toàn mốc gốc | |
+| 1.13A | Thiếu mốc, chờ bác sĩ, chuyển chiều trước điều trị, ngoại lệ số buổi | Không bù ngày nhập. Giữ mốc chờ. Không tính khám lần hai. Chỉ tính suất từ lúc bắt đầu điều trị | |
+| 1.16A | Trạm A yêu cầu tệp. B tắt đúng tính năng trước, trong và sau khi giao, rồi thử thu hồi quyền | Chặn trước giao. Không ghi đã lưu, giữ nhắc. Kiểm báo cáo độc lập và mẫu ẩn danh theo kỳ. Không giả định xóa tệp đã nhận | |
+| 1.19A | Ngày 03 vắng trong kỳ 01–07, ngày lễ, ngày 14 và 21, thay cấu hình, bác sĩ kiêm nhiệm | Đến hạn khác phát sinh dịch vụ. Giữ mốc và phiên bản. Kiểm đã đo, người phụ trách và quyền ghi ra viện | |
+| 1.11A | Chủ đăng ký hai trạm, gia hạn, thay, báo mất và thu hồi từng trạm trên hai mạng | Chứng thư cũ và phiên cũ không dùng lại. SSE trạm bị thu hồi kết thúc. Trạm còn quyền tiếp tục. So manifest cài mới, nâng cấp và phiên bản API | |
+
+Nếu chưa có mạng, máy hoặc người xác nhận, ghi phần chưa thử. Quyết định triển khai, cắt chuyển và kiểm sau phát hành dùng riêng 9.4–9.6.
