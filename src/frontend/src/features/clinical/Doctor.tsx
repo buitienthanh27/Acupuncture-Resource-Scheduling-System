@@ -129,6 +129,9 @@ function Prescription(props:Props & {options:Options}){
   const [reviewNote,setReviewNote]=useState('')
   const [editing,edit]=useState(false)
   const noteField=useRef<HTMLTextAreaElement>(null)
+  const codeField=useRef<HTMLLabelElement>(null)
+  const sourceField=useRef<HTMLInputElement>(null)
+  const treatment=useRef<HTMLElement>(null)
   const scopeField=useRef<HTMLDivElement>(null)
   const template=options.templates?.find(t=>t.groupId===primary)
   const templateMethods=template?.available?template.procedures.map(id=>options.methods.find(m=>m.id===id)):[]
@@ -205,6 +208,20 @@ function Prescription(props:Props & {options:Options}){
   const reviseSent=changesRequested&&reviewFresh&&review
   const offerReview=(needsDiagnosis||changingCategory||canRecordSameGroup)&&(!reviewFresh||changesRequested)
   const reviewFirst=offerReview&&blocked&&!baseBlocked&&!changesRequested&&!(enabled&&!fits)
+  // A shortcut may move focus or open the existing editor, never fill a field or sign.
+  const shortcut=!fresh||review||needBook||data.orderBase||templateChanged||!can(data,'SIGN_ORDER')?null:
+    initial&&!result.trim()?{label:'Nhập nhận định',go:()=>noteField.current?.focus()}:
+    !selectedCode?{label:'Chọn mã bệnh',go:()=>codeField.current?.control?.click()}:
+    !source.trim()?{label:'Nhập căn cứ',go:()=>sourceField.current?.focus()}:
+    !ids.length||invalidTotal||exceedsLimit?{
+      label:exceedsLimit?'Bớt thủ thuật':!ids.length?'Chọn thủ thuật':'Nhập số buổi',
+      go:()=>{
+        if(selected||form.applied)return edit(true)
+        const field=treatment.current?.querySelector<HTMLElement>(ids.length&&!exceedsLimit?'input[type=number]':'button:enabled, select:enabled')
+        field?.focus()
+        field?.scrollIntoView({block:'center'})
+      }
+    }:null
   function sendReview(previous=false){
     if(previous?(!reviseSent||!reviewNote.trim()):(baseBlocked||enabled&&!fits||changesRequested&&!reviewNote.trim()))return
     const draftToSend=previous&&reviseSent?reviseSent.draft:prescription
@@ -256,6 +273,7 @@ function Prescription(props:Props & {options:Options}){
   </div>
   return <>
     <div className={s.body+' '+w.doctorBody}>
+      <div className={w.examTop}>
       <Screening {...props}/>
       {restored&&fresh&&(result||source||packageId)&&<p className={s.info} role="status">Đã khôi phục nháp. Kiểm tra lại chỉ định và chọn lại cách kết hợp trước khi ký.</p>}
       {!synced?<div className={s.warning} role="status">Đang đối chiếu phiên bản lượt khám.</div>:
@@ -274,6 +292,7 @@ function Prescription(props:Props & {options:Options}){
             categoryEvidence:assessmentDraft,diagnosisEvidence:assessmentDraft})
           approve('');chooseScope('');acceptDraft(version)
         }}/>
+      </div>
       {needsDiagnosis&&!canAssessDiagnosis&&!review&&<p className={s.warning}>Cần gửi bác sĩ được cấp quyền rà chuỗi mã bệnh.</p>}
       {review&&<section className={s.reviewFields} aria-label="Trạng thái yêu cầu duyệt">
         <h3>{review.status==='READY'?'Đã duyệt · Chờ bác sĩ phụ trách ký':
@@ -319,7 +338,7 @@ function Prescription(props:Props & {options:Options}){
               </section>}
             </div>
             <div className={s.fields}>
-              <label>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>update({diagnosis:e.target.value,
+              <label ref={codeField}>Mã bệnh<SearchSelect value={diagnosis} onChange={e=>update({diagnosis:e.target.value,
                 secondaryDiagnosisIds:secondaryDiagnosisIds.filter(id=>id!==e.target.value),diagnosisEvidence:assessmentDraft})}>
                 <option value="">Chọn mã đã đối chiếu</option>
                 {codes.length>0&&<optgroup label="Gợi ý từ mẫu">{codes.map(d=>
@@ -346,14 +365,14 @@ function Prescription(props:Props & {options:Options}){
             }} disabled={result.length+field.length+4>500}>+ {field}</button>)}
             </div>
           </details>}
-          <label>Căn cứ chỉ định<input value={source} maxLength={120} onChange={e=>update({source:e.target.value})} placeholder="Sổ khám hoặc kết quả đã đối chiếu"/></label>
+          <label>Căn cứ chỉ định<input ref={sourceField} value={source} maxLength={120} onChange={e=>update({source:e.target.value})} placeholder="Sổ khám hoặc kết quả đã đối chiếu"/></label>
           {options.previous?.source&&options.previous.code===selectedCode?.code&&!source&&
             <button onClick={()=>update({source:options.previous!.source})}>Dùng lại căn cứ đã đối chiếu · {options.previous.source}</button>}
           {options.timeline.length>0&&<details className={w.history}><summary>Lịch sử khám · {options.timeline.length} lượt</summary>
             {options.timeline.map((row,i)=><p key={i}>{new Date(row.completedAt).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} · {row.primaryCode}</p>)}
           </details>}
         </section>
-        <section className={`${s.fields} ${w.treatment}`}>
+        <section ref={treatment} className={`${s.fields} ${w.treatment}`}>
           <div className={w.treatmentHead}><h3>Liệu trình điều trị</h3>
             {(selected||form.applied)&&<button onClick={()=>edit(true)}>Điều chỉnh liệu trình</button>}
           </div>
@@ -370,7 +389,7 @@ function Prescription(props:Props & {options:Options}){
             {!editing&&exceedsLimit&&<p className={s.warning} role="alert">Vượt giới hạn {ids.length-limit!} thủ thuật. Mở điều chỉnh để bỏ bớt.</p>}
             <div className={w.summary}>
               {template&&!templateChanged&&form.applied===template.id&&<small>Đã áp dụng mẫu {selectedGroup?.name} · v{template.version}</small>}
-              {selected&&form.applied!==template?.id&&<small>Gói tham chiếu · {selected.name}</small>}
+              {selected&&!matchesPackage&&form.applied!==template?.id&&<small>Gói tham chiếu · {selected.name}</small>}
               <strong>{selected&&matchesPackage?selected.name:ids.length+' mục thủ thuật'} · {total||'Chưa đặt số'} buổi</strong>
             </div>
             <ol className={w.methods}>{list.map(m=>m&&<li key={m.id}>{m.name}<small>{m.totalMinutes} phút</small></li>)}</ol>
@@ -404,9 +423,10 @@ function Prescription(props:Props & {options:Options}){
       <div className={w.signActions}>
         {data.orderBase&&!review&&(duration?<span>{scopeLabel}</span>:
           <button type="button" onClick={()=>scopeField.current?.querySelector('input')?.focus()}>Chọn phạm vi</button>)}
-        {review?.status==='READY'?<Action busy={busy} disabled={!fresh||!reviewFresh} onClick={signReviewed}>
+        {shortcut?<Action key="focus" busy={busy} onClick={shortcut.go}>{shortcut.label} <Icon name="arrow"/></Action>:
+          review?.status==='READY'?<Action busy={busy} disabled={!fresh||!reviewFresh} onClick={signReviewed}>
           <Icon name="ready"/>Ký bản đã duyệt</Action>:
-          <Action busy={busy} disabled={blocked||enabled&&!fits} onClick={sign}>
+          <Action key="sign" className={reviewFirst?w.secondarySign:''} busy={busy} disabled={blocked||enabled&&!fits} onClick={sign}>
             <Icon name="ready"/>{enabled?'Ký chỉ định kết hợp':'Ký chỉ định'}</Action>}
       </div>
     </footer>{modal}

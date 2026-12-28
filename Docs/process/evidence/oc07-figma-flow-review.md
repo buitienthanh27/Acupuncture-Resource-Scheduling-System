@@ -6,6 +6,8 @@
 
 Sau mốc local b789377, xem [thay đổi và phép đo trên ứng dụng](oc07-figma-intake.md). Bảng dưới giữ lại so sánh ban đầu.
 
+Sau mốc local 42050b8, xem [Bàn khám, Hướng dẫn, Điều phối, Thủ thuật và vệ sinh giường](oc07-figma-clinical.md).
+
 Giữ người dùng tại nơi họ làm việc. Khi chọn một lượt, giữ tên, mã, trạng thái và hành động kế tiếp ở vị trí ổn định. Sau khi ghi thành công, cập nhật danh sách người nhận theo quyền và đưa người vừa làm về việc tiếp theo. Việc chuyển vai trong Figma chỉ để trình diễn một ca qua nhiều bàn.
 
 | Ưu tiên | Điểm bắt đầu và thao tác hiện có | Đề xuất cho luồng thường | Điều kiện phải giữ |

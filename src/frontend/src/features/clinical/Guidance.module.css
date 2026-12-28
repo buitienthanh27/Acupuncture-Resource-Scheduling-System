@@ -19,6 +19,13 @@
 .queue{flex:1;grid-template-columns:repeat(2,minmax(0,1fr));min-height:0;align-content:stretch;gap:clamp(12px,2vw,22px)}
 .queue section{min-height:0;grid-template-rows:auto minmax(0,1fr);align-content:stretch}
 .queue h2 span{font-size:14px;font-variant-numeric:tabular-nums;color:var(--cf-secondary)}
+.groupHead{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.groupHead h2{scroll-margin-top:8px}
+.jump{display:none}
+.job>div:first-child>div:first-child{display:flex;align-items:baseline;gap:2px 10px;flex:1;min-width:0;flex-wrap:wrap}
+.job>p{line-height:1.5}
+.job .vitals button{min-height:44px}
+.assign .search button{margin:0}
 .queue ul{list-style:none;margin:0;padding:0 2px 8px 0;overflow-y:auto}
 .job{padding:var(--cf-space);background:var(--cf-surface);border-radius:var(--cf-panel-radius);border:1px solid var(--cf-rule);box-shadow:var(--cf-elevation);gap:10px}
 .job>div:first-child,.vitals{justify-content:space-between}
@@ -27,6 +34,12 @@
 .job button{min-height:46px}
 .empty{align-self:start;text-align:center;color:var(--cf-secondary);padding:22px 10px;border-radius:var(--cf-panel-radius);background:var(--cf-surface)}
 @media(max-width:760px){
+  .groupHead button.jump{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:5px 8px;font-size:13px;background:transparent;border-color:transparent;color:var(--cf-green)}
+  .groupHead h2{font-size:16px}
+  .queue .job{padding:10px 12px;gap:6px}
+  .queue .vitals{padding-top:6px}
+  .queue ul{gap:8px}
+  .queue section:has(.empty):first-child:not(:only-child){order:1}
   .queue{grid-template-columns:1fr;flex:none;gap:20px}
   .queue section{grid-template-rows:auto auto;gap:8px}
   .queue ul{overflow:visible;padding:0}

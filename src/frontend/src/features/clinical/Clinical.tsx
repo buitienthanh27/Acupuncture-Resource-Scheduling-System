@@ -110,6 +110,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
   const guide=position==='GUIDE'
   const doctor=position==='DOCTOR'
   const [shared,showShared]=useState(false)
+  const [finishedCount,finish]=useState(0)
   const [paper,showPaper]=useState(false)
   const queue=useRead<Queue>(user,doctor?'clinical-reviews':'',items,tick)
   const records=position==='RECORDS'
@@ -152,6 +153,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
     const {action}=command
     try{
       await sendClinical(user,source,command)
+      if(action==='CLEAN'||action==='SIGN_ORDER')finish(n=>n+1)
       if(['SUBMIT_DRAFT','CLARIFY_DRAFT','SIGN_ORDER','CLEAN','APPROVE_RESUME','CLOSE_COURSE','SUBMIT_DETAIL','DISCHARGE','TRANSFER_RECORD'].includes(action)||
         (action==='COMPLETE_RECORD'&&command.discharge===true)){select('');edit(false)}
       if(['FINISH_PENDING','REQUEST_DETAIL','RETURN_CLOSURE_PAPER','REVIEW_CLOSURE_PAPER','REVIEW_EXECUTION'].includes(action))edit(false)
@@ -243,7 +245,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
             detailError={!!detail?.error} viewer={user.id} busy={busy} control={controls} draft={edit} pick={pick}/>
         </Suspense>
         :<div className={s.split+' '+w.columns+(doctor?' '+w.doctorColumns:'')} data-selected={!!target}>
-          <AssignedQueue key={position} station={station} jobs={jobs} doctor={doctor} target={target} busy={busy} pick={pick}/>
+          <AssignedQueue key={position+finishedCount} returnToList={finishedCount>0} station={station} jobs={jobs} doctor={doctor} target={target} busy={busy} pick={pick}/>
           <section className={s.panel}>
             {!target?<div className={s.empty}><Icon name={doctor?'work':'bed'}/><h2>{missing?'Lượt không còn trong danh sách':'Chọn một lượt'}</h2>
               <p>{missing?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p></div>:

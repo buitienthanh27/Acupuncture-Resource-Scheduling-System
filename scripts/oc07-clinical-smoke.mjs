@@ -359,6 +359,10 @@ clinicalSmoke: try {
     assert.equal(response.status(),200,detail.error?.code)
     assert.ok(detail.options,detail.state)
   }else await click(a,'Bắt đầu khám')
+  if(summaryReview){
+    await button(a,'Nhập nhận định').press('Enter')
+    assert.ok(await a.page.getByLabel('Nhận định của bác sĩ').evaluate(node=>node===document.activeElement))
+  }
   await a.page.getByLabel('Nhận định của bác sĩ').fill('Khám thử tại bàn')
   if(recovery){
     await click(a,'Lưu kết quả và trả bàn')
@@ -532,8 +536,26 @@ clinicalSmoke: try {
     }
     console.info('POS-11-S1 · Không nhắc ngày 20, hiển thị đúng ngày 21 và giữ nhóm đã chọn')
   }
+  if(summaryReview){
+    await capture(a.page,'ux-code',button(a,'Chọn mã bệnh'))
+    await button(a,'Chọn mã bệnh').press('Enter')
+    await a.page.getByRole('dialog').waitFor()
+    await a.page.keyboard.press('Escape')
+    await a.page.getByRole('dialog').waitFor({state:'hidden'})
+    assert.equal(await a.page.getByLabel('Mã bệnh').inputValue(),'')
+  }
   await a.page.getByLabel('Mã bệnh').selectOption({index:1})
+  if(summaryReview){
+    await click(a,'Nhập căn cứ')
+    assert.ok(await a.page.getByLabel('Căn cứ chỉ định').evaluate(input=>input===document.activeElement&&!input.value))
+  }
   await a.page.getByLabel('Căn cứ chỉ định').fill('Sổ thử nghiệm')
+  if(summaryReview){
+    await click(a,'Chọn thủ thuật')
+    assert.ok(await button(a,'Áp dụng mẫu').evaluate(node=>node===document.activeElement))
+    await capture(a.page,'ux-methods',button(a,'Áp dụng mẫu'))
+    console.info('OK · Đi tới nhận định, mã bệnh, căn cứ và mẫu, không tự nhập hay áp dụng')
+  }
   if(categoryReview&&process.env.CLINICFLOW_SHOTS)await capture(a.page,'741-template-before',button(a,'Áp dụng mẫu'))
   await click(a,'Áp dụng mẫu')
   await a.page.getByText(/Đã áp dụng mẫu Vai gáy/).waitFor()
@@ -939,6 +961,19 @@ clinicalSmoke: try {
   const {plan,visits}=await board()
   assert.equal(visits.find(v=>v.visitId===id).signedPair,!sequential)
   const allocation=plan.immediate.find(p=>p.visit===id)
+  if(summaryReview){
+    const footer=b.page.locator('footer[data-revision]')
+    const open=footer.getByRole('button',{name:'Xem chi tiết',exact:true})
+    await open.waitFor()
+    assert.ok((await open.innerText()).includes('CF7-01'))
+    assert.ok((await open.innerText()).includes('Đề xuất ngay'))
+    await capture(b.page,'ux-placement',footer)
+    await open.press('Enter')
+    await b.page.getByRole('dialog').filter({hasText:'CF7-01'}).waitFor()
+    await b.page.keyboard.press('Escape')
+    await b.page.getByRole('dialog').waitFor({state:'hidden'})
+    assert.equal((await board()).visits.find(v=>v.visitId===id).bed,null)
+  }
   const machine=allocation.parts.find(p=>p.kind==='MACHINE_RUN')
   const direct=allocation.parts.find(p=>p.kind==='DIRECT')
   if(sequential)assert.ok(machine.end<=direct.start)
@@ -1031,6 +1066,11 @@ clinicalSmoke: try {
       await submit.waitFor({state:'detached'})
     }
     await button(c,'Bắt đầu Thiết lập').waitFor()
+    if(summaryReview){
+      const meter=c.page.getByRole('progressbar',{name:'Công đoạn đã hoàn tất'})
+      assert.equal(await meter.evaluate(node=>node.value),0)
+      await capture(c.page,'ux-start',button(c,'Bắt đầu Thiết lập'))
+    }
     assert.ok(await button(c,'Bắt đầu Thiết lập').evaluate(element=>
       getComputedStyle(element).transitionDuration.split(',').every(value=>parseFloat(value)===0)))
     await layout(c,'steps')
@@ -1188,6 +1228,11 @@ clinicalSmoke: try {
       await step('Hoàn tất Chạy máy')
       await step('Bắt đầu Thu máy')
       await step('Hoàn tất Thu máy')
+      if(summaryReview){
+        const vacate=button(c,'Đã rời giường · Bắt đầu vệ sinh')
+        await vacate.waitFor()
+        await capture(c.page,'ux-vacate',vacate)
+      }
       await click(c,'Đã rời giường · Bắt đầu vệ sinh')
       await button(c,'Xác nhận sạch').waitFor()
       assert.ok(await button(c,'Xác nhận sạch').isDisabled())
@@ -1202,6 +1247,10 @@ clinicalSmoke: try {
       assert.equal(clean.status(),200)
       await button(c,'Xác nhận sạch').waitFor({state:'detached'})
       await patient(c).waitFor({state:'detached'})
+      if(summaryReview){
+        const queue=c.page.getByRole('heading',{name:'Được phân công'})
+        assert.ok(await queue.evaluate(node=>node===document.activeElement))
+      }
       assert.equal((await board()).beds.find(d=>d.id===allocation.bed).state,'READY')
       await click(b,/^Cần nhận/)
       await b.page.getByText('Thời gian thử khác dự kiến').waitFor()

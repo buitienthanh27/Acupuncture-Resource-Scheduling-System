@@ -1,4 +1,5 @@
 .block{margin:10px 0 16px;min-width:0;overflow-wrap:anywhere}
+.block[data-compact=true],.block[data-compact=true] .line{margin:0}
 .line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
 .line strong{flex:1 1 180px;font-weight:600}
 .line select{flex:1 1 190px;min-width:0;max-width:100%}

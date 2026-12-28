@@ -24,7 +24,7 @@ export default function BookTransfer({data,job,entry,control,options,fresh,appli
   const working=row?.status==='REQUESTED'
   const returned=row?.status==='SUBMITTED'
   const active=row&&row.status!=='RECALLED'
-  if(!active&&!recipients.length)return null
+  if(!active&&(!allowed||!recipients.length))return null
   function request(){
     if(!recipient)return
     ask({title:'Gửi yêu cầu nhập theo sổ?',message:job.patientName+' · '+job.patientCode+' · '+recipient.name+' · Theo sổ đã ký',
@@ -37,7 +37,7 @@ export default function BookTransfer({data,job,entry,control,options,fresh,appli
     ask({title:'Thu hồi nháp?',message:job.patientName+' · '+job.patientCode+' · '+row.recipient+' sẽ không thể gửi thêm. Bác sĩ tự nhập.',
       action:'Thu hồi',run:()=>void control.send(data,{...key,action:'RECALL_DRAFT'},'Đã thu hồi yêu cầu.')})
   }
-  return <section aria-label="Nháp theo sổ" className={s.block}>
+  return <section aria-label="Nháp theo sổ" className={s.block} data-compact={!active&&!selecting}>
     <div className={s.line}>
       {active&&<strong>{working?'Chờ nhập':returned?'Nháp từ':'Cần làm rõ'} · {row.recipient} · {time(row.at)}</strong>}
       {returned&&allowed&&<details className={s.more}><summary>Thao tác</summary>

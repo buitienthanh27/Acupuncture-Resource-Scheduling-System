@@ -7,6 +7,16 @@
 .history summary,.issue summary{cursor:pointer;color:var(--teal);font-weight:600;padding:9px 0}
 .doctorBody{padding:clamp(12px,1.5vw,22px)}
 .doctorBody .vitals{margin-bottom:12px}
+.examTop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.examTop>.vitals{flex:1 1 22rem;margin:0;min-height:44px;padding:8px 12px;gap:6px 10px}
+.examTop>:not(.vitals,[data-compact=true]){flex-basis:100%;min-width:0;margin:0}
+.doctorFoot .signActions .secondarySign:disabled{background:transparent;color:var(--cf-secondary);border-color:var(--cf-rule)}
+.doctorBody .prescription :is(textarea,input,select,button){scroll-margin-block:44px}
+@media(max-width:760px){
+  .examTop{gap:6px;margin-bottom:8px}
+  .examTop>.vitals{font-size:12px;padding:7px 8px}
+  .examTop>:is([data-compact=true]) button{font-size:13px;min-height:44px}
+}
 .doctorBody .prescription{display:grid;align-items:start;gap:16px;margin-top:8px}
 .doctorBody .prescription section{gap:10px}
 .doctorBody .prescription textarea[rows="3"]{min-height:62px;max-height:30dvh}
@@ -102,6 +112,22 @@
 .reviewBar>div,.reviewBar>strong{flex:1 1 168px;min-width:0;overflow-wrap:anywhere}
 .reviewBar>strong+div{flex:2 1 420px}
 .reviewBar small{display:block;margin-top:4px}
+.reviewBar .proposal>button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;width:100%;min-height:44px;white-space:normal;text-align:left;background:transparent;border:none;padding:3px 6px;color:var(--cf-text);font-weight:400;line-height:1.35}
+.reviewBar .proposal>button:hover{background:var(--cf-tint)}
+.proposal svg{grid-column:2;grid-row:1/4;color:var(--cf-green)}
+.proposal strong,.proposal span,.proposal small{grid-column:1;overflow-wrap:anywhere}
+.proposal span{font-size:13px}
+.reviewBar .proposal small{margin:0;color:var(--cf-green);font-weight:600}
+.proposal time{white-space:nowrap}
+@media(max-width:1120px){
+  .reviewBar:has(.proposal) .proposal>button{font-size:13px;gap:2px 6px;padding:0}
+  .proposal span{font-size:12px}
+}
+@media(max-width:760px){
+  .reviewBar.reviewBar:has(.proposal){max-height:52%;gap:6px;padding:8px}
+  .reviewBar:has(.proposal)>button{flex:auto;min-height:44px;font-size:13px;padding-inline:8px}
+  .reviewBar:has(.proposal)>button:last-child:nth-of-type(3){flex-basis:100%}
+}
 @media(min-width:761px) and (max-width:1210px){
   .reviewBar:has(>button:nth-of-type(3)){gap:6px;padding:8px}
   .reviewBar:has(>button:nth-of-type(3))>button{padding-inline:8px;min-height:44px;font-size:13px}
@@ -246,8 +272,8 @@ button.toggle.toggle{display:none}
 @media(prefers-reduced-motion:reduce){.tabs i{transition:none}}
 
 .cleanup{display:grid;gap:8px;width:100%}
-.cleanup>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
-.cleanup time{font-size:clamp(28px,6vw,36px);font-weight:650;line-height:1.2;color:var(--cf-green);font-variant-numeric:tabular-nums}
+.taskBody summary{min-height:44px}
+.stepProgress{width:min(36%,13rem);height:8px;vertical-align:middle;accent-color:var(--cf-green);margin-inline-start:14px}
 .cleanup small{color:var(--cf-secondary)}
 .interrupt button{color:var(--cf-danger)}
 .issue .stop.stop{background:var(--cf-danger);color:white;border-color:var(--cf-danger)}
@@ -258,10 +284,10 @@ button.toggle.toggle{display:none}
 .issue .decisions input[type=radio]{width:18px;height:18px;min-height:18px;accent-color:var(--cf-green);flex:none}
 .history summary{min-height:44px}
 
-.turnover{display:grid;gap:8px;padding:16px;border-radius:12px;background:var(--cf-canvas);line-height:1.45}
-.turnover strong{font-size:14px}
-.turnover p{color:var(--cf-secondary)}
-.cleanup{padding:6px 2px;gap:12px}
-.cleanup time{font-size:clamp(32px,10vw,42px);letter-spacing:-.03em}
+.turnover{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:var(--cf-space);border-radius:var(--cf-panel-radius);background:var(--cf-tint);line-height:1.45}
+.turnover time{grid-column:2;grid-row:1/3;font-size:clamp(30px,9vw,44px);letter-spacing:-.03em;font-weight:650;line-height:1.2;color:var(--cf-green);font-variant-numeric:tabular-nums}
+.turnover p{color:var(--cf-secondary);grid-column:1/-1}
+.turnover time+p{grid-column:1}
+@media(max-width:410px){.turnover time{grid-row:1}.turnover time+p{grid-column:1/-1}}
 .taskBody .tasks:empty{display:none}
 .bedTop .cleanup{font-size:13px;color:var(--cf-warning);font-weight:600}

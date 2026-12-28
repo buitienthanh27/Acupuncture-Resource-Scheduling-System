@@ -1,5 +1,5 @@
 import PatientSummaryPanel from '../../components/PatientSummaryPanel'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {useConfirmation} from '../Confirmation'
 import {request} from '../resources/api'
 import {Action} from './Workspace'
@@ -38,10 +38,13 @@ function Chooser({board,visit,control,caption,done,targets,current,reading,quick
   targets:Target[];current:Assignment|undefined;reading:boolean
 }){
   const [choice,select]=useState('')
+  const [query,search]=useState('')
+  const term=normalizeSearch(query)
+  const visible=term?targets.filter(t=>normalizeSearch(t.name).includes(term)):targets
   const [failed,fail]=useState(false)
   const {ask,modal}=useConfirmation(control.busy,JSON.stringify([board.epoch,board.configVersion,targets.find(t=>t.id===choice)?.id,can(board,'ASSIGN_GUIDE')]))
   const previous=targets.find(t=>t.id===current?.recipientId)
-  const target=targets.find(t=>t.id===choice&&t.id!==current?.recipientId)
+  const target=visible.find(t=>t.id===choice&&t.id!==current?.recipientId)
   const label=current?'Bàn giao hướng dẫn':'Giao hướng dẫn'
   const direct=quick&&!current
   const consequence='Chờ hoàn tất hướng dẫn trước khi phân giường.'
@@ -61,7 +64,13 @@ function Chooser({board,visit,control,caption,done,targets,current,reading,quick
     {!targets.length?<p>Chưa có nhân viên hướng dẫn đủ điều kiện trong ca.</p>:
       <fieldset disabled={control.busy||reading||!can(board,'ASSIGN_GUIDE')}>
         <legend>{current?'Chọn người nhận bàn giao':'Chọn người hướng dẫn'}</legend>
-        {targets.map(t=><label key={t.id}>
+        {(targets.length>4||query)&&<div className={s.search}>
+          <input type="search" autoComplete="off" placeholder="Tìm người hướng dẫn" aria-label="Tìm người hướng dẫn"
+            value={query} onChange={e=>{search(e.target.value);select('')}}/>
+          {query&&<button onClick={()=>search('')}>Xóa lọc</button>}
+        </div>}
+        {!visible.length&&<p role="status">Không tìm thấy người hướng dẫn.</p>}
+        {visible.map(t=><label key={t.id}>
           <input type="radio" name="guide" checked={t.id===target?.id} disabled={t.id===current?.recipientId}
             onChange={()=>select(t.id)}/>
           <span>{t.name}</span><small>{t.inProgress} đang hướng dẫn</small>
@@ -108,6 +117,7 @@ function GuideJob({job,source,control}:{job:Job;source:Stamp;control:Control}){
 
 export function Guidance({jobs,source,control}:{jobs:Job[];source:Stamp;control:Control}){
   const [query,search]=useState('')
+  const waitingTitle=useRef<HTMLHeadingElement>(null)
   const active=jobs.filter(j=>j.kind==='GUIDANCE'&&j.status==='IN_PROGRESS')
   const waiting=jobs.filter(j=>j.kind==='GUIDANCE'&&j.status==='ASSIGNED')
   const term=normalizeSearch(query)
@@ -121,7 +131,14 @@ export function Guidance({jobs,source,control}:{jobs:Job[];source:Stamp;control:
       {[{label:'Đang hướng dẫn',rows:active},{label:'Chờ nhận',rows:waiting}].map(({label,rows})=>{
         const visible=term?rows.filter(j=>normalizeSearch(j.patientName+' '+j.patientCode).includes(term)):rows
         return <section aria-label={label} key={label}>
-          <h2>{label} <span>{term?visible.length+' / ':''}{rows.length}</span></h2>
+          <div className={s.groupHead}>
+            <h2 ref={rows===waiting?waitingTitle:null} tabIndex={-1}>{label} <span>{term?visible.length+' / ':''}{rows.length}</span></h2>
+            {rows===active&&active.length>0&&waiting.length>0&&!term&&
+              <button className={s.jump} onClick={()=>{
+                waitingTitle.current?.focus({preventScroll:true})
+                waitingTitle.current?.scrollIntoView({block:'start'})
+              }}>Chờ nhận · {waiting.length} <span aria-hidden="true">↓</span></button>}
+          </div>
           {visible.length?<ul>{visible.map(job=><GuideJob key={job.id+'/'+job.version+'/'+job.visitVersion}
             job={job} source={source} control={control}/>)}</ul>:<p className={s.empty}>
             {rows.length?'Không có lượt khớp.':rows===active?'Chưa có lượt đang hướng dẫn.':'Đã nhận hết các lượt được giao.'}

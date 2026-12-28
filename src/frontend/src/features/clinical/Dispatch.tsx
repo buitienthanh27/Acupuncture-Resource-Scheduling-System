@@ -16,7 +16,7 @@ import {IssuePanel} from './IssuePanel'
 import {ProxyCompletion} from './ProxyCompletion'
 import VisitInterruption from '../../components/VisitInterruption'
 import {Action,duration,Sheet,useClock} from './Workspace'
-import {Equipment,Status} from '../resources/Art'
+import {Equipment,Status,StatusBadge} from '../resources/Art'
 import b from '../resources/Resources.module.css'
 import {can,issueNames,keyText,label,time,type Board,type BoardVisit,type Control,type Job,type Placement} from './types'
 import {DispatchMode,ManualAssignment} from './DispatchActions'
@@ -133,7 +133,7 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
   const hasOverlap=(p:Placement)=>p.parts.some(d=>d.kind==='DIRECT'&&p.parts.some(r=>r.kind==='MACHINE_RUN'&&d.start<r.end&&d.end<=r.end))
   const location=(id:string|null)=>[bed(id)?.zone,bed(id)?.code].filter(Boolean).join(' / ')
   const resource=(id:string|null)=>data.machines.find(m=>m.id===id)?.code
-  const summary=(p:Placement)=>[caption(p.visit),location(p.bed),
+  const resources=(p:Placement)=>[location(p.bed),
     ...new Set(p.parts.map(part=>resource(part.equipment))),team(p.parts)].filter(Boolean).join(' · ')
   const phaseName=(p:{kind:string;equipment:string|null})=>[label[p.kind]??p.kind,resource(p.equipment)].filter(Boolean).join(' · ')
   function allocate(){
@@ -236,7 +236,9 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
                   data-state={due||reminders.has(id)?'alert':occupied?'live':suggestion?'plan':'empty'} onClick={()=>inspect(id)}>
                   <span className={w.bedTop}>
                     {id&&art}<strong>{x.code}</strong>
-                    {stage?<b className={w.cleanup}>{stage}</b>:x.admin!=='ACTIVE'&&!occupied?<b>Tạm ngừng</b>:<Status bed={x}/>}
+                    {stage?<b className={w.cleanup}>{stage}</b>:x.admin!=='ACTIVE'&&!occupied?<b>Tạm ngừng</b>:
+                      suggestion&&x.state==='READY'&&!immediate.includes(suggestion)?
+                        <StatusBadge state={x.state}><Icon name="ready"/>Giường trống</StatusBadge>:<Status bed={x}/>}
                   </span>
                   {!id&&<span className={w.bedArt}>{art}
                     <small data-off={!!machine&&machine.admin!=='ACTIVE'}>{x.zone} · {machineLabel}</small>
@@ -260,11 +262,17 @@ export function Dispatch({viewer,recorder,data,jobs,control,preview,draft}:{view
         <footer className={w.reviewBar} data-revision={plan?.revision} aria-busy={control.busy}>
           {active?.state==='WAITING_INITIAL_EXAM'?<><strong>{caption(active.visitId)}</strong><Assignment key={selection+active.examVersion} v={active} data={data} control={control}/>
             {active.overrun&&<button onClick={()=>inspect(active.visitId)}>Xem chi tiết</button>}</>:<>
-            {selectedPlan?<div><strong>{summary(selectedPlan)}</strong>
-              <small>{time(selectedPlan.start)} – {time(selectedPlan.release)} · {immediate.includes(selectedPlan)?'Đề xuất ngay':'Xếp sau'}{plan?.termination==='CANDIDATE_LIMIT'?' · Đã giới hạn tìm kiếm':''}{hasOverlap(selectedPlan)?' · Kết hợp':''}</small></div>:
+            {selectedPlan?<div className={w.proposal}>
+              <button type="button" aria-label="Xem chi tiết" aria-description={caption(selectedPlan.visit)}
+                title="Xem chi tiết" onClick={()=>inspect(selectedPlan.visit)}>
+                <strong>{caption(selectedPlan.visit)}</strong><Icon name="arrow"/>
+                <span>{resources(selectedPlan)}</span>
+                <small>{immediate.includes(selectedPlan)?'Đề xuất ngay':'Dự kiến · chưa giữ'} · <time>{time(selectedPlan.start)} – {time(selectedPlan.release)}</time>{hasOverlap(selectedPlan)?' · Kết hợp':''}{plan?.termination==='CANDIDATE_LIMIT'?' · Đã giới hạn tìm kiếm':''}</small>
+              </button>
+            </div>:
               <div><strong>{active?caption(selection):plan?'Chưa có lượt phân ngay':'Kiểm tra ca và chính sách'}</strong>
                 <small>{active?next(active,data):plan?'Tính lúc '+time(plan.asOf)+' · '+plan.future.length+' lượt xếp sau':''}</small></div>}
-            {(active||selectedPlan)&&<button onClick={()=>inspect(active?.visitId??selectedPlan!.visit)}>Xem chi tiết</button>}
+            {active&&!selectedPlan&&<button onClick={()=>inspect(active.visitId)}>Xem chi tiết</button>}
             {firstGuide&&<button disabled={control.busy} onClick={()=>open('guide')}>Giao hướng dẫn</button>}
             {can(data,'ALLOCATE')&&target&&plan?.options.some(o=>o.visit===target)&&
               <button disabled={control.busy} onClick={()=>setManual(target)}>Phân thủ công</button>}

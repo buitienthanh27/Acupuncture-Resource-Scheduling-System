@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import useDueVisits from '../../hooks/useDueVisits'
 import WorkQueueFilter from '../WorkQueueFilter'
 import {keyText,type Station,type Job} from '../../features/clinical/types'
@@ -6,9 +6,11 @@ import {EmptyState} from '../../shared/ui/Workspace'
 import {navigateResults} from '../../utils/navigateResults'
 import s from '../../features/clinical/Clinical.module.css'
 
-type Props={station?:Station|undefined;jobs:readonly Job[];doctor:boolean;target:Job|undefined;busy:boolean;pick:(id:string)=>void}
+type Props={station?:Station|undefined;jobs:readonly Job[];doctor:boolean;target:Job|undefined;busy:boolean;returnToList?:boolean;pick:(id:string)=>void}
 
-export default function AssignedQueue({jobs,station,doctor,target,busy,pick}:Props){
+export default function AssignedQueue({jobs,station,doctor,target,busy,returnToList,pick}:Props){
+  const heading=useRef<HTMLHeadingElement>(null)
+  useEffect(()=>{if(returnToList)heading.current?.focus()},[returnToList])
   const [query,search]=useState('')
   const [filter,choose]=useState<'all'|'running'|'due'|'pending'>('all')
   const due=useDueVisits(doctor?undefined:station)
@@ -23,7 +25,7 @@ export default function AssignedQueue({jobs,station,doctor,target,busy,pick}:Pro
   const term=keyText(query)
   const visible=term?source.filter(job=>keyText(job.patientName+' '+job.patientCode).includes(term)):source
   return <section className={s.list+' '+s.assigned} aria-label="Danh sách công việc" onKeyDown={navigateResults}>
-    <div className={s.head}><h2>{doctor?'Việc tại bàn khám':'Được phân công'}</h2>
+    <div className={s.head}><h2 tabIndex={-1} ref={heading}>{doctor?'Việc tại bàn khám':'Được phân công'}</h2>
       <b>{term||filter!=='all'?visible.length+'/':''}{jobs.length}</b></div>
     {(quick||pending.length>0||filter!=='all')&&<WorkQueueFilter value={filter} choose={choose} busy={busy} items={[
       {id:'all',label:'Tất cả',count:jobs.length},

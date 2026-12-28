@@ -5,6 +5,7 @@ const shots=process.env.CLINICFLOW_SHOTS
 export async function capture(page,name,target){
   if(shots)await page.locator('[data-toast-stack]').waitFor({state:'hidden'})
   const previous=page.viewportSize()
+  const motion=await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'reduce':'no-preference')
   for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,680]]){
     await page.emulateMedia({reducedMotion:width===320?'reduce':'no-preference'})
     await page.setViewportSize({width,height})
@@ -21,7 +22,7 @@ export async function capture(page,name,target){
       (!matchMedia('(prefers-reduced-motion:reduce)').matches||getComputedStyle(d).animationName==='none'))))
     if(shots)await page.screenshot({animations:'disabled',path:shots+'/'+name+'-'+width+'.png'})
   }
-  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.emulateMedia({reducedMotion:motion})
   await page.setViewportSize(previous)
 }
 
