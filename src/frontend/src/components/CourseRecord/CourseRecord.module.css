@@ -50,4 +50,7 @@
 .states{display:flex;gap:4px 12px;flex-wrap:wrap;color:var(--cf-secondary);font-size:13px}
 .states strong{color:var(--cf-warning)}
 .reviewContent .summary{gap:6px}
-.actionBar button[aria-haspopup=menu]{flex:0 0 44px;margin-right:auto}
+.recipients{display:grid;gap:8px;min-width:0}
+.recipients h3{font-size:14px;color:var(--cf-secondary)}
+.recipients button{display:flex;justify-content:space-between;gap:12px;min-height:44px;text-align:left;white-space:normal}
+.recipients button span{color:var(--cf-green)}

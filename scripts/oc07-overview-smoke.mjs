@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {checkReportStations} from './demo/report-stations.mjs'
+import {capture} from './demo/workspace-readiness.mjs'
 
 export async function testOverview({pool,browser,demo,desk,board,write,shot,technician}){
   const context=await browser.newContext({baseURL:demo.origin,viewport:{width:1440,height:900},hasTouch:true})
@@ -127,7 +128,7 @@ async function testReports({pool,page,shot,desk,demo}){
       assert.match(await page.locator('tbody').innerText(),/CF7-T3/)
       assert.match(await page.locator('tbody').innerText(),/\+1/)
     }else{
-      await page.getByText('Chờ ra viện',{exact:true}).filter({visible:true}).first().waitFor()
+      await page.locator('tbody').getByText('Chờ ra viện',{exact:true}).waitFor()
     }
     for(const [width,height] of [[1440,900],[1024,768],[768,1024],[390,844],[320,680]]){
       await page.setViewportSize({width,height})
@@ -146,6 +147,19 @@ async function testReports({pool,page,shot,desk,demo}){
       assert.deepEqual(overflow,[],JSON.stringify({width,overflow}))
     }
     await page.setViewportSize({width:390,height:844})
+    if(tab==='daily'){
+      const row=page.locator('tbody tr').filter({hasText:'+1'})
+      const toggle=row.locator('summary')
+      await toggle.press('Enter')
+      assert.equal(await page.getByRole('dialog').count(),0)
+      const staff=row.locator('details')
+      assert.match(await staff.innerText(),/CF7-T2/)
+      assert.match(await staff.innerText(),/CF7-T3/)
+      assert.equal(await staff.locator('div small').count(),2)
+      await capture(page,'report-periods',toggle)
+      await toggle.tap()
+      assert.equal(await staff.evaluate(el=>el.open),false)
+    }
     await patient.tap()
     const dialog=page.getByRole('dialog')
     await dialog.getByText(/CF7-T2/).first().waitFor()
@@ -165,10 +179,33 @@ async function testReports({pool,page,shot,desk,demo}){
     if(tab==='discharges'){
       const detail=strFromU8(zip['xl/worksheets/sheet2.xml'])
       assert.ok(detail.includes(course)&&detail.includes('CF7-T3')&&detail.includes('CF7-T2'))
-      await page.getByRole('button',{name:/Bộ lọc/}).tap()
-      await page.getByRole('combobox',{name:'Trạng thái'}).selectOption('DISCHARGED')
-      await page.getByRole('button',{name:'Áp dụng',exact:true}).click()
+      await page.locator('[data-toast-stack] [role=status]').filter({hasText:'Đã gửi tệp ra viện tới trình duyệt.'}).waitFor()
+      const status=page.getByRole('group',{name:'Trạng thái ra viện'})
+      const selectStatus=name=>status.getByRole('button',{name,exact:true})
+      const wait=selectStatus('Chờ ra viện')
+      const exportButton=page.getByRole('button',{name:'Lưu Excel'})
+      const range=page.getByRole('button',{name:/Bộ lọc/})
+      assert.equal(await range.getAttribute('aria-expanded'),'false')
+      await selectStatus('Đã ra viện').tap()
       await page.getByText('Không có hồ sơ trong khoảng ngày đã chọn.').waitFor()
+      await wait.press('Enter')
+      await patient.waitFor()
+      assert.equal(await wait.getAttribute('aria-pressed'),'true')
+      await capture(page,'report-waiting',wait)
+      await range.tap()
+      const from=page.getByRole('textbox',{name:/Từ ngày/})
+      await from.fill('31122099')
+      await page.getByText('Ngày kết thúc phải từ ngày bắt đầu trở đi.').waitFor()
+      await selectStatus('Tất cả').tap()
+      assert.equal(await from.inputValue(),'31/12/2099')
+      assert.ok(await exportButton.isDisabled())
+      assert.equal(await patient.count(),0)
+      await capture(page,'report-invalid',from)
+      await page.getByRole('button',{name:'Hôm nay',exact:true}).tap()
+      await patient.waitFor()
+      assert.ok(await exportButton.isEnabled())
+      assert.equal(await range.getAttribute('aria-expanded'),'false')
+      console.info('OK · Một lần chọn trạng thái, giữ khoảng ngày nháp, khóa xuất, về hôm nay và xem giờ KTV trong dòng')
     }
     await page.setViewportSize({width:1440,height:900})
   }

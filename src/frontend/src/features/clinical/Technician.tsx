@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import ChoiceBar from '../../components/ChoiceBar'
 import {useEditorState} from '../account/EditorMemory'
 import {Confirmation,useConfirmation} from '../Confirmation'
 import {can,issueNames,label,time,type Action as Command,type Control,type Detail,type Job,type Step} from './types'
@@ -34,8 +35,9 @@ function TimerCard({step,now}:{step:Step;now:number}){
   </div>
 }
 
-function Exceptions({data,control,steps,close}:{data:Detail;control:Control;steps:Step[];close:()=>void}){
-  const {ask,modal}=useConfirmation(control.busy)
+const situations=Object.entries(issueNames).map(([id,label])=>({id,label}))
+function Exceptions({data,job,control,steps,close}:{data:Detail;job:Job;control:Control;steps:Step[];close:()=>void}){
+  const {ask,modal}=useConfirmation(control.busy,[data.visitId,data.sessionVersion,data.configVersion].join(':'))
   const key='report-'+data.visitId
   const [reason,note,restored]=useEditorState(key+'-text','')
   const [category,choose]=useEditorState(key+'-kind','DEVICE')
@@ -53,21 +55,23 @@ function Exceptions({data,control,steps,close}:{data:Detail;control:Control;step
     else fail(true)
   }
   const leave=()=>reason.trim()?ask({title:'Bỏ nội dung báo cáo?',message:'Điều phối chưa nhận được thông tin này.',action:'Bỏ thay đổi',danger:true,run:close}):close()
-  return <Sheet title="Thêm thao tác" busy={control.busy} dismiss={leave}>
+  const report=can(data,'REPORT_ISSUE')
+  return <Sheet title="Thêm thao tác" busy={control.busy} dismiss={leave} footer={report&&
+    <Action className={w.sendIssue} busy={control.busy} disabled={!selected||!reason.trim()||duplicate}
+      onClick={()=>void save('REPORT_ISSUE',id)}>Gửi Điều phối</Action>}>
+    <strong>{job.patientName} · {job.patientCode} · {data.bedCode}</strong>
     {run&&can(data,'PAUSE_STEP')&&<button disabled={control.busy} onClick={()=>ask({title:'Tạm dừng '+run.method+'?',
       message:'Giữ giường và máy. Cần bác sĩ duyệt trước khi tiếp tục.'+(reason.trim()?' Nội dung chưa gửi sẽ bị bỏ.':''),
       action:'Tạm dừng',run:()=>void save('PAUSE_STEP',run.id)})}>Dừng máy</button>}
-    {can(data,'REPORT_ISSUE')&&<fieldset className={s.fields} disabled={control.busy}>
-      <h3>Báo Điều phối · {data.bedCode}</h3>
+    {report&&<fieldset className={s.fields+' '+w.reportIssue} disabled={control.busy}>
+      {steps.length===1&&selected?<p><strong>Công đoạn</strong> · {title(selected)}</p>:
       <label>Công đoạn<select value={id} onChange={e=>select(e.target.value)}>
         {!selected&&<option value="">Chọn lại công đoạn</option>}
-        {steps.map(x=><option value={x.id} key={x.id}>{title(x)}</option>)}</select></label>
-      <label>Tình huống<select value={category} onChange={e=>choose(e.target.value)}>
-        {Object.entries(issueNames).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
+        {steps.map(x=><option value={x.id} key={x.id}>{title(x)}</option>)}</select></label>}
+      <ChoiceBar label="Tình huống" layout="situation" items={situations} value={category} choose={choose} busy={control.busy}/>
       <label>Nội dung báo cáo<textarea value={reason} onChange={e=>note(e.target.value)} maxLength={300} placeholder="Mô tả ngắn việc cần xử lý"/></label>
-      <p className={s.info}>Gửi báo cáo vẫn giữ nguyên người làm, đồng hồ và giường.</p>
-      {duplicate&&<p role="status">Đã gửi tình huống này. Đang chờ Điều phối nhận.</p>}
-      <Action busy={control.busy} disabled={!selected||!reason.trim()||duplicate} onClick={()=>void save('REPORT_ISSUE',id)}>Gửi Điều phối</Action>
+      {duplicate?<p role="status">Đã gửi tình huống này. Đang chờ Điều phối nhận.</p>:
+        <small>Gửi báo cáo giữ nguyên người làm, đồng hồ và giường.</small>}
     </fieldset>}
     {restored&&<p className={s.info}>Đã khôi phục nội dung. Kiểm tra tình trạng gửi trước khi báo lại.</p>}
     {error&&<p role="alert">Chưa xác nhận được thao tác. Kiểm tra kết nối và trạng thái công đoạn.</p>}
@@ -227,6 +231,6 @@ export function Technician({data,job,control}:{data:Detail;job:Job;control:Contr
       </fieldset>:<p role="alert">Công đoạn đã thay đổi. Hãy kiểm tra lại phân công.</p>}
       {modal}
     </Sheet>}
-    {show&&menu&&<Exceptions data={data} control={control} steps={pending} close={()=>open(false)}/>}
+    {show&&menu&&<Exceptions data={data} job={job} control={control} steps={pending} close={()=>open(false)}/>}
   </>
 }

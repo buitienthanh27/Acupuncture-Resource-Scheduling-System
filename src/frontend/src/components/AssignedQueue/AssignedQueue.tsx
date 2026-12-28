@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import useDueVisits from '../../hooks/useDueVisits'
-import WorkQueueFilter from '../WorkQueueFilter'
+import ChoiceBar from '../ChoiceBar'
 import {keyText,type Station,type Job} from '../../features/clinical/types'
 import {EmptyState} from '../../shared/ui/Workspace'
 import {navigateResults} from '../../utils/navigateResults'
@@ -27,7 +27,7 @@ export default function AssignedQueue({jobs,station,doctor,target,busy,returnToL
   return <section className={s.list+' '+s.assigned} aria-label="Danh sách công việc" onKeyDown={navigateResults}>
     <div className={s.head}><h2 tabIndex={-1} ref={heading}>{doctor?'Việc tại bàn khám':'Được phân công'}</h2>
       <b>{term||filter!=='all'?visible.length+'/':''}{jobs.length}</b></div>
-    {(quick||pending.length>0||filter!=='all')&&<WorkQueueFilter value={filter} choose={choose} busy={busy} items={[
+    {(quick||pending.length>0||filter!=='all')&&<ChoiceBar label="Lọc công việc" value={filter} choose={choose} busy={busy} items={[
       {id:'all',label:'Tất cả',count:jobs.length},
       ...quick?[{id:'running' as const,label:'Đang làm',count:groups.running.length},
         {id:'due' as const,label:'Đến hạn',count:urgentJobs.length}]:[],

@@ -1,4 +1,5 @@
 import LocalDateField from '../../components/LocalDateField'
+import ChoiceBar from '../../components/ChoiceBar'
 import {useState} from 'react'
 import {Drawer} from '../dispatch/Workspace'
 import s from '../account/Desk.module.css'
@@ -50,24 +51,41 @@ export function Discharges({revision,save}:{revision:number;save:(filter:Dischar
   const [selected,open]=useState<string>()
   const path='discharges?'+new URLSearchParams(filter)
   const {data,feedback}=useReport<{rows:Course[];more:boolean}>(path+'&page='+page,revision+version)
-  const invalid=draft.from>draft.to
-  const ready=data&&draft===filter
-  function show(page:number){open(undefined);expand(false);set({page,filter:draft,version:version+1})}
+  const invalid=!draft.from||!draft.to||draft.from>draft.to
+  const datesChanged=draft.from!==filter.from||draft.to!==filter.to
+  const dirty=datesChanged||draft.status!==filter.status
+  const ready=data&&!dirty
+  function show(page:number,next=draft){
+    open(undefined);expand(false);set({page,filter:next,version:version+1})
+  }
+  function changeStatus(status:DischargeFilter['status']){
+    const next={...draft,status}
+    edit(next)
+    if(!datesChanged&&!invalid)show(1,next)
+    else expand(true)
+  }
   return <>
     <header><div><h1>Bệnh nhân ra viện</h1><small>Hồ sơ đang chờ được lọc theo ngày hoàn thiện.</small></div>
       <button className={base.primary} disabled={!ready} onClick={()=>save(filter)}>Lưu Excel</button></header>
+    <div className={styles.scope}>
+    <ChoiceBar<DischargeFilter['status']> label="Trạng thái ra viện" layout="status" busy={false}
+      value={draft.status} choose={changeStatus} items={[
+        {id:'ALL',label:'Tất cả'},{id:'WAITING',label:'Chờ ra viện'},{id:'DISCHARGED',label:'Đã ra viện'}
+      ]}/>
     <ReportFilters open={expanded} toggle={()=>expand(!expanded)}
-      label={draft!==filter?'Chưa áp dụng':filter.from===filter.to?day(filter.from):day(filter.from)+' – '+day(filter.to)}/>
+      label={dirty?'Chưa áp dụng':filter.from===filter.to?day(filter.from):day(filter.from)+' – '+day(filter.to)}/>
     <form className={s.filters} onSubmit={e=>{e.preventDefault();if(!invalid)show(1)}}>
       <label>Từ ngày<LocalDateField required type="date" value={draft.from} onValue={value=>edit({...draft,from:value})}/></label>
       <label>Đến ngày<LocalDateField required type="date" value={draft.to} aria-invalid={invalid} onValue={value=>edit({...draft,to:value})}/></label>
-      <label>Trạng thái<select aria-label="Trạng thái" value={draft.status} onChange={e=>edit({...draft,status:e.target.value as DischargeFilter['status']})}>
-        <option value="ALL">Tất cả</option><option value="WAITING">Chờ ra viện</option><option value="DISCHARGED">Đã ra viện</option>
-      </select></label>
       <button type="submit" disabled={invalid}>Áp dụng</button>
+      {(draft.from!==today||draft.to!==today)&&<button type="button" onClick={()=>{
+        const next={...draft,from:today,to:today}
+        edit(next);show(1,next)
+      }}>Hôm nay</button>}
     </form>
-    {invalid?<p className={s.alert} role="alert">Ngày kết thúc phải từ ngày bắt đầu trở đi.</p>:
-      draft!==filter?<p className={s.note}>Chọn Áp dụng để xem kết quả mới.</p>:feedback}
+    </div>
+    {invalid?<p className={s.alert} role="alert">{!draft.from||!draft.to?'Chọn đủ hai ngày.':'Ngày kết thúc phải từ ngày bắt đầu trở đi.'}</p>:
+      dirty?<p className={s.note}>Chọn Áp dụng để xem kết quả mới.</p>:feedback}
     <div className={s.table}>{ready&&data&&(!data.rows.length?<p>Không có hồ sơ trong khoảng ngày đã chọn.</p>:
       <table><thead><tr><th>Bệnh nhân</th><th>Ngày vào</th><th>Trạng thái và mốc lọc</th><th>Bệnh chính và kèm</th>
         <th>Buổi đã làm / duyệt</th><th>Bác sĩ</th><th>Xác nhận ra viện</th></tr></thead>

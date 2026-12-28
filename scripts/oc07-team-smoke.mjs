@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import { launchBrowser } from './demo/browser.mjs'
+import {capture} from './demo/workspace-readiness.mjs'
 import { sandbox } from './demo/database.mjs'
 import { startLocalWeb } from './web.mjs'
 
@@ -335,19 +336,32 @@ try {
     assert.equal((await write(second,before,command)).status(),404)
     await button(first,/CF7-04/).first().tap()
     await button(first,'Thêm thao tác').tap()
-    await first.page.getByLabel('Tình huống').selectOption('HANDOFF')
+    const situation=first.page.getByRole('group',{name:'Tình huống'})
+    assert.equal(await situation.getByRole('button').count(),5)
+    await situation.getByRole('button',{name:'Cần bàn giao'}).tap()
+    assert.equal(await situation.getByRole('button',{name:'Cần bàn giao'}).getAttribute('aria-pressed'),'true')
+    assert.ok(await button(first,'Gửi Điều phối').isDisabled())
     await first.page.getByLabel('Nội dung báo cáo').fill('Bàn giao cuối ca thử')
+    await capture(first.page,'tech-handoff',button(first,'Gửi Điều phối'))
     await button(first,'Gửi Điều phối').tap()
     await button(desk,/^Cần nhận/).click()
     await desk.page.getByRole('dialog').getByRole('button',{name:/CF7-04/}).click()
     await button(desk,'Nhận xử lý').click()
-    await desk.page.getByText('Xử lý lượt điều trị').click()
+    await desk.page.getByText('Bàn giao theo yêu cầu').waitFor()
     const current=await get(first,id)
+    assert.equal(current.bedCode,before.bedCode)
+    assert.equal(current.steps.find(s=>s.id===step.id).started,step.started)
+    assert.ok(current.issues.some(i=>i.category==='HANDOFF'&&i.ackAt))
     const recipient=board.technicians.find(t=>t.name==='Kỹ thuật viên mẫu B')
     const select=desk.page.getByLabel('Người nhận bàn giao')
+    assert.ok(await select.isVisible())
     await select.selectOption(recipient.id)
+    assert.ok(await button(desk,'Bàn giao công đoạn').isDisabled())
     await desk.page.getByLabel('Lý do xử lý').fill('Bàn giao theo ca thử')
+    await capture(desk.page,'dispatch-review',button(desk,'Bàn giao công đoạn'))
     await button(desk,'Bàn giao công đoạn').click()
+    await capture(desk.page,'dispatch-confirm',desk.page.getByRole('alertdialog'))
+    assert.match(await desk.page.getByRole('alertdialog').innerText(),/CF7-04/)
     await shot(desk,'handoff')
     const changed=desk.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/flow'))
     await desk.page.getByRole('alertdialog').getByRole('button',{name:'Bàn giao',exact:true}).click()

@@ -6,8 +6,7 @@ import {can,issueNames,label,time,type Board,type BoardVisit,type Control,type I
 import s from './Clinical.module.css'
 import w from './Work.module.css'
 
-export function IssuePanel({data,control,v,issue}:{data:Board;control:Control;v:BoardVisit;issue:Issue}){
-  const {ask,modal}=useConfirmation(control.busy,[v.visitId,v.sessionVersion,issue.id].join(':'))
+export function IssuePanel({data,control,v,issue,patient}:{data:Board;control:Control;v:BoardVisit;issue:Issue;patient:string}){
   const [recipientId,setRecipient]=useState(''),[reason,note]=useState('')
   const [failed,fail]=useState(false)
   const step=v.phases.find(x=>x.id===issue.stepId)
@@ -20,6 +19,8 @@ export function IssuePanel({data,control,v,issue}:{data:Board;control:Control;v:
     }else fail(true)
   }
   const receiver=data.technicians.find(t=>t.id===recipientId&&t.id!==step?.employee)
+  const {ask,modal}=useConfirmation(control.busy,[v.visitId,v.sessionVersion,issue.id,data.configVersion,handoff,receiver?.id].join(':'))
+  const requested=issue.category==='HANDOFF'
   return <section className={w.issue}>
     <strong>{issueNames[issue.category]} · {time(issue.at)}</strong>
     <small>{data.staff.find(p=>p.id===issue.employee)?.name} · {step?.method} · {label[step?.kind??'']}</small>
@@ -30,8 +31,8 @@ export function IssuePanel({data,control,v,issue}:{data:Board;control:Control;v:
     </>:<>
       <strong>Đã nhận lúc {time(issue.ackAt)}</strong>
       {step&&step.employee!==issue.employee&&<p>Đã bàn giao cho {data.staff.find(p=>p.id===step.employee)?.name}</p>}
-      {handoff&&step&&<details>
-        <summary>Xử lý lượt điều trị</summary>
+      {handoff&&step&&<details open={requested}>
+        <summary>{requested?'Bàn giao theo yêu cầu':'Xử lý lượt điều trị'}</summary>
         <fieldset disabled={control.busy} className={s.fields}>
           <label>Lý do xử lý<textarea value={reason} maxLength={300} onChange={e=>note(e.target.value)}/></label>
           <label>Người nhận bàn giao<SearchSelect value={recipientId} onChange={e=>setRecipient(e.target.value)}>
@@ -39,7 +40,7 @@ export function IssuePanel({data,control,v,issue}:{data:Board;control:Control;v:
             {data.technicians.filter(t=>t.id!==step.employee).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
           </SearchSelect></label>
           <button disabled={!receiver||!reason.trim()} onClick={()=>ask({title:'Bàn giao công đoạn?',
-            message:'Giữ nguyên giường và giờ bắt đầu. '+step.method+' · '+label[step.kind]+' sẽ chuyển sang '+receiver?.name+'. Kiểm tra lại người trực tiếp thực hiện.',
+            message:patient+'. '+step.method+' · '+label[step.kind]+' sẽ chuyển sang '+receiver?.name+'. Giữ nguyên giường và giờ bắt đầu.',
             action:'Bàn giao',run:()=>void send('HANDOFF',{recipientId,stepId:step.id,reason},'Đã bàn giao công đoạn.')})}>Bàn giao công đoạn</button>
         </fieldset>
       </details>}

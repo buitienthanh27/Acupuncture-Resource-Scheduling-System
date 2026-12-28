@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {capture} from './workspace-readiness.mjs'
 import { readFile } from 'node:fs/promises'
 import { showStation } from './browser.mjs'
 
@@ -107,7 +108,6 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
     const screenshot={
       'Kết thúc và giao hồ sơ':'xac-nhan-ket-thuc',
       'Hoàn thiện hồ sơ':'xac-nhan-hoan-thien',
-      'Chuyển hồ sơ':'xac-nhan-ban-giao',
       'Ghi nhận ra viện':'xac-nhan-ra-vien',
     }[name]
     if(screenshot&&process.env.CLINICFLOW_SHOTS){
@@ -205,15 +205,24 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   assert.equal(checked.verified,true)
   assert.equal(checked.mayRecordDischarge,false)
   assert.equal(checked.completed,before.completed)
-  const more=desk.page.getByRole('button',{name:'Thêm thao tác hồ sơ'})
-  if(await more.isVisible()){
-    await more.click()
-    await desk.page.getByRole('menuitem',{name:'Bàn giao hồ sơ'}).click()
-  }else await click(desk,'Bàn giao hồ sơ')
-  await desk.page.getByLabel('Người nhận bàn giao').selectOption({label:'Hồ sơ có quyền ra viện'})
+  await capture(desk.page,'desk-transfer',button(desk,'Bàn giao hồ sơ'))
+  await click(desk,'Bàn giao hồ sơ')
+  const receive=button(desk,'Hồ sơ có quyền ra viện')
+  await receive.waitFor()
   await layout(desk,'ban-giao-ho-so')
-  if(process.env.CLINICFLOW_SHOTS)await captureDialog(desk,'ban-giao-ho-so')
-  await submit(desk,'Chuyển hồ sơ','Xác nhận bàn giao')
+  await capture(desk.page,'desk-choice',receive)
+  await receive.press('Enter')
+  const dialog=desk.page.getByRole('alertdialog')
+  await dialog.waitFor()
+  assert.ok((await dialog.innerText()).includes('Hồ sơ có quyền ra viện'))
+  await desk.page.keyboard.press('Escape')
+  await dialog.waitFor({state:'detached'})
+  assert.equal(await receive.evaluate(node=>document.activeElement===node),true)
+  assert.equal((await read(desk)).recordVersion,checked.recordVersion)
+  await denied(release)
+  await receive.click()
+  await capture(desk.page,'desk-confirm',dialog)
+  await confirm(desk,'Xác nhận bàn giao')
   await gone(desk)
   await denied(desk)
   await release.page.setViewportSize({width:390,height:844})

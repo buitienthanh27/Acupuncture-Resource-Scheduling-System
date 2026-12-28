@@ -116,9 +116,16 @@ export function Daily({revision,initial,save}:{revision:number;initial:string|nu
           <td><button className={s.link} onClick={()=>open(r)}>{r.patientName}</button><small>{r.patientCode}</small></td>
           <td data-field="Thủ thuật">{r.methodName}</td>
           <td data-field="Thời gian"><ExecutionTime row={r}/></td>
-          <td data-field="Nhân viên"><div>{r.staff[0]?.employeeName??r.employeeName}
-            {r.staff.length>1&&<strong> +{r.staff.length-1}</strong>}
-            <small>{r.staff[0]?.employeeCode??r.employeeCode}</small></div></td>
+          <td data-field="Nhân viên">{r.staff.length>1?
+            <details className={s.staffPeriods}>
+              <summary aria-label={'Khung giờ '+r.staff.length+' nhân viên · '+r.patientCode+' · '+r.methodName}>
+                <span>{r.staff[0]!.employeeName} <strong>+{r.staff.length-1}</strong></span>
+                <span>{r.staff.length} nhân viên</span>
+                <small>{r.staff[0]!.employeeCode}</small>
+              </summary>
+              <StaffPeriods row={r}/>
+            </details>:
+            <div>{r.staff[0]?.employeeName??r.employeeName}<small>{r.staff[0]?.employeeCode??r.employeeCode}</small></div>}</td>
           <td data-field="Trạng thái">{state(r)}{r.isBackfill&&<small>Lịch sử nhập</small>}</td>
         </tr>)}</tbody></table>:<p>Không có thủ thuật kết thúc {emp||method?'theo bộ lọc này':'trong ngày này'}. Tệp Excel chỉ có tiêu đề.</p>}</div>
       <footer><small>Dữ liệu lúc {time(ready.generatedAt)} · {emp||method?'Theo bộ lọc':'Toàn ngày'} · Giờ Việt Nam</small>

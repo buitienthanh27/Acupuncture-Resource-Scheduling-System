@@ -1,11 +1,22 @@
 // @vitest-environment jsdom
-import {afterEach,expect,it,vi} from 'vitest'
+import {afterEach,beforeAll,expect,it,vi} from 'vitest'
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react'
 import {CourseRecord,doctorTask} from '../../src/frontend/src/components/CourseRecord'
-import {coursePath} from '../../src/frontend/src/apis/medical-record.api'
+import medicalRecordApi,{coursePath} from '../../src/frontend/src/apis/medical-record.api'
 import RecordQueue from '../../src/frontend/src/pages/MedicalRecords/components/RecordQueue'
 import type {ClosureDocument,Detail,Job} from '../../src/frontend/src/features/clinical/types'
 
+// jsdom has the element, but no native dialog methods. Chrome covers Escape and focus return.
+beforeAll(()=>{
+  const prototype=HTMLDialogElement.prototype
+  if(typeof prototype.showModal==='function')return
+  prototype.showModal=function(){this.open=true}
+  prototype.close=function(){this.open=false}
+  return ()=>{
+    Reflect.deleteProperty(prototype,'showModal')
+    Reflect.deleteProperty(prototype,'close')
+  }
+})
 afterEach(cleanup)
 const item:Job={id:'r',version:2,kind:'RECORD',visitId:'v',visitVersion:7,status:'ASSIGNED',patientCode:'BN-01',
   patientName:'Bệnh nhân thử',services:[],measured:true,reminder:false,next:'Đối chiếu hồ sơ'}
@@ -34,6 +45,44 @@ it('Giữ đúng quyền và đúng phân công khi có người thay, thiếu c
   rerender(view({verified:true,mayRecordDischarge:true,actions:['READ_DETAIL','DISCHARGE']}))
   expect(action('Ghi nhận ra viện')).not.toBeNull()
   expect(action('Hoàn thiện hồ sơ')).toBeNull()
+})
+
+it('Bàn giao ngắn chỉ mở xác nhận, thu quyền bỏ người nhận và hủy xác nhận cũ',async()=>{
+  const fetch=vi.spyOn(medicalRecordApi,'getTransferTargets').mockResolvedValue([{id:'to',name:'Hồ sơ B'}])
+  try{
+    const send=vi.fn()
+    const {rerender}=render(view({},send))
+    fireEvent.click(action('Bàn giao hồ sơ')!)
+    fireEvent.click(await screen.findByRole('button',{name:'Hồ sơ B'}))
+    expect(screen.getByRole('alertdialog').textContent).toContain('BN-01')
+    expect(send).not.toHaveBeenCalled()
+    rerender(view({actions:['READ_DETAIL','COMPLETE_RECORD']},send))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(action('Bàn giao hồ sơ')).toBeNull()
+    expect(fetch.mock.calls[0]![1].aborted).toBe(true)
+    expect(send).not.toHaveBeenCalled()
+  }finally{fetch.mockRestore()}
+})
+
+it('Nhiều người nhận vẫn dùng bộ tìm và chỉ ghi đúng ID khi xác nhận',async()=>{
+  const targets=Array.from({length:5},(_,i)=>({id:'u'+i,name:'Hồ sơ '+i}))
+  const fetch=vi.spyOn(medicalRecordApi,'getTransferTargets').mockResolvedValue(targets)
+  try{
+    const send=vi.fn()
+    render(view({},send))
+    fireEvent.click(action('Bàn giao hồ sơ')!)
+    const picker=await screen.findByLabelText('Người nhận bàn giao')
+    expect(picker.hasAttribute('data-search-select')).toBe(true)
+    expect((action('Chuyển hồ sơ') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(picker,{target:{value:'u3'}})
+    fireEvent.click(action('Chuyển hồ sơ')!)
+    expect(screen.getByRole('alertdialog').textContent).toContain('Hồ sơ 3')
+    expect(send).not.toHaveBeenCalled()
+    fireEvent.click(action('Xác nhận bàn giao')!)
+    expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(),{action:'TRANSFER_RECORD',visitId:'v',
+      visitVersion:7,current:{id:'r',version:2},recipientId:'u3'},expect.any(String))
+  }finally{fetch.mockRestore()}
 })
 
 it('Xác nhận đúng phiên bản trả lời, không tự ghi ra viện kể cả khi có cả hai quyền',()=>{

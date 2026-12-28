@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Link,NavLink,useNavigate,useOutletContext,useSearchParams} from 'react-router'
 import {DeskModal} from '../Confirmation'
+import {useNotify} from '../../shared/ui/Feedback'
 import {DeskPage} from '../resources/DeskLayout'
 import {request} from '../resources/api'
 import {useReportWriter} from './download'
@@ -62,6 +63,7 @@ function Save({filter,close,done}:{filter:Filter|DischargeFilter;close():void;do
 
 export function Reports({tab}:{tab:Tab}){
   const user=useOutletContext<Session>()
+  const notify=useNotify()
   const [params]=useSearchParams()
   const [revision,reload]=useState(0)
   const [pending,set]=useState<Pending>()
@@ -98,7 +100,7 @@ export function Reports({tab}:{tab:Tab}){
           {links.map(([id,label])=><option key={id} value={id}>{label}</option>)}
         </select>
       </nav>
-      {result&&<div className={ok?s.summary:s.alert} role={ok?'status':'alert'}>{result==='download'&&tab==='discharges'?'Đã gửi tệp ra viện tới trình duyệt. Kiểm tra mục Tải xuống.':result==='saved'&&pending?'Đã lưu đủ ngày. Danh sách nhắc đã cập nhật.':messages[result]??messages.failed}</div>}
+      {result&&<div className={ok?s.summary:s.alert} role={ok?'status':'alert'}>{result==='saved'&&pending?'Đã lưu đủ ngày. Danh sách nhắc đã cập nhật.':messages[result]??messages.failed}</div>}
       {failed&&<p role="alert" className={s.alert}>Chưa tải được danh sách ngày cần xuất lại. Hãy tải lại để kiểm tra.</p>}
       {tab==='kpis'?<Kpis revision={revision} reload={refresh}/>:tab==='daily'?<Daily revision={revision} initial={params.get('date')} save={choose}/>:
         tab==='discharges'?<Discharges revision={revision} save={choose}/>:
@@ -117,6 +119,13 @@ export function Reports({tab}:{tab:Tab}){
           </div>
         </>}
     </main>
-    {filter&&<Save filter={filter} close={()=>choose(undefined)} done={status=>{choose(undefined);show(status);refresh()}}/>}
+    {filter&&<Save filter={filter} close={()=>choose(undefined)} done={status=>{
+      choose(undefined)
+      if(status==='download'&&'status' in filter){
+        show('')
+        notify('Đã gửi tệp ra viện tới trình duyệt.')
+      }else show(status)
+      refresh()
+    }}/>}
   </DeskPage>
 }

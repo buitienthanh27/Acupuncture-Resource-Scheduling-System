@@ -45,11 +45,11 @@ export default function MedicalRecords({jobs,selected,target,source,detailError,
             <LegacyEntry key={[viewer,current.epoch,target.id].join(':')} viewer={viewer} csrfToken={csrfToken}
               targets={current.legacyTargets} job={target} refresh={current.now} busy={busy}/>:null}
         </RecordPatientHeader>
-        {source&&source.visitId===target.visitId?source.assistance?
+        {!detailError&&source?.visitId===target.visitId&&source.assistance?
           <BookReply data={source} job={target} item={source.assistance} control={control} draft={draft}
-            key={target.visitId+'-'+source.assistance.version}/>:<CourseRecord
-          key={[target.visitId,source.recordId,source.recordVersion,source.query?.id,source.courseVersion,source.closure?.requestReason,source.closure?.reviewedAt].join(':')}
-          data={source} job={target} viewer={viewer} control={control} draft={draft}/>:
+            key={target.visitId+'-'+source.assistance.version}/>:current?<CourseRecord
+          key={[target.visitId,current.recordId,current.recordVersion,current.query?.id,current.courseVersion,current.closure?.requestReason,current.closure?.reviewedAt].join(':')}
+          data={current} job={target} viewer={viewer} control={control} draft={draft}/>:
           !detailError&&<LoadingSkeleton label="Đang tải hồ sơ…"/>}
       </>}
     </section>

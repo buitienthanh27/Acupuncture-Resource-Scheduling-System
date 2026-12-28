@@ -121,6 +121,11 @@
   .page[data-report][data-system=true] button.filterToggle{display:none}
 }
 .page[data-report] .table td div+div{margin-top:10px}
+.staffPeriods summary{display:list-item;cursor:pointer;padding:6px 0;min-height:44px;color:var(--teal);overflow-wrap:anywhere}
+.staffPeriods summary:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.page[data-report=daily] .table td .staffPeriods small{white-space:normal;overflow-wrap:anywhere}
+.page[data-report=daily] .staffPeriods[open] summary small,
+.staffPeriods[open] summary span:first-child,.staffPeriods:not([open]) summary span+span{display:none}
 .page[data-report] header button{min-height:44px}
 .page[data-report=pending] .table :is(a,button){display:inline-flex;align-items:center;min-height:44px}
 .page[data-report] td[data-field="Ngày vào"]{white-space:nowrap}
@@ -132,7 +137,7 @@
   .counts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .counts span:first-child{grid-column:1/-1}
   .page[data-report] .table .number{white-space:normal}
-  .page[data-report=discharges] .filters button{grid-column:span 2}
+  .page[data-report=discharges] .filters button:only-of-type{grid-column:span 2}
   .page[data-report] header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
   .page[data-report] header button{padding-inline:10px}
   .page[data-report] header small{font-size:13px}
@@ -161,6 +166,8 @@
   .page[data-system=true] .table tr{display:grid;gap:6px;padding:12px;grid-template-columns:minmax(0,1fr);border-bottom:1px solid var(--line)}
   .page[data-system=true] .table tr td{display:block;min-width:0;padding:0;border:none;overflow-wrap:anywhere}
   .page[data-system=true] .table tr td:first-child{font-weight:600}
+  .page[data-report] .table tr:is(:hover,:focus-within){background:var(--cf-tint)}
+  .page[data-report] .table tr:is(:hover,:focus-within) td{background:transparent}
   .page[data-system=true] .table td[data-field]{display:grid;grid-template-columns:34% minmax(0,1fr);gap:4px}
   .page[data-system=true] td[data-field]::before{content:attr(data-field);color:var(--muted);font-size:13px}
   .page[data-system=true] .table td small{grid-column:2}

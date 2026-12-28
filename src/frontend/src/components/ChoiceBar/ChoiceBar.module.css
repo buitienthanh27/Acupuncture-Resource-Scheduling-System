@@ -1,0 +1,17 @@
+.group{display:flex;flex-wrap:wrap;gap:4px;flex:none;min-width:0}
+.group[data-layout=queue]{margin:8px 12px}
+.group.group button{flex:1 1 auto;min-height:44px;padding:6px 8px;color:var(--cf-secondary);border:1px solid transparent;
+  font-size:13px;background:var(--cf-surface);border-radius:var(--cf-radius);font-weight:600;line-height:1.3}
+.group.group button[aria-pressed=true]{background:var(--cf-tint);color:var(--primary-press)}
+.group.group button:hover:enabled{color:var(--primary-press);background:var(--cf-selected)}
+.group.group button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.group[data-layout=status]{background:var(--cf-surface);padding:3px;border-radius:var(--cf-radius);align-self:flex-start;max-width:100%}
+.group[data-layout=status] button{padding-inline:12px}
+.group[data-layout=situation]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.group[data-layout=situation] button:last-child:nth-child(odd){grid-column:1/-1}
+.group[data-layout=situation] button{border-color:var(--cf-rule);white-space:normal}
+.group[data-layout=situation] button[aria-pressed=true]{border-color:var(--cf-green)}
+@media(max-width:560px){
+  .group[data-layout=status]{align-self:stretch;gap:2px}
+  .group[data-layout=status] button{padding-inline:4px}
+}

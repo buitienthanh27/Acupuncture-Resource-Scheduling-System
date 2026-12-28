@@ -1,7 +1,7 @@
 import {useEffect,useRef} from 'react'
 import {EmptyState} from '../../../../shared/ui/Workspace'
 import ResetFilters from '../../../../components/ResetFilters'
-import WorkQueueFilter from '../../../../components/WorkQueueFilter'
+import ChoiceBar from '../../../../components/ChoiceBar'
 import {navigateResults} from '../../../../utils/navigateResults'
 import useRecordQueue from '../../../../hooks/useRecordQueue'
 import {Icon} from '../../../../features/resources/Art'
@@ -25,7 +25,7 @@ export default function RecordQueue({jobs,selected,busy,pick}:{jobs:readonly Job
   },[selected])
   return <section className={s.list+' '+r.queue} aria-label="Danh sách công việc" onKeyDown={navigateResults}>
     <div className={r.queueHeading}><h2>Hồ sơ được giao</h2><strong>{jobs.length}</strong></div>
-    {(pending>0||backlog==='pending')&&<WorkQueueFilter value={backlog} choose={toggle} busy={busy}
+    {(pending>0||backlog==='pending')&&<ChoiceBar label="Lọc công việc" value={backlog} choose={toggle} busy={busy}
       items={[{id:'all',label:'Tất cả',count:jobs.length},{id:'pending',label:'Tồn cuối ngày',count:pending}]}/>}
     <div className={r.filters}>
       <label>Tìm hồ sơ<span className={r.search}><Icon name="search"/><input type="search" ref={searchInput} data-lookup value={search}

@@ -73,6 +73,10 @@
 .sheetBody :is(select,textarea,input){width:100%}
 .sheetFoot{display:flex;justify-content:flex-end;flex:none;margin-top:auto;padding:8px 16px max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--cf-rule)}
 .sheetFoot button{min-width:88px;min-height:44px}
+.sheetFoot .sendIssue{width:100%}
+.sheetBody .reportIssue{gap:12px}
+.reportIssue small{font-size:13px;line-height:1.5;color:var(--cf-secondary)}
+.reportIssue textarea{min-height:76px}
 .issue,.slot{display:grid;gap:8px;min-width:0;border-bottom:1px solid #dfeae5;padding-bottom:14px}
 .issue{padding:14px;border-radius:14px;background:#fff6e8;color:#724214}
 .issue details{color:var(--ink)}

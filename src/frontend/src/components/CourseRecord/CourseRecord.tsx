@@ -1,5 +1,4 @@
 import SearchSelect from '../SearchSelect'
-import {ActionMenu} from '../../shared/ui/Workspace'
 import {useEffect,useRef,useState} from 'react'
 import {useEditorState} from '../../features/account/EditorMemory'
 import {useConfirmation} from '../../features/Confirmation'
@@ -133,9 +132,8 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
     </div>
     {(closing||replying||requestMore||complete||discharge||returnPaper||reviewExecution||canTransfer)&&<footer
       className={s.foot+' '+(!doctor?r.actionBar:'')} aria-label={doctor?'Thao tác tại bàn khám':'Thao tác hồ sơ'}>
-      {canTransfer&&!returning&&((requestMore||complete||discharge||returnPaper||reviewExecution)?
-        <ActionMenu label="Thêm thao tác hồ sơ" disabled={busy} actions={[{label:'Bàn giao hồ sơ',run:()=>transfer(true)}]}/>:
-        <button className={r.transfer} disabled={busy} onClick={()=>transfer(true)}>Bàn giao hồ sơ</button>)}
+      {canTransfer&&!returning&&<button className={r.transfer} aria-label="Bàn giao hồ sơ" disabled={busy}
+        onClick={()=>transfer(true)}>Bàn giao</button>}
       {closing&&data.closureBlock&&<button type="button" disabled={busy} onClick={control.refresh}>Kiểm tra lại đợt</button>}
       {closing&&!data.closureBlock&&<Action busy={busy} disabled={!recipient||!text||!form.outcome} onClick={()=>recipient&&form.outcome&&confirm('Kết thúc đợt điều trị?',
         closureLabel(form.outcome,form.destination)+'. Giao hồ sơ cho '+recipient.name+'. Chưa ghi ra viện.','Kết thúc và giao hồ sơ',
@@ -171,13 +169,14 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
             'Ghi ra viện theo quyết định đã đối chiếu. Hồ sơ sẽ rời danh sách.','Xác nhận ra viện',
             {...record,action:'DISCHARGE',confirmed:true},'Đã ghi nhận ra viện.')}>Ghi nhận ra viện</Action>}</>}
     </footer>}
-    {handoff&&canTransfer&&<Transfer data={data} patient={patient} viewer={viewer} control={control} dismiss={()=>transfer(false)}/>}
+    {handoff&&canTransfer&&<Transfer key={[key,data.epoch,visitVersion].join(':')} data={data} patient={patient}
+      viewer={viewer} control={control} dismiss={()=>transfer(false)}/>}
     {modal}
   </>
 }
 
 function Transfer({data,patient,viewer,control,dismiss}:Pick<Props,'data'|'viewer'|'control'>&{patient:string;dismiss:()=>void}){
-  const {ask,modal}=useConfirmation(control.busy)
+  const {ask,modal}=useConfirmation(control.busy,[data.configVersion,data.epoch,data.recordId,data.recordVersion].join(':'))
   const [targets,set]=useState<RecordRecipient[]>()
   const [error,fail]=useState(false)
   const [attempt,retry]=useState(0)
@@ -191,18 +190,28 @@ function Transfer({data,patient,viewer,control,dismiss}:Pick<Props,'data'|'viewe
     return ()=>signal.abort()
   },[viewer,attempt])
   const target=targets?.find(t=>t.id===id)
+  function review(person:RecordRecipient){
+    ask({title:'Chuyển hồ sơ cho '+person.name+'?',
+      message:patient+'. Bạn sẽ mất quyền xem hồ sơ này sau khi chuyển.',action:'Xác nhận bàn giao',
+      run:()=>void control.send(data,{action:'TRANSFER_RECORD',visitId:data.visitId,visitVersion:data.visitVersion,
+        current:{id:data.recordId,version:data.recordVersion},recipientId:person.id},'Đã bàn giao hồ sơ.')})
+  }
   return <Sheet title="Bàn giao hồ sơ" dismiss={dismiss} busy={control.busy}>
     <strong>{patient}</strong>
     {error?<div role="alert">Chưa tải được người nhận. <button onClick={()=>{fail(false);retry(n=>n+1)}}>Thử lại</button></div>:
       !targets?<p role="status">Đang tải người nhận…</p>:!targets.length?<p>Chưa có người khác đủ quyền nhận hồ sơ.</p>:
+        targets.length<=4?<div className={r.recipients} role="group" aria-label="Người nhận bàn giao">
+          <h3>Chọn người nhận</h3>
+          {targets.map(t=><button type="button" key={t.id} disabled={control.busy} onClick={()=>review(t)}>
+            {t.name}<span aria-hidden="true">→</span>
+          </button>)}
+        </div>:<>
         <label>Người nhận bàn giao<SearchSelect value={id} disabled={control.busy} onChange={e=>choose(e.target.value)}>
           <option value="">Chọn người nhận</option>
           {targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-        </SearchSelect></label>}
-    <Action busy={control.busy} disabled={!target} onClick={()=>target&&ask({title:'Chuyển hồ sơ cho '+target.name+'?',
-      message:patient+'. Bạn sẽ mất quyền xem hồ sơ này sau khi chuyển.',action:'Xác nhận bàn giao',
-      run:()=>void control.send(data,{action:'TRANSFER_RECORD',visitId:data.visitId,visitVersion:data.visitVersion,
-        current:{id:data.recordId,version:data.recordVersion},recipientId:target.id},'Đã bàn giao hồ sơ.')})}>Chuyển hồ sơ</Action>
+        </SearchSelect></label>
+        <Action busy={control.busy} disabled={!target} onClick={()=>target&&review(target)}>Chuyển hồ sơ</Action>
+      </>}
     {modal}
   </Sheet>
 }
