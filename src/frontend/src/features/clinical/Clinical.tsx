@@ -11,13 +11,9 @@ import {ApiError,request} from '../resources/api'
 import type {Session} from '../resources/resources'
 import base from '../resources/Resources.module.css'
 import {Guidance} from './Guidance'
-import {Doctor} from './Doctor'
-import {ReviewQueue} from './ReviewQueue'
 import {CourseRecord,doctorTask} from '../../components/CourseRecord'
 import {sendClinical} from '../../apis/clinical.api'
-import {PaperCourse} from './PaperCourse'
 import {LoadingSkeleton} from '../../shared/ui/Workspace'
-import {Dispatch} from './Dispatch'
 import {Running} from './Workspace'
 import {ShiftHours} from './ShiftHours'
 import w from './Work.module.css'
@@ -27,6 +23,10 @@ import AssignedQueue from '../../components/AssignedQueue'
 import type {Action,Board,Control,Detail,Job,ManualPreview,Preview,ReviewQueue as Queue,Send,Stamp,Station} from './types'
 import s from './Clinical.module.css'
 
+const Doctor=lazy(()=>import('./Doctor').then(m=>({default:m.Doctor})))
+const Dispatch=lazy(()=>import('./Dispatch').then(m=>({default:m.Dispatch})))
+const ReviewQueue=lazy(()=>import('./ReviewQueue').then(m=>({default:m.ReviewQueue})))
+const PaperCourse=lazy(()=>import('./PaperCourse').then(m=>({default:m.PaperCourse})))
 const MedicalRecords=lazy(()=>import('../../pages/MedicalRecords'))
 
 const messages:Record<string,string>={
@@ -230,6 +230,7 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
       {position==='TECHNICIAN'&&<CompletionExitStatus user={user} busy={busy}/>}
       {other.length>0&&station&&<Running timers={other} server={station.now} select={pick} disabled={busy}/>}
       {warning&&<div className={s.warning} role="alert">{warning}<button onClick={()=>{report('');refreshAll()}}>Tải lại</button></div>}
+      <Suspense fallback={<LoadingSkeleton label="Đang mở công việc…"/>}>
       {!items?(!failed&&<p role="status">Đang cập nhật…</p>):doctor&&shared?
         queue?.data&&(queue.data.enabled||queue.data.verificationEnabled)?<ReviewQueue queue={queue.data} viewer={user.id}
           refreshing={queue.refreshing} control={{busy,send,refresh:refreshAll}}
@@ -262,11 +263,14 @@ export function Clinical({user,items,failed,refresh,locking,logout,endSession,ac
                 isRecord?<CourseRecord key={[target.visitId,source.recordId,source.recordVersion,source.query?.id,source.courseVersion,source.closure?.requestReason,source.closure?.reviewedAt].join(':')}
                   job={target} data={source} viewer={user.id} draft={edit}
                   control={controls}/>:
-                doctor?<Doctor key={target.visitId} data={source} job={target} control={controls} draft={edit}/>:
+                doctor?<Suspense fallback={<LoadingSkeleton label="Đang mở Bàn khám…"/>}>
+                  <Doctor key={target.visitId} data={source} job={target} control={controls} draft={edit}/>
+                </Suspense>:
                 <Technician job={target} key={target.visitId} data={source} control={controls}/>:
                 !detail?.error&&<p className={s.empty}>Đang đối chiếu lượt…</p>}</>}
           </section>
         </div>}
+      </Suspense>
     </main>{account}{modal}
   </div>
 }

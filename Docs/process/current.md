@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-93 · Bốn ca ngoại lệ và bản web sau 9.1
+
+Chủ dự án đã chốt bản local 9.1 tại `80c5e6d` trên main. [Kiểm kỹ thuật](evidence/oc07-93-local.md) tách số byte khởi động khỏi tổng bản dựng, chờ kết nối khỏi tranh chấp thật và kiểm thử máy khỏi [phiếu nghiệm thu 9.3](evidence/oc07-93-uat.md). Chủ dự án chốt tối ưu và 9.3 bản local ngày 28/12/2026. Giữ 9.3 mở cho đúng người thử tại cơ sở, chưa quyết định G6.
+
 ## OC07-91 · Kiểm bản dựng web local
 
 Chủ dự án đã chốt 5.3 trong phạm vi local. Mốc Git `54d1523` trên main giữ 39 migration. Bản web dùng đầu vào LF để đối chiếu tệp khi dựng trên Windows. Chủ dự án chốt 9.1 bản local ngày 28/12/2026. G5 của bản phát hành phải kiểm lại trên đúng mã và tệp được chọn. Giữ riêng quyết định G3 trên máy đích, UAT và phát hành. [Bằng chứng, phát hiện và người xử lý](evidence/oc07-91-g5-local.md).

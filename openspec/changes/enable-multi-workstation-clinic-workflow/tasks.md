@@ -338,7 +338,7 @@ Nguồn là `openspec list --json` và tasks tại thư mục làm việc ngày 
 
 - [x] 9.1 LAN-06-S1 G5 ghi revision, lint, typecheck, build, test và scan. Liệt kê lỗi, người xử lý và kết quả chạy lại. [54d1523 · 13/13 bước local, 757/757 bài kiểm, kết quả scan và lần thử lỗi. Chủ dự án chốt local. Rà G5 riêng trên bản phát hành](../../../Docs/process/evidence/oc07-91-g5-local.md)
 - [x] 9.2 LAN-06-S1 POS-01-S2 Self-review ARC-05 ở lượt riêng, xác minh OpenSpec, quyền và rollback. Không còn phát hiện chặn chưa xử lý. [Rà bản local sau fc8bdac, kết quả và giới hạn phát hành](../../../Docs/process/evidence/oc07-local-review-92.md). Không thay G5, G6 hay nghiệm thu thực địa.
-- [ ] 9.3 POS-02-S3 POS-03-S2 POS-04-S4 POS-05-S4 Ghi kết quả UAT của đúng người cho ca ngoại lệ, thiếu dữ liệu, ghi thay và đính chính. Không tự ký UAT.
+- [ ] 9.3 POS-02-S3 POS-03-S2 POS-04-S4 POS-05-S4 Ghi kết quả UAT của đúng người cho ca ngoại lệ, thiếu dữ liệu, ghi thay và đính chính. Không tự ký UAT. [Bộ ca 9.3](../../../Docs/process/evidence/oc07-93-uat.md) · [Đối chiếu kỹ thuật local](../../../Docs/process/evidence/oc07-93-local.md). Chủ dự án chốt bản local. Chưa có biên bản của người thử tại cơ sở.
 - [ ] 9.4 LAN-06-S1 G6 đối chiếu artifact, hash, bộ cài, NFR, ca từ xa, UAT và phương án sự cố. Ghi Go hoặc No-Go có nguồn và điều kiện.
 - [ ] 9.5 LAN-06-S2 Chỉ khi có quyền triển khai riêng, kiểm backup, kiểm đếm, cắt chuyển đúng bản và ngừng nếu sai lệch.
 - [ ] 9.6 LAN-01-S1 LAN-06-S1 G7 smoke từng vị trí trên bản đã triển khai theo quyền, hướng dẫn sự cố, hỗ trợ và ghi nhận bàn giao thật.

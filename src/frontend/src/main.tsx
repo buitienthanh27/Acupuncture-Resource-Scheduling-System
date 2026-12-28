@@ -1,6 +1,7 @@
 import {WebStartup} from './features/account/WebStartup'
 import {FeaturePage} from './features/account/FeatureGate'
 import './shared/styles/tokens.css'
+import {LoadingSkeleton} from './shared/ui/Workspace'
 import {Worklist} from './features/account/Worklist'
 import { createRoot } from 'react-dom/client'
 import {createBrowserRouter,createRoutesFromElements,Navigate,Route,RouterProvider} from 'react-router'
@@ -35,7 +36,8 @@ const router=createBrowserRouter(createRoutesFromElements(<>
       <Route path="/change-password" element={<Auth key="change" mode="change"/>}/>
       {!web&&<Route path="/recovery-code" element={<Auth key="rotate" mode="rotate"/>}/>}
       {!web&&<Route path="/ops/recovery" element={<Suspense fallback={<p role="status">Đang mở…</p>}><Recovery/></Suspense>}/>}
-      {web&&<Route path="/worklist" element={<Worklist/>}/>}
+      {web&&<Route path="/worklist" element={<Suspense fallback={<LoadingSkeleton label="Đang mở vị trí…"/>}><Worklist/></Suspense>}
+        errorElement={<main role="alert">Chưa mở được vị trí. <button onClick={()=>window.location.reload()}>Tải lại</button></main>}/>}
       <Route element={<DeskLayout/>}>
       <Route path="/users" element={web?<WebSystem tab="accounts"/>:<Users/>}/>
       {web&&<>

@@ -639,6 +639,13 @@ try {
   // Retain the signed visit as the source. Use a fresh, independently opened shift in this specimen.
   async function nextShift(id,version,key){
     await sendClinicalCommand(a,{action:'DEFER',visitId:id,visitVersion:version})
+    if(key==='BROWSER-STALE'){
+      // Simulate the aggregate brought over from an earlier system in this disposable schema.
+      // 3/10 by itself must never be accepted as evidence for a particular order.
+      const seeded=await database.pool.query(`UPDATE treatment_courses c SET completed_sessions=3,total_sessions=10,
+        version=c.version+1 FROM visits v WHERE c.id=v.course_id AND v.id=$1`,[id])
+      assert.equal(seeded.rowCount,1)
+    }
     await database.pool.query(`UPDATE clinic_operational_state SET active_window_key=$1::text,
       active_window_snapshot=active_window_snapshot||jsonb_build_object('key',$1::text) WHERE id=1`,[key])
     const state=await (await a.get('flow')).json()
@@ -704,6 +711,9 @@ try {
   const returned=clinicalRows.items.find(row=>row.patientId===person.id)
   assert.ok(returned&&returned.visitId!==visitId&&!returned.measured)
   const source=await nextShift(returned.visitId,returned.version,'BROWSER-STALE')
+  assert.equal(source.completed,3)
+  assert.equal(source.total,10)
+  if(process.env.CLINICFLOW_SHOTS)await capture(a.page,'93-book-source')
   const bumped=await database.pool.query('UPDATE treatment_orders SET version=version+1 WHERE id=$1',[source.sourceOrderId])
   assert.equal(bumped.rowCount,1)
   const [staleOrder]=await Promise.all([
@@ -716,6 +726,14 @@ try {
   await a.page.getByRole('alert').filter({hasText:'Chỉ định cần được kiểm lại'}).waitFor()
   assert.equal(await a.page.getByRole('button',{name:'Mở lượt vừa nhận'}).count(),0)
   await a.page.getByRole('complementary',{name:'Chi tiết lượt'}).getByText(/Chờ chỉ định/).waitFor()
+  const pending=(await preview(a,'patients/today',{filter:'OPEN'},200)).items.filter(row=>row.patientId===person.id)
+  assert.equal(pending.length,1)
+  const openId=pending[0].visitId
+  const linked=await database.pool.query(`SELECT c.completed_sessions,c.total_sessions,
+    NOT EXISTS(SELECT FROM treatment_orders o WHERE o.visit_id=v.id) AS no_order,
+    NOT EXISTS(SELECT FROM treatment_sessions s WHERE s.visit_id=v.id) AS no_session
+    FROM visits v JOIN treatment_courses c ON c.id=v.course_id WHERE v.id=$1`,[openId])
+  assert.deepEqual(linked.rows,[{completed_sessions:3,total_sessions:10,no_order:true,no_session:true}])
   if(process.env.CLINICFLOW_SHOTS)await capture(a.page,'fig-stale')
   await a.page.getByRole('button',{name:'Dùng chỉ định theo sổ',exact:true}).click()
   await a.page.getByRole('alertdialog').getByRole('button',{name:'Dùng chỉ định theo sổ'}).click()
@@ -723,6 +741,7 @@ try {
   await receivedPanel.getByText(/Chưa xác nhận đo/).waitFor()
   const retried=(await preview(a,'patients/today',{filter:'OPEN'},200)).items.filter(row=>row.patientId===person.id)
   assert.equal(retried.length,1)
+  assert.equal(retried[0].visitId,openId)
   assert.equal(retried[0].measured,false)
   console.info('POS-02-S2/S3/S7 · Chromium đối chiếu sổ, nguồn vừa đổi, giữ đúng lượt và vẫn chờ đo OK')
   // POS-01-S5/S6 · same-origin management uses a real desk JWT and the restricted PostgreSQL role.

@@ -2,8 +2,6 @@ import {worklistEvents} from './client'
 import {historyRights} from '../intake/history'
 import {lazy,useEffect,useMemo,useState} from 'react'
 import {SummaryScope} from '../../hooks/usePatientSummary'
-import {Clinical} from '../clinical/Clinical'
-import {WebDesk} from '../intake/WebDesk'
 import type {Job} from '../clinical/types'
 import {Feedback} from '../../shared/ui/Feedback'
 import {useLocation,useNavigate,useOutletContext} from 'react-router'
@@ -13,6 +11,8 @@ import {Frame,useLogout,write} from './Session'
 import {Icon} from '../resources/Art'
 import view from './SignIn.module.css'
 
+const Clinical=lazy(()=>import('../clinical/Clinical').then(m=>({default:m.Clinical})))
+const WebDesk=lazy(()=>import('../intake/WebDesk').then(m=>({default:m.WebDesk})))
 const HistoryImport=lazy(()=>import('../../pages/HistoryImport'))
 const names:Record<string,string>={RECEPTION:'Tiếp nhận',DISPATCH:'Điều phối',GUIDE:'Hướng dẫn',
   DOCTOR:'Bàn khám',TECHNICIAN:'Thực hiện thủ thuật',RECORDS:'Hồ sơ'}

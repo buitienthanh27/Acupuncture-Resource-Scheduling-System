@@ -2,11 +2,14 @@ import { readMigration } from '../migrations.js'
 import {randomUUID as id} from 'node:crypto'
 import {Pool} from 'pg'
 import {it,expect} from 'vitest'
+import {contendForBed} from './bed-contention.js'
 import {fixture} from './catalog-fixture.js'
 import {testDatabase} from './provider.js'
 
-it('031 → 040 preserves exam history, excludes simultaneous holds and isolates historical steps',async()=>{
-  const db=fixture(),role='runtime_'+db.schema
+const stress=process.env.CLINICFLOW_BED_STRESS==='1'
+
+it.each(stress?[1,2,3,4,5]:[1])('031 → 040 [%i] preserves exam history, excludes simultaneous holds and isolates historical steps',async()=>{
+  const db=fixture(stress?53:10),role='runtime_'+db.schema
   const patient=id(),course=id(),visit=id(),exam=id(),actor=id(),desk=id(),staff=id()
   const {pool}=db
   try{
@@ -56,20 +59,7 @@ it('031 → 040 preserves exam history, excludes simultaneous holds and isolates
     await expect(pool.query('UPDATE resource_reservations SET session_id=$1 WHERE initial_exam_id=$2',[session,exam]))
       .rejects.toMatchObject({code:'23514'})
     const bed=id()
-    // Stage the winning INSERT, then contend on its uncommitted GiST entry.
-    // Simultaneous uncoordinated speculative inserts can deadlock each other.
-    const winner=await pool.connect()
-    try {
-      await winner.query('BEGIN')
-      await winner.query(`INSERT INTO resource_reservations(id,session_id,resource_kind,resource_id,reservation_phase,occupied_range)
-        VALUES(uuidv4(),$1,'BED',$2,'ACTUAL',tstzrange(now(),NULL,'[)'))`,[session,bed])
-      const attempts=Promise.allSettled(Array.from({length:49},()=>hold(session,'BED',bed)))
-      await expect.poll(async()=> (await winner.query(`SELECT EXISTS (SELECT FROM pg_locks
-        WHERE pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`)).rows[0].waiting,{timeout:3000}).toBe(true)
-      await winner.query('COMMIT')
-      expect((await attempts).map(t=>t.status==='rejected'?t.reason.code:'unexpected success')).toEqual(Array(49).fill('23P01'))
-      expect((await pool.query("SELECT FROM resource_reservations WHERE resource_id=$1",[bed])).rowCount).toBe(1)
-    } finally {winner.release(true)}
+    await contendForBed(pool,session,bed,stress)
     await expect(pool.query("UPDATE resource_reservations SET status='RELEASED' WHERE resource_id=$1",[bed]))
       .rejects.toMatchObject({code:'23514'})
     await pool.query("UPDATE resource_reservations SET status='RELEASED',unused_verified_by=$1,unused_verified_at=now() WHERE resource_id=$2",[actor,bed])

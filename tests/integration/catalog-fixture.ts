@@ -6,11 +6,11 @@ import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-
 import { testDatabase } from './provider.js'
 import { initializeCatalog } from '../../src/backend/infrastructure/database/initialize-catalog.js'
 
-export function fixture() {
+export function fixture(max=10) {
   const schema = 'oc02_' + randomUUID().replaceAll('-', '')
   const dataset = randomUUID()
   const epoch = randomUUID()
-  const pool = new Pool({ ...testDatabase(process.env), options: '-c search_path=' + schema + ',public',
+  const pool = new Pool({ ...testDatabase(process.env), max, options: '-c search_path=' + schema + ',public',
     connectionTimeoutMillis: 3000, statement_timeout: 5000 })
   const tx = new PgUnitOfWork(pool)
   async function create() {

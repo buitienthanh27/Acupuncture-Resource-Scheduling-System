@@ -1,6 +1,6 @@
 # OC-07 · Phần còn mở sau kiểm ca đông
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc 54d1523 và [kiểm bản dựng G5](oc07-91-g5-local.md). Có 176 mục đã đánh dấu và 78 mục còn mở. Mỗi mã trong bảng xuất hiện một lần, theo điều kiện chính còn thiếu để khép mục. Mục ghép có thể vướng thêm quyết định khác. [Quyết định phạm vi local](../current.md#oc07-local-first) giữ tính công, vật tư, QR, ảnh căn cước và Cloudinary ngoài đợt đầu. Phần giá trị dịch vụ và phân bổ đang hoãn theo cùng quyết định.
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc 80c5e6d và [kiểm bản dựng G5](oc07-91-g5-local.md). Có 176 mục đã đánh dấu và 78 mục còn mở. Mỗi mã trong bảng xuất hiện một lần, theo điều kiện chính còn thiếu để khép mục. Mục ghép có thể vướng thêm quyết định khác. [Quyết định phạm vi local](../current.md#oc07-local-first) giữ tính công, vật tư, QR, ảnh căn cước và Cloudinary ngoài đợt đầu. Phần giá trị dịch vụ và phân bổ đang hoãn theo cùng quyết định.
 
 | Nhóm | Mã | Việc cần làm để nghiệm thu |
 | --- | --- | --- |
@@ -17,7 +17,7 @@
 | VPS và phục hồi | 8.9, 8.10, 8.22, 8.23, 8.24 | Diễn tập với chủ giữ khóa và máy phục hồi riêng. Đo cron qua nửa đêm, chạy bù, WAL, hai bản tốt, dung lượng, RPO và RTO đến lúc đối chiếu xong. |
 | Thiết bị và UAT | 6.11, 7.41, 8.13, 8.16, 8.17, 8.19, 8.25 | Chạy hai thiết bị đích và trạm dùng chung với dữ liệu giả. Kiểm thu hồi, mất Internet trước và sau ghi, tranh chấp, hai báo cáo và trạng thái sau tải lại. |
 | Thiết bị và UAT | 8.11, 8.12 | Đo lại tải hỗn hợp, độ trễ và tài nguyên theo hồ sơ tải đã duyệt ở 1.2 và 1.6. |
-| Thiết bị và UAT | 8.14, 9.3 | Đại diện sáu vị trí diễn lại ca khám và ngoại lệ trên bản được chọn. Người phụ trách ký kết quả của chính họ. |
+| Thiết bị và UAT | 8.14, 9.3 | Đại diện sáu vị trí diễn lại ca khám và ngoại lệ trên bản được chọn. Người phụ trách ký kết quả của chính họ. [Bốn ca 9.3 và phiếu ghi kết quả](oc07-93-uat.md). |
 | Phát hành | 9.4, 9.5, 9.6 | Rà G5 đúng phiên bản đích trước khi G6 quyết định phát hành theo bằng chứng. Khi có quyền triển khai riêng mới chuyển dữ liệu và thử từng vai trò sau phát hành theo G7. |
 
 ## Thứ tự tiếp theo

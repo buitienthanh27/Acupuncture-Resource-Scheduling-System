@@ -1,0 +1,221 @@
+{
+  "verification": {
+    "scope": "local-only",
+    "started": "2026-12-28T10:44:59.697Z",
+    "revision": {
+      "head": "80c5e6dd3bf48f0c41240ed6fbdd783168127f38",
+      "modified": true,
+      "sourceSha256": "8edd19dc1d154c7fc6b2c3161fb4f0a3a2f512edcb35c1d2087a44d3cabd4bca"
+    },
+    "checks": [
+      {
+        "name": "lint",
+        "ms": 7741,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "typecheck",
+        "ms": 20573,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test",
+        "ms": 38195,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-build",
+        "ms": 7204,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test-pg",
+        "ms": 170367,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "schema-check",
+        "ms": 7864,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "journey",
+        "ms": 65510,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "combined-discharge",
+        "ms": 13549,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "record-recheck",
+        "ms": 20646,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "paper-closure",
+        "ms": 28094,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "shared-exit",
+        "ms": 25187,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-access",
+        "ms": 39301,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "report-stations",
+        "ms": 15611,
+        "exit": 0,
+        "signal": null
+      }
+    ],
+    "passed": true,
+    "structure": "0c4e7b67b57d9b4d7e2706fd6675863c050e557f4175bb18bb3530e1d46fd087",
+    "finished": "2026-12-28T10:52:39.814Z"
+  },
+  "distribution": {
+    "web": {
+      "n": 81,
+      "sum": 1592418,
+      "sha": "9bbf0cad71485ceea63ba63c327ae2a548ac49fbafc5584e2ae22b6285c112c3",
+      "js": 1167099,
+      "gzip": 389632,
+      "css": 242676,
+      "biggest": 479082
+    },
+    "backend": {
+      "n": 246,
+      "sum": 1162463,
+      "sha": "70a87c3a66985af91108c275da2b0af6bd328e5410e9805faaa45287523c44f5"
+    }
+  },
+  "chromium": "159.0.8154.113",
+  "bundle": {
+    "before": {
+      "login": {
+        "files": 1,
+        "rawBytes": 729250,
+        "gzipBytes": 229956
+      },
+      "reception": {
+        "files": 1,
+        "rawBytes": 729250,
+        "gzipBytes": 229956
+      },
+      "dispatch": {
+        "files": 1,
+        "rawBytes": 729250,
+        "gzipBytes": 229956
+      },
+      "doctor": {
+        "files": 1,
+        "rawBytes": 729250,
+        "gzipBytes": 229956
+      },
+      "tech": {
+        "files": 1,
+        "rawBytes": 729250,
+        "gzipBytes": 229956
+      },
+      "guide": {
+        "files": 1,
+        "rawBytes": 729250,
+        "gzipBytes": 229956
+      },
+      "records": {
+        "files": 3,
+        "rawBytes": 751937,
+        "gzipBytes": 238193
+      }
+    },
+    "after": {
+      "login": {
+        "files": 2,
+        "rawBytes": 479672,
+        "gzipBytes": 156835
+      },
+      "reception": {
+        "files": 7,
+        "rawBytes": 546373,
+        "gzipBytes": 179506
+      },
+      "dispatch": {
+        "files": 11,
+        "rawBytes": 625931,
+        "gzipBytes": 207720
+      },
+      "doctor": {
+        "files": 8,
+        "rawBytes": 570205,
+        "gzipBytes": 188940
+      },
+      "tech": {
+        "files": 8,
+        "rawBytes": 570205,
+        "gzipBytes": 188940
+      },
+      "guide": {
+        "files": 8,
+        "rawBytes": 570205,
+        "gzipBytes": 188940
+      },
+      "records": {
+        "files": 11,
+        "rawBytes": 597809,
+        "gzipBytes": 199384
+      }
+    },
+    "manualReload": true
+  },
+  "contention": {
+    "rounds": 5,
+    "waitingWritersPerRound": 49,
+    "backgroundReaders": 3,
+    "code": "23P01",
+    "remainingHoldsPerRound": 1,
+    "driverQueueControl": {
+      "timeoutMs": 3000,
+      "queryAcquisitions": 0,
+      "attempts": 5,
+      "sqlState": null
+    }
+  },
+  "localScenarios": {
+    "POS-02-S3": true,
+    "POS-03-S2": true,
+    "POS-04-S4": true,
+    "POS-05-S4": true
+  },
+  "review": [
+    {
+      "file": "ClinicFlow-OC07-93-review.html",
+      "bytes": 4722524,
+      "sha256": "ffcec594fbdf738bf128d12ba507bd2dec73bcc79409e99bf564df94f9cee3eb"
+    },
+    {
+      "file": "ClinicFlow-OC07-93-phieu.pdf",
+      "bytes": 103871,
+      "sha256": "721ef6ef0b102008c49c57cf9cae985c8a6fd8386bbf2decddf2657c90252c3e"
+    }
+  ],
+  "uat": "NOT_RUN",
+  "release": "NOT_AUTHORIZED"
+}

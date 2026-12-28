@@ -41,7 +41,7 @@ let fixture,recordPolicy
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
   periodPolicy:periodReview?.policy,
   legacyPolicy:recordRecheck?async(...args)=>recordPolicy?.(...args)??null:undefined,
-  ...(summaryReview||templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||changedInsertion||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||recordCheck||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
+  ...(process.argv.includes('--recovery')||summaryReview||templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||changedInsertion||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||recordCheck||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
 let browser
 clinicalSmoke: try {
@@ -371,12 +371,26 @@ clinicalSmoke: try {
     assert.ok(await a.page.getByLabel('Nhận định của bác sĩ').evaluate(node=>node===document.activeElement))
   }
   await a.page.getByLabel('Nhận định của bác sĩ').fill('Khám thử tại bàn')
+  let pendingExam
   if(recovery){
+    const total=a.page.getByLabel('Tổng số buổi')
+    assert.equal(await total.inputValue(),'')
+    if(process.env.CLINICFLOW_SHOTS)await capture(a.page,'93-exam-before',total)
     await click(a,'Lưu kết quả và trả bàn')
     await confirm(a,'Trả bàn')
     await a.page.getByLabel('Nhận định của bác sĩ').waitFor({state:'hidden'})
     assert.equal((await read(a)).state,'PENDING_ORDER_DETAILS')
     assert.equal((await board()).visits.find(v=>v.visitId===id).bed,null)
+    const exam=await fixture.pool.query("SELECT id,status FROM initial_examinations WHERE visit_id=$1",[id])
+    assert.equal(exam.rowCount,1)
+    assert.equal(exam.rows[0].status,'COMPLETED')
+    pendingExam=exam.rows[0].id
+    const holds=await fixture.pool.query(`SELECT resource_kind,upper(occupied_range)>work_ended_at AS buffered
+      FROM resource_reservations WHERE initial_exam_id=$1 AND reservation_phase='ACTUAL' ORDER BY resource_kind`,[pendingExam])
+    assert.deepEqual(holds.rows,[{resource_kind:'EXAM_DESK',buffered:true},{resource_kind:'STAFF_DIRECT',buffered:true}])
+    const supplement=a.page.getByRole('heading',{name:'Bổ sung chỉ định'})
+    await supplement.waitFor()
+    if(process.env.CLINICFLOW_SHOTS)await capture(a.page,'93-exam-after',supplement)
     console.info('OK · Trả bàn khám, chờ bổ sung, chưa giữ giường')
   }
   const {options}=await read(a)
@@ -955,6 +969,12 @@ clinicalSmoke: try {
     await confirm(a,'Ký chỉ định')
   }
   await button(b,/^Phân giường G/).waitFor()
+  if(pendingExam){
+    const linked=await fixture.pool.query(`SELECT e.id FROM initial_examinations e
+      JOIN treatment_orders o ON o.visit_id=e.visit_id WHERE e.visit_id=$1`,[id])
+    assert.deepEqual(linked.rows,[{id:pendingExam}])
+    console.info('POS-03-S2 · Bổ sung trên đúng lần khám, một chỉ định, không khám lần hai')
+  }
   if(front){
     await showStation(front.page)
     const panel=front.page.getByRole('complementary',{name:'Hồ sơ bệnh nhân'})
