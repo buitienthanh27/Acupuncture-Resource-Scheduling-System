@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-91 · Kiểm bản dựng web local
+
+Chủ dự án đã chốt 5.3 trong phạm vi local. Mốc Git `54d1523` trên main giữ 39 migration. Bản web dùng đầu vào LF để đối chiếu tệp khi dựng trên Windows. Chủ dự án chốt 9.1 bản local ngày 28/12/2026. G5 của bản phát hành phải kiểm lại trên đúng mã và tệp được chọn. Giữ riêng quyết định G3 trên máy đích, UAT và phát hành. [Bằng chứng, phát hiện và người xử lý](evidence/oc07-91-g5-local.md).
+
 ## OC07-53 · Nâng cấp và khôi phục trên máy thử
 
 Giữ nguyên 39 tệp SQL. Cài mới và nâng cấp từ 040 phải cùng cấu trúc và quyền ứng dụng. Đối chiếu từng bảng cũ, định danh, kỳ phục hồi và phiên đăng nhập. Bản sao trước nâng cấp chỉ dùng trong môi trường cô lập. Sau khi có ghi mới phải đối chiếu chênh lệch trước khi xem xét quay lui. Chờ chủ dự án duyệt G3 trước khi áp dụng trên máy đích. [Bằng chứng 5.3](evidence/oc07-53-upgrade-restore.md).

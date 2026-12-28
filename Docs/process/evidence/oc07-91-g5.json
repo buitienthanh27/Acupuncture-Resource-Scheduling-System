@@ -1,0 +1,295 @@
+{
+  "qa": {
+    "attributesSha256": "118ec7545cdc0b9095416e07071f73f1c38e9f4a5b1559aa265c40defb6e19d6",
+    "os": "win32-x64",
+    "node": "24.21.0",
+    "npm": "12.2.2",
+    "postgres": "18.7",
+    "chromium": "159.0.8154.113"
+  },
+  "flags": {
+    "workers": 2,
+    "stations": "--renew --disconnect",
+    "restore": "physical, two web generations and one pre-web backup"
+  },
+  "notPassed": {
+    "folder": "tmp/oc07-check-sfPUW0",
+    "started": "2026-12-28T10:12:29.478Z",
+    "checksHash": "1d2cc585c5abea9326b65377d1d22626609f76ea8e926395e4895f387e7ed635",
+    "stoppedAt": "test-pg",
+    "passed": 178,
+    "failed": 1,
+    "file": "tests/integration/upgrade-040.test.ts",
+    "receivedExclusionCode": 44,
+    "rejectionsMissingCode": 5,
+    "isolatedRerunsPassed": 5
+  },
+  "scope": "OC-07 LAN-06-S1 9.1 local",
+  "gate": "In Review",
+  "build": {
+    "head": "54d15232f4eb38e79fb294c3c558d7db63d47cae",
+    "tree": "29cb58aa9147a1c93c7ab4d15008d27f178f3b00",
+    "lockSha256": "86945e6bd7280282a6467948a469f50dcf73d21861ea7cd688a7d441a1f0eae9",
+    "parts": {
+      "web": {
+        "files": 54,
+        "bytes": 1584149,
+        "sha256": "84fc7f49647f1953387014c1f458eaa432b2915448bafe389a6ab42bc8591af2"
+      },
+      "backend": {
+        "files": 246,
+        "bytes": 1162463,
+        "sha256": "70a87c3a66985af91108c275da2b0af6bd328e5410e9805faaa45287523c44f5"
+      }
+    },
+    "sha256": "87e9b1afd126d3f1e50316c03d59faa15feb05f064933b552f92756f2111f8a3",
+    "added": [],
+    "missing": [],
+    "changed": [],
+    "findings": [],
+    "unsafe": [],
+    "references": [
+      "/assets/mark-Bwh6X6wQ.svg",
+      "/assets/index-CaytVMKn.js",
+      "/assets/index-B_6s54J-.css"
+    ]
+  },
+  "scans": {
+    "prod": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 184,
+        "dev": 251,
+        "optional": 30,
+        "peer": 0,
+        "peerOptional": 0,
+        "total": 435
+      }
+    },
+    "all": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 184,
+        "dev": 251,
+        "optional": 30,
+        "peer": 0,
+        "peerOptional": 0,
+        "total": 435
+      }
+    }
+  },
+  "registrySignatures": 409,
+  "attestations": 141,
+  "first": {
+    "folder": "tmp/oc07-check-Fc4puU",
+    "started": "2026-12-28T10:04:45.894Z",
+    "finished": "2026-12-28T10:12:02.234Z",
+    "ms": 436340,
+    "checksHash": "fc5563391b50b62f537def22d26e89048393cdc4e59f0a6c9b4e74870c82c4e1",
+    "checks": [
+      {
+        "name": "lint",
+        "ms": 7798,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "typecheck",
+        "ms": 20104,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test",
+        "ms": 13360,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-build",
+        "ms": 6973,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test-pg",
+        "ms": 185168,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "schema-check",
+        "ms": 8046,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "journey",
+        "ms": 65348,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "combined-discharge",
+        "ms": 12226,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "record-recheck",
+        "ms": 20595,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "paper-closure",
+        "ms": 27843,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "shared-exit",
+        "ms": 20511,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-access",
+        "ms": 32799,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "report-stations",
+        "ms": 15293,
+        "exit": 0,
+        "signal": null
+      }
+    ],
+    "shots": 280,
+    "totals": [
+      [
+        578,
+        578
+      ],
+      [
+        179,
+        179
+      ]
+    ],
+    "structure": "0c4e7b67b57d9b4d7e2706fd6675863c050e557f4175bb18bb3530e1d46fd087"
+  },
+  "repeat": {
+    "folder": "tmp/oc07-check-bFLCqr",
+    "started": "2026-12-28T10:16:53.664Z",
+    "finished": "2026-12-28T10:24:26.567Z",
+    "ms": 452903,
+    "checksHash": "af80144f1247ca8f480a8fe77c411eb9b0405e7916cd9716a1c9aa4dab8a99fc",
+    "checks": [
+      {
+        "name": "lint",
+        "ms": 10204,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "typecheck",
+        "ms": 21335,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test",
+        "ms": 37741,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-build",
+        "ms": 7279,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test-pg",
+        "ms": 171864,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "schema-check",
+        "ms": 7953,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "journey",
+        "ms": 65552,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "combined-discharge",
+        "ms": 12524,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "record-recheck",
+        "ms": 20829,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "paper-closure",
+        "ms": 28605,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "shared-exit",
+        "ms": 20162,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-access",
+        "ms": 32274,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "report-stations",
+        "ms": 16319,
+        "exit": 0,
+        "signal": null
+      }
+    ],
+    "shots": 280,
+    "totals": [
+      [
+        578,
+        578
+      ],
+      [
+        179,
+        179
+      ]
+    ],
+    "structure": "0c4e7b67b57d9b4d7e2706fd6675863c050e557f4175bb18bb3530e1d46fd087"
+  }
+}

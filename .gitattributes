@@ -1,0 +1,12 @@
+# Keep CSS module names and embedded TypeScript strings stable when Git checks out on Windows.
+src/backend/**/*.ts text eol=lf
+src/frontend/**/*.ts text eol=lf
+src/frontend/**/*.tsx text eol=lf
+src/frontend/**/*.css text eol=lf
+src/frontend/**/*.html text eol=lf
+src/frontend/**/*.svg text eol=lf
+src/frontend/**/*.txt text eol=lf
+src/frontend/**/*.json text eol=lf
+package.json text eol=lf
+package-lock.json text eol=lf
+tsconfig*.json text eol=lf

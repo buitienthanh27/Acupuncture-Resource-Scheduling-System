@@ -121,7 +121,7 @@ Sau khi đã khởi động PostgreSQL thử và build web, chạy `node --env-f
 | `npm run lint` và `npm run typecheck` | Kiến trúc và TypeScript |
 | `npm test` | Unit, HTTP và component |
 | `npm run test:pg` | PostgreSQL trong môi trường thử |
-| `npm run verify:local` | [Kiểm tra bản web local](Docs/process/evidence/oc07-local-workflow.md) với PostgreSQL 18 thử đang chạy, Chrome hoặc Edge. Gồm 13 bước, kết thúc bằng đối soát báo cáo hai trạm. Lưu kết quả và ảnh trong thư mục riêng `tmp/oc07-check-*`. |
+| `npm run verify:local` | [Kiểm tra bản web local](Docs/process/evidence/oc07-local-workflow.md) và [cách đối chiếu G5, bản dựng LF và bảo mật](Docs/process/evidence/oc07-91-g5-local.md) với PostgreSQL 18 thử đang chạy, Chrome hoặc Edge. Gồm 13 bước, kết thúc bằng đối soát báo cáo hai trạm. Lưu kết quả và ảnh trong thư mục riêng `tmp/oc07-check-*`. |
 | `npm run test:report-stations` | [Đối soát báo cáo trên hai trạm](Docs/process/evidence/oc07-report-stations.md), Excel, thay đổi cấu hình và thu hồi quyền trong PostgreSQL thử. Thêm `-- --headed` để xem Chrome. |
 | `npm run test:journey` | Diễn tập HTTPS một lượt qua sáu vị trí bằng dữ liệu giả, gồm chờ đủ thời gian vệ sinh. Cần PostgreSQL thử đang chạy. |
 | `npm run test:three-periods` | [Diễn tập 8.20](Docs/process/evidence/oc07-three-periods.md) trên đợt giả qua ba kỳ xuất. Dùng đồng hồ thật cho vệ sinh và chuyển giường, đối chiếu năm tệp trong `tmp/oc07-periods-*`. Không kết nối phần mềm cũ. |
