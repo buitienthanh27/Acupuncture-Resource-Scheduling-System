@@ -142,8 +142,11 @@ it('Khi mất quyền trả giấy, không dùng nội dung nháp để gửi y�
 })
 
 it('Chỉ hiển thị tiến độ có căn cứ và giữ nguyên số buổi vượt kế hoạch',()=>{
-  const {rerender}=render(view({completed:11,total:10}))
+  const {rerender}=render(view({completed:11,total:10,decision:null}))
   expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('11 / 10 buổi')
+  rerender(view({completed:11,total:10}))
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.getByText('11 / 10 buổi')).toBeTruthy()
   rerender(view({total:null,closure:null}))
   expect(screen.queryByRole('progressbar')).toBeNull()
   expect(screen.queryByRole('table')).toBeNull()

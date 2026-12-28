@@ -15,6 +15,7 @@ export type RecordHistory={
   reviews:ExecutionReview[]
 }
 export type RecordData={
+  periodTarget?:PeriodTarget
   closureBlock?:ClosureBlock|null
   legacyTargets?:LegacyTarget[]
   recordHistory?:RecordHistory;workOpen?:boolean
@@ -26,6 +27,14 @@ export type RecordData={
   earlier?:{id:string;reason:string;reply:string;requestedAt:number;repliedAt:number}[]
 }
 export type LegacyTarget={patientId:string;courseId:string;visitId:string;day:string}
+export type PeriodTarget=Pick<LegacyTarget,'patientId'|'courseId'>
+export type RecordPeriod=PeriodTarget & {
+  epoch:string;start:string;end:string;status:'DUE'|'FINAL'
+  policy:{basis:'CALENDAR'|'TREATMENT';days:number;version:number}
+  delivery:'READY'|'REISSUE'|'SAVED'|'AWAITING_CONFIRMATION'
+  presentDays:string[];missing:{day:string;code:string}[]
+  services:(PeriodTarget & {id:string;kind:'TREATMENT'|'EXAM';completedAt:number;version:number})[]
+}
 export type EntryField='method'|'employee'|'time'
 export type EntryItemKey={sourceId:string;field:EntryField;revision:string}
 export type EntryReceipt=LegacyTarget & EntryItemKey & {epoch:string;actorId:string;position:string;recordedAt:number}

@@ -1,0 +1,6 @@
+.group{display:flex;flex-wrap:wrap;gap:4px;flex:none;margin:8px 12px}
+.group.group button{flex:1 1 auto;min-height:44px;padding:6px 8px;color:var(--cf-secondary);border:1px solid transparent;
+  font-size:13px;background:var(--cf-surface);border-radius:var(--cf-radius);font-weight:600;line-height:1.3}
+.group.group button[aria-pressed=true]{background:var(--cf-tint);color:var(--primary-press)}
+.group.group button:hover:enabled{color:var(--primary-press);background:var(--cf-selected)}
+.group.group button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}

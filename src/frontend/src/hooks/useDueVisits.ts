@@ -22,5 +22,12 @@ export default function useDueVisits(station:Station|undefined){
     return ()=>{window.clearTimeout(timeout);document.removeEventListener('visibilitychange',sync)}
   },[timers,server])
   const now=clock.server===server?clock.now:server
-  return new Set(timers?.filter(t=>t.end<=now).map(t=>t.visitId))
+  const due=new Map<string,NonNullable<Station['timers']>>()
+  for(const timer of timers??[]){
+    if(timer.paused||timer.end>now)continue
+    const group=due.get(timer.visitId)??[]
+    group.push(timer)
+    due.set(timer.visitId,group)
+  }
+  return due
 }

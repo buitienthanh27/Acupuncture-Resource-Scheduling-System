@@ -43,6 +43,7 @@
     "test:report-stations": "npm run web:build && node --env-file=.env scripts/oc07-team-smoke.mjs --overview",
     "test:journey": "npm run web:build && node --env-file=.env scripts/oc07-journey.mjs",
     "test:three-periods": "npm run web:build && node --env-file=.env scripts/oc07-shared-calendar.mjs --three-periods",
+    "test:period-review": "npm run web:build && node --env-file=.env scripts/oc07-clinical-smoke.mjs --record-recheck --midnight --period-review",
     "test:station-load": "npm run test:restore-drill -- --load",
     "test:restore-drill": "npm run web:build && node scripts/oc07-restore-drill.mjs",
     "test:reconnect": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/system-reconnect-smoke.mjs",

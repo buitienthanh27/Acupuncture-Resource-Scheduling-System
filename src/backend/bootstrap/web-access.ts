@@ -154,7 +154,7 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
     importEnabled:async tx=>(await switches.read(tx,false)).history,
     workbook:webHistory(uow,deps,sessions,resources,()=>events.publish()),
     legacyEntry:entry.router,periods:webPeriods(uow,deps,entry.periods,periodPolicy),
-    flow:clinicalFlow(uow,deps,resources,referrals,entry.targets),
+    flow:clinicalFlow(uow,deps,resources,referrals,entry.targets,periodPolicy),
     station, login: new WebLogin(deps), change: new ChangeWebPosition(deps),
     worklist: async (tx, actor, filter) => {
       const { epoch, configVersion } = await resources.forTransaction(tx).operations(false)

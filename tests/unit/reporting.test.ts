@@ -30,6 +30,17 @@ it('RPT-02 string cells retain special prefixes and versioned names even when th
   await expect(wrong.runExport()).rejects.toThrow('INVALID_REPORT_SOURCE')
   expect(wrong.record).not.toHaveBeenCalled()
 })
+it('7.46 counts completions across pages, excluding patients with only interruptions but keeping their rows',async()=>{
+  const rows=Array.from({length:51},(_,i)=>({...sample,procedureExecutionId:String(i),patientCode:i===50?'B':'A'}))
+  rows.push({...sample,procedureExecutionId:'stopped',patientCode:'C',executionStatus:'INTERRUPTED'})
+  const {d}=prepare(rows)
+  const preview=new PreviewDailyTreatment({...d,limit:60})
+  for(const page of [1,2]){
+    const result=await preview.execute('desk',{date},new AbortController().signal,page)
+    expect(result).toMatchObject({patients:3,rowCount:52,distinctExecutions:52,completedPatients:2,completedExecutions:51})
+    expect(result.rows).toHaveLength(page===1?50:2)
+  }
+})
 it('RPT-02 limit applies after grouping, never silently truncates, and abort prevents issuance',async()=>{
   expect(settings({CLINICFLOW_EXPORT_MAX_ROWS:'3'}).exportMaxRows).toBe(3)
   expect(()=>settings({CLINICFLOW_EXPORT_MAX_ROWS:'0'})).toThrow()

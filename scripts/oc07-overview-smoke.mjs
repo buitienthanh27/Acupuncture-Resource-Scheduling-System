@@ -118,14 +118,14 @@ async function testReports({pool,page,shot,desk,demo}){
     assert.ok([401,403,404].includes((await desk.request.get(demo.origin+'/api/v1/reports/discharges'+suffix)).status()))
   for(const [tab,label] of [['daily','Báo cáo ngày'],['discharges','Bệnh nhân ra viện']]){
     await page.getByRole('link',{name:label,exact:true}).click()
-    const patient=(tab==='daily'?page.getByRole('row').filter({hasText:'CF7-T2'}):page)
+    const patient=(tab==='daily'?page.getByRole('row').filter({hasText:'+1'}):page)
       .getByRole('button',{name:'Người bệnh mẫu 12'})
     await patient.waitFor()
     if(tab==='daily'){
       assert.equal(await page.locator('tbody tr').count(),2)
       assert.match(await page.locator('tbody').innerText(),/CF7-T4/)
       assert.match(await page.locator('tbody').innerText(),/CF7-T3/)
-      assert.match(await page.locator('tbody').innerText(),/CF7-T2/)
+      assert.match(await page.locator('tbody').innerText(),/\+1/)
     }else{
       await page.getByText('Chờ ra viện',{exact:true}).filter({visible:true}).first().waitFor()
     }
@@ -133,6 +133,14 @@ async function testReports({pool,page,shot,desk,demo}){
       await page.setViewportSize({width,height})
       await page.emulateMedia({reducedMotion:width<768?'reduce':'no-preference'})
       await shot({page},tab+width)
+      const nav=page.getByRole('navigation',{name:'Báo cáo tại quầy'})
+      if(width<=920){
+        const select=nav.getByRole('combobox',{name:'Loại báo cáo'})
+        assert.equal(await select.inputValue(),tab)
+        assert.equal(await select.locator('option').count(),5)
+        assert.ok((await select.boundingBox()).height>=44)
+      }else await nav.getByRole('link',{name:label,exact:true}).waitFor()
+      assert.ok(await nav.evaluate(el=>el.clientHeight<65))
       const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,main form,main nav,main table')]
         .filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>[e.tagName,e.clientWidth,e.scrollWidth]))
       assert.deepEqual(overflow,[],JSON.stringify({width,overflow}))
@@ -141,6 +149,7 @@ async function testReports({pool,page,shot,desk,demo}){
     await patient.tap()
     const dialog=page.getByRole('dialog')
     await dialog.getByText(/CF7-T2/).first().waitFor()
+    if(tab==='daily')await dialog.getByText(/CF7-T3/).first().waitFor()
     await page.keyboard.press('Escape')
     await dialog.waitFor({state:'hidden'})
     await page.getByRole('button',{name:'Lưu Excel'}).click()

@@ -12,6 +12,10 @@
 
 ## OC07-LOCAL-PERIODS
 
+**28/12/2026 · Rà UX 7.46 và 7.42.** [Đợt chỉnh sau khi xem 76 ảnh](evidence/oc07-period-ux.md) tách số bệnh nhân có thủ thuật hoàn tất khỏi số thực đến, giữ riêng số gián đoạn. Chỉ áp dụng bàn giao sau khi xác nhận đúng người nhận và đủ việc. Đây là bản để duyệt giao diện, chưa nghiệm thu cuối.
+
+**28/12/2026 · Sau 990b66c.** [7.46 · Đối chiếu kỳ và ngày](evidence/oc07-period-review.md) ở Hồ sơ chỉ hiện khi được giao đúng đợt và có quyền liệt kê kỳ. Tách ngày đến, giờ hoàn tất và trạng thái lưu nội bộ. Đính chính qua nửa đêm giữ cả hai nhắc kỳ và hai ngày liên quan. Kiểm tồn cuối ngày theo người phụ trách. Giữ mở phần báo cáo giá máy theo phạm vi tài chính đã hoãn.
+
 **27/12/2026 · Sau 365f0fa.** [8.20 · Đợt qua ba kỳ](evidence/oc07-three-periods.md) kiểm ngày đến và ngày hoàn tất từng lần làm, các pha khi chuyển giường, hai kỳ xuất lại và biên nhận theo trường. Lưu tệp nội bộ không thay bằng chứng phần mềm khác đã nhận. Chưa kiểm tổng tiền khi còn hoãn tính công, chưa đối chiếu với đích thật. Không thay đổi quyền hay luồng thường dùng.
 
 ## OC07-LOCAL-RECOVERY

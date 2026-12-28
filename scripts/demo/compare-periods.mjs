@@ -12,13 +12,13 @@ async function check(response,expected=200){
 
 // The test receiver only attests bytes it has actually persisted and read back.
 // The internal JSON envelope makes no claim about acceptance by another system.
-async function receiver(desk,key,proofs){
+export async function receiver(desk,key,proofs){
   const dir=await mkdtemp('tmp/oc07-periods-')
   const post=(op,body,status,request)=>check(desk.post('record-periods/'+op,{...key,...body},request),status)
   async function issue(period,stale=false){
     const {epoch,start,end,contentId,...content}=period
     const data={epoch,start,end,contentId},request=randomUUID()
-    if(stale)return post('issue',data,409)
+    if(stale)return post('issue',data,409,request)
     const response=await post('issue',data,200,request)
     const exportId=response.headers()['x-clinicflow-export']
     const sha256=response.headers()['x-clinicflow-sha256']

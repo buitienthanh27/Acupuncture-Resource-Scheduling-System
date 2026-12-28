@@ -5,6 +5,7 @@ import {Icon} from '../../features/resources/Art'
 import {LoadingSkeleton} from '../../shared/ui/Workspace'
 import RecordPatientHeader from './components/RecordPatientHeader'
 import LegacyEntry from './components/LegacyEntry'
+import PeriodReview from './components/PeriodReview'
 import RecordQueue from './components/RecordQueue'
 import s from '../../features/clinical/Clinical.module.css'
 import r from './MedicalRecords.module.css'
@@ -24,6 +25,8 @@ interface Props {
 }
 
 export default function MedicalRecords({jobs,selected,target,source,detailError,viewer,csrfToken,busy,control,draft,pick}:Props){
+  const current=!detailError&&source&&target&&source.visitId===target.visitId&&source.recordId===target.id&&
+    source.recordVersion===target.version?source:undefined
   return <div className={s.split+' '+r.recordColumns} data-selected={!!target}>
     <RecordQueue jobs={jobs} selected={selected} busy={busy} pick={pick}/>
     <section className={s.panel} aria-label="Chi tiết hồ sơ">
@@ -32,10 +35,13 @@ export default function MedicalRecords({jobs,selected,target,source,detailError,
         <p>{selected?'Kiểm tra lại phân công trước khi tiếp tục.':'Chọn người bệnh để xem thông tin và bước tiếp theo.'}</p>
       </div>:<>
         <RecordPatientHeader job={target} busy={busy} back={()=>pick('')}>
-          {!detailError&&source?.visitId===target.visitId&&source.recordId===target.id&&
-            source.recordVersion===target.version&&source.legacyTargets?.length?
-            <LegacyEntry key={[viewer,source.epoch,target.id].join(':')} viewer={viewer} csrfToken={csrfToken}
-              targets={source.legacyTargets} job={target} refresh={source.now} busy={busy}/>:null}
+          {current?.periodTarget&&current.periodTarget.courseId===current.courseId&&
+            <PeriodReview key={[viewer,current.epoch,target.id,current.courseId,current.periodTarget.patientId].join(':')}
+              viewer={viewer} csrfToken={csrfToken} target={current.periodTarget} epoch={current.epoch}
+              job={target} reviews={current.recordHistory?.reviews??[]} refresh={current.now} busy={busy}/>}
+          {current?.legacyTargets?.length?
+            <LegacyEntry key={[viewer,current.epoch,target.id].join(':')} viewer={viewer} csrfToken={csrfToken}
+              targets={current.legacyTargets} job={target} refresh={current.now} busy={busy}/>:null}
         </RecordPatientHeader>
         {source&&source.visitId===target.visitId?source.assistance?
           <BookReply data={source} job={target} item={source.assistance} control={control} draft={draft}

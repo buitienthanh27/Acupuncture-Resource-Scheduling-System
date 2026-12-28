@@ -94,7 +94,8 @@ export function CourseRecord({job,data,viewer,control,draft}:Props){
             closure?.requestReason?'Chờ Điều phối gửi bản đã sửa.':'Kiểm phần sửa trước khi hoàn thiện hoặc ghi ra viện.'):
           waiting?'Đang chờ bác sĩ đã ký gửi lại. Hồ sơ chưa thể hoàn thiện.':
           data.workOpen?'Còn việc chưa hoàn tất trong đợt. Đối chiếu lượt khám, điều trị, vệ sinh và tài nguyên trước khi xác nhận.':
-          verified?discharge?'Đối chiếu quyết định chuyên môn trước khi ghi ra viện.':'Cần người có quyền ghi ra viện.':
+          discharged?'Đã ghi ra viện.':
+          verified?discharge?'Đối chiếu quyết định chuyên môn trước khi ghi ra viện.':'Hồ sơ đã hoàn thiện. Chờ người có quyền ghi ra viện.':
           complete?'Đối chiếu hồ sơ giấy và các buổi đã thực hiện trước khi xác nhận.':'Bạn chưa có quyền hoàn thiện hồ sơ.'}</p>}
         {doctor?<div className={s.strip}><strong>{closing?'Đã kết thúc lượt này':'Cần bổ sung'}</strong>
           <span>Đã thực hiện <b>{data.completed}{data.total!==null?' / '+data.total:''} buổi</b></span>

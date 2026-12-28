@@ -27,6 +27,22 @@ it('POS-30-S2 updates pending at a server deadline without SSE and never clicks 
   expect(pick).not.toHaveBeenCalled()
 })
 
+it('shows due beds before other work, excludes paused timers and opens only the selected visit',()=>{
+  const pick=vi.fn()
+  const timer=live.timers![0]!
+  const station={...live,now:4000,timers:[timer,{...timer,method:'B',stepId:'b'},
+    {...timer,stepId:'c',visitId:'v2',bed:'G02',paused:true}]}
+  render(<AssignedQueue target={undefined} busy={false} doctor={false} station={station} pick={pick} jobs={[two,one]}/>)
+  const urgent=screen.getByRole('button',{name:/G01 · Đến hạn kiểm tra.*A · B/})
+  expect(document.querySelector('[data-open-result]')).toBe(urgent)
+  expect(screen.queryByText(/G02/)).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'Đến hạn · 1'}))
+  expect(screen.queryByText('BN-02')).toBeNull()
+  expect(pick).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Kiểm tra thủ thuật'))
+  expect(pick).toHaveBeenCalledExactlyOnceWith('v1')
+})
+
 it('POS-30-S2 filters closed records and excludes open visits even for the same physician',()=>{
   const pick=vi.fn()
   render(<AssignedQueue target={undefined} busy={false} doctor pick={pick}

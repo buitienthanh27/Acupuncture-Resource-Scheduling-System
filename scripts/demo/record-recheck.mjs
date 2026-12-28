@@ -5,7 +5,7 @@ import {composeRecordReconciliation} from '../../dist/backend/bootstrap/legacy-e
 import {capture} from './workspace-readiness.mjs'
 import {clinicDate} from '../../dist/backend/domain/shared/clinic-date.js'
 
-export async function exerciseRecordRecheck({writer,password,checker,receiver,fixture,click,button,confirm,layout,setPolicy}){
+export async function exerciseRecordRecheck({writer,password,checker,receiver,fixture,click,button,confirm,layout,setPolicy,periodReview}){
   const {pool}=fixture
   const midnight=process.argv.includes('--midnight')
   const browserEntry=process.argv.includes('--legacy-entry')
@@ -15,6 +15,10 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
     if(midnight)await client.query("SET LOCAL clinicflow.test_midnight='on'")
     for(const name of ['oc07-ready-records','oc07-record-recheck'])
       await client.query(await readFile('tests/integration/fixtures/'+name+'.sql','utf8'))
+    if(periodReview){
+      assert.ok(midnight)
+      await periodReview.seed(client)
+    }
   })
   const {rows:[source]}=await pool.query(`SELECT v.id AS visit,v.course_id AS course,a.visit_id AS target,
     v.patient_id AS patient,a.recipient_id AS recipient,
@@ -92,6 +96,8 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   const prior=await load()
   const verified=await facts()
   assert.ok(verified.record_completed_at)
+  if(periodReview)return periodReview.run({checker,receiver,writer,source,load,pool,verified,facts,
+    move:()=>amend(first,{...first,end:first.end-120000},'Phiếu đối chiếu qua ngày')})
   // Only this synthetic visit and named recipient receive W9 access in this disposable fixture.
   const fields=['employee','method','time']
   const {periods}=composeRecordReconciliation(uow,async()=>null,()=>{})

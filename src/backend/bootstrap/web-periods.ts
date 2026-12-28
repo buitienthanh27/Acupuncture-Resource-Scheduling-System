@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto'
 import type {TransactionContext as Tx} from '../domain/shared/transaction-context.js'
 import {DomainError} from '../domain/shared/domain-error.js'
 import type {ActivePosition} from '../domain/identity/positions.js'
+import type {FlowActor} from '../application/contracts/clinical-flow.js'
 import type {PeriodDependencies,PeriodOperation} from '../application/ports/reporting.js'
 import type {PeriodCourseKey,RecordPeriodReader} from '../application/contracts/reporting.js'
 import type {WebDependencies} from '../application/ports/workstations.js'
@@ -16,7 +17,7 @@ import {periodRouter} from '../presentation/routers/record-periods.js'
 // No implied rights from daily reports or record completion. The host must supply
 // a scoped grant, a file encoder and trusted evidence of saving the specific file.
 export interface WebPeriodPolicy extends Pick<PeriodDependencies,'write'|'trustedPeriodSave'> {
-  allows(tx:Tx,actor:ActivePosition,station:string,key:PeriodCourseKey,op:PeriodOperation,lock:boolean):Promise<boolean>
+  allows(tx:Tx,actor:Omit<FlowActor,'stationId'>,station:string,key:PeriodCourseKey,op:PeriodOperation,lock:boolean):Promise<boolean>
 }
 export function webPeriods(pg:PgUnitOfWork,deps:WebDependencies,clinical:RecordPeriodReader<Tx>,policy?:WebPeriodPolicy){
   const snapshot=new PgReadSnapshotRunner(pg)

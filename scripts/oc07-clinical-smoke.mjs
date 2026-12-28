@@ -26,6 +26,8 @@ const dischargeDesk=process.argv.includes('--discharge-desk')
 const sharedExit=process.argv.includes('--shared-exit')
 const proxyCompletion=process.argv.includes('--proxy-completion')
 const recordRecheck=process.argv.includes('--record-recheck')
+const periodReview=recordRecheck&&process.argv.includes('--period-review')?
+  (await import('./demo/period-review.mjs')).periodReview():undefined
 const workspaceUX=process.argv.includes('--workspace-ux')
 const bookDraft=process.argv.includes('--book-draft')
 const workspaceReadiness=process.argv.includes('--workspace-readiness')
@@ -34,6 +36,7 @@ const interruptWorkspace=process.argv.includes('--interrupt-workspace')
 const paperClosure=process.argv.includes('--paper-closure')
 let fixture,recordPolicy
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),patients:reviewPreview,team:workspaceReadiness,
+  periodPolicy:periodReview?.policy,
   legacyPolicy:recordRecheck?async(...args)=>recordPolicy?.(...args)??null:undefined,
   ...(templateScope||unbundledOrder||draftHandoff||categoryReview||verifyOrder||overrun||courseTracking||selfResume||changedInsertion||combinedDischarge||dischargeDesk||sharedExit||proxyCompletion||paperClosure||recordRecheck||workspaceUX||bookDraft||workspaceReadiness||interruptWorkspace?
     {createDb:async()=>{fixture=await sandbox();return fixture}}:{})})
@@ -156,6 +159,7 @@ clinicalSmoke: try {
         if(draftHandoff&&err.error?.code==='WORK_NOT_FOUND')return
         if(workspaceReadiness&&err.error?.code==='NO_EXAM_PAIR')return
         if(sharedExit&&r.status()===401&&new URL(r.url()).pathname==='/api/v1/auth/logout')return
+        if(periodReview&&r.status()===403&&new URL(r.url()).pathname==='/api/v1/record-periods/list')return
         console.error('Lỗi khi ghi',r.status(),new URL(r.url()).pathname,err.code??err.error?.code)
       }
     })
@@ -184,7 +188,7 @@ clinicalSmoke: try {
   if(recordRecheck){
     const {exerciseRecordRecheck}=await import('./demo/record-recheck.mjs')
     await exerciseRecordRecheck({writer:b,password:demo.password,checker:a,receiver:c,fixture,click,button,confirm,layout,
-      setPolicy:policy=>{recordPolicy=policy}})
+      periodReview,setPolicy:policy=>{recordPolicy=policy}})
     assert.deepEqual(errors,[])
     break clinicalSmoke
   }

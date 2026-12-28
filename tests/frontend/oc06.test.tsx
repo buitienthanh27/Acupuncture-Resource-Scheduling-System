@@ -135,12 +135,12 @@ const item={patientName:'An Mẫu',patientCode:'BN-014',employeeName:'Mai Mẫu'
   methodName:'Điện châm',methodCode:'DC',actualStartedAt:1000,actualEndedAt:3000,rolesPerformed:'MONITOR',
   actualDirectMinutes:0,executionStatus:'COMPLETED',diagnosisCode:'D-01',diagnosisName:'Mẫu',sessionId:'visit',procedureExecutionId:'step'}
 const preview={limited:false,employees:[{id:'e1',label:'Mai Mẫu · NV-01'}],procedures:[],generatedAt:99999,
-  patients:1,distinctExecutions:1,rowCount:1,ongoing:1,page:1,pageSize:50,rows:[item]}
+  patients:1,completedPatients:1,completedExecutions:1,distinctExecutions:1,rowCount:1,ongoing:1,page:1,pageSize:50,rows:[item]}
 it('RPT-01/04 shows details, invalidates old rows on filter, handles a filtered save and empty exports',async()=>{
   const save=vi.fn(async()=>'filtered')
   window.clinicReports={save,cancel:vi.fn()}
   mount('/reports/daily?date=2026-12-18',path=>reply(path.endsWith('/pending')?{items:[]}:path.includes('employeeId=e1')?
-    {...preview,rows:[],rowCount:0,patients:0,distinctExecutions:0}:preview))
+    {...preview,rows:[],rowCount:0,patients:0,distinctExecutions:0,completedPatients:0,completedExecutions:0}:preview))
   await screen.findByText('An Mẫu')
   click('An Mẫu')
   expect(screen.getByText('D-01 · Mẫu')).toBeTruthy()
@@ -150,7 +150,7 @@ it('RPT-01/04 shows details, invalidates old rows on filter, handles a filtered 
   expect(screen.queryByText('An Mẫu')).toBeNull()
   expect((btn('Lưu Excel') as HTMLButtonElement).disabled).toBe(true)
   click('Xem trước')
-  await screen.findByText(/Không có dòng trong/)
+  await screen.findByText(/Không có thủ thuật kết thúc theo bộ lọc này/)
   click('Lưu Excel')
   click('Chọn nơi lưu')
   await screen.findByText(/Đã lưu theo bộ lọc/)
@@ -178,7 +178,7 @@ it('RPT-01 never presents limited or denied preview as an empty file',async()=>{
   denied=true
   click('Xem trước')
   await screen.findByText(/Không có quyền xem/)
-  expect(screen.queryByText(/Không có dòng/)).toBeNull()
+  expect(screen.queryByText(/Không có thủ thuật kết thúc/)).toBeNull()
   expect((btn('Lưu Excel') as HTMLButtonElement).disabled).toBe(true)
 })
 

@@ -220,8 +220,10 @@
 .shell .queueItem .inspect:is(:hover,:focus-visible){color:var(--cf-text);background:var(--cf-tint)}
 .queueItem .inspect svg{width:18px;height:18px}
 
-.list .backlog{margin:8px 12px;min-height:44px;flex:none;align-self:stretch;color:var(--cf-green);font-size:14px;font-weight:650}
-.list .backlog[aria-pressed=true]{color:white;background:var(--cf-green)}
+.assigned .row .dueLabel{grid-column:1/-1;color:var(--cf-warning);font-size:15px;font-weight:700}
+.assigned .row .checkStep{grid-column:1/-1;display:grid;place-items:center;min-height:44px;margin-top:6px;
+  background:var(--cf-green);color:var(--cf-surface);border-radius:var(--cf-radius);font-weight:600;font-size:14px}
+.assigned .row:hover:enabled .checkStep{background:var(--primary-hover)}
 
 .assigned{container:assigned / inline-size}
 .assigned .row span:only-of-type:last-child{grid-column:1/-1}

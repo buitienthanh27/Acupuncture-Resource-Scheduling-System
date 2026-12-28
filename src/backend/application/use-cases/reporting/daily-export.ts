@@ -48,7 +48,10 @@ export class PreviewDailyTreatment {
     signal.throwIfAborted()
     const pageSize=50
     if(options?.limited)return {filter,revision:data.revision,generatedAt:data.generatedAt,...options,page,pageSize,rows:[]}
+    // The export includes interruptions. Count completed executions before pagination.
+    const completed=data.rows.filter(row=>row.executionStatus==='COMPLETED')
     return {...data,...options,rowCount:data.rows.length,patients:new Set(data.rows.map(r=>r.patientCode)).size,
+      completedPatients:new Set(completed.map(row=>row.patientCode)).size,completedExecutions:completed.length,
       rows:data.rows.slice((page-1)*pageSize,page*pageSize),page,pageSize}
   }
 }

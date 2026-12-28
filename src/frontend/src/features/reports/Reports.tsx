@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {Link,NavLink,useOutletContext,useSearchParams} from 'react-router'
+import {Link,NavLink,useNavigate,useOutletContext,useSearchParams} from 'react-router'
 import {DeskModal} from '../Confirmation'
 import {DeskPage} from '../resources/DeskLayout'
 import {request} from '../resources/api'
@@ -69,6 +69,13 @@ export function Reports({tab}:{tab:Tab}){
   const [filter,choose]=useState<Filter|DischargeFilter>()
   const [result,show]=useState('')
   const [previousTab,setTab]=useState(tab)
+  const navigate=useNavigate()
+  const tabs:Record<Tab,string>={
+    kpis:'KPI vận hành',daily:'Báo cáo ngày',discharges:'Bệnh nhân ra viện',
+    pending:'Ngày cần xuất lại'+(pending?.items.length?' · '+pending.items.length:''),
+    overruns:'Liệu trình vượt số buổi'
+  }
+  const links=Object.entries(tabs).filter(([id])=>id!=='discharges'||import.meta.env.MODE==='web')
   if(previousTab!==tab){
     setTab(tab)
     choose(undefined)
@@ -84,26 +91,27 @@ export function Reports({tab}:{tab:Tab}){
   },[revision])
   const ok=['download','saved','filtered','cancelled'].includes(result)
   return <DeskPage section="daily" user={user} readOnly={false} busy={!!filter} refresh={()=>{show('');refresh()}}>
-    <main className={s.page} data-system={tab==='daily'||tab==='discharges'} data-report={tab}>
+    <main className={s.page} data-system={tab==='daily'||tab==='discharges'||tab==='pending'} data-report={tab}>
       <nav className={s.links} aria-label="Báo cáo tại quầy">
-        <NavLink to="/reports/kpis">KPI vận hành</NavLink>
-        <NavLink to="/reports/daily">Báo cáo ngày</NavLink>
-        {import.meta.env.MODE==='web'&&<NavLink to="/reports/discharges">Bệnh nhân ra viện</NavLink>}
-        <NavLink to="/reports/pending">Ngày cần xuất lại{pending?.items.length?' · '+pending.items.length:''}</NavLink>
-        <NavLink to="/reports/overruns">Liệu trình vượt số buổi</NavLink>
+        {links.map(([id,label])=><NavLink key={id} to={'/reports/'+id}>{label}</NavLink>)}
+        <select aria-label="Loại báo cáo" value={tab} onChange={e=>void navigate('/reports/'+e.target.value)}>
+          {links.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        </select>
       </nav>
       {result&&<div className={ok?s.summary:s.alert} role={ok?'status':'alert'}>{result==='download'&&tab==='discharges'?'Đã gửi tệp ra viện tới trình duyệt. Kiểm tra mục Tải xuống.':result==='saved'&&pending?'Đã lưu đủ ngày. Danh sách nhắc đã cập nhật.':messages[result]??messages.failed}</div>}
       {failed&&<p role="alert" className={s.alert}>Chưa tải được danh sách ngày cần xuất lại. Hãy tải lại để kiểm tra.</p>}
       {tab==='kpis'?<Kpis revision={revision} reload={refresh}/>:tab==='daily'?<Daily revision={revision} initial={params.get('date')} save={choose}/>:
         tab==='discharges'?<Discharges revision={revision} save={choose}/>:
         tab==='overruns'?<Overruns revision={revision}/>:<>
-          <header><div><h1>Ngày cần xuất lại</h1><small>Đính chính có thể thay đổi cả ngày cũ và ngày mới. Lưu đủ từng ngày để cập nhật danh sách.</small></div></header>
-          <p className={s.note}>Nếu đã chuyển hết các lượt sang ngày khác, vẫn lưu tệp đủ ngày cũ chỉ có tiêu đề.</p>
+          <header><div><h1>Ngày cần xuất lại</h1>
+            {!!pending?.items.length&&<small>Đã đính chính dữ liệu. Xuất đủ {pending.items.length} ngày bên dưới, kể cả ngày trống.</small>}
+          </div></header>
           <div className={s.table}>
             {pending?.items.length?<table><thead><tr><th>Ngày báo cáo</th><th>Đính chính gần nhất</th><th>Đối chiếu</th><th>Lưu Excel</th></tr></thead>
-              <tbody>{pending.items.map(item=><tr key={item.date}><td><strong>{day(item.date)}</strong></td><td>{time(item.at)}</td>
-                <td><Link to={'/reports/daily?date='+item.date}>Xem ngày</Link></td>
-                <td><button onClick={()=>choose({date:item.date})}>Xuất đủ ngày</button></td></tr>)}</tbody></table>:
+              <tbody>{pending.items.map(item=><tr key={item.date}><td><strong id={'report-'+item.date}>{day(item.date)}</strong></td>
+                <td data-field="Đính chính">{time(item.at)}</td>
+                <td><Link to={'/reports/daily?date='+item.date} aria-describedby={'report-'+item.date}>Xem ngày</Link></td>
+                <td><button aria-describedby={'report-'+item.date} onClick={()=>choose({date:item.date})}>Xuất đủ ngày</button></td></tr>)}</tbody></table>:
               pending?<p>Không còn ngày cần xuất lại. <Link to="/reports/daily">Về báo cáo ngày</Link></p>:
                 !failed&&<p role="status">Đang đối chiếu các ngày…</p>}
           </div>

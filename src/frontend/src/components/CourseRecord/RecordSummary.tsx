@@ -23,7 +23,7 @@ export function RecordSummary({data,paperPending,waiting}:{data:Detail;paperPend
     </div>
     <div className={r.progressRow}>
       <p>{decision||early?'Đã thực hiện':'Tiến độ liệu trình'} <strong>{progressText}</strong></p>
-      {!early&&total!==null&&total>0&&<progress aria-label="Tiến độ liệu trình" aria-valuetext={progressText}
+      {!decision&&!closure&&!discharged&&!verified&&total!==null&&total>0&&<progress aria-label="Tiến độ liệu trình" aria-valuetext={progressText}
         max={total} value={Math.min(completed,total)}/>}
     </div>
   </section>

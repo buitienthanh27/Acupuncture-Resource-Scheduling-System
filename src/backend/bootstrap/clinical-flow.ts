@@ -4,6 +4,7 @@ import type { TransactionContext as Tx } from '../domain/shared/transaction-cont
 import { DomainError } from '../domain/shared/domain-error.js'
 import type { FlowActor,FlowApi } from '../application/contracts/clinical-flow.js'
 import type { webLegacyEntry } from './web-legacy-entry.js'
+import type { WebPeriodPolicy } from './web-periods.js'
 import type { WebClinic } from '../application/ports/clinical/flow.js'
 import type { OrderDependencies } from '../application/ports/clinical/orders.js'
 import type { ReferralDependencies } from '../application/ports/clinical/referrals.js'
@@ -46,7 +47,8 @@ export function webEligibility(uow:PgUnitOfWork):Pick<WebClinic,'store'|'availab
 }
 
 export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCatalogScope,
-  referrals:ReferralDependencies,entryTargets?:ReturnType<typeof webLegacyEntry>['targets']):FlowApi<Tx>{
+  referrals:ReferralDependencies,entryTargets?:ReturnType<typeof webLegacyEntry>['targets'],
+  periodPolicy?:WebPeriodPolicy):FlowApi<Tx>{
   const db=uow.resolve
   const clinical=new PgClinicalReader(db)
   const dispatch=new PgDispatchCatalog(db)
@@ -150,10 +152,13 @@ export function clinicalFlow(uow:PgUnitOfWork,identity:Dependencies,catalog:PgCa
         if(!id)return {...stamp,assignedDrafts:await drafts.queue(tx,actor)}
         const v=await web.store.visit(tx,id,false)
         if(v&&v.recipient!==actor.accountId)return {...stamp,...await drafts.detail(tx,actor,id)}
-        if(v&&entryTargets){
+        if(v&&(entryTargets||periodPolicy)){
           const detail=await flow.read(tx,actor,id)
-          const targets=await entryTargets(tx,actor,{patientId:v.patientId,courseId:v.courseId},stamp.now)
-          return targets.length?{...detail,legacyTargets:targets}:detail
+          const key={patientId:v.patientId,courseId:v.courseId}
+          const targets=await entryTargets?.(tx,actor,key,stamp.now)
+          // Only advertise the assigned course. The list request checks its own grant again.
+          const allowed=await periodPolicy?.allows(tx,actor,actor.stationId,key,'LIST',false)
+          return {...detail,...targets?.length?{legacyTargets:targets}:{},...allowed?{periodTarget:key}:{}}
         }
       }
       const result=await flow.read(tx,actor,id)

@@ -25,7 +25,7 @@ export type Row={patientName:string;patientCode:string;employeeName:string;emplo
   isBackfill:boolean;diagnosisCode:string;diagnosisName:string;sessionId:string;procedureExecutionId:string}
 type Option={label:string;id:string}
 type Preview={employees:Option[];procedures:Option[];generatedAt:number;ongoing:number;page:number;pageSize:number}&(
-  {limited:true}|{limited:false;patients:number;rowCount:number;distinctExecutions:number;rows:Row[]})
+  {limited:true}|{limited:false;completedPatients:number;completedExecutions:number;rowCount:number;distinctExecutions:number;rows:Row[]})
 const jobs:Record<string,string>={MONITOR:'Giám sát',SETUP_DIRECT:'Chuẩn bị',DIRECT:'Trực tiếp',CLOSEOUT:'Kết thúc'}
 function roles(r:Row){return r.rolesPerformed.split(', ').map(x=>jobs[x]??x).join(', ')}
 export function ReportFilters({label,open,toggle}:{label:string;open:boolean;toggle:()=>void}){
@@ -40,6 +40,12 @@ export function StaffPeriods({row}:{row:Row}){
 }
 function minutes(r:Row){return r.actualDirectMinutes===null?'—':r.actualDirectMinutes.toLocaleString('vi-VN',{maximumFractionDigits:2})}
 const state=(r:Row)=>r.executionStatus==='COMPLETED'?'Hoàn tất':'Gián đoạn'
+function ExecutionTime({row:r}:{row:Row}){
+  const start=r.actualStartedAt,end=r.actualEndedAt
+  const overnight=dateFormat.format(start)!==dateFormat.format(end)
+  const at=(ms:number)=>(overnight?day(dateFormat.format(ms))+' ':'')+clock.format(ms).slice(0,5)
+  return <div className={s.interval}><span>{at(start)}</span> – <span>{at(end)}</span></div>
+}
 function RowDetail({row:r,at,close}:{row:Row;at:number;close():void}){
   return <Drawer title="Chi tiết dòng báo cáo" sub={r.patientName+' · '+r.patientCode} close={close}>
     <dl className={s.detail}>
@@ -98,17 +104,23 @@ export function Daily({revision,initial,save}:{revision:number;initial:string|nu
     {feedback}
     {dirty?<p className={s.note}>Chọn Xem trước để áp dụng bộ lọc mới.</p>:data?.limited&&<p role="alert" className={s.alert}>{'Vượt giới hạn xuất. Lọc theo nhân viên hoặc thủ thuật. Liên hệ quản trị nếu cần xuất đủ ngày.'}</p>}
     {ready&&<>
-      <div className={s.summary}><span><b>{ready.patients}</b> bệnh nhân</span><span><b>{ready.distinctExecutions}</b> lần thủ thuật</span>
-        <span><b>{ready.ongoing}</b> đang làm, chưa xuất</span></div>
+      <div className={s.counts} role="group" aria-label="Kết quả theo ngày kết thúc thủ thuật">
+        <span><b>{ready.completedPatients}</b> Bệnh nhân có thủ thuật hoàn tất</span>
+        <span><b>{ready.completedExecutions}</b> Thủ thuật hoàn tất</span>
+        {ready.distinctExecutions>ready.completedExecutions&&<span><b>{ready.distinctExecutions-ready.completedExecutions}</b> Gián đoạn</span>}
+        <span><b>{ready.ongoing}</b> Chưa kết thúc</span>
+      </div>
       <div className={s.table}>{ready.rows.length?<table>
-        <thead><tr><th>Bệnh nhân</th><th>Thủ thuật</th><th>Thời gian</th><th>Nhân viên và giờ tham gia</th><th>Trạng thái</th></tr></thead>
+        <thead><tr><th>Bệnh nhân</th><th>Thủ thuật</th><th>Thời gian</th><th>Nhân viên</th><th>Trạng thái</th></tr></thead>
         <tbody>{ready.rows.map(r=><tr key={r.sessionId+':'+r.procedureExecutionId}>
           <td><button className={s.link} onClick={()=>open(r)}>{r.patientName}</button><small>{r.patientCode}</small></td>
-          <td data-field="Thủ thuật">{r.methodName}<small>{r.methodCode}</small></td>
-          <td data-field="Thời gian" >{span(r.actualStartedAt,r.actualEndedAt)}</td>
-          <td data-field="Nhân viên"><div><StaffPeriods row={r}/></div></td>
+          <td data-field="Thủ thuật">{r.methodName}</td>
+          <td data-field="Thời gian"><ExecutionTime row={r}/></td>
+          <td data-field="Nhân viên"><div>{r.staff[0]?.employeeName??r.employeeName}
+            {r.staff.length>1&&<strong> +{r.staff.length-1}</strong>}
+            <small>{r.staff[0]?.employeeCode??r.employeeCode}</small></div></td>
           <td data-field="Trạng thái">{state(r)}{r.isBackfill&&<small>Lịch sử nhập</small>}</td>
-        </tr>)}</tbody></table>:<p>Không có dòng trong phạm vi này. Vẫn có thể lưu tệp chỉ có tiêu đề.</p>}</div>
+        </tr>)}</tbody></table>:<p>Không có thủ thuật kết thúc {emp||method?'theo bộ lọc này':'trong ngày này'}. Tệp Excel chỉ có tiêu đề.</p>}</div>
       <footer><small>Dữ liệu lúc {time(ready.generatedAt)} · {emp||method?'Theo bộ lọc':'Toàn ngày'} · Giờ Việt Nam</small>
         {(page>1||ready.rowCount>ready.pageSize)&&<div className={s.actions}>
           <button disabled={page===1} onClick={()=>preview(filter,page-1)}>Trước</button>Trang {page}

@@ -1,0 +1,30 @@
+.open.open,.heading button,.error button{min-height:44px;color:var(--cf-green)}
+.heading,.range,.service{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.heading strong{font-size:17px}
+.heading small,.period small{display:block;color:var(--cf-secondary);font-weight:500;font-size:13px}
+.heading button{flex:none;width:44px;padding:10px}
+.heading svg,.range svg{width:18px;height:18px}
+.list{font-variant-numeric:tabular-nums}
+.reissue{padding:10px 12px;border-radius:var(--cf-radius);background:#fff5e5;font-size:14px;line-height:1.45}
+.reissue strong{color:var(--cf-warning)}
+.reissue span{display:block}
+.period{border-top:1px solid var(--cf-rule)}
+.period:last-child{border-bottom:1px solid var(--cf-rule)}
+.period>button{display:flex;width:100%;justify-content:space-between;align-items:center;flex-wrap:wrap;text-align:left;
+  gap:5px 8px;padding:14px 4px;border:none;border-radius:0;background:transparent;color:var(--cf-text)}
+.period>button:is(:hover,:focus-visible){background:var(--cf-selection-surface)}
+.range{width:100%;font-size:16px;font-weight:700}
+.range svg{color:var(--cf-green);transform:rotate(90deg);transition:transform var(--motion-base)}
+.period [aria-expanded=true] .range svg{transform:rotate(-90deg)}
+.status,.period strong{font-weight:600;font-size:13px;color:var(--cf-secondary)}
+.period strong,.status:is([data-state=REISSUE],[data-state=AWAITING_CONFIRMATION]){color:var(--cf-warning)}
+.status[data-state=SAVED]{color:var(--cf-success)}
+.days{padding:10px 12px 4px;background:var(--cf-selection-surface);border-radius:var(--cf-radius);margin-bottom:14px}
+.days p,.note{color:var(--cf-secondary);font-size:13px;line-height:1.5}
+.days p{padding-bottom:8px}
+.day{display:grid;grid-template-columns:40% 1fr;gap:8px;padding:10px 0;border-top:1px solid var(--cf-rule);font-size:14px}
+.day time{font-weight:600}
+.service+.service{margin-top:6px}
+.error{color:var(--cf-danger);display:grid;gap:12px;justify-items:start}
+@media(max-width:480px){.open.open{font-size:13px;padding-inline:10px}.range{font-size:15px}.day{font-size:13px}.days{padding-inline:10px}}
+@media(prefers-reduced-motion:reduce){.range svg{transition:none}}
