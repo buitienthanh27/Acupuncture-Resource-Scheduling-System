@@ -1,0 +1,190 @@
+{
+  "verification": {
+    "scope": "local-only",
+    "started": "2026-12-28T11:04:07.842Z",
+    "revision": {
+      "head": "0352e337e9c6bce39a19606c8069ccc96458e04b",
+      "modified": true,
+      "sourceSha256": "a193bb08e40af51a449eda9d0ad5e97e13065c5c48805f8e2654106e12cdcf5a"
+    },
+    "checks": [
+      {
+        "name": "lint",
+        "ms": 7770,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "typecheck",
+        "ms": 22144,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test",
+        "ms": 40289,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-build",
+        "ms": 7208,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "candidate-check",
+        "ms": 1791,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test-pg",
+        "ms": 170923,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "schema-check",
+        "ms": 7855,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "journey",
+        "ms": 65820,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "combined-discharge",
+        "ms": 14647,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "record-recheck",
+        "ms": 21464,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "paper-closure",
+        "ms": 29743,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "shared-exit",
+        "ms": 24939,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-access",
+        "ms": 38870,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "report-stations",
+        "ms": 15081,
+        "exit": 0,
+        "signal": null
+      }
+    ],
+    "passed": true,
+    "structure": "0c4e7b67b57d9b4d7e2706fd6675863c050e557f4175bb18bb3530e1d46fd087",
+    "batchSha256": "0c3106a9f2b2e222bb38231909820f6dfd18e7699d8f5dd9abb96610b49f2832",
+    "candidate": {
+      "sha256": "e50c2132c83b0c2522ff69b107fefb258bc89f54c5275ea5429c97297950a3ef",
+      "bytes": 3143069,
+      "files": 373,
+      "web": "9bbf0cad71485ceea63ba63c327ae2a548ac49fbafc5584e2ae22b6285c112c3",
+      "backend": "c446895cc1f9809d0762cb7c26712dcd3c216ee7c6abb710587e336ac7d71375"
+    },
+    "finished": "2026-12-28T11:11:57.335Z"
+  },
+  "queue": {
+    "done": 176,
+    "remaining": 78,
+    "groups": {
+      "Đã kiểm local": 1,
+      "Cần duyệt": 14,
+      "Đã hoãn": 26,
+      "Ghép phần hoãn": 11,
+      "VPS và phục hồi": 13,
+      "Thiết bị và UAT": 10,
+      "Phát hành": 3
+    }
+  },
+  "tests": {
+    "unitHttpFrontend": 578,
+    "postgres": 179,
+    "nodeCandidate": 1,
+    "chrome": "159.0.8154.113",
+    "regressionScreenshots": 284,
+    "probeScreenshots": 32,
+    "probeFilesRechecked": 373
+  },
+  "packageAudit": [
+    {
+      "scope": "production",
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    {
+      "scope": "all",
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    }
+  ],
+  "restoreDrill": {
+    "measured": [
+      {
+        "phase": "rotate",
+        "samples": 68,
+        "volumePeakDeltaBytes": 112795648,
+        "elapsedMs": 7376
+      },
+      {
+        "phase": "restore-1",
+        "samples": 55,
+        "volumePeakDeltaBytes": 113287168,
+        "elapsedMs": 5887
+      },
+      {
+        "phase": "restore-2",
+        "samples": 53,
+        "volumePeakDeltaBytes": 113315840,
+        "elapsedMs": 5607
+      }
+    ],
+    "sourceMismatchAfterLoad": "both excluded",
+    "independentMachine": false
+  },
+  "apiProbe": [
+    "8.12 first { ok: 20, errors: 0, p50ms: 235, p95ms: 364, nodeRssMiB: 158 }",
+    "8.12 repeat { ok: 120, errors: 0, p50ms: 87, p95ms: 100, nodeRssMiB: 172 }",
+    "8.12 backup job { ok: 400, errors: 0, p50ms: 104, p95ms: 182, nodeRssMiB: 215 }",
+    "8.11 · one revoked, 19 still authorized, stream termination including transaction, ms 9",
+    "8.12 · local portal 20 sessions 4 board entries 10 resources",
+    "8.12 · cold {\"search\":{\"ok\":4,\"p50\":208,\"p95\":287},\"plan\":{\"ok\":1,\"p50\":345,\"p95\":345},\"forecast\":{\"ok\":1,\"p50\":204,\"p95\":204},\"list\":{\"ok\":14,\"p50\":275,\"p95\":327},\"forecastStatus\":[\"UNCERTAIN\"],\"totals\":[\"3/0/0/3/2\"],\"errors\":0,\"nodeRssMiB\":257}",
+    "8.12 · repeated {\"search\":{\"ok\":40,\"p50\":43,\"p95\":71},\"plan\":{\"ok\":10,\"p50\":55,\"p95\":95},\"forecast\":{\"ok\":10,\"p50\":139,\"p95\":177},\"list\":{\"ok\":140,\"p50\":32,\"p95\":60},\"forecastStatus\":[\"UNCERTAIN\"],\"totals\":[\"3/0/0/3/2\"],\"errors\":0,\"nodeRssMiB\":285}",
+    "8.12 · backup {\"search\":{\"ok\":104,\"p50\":49,\"p95\":94},\"plan\":{\"ok\":26,\"p50\":64,\"p95\":107},\"forecast\":{\"ok\":26,\"p50\":154,\"p95\":285},\"list\":{\"ok\":364,\"p50\":35,\"p95\":78},\"forecastStatus\":[\"UNCERTAIN\"],\"totals\":[\"3/0/0/3/2\"],\"errors\":0,\"nodeRssMiB\":324}",
+    "8.12 · no writes to schedule, orders or holds OK"
+  ],
+  "g6": {
+    "status": "PENDING",
+    "authorityDecision": null,
+    "productionDeployment": false
+  }
+}

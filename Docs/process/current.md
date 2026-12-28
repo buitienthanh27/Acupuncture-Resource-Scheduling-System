@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-94 · Chuẩn bị xét G6
+
+**28/12/2026.** Đã đồng bộ mốc tối ưu và 9.3 local `0352e33`. [Rà 78 mục](evidence/oc07-local-queue.md), [đối chiếu gói web và phục hồi hai bản](evidence/oc07-94-local.md). Phần kiểm kỹ thuật sau mốc này chờ duyệt. Giữ riêng nghiệm thu tại cơ sở, quyết định G6 và quyền triển khai.
+
 ## OC07-93 · Bốn ca ngoại lệ và bản web sau 9.1
 
 Chủ dự án đã chốt bản local 9.1 tại `80c5e6d` trên main. [Kiểm kỹ thuật](evidence/oc07-93-local.md) tách số byte khởi động khỏi tổng bản dựng, chờ kết nối khỏi tranh chấp thật và kiểm thử máy khỏi [phiếu nghiệm thu 9.3](evidence/oc07-93-uat.md). Chủ dự án chốt tối ưu và 9.3 bản local ngày 28/12/2026. Giữ 9.3 mở cho đúng người thử tại cơ sở, chưa quyết định G6.

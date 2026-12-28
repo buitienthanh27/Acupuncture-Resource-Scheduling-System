@@ -4,7 +4,7 @@ import {createHash,generateKeyPairSync,randomUUID} from 'node:crypto'
 import {execFile,spawn} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createServer} from 'node:net'
-import {cp,copyFile,readFile,mkdir,mkdtemp,realpath,stat,readdir,writeFile,rm,unlink} from 'node:fs/promises'
+import {cp,copyFile,readFile,mkdir,mkdtemp,realpath,stat,statfs,readdir,writeFile,rm,unlink} from 'node:fs/promises'
 import {join,resolve,dirname,basename} from 'node:path'
 import {Client} from 'pg'
 import {eligible,fenceWriters,reviewRestored} from './demo/restore-review.mjs'
@@ -62,6 +62,34 @@ async function size(folder){
     else if(file.isDirectory())n+=await size(path)
   }
   return n
+}
+// Sample the volume as well as counting this drill's own files at checkpoints.
+// Concurrent processes may also consume or release space on the volume.
+async function measureVolume(label,operation){
+  const available=async()=>{
+    const {bavail,bsize}=await statfs(dir)
+    return bavail*bsize
+  }
+  const start=performance.now(),before=await available()
+  let peakDelta=0,samples=0,stopped=false
+  const sampler=(async()=>{
+    do{
+      const remaining=await available()
+      peakDelta=Math.max(peakDelta,before-remaining)
+      samples++
+      if(!stopped)await new Promise(resolve=>setTimeout(resolve,100))
+    }while(!stopped)
+  })()
+  // A measurement failure should fail the rehearsal after closing the current operation.
+  void sampler.catch(()=>{})
+  try{return await operation()}
+  finally{
+    const elapsedMs=Math.round(performance.now()-start)
+    stopped=true
+    await sampler
+    peakDelta=Math.max(peakDelta,before-await available())
+    console.info('8.24 · sampled volume delta',label,{samples:samples+1,peakDelta,elapsedMs})
+  }
 }
 let db,secret,peak=0,backupPeak=0
 const now=Date.now
@@ -209,7 +237,7 @@ try{
       await writePrivate(keyFile,secret)
       const held=join(target,'daily-'+db.epoch)
       assert.equal((await readdir(held)).length,2)
-      const workers=await Promise.all([runCron('--daily'),runCron('--catch-up')])
+      const workers=await measureVolume('rotate',()=>Promise.all([runCron('--daily'),runCron('--catch-up')]))
       assert.deepEqual(workers.map(w=>w.status).sort(),['BUSY','CREATED'])
       const published=workers.find(w=>w.status==='CREATED')
       assert.equal(published.generations,2)
@@ -300,10 +328,13 @@ try{
     const started=performance.now()
     const to=join(dir,'restored-'+i)
     const archive=to+'.tar'
-    const manifest=await decryptArchiveToFile(g.file,datasetId,secret,archive)
-    await mkdir(to,{mode:0o700})
-    await run(tar,['-xf',archive,'-C',to])
-    await run(tool('pg_verifybackup'),[to])
+    const manifest=await measureVolume('restore-'+(i+1),async()=>{
+      const proof=await decryptArchiveToFile(g.file,datasetId,secret,archive)
+      await mkdir(to,{mode:0o700})
+      await run(tar,['-xf',archive,'-C',to])
+      await run(tool('pg_verifybackup'),[to])
+      return proof
+    })
     assert.equal(active.size,0)
     const restoredPort=await launch(to,true)
     await assert.rejects(query(restoredPort,database,`DELETE FROM ${schema}.record_period_saves WHERE false`),{code:'25006'})
@@ -332,7 +363,10 @@ try{
     peak=Math.max(peak,await size(dir))
     await stop(to)
     const {tables,patients,visits,orders,positions,logs}=rows[0]
-    console.info('8.24',i+1,{tables,patients,visits,orders,positions,logs,elapsedMs:Math.round(performance.now()-started)})
+    const elapsedMs=Math.round(performance.now()-started)
+    const archiveBytes=(await stat(archive)).size,clusterBytes=await size(to)
+    assert.ok(archiveBytes>0&&clusterBytes>0)
+    console.info('8.24',i+1,{tables,patients,visits,orders,positions,logs,elapsedMs,archiveBytes,clusterBytes})
   }
   // Load mode intentionally writes after the most recent backup. Neither copy may open.
   if(selected){

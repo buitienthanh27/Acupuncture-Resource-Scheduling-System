@@ -1,6 +1,6 @@
 import {it,expect,vi} from 'vitest'
 import {generateKeyPairSync,randomUUID} from 'node:crypto'
-import {mkdir,mkdtemp,writeFile,readFile,readdir,rm} from 'node:fs/promises'
+import {mkdir,mkdtemp,writeFile,readFile,readdir,rm,unlink,rmdir} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {Readable} from 'node:stream'
@@ -61,7 +61,6 @@ it('LAN-05-S6/S7 switches at 17:00 UTC, rejects unproven or broken generations a
     expect(await readFile(pin,'utf8')).toBe('keep')
     expect(await readFile(join(dir,'test.wal'),'utf8')).toBe('keep')
     expect(release).toHaveBeenCalledTimes(7)
-    expect(release).toHaveBeenCalledWith(true)
   }finally{
     vi.useRealTimers()
     secret.fill(0)
@@ -121,6 +120,23 @@ it('LAN-05-S6 cannot publish on lock loss, target replacement, midnight or publi
     expect(await readFile(join(conflict,'PIN'),'utf8')).toBe('keep')
     expect((await readdir(root)).sort()).toEqual(['2030-01-01','2030-01-02',next])
     expect(release).toHaveBeenCalledTimes(7)
+    // The newly published copy can take minutes to verify. Damage the other
+    // survivor during that interval, after the pre-publication check.
+    await unlink(join(conflict,'PIN'))
+    await rmdir(conflict)
+    const oldest=join(root,'2030-01-01')
+    const inventory=await readdir(oldest)
+    await expect(webDaily(pool,{...job,async verify(file){
+      const proof=await job.verify(file)
+      if(file.startsWith(conflict))await writeFile(payload,Buffer.alloc(1))
+      return proof
+    }})).rejects.toThrow('GENERATION_CHANGED')
+    expect(await readdir(oldest)).toEqual(inventory)
+    expect((await readdir(root)).sort()).toEqual(['2030-01-01','2030-01-02',next])
+    await writeFile(payload,original)
+    await expect(webDaily(pool,job)).resolves.toMatchObject({status:'CURRENT',insufficient:false})
+    expect((await readdir(root)).sort()).toEqual(['2030-01-02',next])
+    expect(release).toHaveBeenCalledWith(true)
   }finally{
     vi.useRealTimers()
     secret.fill(0)

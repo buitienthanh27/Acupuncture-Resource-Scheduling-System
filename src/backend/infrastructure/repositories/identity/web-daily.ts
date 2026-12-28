@@ -38,6 +38,14 @@ async function discard(stage:string){
   }
   await rmdir(stage)
 }
+// Detect a change between full verification and rotation without rereading
+// both multi-GB archives for each retiring generation.
+async function identity(file:string){
+  const stat=await lstat(file,{bigint:true})
+  if(!stat.isFile())throw Error('UNSAFE_FILE')
+  return [stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].join(':')
+}
+
 async function inspect(folder:string,date:string,job:Job){
   await directory(folder)
   const names=await readdir(folder)
@@ -45,11 +53,18 @@ async function inspect(folder:string,date:string,job:Job){
   if(!manifest||names.some(name=>![manifest,manifest.slice(0,-5)+'.enc','PIN'].includes(name)))throw Error('INVALID_INVENTORY')
   for(const name of names)if(!(await lstat(join(folder,name))).isFile())throw Error('UNSAFE_FILE')
   const file=join(folder,manifest)
+  const payload=join(folder,manifest.slice(0,-5)+'.enc')
+  const before=await Promise.all([identity(file),identity(payload)])
+  const unchanged=async()=>{
+    await directory(folder)
+    if(await identity(file)!==before[0]||await identity(payload)!==before[1])throw Error('GENERATION_CHANGED')
+  }
   const {m}=await inspectArchive(file,job.datasetId)
   if(m.epoch!==job.epoch||m.format!=='CLINICFLOW-BASE-1'||clinicDate(m.at)!==date)throw Error('WRONG_GENERATION')
   const proof=await job.verify(file)
   if(proof.id!==m.id||proof.at!==m.at||proof.size!==m.size||proof.format!==m.format)throw Error('INVALID_PROOF')
-  return {date,folder,id:m.id,file,pinned:names.includes('PIN')}
+  await unchanged()
+  return {date,folder,id:m.id,file,pinned:names.includes('PIN'),unchanged}
 }
 
 // Separate namespace from OC-06 backups, upgrades, WAL and offsite storage.
@@ -124,7 +139,9 @@ export async function webDaily(pool:Pool,job:Job){
     await sync(root,true)
     await sync(target,true)
     await recheck()
-    const keep=entries.slice(-2)
+    const survivors=entries.slice(-2)
+    const confirmPair=()=>Promise.all(survivors.map(entry=>entry.unchanged()))
+    await confirmPair()
     for(const old of entries.slice(0,-2)){
       if(old.pinned)continue
       const fresh=await inspect(old.folder,old.date,job)
@@ -133,11 +150,13 @@ export async function webDaily(pool:Pool,job:Job){
       if((await readdir(old.folder)).includes('PIN'))continue
       // Withdraw the entire pair first. Interrupted cleanup cannot expose half a generation.
       const retired=join(root,'.retired-'+randomUUID())
+      await confirmPair()
       await rename(old.folder,retired)
       await unlink(join(retired,old.id+'.json'))
       await unlink(join(retired,old.id+'.enc'))
       await rmdir(retired)
     }
+    const keep=survivors.map(({date,folder,id,file,pinned})=>({date,folder,id,file,pinned}))
     return {status:current?'CURRENT':'CREATED',insufficient:keep.length<2,pendingCleanup,keep} as const
   }finally{
     client.off('error',lost)
