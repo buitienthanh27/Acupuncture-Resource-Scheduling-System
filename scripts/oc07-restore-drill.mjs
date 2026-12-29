@@ -5,7 +5,7 @@ import {execFile,spawn} from 'node:child_process'
 import {promisify} from 'node:util'
 import {createServer} from 'node:net'
 import {cp,copyFile,readFile,mkdir,mkdtemp,realpath,stat,statfs,readdir,writeFile,rm,unlink} from 'node:fs/promises'
-import {join,resolve,dirname,basename} from 'node:path'
+import {join,dirname,basename} from 'node:path'
 import {Client} from 'pg'
 import {eligible,fenceWriters,reviewRestored} from './demo/restore-review.mjs'
 import {physicalTables} from './web-migrations.mjs'
@@ -20,7 +20,8 @@ import {decryptArchiveToFile,verifyArchive} from '../dist/backend/infrastructure
 
 const pitr=process.argv.includes('--pitr')
 const rollbackOnly=process.argv.includes('--rollback')
-if([pitr,rollbackOnly,process.argv.includes('--load')].filter(Boolean).length>1)throw Error('SEPARATE_DRILLS')
+const writesOnly=process.argv.includes('--writes')
+if([pitr,rollbackOnly,writesOnly,process.argv.includes('--load')].filter(Boolean).length>1)throw Error('SEPARATE_DRILLS')
 const windows=process.platform==='win32'
 const bin=await realpath(process.env.CLINICFLOW_DRILL_BIN||'tmp/pgsql/bin')
 const tool=name=>join(bin,name+(windows?'.exe':''))
@@ -123,6 +124,10 @@ async function drill(){
   await query(port,database,'CREATE EXTENSION pg_trgm')
   Object.assign(process.env,{NODE_ENV:'test',CLINICFLOW_DB_NAME:database,CLINICFLOW_TEST_DB:database,
     CLINICFLOW_DB_USER:user,CLINICFLOW_DB_PASSWORD:password,CLINICFLOW_DB_PORT:String(port)})
+  if (writesOnly) {
+    const { writeLoad } = await import('./demo/write-load.mjs')
+    return writeLoad()
+  }
   db=await sandbox()
   const loginPassword=randomUUID()
   await demoFixture(db).seed(loginPassword,{keepLegacySessions:true})
@@ -215,8 +220,7 @@ async function drill(){
   const job={target,epoch:db.epoch,datasetId:db.datasetId,requiredBytes:cfg.requiredBytes,
     verify:file=>verifyArchive(file,db.datasetId,secret),
     async createVerifiedBase(stage){
-      const {PGPASSWORD:ignored,...baseEnv}=env
-      await createPhysicalBase(cfg,stage,{...baseEnv,PGPASSFILE:passfile},async()=>{
+      await createPhysicalBase(cfg,stage,{...serverEnv,PGPASSFILE:passfile},async()=>{
         backupPeak=Math.max(backupPeak,await size(dir))
       })
       created++
@@ -285,13 +289,70 @@ async function drill(){
     // The load sample is separate from the two retained restore checkpoints.
     const {stationLoad}=await import('./demo/station-load.mjs')
     const {deskLoad}=await import('./demo/desk-load.mjs')
-    for(const [name,exercise] of [['station',run=>stationLoad(db,loginPassword,run)],['portal',deskLoad],['reports',run=>deskLoad(run,{reports:true})]]){
-      const measurement=join(dir,'measurement-'+name)
-      await mkdir(measurement,{mode:0o700})
-      await writePrivate(join(measurement,'dataset.id'),cfg.datasetId)
-      await writeFile(configFile,JSON.stringify({...cfg,target:measurement}))
-      try{await exercise(()=>runCron('--daily'))}
-      finally{await writeFile(configFile,JSON.stringify(cfg))}
+    const { writeLoad } = await import('./demo/write-load.mjs')
+    // This extra checkpoint preserves the concurrent writers' committed data.
+    // A backup already in flight is not guaranteed to contain the last write.
+    async function verifyCommitted(pool) {
+      const {
+        rows: [{ name }]
+      } = await pool.query('SELECT current_schema() AS name')
+      assert.match(name, /^cf_demo_[0-9a-f]{32}$/)
+      assert.notEqual(name, schema)
+      const { rows: names } = await pool.query(
+        'SELECT tablename FROM pg_tables WHERE schemaname=current_schema() ORDER BY tablename'
+      )
+      assert.equal(names.length, physicalTables)
+      const sql = snapshotSql(
+        names.map((t) => t.tablename),
+        name
+      )
+      const snapshot = (await pool.query(sql)).rows
+      const saved = join(dir, 'committed')
+      await mkdir(saved, { mode: 0o700 })
+      await writePrivate(join(saved, 'dataset.id'), cfg.datasetId)
+      await writeFile(configFile, JSON.stringify({ ...cfg, target: saved }))
+      const result = await measureVolume('committed-base', () => runCron('--daily'))
+      assert.equal(result.status, 'CREATED')
+      const inventory = await webDaily(db.pool, {
+        ...job,
+        target: saved,
+        createVerifiedBase: () => assert.fail('Missing committed base')
+      })
+      assert.equal(inventory.keep.length, 1)
+      const to = join(dir, 'committed-restore')
+      await measureVolume('committed-restore', async () => {
+        const file = join(dir, 'committed.tar')
+        await decryptArchiveToFile(inventory.keep[0].file, cfg.datasetId, secret, file)
+        await mkdir(to, { mode: 0o700 })
+        await run(tar, ['-xf', file, '-C', to])
+        await run(tool('pg_verifybackup'), [to])
+        const copy = await launch(to, true)
+        try {
+          const actual = await query(copy, database, sql)
+          assert.ok(JSON.stringify(actual) === JSON.stringify(snapshot), 'WRITER_SNAPSHOT_MISMATCH')
+        } finally {
+          await stop(to)
+        }
+      })
+      console.info('8.12 · committed writer schema restored, all 54 table counts and digests match')
+    }
+    for (const [name, exercise] of [
+      ['station', (run) => stationLoad(db, loginPassword, run)],
+      ['portal', deskLoad],
+      ['reports', (run) => deskLoad(run, { reports: true })],
+      ['writes', writeLoad]
+    ]) {
+      const measurement = join(dir, 'measurement-' + name)
+      await mkdir(measurement, { mode: 0o700 })
+      await writePrivate(join(measurement, 'dataset.id'), cfg.datasetId)
+      await writeFile(configFile, JSON.stringify({ ...cfg, target: measurement }))
+      try {
+        const backup = () => measureVolume('load-' + name, () => runCron('--daily'))
+        if (name === 'writes') await writeLoad(backup, verifyCommitted)
+        else await exercise(backup)
+      } finally {
+        await writeFile(configFile, JSON.stringify(cfg))
+      }
     }
   }
   await db.pool.end()
@@ -413,12 +474,20 @@ async function drill(){
     source:await size(data),retainedPair:await size(target),firstTwoBaseRuns:backupPeak,twoRestoreWorkspace:peak
   })
 }
-try{await drill()}finally{
-  Date.now=now
+async function cleanup() {
+  Date.now = now
   secret?.fill(0)
-  if(db)await db.pool.end()
-  for(const data of active)await stop(data)
-  const dirs=await readdir(dir,{withFileTypes:true})
-  for(const item of dirs)if(item.isDirectory()&&(await readdir(join(dir,item.name))).includes('postmaster.pid'))throw Error('CLUSTER_STILL_RUNNING')
-  if(!active.size&&dirname(await realpath(dir))===root&&/^cf-restore-[a-zA-Z0-9]{6}$/.test(basename(dir)))await rm(dir,{recursive:true})
+  if (db) await db.pool.end()
+  for (const data of active) await stop(data)
+  const dirs = await readdir(dir, { withFileTypes: true })
+  for (const item of dirs)
+    if (item.isDirectory() && (await readdir(join(dir, item.name))).includes('postmaster.pid'))
+      throw Error('CLUSTER_STILL_RUNNING')
+  if (!active.size && dirname(await realpath(dir)) === root && /^cf-restore-[a-zA-Z0-9]{6}$/.test(basename(dir)))
+    await rm(dir, { recursive: true })
+}
+try {
+  await drill()
+} finally {
+  await cleanup()
 }

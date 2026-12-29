@@ -2,7 +2,6 @@
 Description=ClinicFlow trial budget including PostgreSQL, deployment and backup
 
 [Slice]
-CPUAccounting=yes
 MemoryAccounting=yes
 IOAccounting=yes
 CPUQuota=100%

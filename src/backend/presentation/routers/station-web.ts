@@ -38,6 +38,8 @@ export function stationWeb(server: Endpoint, station: CheckWorkstation, assets: 
     }
     next()
   })
+  // Keep the entry link behind the station check and drop any query parameters.
+  router.get(['/phong-kham', '/phong-kham/'], (_req, res) => res.redirect(302, '/login'))
   router.get(['/', '/index.html', '/login', '/change-password', '/worklist'], (_req, res) =>
     res.type('html').send(html)
   )

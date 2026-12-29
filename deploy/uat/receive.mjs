@@ -26,7 +26,7 @@ export function extract(bytes, digest, directory, expectedBatch) {
   const files = tar('-tf', '-').trimEnd().split(/\r?\n/)
   const types = tar('-tvf', '-').trimEnd().split(/\r?\n/)
   const allowed =
-    /^(?:dist\/(?:backend|web)\/|scripts\/web\/|src\/backend\/infrastructure\/database\/migrations\/)[a-zA-Z0-9_.\/-]+$/
+    /^(?:dist\/(?:backend|web)\/|scripts\/web\/|src\/backend\/infrastructure\/database\/migrations\/)[a-zA-Z0-9_./-]+$/
   const named = new Set([
     'package.json',
     'package-lock.json',
@@ -94,6 +94,10 @@ export function checkBudget({ isolated, size, free, availableMiB, shared, high, 
     throw Error('SLICE_REQUIRED')
 }
 
+export function verifiedDevice(output, device) {
+  return Number.isSafeInteger(device) && device > 0 && output.trim() === String(device)
+}
+
 function preflight() {
   const slice = '/sys/fs/cgroup/clinicflow.slice'
   if (!readFileSync('/proc/self/cgroup', 'utf8').startsWith('0::/clinicflow.slice/clinicflow-deploy.service'))
@@ -105,10 +109,21 @@ function preflight() {
     if (!match) throw Error('MEMINFO_REQUIRED')
     return Number(match[1]) / 1024
   }
-  const { bsize, blocks, bavail } = statfsSync(volume)
+  // A mount can still be tmpfs or a partition backed by the system disk.
+  const checked = execFileSync(
+    '/usr/bin/python3',
+    ['-I', '-B', '/usr/local/lib/clinicflow/observe.py', '--verify-volume'],
+    {
+      encoding: 'utf8',
+      timeout: 5000,
+      stdio: ['ignore', 'pipe', 'inherit']
+    }
+  )
   const device = statSync(volume).dev
+  const { bsize, blocks, bavail } = statfsSync(volume)
   checkBudget({
     isolated:
+      verifiedDevice(checked, device) &&
       device !== statSync('/srv').dev &&
       [home, join(home, 'releases'), join(home, 'tmp'), join(volume, 'pgdata')].every(
         (p) => statSync(p).dev === device
@@ -122,6 +137,7 @@ function preflight() {
     swap: Number(metric('memory.swap.max')),
     cpu: metric('cpu.max')
   })
+  return device
 }
 
 async function main() {
@@ -131,7 +147,7 @@ async function main() {
   const last = join(home, 'last-run')
   if (existsSync(last) && !(Number(readFileSync(last, 'utf8')) < run)) throw Error('STALE_RUN')
   process.umask(0o027)
-  preflight()
+  const approvedDevice = preflight()
   const marker = readFileSync(join(base, 'approved-batch'), 'utf8').trim()
   const chunks = []
   let size = 0
@@ -139,6 +155,7 @@ async function main() {
     if ((size += chunk.length) > limit) throw Error('ARCHIVE_TOO_LARGE')
     chunks.push(chunk)
   }
+  if (preflight() !== approvedDevice) throw Error('VOLUME_CHANGED')
   const release = join(home, 'releases', run + '-' + revision)
   mkdirSync(release)
   extract(Buffer.concat(chunks), digest, release, marker)
@@ -147,7 +164,7 @@ async function main() {
     timeout: 240000,
     stdio: ['ignore', 'ignore', 'inherit']
   })
-  preflight()
+  if (preflight() !== approvedDevice) throw Error('VOLUME_CHANGED')
   activate(home, release, run, () =>
     execFileSync('/usr/bin/sudo', ['-n', '/usr/bin/systemctl', 'restart', 'clinicflow-uat.service'], { timeout: 90000 })
   )

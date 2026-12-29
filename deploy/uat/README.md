@@ -2,9 +2,11 @@
 
 Mục tiêu đầu tiên là đo ClinicFlow trong ngân sách **4 GiB RAM, SSD 50 GB** trên máy 16 GB đang chạy hai dự án. VPS miễn phí này chỉ dùng cho UAT với dữ liệu giả. Khách hàng sẽ có VPS riêng sau khi đo tải. Cấu hình mới khóa SSH, chứng thư, bí mật và kho sao lưu của khách trên máy riêng. Không chuyển khóa, bộ dữ liệu hay cấu hình CD của UAT sang máy khách. Chưa có quyền cắt chuyển, đổi DNS, nâng CSDL tự động hay phát hành thật. Các lệnh cài đặt phụ thuộc kết quả khảo sát hệ điều hành và mức tải.
 
+**Ca tạm 29/12.** Chủ dự án cho phép thử từ xa qua tên miền phụ do miền chính đã được sử dụng. [Kết quả và giới hạn](../../Docs/process/evidence/oc07-94-vps.md#kiểm-vps-thử-qua-internet--29122026). Dùng bộ chuyển tiếp TCP riêng trên IP ngoài cổng 18444 đến loopback, giữ mTLS. Nginx chung chỉ chuyển hướng hai đường dẫn chính xác `/phong-kham` và `/phong-kham/` sang trang đăng nhập trên bí danh riêng. Khi đóng đợt thử, đối chiếu cấu hình hiện hành và gỡ riêng hai lối vào nếu hết sử dụng. Không chuyển lưu lượng ứng dụng qua Nginx chung. Dùng CNAME www đã trỏ tới máy chủ, chỉ DNS. Khối HTTP-01 riêng của www trên cổng 80 chỉ phục vụ cấp chứng thư. Thử qua `/phong-kham` tại cổng 18444 trên máy đã cấp chứng thư trạm. Mặc định chỉ chấp nhận tên thử uat. Khi dùng bí danh, đặt `CLINICFLOW_UAT_ALIAS` trong môi trường riêng của dịch vụ bằng đúng origin HTTPS dạng `https://www.clinic.test:18444` khớp target.json và chứng thư máy chủ. Không đặt biến này toàn hệ thống. Để kết thúc ca, dừng clinicflow-port.service trước, kiểm đã thu hồi quy tắc UFW 18444, dừng clinicflow-edge.socket cùng clinicflow-edge.service rồi dừng web và PG. Không dùng vùng RAM tạm để kiểm CD, khả năng lưu bền hay sao lưu.
+
 ## 1. Tạo khóa trên Windows
 
-Trong PowerShell, tạo riêng một khóa quản trị. Nếu đã có tệp thì giữ nguyên, kiểm tra cặp khóa trước khi dùng. Nhập mật khẩu bảo vệ trực tiếp hai lần. Chỉ sao chép tệp đuôi `.pub`.
+Trong PowerShell trên PC, tạo khóa riêng cho tài khoản khảo sát nếu chưa có khóa. Nếu đã có tệp thì giữ nguyên, kiểm tra cặp khóa trước khi dùng. Nhập mật khẩu bảo vệ trực tiếp hai lần. Chỉ sao chép tệp đuôi `.pub`.
 
 ```powershell
 $key = Join-Path $HOME '.ssh\clinicflow-operator'
@@ -15,19 +17,31 @@ if ($LASTEXITCODE) { throw 'Chưa tạo được khóa.' }
 Get-Content -LiteralPath "$key.pub" | Set-Clipboard
 ```
 
-Ở console nhà cung cấp, đăng nhập đúng tài khoản Linux được phép, ưu tiên tài khoản thường có thể dùng sudo khi cần. Giữ kết nối quản trị đang có. Nếu nhà cung cấp cho phép thêm khóa vào **máy đang chạy**, dán khóa công khai vào đúng tài khoản. Nếu không có tùy chọn này, dùng lệnh dưới đây trong console **của người dùng đó**. Thay cả dòng mẫu bằng một dòng khóa công khai. Lệnh nối thêm, giữ các khóa cũ. Không tạo lại VPS, không khởi động lại sshd.
+Trong console của nhà cung cấp, dùng Bash của tài khoản thường riêng clinicflow-operator cho khảo sát. Không cấp nhóm docker hay sudo chung. Giữ kết nối quản trị đang có. Nếu nhà cung cấp cho phép thêm khóa vào **máy đang chạy**, dán khóa công khai vào đúng tài khoản. Nếu không có tùy chọn này, dùng lệnh dưới đây trong console **của người dùng đó**. Dán khóa công khai khi Bash hỏi. Chỉ làm tiếp khi dấu khóa người dùng đúng với tệp .pub trên Windows. Lệnh nối thêm, giữ các khóa cũ. Không tạo lại VPS, không khởi động lại sshd.
 
 ```bash
-whoami
+(
+set -eu
+[ "$(id -un)" = clinicflow-operator ] || exit 1
+[ ! -L "$HOME/.ssh" ] && [ ! -L "$HOME/.ssh/authorized_keys" ] || exit 1
 umask 077
 mkdir -p "$HOME/.ssh"
 chmod 700 "$HOME/.ssh"
-printf '\n%s\n' 'ssh-ed25519 THAY_CA_DONG_BANG_KHOA_CONG_KHAI clinicflow-operator' >> "$HOME/.ssh/authorized_keys"
+read -r -p 'Dán một dòng khóa .pub từ Windows, rồi nhấn Enter: ' pub
+if [[ "$pub" =~ ^ssh-ed25519\ [A-Za-z0-9+/]{68}(\ .*)?$ ]] && printf '%s\n' "$pub" | ssh-keygen -E sha256 -lf -; then
+  grep -Fqx -- "$pub" "$HOME/.ssh/authorized_keys" 2>/dev/null || printf '\n%s\n' "$pub" >> "$HOME/.ssh/authorized_keys"
+else
+  echo "Khóa công khai không hợp lệ"
+  exit 1
+fi
 chmod 600 "$HOME/.ssh/authorized_keys"
-ssh-keygen -E sha256 -lf /etc/ssh/ssh_host_ed25519_key.pub
+for f in /etc/ssh/ssh_host_{ed25519,rsa,ecdsa}_key.pub; do
+  if [ -s "$f" ]; then ssh-keygen -E sha256 -lf "$f"; fi
+done
+)
 ```
 
-Lệnh cuối cho dấu máy chủ để đối chiếu độc lập. Nếu máy không có khóa Ed25519, dừng và xác định loại khóa hiện có qua console. Trên Windows, thêm mục sau vào `$HOME\.ssh\config` trước các thiết lập chung, giữ nguyên các mục cũ. Thay máy, cổng và người dùng. Chọn bí danh chưa dùng.
+Lệnh cuối cho dấu máy chủ để đối chiếu độc lập. Máy thử có khóa máy chủ RSA 3072 và chấp nhận khóa người dùng Ed25519. Giữ thuật toán an toàn mặc định của OpenSSH và đối chiếu đúng dấu khóa máy chủ. Trên Windows, thêm mục sau vào `$HOME\.ssh\config` trước các thiết lập chung, giữ nguyên các mục cũ. Thay máy, cổng và người dùng. Chọn bí danh chưa dùng.
 
 ```sshconfig
 Host clinicflow-uat
@@ -36,7 +50,7 @@ Host clinicflow-uat
     User VPS_USER
     IdentityFile ~/.ssh/clinicflow-operator
     IdentitiesOnly yes
-    HostKeyAlgorithms ssh-ed25519
+    PreferredAuthentications publickey
     ForwardAgent no
 ```
 
@@ -47,7 +61,11 @@ ssh -o StrictHostKeyChecking=ask clinicflow-uat 'id -un; uname -s'
 
 Chỉ nhập `yes` khi SHA256 đúng với console. Nếu lệch, dừng để xác minh. Không xóa known_hosts để bỏ qua cảnh báo. Mật khẩu khóa nhập ngay trên Windows. Nếu muốn công cụ trên máy này truy cập mà không hỏi lại, chủ máy có thể bật [ssh-agent của Windows](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement) tạm thời bằng PowerShell quản trị (`Set-Service -Name ssh-agent -StartupType Manual` rồi `Start-Service -Name ssh-agent` nếu đang tắt). Tại PowerShell của chính người dùng, chạy `ssh-add "$HOME\.ssh\clinicflow-operator"`, sau đó kiểm `ssh -o BatchMode=yes -o StrictHostKeyChecking=yes clinicflow-uat 'id -un'`. Khi xong, gỡ riêng khóa bằng `ssh-add -d "$HOME\.ssh\clinicflow-operator"`. Khôi phục trạng thái dịch vụ cũ nếu không ảnh hưởng người khác. Không gửi khóa riêng, mật khẩu, tệp cấu hình thật hay thông tin người bệnh. Chỉ báo bí danh, kết quả đăng nhập và dấu máy chủ công khai.
 
+Nếu dùng Git Bash, chạy lệnh đọc tệp .pub trên máy Windows. Khi kết nối gặp lỗi, đối chiếu dấu công khai giữa hai máy bằng ssh-keygen -lf, kiểm tên authorized_keys và quyền 0700, 0600. Tránh dán nội dung nhạy cảm vào log hoặc chat.
+
 ## 2. Đo nền trước khi cài
+
+[Trạng thái đã kiểm trên máy thử](../../Docs/process/evidence/oc07-94-vps.md#kiểm-môi-trường-linux-trước-uat). Hiện chỉ có bộ mẫu trong thư mục riêng. Không cho tài khoản khảo sát cài các tệp này lên hệ thống.
 
 Từ thư mục dự án trong PowerShell, gửi [chương trình chỉ đọc](observe.py) qua stdin. Yêu cầu Python 3 trên Linux. Nếu thiếu, khảo sát thủ công trước khi cân nhắc cài. Không tải mã dự án hay khóa lên máy này để khảo sát.
 
@@ -59,6 +77,12 @@ Get-Content -Raw -LiteralPath .\deploy\uat\observe.py | ssh -T -o BatchMode=yes 
 Đo lúc hai hệ thống cũ bận và lúc sao lưu. Ghi riêng từng khoảng. Kiểm bản Linux, systemd, cgroup v2, CPU, RAM khả dụng thấp nhất, I/O, dung lượng thật, cổng và dịch vụ hiện có. Chỉ đọc tên và trạng thái dịch vụ có liên quan, không đọc biến môi trường hay nhật ký của hai dự án. Kiểm đường cứu hộ, lịch backup, UID, tên unit, mount, địa chỉ loopback IPv4/IPv6 và xung đột cổng trực tiếp trên máy. Kết quả `listening` chỉ là ảnh chụp TCP tại thời điểm đầu. Nếu trùng tên hoặc cổng, thiếu đường cách ly hoặc có dấu hiệu cạn tài nguyên, dừng tại khảo sát. Không dừng dịch vụ hiện hữu để nhường chỗ.
 
 ### Ngân sách thử và cách ước tính
+
+Đọc `measurements.volume_status` trước khi dùng số đo đĩa. `non_block` bao gồm vùng tạm trong RAM, `shared` bao gồm hai phân vùng cùng đĩa, `unknown`, `not_mounted` hoặc `changed` cần kiểm tra lại. Các trường hợp này không đưa ra dự toán ổ. `separate_block` chỉ cho biết Linux nhìn thấy thiết bị khối tách biệt với ổ hệ thống và ổ cha. Vẫn cần đối chiếu với nhà cung cấp về SSD, nhận dạng volume, nơi chứa Transport, vị trí WAL và kho sao lưu. Không tự gắn, định dạng hoặc dùng chung ổ để lấp khoảng trống bằng chứng.
+
+Với ổ riêng đã xác nhận, lấy nhiều mẫu có thời gian cách nhau. `measurements.volume_io` ghi tổng yêu cầu, byte, MiB/giây và thời gian chờ trung bình của từng chiều đọc và ghi cho cả thiết bị. Theo [bộ đếm Linux](https://docs.kernel.org/block/stat.html), mỗi sector trong thống kê là 512 byte. Không coi trung bình này là p95 API hay độ trễ riêng của PostgreSQL. Bỏ số đo I/O khi thiếu mẫu, mất bộ đếm hoặc bộ đếm bị đặt lại. Không đo I/O của ổ chung.
+
+Trên PC thử, chạy `npm run web:build` rồi `node scripts/oc07-restore-drill.mjs --writes` cho ca tranh chấp nhanh. Dùng `npm run test:station-load` để thử đồng thời với sao lưu và đối chiếu bản chụp sau ghi, `npm run test:web-pitr` để thử phát lại WAL. Mỗi lệnh dùng cụm PostgreSQL 18 riêng trong `tmp`. Đối chiếu `overlap` với số đợt lệnh có tiến trình sao lưu hoạt động ở cả hai lần kiểm đầu và cuối. Nếu bằng 0, chưa chứng minh ghi trong lúc sao lưu vật lý. Kết quả trên PC và VPS xem [biên bản đo tải](../../Docs/process/evidence/oc07-write-load.md).
 
 | Thành phần | Cấu hình ban đầu |
 |---|---|
@@ -83,15 +107,15 @@ Chỉ áp dụng khi đã kiểm đúng máy, có thể cách ly và có thời 
 
 1. Cấp mount riêng do root quản lý, kiểm dung lượng vật lý bên dưới. Không dùng chung ổ gốc hay tệp sparse có thể làm đầy ổ của dự án khác. Cấp Node 24.21.0 và npm 12.2.2 riêng ở `/opt/clinicflow-uat/node/bin`, PostgreSQL 18 có hỗ trợ systemd notify tại `/usr/lib/postgresql/18/bin`, GNU tar, sudo, util-linux và OpenSSH. Không chạy lệnh cài PostgreSQL nào có thể tự tạo cụm mặc định hoặc restart dịch vụ cũ. Nếu đường dẫn khác thì điều chỉnh mẫu và kiểm lại trước khi áp dụng.
 2. Tạo các tài khoản riêng. Web dùng `clinicflow_uat_web`, PG dùng `clinicflow_pg`, sao lưu dùng `clinicflow_backup`, không cho đăng nhập. Bot `clinicflow_deploy` chỉ dùng lệnh SSH cố định. Tạo `app` và `app/releases` dưới mount, chủ `clinicflow_deploy:clinicflow_release` mode 2750. Web được đọc qua nhóm clinicflow_release. Tạo `app/tmp` 0700 cho deploy. Đặt `app/HOLD` trước khi cấu hình và dùng `flock` trên `app/deploy.lock` khi đặt hoặc bỏ HOLD. Tách thư mục `pgdata`, `wal` của PG, `backups`, `scratch` của tài khoản sao lưu, mỗi thư mục 0700.
-3. Cài [receive.mjs](receive.mjs), [dispatch.sh](dispatch.sh) và [run.sh](run.sh) vào `/usr/local/lib/clinicflow/`, root sở hữu, chỉ root được sửa. Kiểm [sudoers](sudoers.example) bằng `visudo -cf` trước khi đặt tệp riêng mode 0440. Bộ chuyển lệnh chỉ khởi chạy [systemd-run](https://manpages.ubuntu.com/manpages/noble/man1/systemd-run.1.html) dưới UID deploy. Không thực thi gói bằng root. Cài slice và các unit vào `/etc/systemd/system/`, kiểm bằng `systemd-analyze verify` rồi mới `systemctl daemon-reload`. Không bật tự khởi động khi chưa kiểm bản thử.
+3. Cài Python 3 tại `/usr/bin/python3` nếu máy thử chưa có và đã được phép. Đặt [observe.py](observe.py), [receive.mjs](receive.mjs), [dispatch.sh](dispatch.sh) và [run.sh](run.sh) vào `/usr/local/lib/clinicflow/`, root sở hữu, chỉ root được sửa. Kiểm [sudoers](sudoers.example) bằng `visudo -cf` trước khi đặt tệp riêng mode 0440. Trước khi cấp quyền CD, dùng tài khoản triển khai chạy `/usr/bin/python3 -I -B /usr/local/lib/clinicflow/observe.py --verify-volume`. Chỉ đi tiếp khi lệnh trả về mã thiết bị ổ riêng và đã xác nhận đúng volume. Bộ nhận gói kiểm lại trước khi nhận tệp, trước giải nén và trước chuyển bản. Thiếu công cụ, sai ổ hoặc thiết bị thay đổi đều dừng. Bộ chuyển lệnh chỉ khởi chạy [systemd-run](https://manpages.ubuntu.com/manpages/noble/man1/systemd-run.1.html) dưới UID deploy. Không thực thi gói bằng root. Cài slice và các unit vào `/etc/systemd/system/`, kiểm bằng `systemd-analyze verify` rồi mới `systemctl daemon-reload`. Không bật tự khởi động khi chưa kiểm bản thử.
 4. Tạo cụm mới độc quyền bằng initdb của PG18 với chủ clinicflow_pg, xác thực local peer và host scram-sha-256. Đặt [postgresql.conf](postgresql.conf) và [pg_hba.conf](pg_hba.conf) ở `/etc/clinicflow-uat`, chỉ root sửa, PG được đọc. Kiểm cấu hình thực tế kể cả postgresql.auto.conf. [Dịch vụ PG](clinicflow-pg.service) dùng loopback 55439 cho sao lưu và socket `/run/clinicflow-pg` cho ứng dụng. Không đụng cụm 5432.
 5. Tạo CSDL tách biệt `clinicflow_uat`, schema `clinicflow` và tài khoản LOGIN `clinicflow_uat_web` dùng peer qua socket `/run/clinicflow-pg`. Tài khoản không sở hữu bảng, không có quyền CREATE trên DB, public hay clinicflow, không kế thừa vai trò khác. Cài `btree_gist` và `pg_trgm`. Người quản lý CSDL nạp riêng bộ dữ liệu giả đã rà gồm 54 bảng và cấp quyền đúng migration cho runtime. Kiểm quyền bằng tài khoản dịch vụ. Không trỏ vào bộ thật, không chạy script demo, không nhập tay phiên, tài khoản hoặc quyền. Thiếu bộ giả, người quản trị ban đầu hay trạm được phê duyệt thì dừng trước CD.
 6. Đối chiếu SQL thực tế và lịch sử nâng cấp với [danh sách chuẩn](../../scripts/web-migrations.mjs) bằng người có quyền. Sau khi khớp, quản trị ghi riêng SHA-256 của lô SQL vào `/etc/clinicflow-uat/approved-batch` cho deploy chỉ đọc. Cập nhật [target.json](target.json.example) bằng tên miền HTTPS, datasetId và epoch của bộ giả cùng dấu này. Không chép dấu từ gói chưa kiểm để bỏ qua lỗi. Khi đổi schema, khóa CD, sao lưu, thử nâng cấp và phục hồi độc lập trước khi duyệt lại. Kiểm lúc khởi động chỉ kiểm điều kiện cơ bản, không thay đối chiếu cấu trúc.
 7. Thư mục `/etc/clinicflow-uat` do root quản lý. Chỉ cho tiến trình web đọc `target.json`, `host.key`, `fullchain.pem`, `stations.pem` (CA cấp cho trạm), `probe.key`, `probe.pem` và `server-ca.pem` (CA tin cậy cho máy chủ). Đặt khóa riêng root:clinicflow_uat_web 0640. Tài khoản deploy chỉ cần quyền đi qua thư mục và đọc approved-batch. Tạo chứng thư riêng từng trạm và một trạm kiểm tra không có tài khoản người dùng. Đăng ký qua cơ chế phê duyệt trạm có nhật ký trên đúng epoch trước khi khởi động. Giữ khóa ký CA ngoài máy. Không lấy chứng thư tự ký trong test đưa lên VPS.
-8. Dùng đường hầm [SSH](https://man.openbsd.org/ssh.1) của người vận hành cho lần thử đầu. Trên máy thử riêng, ánh xạ tên `uat.clinic.test` về `127.0.0.1`, dùng chứng thư đúng tên và mở `https://uat.clinic.test:18443`. Kiểm người dùng SSH được phép chuyển tiếp cục bộ. Nếu bị cấm, không nới quyền của tài khoản khác. Không dùng tài khoản bot để chuyển tiếp.
+8. Trên VPS thử, cổng 18443 có dịch vụ khác. Mẫu dùng 18444. Kiểm lại trước khi mở. Origin có cổng tường minh phải khớp cổng nghe và cổng ở hai đầu đường hầm. Không tự đổi cổng khi có xung đột. Dùng đường hầm [SSH](https://man.openbsd.org/ssh.1) của người vận hành cho lần thử đầu. Trên máy thử riêng, ánh xạ tên `uat.clinic.test` về `127.0.0.1`, dùng chứng thư đúng tên và mở `https://uat.clinic.test:18444`. Kiểm người dùng SSH được phép chuyển tiếp cục bộ. Nếu bị cấm, không nới quyền của tài khoản khác. Không dùng tài khoản bot để chuyển tiếp.
 
 ```powershell
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18443:127.0.0.1:18443 clinicflow-uat
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18444:127.0.0.1:18444 clinicflow-uat
 ```
 
 [Host UAT](../../scripts/web/uat.mjs) phục vụ web, API và SSE qua cùng địa chỉ. Kiểm GET /login bằng trạm đã đăng ký trước khi báo sẵn sàng. Không thay `localhost:5173` khi phát triển. Không bật proxy 80/443 trên VPS chung. Hai trạm ở hai mạng thật cần tuyến VPN hoặc TCP được duyệt giữ mTLS tới Node. Không tin header thay chứng thư.

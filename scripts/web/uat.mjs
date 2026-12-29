@@ -18,13 +18,29 @@ export const uatPool = Object.freeze({
   idleTimeoutMillis: 30000
 })
 
-export const target = z.strictObject({
-  environment: z.literal('synthetic-uat'),
-  origin: z.string().regex(/^https:\/\/uat[.-][a-z0-9.-]+\.[a-z]{2,}(?::18443)?$/),
-  datasetId: z.uuid(),
-  epoch: z.uuid(),
-  migrationBatch: z.literal(batchSha256)
-})
+// Only the trial operator can pin a separate www alias. Never infer it from a request.
+export function trialTarget(alias) {
+  const standard = z.string().regex(/^https:\/\/uat[.-][a-z0-9.-]+\.[a-z]{2,}(?::1844[34])?$/)
+  if (alias !== undefined) {
+    const valid = /^https:\/\/www\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z]{2,63}:18444$/
+    if (!valid.test(alias) || new URL(alias).origin !== alias) throw Error('UAT_ALIAS_REFUSED')
+  }
+  return z.strictObject({
+    environment: z.literal('synthetic-uat'),
+    origin: alias === undefined ? standard : z.literal(alias),
+    datasetId: z.uuid(),
+    epoch: z.uuid(),
+    migrationBatch: z.literal(batchSha256)
+  })
+}
+
+export const target = trialTarget(process.env.CLINICFLOW_UAT_ALIAS)
+
+// The tunnel preserves the requested port in Host/Origin. No automatic port hopping.
+export function uatListenerPort(config) {
+  const { origin } = target.parse(config)
+  return Number(new URL(origin).port || 18444)
+}
 
 export async function verifyDatabase(pool) {
   const {
@@ -138,7 +154,7 @@ async function main() {
   }
   try {
     await verifyDatabase(pool)
-    listener = await serveUat(pool, config, server, peer, 18443)
+    listener = await serveUat(pool, config, server, peer, uatListenerPort(config))
     process.once('SIGTERM', stop)
     process.once('SIGINT', stop)
     execFileSync('/usr/bin/systemd-notify', ['--ready'], { timeout: 5000 })

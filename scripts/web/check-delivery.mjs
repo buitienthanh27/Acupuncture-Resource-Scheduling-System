@@ -4,10 +4,18 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
-import { activate, checkBudget, extract, parseCommand } from '../../deploy/uat/receive.mjs'
+import { activate, checkBudget, extract, parseCommand, verifiedDevice } from '../../deploy/uat/receive.mjs'
 import { batchSha256 } from '../web-migrations.mjs'
 import { bundle } from './bundle-uat.mjs'
 import { verifyCandidate } from './candidate.mjs'
+
+test('Trial deployment requires the verified Linux block device before writing', () => {
+  assert.equal(verifiedDevice('2523\n', 2523), true)
+  for (const output of ['', 'non_block', '2524', '2523 extra', '2523\n2524', '2.523e3']) {
+    assert.equal(verifiedDevice(output, 2523), false)
+  }
+  assert.equal(verifiedDevice('0', 0), false)
+})
 
 test('Trial deployment refuses shared paths, resource pressure and missing slice limits', () => {
   const ok = {
@@ -54,6 +62,7 @@ test('Shared host uses isolated PostgreSQL, private listener, bounded units and 
     assert.doesNotMatch(service, /postgresql\.service|^User=root$/m)
   }
   const limits = config('clinicflow.slice')
+  assert.doesNotMatch(limits, /^CPUAccounting=/m)
   for (const line of ['CPUQuota=100%', 'MemoryHigh=2560M', 'MemoryMax=3072M', 'MemorySwapMax=0'])
     assert.ok(limits.split('\n').includes(line))
   const pg = config('postgresql.conf')
@@ -68,7 +77,7 @@ test('Shared host uses isolated PostgreSQL, private listener, bounded units and 
     'synchronous_commit = on'
   ])
     assert.ok(pg.split('\n').includes(line))
-  assert.equal(JSON.parse(config('target.json.example')).origin, 'https://uat.clinic.test:18443')
+  assert.equal(JSON.parse(config('target.json.example')).origin, 'https://uat.clinic.test:18444')
   assert.doesNotMatch(config('nginx-stream.conf.example'), /^\s*listen/m)
   assert.match(
     config('authorized_keys.example'),
