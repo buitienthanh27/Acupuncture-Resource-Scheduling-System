@@ -1,4 +1,4 @@
-import express, { type RequestHandler, type Router } from 'express'
+import express, { type Request, type RequestHandler, type Router } from 'express'
 import { z } from 'zod'
 import type { RecordRetroactiveSession } from '../../application/use-cases/patients/record-retroactive-session.js'
 import type { Identity } from '../../application/ports/clinical/intake.js'
@@ -84,11 +84,31 @@ const paper = z.union([
     .extend({ op: z.enum(['verify', 'confirm']), visit: paperVisit, decisions: write.shape.decisions.length(1) })
 ])
 
+const blankSheet = { format: 'A4', template: 'CLINICFLOW-PAPER-1', lines: 6 }
+function submitPaper(req: Request, actor: string, body: z.infer<typeof paper>, service: RecordRetroactiveSession) {
+  const command =
+    body.op === 'preview'
+      ? undefined
+      : {
+          verify: body.op === 'verify',
+          decision: body.decisions[0]!,
+          user: {
+            actor,
+            key: z.string().min(1).max(128).parse(req.get('Idempotency-Key')),
+            epoch: body.expectedRecoveryEpoch,
+            expectedConfigVersion: body.expectedConfigVersion,
+            reason: body.reason
+          }
+        }
+
+  return service.execute(actor, body.visit, command)
+}
+
 export function mountHistory(router: Router, auth: RequestHandler, api: HistoryApi) {
   router.get('/ops/print-sheet', auth, async (req, res) => {
     z.strictObject({}).parse(req.query)
     await api.authorize(res.locals.actor, 'print:operational')
-    res.set('Cache-Control', 'private, no-store').json({ format: 'A4', template: 'CLINICFLOW-PAPER-1', lines: 6 })
+    res.set('Cache-Control', 'private, no-store').json(blankSheet)
   })
   const backfill = '/ops/retroactive-sessions'
   router.get(backfill + '/options', auth, async (req, res) => {
@@ -98,34 +118,83 @@ export function mountHistory(router: Router, auth: RequestHandler, api: HistoryA
   router.post(backfill, auth, express.json({ limit: '128kb' }), async (req, res) => {
     const actor = res.locals.actor
     const body = paper.parse(req.body)
-    const command =
-      body.op === 'preview'
-        ? undefined
-        : {
-            verify: body.op === 'verify',
-            decision: body.decisions[0]!,
-            user: {
-              actor,
-              key: z.string().min(1).max(128).parse(req.get('Idempotency-Key')),
-              epoch: body.expectedRecoveryEpoch,
-              expectedConfigVersion: body.expectedConfigVersion,
-              reason: body.reason
-            }
-          }
-    res.set('Cache-Control', 'private, no-store').json(await api.paper.execute(actor, body.visit, command))
+    res.set('Cache-Control', 'private, no-store').json(await submitPaper(req, actor, body, api.paper))
   })
   mountWorkbook(router, auth, () => ({ api }))
 }
 
 type Operation = 'template' | 'preview' | 'verify' | 'confirm' | 'errors'
 interface Workbook {
+  paper?: RecordRetroactiveSession
   api: Pick<HistoryApi, 'template' | 'preview' | 'confirm' | 'read' | 'digest' | 'authorize'>
   actor?: string
   finish?: (source: string, status: string, count: number) => Promise<void>
 }
-type OpenWorkbook<Credential> = (credential: Credential, op: Operation) => Promise<Workbook>
+type OpenWorkbook<Credential> = (credential: Credential, op: Operation | 'print', paper?: boolean) => Promise<Workbook>
 export function webWorkbookRouter<Credential>(open: OpenWorkbook<Credential>) {
   const router = express.Router()
+  const base = '/intake/paper'
+  router.use(base, (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store')
+    const credential = res.locals.credential
+    requireFact(
+      !!credential?.fingerprint && !!credential.subject && req.get('X-ClinicFlow-Viewer') === credential.subject,
+      'FORBIDDEN'
+    )
+    next()
+  })
+  router.get(base + '/print', async (req, res) => {
+    const { finish } = await open(res.locals.credential, 'print', true)
+    z.strictObject({}).parse(req.query)
+    await finish?.(blankSheet.template, 'OK', 0)
+    res.json(blankSheet)
+  })
+  router.get(base + '/patients', async (req, res) => {
+    const { actor, paper: service, finish } = await open(res.locals.credential, 'preview', true)
+    requireFact(service && actor, 'FORBIDDEN')
+    const { q } = z.strictObject({ q: z.string().trim().min(1).max(120) }).parse(req.query)
+    const value = await service.search(actor, q)
+    await finish?.('SEARCH', 'OK', value.length)
+    res.json({ value })
+  })
+  router.get(base + '/options', async (req, res) => {
+    const { actor, paper: service, finish } = await open(res.locals.credential, 'preview', true)
+    requireFact(service && actor, 'FORBIDDEN')
+    const { patientId } = z.strictObject({ patientId: z.uuid() }).parse(req.query)
+    const data = await service.options(actor, patientId)
+    await finish?.('OPTIONS', 'OK', data.courses.length)
+    res.json(data)
+  })
+  for (const op of ['preview', 'verify', 'confirm'] as const) {
+    router.post(
+      base + '/' + op,
+      async (_req, res, next) => {
+        res.locals.paperScope = await open(res.locals.credential, op, true)
+        next()
+      },
+      express.json({ limit: '128kb' }),
+      async (req, res) => {
+        const { actor, paper: service, finish, api } = res.locals.paperScope as Workbook
+        requireFact(service && actor, 'FORBIDDEN')
+        const body = paper.parse(req.body)
+        requireFact(body.op === op, 'FORBIDDEN')
+        const source = api.digest(JSON.stringify(body.visit))
+        const result = await submitPaper(req, actor, body, service).catch(async (error) => {
+          await finish?.(source, 'FAILED', 0)
+          throw error
+        })
+        const status =
+          'results' in result
+            ? (result.results[0]?.status ?? 'REJECTED')
+            : result.groups.some((g) => g.problems.length)
+              ? 'HAS_ERRORS'
+              : 'OK'
+        await finish?.(source, status, body.visit.items.length)
+        res.json(result)
+      }
+    )
+  }
+  router.use(base, () => requireFact(false, 'FORBIDDEN'))
   router.use('/intake/history', (_req, res, next) => {
     res.set('Cache-Control', 'private, no-store')
     requireFact(!!res.locals.credential?.fingerprint, 'FORBIDDEN')

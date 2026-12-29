@@ -33,7 +33,7 @@ export default function AllocationReview({ rows, visits, caption, location, name
       {common && (
         <div className={s.shared}>
           <span>
-            Thực hiện{' '}
+            Dự kiến thực hiện{' '}
             <b>
               {time(part.start)} – {time(part.end)}
             </b>
@@ -77,7 +77,7 @@ export default function AllocationReview({ rows, visits, caption, location, name
                     <span>{method(step)}</span>
                     <span>{name(step.employee)}</span>
                     <time>
-                      {time(step.start)} – {time(step.end)}
+                      Dự kiến {time(step.start)} – {time(step.end)}
                     </time>
                   </div>
                 ))}

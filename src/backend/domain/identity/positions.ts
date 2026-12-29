@@ -4,6 +4,7 @@ import { DomainError } from '../shared/domain-error.js'
 // supplies current server-side grants for one account, never client claims.
 export const positions = ['RECEPTION', 'DISPATCH', 'DOCTOR', 'GUIDE', 'TECHNICIAN', 'RECORDS'] as const
 export type Position = (typeof positions)[number]
+export const paperGrants = ['PAPER_PRINT', 'PAPER_PREVIEW', 'PAPER_CONFIRM'] as const
 export const workbookGrants = [
   'HISTORY_TEMPLATE',
   'HISTORY_UPLOAD',
@@ -12,6 +13,8 @@ export const workbookGrants = [
   'HISTORY_ERRORS'
 ] as const
 export type SpecialGrant =
+  | (typeof paperGrants)[number]
+  | 'PAPER_VERIFY'
   | (typeof workbookGrants)[number]
   | 'HISTORY_VERIFY'
   | 'MEASURE'
@@ -27,13 +30,15 @@ export type SpecialGrant =
   | 'RESUME_AUTO'
 
 export const personalGrants: Record<Position, readonly SpecialGrant[]> = {
-  RECEPTION: ['MEASURE', ...workbookGrants],
+  RECEPTION: ['MEASURE', ...workbookGrants, ...paperGrants],
   GUIDE: ['MEASURE', 'CONFIRM_FOR_OTHER'],
   TECHNICIAN: [],
   DISPATCH: ['DISPATCH_MODE', 'RESUME_AUTO', 'INTERRUPT', 'ACK_OVERRUN', 'CONFIRM_FOR_OTHER'],
   DOCTOR: [
     ...workbookGrants,
+    ...paperGrants,
     'HISTORY_VERIFY',
+    'PAPER_VERIFY',
     'MEASURE',
     'REVIEW_CATEGORY',
     'APPROVE_RESUME',
@@ -41,7 +46,7 @@ export const personalGrants: Record<Position, readonly SpecialGrant[]> = {
     'COMPLETE_RECORD',
     'RECORD_DISCHARGE'
   ],
-  RECORDS: [...workbookGrants, 'COMPLETE_RECORD', 'RECORD_DISCHARGE']
+  RECORDS: [...workbookGrants, ...paperGrants, 'COMPLETE_RECORD', 'RECORD_DISCHARGE']
 }
 
 export interface PositionGrant {
@@ -80,11 +85,19 @@ export function selectPosition(
       selected.actions.includes(
         action === 'CONFIRM_FOR_OTHER' ? 'PROXY_COMPLETE' : action === 'RECORD_DISCHARGE' ? 'DISCHARGE' : action
       ))
+  const paper = personalGrants[position].filter((key) => key.startsWith('PAPER_') && has(key))
   const workbook = personalGrants[position].filter((key) => key.startsWith('HISTORY_') && has(key))
   return {
+    ...(paper.length ? { paper } : {}),
     ...(workbook.length ? { workbook } : {}),
     ...(selected.actions
-      ? { actions: selected.actions.filter((key) => !key.startsWith('HISTORY_') || workbook.some((w) => w === key)) }
+      ? {
+          actions: selected.actions.filter((key) =>
+            key.startsWith('PAPER_')
+              ? paper.some((p) => p === key)
+              : !key.startsWith('HISTORY_') || workbook.some((w) => w === key)
+          )
+        }
       : {}),
     accountId,
     position,

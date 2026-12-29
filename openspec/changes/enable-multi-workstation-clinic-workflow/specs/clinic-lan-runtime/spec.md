@@ -60,6 +60,8 @@ Máy chủ SHALL dùng một trang đăng nhập, JWT Access Token và Refresh T
 - **WHEN** T2 đến dùng máy và T1 cần đối chiếu sau đó
 - **THEN** dữ liệu T1 được che ngay, T2 không được phát lại hoặc xem lệnh, T1 phải xác thực và đối chiếu kết quả cũ trước khi gửi lại đúng khóa
 
+- **AND** người thao tác đối chiếu mã ngắn trước khi xác nhận và sau khi xác thực lại. Không hiện mã hoặc hồ sơ cho người kế tiếp, không dùng mã ngắn để gửi lại
+
 #### Scenario: LAN-03-S5 Dữ liệu trên trình duyệt
 - **GIVEN** phiên cũ ở một tab khác đã bị thu hồi
 - **WHEN** người sau dùng nút quay lại, mở liên kết xuất cũ hoặc kết nối lại luồng cập nhật
@@ -152,6 +154,7 @@ Hệ thống SHALL phát hành giao diện web cùng dịch vụ trên máy ch�
 - **WHEN** máy trạm có phiên từ trước phục hồi kết nối lại
 - **THEN** phiên và lệnh thuộc kỳ cũ bị từ chối, chỉ máy đã được xác minh lại mới đăng nhập được
 - **AND** tiếp nhận, gán và bắt đầu bị chặn tới khi đối chiếu tài khoản, tài nguyên và lịch sử hoàn tất
+- **AND** chỉ Chủ xem và đối chiếu hàng tài khoản kèm liên kết nhân viên, vị trí, quyền riêng và mẫu. Đổi bất kỳ căn cứ nào làm mất hiệu lực đối chiếu hàng đó
 
 #### Scenario: LAN-05-S4 Cập nhật dở dang
 - **GIVEN** một tab còn giao diện cũ và phiên bản máy chủ đã thay đổi không tương thích

@@ -7,7 +7,8 @@ import { capture } from './demo/workspace-readiness.mjs'
 import { sandbox } from './demo/database.mjs'
 import { startLocalWeb } from './web.mjs'
 
-const oneBed = process.argv.includes('--one-bed')
+const single = process.argv.includes('--single')
+const oneBed = single || process.argv.includes('--one-bed')
 const examining = process.argv.includes('--examining')
 const manual = process.argv.includes('--manual')
 const automatic = process.argv.includes('--automatic')
@@ -385,7 +386,7 @@ try {
           await page.evaluate(() => {
             window.entered = []
           })
-          await button(x, 'Phân 2 lượt').click()
+          await button(x, 'Phân cả 2 lượt').click()
           const dialog = page.getByRole('alertdialog')
           await dialog.waitFor()
           if (reducedMotion === 'no-preference')
@@ -463,6 +464,14 @@ try {
       await page.keyboard.press('Escape')
       await button(x, 'Phòng thủ thuật').click()
       assert.equal(await drawings.count(), board.beds.filter((b) => b.zone === zone).length)
+      // The tab enters with a small horizontal translation. Keep checking the viewport
+      // during motion, then measure internal scroll widths at their resting positions.
+      await page.evaluate(async () => {
+        const root = document.documentElement
+        const animations = document.getAnimations().filter((a) => a.id === 'cf-tab')
+        if (root.scrollWidth > innerWidth) throw new Error('Viewport overflow while switching rooms')
+        await Promise.all(animations.map((a) => a.finished))
+      })
       assert.deepEqual(await fits(), [])
       await shot(x, 'room' + width)
       await button(x, 'Bảng điều phối').click()
@@ -524,7 +533,7 @@ try {
     )
     // Wait for the rendered SSE revision, not just the first HTTP response.
     await desk.page.locator('footer[data-revision="' + current.plan.revision + '"][aria-busy=false]').waitFor()
-    await button(desk, 'Phân 2 lượt').click()
+    await button(desk, 'Phân cả 2 lượt').click()
     const dialog = desk.page.getByRole('alertdialog')
     await dialog
       .getByText(/Bác sĩ mẫu B/)
@@ -702,11 +711,11 @@ try {
       assert.equal(await selected.count(), 1)
       assert.match(await selected.innerText(), /CF7-06/)
       assert.equal(
-        await x.page.locator('footer[data-revision]').getByRole('button', { name: 'Phân 3 lượt' }).count(),
+        await x.page.locator('footer[data-revision]').getByRole('button', { name: 'Phân cả 3 lượt' }).count(),
         0
       )
       await shot(x, x === desk ? 'selected1440' : 'selected1024')
-      await button(x, 'Phân 3 lượt').click()
+      await button(x, 'Phân cả 3 lượt').click()
       const dialog = x.page.getByRole('alertdialog')
       await dialog.waitFor()
       for (const id of ids)
@@ -716,7 +725,7 @@ try {
     }
     if (oneBed) {
       const { oneBedRace } = await import('./demo/one-bed-race.mjs')
-      await oneBedRace({ desk, other, board, get, write, shot, pool: fixture.pool })
+      await oneBedRace({ desk, other, board, get, write, shot, pool: fixture.pool, single, jobs, first })
     } else {
       const confirm = async (x) => {
         const response = x.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/flow'))

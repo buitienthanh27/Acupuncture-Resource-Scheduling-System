@@ -142,6 +142,7 @@ export function Clinical({
   const busy = locking || pending
   const inFlight = useRef(false)
   const [notice, report] = useSaveNotice()
+  const [staleReview, setStaleReview] = useState('')
   const { ask, modal } = useConfirmation(busy)
   useDraft(draft, busy)
   useEffect(() => {
@@ -238,6 +239,7 @@ export function Clinical({
     inFlight.current = true
     writing(true)
     report('')
+    setStaleReview('')
     const { action } = command
     try {
       await sendClinical(user, source, command)
@@ -275,7 +277,7 @@ export function Clinical({
     } catch (e) {
       if (e instanceof ApiError && e.code === 'STALE_REVISION' && action === 'ALLOCATE') report(stalePlanMessage)
       else if (e instanceof ApiError && e.code === 'STALE_REVISION' && action === 'DECIDE_CLINICAL_REVIEW')
-        report('Yêu cầu đã thay đổi. Kiểm tra hàng chờ trước khi tiếp tục.')
+        setStaleReview('reviewId' in command ? String(command.reviewId) : '')
       else if (e instanceof ApiError && e.status < 500)
         report(messages[e.code] ?? 'Thao tác chưa được chấp nhận. Đối chiếu lại trạng thái hiện tại.')
       // These forms own their pending receipt and retire it only after a fresh read.
@@ -319,10 +321,10 @@ export function Clinical({
     })
   }
   function confirmExit(source: Stamp, command: Action) {
-    if (busy || inFlight.current) return
+    if (busy || inFlight.current || !leaving) return
     inFlight.current = true
     writing(true)
-    void completeExit(user, crypto.randomUUID(), {
+    void completeExit(user, leaving.key, {
       command,
       expectedRecoveryEpoch: source.epoch,
       expectedConfigVersion: source.configVersion
@@ -347,10 +349,14 @@ export function Clinical({
   const staleVisit =
     !!detail && (detail.tick !== tick || (!!target && !!source && target.visitVersion > source.visitVersion))
   const controls: Control = { busy: busy || staleVisit, send, refresh: refreshAll }
+  const reviewNeedsAttention = shared && staleReview && queue?.data?.items.some((row) => row.id === staleReview)
   const warning =
-    error || notice || (failed ? 'Đã ngắt kết nối. Tải lại danh sách để đối chiếu.' : root?.error || detail?.error)
+    error ||
+    notice ||
+    (reviewNeedsAttention && 'Yêu cầu đã thay đổi. Kiểm tra bản mới trước khi tiếp tục.') ||
+    (failed ? 'Đã ngắt kết nối. Tải lại danh sách để đối chiếu.' : root?.error || detail?.error)
   const title = board ? 'Điều phối điều trị' : names[position]
-  const [leaving, setLeaving] = useState<Detail>()
+  const [leaving, setLeaving] = useState<{ detail: Detail; key: string }>()
   const selected =
     position === 'TECHNICIAN' && !isRecord && target && source?.visitId === target.visitId ? source : undefined
   function requestLogout() {
@@ -364,7 +370,8 @@ export function Clinical({
         danger: true,
         run: endSession
       })
-    } else if (selected && !staleVisit && canExitWithStep(selected)) setLeaving(selected)
+    } else if (selected && !staleVisit && canExitWithStep(selected))
+      setLeaving({ detail: selected, key: crypto.randomUUID() })
     else logout()
   }
   const dispatch = board && !paper && root?.data && 'plan' in root.data ? root.data : undefined
@@ -405,7 +412,8 @@ export function Clinical({
       </WorkstationHeader>
       {leaving && (
         <TechnicianExit
-          original={leaving}
+          original={leaving.detail}
+          referenceKey={leaving.key}
           data={selected}
           patientCode={target?.patientCode}
           busy={busy}
@@ -443,6 +451,7 @@ export function Clinical({
             <button
               onClick={() => {
                 report('')
+                setStaleReview('')
                 refreshAll()
               }}
             >

@@ -107,6 +107,8 @@ export async function competingReviews({ reviewer, racer, queue, write, click, c
     else assert.equal((await retry.json()).error.code, 'STALE_REVISION')
     assert.ok(!(await queue(x)).items.some((r) => r.id === reviewId))
     await x.page.getByText('Nội dung này đã rời hàng chờ.').waitFor()
+    assert.equal(await x.page.getByText('Chưa có nội dung cần quyền của anh/chị.').count(),0)
+    assert.equal(await x.page.getByText(/Yêu cầu đã thay đổi/).count(),0)
     await layout(x, i === win ? 'da-ghi' : 'doc-lai')
   }
   assert.deepEqual(await snapshot(), after)

@@ -29,6 +29,7 @@ const summary = ({ plan, end }) => ({
   immediate: plan.immediate.length,
   future: plan.future.length,
   skipped: plan.skipped.length,
+  projected: plan.releaseForecast.length,
   longest: plan.gap?.durationMinutes,
   target: plan.gap?.targetMinutes,
   slots: plan.gap?.slots.length,
@@ -41,6 +42,7 @@ export async function checkPlan(ctx) {
   const { plan } = snapshot
   const planned = [...plan.immediate, ...plan.future]
   assert.equal(snapshot.visits.length, waiting)
+  assert.deepEqual(plan.releaseForecast, [])
   assert.equal(plan.immediate.length, 9)
   assert.equal(new Set(planned.map((x) => x.visit)).size, planned.length)
   assert.equal(new Set(plan.immediate.map((x) => x.bed)).size, 9)
@@ -98,12 +100,22 @@ export async function startAll(ctx, initial) {
     assert.equal(waitingNow.length, waiting - 9)
     assert.equal(snapshot.plan.immediate.length + snapshot.plan.future.length, 0)
     assert.equal(snapshot.plan.skipped.length, waitingNow.length)
+    const estimates = snapshot.plan.releaseForecast
+    assert.equal(estimates.length, 9)
+    assert.deepEqual(estimates.map((p) => p.visit), initial.plan.future.map((p) => p.visit))
+    for (const p of estimates) {
+      assert.deepEqual(Object.keys(p).sort(), ['start', 'visit'])
+      assert.ok(p.start >= initial.plan.immediate[0].release && p.start > snapshot.plan.asOf)
+      assert.ok(p.start + 22 * 60000 <= snapshot.end)
+    }
     for (const v of waitingNow) {
       assert.equal(snapshot.plan.skipped.find((item) => item.visit === v.visitId)?.reason, 'NO_SLOT')
       assert.equal(v.since, initial.visits.find((item) => item.visitId === v.visitId).since)
     }
   }
   verifyPending(assigned)
+  await ctx.winner.getByText(/9 ước tính/).first().waitFor()
+  await capture(ctx.winner, 'Kín 9 giường · dự báo sau khi giữ')
   for (const row of rows) {
     const phone = await desk(row.tech, 'TECHNICIAN')
     const job = phone.getByRole('button', { name: new RegExp(row.code) }).first()
@@ -125,7 +137,8 @@ export async function startAll(ctx, initial) {
   assert.notEqual(live.plan.revision, assigned.plan.revision)
   verifyPending(live)
   await ctx.winner.getByText('Trống 0 · Đã giữ 0 · Đang điều trị 9', { exact: true }).waitFor()
-  assert.equal(await ctx.winner.getByText('Chờ giường trống', { exact: true }).count(), waiting - 9)
+  assert.equal(await ctx.winner.getByText('Chờ giường trống', { exact: true }).count(), waiting - 18)
+  assert.equal(await ctx.winner.getByText(/^Ước tính .* · chưa giữ$/).count(), 9)
   assert.equal(live.beds.filter((b) => b.state === 'IN_TREATMENT').length, 9)
   assert.equal(live.plan.immediate.length, 0)
   const running = await query(`SELECT b.code AS bed,p.internal_code AS code,u.username AS tech FROM treatment_sessions t

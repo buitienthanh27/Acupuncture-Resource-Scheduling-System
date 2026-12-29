@@ -1,6 +1,24 @@
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
-import type { RecoveryDependencies as Dependencies, RestoreMarker } from '../../ports/recovery.js'
+import type { RecoveryDependencies as Dependencies, RestoredAccount, RestoreMarker } from '../../ports/recovery.js'
+
+function accountReview({ roles, access }: RestoredAccount) {
+  if (!access) return roles.join(' · ')
+  const staff = access.employee ? 'NV ' + access.employee + (access.inactive ? ' (ngừng)' : '') : 'Không gắn nhân viên'
+  const lines = [access.username, staff, ...roles]
+  for (const p of access.positions) {
+    const template = p.templateId
+      ? [p.template, 'v' + p.version, p.active ? p.actions.join(', ') : 'mẫu ngừng'].join(' · ')
+      : 'mặc định'
+    const link = p.employeeId !== access.employeeId ? 'sai liên kết nhân viên' : p.medical ? 'y tế' : ''
+    lines.push(
+      [p.position, link, 'Quyền riêng: ' + (p.grants.join(', ') || 'không'), 'Mẫu: ' + template]
+        .filter(Boolean)
+        .join(' / ')
+    )
+  }
+  return lines.join(' · ')
+}
 
 function check(value: unknown, code = 'STALE_REVISION'): asserts value {
   if (!value) throw new DomainError(code)
@@ -43,8 +61,8 @@ async function review(d: Dependencies, tx: Tx) {
   const stations = await d.resources.stations(tx)
   const clinical = await d.clinical.inspect(tx)
   const checks = new Map(entries.filter((e) => e.event === 'RECOVERY_CHECKED').map((e) => [e.data.key, e.data]))
-  function item(key: string, category: string, label: string, value: string) {
-    const digest = d.digest(JSON.stringify([state.epoch, key, value, label]))
+  function item(key: string, category: string, label: string, value: string, access?: RestoredAccount['access']) {
+    const digest = d.digest(JSON.stringify([state.epoch, key, value, label, ...(access ? [access] : [])]))
     const prior = checks.get(key)
     return { key, category, label, value, digest, match: prior?.digest === digest ? (prior.match ?? null) : null }
   }
@@ -56,7 +74,7 @@ async function review(d: Dependencies, tx: Tx) {
       [s.state, ...clinical.holds.filter((h) => h.id === s.id).map((h) => h.kind + ' / ' + h.phase)].join(' · ')
     )
   )
-  for (const u of users) rows.push(item('USER-' + u.id, 'USER', u.name, u.roles.join(' · ')))
+  for (const u of users) rows.push(item('USER-' + u.id, 'USER', u.name, accountReview(u), u.access))
   for (const p of clinical.pending)
     rows.push(item('PATIENT-' + p.id, 'PATIENT', p.code, 'Tiếp tục chặn điều trị đến khi xác minh lịch sử'))
   rows.push(

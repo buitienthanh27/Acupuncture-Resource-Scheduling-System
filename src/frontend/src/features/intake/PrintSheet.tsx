@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { IntakeTabs } from './IntakeTabs'
 import { DeskPage } from '../resources/DeskLayout'
-import { request } from '../resources/api'
+import { paperSheet } from '../../apis/paper.api'
 import type { Session } from '../resources/resources'
 import { DeskModal } from '../Confirmation'
 import base from '../resources/Resources.module.css'
@@ -15,7 +15,6 @@ declare global {
   }
 }
 type Sheet = { format: 'A4'; template: 'CLINICFLOW-PAPER-1'; lines: number }
-const source = () => request<Sheet>('ops/print-sheet')
 
 function Blank({ sheet }: { sheet: Sheet }) {
   return (
@@ -94,8 +93,9 @@ function Blank({ sheet }: { sheet: Sheet }) {
   )
 }
 
-export function PrintSheet() {
-  const user = useOutletContext<Session>()
+export function PrintSheet({ station }: { station?: Session } = {}) {
+  const deskUser = useOutletContext<Session>()
+  const user = station ?? deskUser
   const [sheet, set] = useState<Sheet>()
   const [count, copies] = useState('1'),
     [revision, reload] = useState(0)
@@ -109,7 +109,7 @@ export function PrintSheet() {
     let live = true
     set(undefined)
     issue(false)
-    void source()
+    void paperSheet<Sheet>(user)
       .then((v) => {
         if (live) set(v)
       })
@@ -119,7 +119,7 @@ export function PrintSheet() {
     return () => {
       live = false
     }
-  }, [revision])
+  }, [revision, user])
   async function print() {
     const amount = Number(count)
     if (!sheet || !Number.isInteger(amount) || amount < 1 || amount > 100 || running.current) return
@@ -128,7 +128,7 @@ export function PrintSheet() {
     fail(false)
     tell('')
     try {
-      const latest = await source()
+      const latest = await paperSheet<Sheet>(user)
       if (latest.template !== sheet.template || latest.lines !== sheet.lines) {
         reload((n) => n + 1)
         tell('Mẫu đã đổi. Kiểm tra lại trước khi in.')
@@ -150,16 +150,15 @@ export function PrintSheet() {
       working(false)
     }
   }
-  return (
-    <DeskPage section='intake' user={user} readOnly={false} busy={busy} refresh={() => reload((n) => n + 1)}>
-      <main className={s.workspace} data-zoom={zoom}>
-        <IntakeTabs current='print-sheet' />
+  const content = (
+    <>
+      <main data-station={!!station} className={s.workspace} data-zoom={zoom}>
+        {!station && <IntakeTabs current='print-sheet' />}
         <section className={s.settings}>
           <h1>Phiếu dự phòng</h1>
-          <Link to='/intake/backfill'>Nhập bù từ phiếu giấy</Link>
-          <p>
-            In sẵn để ghi nhận khi máy hoặc dữ liệu tại quầy không dùng được. Mất Internet vẫn có thể làm việc trên máy.
-          </p>
+          {(!station || user.paper?.includes('PAPER_PREVIEW')) && (
+            <Link to={station ? '/worklist?paper=backfill' : '/intake/backfill'}>Nhập bù từ phiếu giấy</Link>
+          )}
           <p>Khi hoạt động trở lại, đối chiếu từng phiếu trước khi nhập bù để tránh tính trùng.</p>
           {error ? (
             <p role='alert'>Chưa thể lấy mẫu phiếu. Kiểm tra quyền và tải lại.</p>
@@ -219,6 +218,13 @@ export function PrintSheet() {
           </div>
         </DeskModal>
       )}
+    </>
+  )
+  return station ? (
+    content
+  ) : (
+    <DeskPage section='intake' user={user} readOnly={false} busy={busy} refresh={() => reload((n) => n + 1)}>
+      {content}
     </DeskPage>
   )
 }

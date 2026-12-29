@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-PAPER · Phiếu dự phòng trên web · 29/12/2026
+
+Đã chốt [POS-24-S6](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md). Quyền in, xem trước và ghi cấp riêng cho Tiếp nhận, Hồ sơ, Bác sĩ. Chỉ Bác sĩ được liên kết đúng nhân viên đang hoạt động và đủ năng lực khám mới có thể được cấp xác minh. Cả bốn mặc định tắt. Quyền tác vụ thuộc vị trí hiện hành và phải nằm trong mẫu nếu có. Tắt nhập Excel không tắt phiếu giấy. Ghi và xác minh cần quyền xem trước. Không lấy vai trò quản trị hay chức danh thay cho căn cứ chuyên môn. Khi mất mạng dùng phiếu đã in, nối lại rồi đối chiếu trước khi ghi. [Kiểm thử trước ca](evidence/oc07-paper-preflight.md).
+
 ## OC07-STYLE · Định dạng và kiểm tra mã · 29/12/2026
 
 Theo yêu cầu chủ dự án, dùng [Prettier](../../.prettierrc) và [EditorConfig](../../.editorconfig) theo ShopeeClone cho mã nguồn và kiểm thử. [ESLint](../../eslint.config.mjs) kiểm tra import kiểu và quy tắc React. Giữ kiểm tra ranh giới kiến trúc trong `npm run lint`. [Lệnh định dạng](../../README.md#kiểm-tra) chạy riêng. [Kết quả kiểm tra](evidence/oc07-style.md).
@@ -12,7 +16,7 @@ Theo yêu cầu chủ dự án, dùng [Prettier](../../.prettierrc) và [EditorC
 
 [Kiểm 4.45 và 7.51](evidence/oc07-dispatch-ux.md) theo POS-28-S5/S6. Tách lượt đang xem khỏi lệnh duyệt nhóm. Khi phương án đổi phải xem lại. Phân biệt giờ kết thúc thủ thuật với giờ dự kiến trả giường. Giữ phê duyệt nhóm theo phiên bản và luồng thủ công có lý do. Chưa đo với nhân viên thật.
 
-[Đối chiếu Q01–Q09](evidence/oc07-dispatch-review-29.md) ghi nhận giới hạn dự báo khi hết giường, nhãn Đã giữ giường, duyệt nhóm gọn, điều phối màn nhỏ và chuyển động dùng chung. Chưa mở lệnh tách nhóm hay dự báo từ giường đang giữ.
+[Đối chiếu Q01–Q09](evidence/oc07-dispatch-review-29.md) ghi nhận giới hạn dự báo khi hết giường, nhãn Đã giữ giường, duyệt nhóm gọn, điều phối màn nhỏ và chuyển động dùng chung. Cập nhật theo POS-28-S7/S8 sau duyệt. Khi kín giường chỉ ước tính nếu trả đúng dự báo. Cho phân riêng lượt đầu được đề xuất ngay, giữ ưu tiên và tính nguyên tử khi duyệt cả nhóm.
 
 ## OC07-85 · Kiểm hai trạm và đối chiếu gói thử · 29/12/2026
 

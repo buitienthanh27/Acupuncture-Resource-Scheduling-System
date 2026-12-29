@@ -1,0 +1,21 @@
+.top a {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (max-width: 540px) {
+  .top {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .top strong,
+  .top a {
+    font-size: 14px;
+  }
+}
+@media print {
+  .top {
+    display: none !important;
+  }
+}

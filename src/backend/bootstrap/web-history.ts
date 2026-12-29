@@ -1,5 +1,7 @@
 import type { TransactionContext as Tx } from '../domain/shared/transaction-context.js'
-import { canUseWorkbook } from '../domain/identity/workbook.js'
+import { RecordRetroactiveSession } from '../application/use-cases/patients/record-retroactive-session.js'
+import type { ActivePosition } from '../domain/identity/positions.js'
+import { canUseWorkbook, canUsePaper } from '../domain/identity/workbook.js'
 import { requireFact } from '../domain/clinical/intake.js'
 import type { WebDependencies } from '../application/ports/workstations.js'
 import type { ImportDependencies } from '../application/ports/clinical/history-import.js'
@@ -27,20 +29,24 @@ export function webHistory(
   const db = pg.resolve
   const settings = new PgSettings(db)
   const digest = d.secrets.digest
-  return webWorkbookRouter<WebCredential>(async (credential, op) => {
+  return webWorkbookRouter<WebCredential>(async (credential, op, paper = false) => {
+    const allowedFor = async (tx: Tx, a: ActivePosition) =>
+      paper
+        ? op !== 'template' && op !== 'errors' && canUsePaper(a, op)
+        : op !== 'print' && canUseWorkbook(a, op) && (await settings.read(tx, false)).history
     const audit = async (source: string, status: string, rowCount: number) =>
       sessions.execute(credential, false, async (tx, a) => {
-        const allowed = canUseWorkbook(a, op) && (await settings.read(tx, false)).history
+        const allowed = await allowedFor(tx, a)
         const state = await catalog.forTransaction(tx).operations(false)
         if (!allowed || state.recovery || status !== 'OPEN') {
           await d.scope.forTransaction(tx).audit(
             {
-              event: 'WEB_HISTORY_' + op.toUpperCase(),
+              event: (paper ? 'WEB_PAPER_' : 'WEB_HISTORY_') + op.toUpperCase(),
               entityType: 'intake',
               entity: source,
               actor: a.accountId,
               at: state.now,
-              reason: 'HISTORY_' + op.toUpperCase(),
+              reason: (paper ? 'PAPER_' : 'HISTORY_') + op.toUpperCase(),
               before: null,
               after: {
                 position: a.position,
@@ -55,7 +61,7 @@ export function webHistory(
         }
         return allowed && !state.recovery ? a : null
       })
-    const actor = await audit('WORKBOOK', 'OPEN', 0)
+    const actor = await audit(paper ? 'PAPER' : 'WORKBOOK', 'OPEN', 0)
     requireFact(actor, 'FORBIDDEN')
     const run = <T>(work: (tx: Tx) => Promise<T>) =>
       sessions.execute(credential, false, async (tx, current) => {
@@ -63,12 +69,11 @@ export function webHistory(
           current.accountId === actor.accountId &&
             current.position === actor.position &&
             current.employeeId === actor.employeeId &&
-            canUseWorkbook(current, op) &&
-            (await settings.read(tx, false)).history,
+            (await allowedFor(tx, current)),
           'FORBIDDEN'
         )
         const result = await work(tx)
-        requireFact((await settings.read(tx, false)).history, 'FORBIDDEN')
+        requireFact(await allowedFor(tx, current), 'FORBIDDEN')
         return result
       })
     const common = { uow: { run }, uid: d.uid, publish, notifyFailure: () => publish() }
@@ -76,7 +81,9 @@ export function webHistory(
     const security: ImportDependencies['security'] = {
       async require(_tx, id, permission) {
         requireFact(
-          id === actor.accountId && permission === 'history:' + (op === 'errors' ? 'preview' : op),
+          id === actor.accountId &&
+            (permission === 'history:' + (op === 'errors' ? 'preview' : op) ||
+              (paper && (permission === 'backfill:write' || (op === 'preview' && permission === 'patients:read')))),
           'FORBIDDEN'
         )
       },
@@ -109,7 +116,7 @@ export function webHistory(
       windows: resources,
       security,
       position: actor.position,
-      reviewerId: op === 'verify' ? actor.employeeId : null,
+      reviewerId: op === 'verify' || (paper && canUsePaper(actor, 'verify')) ? actor.employeeId : null,
       history: new PgHistoryImport(db),
       patients: new PgPatientScope(db),
       proof: (tx, key) => store(tx).historyProof(key),
@@ -118,6 +125,7 @@ export function webHistory(
     }
     return {
       actor: actor.accountId,
+      paper: new RecordRetroactiveSession(deps),
       async finish(source, status, count) {
         requireFact(await audit(source, status, count), 'FORBIDDEN')
       },

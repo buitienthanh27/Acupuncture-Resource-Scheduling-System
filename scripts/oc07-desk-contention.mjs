@@ -74,7 +74,7 @@ async function prepare(p) {
     assert.match(await region.innerText(), /1\s*\/\s*2/)
     await button(p, 'Tiếp nhận theo sổ').waitFor()
   } else {
-    const proposal = button(p, surge ? 'Phân 9 lượt' : /^Phân giường G01/)
+    const proposal = button(p, surge ? 'Phân cả 9 lượt' : /^Phân giường G01/)
     await proposal.waitFor()
     await p.getByRole('heading', { name: 'Chờ phân giường · ' + waiting, exact: true }).waitFor()
     if (p === pages[0])

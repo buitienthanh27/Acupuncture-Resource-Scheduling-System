@@ -274,7 +274,7 @@ const command = z.discriminatedUnion('action', [
   }),
   z.strictObject({ action: z.literal('RESUME_AUTO'), revision: manual.revision }),
   z.strictObject({ action: z.literal('MANUAL'), ...manual, proposal: text.max(128), reason: text.max(500) }),
-  z.strictObject({ action: z.literal('ALLOCATE'), revision: z.string().regex(/^\d+$/), proposal: text.max(128) }),
+  z.strictObject({ action: z.literal('ALLOCATE'), singleVisit: id.optional(), revision: z.string().regex(/^\d+$/), proposal: text.max(128) }),
   z.strictObject({ ...phase, action: z.literal('START_STEP'), recheck: z.literal(true).optional() }),
   z.strictObject({ ...phase, action: z.literal('PAUSE_STEP') }),
   completeStep,

@@ -96,6 +96,10 @@ const actions: Record<string, string> = {
   OPS_ACKNOWLEDGED: 'Nhận xử lý sự cố',
   PAPER_IMPORTED: 'Nhập bù phiếu giấy',
   CREDENTIAL_ISSUED: 'Cấp mật khẩu tạm',
+  WEB_PAPER_PRINT: 'Lấy mẫu phiếu dự phòng',
+  WEB_PAPER_PREVIEW: 'Đối chiếu phiếu giấy',
+  WEB_PAPER_VERIFY: 'Xác minh phiếu giấy',
+  WEB_PAPER_CONFIRM: 'Ghi phiếu giấy',
   WEB_HISTORY_TEMPLATE: 'Tải mẫu lịch sử',
   WEB_HISTORY_PREVIEW: 'Xem trước lịch sử',
   WEB_HISTORY_VERIFY: 'Đối chiếu chuyên môn Excel',
@@ -466,7 +470,13 @@ export function Audit() {
                 )}
                 {selected.after?.fileId && (
                   <>
-                    <dt>Mã tệp</dt>
+                    <dt>
+                      {selected.action.includes('PAPER_')
+                        ? 'Mã đối chiếu'
+                        : selected.action === 'HISTORY_VERIFIED'
+                          ? 'Mã nguồn'
+                          : 'Mã tệp'}
+                    </dt>
                     <dd>{selected.after.fileId}</dd>
                   </>
                 )}

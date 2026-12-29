@@ -136,3 +136,30 @@
     break-inside: avoid;
   }
 }
+
+.workspace[data-station='true'] {
+  grid-template-rows: minmax(0, 1fr);
+}
+@media screen and (max-width: 740px) {
+  .workspace[data-station='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(200px, 1fr);
+    overflow: auto;
+  }
+  .settings {
+    padding: 16px;
+    gap: 10px;
+    overflow: visible;
+  }
+  .preview {
+    padding: 10px;
+  }
+  .workspace[data-zoom='false'] .paper {
+    zoom: 0.46;
+  }
+}
+@media screen and (max-width: 389px) {
+  .workspace[data-zoom='false'] .paper {
+    zoom: 0.37;
+  }
+}

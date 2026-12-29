@@ -14,6 +14,18 @@ it('OPS-05 validates actual station changes, conflicting history and authority s
   const release = vi.fn(),
     revoke = vi.fn()
   const state = { datasetId, epoch, now: 999999, revision: '10', recovery: true }
+  const position = {
+    position: 'DOCTOR',
+    employeeId: id,
+    medical: true,
+    grants: ['REVIEW_CATEGORY'],
+    template: 'Bàn khám',
+    templateId: randomUUID(),
+    version: 1,
+    active: true,
+    actions: ['REVIEW_CATEGORY']
+  }
+  const access = { username: 'review', employeeId: id, employee: 'NV01', inactive: false, positions: [position] }
   const deps: RecoveryDependencies = {
     uow: { run: async (work) => work({} as never) },
     state: async () => state,
@@ -33,7 +45,7 @@ it('OPS-05 validates actual station changes, conflicting history and authority s
       begin: vi.fn(),
       read: async () => ({
         entries,
-        users: [{ id, name: 'Test', roles: ['TEAM_LEAD'] }],
+        users: [{ id, name: 'Test', roles: ['TEAM_LEAD'], access }],
         reports: [{ day: '2026-12-01' }]
       }),
       record: async (_tx, _actor, _epoch, event, _reason, data) => {
@@ -59,6 +71,28 @@ it('OPS-05 validates actual station changes, conflicting history and authority s
   await expect(submit()).rejects.toThrow('RECOVERY_UNRESOLVED')
   expect(release).not.toHaveBeenCalled()
   await record('BED-' + id)
+  for (const edit of [
+    () => {
+      position.grants = ['COMPLETE_RECORD']
+    },
+    () => {
+      position.actions = ['COMPLETE_RECORD']
+    },
+    () => {
+      position.active = false
+    },
+    () => {
+      position.employeeId = randomUUID()
+    }
+  ]) {
+    const prior = await read()
+    edit()
+    await expect(write.execute({ epoch, version: prior.version, reason: 'Bản cũ' })).rejects.toThrow('STALE_REVISION')
+    await expect(submit()).rejects.toThrow('RECOVERY_UNRESOLVED')
+    expect((await read()).blocked).toBe(1)
+    await record('USER-' + id)
+  }
+  expect((await read()).rows.find((r) => r.category === 'USER')?.value).toContain('sai liên kết nhân viên')
   await expect(submit()).resolves.toMatchObject({ released: true, elapsed: 999799 })
   expect(release).toHaveBeenCalledOnce()
   expect(revoke).toHaveBeenCalledOnce()

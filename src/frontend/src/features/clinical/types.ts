@@ -320,6 +320,7 @@ export type Plan = {
   revision: string
   proposal: string
   asOf: number
+  releaseForecast?: { visit: string; start: number }[]
   immediate: Placement[]
   future: Placement[]
   skipped: { visit: string; reason: string }[]

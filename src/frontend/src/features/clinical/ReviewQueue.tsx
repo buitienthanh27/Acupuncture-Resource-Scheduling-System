@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import buttons from '../resources/Resources.module.css'
 import { AssessmentFields } from './Doctor'
@@ -31,6 +31,11 @@ export function ReviewQueue({
   const [selected, select] = useState('')
   const item = queue.items.find((row) => row.id === selected)
   const verification = queue.verifications?.find((row) => row.id === selected)
+  const backButton = useRef<HTMLButtonElement>(null)
+  const left = !!selected && !item && !verification
+  useEffect(() => {
+    if (left && !refreshing && !control.busy && document.activeElement === document.body) backButton.current?.focus()
+  }, [left, refreshing, control.busy])
   const count = queue.items.length + (queue.verifications?.length ?? 0)
   // A background read blocks decisions on stale data, not leaving the queue.
   const writing = refreshing ? { ...control, busy: true } : control
@@ -39,7 +44,7 @@ export function ReviewQueue({
       <div className={s.head}>
         <h2>Hàng chờ duyệt</h2>
         <b>{count}</b>
-        <button onClick={() => leave(back)} disabled={control.busy}>
+        <button ref={backButton} onClick={() => leave(back)} disabled={control.busy}>
           Về Bàn khám
         </button>
       </div>
@@ -79,15 +84,18 @@ export function ReviewQueue({
               <span>{verificationLabel[row.kind]}</span>
             </button>
           ))}
-          {!count && <p className={s.empty}>Chưa có nội dung cần quyền của anh/chị.</p>}
         </div>
         {verification ? (
           <OrderVerification key={verification.id} row={verification} viewer={viewer} control={writing} draft={draft} />
         ) : item ? (
           <ReviewForm key={item.id} item={item} queue={queue} control={writing} draft={draft} />
         ) : (
-          <p className={s.empty}>
-            {selected ? 'Nội dung này đã rời hàng chờ.' : 'Chọn lượt để xem căn cứ và ghi kết quả.'}
+          <p className={s.empty} role='status'>
+            {selected
+              ? 'Nội dung này đã rời hàng chờ.'
+              : count
+                ? 'Chọn lượt để xem căn cứ và ghi kết quả.'
+                : 'Chưa có nội dung cần quyền của anh/chị.'}
           </p>
         )}
       </div>

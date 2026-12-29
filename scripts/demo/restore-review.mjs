@@ -98,6 +98,11 @@ export async function reviewRestored({options,datasetId,epoch,loginPassword,poin
     const proof=r=>({epoch:newEpoch,version:r.version,reason:'Diễn tập đối chiếu bản phục hồi riêng'})
     const first=await view()
     assert.ok(first.blocked>0)
+    const accounts=first.rows.filter(row=>row.category==='USER')
+    const doctor=accounts.find(row=>row.value.startsWith('doctor · '))
+    assert.ok(doctor && ['CF7-D1','DOCTOR','RECORDS'].every(value=>doctor.value.includes(value)))
+    assert.ok(accounts.some(row=>row.value.startsWith('dispatch · ')&&row.value.includes('RESUME_AUTO')))
+    console.info('LAN-05-S3 · Owner sees staff link, both positions and scoped grants in the restored review')
     await write('release',proof(first)).expect(409)
     await api.get('/api/v1/ops/status').set(headers).expect(503)
     // Exercise a mismatch and a stale operator confirmation, then verify every live item.

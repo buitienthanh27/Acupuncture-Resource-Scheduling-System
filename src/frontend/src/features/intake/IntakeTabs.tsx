@@ -13,12 +13,16 @@ export function IntakeTabs({ current }: { current: 'history-import' | 'print-she
           Nhập lịch sử
         </Link>
       )}
-      <Link to='/intake/print-sheet' aria-current={current === 'print-sheet' ? 'page' : undefined}>
-        Phiếu dự phòng
-      </Link>
-      <Link to='/intake/backfill' aria-current={current === 'backfill' ? 'page' : undefined}>
-        Nhập bù
-      </Link>
+      {import.meta.env.MODE !== 'web' && (
+        <>
+          <Link to='/intake/print-sheet' aria-current={current === 'print-sheet' ? 'page' : undefined}>
+            Phiếu dự phòng
+          </Link>
+          <Link to='/intake/backfill' aria-current={current === 'backfill' ? 'page' : undefined}>
+            Nhập bù
+          </Link>
+        </>
+      )}
     </nav>
   )
 }

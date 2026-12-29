@@ -31,6 +31,7 @@ interface PaperSource {
 export interface ImportFile {
   rows: SheetRow[]
   digest: string
+  auditDigest?: string
   paper?: PaperSource
 }
 function grouped(file: ImportFile, now: number) {
@@ -514,9 +515,10 @@ export class ConfirmTreatmentHistory {
             after: d.position
               ? {
                   ...(verify ? mapping : value),
+                  ...(paper ? { dates, revision: receipt.revision, sessionId: paper.sessionId } : {}),
                   status: value.status,
                   position: d.position,
-                  source: file.digest,
+                  source: file.auditDigest ?? file.digest,
                   approvedBy: verify ? user.actor : proof?.actor,
                   examinerId: mapping.employeeId
                 }

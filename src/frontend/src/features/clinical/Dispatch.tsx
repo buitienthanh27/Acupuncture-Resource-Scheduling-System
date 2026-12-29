@@ -79,6 +79,8 @@ function next(v: BoardVisit, board: Board) {
   if (plan?.immediate.some((p) => p.visit === v.visitId)) return 'Có thể phân ngay'
   const future = plan?.future.find((p) => p.visit === v.visitId)
   if (future) return 'Dự kiến ' + time(future.start)
+  const estimate = plan?.releaseForecast?.find((p) => p.visit === v.visitId)
+  if (estimate) return 'Ước tính ' + time(estimate.start) + ' · chưa giữ'
   const short = plan?.shortfalls.find((p) => p.visit === v.visitId)
   if (short) return 'Thiếu ít nhất ' + short.minimumMissingMinutes + ' phút'
   const reason = plan?.skipped.find((p) => p.visit === v.visitId)?.reason
@@ -271,16 +273,19 @@ export function Dispatch({
   }
   const scope = JSON.stringify([data.epoch, data.configVersion, plan?.revision, plan?.proposal, mayAllocate, ready])
   const { ask: review, modal: reviewModal } = useConfirmation(control.busy || !!blocked, scope, () => flagChange(true))
-  function allocate() {
+  function allocate(single?: Placement) {
     if (!ready || !mayAllocate || invalid || blocked || !plan) return
+    if (single && (immediate.length < 2 || single !== immediate[0])) return
+    const rows = single ? [single] : immediate
     review({
-      title: 'Phân ' + immediate.length + ' lượt ngay?',
-      message:
-        'Chỉ giữ giường và phân công, chưa bắt đầu điều trị.' +
-        (plan.future.length ? ' Còn ' + plan.future.length + ' lượt dự kiến sau.' : ''),
+      title: single ? 'Phân riêng giường ' + bed(single.bed)?.code + '?' : 'Phân ' + immediate.length + ' lượt ngay?',
+      message: single
+        ? 'Chỉ giữ giường cho lượt này. Các lượt khác vẫn chờ và được tính lại.'
+        : 'Chỉ giữ giường và phân công, chưa bắt đầu điều trị.' +
+          (plan.future.length ? ' Còn ' + plan.future.length + ' lượt dự kiến sau.' : ''),
       details: (
         <AllocationReview
-          rows={immediate}
+          rows={rows}
           visits={all}
           caption={caption}
           location={location}
@@ -288,12 +293,17 @@ export function Dispatch({
           name={name}
         />
       ),
-      action: 'Xác nhận phân giường',
+      action: single ? 'Xác nhận phân riêng' : 'Xác nhận phân giường',
       run: () =>
         void control.send(
           data,
-          { action: 'ALLOCATE', revision: plan.revision, proposal: plan.proposal },
-          'Đã phân ' + immediate.length + ' lượt. Chờ nhân viên bắt đầu.'
+          {
+            action: 'ALLOCATE',
+            revision: plan.revision,
+            proposal: plan.proposal,
+            ...(single ? { singleVisit: single.visit } : {})
+          },
+          'Đã phân ' + rows.length + ' lượt.'
         )
     })
   }
@@ -320,8 +330,13 @@ export function Dispatch({
   const tail = current && end !== null ? Math.round((current.release - end) / 60000) : 0
   const count = queue.filter((v) => immediate.some((p) => p.visit === v.visitId)).length
   const later = queue.filter((v) => plan?.future.some((p) => p.visit === v.visitId)).length
+  const estimates = new Set(plan?.releaseForecast?.map((p) => p.visit))
+  const projected = queue.filter((v) => estimates.has(v.visitId)).length
+  const unplaced = blockedCount - projected
   const allWait =
-    filter === 3 && blockedCount === queue.length && queue.every((v) => next(v, data) === 'Chờ giường trống')
+    filter === 3 &&
+    blockedCount === queue.length &&
+    queue.every((v) => estimates.has(v.visitId) || next(v, data) === 'Chờ giường trống')
   const split = compact && screen === 0 ? (map ? 'map' : 'queue') : undefined
   const planAlert = invalid && (
     <div className={w.stale} role='alert'>
@@ -333,9 +348,14 @@ export function Dispatch({
     </div>
   )
   const groupAction = mayAllocate && immediate.length > 1 && (
-    <Action busy={control.busy} className={w.allocation} disabled={!ready || invalid || blocked} onClick={allocate}>
+    <Action
+      busy={control.busy}
+      className={w.allocation}
+      disabled={!ready || invalid || blocked}
+      onClick={() => allocate()}
+    >
       <Icon name='users' />
-      Phân {immediate.length} lượt
+      Phân cả {immediate.length} lượt
     </Action>
   )
   return (
@@ -437,7 +457,8 @@ export function Dispatch({
                   {[
                     count && count + ' phân ngay',
                     later && later + ' dự kiến',
-                    blockedCount && blockedCount + (allWait ? ' chờ giường' : ' chưa xếp')
+                    projected && projected + ' ước tính',
+                    unplaced > 0 && unplaced + (allWait ? ' chờ giường' : ' chưa xếp')
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -608,7 +629,12 @@ export function Dispatch({
                       <Icon name='arrow' />
                       <span>{resources(selectedPlan)}</span>
                       <small>
-                        {immediate.includes(selectedPlan) ? 'Đề xuất ngay' : 'Dự kiến · chưa giữ'} ·{' '}
+                        {mayAllocate && immediate.includes(selectedPlan) && selectedPlan !== immediate[0]
+                          ? 'Phân riêng sau lượt ưu tiên'
+                          : immediate.includes(selectedPlan)
+                            ? 'Đề xuất ngay'
+                            : 'Dự kiến · chưa giữ'}{' '}
+                        ·{' '}
                         <time>
                           {time(selectedPlan.start)} – {time(treatmentEnd(selectedPlan))}
                         </time>{' '}
@@ -631,11 +657,17 @@ export function Dispatch({
                     </strong>
                     <small>
                       {active
-                        ? next(active, data)
+                        ? estimates.has(active.visitId)
+                          ? next(active, data) + ' · nếu trả giường và vệ sinh đúng giờ'
+                          : next(active, data)
                         : plan
                           ? 'Tính lúc ' +
                             time(plan.asOf) +
-                            (plan.future.length ? ' · ' + plan.future.length + ' lượt xếp sau' : '')
+                            (plan.future.length
+                              ? ' · ' + plan.future.length + ' lượt xếp sau'
+                              : estimates.size
+                                ? ' · Ước tính nếu trả giường và vệ sinh đúng giờ'
+                                : '')
                           : ''}
                     </small>
                   </div>
@@ -655,8 +687,13 @@ export function Dispatch({
                     Phân thủ công
                   </button>
                 )}
+                {mayAllocate && immediate.length > 1 && current && current === immediate[0] && (
+                  <Action busy={control.busy} disabled={!ready || invalid || blocked} onClick={() => allocate(current)}>
+                    Phân riêng {bed(current.bed)?.code}
+                  </Action>
+                )}
                 {mayAllocate && immediate.length === 1 && selectedPlan && selectedPlan === immediate[0] && (
-                  <Action busy={control.busy} disabled={!ready || invalid || blocked} onClick={allocate}>
+                  <Action busy={control.busy} disabled={!ready || invalid || blocked} onClick={() => allocate()}>
                     Phân giường {bed(selectedPlan.bed)?.code}
                   </Action>
                 )}

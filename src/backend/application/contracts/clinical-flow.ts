@@ -190,7 +190,7 @@ export type WorkflowChange = Stamp &
     | { action: 'DISPATCH_MODE'; revision: string; mode: 'AUTO_ASSIGN' | 'RECOMMEND_ONLY' }
     | { action: 'RESUME_AUTO'; revision: string }
     | (ManualRequest & { action: 'MANUAL'; proposal: string; reason: string })
-    | { action: 'ALLOCATE'; revision: string; proposal: string }
+    | { action: 'ALLOCATE'; revision: string; proposal: string; singleVisit?: string | undefined }
     | (Visit & { action: 'APPROVE_DAY'; day: string; total: number; reason: string })
     | (Visit & { action: 'ACK_OVERRUN'; courseVersion: number; completed: number; total: number; reason: string })
     | (Session & {

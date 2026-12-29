@@ -6,7 +6,7 @@ import { CompletionExitStatus } from '../../src/frontend/src/features/clinical/C
 import type { Session } from '../../src/frontend/src/features/resources/resources'
 
 vi.mock('../../src/frontend/src/features/account/completion-exit', () => ({
-  exitKeys: () => ['same-attempt'],
+  exitKeys: vi.fn(() => ['same-attempt']),
   exitResult: vi.fn(),
   completeExit: vi.fn(),
   dismissExit: vi.fn()
@@ -75,4 +75,31 @@ it('Chưa rõ kết quả chỉ được đọc lại, không tự xác nhận h
   rerender(<CompletionExitStatus user={{ ...user, id: 'other' }} busy={false} />)
   expect(screen.queryByText('Đã ghi nhận công đoạn')).toBeNull()
   expect(completeExit).not.toHaveBeenCalled()
+})
+
+it('LAN-03-S4 hai biên nhận chỉ hiện mã rút gọn, gửi lại đúng lệnh chưa ghi', async () => {
+  const { exitKeys } = await import('../../src/frontend/src/features/account/completion-exit')
+  const keys = ['e9436320-b1a9-417d-9058-82c3ef3104ab', '4c351774-16ab-47a3-a372-dfbffa74172e']
+  vi.mocked(exitKeys).mockReturnValueOnce(keys)
+  vi.mocked(exitResult).mockResolvedValueOnce({ status: 'RECORDED' }).mockResolvedValueOnce({ status: 'PENDING' })
+  vi.mocked(completeExit).mockResolvedValue(undefined)
+  const user: Session = {
+    id: 'original',
+    position: 'TECHNICIAN',
+    roles: ['TECHNICIAN'],
+    csrfToken: 'proof',
+    expires: 100,
+    idleUntil: 100,
+    requiresPasswordChange: false
+  }
+  const view = render(<CompletionExitStatus user={user} busy={false} />)
+  await screen.findByText(/EF3104AB/)
+  await screen.findByText(/FA74172E/)
+  for (const key of keys) expect(view.container.textContent).not.toContain(key)
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi lại và đăng xuất' }))
+  const dialog = within(screen.getByRole('alertdialog'))
+  expect(dialog.getByText(/FA74172E/)).toBeTruthy()
+  expect(dialog.queryByText(/EF3104AB/)).toBeNull()
+  fireEvent.click(dialog.getByRole('button', { name: 'Gửi lại và đăng xuất' }))
+  expect(completeExit).toHaveBeenCalledExactlyOnceWith(user, keys[1])
 })

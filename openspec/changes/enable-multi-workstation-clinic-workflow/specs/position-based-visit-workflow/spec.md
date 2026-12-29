@@ -683,6 +683,12 @@ OWNER/ADMIN SHALL được bật tắt riêng QR, nháp qua Hồ sơ, nhập l�
 - **THEN** máy chủ kiểm lại và từ chối giao, không trả nội dung, không đánh dấu đã lưu hay xóa nhắc hiện có
 - **AND** tệp đã giao trước mốc tắt không bị coi là đã thu hồi, chức năng độc lập giữ nguyên
 
+#### Scenario: POS-24-S6 Phiếu giấy theo vị trí web khi mất mạng
+- **GIVEN** Tiếp nhận, Hồ sơ hoặc Bác sĩ có quyền cá nhân theo vị trí hiện tại và mẫu đang hiệu lực nếu dùng mẫu
+- **WHEN** in phiếu trống, xem trước, xác minh hoặc ghi một phiếu đã đối chiếu sau khi có mạng
+- **THEN** bốn quyền PAPER_PRINT, PAPER_PREVIEW, PAPER_VERIFY, PAPER_CONFIRM mặc định tắt, độc lập với nhập Excel. Chỉ Bác sĩ có liên kết nhân viên đủ điều kiện mới được xác minh. Xác minh và ghi từ bản xem trước, quyền ghi không thay thế quyền xác minh
+- **AND** chỉ ghi khi có bằng chứng khớp đúng người, đợt và nội dung. Kiểm lại phiên, quyền và phiên bản khi ghi, lưu vết, không ghi trùng, không thay tài nguyên hiện tại. Không tự cấp quyền cho tài khoản cũ hay mở API quản trị trên trạm
+
 ### Requirement: POS-25 Danh mục loại và mẫu chi tiết
 Mỗi bệnh chi tiết SHALL thuộc một nhóm. Mỗi nhóm có một mẫu hiện hành có phiên bản. Bác sĩ chọn bệnh chính và kèm trên lượt, chỉnh mã, thủ thuật, số buổi và ghi chú trước ký. Gói chỉ chọn nhanh. Kết hợp cần phiên bản được duyệt, có hiệu lực cho loại chính và cặp pha đúng chiều. Thiếu, tắt, sai bản hoặc chưa rõ thì không kết hợp. Tách quyền kết hợp, kiêm nhiệm, người làm theo pha và rà giới hạn POS-11.
 
@@ -863,6 +869,18 @@ Quầy SHALL tìm toàn kho được phép theo mã nội bộ, mã ngoài, căn
 - **THEN** chỉ một giao dịch giữ đủ ba giường, phiên còn lại nhận STALE_REVISION và phải rà lại danh sách
 - **AND** gửi lại đúng khóa của lệnh đã thành công trả cùng kết quả, không ghi thêm, không khởi động điều trị hoặc giữ hai lượt tương lai
 - **AND** khi nhiều lượt cùng cần giường duy nhất, chỉ một lượt được giữ tại thời điểm xác nhận, các lượt còn lại vẫn chờ. Kế hoạch và giữ giường thực tế cùng tham chiếu một phiên.
+
+#### Scenario: POS-28-S7 Dự báo khi kín giường
+- **GIVEN** toàn bộ giường điều trị đang bận và có người chờ đủ điều kiện
+- **WHEN** Điều phối đọc bảng
+- **THEN** có thể hiển thị riêng giờ ước tính của từng lượt nếu trả giường sau vệ sinh đúng dự báo, còn đủ máy, người và thời gian trong ca
+- **AND** không suy đoán giờ trả từ lượt chưa rõ, tạm dừng, có sự cố hoặc quá giờ. Không giữ giường, thêm khe trống, thay thứ tự, tự kết thúc hoặc chuyển ước tính thành đề xuất được ghi
+
+#### Scenario: POS-28-S8 Duyệt riêng một lượt trong nhóm ngay
+- **GIVEN** Điều phối có quyền phân, đang duyệt đề xuất và thấy nhiều lượt đủ điều kiện ngay
+- **WHEN** chọn lượt đầu có thể phân đúng thứ tự, đối chiếu và xác nhận riêng
+- **THEN** máy chủ kiểm lại toàn bộ phương án, chỉ giữ giường theo đúng đề xuất của lượt đó và tính lại hàng chờ. Không nhập lại người, máy hay lý do phân tay
+- **AND** từ chối vượt lượt, chọn dự kiến hoặc phương án cũ. Gửi lại cùng khóa không ghi thêm. Duyệt cả nhóm vẫn nguyên tử theo LAN-04-S6
 
 ### Requirement: POS-29 Khoảng trống và kết hợp các pha
 Bộ giải SHALL giữ ưu tiên hàng chờ, dồn phần chưa chạy theo ca, chỉ ra cả khe ngắn đủ việc. Nhân viên đặt giờ, Điều phối chỉnh tăng ca có lưu vết. Việc mới dùng thời gian tăng thêm cần giờ cá nhân bao phủ cả đệm. Mặc định tuần tự. Chỉ chồng theo POS-25 với duyệt của bác sĩ trên lượt, đúng chính sách, gói áp dụng và đủ nguồn lực. Ưu tiên kiêm nhiệm hợp lệ trên cùng người bệnh và giường, sau đó xét người thứ hai hoặc tuần tự theo POS-19.

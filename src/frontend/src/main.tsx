@@ -88,8 +88,12 @@ const router = createBrowserRouter(
           {!web && <Route path='/ops/status' element={<Operations />} />}
           {!web && <Route path='/ops/backups' element={<Operations backups />} />}
           <Route path='/audit' element={<Audit />} />
-          <Route path='/intake/backfill' element={<Backfill />} />
-          <Route path='/intake/print-sheet' element={<PrintSheet />} />
+          {!web && (
+            <>
+              <Route path='/intake/backfill' element={<Backfill />} />
+              <Route path='/intake/print-sheet' element={<PrintSheet />} />
+            </>
+          )}
           <Route path='/reports' element={<Navigate to='/reports/kpis' replace />} />
           <Route
             path='/simulation'

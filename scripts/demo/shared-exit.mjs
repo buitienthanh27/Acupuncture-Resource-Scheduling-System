@@ -82,6 +82,7 @@ export async function exerciseSharedExit({ fixture, station, c, id, click, confi
   await c.page.getByRole('button', { name: 'Hoàn tất Thiết lập', disabled: false }).waitFor()
   await exit.click()
   const sheet = choice
+  const reference = await sheet.getByText(/^Mã đối chiếu [A-F0-9]{8}$/).innerText()
   await sheet.getByRole('button', { name: /Hoàn tất sớm và đăng xuất/ }).tap()
   assert.ok(await sheet.getByLabel('Lý do hoàn tất sớm').evaluate((el) => document.activeElement === el))
   assert.ok(await sheet.getByRole('button', { name: 'Xác nhận và đăng xuất' }).isDisabled())
@@ -123,6 +124,7 @@ export async function exerciseSharedExit({ fixture, station, c, id, click, confi
   await loginTitle.waitFor()
 
   const key = new URL(firstUrl).pathname.split('/').at(-2)
+  assert.equal(reference, 'Mã đối chiếu ' + key.slice(-8).toUpperCase())
   const resultPath = 'flow/completion-exit/' + key
   async function successor(expectedStatus) {
     await c.login('tech', 'TECHNICIAN')
@@ -138,6 +140,7 @@ export async function exerciseSharedExit({ fixture, station, c, id, click, confi
     await c.page.getByRole('heading', { name: 'Thực hiện thủ thuật' }).waitFor()
     assert.equal(await patient(c).count(), 0)
     assert.equal(await c.page.getByText(/Chưa ghi nhận công đoạn|Đã ghi nhận công đoạn/).count(), 0)
+    assert.equal(await c.page.getByText(reference, { exact: true }).count(), 0)
     const browserState = await c.page.evaluate(() => JSON.stringify({ localStorage, sessionStorage }))
     const privateData = new RegExp(reason + '|CF7-01|' + step.id + '|' + id)
     assert.doesNotMatch(browserState, privateData)
@@ -147,6 +150,7 @@ export async function exerciseSharedExit({ fixture, station, c, id, click, confi
     const status = await c.get(resultPath)
     assert.equal(status.status(), 200)
     assert.deepEqual(await status.json(), { status: expectedStatus })
+    await c.page.getByText(reference, { exact: true }).waitFor()
   }
   await successor('PENDING')
   await c.page.getByRole('button', { name: 'Gửi lại và đăng xuất' }).waitFor()

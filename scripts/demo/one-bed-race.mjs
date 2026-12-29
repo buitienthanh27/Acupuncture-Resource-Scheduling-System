@@ -1,10 +1,10 @@
 /* global document:readonly */
 // Browser globals used inside Playwright page callbacks.
 // LAN-04-S6. Pause the real group command in transit. The other workstation
-// takes exactly one of its beds using the normal manual preview + write path.
+// takes one bed via manual preview or explicit approval of one recommendation.
 import assert from 'node:assert/strict'
 
-export async function oneBedRace({ desk, other, board, get, write, shot, pool }) {
+export async function oneBedRace({ desk, other, board, get, write, shot, pool, single, jobs, first }) {
   const { immediate, future, revision } = board.plan
   const ids = [...immediate, ...future].map((x) => x.visit)
   assert.equal(new Set(ids).size, 5)
@@ -40,18 +40,36 @@ export async function oneBedRace({ desk, other, board, get, write, shot, pool })
     monitor: null,
     closer: null
   }
+  async function manualCommand() {
   const auth = await (await other.get('auth/me')).json()
   const preview = await other.request.post(other.origin + '/api/v1/flow/manual-preview', {
     headers: { Origin: other.origin, 'X-CSRF-Token': auth.csrfToken },
     data: { revision, choice }
   })
   assert.equal(preview.status(), 200)
-  const manual = {
+  return {
     action: 'MANUAL',
     revision,
     choice,
     proposal: (await preview.json()).proposal,
     reason: 'Kiểm phân một giường khi quầy khác đang duyệt nhóm'
+  }
+  }
+  const command = single ? {action:'ALLOCATE', revision, proposal:board.plan.proposal, singleVisit:proposed.visit} : await manualCommand()
+  if (single) {
+    const forbidden = await write(first, board, command)
+    assert.equal(forbidden.status(),403)
+    for (const [visit,reason] of [[immediate[1].visit,'PRIORITY_CONFLICT'],[future[0].visit,'NOT_IMMEDIATE']]) {
+      const denied = await write(other, board, {...command,singleVisit:visit})
+      assert.ok(denied.status() >= 400 && denied.status() < 500)
+      assert.equal((await denied.json()).error.code, reason)
+    }
+    const altered = await write(other,board,{...command,bed:immediate[1].bed})
+    // Strict web payload validation must reject a client-supplied bed before any write.
+    assert.equal(altered.status(), 422)
+    assert.equal((await altered.json()).error.code, 'INVALID_DATA')
+    assert.deepEqual(await held(),[])
+    assert.deepEqual(await audits(),[])
   }
   const release = Promise.withResolvers()
   await desk.page.route('**/api/v1/flow', async (route) => {
@@ -67,9 +85,48 @@ export async function oneBedRace({ desk, other, board, get, write, shot, pool })
     const stale = request.postDataJSON().command
     assert.equal(stale.action, 'ALLOCATE')
     assert.equal(stale.revision, revision)
-    const key = crypto.randomUUID()
-    const ok = await write(other, board, manual, key)
+    let key = crypto.randomUUID(), ok
+    if (single) {
+      const page = other.page
+      const code = (item) => jobs.find((j) => j.visitId === item.visit).patientCode
+      const select = (item) => page.getByRole('region',{name:'Hàng chờ'}).getByRole('button',{name:new RegExp(code(item))}).click()
+      await select(immediate[1])
+      assert.equal(await page.getByRole('button',{ name: /^Phân riêng / }).count(),0)
+      await page.getByText(/Phân riêng sau lượt ưu tiên/).waitFor()
+      await shot(other, 'priority-1440')
+      await select(proposed)
+      const one = page.getByRole('button',{name:/^Phân riêng /})
+      const modal = page.getByRole('alertdialog')
+      for (const [width,height] of [[1440,900],[390,844],[1024,768]]) {
+        await page.setViewportSize({width,height})
+        if (width === 390) {
+          const map = page.getByRole('button', { name: /^Sơ đồ ·/ })
+          await map.click()
+          assert.equal(await map.getAttribute('aria-pressed'), 'true')
+        }
+        await one.waitFor()
+        await shot(other,'single-'+width)
+        await one.click()
+        await modal.waitFor()
+        assert.ok((await modal.innerText()).includes(code(proposed)))
+        for (const later of [...immediate.slice(1), ...future]) assert.ok(!(await modal.innerText()).includes(code(later)))
+        assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+        await shot(other,'review-'+width)
+        if (width !== 1024) await page.keyboard.press('Escape')
+      }
+      const confirmation = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/flow'))
+      await modal.getByRole('button',{ name: 'Xác nhận phân riêng'}).click()
+      ok = await confirmation
+      assert.deepEqual(ok.request().postDataJSON().command, command)
+      key = await ok.request().headerValue('idempotency-key')
+      assert.ok(key)
+    } else ok = await write(other, board, command, key)
     assert.equal(ok.status(), 200, (await ok.json()).error?.code)
+    if(single){
+      const toast=other.page.locator('[data-toast-stack]').filter({hasText:'Đã phân 1 lượt.'})
+      await toast.waitFor()
+      assert.ok(await toast.evaluate(node=>node.getBoundingClientRect().bottom<=document.querySelector('[data-clinical-workspace]').getBoundingClientRect().top+1))
+    }
     after = await held()
     manualLog = await audits()
     assert.equal(after.length, 1)
@@ -85,9 +142,9 @@ export async function oneBedRace({ desk, other, board, get, write, shot, pool })
     ])
     assert.deepEqual(
       manualLog.map((r) => [r.action_code, r.username]),
-      [['WEB_MANUAL', 'proxy']]
+      [[single ? 'WEB_ALLOCATE' : 'WEB_MANUAL', 'proxy']]
     )
-    const replay = await write(other, board, manual, key)
+    const replay = await write(other, board, command, key)
     assert.equal(replay.status(), 200)
     assert.deepEqual(await replay.json(), await ok.json())
     response = desk.page.waitForResponse((r) => r.request() === request)
@@ -113,7 +170,7 @@ export async function oneBedRace({ desk, other, board, get, write, shot, pool })
     assert.ok(fresh.plan.immediate.every((item) => item.bed !== choice.bed && item.visit !== choice.visit))
     await x.page.locator('footer[data-revision="' + fresh.plan.revision + '"][aria-busy=false]').waitFor()
     const cards = x.page.locator('button[data-state][aria-current]')
-    const group = x.page.getByRole('button', { name: 'Phân 2 lượt', exact: true })
+    const group = x.page.getByRole('button', { name: 'Phân cả 2 lượt', exact: true })
     assert.equal(await group.isDisabled(), x === desk)
     for (const [width, height] of [
       [1024, 768],
@@ -137,7 +194,7 @@ export async function oneBedRace({ desk, other, board, get, write, shot, pool })
           }).length
       )
       assert.equal(visible, 9, 'visible beds @' + width)
-      await shot(x, (x === desk ? 'stale-group-' : 'manual-one-') + width)
+      await shot(x, (x === desk ? 'stale-group-' : single ? 'allocated-one-' : 'manual-one-') + width)
     }
     if (x === desk) {
       await x.page.getByRole('button', { name: 'Xem lại', exact: true }).click()
@@ -147,7 +204,7 @@ export async function oneBedRace({ desk, other, board, get, write, shot, pool })
       assert.deepEqual(await held(), after)
     }
   }
-  console.info(
+  console.info(single ? 'POS-28-S8 · one recommended reservation, replay verified, stale group rejected' :
     '8.25 · LAN-04-S6 · one manual reservation, two stale group requests refused, four unassigned, both boards refreshed'
   )
 }

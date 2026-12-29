@@ -1,5 +1,5 @@
 import { DomainError } from '../shared/domain-error.js'
-import { workbookGrants as history, type Position } from './positions.js'
+import { paperGrants, workbookGrants as history, type Position } from './positions.js'
 
 // A template is a ceiling. Explicit grants, qualifications and visit ownership still apply.
 export const templateActions: Record<Position, readonly string[]> = {
@@ -98,9 +98,10 @@ export function selectableActions(position: Position): readonly string[] {
       'CORRECT_PATIENT_NUMBER',
       'REQUEST_ORDER_VERIFICATION',
       'TRACK_OPEN_COURSES',
-      ...history
+      ...history,
+      ...paperGrants
     ]
-  if (position === 'RECORDS') return [...templateActions.RECORDS, ...history]
+  if (position === 'RECORDS') return [...templateActions.RECORDS, ...history, ...paperGrants]
   if (position === 'DOCTOR')
     return [
       ...templateActions.DOCTOR,
@@ -108,7 +109,9 @@ export function selectableActions(position: Position): readonly string[] {
       'VERIFY_EXTERNAL_ORDER',
       'REQUEST_DETAIL',
       ...history,
-      'HISTORY_VERIFY'
+      ...paperGrants,
+      'HISTORY_VERIFY',
+      'PAPER_VERIFY'
     ]
   if (position === 'DISPATCH')
     return [...templateActions.DISPATCH, 'CLOSE_WITH_PAPER', 'CORRECT_CLOSURE_PAPER', 'ASSIGN_RECORD_CHECK']

@@ -155,6 +155,10 @@ export function webAccessRouter(
       })
     })
   router.use(api.workbook)
+  if (local)
+    router.use(['/ops/print-sheet', '/ops/retroactive-sessions'], () => {
+      throw new DomainError('FORBIDDEN')
+    })
   router.use(['/legacy-entry', '/record-periods'], (req, res, next) => {
     const viewer = req.get('X-ClinicFlow-Viewer')
     if (viewer && viewer !== res.locals.credential.subject) throw new DomainError('UNAUTHENTICATED')

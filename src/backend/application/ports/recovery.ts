@@ -15,6 +15,28 @@ export interface RecoveryEvidence {
   epoch?: string
   datasetId?: string
 }
+export interface RestoredAccount {
+  id: string
+  name: string
+  roles: string[]
+  access?: {
+    username: string
+    employeeId: string | null
+    employee: string | null
+    inactive: boolean
+    positions: {
+      position: string
+      employeeId: string | null
+      medical: boolean
+      grants: string[]
+      template: string | null
+      templateId: string | null
+      version: number | null
+      active: boolean | null
+      actions: string[]
+    }[]
+  }
+}
 export interface RecoveryDependencies {
   uow: UnitOfWork
   digest(value: string): string
@@ -44,7 +66,7 @@ export interface RecoveryDependencies {
       epoch: string
     ): Promise<{
       entries: { event: string; data: RecoveryEvidence }[]
-      users: { id: string; name: string; roles: string[] }[]
+      users: RestoredAccount[]
       reports: { day: string }[]
     }>
     record(tx: Tx, actor: string, epoch: string, event: string, reason: string, item: object): Promise<void>

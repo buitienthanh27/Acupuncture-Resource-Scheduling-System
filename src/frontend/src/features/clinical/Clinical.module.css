@@ -323,6 +323,13 @@
   flex: 1;
   min-height: 0;
 }
+.reviewColumns:has(> .list:empty) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.reviewColumns > .list:empty {
+  display: none;
+}
 .reviewColumns > .list {
   border: 0;
   border-right: 1px solid var(--cf-rule);
@@ -950,6 +957,11 @@
   height: 21px;
   margin-right: 8px;
   font-weight: bold;
+}
+.receipts small {
+  display: block;
+  margin: 4px 0 0 29px;
+  font-variant-numeric: tabular-nums;
 }
 .receipts button {
   margin-left: auto;

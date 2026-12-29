@@ -6,7 +6,8 @@ import { Drawer } from '../dispatch/Workspace'
 import { IntakeTabs } from './IntakeTabs'
 import { DeskPage } from '../resources/DeskLayout'
 import type { Session } from '../resources/resources'
-import { ApiError, request } from '../resources/api'
+import { paperPatients, paperOptions, submitPaper } from '../../apis/paper.api'
+import { ApiError } from '../resources/api'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import HistoryDetail from '../../components/HistoryDetail'
 import type { ImportPreview, Mapping } from '../../types/history.type'
@@ -44,7 +45,6 @@ const fresh = () => ({
   items: [step()]
 })
 type Visit = ReturnType<typeof fresh>
-const path = 'ops/retroactive-sessions'
 function Codes({ options }: { options: Code[] }) {
   const groups = new Map<string, Code[]>()
   for (const o of options) groups.set(o.code, [...(groups.get(o.code) ?? []), o])
@@ -254,7 +254,8 @@ function PaperForm({
   const { ask, modal } = useConfirmation(busy)
   useEffect(() => {
     let live = true
-    void request<Options>(path + '/options?patientId=' + patient.id)
+    const abort = new AbortController()
+    void paperOptions<Options>(user, patient.id, abort.signal)
       .then((o) => {
         if (!live) return
         if (o.code !== patient.internalCode || o.name !== patient.displayName)
@@ -266,12 +267,16 @@ function PaperForm({
       })
     return () => {
       live = false
+      abort.abort()
     }
-  }, [patient, retry])
+  }, [patient, retry, user])
   const course = options?.courses.find((c) => c.id === visit.courseId)
   const g = preview?.groups[0]
   const confirmed = !!g?.verified
+  const alreadyRecorded = !!user.position && !!g && !g.pending && !g.problems.length
   const overrun = !!g?.courses.some((c) => c.over)
+  const mayVerify = !user.position || user.paper?.includes('PAPER_VERIFY') === true
+  const permitted = !g || (confirmed ? !user.position || user.paper?.includes('PAPER_CONFIRM') === true : mayVerify)
   const blocked =
     busy ||
     !options?.courses.length ||
@@ -283,16 +288,8 @@ function PaperForm({
     writing(true)
     warn('')
     const data = { visit: { ...visit, patientId: patient.id } }
-    const post = <T,>(body: object) =>
-      request<T>(path, {
-        method: 'POST',
-        headers: {
-          'X-CSRF-Token': user.csrfToken,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID()
-        },
-        body: JSON.stringify({ ...data, ...body })
-      })
+    const post = <T,>(body: { op: 'preview' | 'verify' | 'confirm'; [field: string]: unknown }) =>
+      submitPaper<T>(user, { ...data, ...body })
     try {
       if (mode !== 'preview' && g && preview) {
         const out = await post<{ results: { status: string }[] }>({
@@ -320,6 +317,10 @@ function PaperForm({
       if (!next) throw Error()
       display(view)
       assign(initial(next))
+      if (mode === 'verify') {
+        note('')
+        ack(false)
+      }
       check(false)
     } catch (e) {
       if (e instanceof ApiError) warn(problems[e.code] ?? 'Chưa thể xử lý phiếu. Kiểm tra hồ sơ và dữ liệu nhập.')
@@ -332,7 +333,8 @@ function PaperForm({
   }
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (uncertain) {
+    if (alreadyRecorded) return
+    if (uncertain || !permitted) {
       void send('preview')
       return
     }
@@ -387,7 +389,7 @@ function PaperForm({
               Tải lại
             </button>
           )}
-          {preview && !uncertain && (
+          {preview && !uncertain && !alreadyRecorded && (
             <button
               disabled={busy}
               onClick={() => {
@@ -400,17 +402,24 @@ function PaperForm({
               Sửa phiếu
             </button>
           )}
-          <button className={base.primary} form='paper-form' type='submit' disabled={uncertain ? busy : blocked}>
-            {busy
-              ? 'Đang kiểm tra…'
-              : uncertain
-                ? 'Đối chiếu lại'
-                : confirmed
-                  ? 'Ghi nhập bù'
-                  : g
-                    ? 'Xác minh chứng từ'
-                    : 'Kiểm tra phiếu'}
-          </button>
+          {!alreadyRecorded && (
+            <button
+              className={base.primary}
+              form='paper-form'
+              type='submit'
+              disabled={uncertain || !permitted ? busy : blocked}
+            >
+              {busy
+                ? 'Đang kiểm tra…'
+                : uncertain || !permitted
+                  ? 'Đối chiếu lại'
+                  : confirmed
+                    ? 'Ghi nhập bù'
+                    : g
+                      ? 'Xác minh chứng từ'
+                      : 'Kiểm tra phiếu'}
+            </button>
+          )}
         </>
       }
     >
@@ -420,7 +429,7 @@ function PaperForm({
           Hồ sơ chưa có liệu trình được duyệt. Kiểm tra lại hồ sơ hoặc nhập lịch sử ban đầu trước khi ghi phiếu.
         </p>
       )}
-      <form id='paper-form' className={b.form} onSubmit={submit}>
+      <form autoComplete='off' id='paper-form' className={b.form} onSubmit={submit}>
         <fieldset disabled={busy || uncertain}>
           {options && !preview && (
             <>
@@ -430,14 +439,19 @@ function PaperForm({
           )}
           {preview && g && mapping && (
             <>
-              <p className={g.pending || g.problems.length ? s.summary : s.note}>
+              <p className={g.problems.length ? s.note : s.summary} role='status'>
                 {g.pending || g.problems.length ? 'Đối chiếu' : 'Đã có trong lịch sử'} · Phiếu {visit.reference} ·{' '}
                 {visit.outcome}
               </p>
+              {!permitted && !!g.pending && !g.problems.length && (
+                <p className={s.note} role='status'>
+                  {confirmed ? 'Đã xác minh. Chờ người có quyền ghi phiếu.' : 'Chờ bác sĩ xác minh phiếu gốc.'}
+                </p>
+              )}
               <p>
                 Người xác nhận gốc · {visit.originalConfirmer} · {visit.sourceRef}
               </p>
-              <p>Người trực · {user.displayName} · Giờ ghi lấy tại máy khi lưu.</p>
+              <p>Tài khoản hiện tại · {user.displayName}</p>
               {visit.items.map((item, i) => (
                 <p key={i}>
                   {item.method} · {item.start.replace('T', ' ')} – {item.end.replace('T', ' ')} ·{' '}
@@ -448,17 +462,17 @@ function PaperForm({
                 g={g}
                 preview={preview}
                 mapping={mapping}
-                edit={!confirmed && !!g.pending && !g.problems.length}
+                edit={mayVerify && !confirmed && !!g.pending && !g.problems.length}
                 update={assign}
                 {...(course ? { courseNumber: course.number } : {})}
               />
-              {overrun && (
+              {!alreadyRecorded && permitted && overrun && (
                 <label className={s.check}>
                   <input type='checkbox' checked={over} onChange={(e) => ack(e.target.checked)} />
                   Đã đối chiếu số buổi vượt theo chứng từ
                 </label>
               )}
-              {!!g.pending && (
+              {permitted && !g.problems.length && !!g.pending && (
                 <label>
                   Lý do nhập bù
                   <input required maxLength={255} value={reason} onChange={(e) => note(e.target.value)} />
@@ -473,8 +487,9 @@ function PaperForm({
   )
 }
 
-export function Backfill() {
-  const user = useOutletContext<Session>()
+export function Backfill({ station }: { station?: Session } = {}) {
+  const deskUser = useOutletContext<Session>()
+  const user = station ?? deskUser
   const [query, search] = useState(''),
     [found, list] = useState<Patient[]>()
   const [selected, open] = useState<Patient>(),
@@ -487,9 +502,7 @@ export function Backfill() {
     const cancel = new AbortController()
     const timer = setTimeout(
       () =>
-        void request<{ value: Patient[] }>('patients?q=' + encodeURIComponent(q), {
-          signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(12000)])
-        })
+        void paperPatients<{ value: Patient[] }>(user, q, AbortSignal.any([cancel.signal, AbortSignal.timeout(12000)]))
           .then((v) => {
             if (!cancel.signal.aborted) list(v.value)
           })
@@ -502,16 +515,16 @@ export function Backfill() {
       clearTimeout(timer)
       cancel.abort()
     }
-  }, [query, refresh])
+  }, [query, refresh, user])
   function reload() {
     fail(false)
     list(undefined)
     load((v) => v + 1)
   }
-  return (
-    <DeskPage section='intake' user={user} readOnly={false} busy={!!selected} refresh={reload}>
+  const content = (
+    <>
       <main className={s.page}>
-        <IntakeTabs current='backfill' />
+        {!station && <IntakeTabs current='backfill' />}
         <header>
           <div>
             <h1>Nhập bù từ phiếu giấy</h1>
@@ -520,7 +533,7 @@ export function Backfill() {
         </header>
         {notice && (
           <p role='status' className={s.summary}>
-            {notice} <Link to='/reports/pending'>Kiểm tra ngày cần xuất lại</Link>
+            {notice} {!station && <Link to='/reports/pending'>Kiểm tra ngày cần xuất lại</Link>}
           </p>
         )}
         <div className={s.filters}>
@@ -599,6 +612,13 @@ export function Backfill() {
           }}
         />
       )}
+    </>
+  )
+  return station ? (
+    content
+  ) : (
+    <DeskPage section='intake' user={user} readOnly={false} busy={!!selected} refresh={reload}>
+      {content}
     </DeskPage>
   )
 }

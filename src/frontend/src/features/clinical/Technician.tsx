@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ChoiceBar from '../../components/ChoiceBar'
+import confirmationReference from '../../utils/confirmationReference'
 import { useEditorState } from '../account/EditorMemory'
 import { Confirmation } from '../Confirmation'
 import { useConfirmation } from '../../hooks/useConfirmation'
@@ -203,6 +204,7 @@ function Exceptions({
 // Keep the initial choice bound to the same visit even if another workstation updates it.
 export function TechnicianExit({
   original,
+  referenceKey,
   data,
   patientCode,
   stale,
@@ -213,6 +215,7 @@ export function TechnicianExit({
   confirm
 }: {
   original: Detail
+  referenceKey: string
   data: Detail | undefined
   patientCode: string | undefined
   stale: boolean
@@ -306,6 +309,7 @@ export function TechnicianExit({
                 ) : (
                   step && <span>{title(step)}</span>
                 )}
+                {step && <small>{confirmationReference(referenceKey)}</small>}
                 {early && explain && (
                   <label>
                     Lý do hoàn tất sớm

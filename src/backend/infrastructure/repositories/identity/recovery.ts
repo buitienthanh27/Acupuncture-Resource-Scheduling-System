@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
-import type { RecoveryEvidence, RestoreMarker } from '../../../application/ports/recovery.js'
+import type { RecoveryEvidence, RestoredAccount, RestoreMarker } from '../../../application/ports/recovery.js'
 import { z } from 'zod'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -43,10 +43,27 @@ export class PgRecoveryLedger {
         [epoch]
       )
     ).rows
+    // A pre-web restore has none of these tables. A partially migrated web schema must fail closed.
+    const web = (
+      await db.query(`SELECT 1 FROM pg_catalog.pg_class
+      WHERE relnamespace=current_schema()::regnamespace AND relname IN ('workstations','user_positions','position_templates')
+      LIMIT 1`)
+    ).rowCount
+    const access = web
+      ? `,jsonb_build_object(
+        'username',u.username,'employeeId',u.employee_id,'employee',e.code,'inactive',e.inactive_at IS NOT NULL,
+        'positions',ARRAY(SELECT jsonb_build_object(
+          'position',p.position,'employeeId',p.employee_id,'medical',p.medical_staff,
+          'grants',ARRAY(SELECT unnest(p.permissions) ORDER BY 1),
+          'templateId',p.template_id,'template',t.name,'version',t.version,'active',t.active,
+          'actions',ARRAY(SELECT unnest(t.actions) ORDER BY 1))
+          FROM user_positions p LEFT JOIN position_templates t ON t.id=p.template_id AND t.position=p.position
+          WHERE p.user_id=u.id ORDER BY p.position)) AS access`
+      : ''
     const users = (
-      await db.query<{ id: string; name: string; roles: string[] }>(`SELECT u.id,u.display_name AS name,
+      await db.query<RestoredAccount>(`SELECT u.id,u.display_name AS name,
       ARRAY(SELECT r.role_code FROM user_roles r WHERE r.user_id=u.id ORDER BY r.role_code) AS roles
-      FROM users u WHERE is_active ORDER BY u.id`)
+      ${access} FROM users u LEFT JOIN employees e ON e.id=u.employee_id WHERE u.is_active ORDER BY u.id`)
     ).rows
     const reports = (
       await db.query<{ day: string }>(`SELECT DISTINCT entity_id AS day FROM audit_logs

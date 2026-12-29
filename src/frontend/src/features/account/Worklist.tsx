@@ -15,6 +15,7 @@ import view from './SignIn.module.css'
 
 const Clinical = lazy(() => import('../clinical/Clinical').then((m) => ({ default: m.Clinical })))
 const WebDesk = lazy(() => import('../intake/WebDesk').then((m) => ({ default: m.WebDesk })))
+const PaperDesk = lazy(() => import('../../pages/PaperDesk'))
 const HistoryImport = lazy(() => import('../../pages/HistoryImport'))
 const names: Record<string, string> = {
   RECEPTION: 'Tiếp nhận',
@@ -135,6 +136,22 @@ export function Worklist() {
         {modal}
       </Frame>
     )
+  const print = location.search === '?paper=print'
+  if (
+    (print || location.search === '?paper=backfill') &&
+    user.paper?.includes(print ? 'PAPER_PRINT' : 'PAPER_PREVIEW')
+  ) {
+    return (
+      <Feedback>
+        <PaperDesk
+          key={[user.id, user.position, ...user.paper].join(':')}
+          user={user}
+          title={names[user.position!]!}
+          print={print}
+        />
+      </Feedback>
+    )
+  }
   if (location.search === '?history=1' && historyRights(user).visible)
     return (
       <Feedback>

@@ -360,6 +360,7 @@ function exitActions(original: Detail) {
     cancel = vi.fn()
   const view = (detail: Detail, stale = false) => (
     <TechnicianExit
+      referenceKey='44af7261-271e-4ba6-a4d1-a34fcd17dc23'
       data={detail}
       original={original}
       patientCode={job.patientCode}
@@ -513,7 +514,7 @@ it('Điều phối tách một lượt khỏi duyệt nhóm, nêu mốc trả gi
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   try {
     const { container, rerender } = render(renderBoard('v1'))
-    const group = () => screen.getByRole('button', { name: 'Phân 2 lượt' })
+    const group = () => screen.getByRole('button', { name: 'Phân cả 2 lượt' })
     const queue = within(screen.getByRole('region', { name: 'Hàng chờ' }))
     fireEvent.click(queue.getByRole('button', { name: /BN1/ }))
     const selected = container.querySelectorAll('button[data-state][aria-current=true]')
@@ -534,7 +535,7 @@ it('Điều phối tách một lượt khỏi duyệt nhóm, nêu mốc trả gi
     expect(screen.getByRole('alertdialog')).toBeTruthy()
     rerender(renderBoard('v2', false))
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Phân 2 lượt' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Phân cả 2 lượt' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Phân thủ công' })).toBeNull()
     expect(send).not.toHaveBeenCalled()
   } finally {

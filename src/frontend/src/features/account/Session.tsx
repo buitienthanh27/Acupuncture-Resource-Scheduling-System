@@ -227,7 +227,12 @@ export function Guard() {
         }
         window.clearTimeout(timer)
         timer = window.setTimeout(expired, delay)
-        if (!current || current.workbook?.join() !== next.workbook?.join()) set(next)
+        if (
+          !current ||
+          current.workbook?.join() !== next.workbook?.join() ||
+          current.paper?.join() !== next.paper?.join()
+        )
+          set(next)
         current = next
         change('ready')
         return true

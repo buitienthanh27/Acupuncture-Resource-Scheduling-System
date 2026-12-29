@@ -53,6 +53,7 @@ import { StartInitialExam, FinishExamPendingDetails } from '../examinations/init
 import { CreatePatient } from './patients.js'
 import { CheckInPatientVisit, CancelWaitingVisit } from './visits.js'
 import { ToggleIntakeGate } from './windows.js'
+import { releaseForecast } from '../scheduling/release-forecast.js'
 import { WebPlan } from '../scheduling/web-plan.js'
 import { PerformWebStep, proxyAfter } from '../treatments/web-steps.js'
 import { PlanRemainder } from '../treatments/remainder.js'
@@ -175,6 +176,7 @@ export function requireFlowAction(actor: FlowActor, input: WorkflowChange) {
     check(!actor.actions || actor.actions.includes('LOOKUP'), 'FORBIDDEN')
   if (input.action === 'DISPATCH_MODE') check(actor.mayChangeMode, 'FORBIDDEN')
   if (input.action === 'RESUME_AUTO') check(actor.mayResumeAuto, 'FORBIDDEN')
+  if (input.action === 'ALLOCATE') check(!actor.actions || actor.actions.includes('ALLOCATE'), 'FORBIDDEN')
   if (input.action === 'MANUAL' || input.action === 'ASSIGN_REMAINDER')
     check(!actor.actions || (actor.actions.includes('ALLOCATE') && actor.actions.includes('READ_DETAIL')), 'FORBIDDEN')
   if (input.action === 'SUPPLEMENT') check(!actor.actions || actor.actions.includes('SIGN_ORDER'), 'FORBIDDEN')
@@ -471,16 +473,16 @@ export class VisitWorkflow {
               !e.pending
           )
           .map(({ id, name }) => ({ id, name }))
-        const plan =
+        const preview =
           state.windowKey && (await o.resources.configuration(tx)).policy
-            ? (await new WebPlan(this.d, this.web).preview(tx)).summary
+            ? await new WebPlan(this.d, this.web).preview(tx)
             : null
         const visits = await this.web.store.dispatchVisits(tx, desk.snapshot?.key ?? '')
         const options = await o.resources.treatmentOptions(tx)
         return {
           ...shared,
           windowKey: desk.snapshot?.key ?? null,
-          plan,
+          plan: preview ? {...preview.summary, releaseForecast: releaseForecast(preview.snapshot,visits)} : null,
           tasks,
           outstanding: await this.web.store.outstanding(tx),
           mayChangeMode: !!actor.mayChangeMode,
@@ -1026,7 +1028,7 @@ export class VisitWorkflow {
       case 'MANUAL':
         return new WebPlan(this.d, web).commit(tx, actor.accountId, i.revision, i.proposal, i)
       case 'ALLOCATE':
-        return new WebPlan(this.d, web).commit(tx, actor.accountId, i.revision, i.proposal)
+        return new WebPlan(this.d, web).commit(tx, actor.accountId, i.revision, i.proposal, undefined, i.singleVisit)
     }
     check(v && i.visitId === v.visitId, 'WORK_NOT_FOUND')
     if (i.action === 'RESOLVE_SCREENING') {

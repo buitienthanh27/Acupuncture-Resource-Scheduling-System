@@ -39,6 +39,12 @@ export default function WorkstationHeader({ user, names, busy, logout, switchTo,
           }
           actions={[
             ...others.map((p) => ({ label: 'Chuyển sang ' + names[p], run: () => switchTo(p) })),
+            ...(user.paper?.includes('PAPER_PRINT')
+              ? [{ label: 'In phiếu dự phòng', run: () => navigate('/worklist?paper=print') }]
+              : []),
+            ...(user.paper?.includes('PAPER_PREVIEW')
+              ? [{ label: 'Nhập bù phiếu giấy', run: () => navigate('/worklist?paper=backfill') }]
+              : []),
             ...(historyRights(user).visible
               ? [{ label: 'Nhập lịch sử', run: () => navigate('/worklist?history=1') }]
               : []),

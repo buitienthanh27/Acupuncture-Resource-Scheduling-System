@@ -181,13 +181,22 @@ export class WebPlan {
     }
     return { before, mode: requested ?? s.mode, autoPaused: requested ? s.autoResumeRequired : false }
   }
-  async commit(tx: Tx, actor: string, revision: string, proposal: string, manual?: ManualRequest & { reason: string }) {
+  async commit(tx: Tx, actor: string, revision: string, proposal: string, manual?: ManualRequest & { reason: string }, singleVisit?: string) {
     const first = await this.preview(tx, manual)
     check(first.summary.revision === revision && first.summary.proposal === proposal, 'STALE_REVISION')
     check(first.selection.schedule.length, 'NO_IMMEDIATE_SLOT')
     await lockQueue(this.d, tx, { ...first.selection, operation: 'COMMIT' })
     const fresh = await this.preview(tx, manual)
     check(fresh.summary.revision === revision && fresh.summary.proposal === proposal, 'STALE_REVISION')
+    if (singleVisit !== undefined) {
+      const { schedule } = fresh.selection
+      check(!manual && (fresh.snapshot.mode !== 'AUTO_ASSIGN' || fresh.snapshot.autoResumeRequired), 'FORBIDDEN')
+      check(schedule.length > 1 && schedule.some((p) => p.visit === singleVisit), 'NOT_IMMEDIATE')
+      // The solver emits in queue order. Omitting an earlier immediate placement would bypass that patient.
+      const firstReady = schedule[0]!
+      check(firstReady.visit === singleVisit, 'PRIORITY_CONFLICT')
+      return allocateGroup(this.d, tx, {...fresh.selection, schedule: [firstReady]}, fresh.snapshot, actor, 'APPROVED_SINGLE_WEB_PLAN')
+    }
     return allocateGroup(this.d, tx, fresh.selection, fresh.snapshot, actor, manual?.reason ?? 'APPROVED_WEB_PLAN')
   }
 }

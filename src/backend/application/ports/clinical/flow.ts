@@ -128,6 +128,7 @@ export type WorkIssue = {
   ackBy?: string
 }
 export interface BoardVisit {
+  plannedRelease?: number | null
   reviewStatus?: { id: string; version: number; status: string } | null
   overrun?: { courseVersion: number; completed: number; total: number; approved: boolean } | null
   sessionVersion: number | null

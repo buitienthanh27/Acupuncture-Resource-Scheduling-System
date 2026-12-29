@@ -231,6 +231,8 @@ export class PgFlow implements FlowStore {
       v.bp_measured_at IS NOT NULL AS measured, e.exam_desk_id AS desk,e.examiner_employee_id AS doctor,
       (v.bp_review_required AND v.bp_reviewed_at IS NULL) AS "screeningPending",
       e.version AS "examVersion",t.bed_id AS bed,t.status AS "sessionStatus",
+      CASE WHEN t.status IN ('RESERVED','IN_PROGRESS') AND NOT t.dispatch_explanation ? 'pendingReview'
+        THEN floor(extract(epoch FROM t.planned_bed_release_at)*1000)::float8 END AS "plannedRelease",
       CASE WHEN t.status='AWAITING_CLEANUP' THEN (
         SELECT CASE WHEN r.cleanup_started_at IS NOT NULL THEN 'CLEANING'
                     WHEN r.bed_vacated_at IS NOT NULL THEN 'VACATED' ELSE 'WAITING' END

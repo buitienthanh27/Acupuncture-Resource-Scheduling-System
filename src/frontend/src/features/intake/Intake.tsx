@@ -82,12 +82,16 @@ export function Intake() {
                     Nhập lịch sử
                   </Link>
                 )}
-                <Link className={s.historyLink} to='/intake/print-sheet'>
-                  Phiếu dự phòng
-                </Link>
-                <Link className={s.historyLink} to='/intake/backfill'>
-                  Nhập bù
-                </Link>
+                {import.meta.env.MODE !== 'web' && (
+                  <>
+                    <Link className={s.historyLink} to='/intake/print-sheet'>
+                      Phiếu dự phòng
+                    </Link>
+                    <Link className={s.historyLink} to='/intake/backfill'>
+                      Nhập bù
+                    </Link>
+                  </>
+                )}
               </nav>
               <button
                 className={s.gate}

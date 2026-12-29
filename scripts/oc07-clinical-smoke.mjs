@@ -246,6 +246,13 @@ clinicalSmoke: try {
     ]) {
       await x.page.setViewportSize({ width, height })
       await x.page.evaluate(() => document.fonts.ready.then(() => undefined))
+      if (file === 'roi-may-da-ghi' || file === 'roi-may-chua-ghi') {
+        const gap = await x.page.getByText(/^Mã đối chiếu [A-F0-9]{8}$/).evaluate((code) => {
+          const title = code.parentElement.querySelector('strong')
+          return code.getBoundingClientRect().top - title.getBoundingClientRect().bottom
+        })
+        assert.ok(gap > 0, 'Mã đối chiếu cần nằm dưới trạng thái tại ' + width + ' px')
+      }
       if (file === 'dispatch' && width >= 1024) {
         const beds = x.page.locator('button[data-state][aria-current]').filter({ hasText: /G\d{2}/ })
         assert.equal(await beds.count(), 9)

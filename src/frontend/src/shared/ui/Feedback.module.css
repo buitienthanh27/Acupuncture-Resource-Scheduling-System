@@ -107,3 +107,32 @@ body:has([data-clinical-workspace]) .toast button {
     gap: 5px;
   }
 }
+
+/* Keep tabs, dispatch mode and counts readable after saving. */
+body:has([data-clinical-workspace][data-dispatch='true']) .stack {
+  top: 5px;
+  left: auto;
+  right: 32%;
+  transform: none;
+  max-width: min(330px, 31vw);
+}
+body:has([data-clinical-workspace][data-dispatch='true']) .toast {
+  gap: 6px;
+  padding: 0 2px 0 12px;
+  line-height: 1.25;
+  font-size: 13px;
+}
+@supports (right: anchor(left)) {
+  body:has([data-clinical-workspace][data-dispatch='true']) .stack {
+    position-anchor: --dispatch-account;
+    right: calc(anchor(left) + 8px);
+  }
+}
+@media (max-width: 940px) {
+  body:has([data-clinical-workspace][data-dispatch='true']) .stack {
+    top: 52px;
+    left: auto;
+    right: 8px;
+    max-width: calc(100vw - 16px);
+  }
+}

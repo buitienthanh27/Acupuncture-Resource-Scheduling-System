@@ -1,4 +1,5 @@
 export interface Session {
+  paper?: string[]
   workbook?: string[]
   employeeId?: string | null
   position?: string

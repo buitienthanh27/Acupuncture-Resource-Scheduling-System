@@ -150,6 +150,7 @@ beforeAll(async () => {
     await client.query(await readMigration('090_record_responsibility'))
     await client.query(await readMigration('091_draft_switches'))
     await client.query(await readMigration('092_record_period_files'))
+    await client.query(await readMigration('093_paper_permissions'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(
       0
@@ -4604,4 +4605,133 @@ it('4.41 locks the exact backlog, rechecks the current position and never grants
   })
   expect(await hasJob('doctor')).toBeUndefined()
   expect((await desk.preview(adminDigest)).dedicated).toBe(true)
+}, 20000)
+
+it('POS-24-S6 mTLS grants only the current paper operation, checks evidence at write and prevents duplicate visits', async () => {
+  const patientId = randomUUID(),
+    courseId = randomUUID()
+  const account = async (username: string, position: string) => {
+    const headers = await asUser(username, position)
+    const { id } = JSON.parse((await api(tls.a, 'me', headers)).text)
+    expect(id).toBeTruthy()
+    return (route: string, body?: object, key = randomUUID()) =>
+      call(
+        host.port,
+        tls.a,
+        '/api/v1/intake/paper/' + route,
+        { ...base, ...headers, 'X-ClinicFlow-Viewer': id, 'Idempotency-Key': key },
+        body
+      )
+  }
+  const old = await account('staff', 'RECORDS')
+  expect((await old('print')).status).toBe(403)
+  await db.pool.query("INSERT INTO patients(id,internal_code,display_name) VALUES($1,'PM-01','Hồ sơ thử riêng')", [
+    patientId
+  ])
+  await db.pool.query(
+    "INSERT INTO treatment_courses(id,patient_id,course_no,status,default_package_id,total_sessions,started_at) SELECT $1,$2,1,'ACTIVE',id,10,'2025-11-30' FROM service_packages WHERE code='PKG_M'",
+    [courseId, patientId]
+  )
+  await db.pool.query(
+    "UPDATE user_positions SET permissions=permissions||ARRAY['PAPER_PREVIEW','PAPER_VERIFY'] WHERE position='DOCTOR' AND user_id=$1",
+    [worker]
+  )
+  await db.pool.query(
+    "UPDATE user_positions SET permissions=permissions||ARRAY['PAPER_PRINT','PAPER_PREVIEW','PAPER_CONFIRM'] WHERE position='RECORDS' AND user_id=$1",
+    [worker]
+  )
+  const previous = (await db.pool.query('SELECT history_import_enabled FROM clinic_operational_state')).rows[0]
+    .history_import_enabled
+  await db.pool.query('UPDATE clinic_operational_state SET history_import_enabled=false')
+  try {
+    const doctor = await account('staff', 'DOCTOR')
+    const visit = {
+      patientId,
+      courseId,
+      reference: 'PG19',
+      diagnosis: 'DEMO-01',
+      sourceRef: 'Chứng từ thử',
+      originalConfirmer: 'Người xác nhận thử',
+      outcome: 'Hoàn tất',
+      items: [
+        {
+          method: 'MASSAGE',
+          start: '2025-12-01T08:00',
+          end: '2025-12-01T08:30',
+          outcome: 'Hoàn tất',
+          people: [{ code: 'CF7-T2', role: 'Trực tiếp' }]
+        }
+      ]
+    }
+    const read = async (req: ReturnType<typeof doctor>) => {
+      const r = await req
+      expect(r.status, r.text).toBe(200)
+      expect(r.headers['cache-control']).toContain('no-store')
+      return JSON.parse(r.text)
+    }
+    const command = (
+      view: {
+        epoch: string
+        configVersion: number
+        groups: { token: string; group: string; courses: { packageId: string }[] }[]
+      },
+      verify = false
+    ) => {
+      const g = view.groups[0]!
+      const mapping = {
+        employeeId: employee,
+        steps: [],
+        data: [{ row: 0, id: g.courses[0]!.packageId, status: 'ACTIVE', courseId }]
+      }
+      return {
+        op: verify ? 'verify' : 'confirm',
+        visit,
+        reason: 'Phiếu thử',
+        expectedRecoveryEpoch: view.epoch,
+        expectedConfigVersion: view.configVersion,
+        decisions: [{ token: g.token, group: g.group, acknowledgeOverrun: false, ...(verify ? { mapping } : {}) }]
+      }
+    }
+    expect((await doctor('print')).status).toBe(403)
+    expect((await doctor('confirm', {})).status).toBe(403)
+    const preview = { op: 'preview', visit }
+    const first = await read(doctor('preview', preview))
+    expect(first.groups[0].problems).toEqual([])
+    expect(first.reviewers).toMatchObject([{ id: employee }])
+    const spoof = command(first, true)
+    spoof.decisions[0]!.mapping!.employeeId = randomUUID()
+    expect((await doctor('verify', spoof)).status).toBe(403)
+    expect((await read(doctor('verify', command(first, true)))).results[0].status).toBe('VERIFIED')
+    const records = await account('staff', 'RECORDS')
+    expect((await read(records('print'))).format).toBe('A4')
+    expect((await records('verify', {})).status).toBe(403)
+    expect((await read(records('confirm', command(first)))).results[0].status).toBe('STALE_PREVIEW')
+    const next = await read(records('preview', preview))
+    expect(next.reviewers).toEqual([])
+    const body = command(next)
+    const key = randomUUID()
+    for (let i = 0; i < 2; i++) expect((await read(records('confirm', body, key))).results[0].status).toBe('IMPORTED')
+    expect((await read(records('preview', preview))).groups[0].pending).toBe(0)
+    await db.pool.query(
+      "UPDATE user_positions SET permissions=array_remove(permissions,'PAPER_CONFIRM') WHERE user_id=$1 AND position='RECORDS'",
+      [worker]
+    )
+    expect([401, 403]).toContain((await records('confirm', body, key)).status)
+    expect(
+      (
+        await db.pool.query('SELECT count(*)::int n FROM visits WHERE course_id=$1 AND is_retroactive_backfill', [
+          courseId
+        ])
+      ).rows[0].n
+    ).toBe(1)
+    expect(
+      (
+        await db.pool.query("SELECT after_state FROM audit_logs WHERE entity_id=$1 AND action_code='PAPER_IMPORTED'", [
+          patientId
+        ])
+      ).rows
+    ).toMatchObject([{ after_state: { approvedBy: worker, position: 'RECORDS', dates: ['2025-12-01'] } }])
+  } finally {
+    await db.pool.query('UPDATE clinic_operational_state SET history_import_enabled=$1', [previous])
+  }
 }, 20000)

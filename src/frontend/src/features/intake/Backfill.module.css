@@ -55,3 +55,20 @@
 .form small {
   font-size: 13px;
 }
+
+@media (max-width: 640px) {
+  .form .pair,
+  .form .people {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entry {
+    padding: 12px;
+    min-width: 0;
+  }
+  .form fieldset {
+    min-width: 0;
+  }
+  .entry header {
+    flex-wrap: wrap;
+  }
+}

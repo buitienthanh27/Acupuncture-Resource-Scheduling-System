@@ -17,7 +17,11 @@ function state(input: unknown, type: string, action: string) {
     if (typeof data.exam === 'boolean') result.exam = data.exam
     if (typeof data.treat === 'boolean') result.treat = data.treat
   }
-  if (['HISTORY_IMPORTED', 'HISTORY_VERIFIED'].includes(action) || action.startsWith('WEB_HISTORY_')) {
+  if (
+    ['HISTORY_IMPORTED', 'HISTORY_VERIFIED', 'PAPER_IMPORTED'].includes(action) ||
+    action.startsWith('WEB_HISTORY_') ||
+    action.startsWith('WEB_PAPER_')
+  ) {
     if (['DOCTOR', 'RECORDS', 'RECEPTION'].includes(String(data.position))) result.position = data.position
     if (typeof data.source === 'string' && /^[a-f0-9]{64}$/.test(data.source)) result.fileId = data.source.slice(0, 16)
     if (typeof data.approvedBy === 'string' && uuid.test(data.approvedBy)) result.verifiedBy = data.approvedBy
@@ -26,6 +30,7 @@ function state(input: unknown, type: string, action: string) {
       ['DENIED', 'OK', 'PARTIAL', 'REJECTED', 'VERIFIED', 'IMPORTED', 'FAILED', 'HAS_ERRORS'].includes(data.status)
     )
       result.importStatus = data.status
+    else if (action.startsWith('WEB_PAPER_') && typeof data.status === 'string') result.importStatus = 'REJECTED'
   }
   if (type === 'position_template') {
     if (typeof data.position === 'string' && Object.hasOwn(templateActions, data.position))

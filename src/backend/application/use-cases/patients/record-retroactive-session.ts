@@ -1,3 +1,4 @@
+import { SearchPatient } from './patients.js'
 import type { ImportDependencies } from '../../ports/clinical/history-import.js'
 import type { Identity } from '../../ports/clinical/intake.js'
 import { requireFact } from '../../../domain/clinical/intake.js'
@@ -22,6 +23,17 @@ function local(value: string) {
 // A single paper visit follows the same clinical checks, mapping proof and writer as historical imports.
 export class RecordRetroactiveSession {
   constructor(private readonly d: ImportDependencies) {}
+  async search(actor: string, query: string) {
+    const matches = await new SearchPatient(this.d).execute(actor, query)
+    return matches.map(({ id, internalCode, displayName, birthYear, phoneTail, active }) => ({
+      id,
+      internalCode,
+      displayName,
+      birthYear,
+      phoneTail,
+      active
+    }))
+  }
   async options(actor: string, patientId: string) {
     const d = this.d
     return d.uow.run(async (tx) => {
@@ -84,9 +96,14 @@ export class RecordRetroactiveSession {
         courseId: course.id,
         originalConfirmer: visit.originalConfirmer
       }
-      return { paper, rows, digest: d.digest(JSON.stringify({ paper, rows })) }
+      return {
+        paper,
+        rows,
+        auditDigest: d.digest(JSON.stringify(visit)),
+        digest: d.digest(JSON.stringify({ paper, rows }))
+      }
     })
-    if (!command) return new PreviewTreatmentHistory(d).execute(actor, file, true)
+    if (!command) return new PreviewTreatmentHistory(d).execute(actor, file, !d.position)
     requireFact(command.user.actor === actor, 'FORBIDDEN')
     return new ConfirmTreatmentHistory(d).execute(command.user, file, [command.decision], command.verify)
   }

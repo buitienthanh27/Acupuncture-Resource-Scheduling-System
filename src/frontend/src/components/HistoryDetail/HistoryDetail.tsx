@@ -38,9 +38,15 @@ export default function HistoryDetail({
         <h2>{g.name || 'Chưa rõ tên'}</h2>
         <p>
           {saved ? 'Đã ghi hồ sơ' : g.existing ? 'Hồ sơ đã có' : 'Hồ sơ mới'} · {g.pending} buổi{' '}
-          {saved ? 'đã ghi' : 'mới trong tệp'} · {g.visits.filter((v) => v.duplicate).length} buổi đã có
+          {saved ? 'đã ghi' : courseNumber !== undefined ? 'trên phiếu' : 'mới trong tệp'} ·{' '}
+          {g.visits.filter((v) => v.duplicate).length} buổi đã có
         </p>
       </div>
+      {courseNumber === undefined &&
+        edit &&
+        numbers.some((c) => m.data.some((d) => d.row === c.row && d.status === 'ACTIVE')) && (
+          <p>Đợt đang điều trị · Đối chiếu ngày ký trên chứng từ gốc. Tệp chỉ ghi giờ thực hiện.</p>
+        )}
       {g.unresolved && <p className={s.alert}>Hồ sơ còn thiếu căn cứ. Nhập lịch sử không tự bỏ yêu cầu đối chiếu.</p>}
       {g.problems.map((issue, i) => (
         <p className={s.alert} key={i}>
