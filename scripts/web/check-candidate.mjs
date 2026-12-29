@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import { buildInventory, verifyCandidate } from './candidate.mjs'
+import { bundle } from './bundle-uat.mjs'
 import { fingerprint, requiredChecks, verifyLocalHandoff } from './local-handoff.mjs'
 import { reconcileQueue, reviewLocal } from './review-local.mjs'
 import { batchSha256, localProfiles } from '../web-migrations.mjs'
@@ -13,7 +15,8 @@ test('G6 local copy binds runtime, SQL, backup and web assets to one external fi
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   return exercise(join(dir, 'candidate'))
 })
-test('Local handoff refuses incomplete, unrelated or altered evidence even if all candidate files are present', async (t) => {
+
+async function handoffFixture(t) {
   const dir = mkdtempSync('tmp/check-handoff-')
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const { items, ...candidate } = await buildInventory(join(dir, 'candidate'))
@@ -36,9 +39,49 @@ test('Local handoff refuses incomplete, unrelated or altered evidence even if al
     writeFileSync(join(dir, 'checks.json'), bytes)
     return fingerprint(bytes)
   }
-  const verify = (proof) => verifyLocalHandoff(dir, proof)
   const head = evidence.revision.head
   const pinned = save({ revision: { head, modified: false, sourceSha256: fingerprint(head) } })
+  return { dir, items, candidate, manifest, evidence, save, head, pinned }
+}
+
+test('LAN-06-S1 compares the delivered archive itself with a clean G5 and two independent digests', async (t) => {
+  const { dir, head, pinned, candidate, items } = await handoffFixture(t)
+  const delivery = join(dir, 'delivery')
+  const digest = await bundle(delivery, head)
+  const metadata = join(delivery, 'inventory.json')
+  const info = JSON.parse(readFileSync(metadata, 'utf8'))
+  const review = (...args) => reviewLocal(dir, pinned, head, ...args)
+  const result = review(delivery, digest)
+  assert.equal(result.deliverySha256, digest)
+  assert.equal(result.releaseDecision, null)
+  assert.throws(() => review(delivery), /EXPECTED_DELIVERY/)
+  assert.throws(() => review(delivery, digest, 'extra'), /EXPECTED_DELIVERY/)
+  assert.throws(() => review(delivery, 'f'.repeat(64)), /DIGEST_MISMATCH/)
+  for (const patch of [
+    { revision: 'b'.repeat(40) },
+    { sha256: 'b'.repeat(64) },
+    { migrationBatch: 'unapproved' },
+    { inventory: { ...candidate, files: candidate.files + 1 } },
+    { items: items.slice(1) }
+  ]) {
+    writeFileSync(metadata, JSON.stringify({ ...info, ...patch }))
+    assert.throws(() => review(delivery, digest), /DELIVERY_MISMATCH/)
+  }
+  // A self-consistent tar digest and a copied inventory cannot replace the G5 files.
+  writeFileSync(join(delivery, 'app/dist/web/index.html'), 'different build')
+  execFileSync('tar', ['-czf', '../other.tar.gz', '-T', '-'], {
+    cwd: join(delivery, 'app'),
+    input: items.map(({ path }) => path + '\n').join('')
+  })
+  const other = readFileSync(join(delivery, 'other.tar.gz'))
+  writeFileSync(join(delivery, 'clinicflow.tar.gz'), other)
+  writeFileSync(metadata, JSON.stringify({ ...info, sha256: fingerprint(other) }))
+  assert.throws(() => review(delivery, fingerprint(other)), /CANDIDATE_MISMATCH/)
+})
+
+test('Local handoff refuses incomplete, unrelated or altered evidence even if all candidate files are present', async (t) => {
+  const { dir, items, candidate, manifest, evidence, save, head, pinned } = await handoffFixture(t)
+  const verify = (proof) => verifyLocalHandoff(dir, proof)
   assert.equal(reviewLocal(dir, pinned, head).releaseDecision, null)
   assert.throws(() => reviewLocal(dir, pinned, 'abcdef'), /EXPECTED_COMMIT/)
   assert.throws(() => reviewLocal(dir, pinned, 'b'.repeat(40)), /WRONG_COMMIT/)

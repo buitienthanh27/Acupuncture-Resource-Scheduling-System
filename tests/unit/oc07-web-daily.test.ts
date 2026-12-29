@@ -180,6 +180,21 @@ it('LAN-05-S6 cannot publish on lock loss, target replacement, midnight or publi
     await expect(failed(() => writeFile(payload, Buffer.alloc(1)))).rejects.toThrow('ARCHIVE_DAMAGED')
     expect((await readdir(root)).sort()).toEqual(['2030-01-01', '2030-01-02'])
     await writeFile(payload, original)
+    // A second read of yesterday's backup can take minutes. Damage today's
+    // sealed copy in that window, before the daily folder should exist.
+    let stagedPayload = ''
+    const publication = webDaily(pool, {
+      ...job,
+      async verify(file) {
+        const proof = await job.verify(file)
+        if (file.includes('.partial-')) stagedPayload = file.replace(/\.json$/, '.enc')
+        else if (stagedPayload && file.startsWith(previous)) await writeFile(stagedPayload, Buffer.alloc(1))
+        return proof
+      }
+    })
+    await expect(publication).rejects.toThrow('GENERATION_CHANGED')
+    expect((await readdir(root)).sort()).toEqual(['2030-01-01', '2030-01-02'])
+    expect(await readFile(payload)).toEqual(original)
     const conflict = join(root, next)
     await expect(
       failed(async () => {
@@ -189,7 +204,7 @@ it('LAN-05-S6 cannot publish on lock loss, target replacement, midnight or publi
     ).rejects.toThrow()
     expect(await readFile(join(conflict, 'PIN'), 'utf8')).toBe('keep')
     expect((await readdir(root)).sort()).toEqual(['2030-01-01', '2030-01-02', next])
-    expect(release).toHaveBeenCalledTimes(7)
+    expect(release).toHaveBeenCalledTimes(8)
     // The newly published copy can take minutes to verify. Damage the other
     // survivor during that interval, after the pre-publication check.
     await unlink(join(conflict, 'PIN'))

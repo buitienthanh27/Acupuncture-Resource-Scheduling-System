@@ -1,6 +1,12 @@
 // LAN-06-S1. Reconcile a selected clean G5 run with the current review queue.
 // This is a local worksheet. It does not issue a release decision or run the candidate.
-import { readFileSync } from 'node:fs'
+import { lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { extract } from '../../deploy/uat/receive.mjs'
+import { batchSha256 } from '../web-migrations.mjs'
+import { inspectCandidate } from './candidate.mjs'
 import { fingerprint, verifyLocalHandoff } from './local-handoff.mjs'
 
 function unique(keys, source) {
@@ -41,7 +47,34 @@ export function reconcileQueue(tasks, queue) {
   }
 }
 
-export function reviewLocal(folder, proof, expectedHead) {
+// Use only the receiver in this trusted checkout. Do not run the delivered code.
+function compareDelivery(handoff, folder, sha256) {
+  if (!folder || !/^[a-f0-9]{64}$/.test(sha256 ?? '')) throw Error('EXPECTED_DELIVERY')
+  const archive = join(folder, 'clinicflow.tar.gz')
+  const metadata = join(folder, 'inventory.json')
+  for (const file of [archive, metadata]) {
+    const stat = lstatSync(file)
+    if (!stat.isFile() || stat.size > 32 * 1024 * 1024) throw Error('INVALID_DELIVERY_FILE')
+  }
+  const bytes = readFileSync(archive)
+  const dir = mkdtempSync(join(tmpdir(), 'clinicflow-review-'))
+  try {
+    extract(bytes, sha256, dir, batchSha256)
+    const { items, ...inventory } = inspectCandidate(dir, handoff.candidate.sha256)
+    const expected = { revision: handoff.revision.head, sha256, inventory, migrationBatch: batchSha256, items }
+    if (
+      !isDeepStrictEqual(inventory, handoff.candidate) ||
+      !isDeepStrictEqual(JSON.parse(readFileSync(metadata, 'utf8')), expected)
+    )
+      throw Error('DELIVERY_MISMATCH')
+    return sha256
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+export function reviewLocal(folder, proof, expectedHead, ...delivery) {
+  if (delivery.length !== 0 && delivery.length !== 2) throw Error('EXPECTED_DELIVERY')
   if (!/^[a-f0-9]{40}$/.test(expectedHead ?? '')) throw Error('EXPECTED_COMMIT')
   const handoff = verifyLocalHandoff(folder, proof)
   const { revision } = handoff
@@ -50,10 +83,11 @@ export function reviewLocal(folder, proof, expectedHead) {
   if (revision.modified || revision.sourceSha256 !== fingerprint(expectedHead)) throw Error('SOURCE_NOT_CLEAN')
   const tasks = readFileSync('openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md', 'utf8')
   const queue = readFileSync('Docs/process/evidence/oc07-local-queue.md', 'utf8')
-  return { ...handoff, checksSha256: proof, openSpec: reconcileQueue(tasks, queue), releaseDecision: null }
+  const result = { ...handoff, checksSha256: proof, openSpec: reconcileQueue(tasks, queue), releaseDecision: null }
+  if (delivery.length) result.deliverySha256 = compareDelivery(handoff, ...delivery)
+  return result
 }
 
 if (import.meta.main) {
-  const [folder, proof, expectedHead] = process.argv.slice(2)
-  console.info(JSON.stringify(reviewLocal(folder, proof, expectedHead), null, 2))
+  console.info(JSON.stringify(reviewLocal(...process.argv.slice(2)), null, 2))
 }

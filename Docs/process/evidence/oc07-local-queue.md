@@ -1,6 +1,6 @@
 # OC-07 · 73 mục còn mở trước khi xét phát hành
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [8cad325](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/8cad32517040d9457ca77ef28f1638f4b4ff9e58) ngày 29/12/2026. Có 182/255 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [899cc62](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/899cc621d436f34cd86991b9cfd970d9fbe74e4e) ngày 29/12/2026. Có 182/255 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
 
 **36 mục** cần bằng chứng, hạ tầng hoặc kiểm thực tế, gồm cả 5.3 và các cổng phát hành. **21 mục** hoãn toàn phần. **16 mục** có cả phần đang áp dụng và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
 
@@ -27,6 +27,8 @@
 | Phát hành | 9.4, 9.5, 9.6 | Rà G5 đúng phiên bản đích trước khi G6 quyết định phát hành theo bằng chứng. Khi có quyền triển khai riêng mới chuyển dữ liệu và thử từng vai trò sau phát hành theo G7. |
 
 ## Phần đã bổ sung sau rà soát
+
+[Đối chiếu gói G5 và phục hồi trên máy thử](oc07-899cc62-local.md) · bản sạch 899cc62, bản dựng độc lập, kiểm tệp trước công bố và hai lần phục hồi bằng WAL. Chưa thay thế diễn tập thực địa.
 
 [Kiểm lại G5 trên 003ab7c và chuẩn bị 9.4](oc07-003ab7c-local.md) · 17 bước, dựng đối chứng, kiểm mã công việc, 8.25 qua Danh mục và 8.15 trên phần sao chép thủ công.
 

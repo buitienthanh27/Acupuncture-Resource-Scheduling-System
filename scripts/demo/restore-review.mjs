@@ -61,7 +61,7 @@ async function inspect(pool){
     review:true,pending:true,stations:2,prices:2,applicable:1})
 }
 
-export async function reviewRestored({options,datasetId,epoch,loginPassword,point}){
+export async function reviewRestored({ options, datasetId, epoch, loginPassword, point, changeGrant }) {
   const runtime=new Pool({...options,max:3})
   const uow=new PgUnitOfWork(runtime)
   const origin='https://127.0.0.1:4100'
@@ -101,7 +101,8 @@ export async function reviewRestored({options,datasetId,epoch,loginPassword,poin
     const accounts=first.rows.filter(row=>row.category==='USER')
     const doctor=accounts.find(row=>row.value.startsWith('doctor · '))
     assert.ok(doctor && ['CF7-D1','DOCTOR','RECORDS'].every(value=>doctor.value.includes(value)))
-    assert.ok(accounts.some(row=>row.value.startsWith('dispatch · ')&&row.value.includes('RESUME_AUTO')))
+    const dispatch = accounts.find((row) => row.value.startsWith('dispatch · '))
+    assert.ok(dispatch?.value.includes('RESUME_AUTO'))
     console.info('LAN-05-S3 · Owner sees staff link, both positions and scoped grants in the restored review')
     await write('release',proof(first)).expect(409)
     await api.get('/api/v1/ops/status').set(headers).expect(503)
@@ -115,17 +116,51 @@ export async function reviewRestored({options,datasetId,epoch,loginPassword,poin
         evidence:'Đã so nguồn thử và hai bản, không còn chênh lệch tại đích chọn'}}).expect(200)
       current=await view()
     }
-    assert.equal(current.blocked,0)
-    await write('release',proof(current)).expect(200)
+    assert.equal(current.blocked, 0)
+    // The owner finished the checklist, then the restored grant changed on the isolated copy.
+    await changeGrant()
+    await write('release', proof(current)).expect(409)
+    const changed = await view()
+    assert.notEqual(changed.version, current.version)
+    assert.equal(changed.blocked, 1)
+    assert.deepEqual(
+      changed.rows.filter((row) => row.match !== true).map((row) => row.key),
+      [dispatch.key]
+    )
+    assert.ok(!changed.rows.find((row) => row.key === dispatch.key).value.includes('RESUME_AUTO'))
+    await write('release', proof(changed)).expect(409)
+    await api.get('/api/v1/ops/status').set(headers).expect(503)
+    const checkGrant = { key: dispatch.key, match: true, evidence: 'Đối chiếu lại quyền trên bản thử đã phục hồi' }
+    await write('reconcile', { ...proof(current), item: checkGrant }).expect(409)
+    await write('reconcile', { ...proof(changed), item: checkGrant }).expect(200)
+    const checked = await view()
+    assert.equal(checked.blocked, 0)
+    await write('release', proof(checked)).expect(200)
+    console.info('8.10 · changed dispatch grant invalidated one check, stale release and confirmation refused')
     await api.get('/api/v1/auth/me').set(headers).expect(401)
-    const {rows:[state]}=await runtime.query(`SELECT recovery_review_required AS blocked,
+    const {
+      rows: [state]
+    } = await runtime.query(
+      `SELECT recovery_review_required AS blocked,
       recovery_epoch AS epoch,auto_resume_required AS paused,intake_gate_status AS gate,
       (SELECT count(*)::int FROM user_sessions WHERE revoked_at IS NULL) AS sessions,
+      (SELECT count(*)::int FROM audit_logs
+        WHERE entity_type='recovery' AND entity_id=o.recovery_epoch::text AND action_code='RECOVERY_RELEASED') AS releases,
       (SELECT count(*)::int FROM audit_logs a JOIN users u ON u.id=a.actor_user_id
         WHERE entity_type='recovery' AND entity_id=o.recovery_epoch::text AND action_code='RECOVERY_RELEASED'
         AND u.username='owner' AND u.id=o.recovery_reviewed_by_user_id AND a.after_state->>'version'=$1) AS approvals
-      FROM clinic_operational_state o WHERE id=1`,[current.version])
-    assert.deepEqual(state,{blocked:false,epoch:newEpoch,paused:true,gate:'PAUSED',sessions:0,approvals:1})
+      FROM clinic_operational_state o WHERE id=1`,
+      [checked.version]
+    )
+    assert.deepEqual(state, {
+      blocked: false,
+      epoch: newEpoch,
+      paused: true,
+      gate: 'PAUSED',
+      sessions: 0,
+      releases: 1,
+      approvals: 1
+    })
     const lineage=await uow.run(tx=>archive.reconciledEpochs(tx,newEpoch))
     assert.deepEqual(new Set(lineage),new Set([epoch,newEpoch]))
     const {rows:[key]}=await runtime.query('SELECT course_id AS "courseId",patient_id AS "patientId" FROM record_period_files')

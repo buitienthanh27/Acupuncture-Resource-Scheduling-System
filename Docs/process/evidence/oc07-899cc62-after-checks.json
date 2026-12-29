@@ -1,0 +1,130 @@
+{
+  "scope": "local-only",
+  "started": "2026-12-29T12:13:02.355Z",
+  "revision": {
+    "head": "899cc621d436f34cd86991b9cfd970d9fbe74e4e",
+    "modified": true,
+    "sourceSha256": "6324fba803e2b2276b2857daab44ed531b6ac14b17cce261d620e230a6cb4b66"
+  },
+  "checks": [
+    {
+      "name": "lint",
+      "ms": 18798,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "typecheck",
+      "ms": 33818,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "test",
+      "ms": 17624,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "web-build",
+      "ms": 12391,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "candidate-check",
+      "ms": 17294,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "test-pg",
+      "ms": 213784,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "schema-check",
+      "ms": 13234,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "journey",
+      "ms": 68230,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "combined-discharge",
+      "ms": 13752,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "record-recheck",
+      "ms": 21352,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "paper-closure",
+      "ms": 31714,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "shared-exit",
+      "ms": 27026,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "web-access",
+      "ms": 41288,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "report-stations",
+      "ms": 16373,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "upgrade-stations",
+      "ms": 12206,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "station-rights",
+      "ms": 22257,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "review-race",
+      "ms": 21280,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "one-bed",
+      "ms": 8222,
+      "exit": 0,
+      "signal": null
+    }
+  ],
+  "passed": true,
+  "structure": "85965a9f16d58d772390bc2cfd18cf9daf623406431b01a6fafeed2f600e2758",
+  "batchSha256": "5a205240c997d2e62903ae406a920ea8cd4445c4493b8197de06c46bdb3cb715",
+  "candidate": {
+    "sha256": "7f0263f69902ccbf1302ad4f4f05c1aaa47addba0a89a976e65eaee66d0fef3c",
+    "bytes": 3314150,
+    "files": 381,
+    "web": "9f93bb5cadccb971e3dbd38a4301485162fc6bbcb13c7cdfee117ce8b44dcaa5",
+    "backend": "efc31e4c49f25861164d4fa0bbeb1c3469dff1cc6c7460b7090022c6d81bd94b"
+  },
+  "finished": "2026-12-29T12:23:14.173Z"
+}

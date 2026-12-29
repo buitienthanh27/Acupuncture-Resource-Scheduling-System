@@ -262,7 +262,33 @@ async function drill(){
         error.stderr.trim()===JSON.stringify({status:'FAILED',code:'VERIFICATION_FAILED'})&&!error.stdout)
       await writePrivate(keyFile,secret)
       const held=join(target,'daily-'+db.epoch)
-      assert.equal((await readdir(held)).length,2)
+      const retained = (await readdir(held)).sort()
+      assert.equal(retained.length, 2)
+      // Damage only our disposable, unpublished payload while checking yesterday's base.
+      let staged
+      let damaged = false
+      await assert.rejects(
+        webDaily(db.pool, {
+          ...job,
+          createVerifiedBase: (stage) => createPhysicalBase(cfg, stage, { ...serverEnv, PGPASSFILE: passfile }),
+          async verify(file) {
+            const proof = await job.verify(file)
+            const folder = dirname(file)
+            if (basename(folder).startsWith('.partial-')) {
+              assert.equal(dirname(folder), held)
+              staged = join(folder, proof.id + '.enc')
+            } else if (staged && basename(folder) === retained[1]) {
+              await writeFile(staged, Buffer.of(0), { flag: 'a' })
+              damaged = true
+            }
+            return proof
+          }
+        }),
+        /GENERATION_CHANGED/
+      )
+      assert.equal(damaged, true)
+      assert.deepEqual((await readdir(held)).sort(), retained)
+      console.info('8.23 · changed staging payload rejected before publication, both prior bases retained')
       const workers=await measureVolume('rotate',()=>Promise.all([runCron('--daily'),runCron('--catch-up')]))
       assert.deepEqual(workers.map(w=>w.status).sort(),['BUSY','CREATED'])
       const published=workers.find(w=>w.status==='CREATED')
@@ -437,7 +463,7 @@ async function drill(){
       if(pitr||process.argv.includes('--load'))assert.throws(()=>eligible(source,actual),/UNRECONCILED_SOURCE/)
       else{
         eligible(source,actual)
-        selected={to,point:manifest.at}
+        selected = { to, point: manifest.at, started }
       }
       console.info('8.5 · new receipt and board revision detected, stale candidate excluded')
     }else{
@@ -464,7 +490,35 @@ async function drill(){
     try{
       assert.equal(active.size,1)
       eligible(source,await checkpointAt(reviewedPort))
-      await reviewRestored({options:{...runtime,port:reviewedPort},datasetId,epoch:cfg.epoch,loginPassword,point:selected.point})
+      await reviewRestored({
+        options: { ...runtime, port: reviewedPort },
+        datasetId,
+        epoch: cfg.epoch,
+        loginPassword,
+        point: selected.point,
+        async changeGrant() {
+          // Inject drift only in the fenced fixture during OPS-05, never on the source cluster.
+          assert.ok(active.size === 1 && active.has(selected.to))
+          const copy = await connectCopy(reviewedPort)
+          try {
+            const result = await copy.query(
+              `UPDATE user_positions SET permissions = array_remove(permissions, 'RESUME_AUTO')
+               WHERE position = 'DISPATCH' AND user_id = (SELECT id FROM users WHERE username = 'dispatch')
+                 AND 'RESUME_AUTO' = ANY(permissions)
+                 AND EXISTS (SELECT FROM clinic_operational_state
+                   WHERE id = 1 AND dataset_id = $1 AND recovery_epoch <> $2 AND recovery_review_required)`,
+              [datasetId, cfg.epoch]
+            )
+            assert.equal(result.rowCount, 1)
+          } finally {
+            await copy.end()
+          }
+        }
+      })
+      console.info(
+        '8.10 · selected base through automated OPS-05 and station re-enrolment (ms)',
+        Math.round(performance.now() - selected.started)
+      )
     }finally{await stop(selected.to)}
   }else{
     assert.ok(process.argv.includes('--load'))

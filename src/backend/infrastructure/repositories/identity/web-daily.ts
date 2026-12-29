@@ -149,6 +149,8 @@ export async function webDaily(pool: Pool, job: Job) {
         if (previous && (await inspect(previous.folder, previous.date, job)).id !== previous.id)
           throw Error('WRONG_GENERATION')
         await recheck()
+        // Revalidating the previous generation may outlast the first check of this stage.
+        await verified.unchanged()
         await rename(stage, folder)
       } catch (error) {
         const currentStage = await directory(stage)
