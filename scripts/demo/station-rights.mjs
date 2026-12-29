@@ -1,9 +1,9 @@
 /* global document:readonly */
-// OC-07 8.11 / 8.16 / 8.19. All listeners and credentials belong to this disposable test.
+// OC-07 8.11 / 8.16 / 8.19 / 8.25. All listeners and credentials belong to this disposable test.
 import assert from 'node:assert/strict'
 import { importAccess } from './import-access.mjs'
 
-async function prepareChange({ origin, password }, dataset) {
+async function prepareChange({ origin, password }, dataset, subject, position, grant) {
   const headers = {
     Origin: origin,
     'Content-Type': 'application/json',
@@ -28,11 +28,11 @@ async function prepareChange({ origin, password }, dataset) {
     .join('; ')
   headers['X-CSRF-Token'] = (await login.json()).csrfToken
   const directory = await (await request('system/accounts')).json()
-  const account = directory.accounts.find((a) => a.username === 'guide')
+  const account = directory.accounts.find((a) => a.username === subject)
   const { id, username, displayName, employeeId, roles, active, version, grants } = account
   assert.equal(grants.length, 1)
-  assert.equal(grants[0].position, 'GUIDE')
-  assert.ok(grants[0].permissions.includes('MEASURE'))
+  assert.equal(grants[0].position, position)
+  assert.ok(grants[0].permissions.includes(grant))
   const profile = {
     username,
     displayName,
@@ -40,7 +40,7 @@ async function prepareChange({ origin, password }, dataset) {
     roles,
     active,
     expectedVersion: version,
-    grants: [{ ...grants[0], permissions: grants[0].permissions.filter((key) => key !== 'MEASURE') }]
+    grants: [{ ...grants[0], permissions: grants[0].permissions.filter((key) => key !== grant) }]
   }
   return async () => {
     const response = await request('system/accounts/' + id, 'PATCH', profile)
@@ -88,7 +88,7 @@ function track(page) {
 }
 
 export async function rehearseRights({ management, db, tls, enroll, login, signIn, desk, capture, browser }) {
-  const change = await prepareChange(management, db.datasetId)
+  const change = await prepareChange(management, db.datasetId, 'guide', 'GUIDE', 'MEASURE')
   const c = await tls.issue('staff-c.test')
   const d = await tls.issue('staff-d.test')
   await enroll(c)
@@ -201,6 +201,7 @@ export async function rehearseRights({ management, db, tls, enroll, login, signI
   await capture('quyen-sau-dang-nhap-', next)
   await next.context().close()
   await sharedStation({ management, db, login, signIn, peer: d, capture, browser })
+  await modeRights({ management, db, login, peer: tls.a, desk, capture })
 }
 
 async function sharedStation({ management, db, login, signIn, peer, capture, browser }) {
@@ -266,5 +267,139 @@ async function sharedStation({ management, db, login, signIn, peer, capture, bro
     )
   } finally {
     await admin.close()
+  }
+}
+
+// LAN-04-S7. Revoke the operator's grant after the browser has composed the command.
+// A paused board keeps this test independent of automatic allocation and room capacity.
+async function modeRights({ management, db, login, peer, desk, capture }) {
+  const { pool } = db
+  const snapshot = async () =>
+    (
+      await pool.query(`
+    SELECT (SELECT jsonb_agg(to_jsonb(e) ORDER BY e.id) FROM initial_examinations e) exams,
+           (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM treatment_sessions t) treatments,
+           (SELECT jsonb_agg(to_jsonb(h) ORDER BY h.id) FROM resource_reservations h) holds`)
+    ).rows[0]
+  const audit = async () =>
+    (
+      await pool.query(`
+    SELECT u.username,a.before_state->>'mode' AS previous,a.after_state->>'mode' AS mode
+      FROM audit_logs a JOIN users u ON u.id=a.actor_user_id WHERE a.action_code='WEB_DISPATCH_MODE'`)
+    ).rows
+  const button = (page, name) => page.getByRole('button', { name, exact: true })
+  const flow = (r) => new URL(r.url()).pathname === '/api/v1/flow'
+  const readOnly = (page, label) => page.locator('strong[aria-label="Chế độ phân công"]').filter({ hasText: label })
+  // Only this disposable rights fixture grants both operators a mode control initially.
+  await db.pool.query(`
+      UPDATE user_positions SET permissions=array_append(permissions,'DISPATCH_MODE')
+        WHERE position='DISPATCH' AND user_id=(SELECT id FROM users WHERE username='proxy');
+      UPDATE clinic_operational_state SET auto_resume_required=true WHERE id=1`)
+  const before = await snapshot()
+  assert.ok(before.holds?.length && before.treatments?.length)
+  const revoke = await prepareChange(management, db.datasetId, 'proxy', 'DISPATCH', 'DISPATCH_MODE')
+  const a = await login(peer, 'proxy', 1024, 768)
+  const stale = Promise.withResolvers()
+  let attempts = 0
+  try {
+    await button(a, 'Tự động').click()
+    await button(a, 'Bật tự động').waitFor()
+    await capture('doi-che-do-cho-', a)
+    await a.route('**/api/v1/flow', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      attempts++
+      try {
+        const cmd = route.request().postDataJSON().command
+        assert.equal(cmd.action, 'DISPATCH_MODE')
+        assert.equal(cmd.mode, 'AUTO_ASSIGN')
+        await revoke()
+        const response = await route.fetch({ maxRedirects: 0, maxRetries: 0, timeout: 8000 })
+        try {
+          assert.equal(response.status(), 401)
+          assert.doesNotMatch(await response.text(), hasPatient)
+          await route.fulfill({ response })
+          stale.resolve(true)
+        } finally {
+          await response.dispose()
+        }
+      } catch (error) {
+        stale.resolve(error)
+        await route.abort()
+      }
+    })
+    await button(a, 'Bật tự động').click()
+    const result = await Promise.race([
+      stale.promise,
+      a.waitForTimeout(12000).then(() => new Error('No stale command'))
+    ])
+    if (result !== true) throw result
+    await a
+      .locator('h1')
+      .filter({ hasText: /Cần đăng nhập lại|Đăng nhập/ })
+      .waitFor()
+    await checkHidden(a)
+    await capture('doi-che-do-thu-hoi-', a)
+    assert.equal(attempts, 1)
+    assert.deepEqual(await audit(), [])
+    assert.deepEqual(await snapshot(), before)
+  } finally {
+    await a.context().close()
+  }
+
+  // A can still observe changes after a fresh login but cannot send a second command.
+  const observer = await login(peer, 'proxy', 1024, 768)
+  try {
+    await readOnly(observer, 'Gợi ý').waitFor()
+    assert.equal(await button(observer, 'Tự động').count(), 0)
+    await desk.reload()
+    await button(desk, 'Tự động').click()
+    // Observe the real SSE signal separately from HTTP refresh and persistence after reload.
+    const cdp = await observer.context().newCDPSession(observer)
+    await cdp.send('Network.enable')
+    const updates = new Set()
+    cdp.on('Network.eventSourceMessageReceived', ({ data }) => {
+      const message = JSON.parse(data)
+      if (message.type === 'invalidate') updates.add(message.boardRevision)
+    })
+    const [posted, refresh] = await Promise.all([
+      desk.waitForResponse((r) => flow(r) && r.request().method() === 'POST'),
+      observer.waitForResponse(
+        async (r) => flow(r) && r.request().method() === 'GET' && r.ok() && (await r.json()).plan.mode === 'AUTO_ASSIGN'
+      ),
+      button(desk, 'Bật tự động').click()
+    ])
+    assert.equal(posted.status(), 200)
+    const changed = await refresh.json()
+    assert.equal(changed.mayChangeMode, false)
+    assert.equal(changed.plan.autoPaused, true)
+    const state = await pool.query('SELECT board_revision FROM clinic_operational_state WHERE id=1')
+    assert.ok(updates.has(String(state.rows[0].board_revision)), 'Expected committed board revision on SSE')
+    await cdp.detach()
+    await readOnly(observer, 'Tự động').waitFor()
+    await button(desk, 'Tiếp tục sau sự cố').waitFor()
+    // Playwright APIRequestContext needs the original browser origin for this replay.
+    const request = posted.request()
+    assert.ok(request.headers()['idempotency-key'])
+    const duplicate = await desk.request.fetch(request, {
+      headers: { ...request.headers(), origin: new URL(desk.url()).origin },
+      maxRedirects: 0,
+      maxRetries: 0
+    })
+    assert.equal(duplicate.status(), 200)
+    assert.deepEqual(await duplicate.json(), await posted.json())
+    await duplicate.dispose()
+    await capture('doi-che-do-da-ghi-', desk)
+    await capture('doi-che-do-chi-xem-', observer)
+    await Promise.all([observer.reload(), desk.reload()])
+    await readOnly(observer, 'Tự động').waitFor()
+    await button(desk, 'Tiếp tục sau sự cố').waitFor()
+    assert.equal(await button(observer, 'Gợi ý').count(), 0)
+    assert.deepEqual(await audit(), [{ username: 'dispatch', previous: 'RECOMMEND_ONLY', mode: 'AUTO_ASSIGN' }])
+    assert.deepEqual(await snapshot(), before)
+    console.info(
+      '8.25 · LAN-04-S7 · revoked A 401, B 200 + replay 200, one mode audit, SSE revision, A read-only refresh and reload, holds unchanged'
+    )
+  } finally {
+    await observer.context().close()
   }
 }

@@ -8,6 +8,8 @@ Khi đẩy main lên GitHub, chạy CI trên dữ liệu giả và đóng gói �
 
 Hoãn SSD riêng theo yêu cầu chủ dự án. [Kiểm lại gói, bản sao và quyền sau phục hồi](evidence/oc07-899cc62-local.md) trên máy thử. Đối chiếu dấu của đúng gói nén với G5 trước khi trình G6. Giữ CD tắt.
 
+[OC-07 · Bản sạch 8eaeef3](evidence/oc07-8eaeef3-local.md) đã đối chiếu đủ 381 tệp của gói GitHub với G5. Bổ sung kiểm cảnh báo sao lưu, luân phiên và đổi quyền Điều phối trên PC. Giữ mở 8.22, 8.23, 8.25 và 9.4 đến khi đủ bằng chứng đích. Chưa quyết định phát hành.
+
 ## OC07-PAPER · Phiếu dự phòng trên web · 29/12/2026
 
 Đã chốt [POS-24-S6](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md). Quyền in, xem trước và ghi cấp riêng cho Tiếp nhận, Hồ sơ, Bác sĩ. Chỉ Bác sĩ được liên kết đúng nhân viên đang hoạt động và đủ năng lực khám mới có thể được cấp xác minh. Cả bốn mặc định tắt. Quyền tác vụ thuộc vị trí hiện hành và phải nằm trong mẫu nếu có. Tắt nhập Excel không tắt phiếu giấy. Ghi và xác minh cần quyền xem trước. Không lấy vai trò quản trị hay chức danh thay cho căn cứ chuyên môn. Khi mất mạng dùng phiếu đã in, nối lại rồi đối chiếu trước khi ghi. [Kiểm thử trước ca](evidence/oc07-paper-preflight.md).

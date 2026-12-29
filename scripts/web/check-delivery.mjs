@@ -52,6 +52,19 @@ test('Trial deployment refuses shared paths, resource pressure and missing slice
   }
 })
 
+test('LAN-05-S6/S7 schedules one UTC midnight run for Vietnam and one catch-up after restart', () => {
+  const schedule = readFileSync('deploy/uat/backup.cron.example', 'utf8')
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/\s+/g, ' '))
+    .filter((line) => line && !line.startsWith('#'))
+  assert.deepEqual(schedule, [
+    '0 17 * * * root /usr/bin/systemctl start clinicflow-backup@daily.service',
+    '@reboot root /usr/bin/systemctl start clinicflow-backup@catch-up.service'
+  ])
+  const unit = readFileSync('deploy/uat/clinicflow-backup@.service', 'utf8')
+  assert.match(unit, /^ExecStart=.*\/scripts\/web\/backup\.mjs \/etc\/clinicflow-uat\/backup\.json --%i\r?$/m)
+})
+
 test('Shared host uses isolated PostgreSQL, private listener, bounded units and a forced SSH command', () => {
   const config = (file) => readFileSync(join('deploy/uat', file), 'utf8').replaceAll('\r', '')
   for (const name of ['clinicflow-uat.service', 'clinicflow-pg.service', 'clinicflow-backup@.service']) {

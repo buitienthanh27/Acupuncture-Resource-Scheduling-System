@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import {createHash,generateKeyPairSync,randomUUID} from 'node:crypto'
 import {execFile,spawn} from 'node:child_process'
 import {promisify} from 'node:util'
+import { createReadStream } from 'node:fs'
 import {createServer} from 'node:net'
-import {cp,copyFile,readFile,mkdir,mkdtemp,realpath,stat,statfs,readdir,writeFile,rm,unlink} from 'node:fs/promises'
+import {cp,copyFile,readFile,mkdir,mkdtemp,mkdtempDisposable,realpath,stat,statfs,readdir,writeFile,rm,unlink} from 'node:fs/promises'
 import {join,dirname,basename} from 'node:path'
 import {Client} from 'pg'
 import {eligible,fenceWriters,reviewRestored} from './demo/restore-review.mjs'
@@ -216,6 +217,21 @@ async function drill(){
       {env:{...env,TZ:'UTC',PGPASSWORD:'must-not-use-ambient'},windowsHide:true,timeout:120000})
     return JSON.parse(stdout)
   }
+  // A separate first-day target keeps the two earlier recovery checkpoints intact.
+  const probe = await mkdtempDisposable(join(dir, 'first-day-'))
+  try {
+    await writePrivate(join(probe.path, 'dataset.id'), db.datasetId)
+    await writeFile(configFile, JSON.stringify({ ...cfg, target: probe.path }))
+    for (const [mode, status] of [['--daily', 'CREATED'], ['--catch-up', 'CURRENT']]) {
+      assert.deepEqual(await runCron(mode), {
+        status, date: clinicDate(now()), generations: 1, warning: 'SECOND_COPY_PENDING'
+      })
+    }
+  } finally {
+    await probe.remove()
+    await writeFile(configFile, JSON.stringify(cfg))
+  }
+  console.info('8.22 · daily and catch-up in UTC, one verified base warns SECOND_COPY_PENDING on create and retry')
   let created=0
   const job={target,epoch:db.epoch,datasetId:db.datasetId,requiredBytes:cfg.requiredBytes,
     verify:file=>verifyArchive(file,db.datasetId,secret),
@@ -245,6 +261,35 @@ async function drill(){
     if(offset)await webDaily(db.pool,job)
     else{
       Date.now=now
+      const held = join(target, 'daily-' + db.epoch)
+      const retained = (await readdir(held)).sort()
+      assert.deepEqual(retained, [clinicDate(now() - 2 * 86400000), clinicDate(now() - 86400000)])
+      const hashes = async () => {
+        const snapshot = {}
+        for (const date of (await readdir(held)).sort()) {
+          for (const file of (await readdir(join(held, date))).sort()) {
+            const hash = createHash('sha256')
+            for await (const chunk of createReadStream(join(held, date, file))) hash.update(chunk)
+            snapshot[date + '/' + file] = hash.digest('hex')
+          }
+        }
+        return snapshot
+      }
+      const prior = await hashes()
+      assert.equal(Object.keys(prior).length, 4)
+      // Request more capacity than available. Never fill the disk for this test.
+      await writeFile(configFile, JSON.stringify({ ...cfg, requiredBytes: Number.MAX_SAFE_INTEGER }))
+      try {
+        for (const mode of ['--daily', '--catch-up']) {
+          await assert.rejects(runCron(mode), (error) =>
+            error.code === 1 && !error.stdout && error.stderr.trim() === JSON.stringify({ status: 'FAILED', code: 'SPACE' })
+          )
+          assert.deepEqual(await hashes(), prior)
+        }
+      } finally {
+        await writeFile(configFile, JSON.stringify(cfg))
+      }
+      console.info('8.23 · daily and catch-up refused with SPACE, both encrypted bases and manifests unchanged')
       for(const invalid of [{scratch:target},{scratch:data},{target:join(data,'base')}]){
         await writeFile(configFile,JSON.stringify({...cfg,...invalid}))
         await assert.rejects(runCron('--daily'),error=>error.code===1&&
@@ -261,9 +306,7 @@ async function drill(){
       await assert.rejects(runCron('--daily'),error=>error.code===1&&
         error.stderr.trim()===JSON.stringify({status:'FAILED',code:'VERIFICATION_FAILED'})&&!error.stdout)
       await writePrivate(keyFile,secret)
-      const held=join(target,'daily-'+db.epoch)
-      const retained = (await readdir(held)).sort()
-      assert.equal(retained.length, 2)
+      assert.deepEqual(await hashes(), prior)
       // Damage only our disposable, unpublished payload while checking yesterday's base.
       let staged
       let damaged = false
@@ -287,14 +330,20 @@ async function drill(){
         /GENERATION_CHANGED/
       )
       assert.equal(damaged, true)
-      assert.deepEqual((await readdir(held)).sort(), retained)
+      assert.deepEqual(await hashes(), prior)
       console.info('8.23 · changed staging payload rejected before publication, both prior bases retained')
       const workers=await measureVolume('rotate',()=>Promise.all([runCron('--daily'),runCron('--catch-up')]))
       assert.deepEqual(workers.map(w=>w.status).sort(),['BUSY','CREATED'])
       const published=workers.find(w=>w.status==='CREATED')
-      assert.equal(published.generations,2)
-      assert.equal(published.date,clinicDate(now()))
-      assert.equal((await runCron('--catch-up')).status,'CURRENT')
+      const pair = { date: clinicDate(now()), generations: 2 }
+      assert.deepEqual(published, { status: 'CREATED', ...pair })
+      assert.deepEqual(await runCron('--catch-up'), { status: 'CURRENT', ...pair })
+      assert.deepEqual((await readdir(held)).sort(), [retained[1], pair.date])
+      const after = await hashes()
+      for (const [key, digest] of Object.entries(prior)) {
+        if (key.startsWith(retained[1] + '/')) assert.equal(after[key], digest)
+      }
+      console.info('8.23 · only days 02 and 03 kept, day 02 byte-identical, no stale warning')
       assert.deepEqual(await readdir(scratch),[])
       assert.equal((await readdir(held)).length,2)
       console.info('8.22 · UTC process, dedicated replication role, daily + catch-up, no duplicate on restart OK')

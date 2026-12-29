@@ -1,0 +1,65 @@
+OC-07 / 8eaeef3 + local test changes / 2026-12-29
+SHA-256 (UTF-8, LF)
+22976acdaa71b2fa55652e4fc530a968806ace3881e6daf50670d84bc9c592e7  scripts/demo/station-rights.mjs
+51aa01e97cfb197de51133ad1e7f35cfc7170ad33689af0a92b3fa341b4fcff3  scripts/oc07-restore-drill.mjs
+6baa7fa7f0b162078420eda2ba2ab240aa6a488f4cf2bd95bfec74263435fa6f  scripts/web/check-delivery.mjs
+
+node --env-file=.env scripts/oc07-station-smoke.mjs --rights --renew --disconnect --headed
+8.21 · clinic.test · new TLS identity, same origin, assets, authenticated API, SSE reconnect and logout OK
+OC-07 · Chromium 159.0.8154.113 · Có cửa sổ
+8.25 · LAN-04-S7 · revoked A 401, B 200 + replay 200, one mode audit, SSE revision, A read-only refresh and reload, holds unchanged
+8.13 · offline before submit, response dropped after commit, one completion and one audit
+8.3 · Old client blocked before write, no replay, manual retry observed on compatible station
+6.19 · HTTPS · two mTLS stations · touch, reload, one completion and live dispatch refresh
+
+node scripts/oc07-restore-drill.mjs --pitr
+8.22 · daily and catch-up in UTC, one verified base warns SECOND_COPY_PENDING on create and retry
+8.23 · PG18 archive_command active, encrypted WAL outside PGDATA
+8.23 · daily and catch-up refused with SPACE, both encrypted bases and manifests unchanged
+8.23 · overlapping directories, PGDATA and wrong passfile refused OK
+8.23 · changed staging payload rejected before publication, both prior bases retained
+8.24 · sampled volume delta rotate { samples: 61, peakDelta: 96550912, elapsedMs: 6335 }
+8.23 · only days 02 and 03 kept, day 02 byte-identical, no stale warning
+8.22 · UTC process, dedicated replication role, daily + catch-up, no duplicate on restart OK
+8.22/23 · 3 bases, 2 retained, duplicate scheduling, low space, failed run and catch-up OK
+8.10 · archive_timeout 5s, first write to archived target (ms) 5549
+8.5 · two in-flight writes rolled back at shutdown, committed source preserved
+8.22 · startup before PostgreSQL, retry and verify existing pair OK
+5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 54
+8.24 · sampled volume delta restore-1 { samples: 63, peakDelta: 113287168, elapsedMs: 6435 }
+8.24 1 {
+  tables: '54',
+  patients: '10',
+  visits: '10',
+  orders: '7',
+  positions: '13',
+  logs: '19',
+  elapsedMs: 8272,
+  archiveBytes: 56627200,
+  clusterBytes: 73054466
+}
+8.24 · sampled volume delta restore-2 { samples: 65, peakDelta: 113315840, elapsedMs: 6586 }
+8.5 · new receipt and board revision detected, stale candidate excluded
+8.24 2 {
+  tables: '54',
+  patients: '10',
+  visits: '10',
+  orders: '7',
+  positions: '13',
+  logs: '19',
+  elapsedMs: 8525,
+  archiveBytes: 56637440,
+  clusterBytes: 73070854
+}
+8.23 · missing, wrong epoch, dataset, private key, unsafe name and damaged WAL refused
+8.23 · same WAL retry accepted unchanged, conflicting content, key and cluster refused
+8.10/24 · PITR 1 { segments: 7, tables: 54, logs: '20', elapsedMs: 8781 }
+8.10/24 · PITR 2 { segments: 4, tables: 54, logs: '20', elapsedMs: 8002 }
+8.10 · both copies reached named target, later write excluded, no release { walBytes: 268463378, verifiedBytes: 184549376 }
+8.24 · sampled volume delta pitr-pair { samples: 179, peakDelta: 508833792, elapsedMs: 18538 }
+8.24 · sampled bytes, not continuous high-water marks {
+  source: 139777718,
+  retainedPair: 381729940,
+  firstTwoBaseRuns: 513059633,
+  twoRestoreWorkspace: 906652314
+}
