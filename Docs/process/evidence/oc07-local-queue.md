@@ -1,8 +1,8 @@
 # OC-07 · 73 mục còn mở trước khi xét phát hành
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc `f578262` ngày 28/12/2026. Có 181/254 mục đã đánh dấu. [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [003ab7c](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/003ab7ca628f2e929bf9e6e5774493491b6bc1e5) ngày 29/12/2026. Có 182/255 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
 
-**36 mục** cần bằng chứng, hạ tầng hoặc kiểm thực tế, gồm cả 5.3 và các cổng phát hành. **26 mục** hoãn toàn phần. **11 mục** có cả phần được kiểm và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
+**36 mục** cần bằng chứng, hạ tầng hoặc kiểm thực tế, gồm cả 5.3 và các cổng phát hành. **21 mục** hoãn toàn phần. **16 mục** có cả phần đang áp dụng và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
 
 | Nhóm | Mã | Việc cần làm để nghiệm thu |
 | --- | --- | --- |
@@ -11,8 +11,11 @@
 | Cần bằng chứng | 1.3, 1.4, 1.5, 1.13, 1.19 | Diễn lại quy trình kiêm nhiệm, dùng sổ, sai lệch từng buổi, dữ liệu thiếu, mốc khám và lịch nghỉ với đúng người làm. |
 | Cần bằng chứng | 1.11 | Đã chốt trạng thái từng ADR. Chờ thử chứng thư trên hai thiết bị, hai mạng, đối chiếu migration và cấu hình đích trước khi đồng bộ bản chuẩn. |
 | Cần bằng chứng | 1.16 | Đã có nguyên tắc tệp và bằng chứng Excel local. Kiểm mẫu ẩn danh, hai trạm, thời điểm nhận tệp, thu hồi và nhắc xuất lại. |
-| Đã hoãn | 1.14, 4.27, 5.14, 6.15, 7.36, 8.15 | Hoãn QR và ảnh căn cước đến khi có mẫu giả, máy quét, quyền và thời hạn giữ. Phần nhập tay và quyền xem đợt không phụ thuộc ảnh. |
-| Đã hoãn | 1.15, 1.17, 2.19, 2.20, 2.21, 3.7, 3.8, 4.30, 4.31, 4.32, 4.33, 4.42, 5.19, 5.20, 5.21, 6.17, 7.27, 7.37, 7.38 | Đợt sau mới chốt giá, công, phân bổ, sửa giá, đối soát tiền và tệp giá trị. Không cộng tiền vào báo cáo vận hành. |
+| Ghép phần hoãn | 1.14, 8.15 | [Sao chép và đối chiếu thủ công](oc07-legacy-clipboard.md) theo W9 vẫn cần kiểm ở đầu nhận thực tế. Chỉ thử bằng dữ liệu giả. Hoãn đầu đọc và chính sách ảnh. |
+| Ghép phần hoãn | 5.14, 6.15 | [Migration 071](../../../src/backend/infrastructure/database/migrations/071_patient_identity.sql), [kiểm quyền nhận diện](../../../tests/integration/oc07-web-access.test.ts), [quyền theo dõi đợt](oc07-course-tracking.md) và [giao tệp](oc07-workbook-access.md) có thể kiểm riêng. Phần ảnh chưa mở. |
+| Ghép phần hoãn | 1.17 | [Kiểm POS-19-S3](../../../tests/unit/oc07-staff-priority.test.ts) về số lần đổi nhân viên vẫn áp dụng. ADR-0005 và POS-21-S6 về phân bổ tiền giữ hoãn. |
+| Đã hoãn | 4.27, 7.36 | Hoãn QR và ảnh căn cước đến khi có mẫu giả, máy quét, quyền và thời hạn giữ. Phần nhập tay và quyền xem đợt không phụ thuộc ảnh. |
+| Đã hoãn | 1.15, 2.19, 2.20, 2.21, 3.7, 3.8, 4.30, 4.31, 4.32, 4.33, 4.42, 5.19, 5.20, 5.21, 6.17, 7.27, 7.37, 7.38 | Đợt sau mới chốt giá, công, phân bổ, sửa giá, đối soát tiền và tệp giá trị. Không cộng tiền vào báo cáo vận hành. |
 | Ghép phần hoãn | 1.20, 4.35, 5.24, 6.18, 6.21, 7.40, 7.42, 7.46, 8.18, 8.20 | Giữ bằng chứng riêng cho chồng pha, công tắc, kỳ, thu hồi quyền, khôi phục và báo cáo hoạt động. Còn phần giá, phân bổ hoặc ảnh. 1.20 và 8.20 cần mẫu đối chiếu từ cơ sở. |
 | Đã hoãn | 8.8 | Chưa thử Cloudinary. Chỉ dùng đích thử khi chủ dự án mở lại phạm vi. |
 | VPS và phục hồi | 1.18, 8.1, 8.2, 8.3, 8.4, 8.6, 8.7, 8.21 | Chờ máy và tên miền thử. Kiểm cài đặt, nâng cấp, quay lui, khởi động lại, HTTPS, gia hạn, API và SSE qua hai mạng. |
@@ -24,6 +27,10 @@
 | Phát hành | 9.4, 9.5, 9.6 | Rà G5 đúng phiên bản đích trước khi G6 quyết định phát hành theo bằng chứng. Khi có quyền triển khai riêng mới chuyển dữ liệu và thử từng vai trò sau phát hành theo G7. |
 
 ## Phần đã bổ sung sau rà soát
+
+[Kiểm lại G5 trên 003ab7c và chuẩn bị 9.4](oc07-003ab7c-local.md) · 17 bước, dựng đối chứng, kiểm mã công việc, 8.25 qua Danh mục và 8.15 trên phần sao chép thủ công.
+
+Ngày 29/12, chuyển 1.14, 1.17, 5.14, 6.15 và 8.15 sang nhóm ghép phần hoãn theo từng mã kịch bản. Giữ nguyên phạm vi chức năng và 73 ô chờ. Chưa dùng bằng chứng hai phiên Chrome trên cùng máy để xác nhận các ca tại cơ sở.
 
 [Diễn tập trên PostgreSQL 18](oc07-web-pitr.md) bao gồm quay lui 8.4 trước ghi mới và đối chiếu các thay đổi ở 8.5, 8.10, 8.23 và 8.24. Hai bản nền phải độc lập khôi phục được bằng WAL. Không lấy riêng kết quả trên máy phát triển để ký nghiệm thu máy đích. Giữ 8.4 cho phiên bản đích và kiểm chặn mọi máy ghi, 8.10 cho OPS-05 đến khi an toàn, 8.23–8.24 cho cron, lưu độc lập và phục hồi trên máy thứ hai. Các mã trong bảng không trùng nhau.
 

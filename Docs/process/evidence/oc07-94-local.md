@@ -1,5 +1,7 @@
 # OC-07 · Phiếu chuẩn bị 9.4 · 28/12/2026
 
+**Bổ sung ngày 29/12, sau 7.55.** [Bản 003ab7c và gói đã dựng lại](oc07-003ab7c-local.md) có dấu mới. Đối chiếu 40 migration. Các lần thử trước dưới đây chỉ dùng để truy vết.
+
 **Kiến nghị kỹ thuật — chưa phát hành.** Mốc chủ dự án chốt là tối ưu và 9.3 **trên máy phát triển**. Hồ sơ này dùng cho lần xét G6 theo [LAN-06-S1 và S2](../../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/clinic-lan-runtime/spec.md#scenario-lan-06-s1-thiếu-bằng-chứng-tại-cơ-sở) và [thẩm quyền G1–G7](../handbook.md). [Danh mục đang mở](oc07-local-queue.md) gồm cả phần hoãn và việc sau phát hành. Không lấy số mục mở làm số lỗi chặn.
 
 | Trường do người có thẩm quyền ghi khi xét G6 | Trạng thái |

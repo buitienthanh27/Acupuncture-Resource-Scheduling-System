@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import { buildInventory, verifyCandidate } from './candidate.mjs'
 import { fingerprint, requiredChecks, verifyLocalHandoff } from './local-handoff.mjs'
+import { reconcileQueue, reviewLocal } from './review-local.mjs'
 import { batchSha256, localProfiles } from '../web-migrations.mjs'
 
 test('G6 local copy binds runtime, SQL, backup and web assets to one external fingerprint', (t) => {
@@ -36,6 +37,19 @@ test('Local handoff refuses incomplete, unrelated or altered evidence even if al
     return fingerprint(bytes)
   }
   const verify = (proof) => verifyLocalHandoff(dir, proof)
+  const head = evidence.revision.head
+  const pinned = save({ revision: { head, modified: false, sourceSha256: fingerprint(head) } })
+  assert.equal(reviewLocal(dir, pinned, head).releaseDecision, null)
+  assert.throws(() => reviewLocal(dir, pinned, 'abcdef'), /EXPECTED_COMMIT/)
+  assert.throws(() => reviewLocal(dir, pinned, 'b'.repeat(40)), /WRONG_COMMIT/)
+  assert.throws(
+    () => reviewLocal(dir, save({ revision: { head, modified: true, sourceSha256: fingerprint(head) } }), head),
+    /SOURCE_NOT_CLEAN/
+  )
+  assert.throws(
+    () => reviewLocal(dir, save({ revision: { ...evidence.revision, modified: false } }), head),
+    /SOURCE_NOT_CLEAN/
+  )
   const original = save({})
   assert.deepEqual(verify(original).candidate, candidate)
   assert.throws(() => verify(''), /EXPECTED_CHECKS_SHA256/)
@@ -91,3 +105,19 @@ async function exercise(root) {
   unlinkSync(join(root, file.path))
   assert.throws(verify, /CANDIDATE_MISMATCH/)
 }
+
+test('9.4 reconciles each open ID exactly once, including multi-digit task numbers', () => {
+  const tasks = '- [ ] 8.1 First\r\n- [x] 8.2 Done\r\n- [ ] 8.10 Last'
+  const line = '| Thiết bị | 8.1, 8.10 | Ghi nhận |'
+  assert.deepEqual(reconcileQueue(tasks, line), {
+    total: 3,
+    complete: 1,
+    remaining: 2,
+    groups: [{ group: 'Thiết bị', count: 2, ids: ['8.1', '8.10'] }]
+  })
+  assert.throws(() => reconcileQueue('', line), /TASKS_NOT_FOUND/)
+  assert.throws(() => reconcileQueue(tasks + '\n' + tasks, line), /DUPLICATE_TASK 8.1/)
+  assert.throws(() => reconcileQueue(tasks, line + '\n' + line), /DUPLICATE_QUEUE 8.1/)
+  assert.throws(() => reconcileQueue(tasks, line.replace(', 8.10', '')), /MISSING_TASK 8.10/)
+  assert.throws(() => reconcileQueue(tasks, line.replace('8.10', '8.2')), /NOT_OPEN 8.2/)
+})

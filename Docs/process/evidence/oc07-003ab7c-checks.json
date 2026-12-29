@@ -1,0 +1,124 @@
+{
+  "scope": "local-only",
+  "started": "2026-12-29T04:44:40.838Z",
+  "revision": {
+    "head": "003ab7ca628f2e929bf9e6e5774493491b6bc1e5",
+    "modified": false,
+    "sourceSha256": "9ba9382435d0eb2b4e9cdcedf5ef80a465a1914c4f2a76aef7cd1aa0341285a6"
+  },
+  "checks": [
+    {
+      "name": "lint",
+      "ms": 16160,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "typecheck",
+      "ms": 35368,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "test",
+      "ms": 19631,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "web-build",
+      "ms": 12719,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "candidate-check",
+      "ms": 4030,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "test-pg",
+      "ms": 216018,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "schema-check",
+      "ms": 11396,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "journey",
+      "ms": 67538,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "combined-discharge",
+      "ms": 16168,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "record-recheck",
+      "ms": 25609,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "paper-closure",
+      "ms": 37235,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "shared-exit",
+      "ms": 29577,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "web-access",
+      "ms": 46913,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "report-stations",
+      "ms": 19738,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "upgrade-stations",
+      "ms": 15124,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "review-race",
+      "ms": 24599,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "one-bed",
+      "ms": 13215,
+      "exit": 0,
+      "signal": null
+    }
+  ],
+  "passed": true,
+  "structure": "85965a9f16d58d772390bc2cfd18cf9daf623406431b01a6fafeed2f600e2758",
+  "batchSha256": "5a205240c997d2e62903ae406a920ea8cd4445c4493b8197de06c46bdb3cb715",
+  "candidate": {
+    "sha256": "ca6184d10449d6a992266c08d86a1d9027af81e5032fdc885370bfcdc5ea0404",
+    "bytes": 3307310,
+    "files": 380,
+    "web": "9f93bb5cadccb971e3dbd38a4301485162fc6bbcb13c7cdfee117ce8b44dcaa5",
+    "backend": "c707826190c4ce3836ebbfe0f780f1a655c83a9e8c186174ea6ad4421761586d"
+  },
+  "finished": "2026-12-29T04:54:53.335Z"
+}

@@ -22,7 +22,9 @@ const verifyOrder = process.argv.includes('--verify-order')
 const overrun = process.argv.includes('--overrun')
 const overrunPreview = process.argv.includes('--overrun-preview')
 const courseTracking = process.argv.includes('--course-tracking')
-const changedInsertion = process.argv.includes('--insert-handoff') || process.argv.includes('--insert-rule')
+const retirePairInCatalog = process.argv.includes('--insert-rule-ui')
+const changedInsertion =
+  retirePairInCatalog || process.argv.includes('--insert-handoff') || process.argv.includes('--insert-rule')
 const selfResume = process.argv.includes('--self-resume')
 const combinedDischarge = process.argv.includes('--combined-discharge')
 const dischargeDesk = process.argv.includes('--discharge-desk')
@@ -1544,6 +1546,8 @@ clinicalSmoke: try {
     if (changedInsertion) {
       const { checkInsertion } = await import('./demo/insert-change.mjs')
       await checkInsertion({
+        owner: retirePairInCatalog ? await station(0) : null,
+        password: demo.password,
         fixture,
         id,
         b,
