@@ -419,7 +419,7 @@ clinicalSmoke: try {
     await checkExamPair({ b, board, button, fixture, id })
   }
   await showStation(b.page)
-  if (bookDraft) await capture(b.page, '612-giao-kham', button(b, 'Giao khám'))
+  if (bookDraft) await capture(b.page, '612-giao-kham', button(b, 'Giao khám'), /^Sơ đồ ·/)
   const [matched] = await Promise.all([
     b.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/assign-examiner')),
     touchDispatch ? button(b, 'Giao khám').tap() : button(b, 'Giao khám').click()
@@ -1383,7 +1383,7 @@ clinicalSmoke: try {
     await open.waitFor()
     assert.ok((await open.innerText()).includes('CF7-01'))
     assert.ok((await open.innerText()).includes('Đề xuất ngay'))
-    await capture(b.page, 'ux-placement', footer)
+    await capture(b.page, 'ux-placement', footer, /^Sơ đồ ·/)
     await open.press('Enter')
     await b.page.getByRole('dialog').filter({ hasText: 'CF7-01' }).waitFor()
     await b.page.keyboard.press('Escape')

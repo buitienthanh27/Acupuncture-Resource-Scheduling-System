@@ -1,0 +1,151 @@
+{
+  "scope": "local-only",
+  "checks": 18,
+  "revision": {
+    "head": "5004b994dde93f2de0cab073ee77f8a5a2f95d46",
+    "modified": false,
+    "sourceSha256": "4c83f4c28f6af707a6e03d656e74c0109872207993d6f26f989c3524929c131a"
+  },
+  "candidate": {
+    "sha256": "7f0263f69902ccbf1302ad4f4f05c1aaa47addba0a89a976e65eaee66d0fef3c",
+    "bytes": 3314150,
+    "files": 381,
+    "web": "9f93bb5cadccb971e3dbd38a4301485162fc6bbcb13c7cdfee117ce8b44dcaa5",
+    "backend": "efc31e4c49f25861164d4fa0bbeb1c3469dff1cc6c7460b7090022c6d81bd94b"
+  },
+  "checksSha256": "df0941c6c1d66d2c44f77f0ca4a0091505507ec1267399589c94af5fb874c004",
+  "openSpec": {
+    "total": 255,
+    "complete": 182,
+    "remaining": 73,
+    "groups": [
+      {
+        "group": "Đã kiểm local",
+        "count": 1,
+        "ids": [
+          "5.3"
+        ]
+      },
+      {
+        "group": "Cần bằng chứng",
+        "count": 9,
+        "ids": [
+          "1.2",
+          "1.6",
+          "1.3",
+          "1.4",
+          "1.5",
+          "1.13",
+          "1.19",
+          "1.11",
+          "1.16"
+        ]
+      },
+      {
+        "group": "Ghép phần hoãn",
+        "count": 16,
+        "ids": [
+          "1.14",
+          "8.15",
+          "5.14",
+          "6.15",
+          "1.17",
+          "1.20",
+          "4.35",
+          "5.24",
+          "6.18",
+          "6.21",
+          "7.40",
+          "7.42",
+          "7.46",
+          "8.18",
+          "8.20",
+          "8.17"
+        ]
+      },
+      {
+        "group": "Đã hoãn",
+        "count": 21,
+        "ids": [
+          "4.27",
+          "7.36",
+          "1.15",
+          "2.19",
+          "2.20",
+          "2.21",
+          "3.7",
+          "3.8",
+          "4.30",
+          "4.31",
+          "4.32",
+          "4.33",
+          "4.42",
+          "5.19",
+          "5.20",
+          "5.21",
+          "6.17",
+          "7.27",
+          "7.37",
+          "7.38",
+          "8.8"
+        ]
+      },
+      {
+        "group": "VPS và phục hồi",
+        "count": 13,
+        "ids": [
+          "1.18",
+          "8.1",
+          "8.2",
+          "8.3",
+          "8.4",
+          "8.6",
+          "8.7",
+          "8.21",
+          "8.9",
+          "8.10",
+          "8.22",
+          "8.23",
+          "8.24"
+        ]
+      },
+      {
+        "group": "Thiết bị và UAT",
+        "count": 10,
+        "ids": [
+          "6.11",
+          "7.41",
+          "8.13",
+          "8.16",
+          "8.19",
+          "8.25",
+          "8.11",
+          "8.12",
+          "8.14",
+          "9.3"
+        ]
+      },
+      {
+        "group": "Phát hành",
+        "count": 3,
+        "ids": [
+          "9.4",
+          "9.5",
+          "9.6"
+        ]
+      }
+    ]
+  },
+  "releaseDecision": null,
+  "deliverySha256": "9de147b08087ae7a75de04da00525465400746516bf33d210378f8652f948910",
+  "github": {
+    "run": "https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/actions/runs/52527254268",
+    "jobVerify": "success",
+    "jobDeploy": "skipped",
+    "id": 18145314961,
+    "zipBytes": 1014205,
+    "zipSHA256": "a70e76c3c76fe7c60947f57c6140ab86fe1c9ef16efb092f7ad824732ade6dc6",
+    "tarSHA256": "9de147b08087ae7a75de04da00525465400746516bf33d210378f8652f948910"
+  },
+  "localTarSha256": "0279bcef1ce866f62b14e1bfd3bece71211aa3372aee8c766504664705265088"
+}

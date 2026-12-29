@@ -42,6 +42,8 @@ Chủ dự án chọn [phương án A cho 14 mục](oc07-gates-local.md). Duyệ
 
 ## OC07-94 · Chuẩn bị xét G6
 
+**29/12/2026.** Chủ dự án dời việc cần người, thiết bị và mạng tại cơ sở sang đợt sau. [G2, G3, G6 trên bản 5004b99](evidence/oc07-5004b99-local.md) dùng dữ liệu giả để tiếp tục kiểm tra local. Giữ riêng nghiệm thu hiện trường và quyết định phát hành.
+
 **28/12/2026.** Đã đồng bộ mốc tối ưu và 9.3 local `0352e33`. [Theo dõi sau khi rà 78 mục](evidence/oc07-local-queue.md), [đối chiếu gói web và phục hồi hai bản](evidence/oc07-94-local.md). Đã chốt phần chuẩn bị local tại mốc c5a395a. Giữ riêng nghiệm thu tại cơ sở, quyết định G6 và quyền triển khai.
 
 ## OC07-93 · Bốn ca ngoại lệ và bản web sau 9.1

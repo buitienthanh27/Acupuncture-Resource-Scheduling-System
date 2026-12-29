@@ -42,6 +42,8 @@ Ngày 29/12, chuyển 1.14, 1.17, 5.14, 6.15 và 8.15 sang nhóm ghép phần ho
 
 ## Thứ tự tiếp theo
 
-1. Diễn lại phương án A tại cơ sở theo 1.5. Đối chiếu mẫu thực tế, loại sai lệch, trường bắt buộc và người có thẩm quyền ký. Xem [phiếu G2](oc07-record-recheck.md) và [kiểm cục bộ](oc07-local-readiness.md).
-2. Đối chiếu gói được chọn và manifest với [kiểm nâng cấp](oc07-local-operations.md) và [hai bản phục hồi thử](oc07-94-local.md). Không áp migration lên dữ liệu vận hành.
-3. Từ [phép đo tại máy phát triển](oc07-dispatch-peak-proof.md), chọn tải cùng phòng khám để diễn tập trên thiết bị đích. Xác định riêng chỉ tiêu phản hồi API và thời gian thao tác của người dùng.
+**29/12/2026 · Chủ dự án cho ghi nhận việc cần hiện trường để làm sau.** Tiếp tục kiểm tra được trên máy bằng dữ liệu giả. Xem [kết quả G2, G3, G6 và danh sách hẹn lại](oc07-5004b99-local.md). Mã có phần hoãn chỉ được kiểm phần đã mở.
+
+1. Trên local, kiểm quy trình sổ, chuyển ca, thời điểm chốt, quyền từng trạm và phục hồi. Đối chiếu đúng gói GitHub với bản G5 sạch mỗi khi đổi bản dự kiến bàn giao.
+2. Khi có lịch tại cơ sở, dùng [phiếu G2](oc07-record-recheck.md), [phiếu hai ca và hai lần đo](oc07-gates-trial.md) và [bốn ngoại lệ](oc07-93-uat.md). Chỉ ghi kết quả do đúng người thực hiện. Kiểm máy, mạng, tải, bản sao và cấu hình trên môi trường riêng.
+3. Chỉ trình 9.4 quyết định khi đủ căn cứ cho bản đã chọn. Giữ riêng 9.5 và 9.6. Không cắt chuyển trên máy dùng chung với Transport.

@@ -2,27 +2,62 @@ import assert from 'node:assert/strict'
 import {showStation} from './browser.mjs'
 
 const shots=process.env.CLINICFLOW_SHOTS
-export async function capture(page,name,target){
-  if(shots)await page.locator('[data-toast-stack]').waitFor({state:'hidden'})
-  const previous=page.viewportSize()
-  const motion=await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'reduce':'no-preference')
-  for(const [width,height] of [[1440,900],[1024,768],[390,844],[320,680]]){
-    await page.emulateMedia({reducedMotion:width===320?'reduce':'no-preference'})
-    await page.setViewportSize({width,height})
-    await page.evaluate(()=>document.fonts.ready)
-    await page.evaluate(async()=>{
-      const panel=document.querySelector('dialog[open]')
-      if(panel)await Promise.allSettled(panel.getAnimations().map(a=>a.finished))
+export async function capture(page, name, target, dispatchPane) {
+  if (shots) await page.locator('[data-toast-stack]').waitFor({ state: 'hidden' })
+  const previous = page.viewportSize()
+  const motion = await page.evaluate(() =>
+    matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'no-preference'
+  )
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [390, 844],
+    [320, 680]
+  ]) {
+    await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' })
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => document.fonts.ready)
+    // A desktop selection does not switch the compact board to its action pane on resize.
+    if (dispatchPane) {
+      const panes = page.getByRole('group', { name: 'Khu vực điều phối' })
+      await panes.or(target).first().waitFor()
+      if (await panes.isVisible()) {
+        const tab = panes.getByRole('button', { name: dispatchPane })
+        if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click()
+        assert.equal(await tab.getAttribute('aria-pressed'), 'true')
+      }
+      await target.waitFor({ state: 'visible' })
+    }
+    await target?.evaluate((node) => node.scrollIntoView({ block: 'nearest' }))
+    // The transfer confirmation opens above a sheet that has already finished animating.
+    await page.evaluate(async () => {
+      const dialogs = [...document.querySelectorAll('dialog[open]')]
+      await Promise.allSettled(
+        dialogs.flatMap((dialog) => dialog.getAnimations().map((animation) => animation.finished))
+      )
     })
-    await target?.evaluate(node=>node.scrollIntoView({block:'nearest'}))
-    assert.deepEqual(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,dialog[open],dialog[open]>div')]
-      .filter(node=>node.clientWidth&&node.scrollWidth>node.clientWidth+1)
-      .map(node=>[node.tagName,node.clientWidth,node.scrollWidth])),[],name+' '+width)
-    assert.ok(await page.evaluate(()=>[...document.querySelectorAll('dialog[open]')].every(d=>getComputedStyle(d).opacity==='1'&&
-      (!matchMedia('(prefers-reduced-motion:reduce)').matches||getComputedStyle(d).animationName==='none'))))
-    if(shots)await page.screenshot({animations:'disabled',path:shots+'/'+name+'-'+width+'.png'})
+    assert.deepEqual(
+      await page.evaluate(() =>
+        [document.documentElement, ...document.querySelectorAll('main,dialog[open],dialog[open]>div')]
+          .filter((node) => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
+          .map((node) => [node.tagName, node.clientWidth, node.scrollWidth])
+      ),
+      [],
+      name + ' ' + width
+    )
+    assert.ok(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('dialog[open]')].every(
+          (d) =>
+            getComputedStyle(d).opacity === '1' &&
+            (!matchMedia('(prefers-reduced-motion:reduce)').matches || getComputedStyle(d).animationName === 'none')
+        )
+      ),
+      name + ' ' + width
+    )
+    if (shots) await page.screenshot({ animations: 'disabled', path: shots + '/' + name + '-' + width + '.png' })
   }
-  await page.emulateMedia({reducedMotion:motion})
+  await page.emulateMedia({ reducedMotion: motion })
   await page.setViewportSize(previous)
 }
 
@@ -231,15 +266,25 @@ async function checkNextDay({b,station,fixture,button,write,board,touchDispatch}
   await search.fill('khong ton tai')
   await panel.getByText('Không tìm thấy nhân viên phù hợp.').waitFor()
   await search.fill('ky thuat vien mau a')
-  await exam.and(panel.locator('[aria-checked=true]')).waitFor()
+  await exam.and(panel.locator('[aria-checked=true][aria-disabled=false]')).waitFor()
   await exam.press('Space')
   await exam.and(panel.locator('[aria-checked=false]')).waitFor()
-  assert.equal(await treat.getAttribute('aria-checked'),'true')
+  assert.equal(await treat.getAttribute('aria-checked'), 'true')
   await search.fill('')
-  await capture(b.page,'728-nhan-viec')
-  await b.page.setViewportSize({width:390,height:844})
+  await capture(b.page, '728-nhan-viec')
+  await b.page.keyboard.press('Escape')
+  await panel.waitFor({ state: 'hidden' })
+  assert.ok(await tasks.evaluate((el) => el === document.activeElement))
+  await b.page.setViewportSize({ width: 390, height: 844 })
+  const more = button(b, /^Thêm(?: · \d+)?$/)
+  if (touchDispatch) await more.tap()
+  else await more.click()
+  assert.equal(await more.getAttribute('aria-expanded'), 'true')
+  if (touchDispatch) await tasks.tap()
+  else await tasks.click()
   await search.fill('CF7-T1')
-  if(touchDispatch)await treat.tap()
+  assert.equal(await exam.getAttribute('aria-checked'), 'false')
+  if (touchDispatch) await treat.tap()
   else await treat.click()
   await treat.and(panel.locator('[aria-checked=false]')).waitFor()
   assert.equal((await board()).technicians.some(t=>t.id===(state.tasks.find(e=>e.code==='CF7-T1')).id),false)
@@ -278,8 +323,25 @@ async function checkNextDay({b,station,fixture,button,write,board,touchDispatch}
   await capture(b.page,'728-nhan-vien-moi')
   await b.page.keyboard.press('Escape')
   await showStation(tech.page)
-  await button(tech,'Cập nhật danh sách').click()
-  await button(tech,'Giờ của tôi').click()
+  // Refresh also reconnects SSE. The initial flow read can be superseded by the
+  // new worklist, which disables the hours button while its own flow loads.
+  const [flow] = await Promise.all([
+    tech.page
+      .waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith('/worklist'))
+      .then((list) => {
+        assert.equal(list.status(), 200)
+        return tech.page.waitForRequest((r) => r.method() === 'GET' && r.url().endsWith('/flow'))
+      }),
+    button(tech, 'Cập nhật danh sách').click()
+  ])
+  const refreshed = await flow.response()
+  assert.ok(refreshed)
+  assert.equal(refreshed.status(), 200)
+  const current = await refreshed.json()
+  assert.equal(current.windowKey, day + '/THU')
+  assert.deepEqual(current.workPreferences, { exam: false, treat: false })
+  await button(tech, 'Giờ của tôi').click()
+  await tech.page.getByRole('dialog', { name: 'Giờ của tôi' }).waitFor()
   const preferences=tech.page.getByRole('group',{name:'Lựa chọn nhận việc hiện tại'})
   await preferences.getByText('Nhận khám · Tắt',{exact:true}).waitFor()
   await preferences.getByText(/Nhận điều trị · Tắt/).waitFor()

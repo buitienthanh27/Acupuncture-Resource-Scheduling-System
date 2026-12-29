@@ -16,3 +16,5 @@ scripts/web/uat.mjs text eol=lf
 scripts/web/bundle-uat.mjs text eol=lf
 scripts/web/check-uat.mjs text eol=lf
 scripts/web/check-delivery.mjs text eol=lf
+# G5 receipts are checked byte-for-byte against the recorded SHA-256.
+Docs/process/evidence/oc07-*-checks.json text eol=lf

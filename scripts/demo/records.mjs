@@ -128,10 +128,16 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   const reason='Đối chiếu mục kết thúc đợt'
   const reply='Đã đối chiếu với sổ mẫu'
   await desk.page.getByRole('button',{name:/CF7-05/}).click()
-  await desk.page.getByText('Chưa có quyết định kết thúc').waitFor()
-  assert.equal(await button(desk,'Hoàn thiện hồ sơ').count(),0)
-  assert.equal(await button(desk,'Yêu cầu bổ sung').count(),0)
-  await layout(desk,'thieu-quyet-dinh')
+  // CF7-05 has a completed visit in an active course. Only the visit can be reviewed.
+  const summaryPanel = desk.page.getByRole('region', { name: 'Tóm tắt hồ sơ' })
+  await summaryPanel.getByText('Kiểm giữa đợt', { exact: true }).waitFor()
+  await desk.page.getByText('Đối chiếu buổi điều trị với giấy gốc.').waitFor()
+  await button(desk, 'Đã kiểm buổi').waitFor()
+  await button(desk, 'Yêu cầu bổ sung').waitFor()
+  assert.equal(await button(desk, 'Hoàn thiện hồ sơ').count(), 0)
+  assert.equal(await button(desk, 'Ghi nhận ra viện').count(), 0)
+  assert.equal(await button(desk, 'Kết thúc và giao hồ sơ').count(), 0)
+  await layout(desk, 'kiem-giua-dot')
   await row(doctor).click()
   const before=await read(doctor)
   assert.equal(before.completed,1)
