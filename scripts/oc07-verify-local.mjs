@@ -26,6 +26,7 @@ function revision() {
     '--',
     'src',
     'scripts',
+    'deploy/uat',
     'tests',
     'Docs/requirements/templates/ClinicFlow-History-v1.xlsx',
     'package*.json',
@@ -72,7 +73,13 @@ for (const name of ['lint', 'typecheck', 'test', 'web:build']) {
   check(name.replace(':', '-'), [npm, 'run', name])
 }
 const built = await buildInventory()
-check('candidate-check', ['--test', 'scripts/web/check-candidate.mjs'])
+check('candidate-check', [
+  '--env-file=.env',
+  '--test',
+  'scripts/web/check-candidate.mjs',
+  'scripts/web/check-uat.mjs',
+  'scripts/web/check-delivery.mjs'
+])
 check('test-pg', [npm, 'run', 'test:pg'])
 for (const name of ['schema-check', 'journey']) check(name, ['--env-file=.env', 'scripts/oc07-' + name + '.mjs'])
 for (const flag of ['combined-discharge', 'record-recheck', 'paper-closure', 'shared-exit']) {
@@ -81,6 +88,7 @@ for (const flag of ['combined-discharge', 'record-recheck', 'paper-closure', 'sh
 check('web-access', ['--env-file=.env', 'scripts/web-access-smoke.mjs'])
 check('report-stations', ['--env-file=.env', 'scripts/oc07-team-smoke.mjs', '--overview'])
 check('upgrade-stations', ['--env-file=.env', 'scripts/oc07-station-smoke.mjs', '--upgrade', '--renew', '--disconnect'])
+check('station-rights', ['--env-file=.env', 'scripts/oc07-station-smoke.mjs', '--rights'])
 check('review-race', [
   '--env-file=.env',
   'scripts/oc07-clinical-smoke.mjs',

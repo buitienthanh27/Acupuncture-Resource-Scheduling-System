@@ -23,14 +23,20 @@ const runtime = new Pool(db.restricted.db)
 const output = process.env.CLINICFLOW_SHOTS
 const interrupt = process.argv.includes('--disconnect')
 let withheldStatus
-let web, host, browser
+let web, host, browser, management
 try {
   const password = randomUUID()
   const upgrade = process.argv.includes('--upgrade')
-  await demoFixture(db).seed(password, { keepLegacySessions: upgrade })
+  if (process.argv.includes('--rights')) {
+    if (upgrade) throw Error('Run the upgrade and account revocation drills separately')
+    const { startLocalWeb } = await import('./web.mjs')
+    // The management listener and mTLS stations share only the synthetic database.
+    // This script owns its cleanup, after both listeners have closed.
+    management = await startLocalWeb({ port: 0, password, createDb: async () => ({ ...db, close: async () => {} }) })
+  } else await demoFixture(db).seed(password, { keepLegacySessions: upgrade })
   const legacyBaseline = upgrade ? await baseline(db.pool, db) : undefined
   if (upgrade) assert.ok(legacyBaseline.active.length > 0 && legacyBaseline.data.treatment_session_steps.count > 0)
-  await seedPositions(db, false, false, { legacyBaseline })
+  if (!management) await seedPositions(db, false, false, { legacyBaseline })
   if (upgrade) {
     await verify(db.pool, db, 'web')
     assert.equal(
@@ -84,6 +90,9 @@ try {
     page.on('response', (res) => {
       if (res.status() >= 400) console.info(new URL(res.url()).pathname, res.status())
     })
+    return signIn(page, username)
+  }
+  async function signIn(page, username) {
     await page.goto(origin + '/login')
     await page.locator('[name=username]').fill(username)
     await page.locator('[name=password]').fill(password)
@@ -96,6 +105,12 @@ try {
     return page
   }
   const desk = await login(tls.b, 'dispatch', 1440, 900)
+  if (management) {
+    const { rehearseRights } = await import('./demo/station-rights.mjs')
+    const enroll = async (peer) =>
+      web.administration.register.execute(adminDigest, peer.fingerprint, Date.now() + 3600000)
+    await rehearseRights({ management, db, tls, enroll, login, signIn, desk, capture, browser })
+  }
   const phone = await login(tls.a, 'guide', 390, 844)
   const start = phone.getByRole('button', { name: 'Đón người bệnh', exact: true })
   const finish = phone.getByRole('button', { name: 'Hoàn tất hướng dẫn', exact: true })
@@ -281,5 +296,6 @@ try {
   web?.events.close()
   await host?.close()
   await runtime.end()
+  await management?.close()
   await db.close()
 }

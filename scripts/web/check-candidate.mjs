@@ -56,6 +56,7 @@ test('Local handoff refuses incomplete, unrelated or altered evidence even if al
   const { checks } = evidence
   for (const invalid of [
     checks.slice(1),
+    checks.filter((check) => check.name !== 'station-rights'),
     [...checks, checks[0]],
     checks.toReversed(),
     checks.with(1, { ...checks[1], exit: 1 }),

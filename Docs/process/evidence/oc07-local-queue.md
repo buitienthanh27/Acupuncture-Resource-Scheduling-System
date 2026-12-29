@@ -1,6 +1,6 @@
 # OC-07 · 73 mục còn mở trước khi xét phát hành
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [003ab7c](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/003ab7ca628f2e929bf9e6e5774493491b6bc1e5) ngày 29/12/2026. Có 182/255 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [8cad325](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/8cad32517040d9457ca77ef28f1638f4b4ff9e58) ngày 29/12/2026. Có 182/255 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
 
 **36 mục** cần bằng chứng, hạ tầng hoặc kiểm thực tế, gồm cả 5.3 và các cổng phát hành. **21 mục** hoãn toàn phần. **16 mục** có cả phần đang áp dụng và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
 
@@ -18,11 +18,11 @@
 | Đã hoãn | 1.15, 2.19, 2.20, 2.21, 3.7, 3.8, 4.30, 4.31, 4.32, 4.33, 4.42, 5.19, 5.20, 5.21, 6.17, 7.27, 7.37, 7.38 | Đợt sau mới chốt giá, công, phân bổ, sửa giá, đối soát tiền và tệp giá trị. Không cộng tiền vào báo cáo vận hành. |
 | Ghép phần hoãn | 1.20, 4.35, 5.24, 6.18, 6.21, 7.40, 7.42, 7.46, 8.18, 8.20 | Giữ bằng chứng riêng cho chồng pha, công tắc, kỳ, thu hồi quyền, khôi phục và báo cáo hoạt động. Còn phần giá, phân bổ hoặc ảnh. 1.20 và 8.20 cần mẫu đối chiếu từ cơ sở. |
 | Đã hoãn | 8.8 | Chưa thử Cloudinary. Chỉ dùng đích thử khi chủ dự án mở lại phạm vi. |
-| VPS và phục hồi | 1.18, 8.1, 8.2, 8.3, 8.4, 8.6, 8.7, 8.21 | Chờ máy và tên miền thử. Kiểm cài đặt, nâng cấp, quay lui, khởi động lại, HTTPS, gia hạn, API và SSE qua hai mạng. |
-| VPS và phục hồi | 8.9, 8.10, 8.22, 8.23, 8.24 | Diễn tập với chủ giữ khóa và máy phục hồi riêng. Đo cron qua nửa đêm, chạy bù, WAL, hai bản tốt, dung lượng, RPO và RTO đến lúc đối chiếu xong. |
+| VPS và phục hồi | 1.18, 8.1, 8.2, 8.3, 8.4, 8.6, 8.7, 8.21 | Đã [kiểm mTLS từ một PC qua Internet](oc07-94-vps.md#kiểm-vps-thử-qua-internet--29122026) trên máy dùng chung. Chờ máy và hai mạng đích để kiểm cài, nâng cấp, quay lui, khởi động lại, HTTPS, gia hạn, API và SSE. Không restart host có Transport. |
+| VPS và phục hồi | 8.9, 8.10, 8.22, 8.23, 8.24 | Đã [thử trên NVMe PC](oc07-write-load.md). Hoãn SSD riêng theo yêu cầu của chủ dự án. Còn diễn tập với chủ giữ khóa và máy phục hồi riêng. Đo cron qua nửa đêm, chạy bù, WAL, hai bản tốt, dung lượng, RPO và RTO đến lúc đối chiếu xong. |
 | Ghép phần hoãn | 8.17 | [Đã kiểm hai phiên](oc07-report-stations.md) trên báo cáo vận hành, ngày và ra viện. Chờ POS-22-S3 về báo cáo giá trị bảy trang, cùng 5.21 và 7.37. |
-| Thiết bị và UAT | 6.11, 7.41, 8.13, 8.16, 8.19, 8.25 | Chạy hai thiết bị đích và trạm dùng chung với dữ liệu giả. Kiểm thu hồi, mất Internet trước và sau ghi, tranh chấp và trạng thái sau tải lại. |
-| Thiết bị và UAT | 8.11, 8.12 | [Đã thử 20 phiên và báo cáo khi sao lưu](oc07-gates-checks.md). Đo lại độ trễ và tài nguyên theo hồ sơ tải được chốt sau thăm dò 1.2 và 1.6. |
+| Thiết bị và UAT | 6.11, 7.41, 8.13, 8.16, 8.19, 8.25 | [Đã kiểm thu hồi quyền, lệnh đang chờ và máy chung trên PC](oc07-station-rights.md). Cần hai thiết bị đích và trạm dùng chung với dữ liệu giả. Kiểm thu hồi, mất Internet trước và sau ghi, tranh chấp và trạng thái sau tải lại. |
+| Thiết bị và UAT | 8.11, 8.12 | [Đã thử 20 phiên](oc07-gates-checks.md), [ghi đồng thời trên VPS](oc07-write-load.md) và [đo riêng SSE, che dữ liệu](oc07-station-rights.md). Đo lại độ trễ và tài nguyên theo hồ sơ tải được chốt sau thăm dò 1.2 và 1.6. |
 | Thiết bị và UAT | 8.14, 9.3 | Đại diện sáu vị trí diễn lại ca khám và ngoại lệ trên bản được chọn. Người phụ trách ký kết quả của chính họ. [Bốn ca 9.3 và phiếu ghi kết quả](oc07-93-uat.md). |
 | Phát hành | 9.4, 9.5, 9.6 | Rà G5 đúng phiên bản đích trước khi G6 quyết định phát hành theo bằng chứng. Khi có quyền triển khai riêng mới chuyển dữ liệu và thử từng vai trò sau phát hành theo G7. |
 

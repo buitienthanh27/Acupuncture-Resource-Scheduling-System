@@ -23,6 +23,7 @@ export const requiredChecks = [
   'web-access',
   'report-stations',
   'upgrade-stations',
+  'station-rights',
   'review-race',
   'one-bed'
 ]
