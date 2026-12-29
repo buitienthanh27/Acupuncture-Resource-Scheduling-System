@@ -1,0 +1,37 @@
+[Unit]
+Description=ClinicFlow OC-07 synthetic workstation trial
+After=network.target clinicflow-pg.service
+Requires=clinicflow-pg.service
+RequiresMountsFor=/srv/clinicflow-uat
+AssertPathIsMountPoint=/srv/clinicflow-uat
+
+[Service]
+Slice=clinicflow.slice
+MemoryHigh=768M
+MemoryMax=1024M
+Type=notify
+NotifyAccess=all
+User=clinicflow_uat_web
+Group=clinicflow_uat_web
+SupplementaryGroups=clinicflow_release
+Environment=NODE_ENV=production
+WorkingDirectory=/srv/clinicflow-uat/app
+ExecStart=/bin/bash /usr/local/lib/clinicflow/run.sh
+TimeoutStartSec=40
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

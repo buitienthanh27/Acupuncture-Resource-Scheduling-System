@@ -1,5 +1,7 @@
 # ClinicFlow Web
 
+[Chuẩn bị VPS và CI/CD thử](deploy/uat/README.md) · [27 kịch bản nghiệm thu 9.4](Docs/process/evidence/oc07-94-vps.md)
+
 Dùng Node.js 24.21.0, npm 12.2.2 và Docker Desktop ở chế độ Linux containers. Từ thư mục dự án, chạy PowerShell.
 
 ```powershell

@@ -1,0 +1,126 @@
+name: ClinicFlow web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      OPENSPEC_TELEMETRY: '0'
+      CLINICFLOW_DB_NAME: clinicflow_test
+      CLINICFLOW_TEST_DB: clinicflow_test
+      CLINICFLOW_DB_USER: clinicflow_dev
+      CLINICFLOW_DB_PORT: '55438'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    outputs:
+      archive: ${{ steps.pack.outputs.archive }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Install locked dependencies and isolated OpenSpec CLI
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund npm@12.2.2 @fission-ai/openspec@2.0.0
+          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "OPENSPEC_CLI=$RUNNER_TEMP/tools/node_modules/@fission-ai/openspec/bin/openspec.js" >> "$GITHUB_ENV"
+          mkdir -p tmp
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "CLINICFLOW_DB_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Verify specs, architecture and tests
+        run: |
+          npm ci --no-fund --no-audit
+          node "$OPENSPEC_CLI" validate --all --strict --json --no-interactive
+          node "$OPENSPEC_CLI" schema validate intent-driven --json
+          node "$OPENSPEC_CLI" doctor --json
+          node scripts/check-process.mjs
+          bash -n deploy/uat/dispatch.sh
+          bash -n deploy/uat/run.sh
+          python3 -B deploy/uat/test_observe.py
+          python3 -B deploy/uat/observe.py > "$RUNNER_TEMP/clinicflow-observe-smoke.json"
+          npm run lint
+          npm run typecheck
+          npm test
+      - name: PostgreSQL 18, bundle, mTLS and station regression
+        run: |
+          npm run db:up
+          npm run test:pg
+          npm run web:build
+          node --test scripts/web/check-candidate.mjs scripts/web/check-uat.mjs scripts/web/check-delivery.mjs
+          CLINICFLOW_BROWSER="$(command -v google-chrome)" node scripts/oc07-station-smoke.mjs --renew --disconnect
+      - name: Build the reviewed file set
+        id: pack
+        run: |
+          digest=$(node scripts/web/bundle-uat.mjs tmp/uat "$GITHUB_SHA")
+          echo "archive=$digest" >> "$GITHUB_OUTPUT"
+          echo "Commit $GITHUB_SHA · SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
+      - id: upload
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: clinicflow-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            tmp/uat/clinicflow.tar.gz
+            tmp/uat/inventory.json
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.OC07_UAT_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: clinicflow-uat
+    concurrency:
+      group: clinicflow-uat
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact }}
+          merge-multiple: true
+      - name: Verify artifact and current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.verify.outputs.archive }}
+        run: |
+          [[ "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          echo "$DIGEST  clinicflow.tar.gz" | sha256sum -c -
+          jq -e --arg rev "$GITHUB_SHA" --arg sha "$DIGEST" '.revision == $rev and .sha256 == $sha' inventory.json
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Send to restricted UAT receiver
+        env:
+          HOST: ${{ vars.UAT_HOST }}
+          PORT: ${{ vars.UAT_PORT }}
+          SSH_KEY: ${{ secrets.UAT_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.UAT_KNOWN_HOSTS }}
+          DIGEST: ${{ needs.verify.outputs.archive }}
+        run: |
+          set -euo pipefail
+          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$PORT" =~ ^[1-9][0-9]{0,4}$ && "$PORT" -le 65535 ]]
+          test -n "$SSH_KEY"
+          test -n "$KNOWN_HOSTS"
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -f "$tmp/key" "$tmp/hosts"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$tmp/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$tmp/hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          ssh -T -F /dev/null -i "$tmp/key" -p "$PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/hosts" -o GlobalKnownHostsFile=/dev/null \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 "clinicflow_deploy@$HOST" \
+            "install $GITHUB_SHA $DIGEST $GITHUB_RUN_NUMBER" < clinicflow.tar.gz

@@ -1,0 +1,2 @@
+Defaults!/usr/local/lib/clinicflow/dispatch.sh env_keep += "SSH_ORIGINAL_COMMAND"
+clinicflow_deploy ALL=(root) NOPASSWD: /usr/local/lib/clinicflow/dispatch.sh "", /usr/bin/systemctl restart clinicflow-uat.service

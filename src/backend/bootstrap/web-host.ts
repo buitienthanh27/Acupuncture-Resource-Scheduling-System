@@ -3,12 +3,14 @@ import { createServer, type ServerOptions } from 'node:https'
 import type { RequestListener } from 'node:http'
 import type { WebEndpoint } from '../config/web.js'
 
-// Local OC-07 verification only. No IPC or request disconnect controls the server.
+// Always loopback. A TCP relay may forward the original TLS stream for UAT.
 export async function startWebHost(
   host: WebEndpoint,
   tls: Required<Pick<ServerOptions, 'cert' | 'key' | 'ca'>>,
-  handler: RequestListener
+  handler: RequestListener,
+  port = 0
 ) {
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid listener port')
   if (host.kind !== 'HOST' || !tls.cert || !tls.key || !tls.ca) throw new Error('Invalid web host')
   let stopping: Promise<void> | undefined
   const server = createServer(
@@ -28,7 +30,7 @@ export async function startWebHost(
       handler(req, res)
     }
   )
-  server.listen(0, '127.0.0.1')
+  server.listen(port, '127.0.0.1')
   await once(server, 'listening')
   const addr = server.address()
   if (!addr || typeof addr === 'string') throw new Error('Invalid web listener')

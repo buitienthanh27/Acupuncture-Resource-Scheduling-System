@@ -466,3 +466,9 @@ Loại việc trong CSDL vẫn là RECORDS. Kiểm vị trí đang mở, ngườ
 - Trước đăng nhập, đối chiếu nguồn, mã cơ sở và phiên bản qua `GET /api/v1/system/client`. Chỉ cổng thử độc lập dùng localhost. Trên host HTTPS kiểm chứng thư và quyền của thiết bị ở máy chủ. Metadata của trang dùng phát hiện sai đích, không cấp quyền. Không tự đăng ký máy từ giao diện đăng nhập.
 - Khi phát hiện mất mạng, gỡ nội dung khỏi DOM. Chỉ giữ giá trị biểu mẫu được chọn trong RAM của tab. Không lưu mật khẩu hoặc mã tạm. Trước khi hiện lại, kiểm tài khoản, dấu phiên, vị trí, quyền và thời hạn, đọc bản hiện hành và chặn ghi khi xung đột. Không tự gửi nháp. SSE cập nhật quyền thấy chức năng và yêu cầu kiểm lại phiên khi luồng đóng. Thông báo thành công chỉ phát từ kết quả lệnh.
 - Trình duyệt hẹp dùng menu phủ đến 920 px và các dòng có nhãn riêng đến 760 px. Nút điều khiển ngăn tách khỏi vùng cuộn. [Kịch bản và bằng chứng](../../../Docs/process/evidence/oc07-system-responsive.md).
+
+### Chuẩn bị 9.4 · LAN-06-S1 · Tự động hóa trên main
+
+CI chạy kiểm thử và đóng gói từ cùng một bản nguồn. Chỉ chuyển gói đúng SHA và dấu kiểm tới môi trường UAT được bật riêng, khóa theo máy và dừng khi môi trường, phiên bản dữ liệu hoặc kiểm tra trạm không khớp. Không thay quyết định G6 hay tự động hóa 9.5. [Hướng dẫn](../../../deploy/uat/README.md) · [Ca tại cơ sở](../../../Docs/process/evidence/oc07-94-vps.md).
+
+8.12 và 9.4 dùng ngân sách thử 4 GiB RAM và 50 GB SSD. Khảo sát chỉ đọc trước trên VPS miễn phí 16 GB đang có hai dự án. Máy này chỉ dùng cho UAT với dữ liệu giả. Chọn mua VPS riêng cho khách hàng sau khi đo và kiểm lại trên hạ tầng đích trước G6. Tách cụm PostgreSQL, mount, nhóm systemd và khóa bot. Dùng loopback cùng đường hầm SSH cho lần đầu. Không chiếm 80/443, không thay dịch vụ sẵn có. Đo nền và đo tăng thêm, chốt ngưỡng rồi đo lại trước khi kết luận. Thiếu cách ly thì dừng trước cài đặt.

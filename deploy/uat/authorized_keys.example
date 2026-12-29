@@ -1,0 +1,1 @@
+restrict,command="/usr/bin/flock -n /srv/clinicflow-uat/app/deploy.lock /usr/bin/sudo -n /usr/local/lib/clinicflow/dispatch.sh" ssh-ed25519 REPLACE_WITH_PUBLIC_KEY_ONLY clinicflow-uat-actions

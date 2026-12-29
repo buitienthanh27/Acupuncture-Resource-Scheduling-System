@@ -6,7 +6,9 @@
 
 ## Chọn cấu hình
 
-Đề xuất khởi điểm **4 vCPU, RAM 16 GB, 200 GB NVMe có thể mở rộng**. Nếu phải mua đĩa cố định và muốn dự trù kịch bản cao bên dưới, xét 320 GB. Ưu tiên gói cho tăng đĩa và RAM tại chỗ, xuất dữ liệu để chuyển máy, có quyền quản trị, theo dõi tài nguyên và kênh phục hồi khi không truy cập được máy. Chưa có số đo sản xuất để bảo đảm cấu hình cố định trong 10 năm. Không cần thêm tên miền riêng cho API.
+**29/12/2026 · Ngân sách thử đã chốt**. Thử 4 GiB RAM, SSD 50 GB. VPS miễn phí 16 GB có hai dự án chỉ phục vụ thử nghiệm ClinicFlow. Đo tải nền của máy trước khi chạy thử. Sau khi đo, mua VPS riêng cho khách hàng và kiểm lại trên máy đó trước khi vận hành. Dùng nhóm dịch vụ riêng tối đa 3 GiB và một lõi CPU, dự trù 1 GiB cho OS khi ước tính máy riêng. Web qua đường hầm SSH, cụm PostgreSQL 18 riêng, không dùng CSDL hay proxy của hai dự án. Xem [cấu hình và cách đo](../../deploy/uat/README.md). Nếu không đủ tài nguyên cô lập thì dừng ở khảo sát. Mức 50 GB chưa đáp ứng dự toán dài hạn bên dưới. Đo dung lượng thật qua vòng sao lưu trước khi chọn máy vận hành.
+
+**Dự toán dài hạn ban đầu**. Mốc tham khảo **4 vCPU, RAM 16 GB, 200 GB NVMe có thể mở rộng**. Nếu phải mua đĩa cố định và muốn dự trù kịch bản cao bên dưới, xét 320 GB. Ưu tiên gói cho tăng đĩa và RAM tại chỗ, xuất dữ liệu để chuyển máy, có quyền quản trị, theo dõi tài nguyên và kênh phục hồi khi không truy cập được máy. Chưa có số đo sản xuất để bảo đảm cấu hình cố định trong 10 năm. Không cần thêm tên miền riêng cho API.
 
 | Thành phần | Cách vận hành đề nghị |
 |---|---|

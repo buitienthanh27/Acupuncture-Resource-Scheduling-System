@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-UAT · Tự động kiểm tra main và triển khai thử có điều kiện
+
+Khi đẩy main lên GitHub, chạy CI trên dữ liệu giả và đóng gói đúng SHA. Thử ngân sách 4 GiB RAM, 50 GB SSD trên VPS miễn phí 16 GB đang có hai dự án. Máy này chỉ dùng để thử với dữ liệu giả. Khách hàng sẽ dùng VPS riêng, mua sau khi đo tải. Khảo sát SSH chỉ đọc trước, cô lập dịch vụ, đĩa và PostgreSQL, giữ nguyên mạng và dịch vụ cũ. CD chỉ đến môi trường thử khi đã kiểm cách ly, đúng khóa và bật riêng. Khóa cập nhật trong ca thử. Chưa có quyền chuyển dữ liệu, nâng CSDL tự động hay phát hành thật. [Chuẩn bị 9.4](evidence/oc07-94-vps.md).
+
 ## OC07-PAPER · Phiếu dự phòng trên web · 29/12/2026
 
 Đã chốt [POS-24-S6](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md). Quyền in, xem trước và ghi cấp riêng cho Tiếp nhận, Hồ sơ, Bác sĩ. Chỉ Bác sĩ được liên kết đúng nhân viên đang hoạt động và đủ năng lực khám mới có thể được cấp xác minh. Cả bốn mặc định tắt. Quyền tác vụ thuộc vị trí hiện hành và phải nằm trong mẫu nếu có. Tắt nhập Excel không tắt phiếu giấy. Ghi và xác minh cần quyền xem trước. Không lấy vai trò quản trị hay chức danh thay cho căn cứ chuyên môn. Khi mất mạng dùng phiếu đã in, nối lại rồi đối chiếu trước khi ghi. [Kiểm thử trước ca](evidence/oc07-paper-preflight.md).

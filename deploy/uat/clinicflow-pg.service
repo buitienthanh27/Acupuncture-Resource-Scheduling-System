@@ -1,0 +1,31 @@
+[Unit]
+Description=Dedicated ClinicFlow PostgreSQL 18 trial cluster
+After=local-fs.target
+RequiresMountsFor=/srv/clinicflow-uat
+AssertPathIsMountPoint=/srv/clinicflow-uat
+
+[Service]
+Slice=clinicflow.slice
+Type=notify
+User=clinicflow_pg
+Group=clinicflow_pg
+RuntimeDirectory=clinicflow-pg
+RuntimeDirectoryMode=0755
+ExecStart=/usr/lib/postgresql/18/bin/postgres -D /srv/clinicflow-uat/pgdata -c config_file=/etc/clinicflow-uat/postgresql.conf
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutStopSec=180
+MemoryHigh=1280M
+MemoryMax=1536M
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/clinicflow-uat/pgdata -/srv/clinicflow-uat/wal
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+CapabilityBoundingSet=

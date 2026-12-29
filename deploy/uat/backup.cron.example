@@ -1,0 +1,4 @@
+# /etc/cron.d/clinicflow-uat only after verification. UTC daemon only.
+# If daemon time is Asia/Ho_Chi_Minh use 0 0 instead. Do not change the shared clock.
+0 17 * * * root /usr/bin/systemctl start clinicflow-backup@daily.service
+@reboot root /usr/bin/systemctl start clinicflow-backup@catch-up.service

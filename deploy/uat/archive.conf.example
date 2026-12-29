@@ -1,0 +1,4 @@
+# Do not install before the separate WAL tool, path and keys are ready.
+archive_mode = on
+archive_timeout = 300s
+archive_command = '/opt/clinicflow-uat/node/bin/node /opt/clinicflow-uat/ops/scripts/web/wal.mjs /etc/clinicflow-uat/wal.json "%p" "%f"'

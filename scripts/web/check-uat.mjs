@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { test } from 'node:test'
+import { Pool } from 'pg'
+import { certificates, hostConfig, call } from '../../tests/web-certificates.ts'
+import { batchSha256, physicalTables } from '../web-migrations.mjs'
+import { composeWebAccess } from '../../dist/backend/bootstrap/web-access.js'
+import { PgUnitOfWork } from '../../dist/backend/infrastructure/database/pg-unit-of-work.js'
+import { secrets } from '../../dist/backend/infrastructure/security/argon.js'
+import { sandbox } from '../demo/database.mjs'
+import { demoFixture } from '../demo/seed.mjs'
+import { seedPositions } from '../demo/positions.mjs'
+import { openStream } from '../demo/renew-station.mjs'
+import { serveUat, verifyDatabase, target, uatPool } from './uat.mjs'
+
+test('UAT requires synthetic environment, HTTPS test host, pinned batch and exact DB role', async () => {
+  const good = {
+    environment: 'synthetic-uat',
+    origin: 'https://uat.clinic.test',
+    datasetId: randomUUID(),
+    epoch: randomUUID(),
+    migrationBatch: batchSha256
+  }
+  assert.deepEqual(target.parse(good), good)
+  assert.equal(target.safeParse({ ...good, origin: good.origin + ':18443' }).success, true)
+  assert.equal(uatPool.max, 8)
+  assert.equal(uatPool.port, 55439)
+  assert.equal(uatPool.host, '/run/clinicflow-pg')
+  for (const change of [
+    { origin: good.origin + ':5432' },
+    { environment: 'production' },
+    { origin: 'https://clinic.test' },
+    { origin: 'http://uat.clinic.test' },
+    { origin: 'https://uat.clinic.test/path' },
+    { migrationBatch: 'other' },
+    { password: 'unexpected' }
+  ])
+    assert.equal(target.safeParse({ ...good, ...change }).success, false)
+  const info = {
+    db: 'clinicflow_uat',
+    actor: 'clinicflow_uat_web',
+    namespace: 'clinicflow',
+    safe: true,
+    version: 180000,
+    tables: physicalTables
+  }
+  const check = (change) => verifyDatabase({ query: async () => ({ rows: [{ ...info, ...change }] }) })
+  await check({})
+  for (const change of [
+    { db: 'production' },
+    { actor: 'postgres' },
+    { safe: false },
+    { namespace: 'public' },
+    { version: 170001 },
+    { tables: 26 }
+  ])
+    await assert.rejects(check(change), /DATABASE_REFUSED/)
+})
+
+test('Loopback UAT on PostgreSQL 18 refuses unregistered station and stale state, then restarts on same port', async (t) => {
+  const db = await sandbox()
+  t.after(() => db.close())
+  const pool = new Pool({ ...db.restricted.db, max: uatPool.max })
+  t.after(() => pool.end())
+  const password = randomUUID()
+  await demoFixture(db).seed(password)
+  await seedPositions(db, false, false)
+  const tls = await certificates()
+  const endpoint = { ...hostConfig, datasetId: db.datasetId }
+  const cfg = { ...endpoint, epoch: db.epoch }
+  await assert.rejects(verifyDatabase(pool), /DATABASE_REFUSED/)
+  const start = (change = {}, port = 0) => serveUat(pool, { ...cfg, ...change }, tls.server, tls.a, port)
+  await assert.rejects(start({ datasetId: randomUUID() }), /STATE_REFUSED/)
+  await assert.rejects(start({ epoch: randomUUID() }), /STATE_REFUSED/)
+  await assert.rejects(start({}, 65536), /listener port/)
+  await assert.rejects(start(), /PROBE_FAILED/)
+  const web = composeWebAccess(new PgUnitOfWork(pool), endpoint, {
+    failureLimit: 5,
+    cooldownMs: 60000,
+    attemptsPerMinute: 20
+  })
+  t.after(() => web.events.close())
+  const digest = secrets.digest(randomUUID())
+  await db.pool.query(
+    `INSERT INTO user_sessions (id,recovery_epoch,user_id,token_sha256,expires_at)
+      SELECT uuidv4(),$1,id,$2,clock_timestamp()+interval '1 hour' FROM users WHERE username='owner'`,
+    [db.epoch, digest]
+  )
+  await web.administration.register.execute(digest, tls.a.fingerprint, Date.now() + 3600000)
+  const tunnel = await start({ origin: endpoint.origin + ':18443' })
+  try {
+    assert.equal((await call(tunnel.port, tls.a, '/login')).status, 403)
+    assert.equal(
+      (
+        await call(tunnel.port, tls.a, '/login', {
+          Host: new URL(endpoint.origin).hostname + ':18443',
+          Origin: endpoint.origin + ':18443'
+        })
+      ).status,
+      200
+    )
+  } finally {
+    await tunnel.close()
+  }
+  const first = await start()
+  const { port } = first
+  t.after(() => first.close())
+  await assert.rejects(start({}, port), /EADDRINUSE/)
+  await assert.rejects(call(port, { ca: tls.server.ca }, '/login'))
+  assert.equal((await call(port, tls.b, '/login')).status, 403)
+  assert.equal((await call(port, tls.a, '/login', { Host: 'wrong.test' })).status, 403)
+  const headers = { 'X-ClinicFlow-Dataset': db.datasetId, 'X-ClinicFlow-Protocol': '1' }
+  const login = await call(port, tls.a, '/api/v1/auth/login', headers, {
+    username: 'guide',
+    password,
+    position: 'GUIDE'
+  })
+  assert.equal(login.status, 200)
+  const Cookie = login.headers['set-cookie'][0].split(';')[0]
+  const list = await call(port, tls.a, '/api/v1/worklist', { ...headers, Cookie })
+  assert.equal(list.status, 200)
+  assert.equal(JSON.parse(list.text).position, 'GUIDE')
+  const stream = await openStream(port, tls.a, db.datasetId, Cookie, tls.server.fingerprint)
+  stream.destroy()
+  await first.close()
+  const second = await start({}, port)
+  t.after(() => second.close())
+  assert.equal(second.port, port)
+  assert.equal((await call(port, tls.a, '/login')).status, 200)
+  assert.equal((await call(port, tls.a, '/api/v1/worklist', { ...headers, Cookie })).status, 401)
+})

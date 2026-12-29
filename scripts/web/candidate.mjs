@@ -81,6 +81,7 @@ export async function buildInventory(destination) {
     'package-lock.json',
     'scripts/web-migrations.mjs',
     'Docs/requirements/templates/ClinicFlow-History-v1.xlsx',
+    'scripts/web/uat.mjs',
     'scripts/web/physical-base.mjs',
     'scripts/web/backup.mjs',
     'scripts/web/backup-paths.mjs',

@@ -1,0 +1,26 @@
+[Unit]
+Description=ClinicFlow approved backup (%i)
+After=clinicflow-pg.service
+Requires=clinicflow-pg.service
+RequiresMountsFor=/srv/clinicflow-uat
+AssertPathIsMountPoint=/srv/clinicflow-uat
+AssertPathExists=/etc/clinicflow-uat/archive.conf
+AssertPathExists=/etc/clinicflow-uat/backup.json
+
+[Service]
+Type=oneshot
+User=clinicflow_backup
+Group=clinicflow_backup
+Slice=clinicflow.slice
+CPUWeight=10
+IOWeight=10
+MemoryMax=512M
+UMask=0077
+Environment=PATH=/opt/clinicflow-uat/node/bin:/usr/bin:/bin
+Environment=TMPDIR=/srv/clinicflow-uat/scratch
+ExecStart=/opt/clinicflow-uat/node/bin/node --max-old-space-size=256 /opt/clinicflow-uat/ops/scripts/web/backup.mjs /etc/clinicflow-uat/backup.json --%i
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/clinicflow-uat/backups /srv/clinicflow-uat/scratch

@@ -1,0 +1,13 @@
+[Unit]
+Description=ClinicFlow trial budget including PostgreSQL, deployment and backup
+
+[Slice]
+CPUAccounting=yes
+MemoryAccounting=yes
+IOAccounting=yes
+CPUQuota=100%
+CPUWeight=25
+IOWeight=25
+MemoryHigh=2560M
+MemoryMax=3072M
+MemorySwapMax=0
