@@ -1,16 +1,82 @@
-.panel {background:white;border:1px solid var(--line);padding:18px 22px;border-radius:14px}
-.panel h2 {margin-bottom:10px}
-.panel p {color:var(--muted);margin:12px 0}
-.row {display:grid;grid-template-columns:1fr 1fr 1.1fr;align-items:center;gap:16px;min-height:76px;padding:10px 0}
-.row+.row,.table td,.table th {border-top:1px solid var(--line)}
-.row small {display:block;margin-top:2px}
-.state {color:var(--muted);font-size:14px}
-.state:is([data-state=UP],[data-state=OK]){color:var(--teal)}
-.state:is([data-state=DOWN],[data-state=NO_SPACE],[data-state=MISSING]) {color:var(--red)}
-.state:is([data-state=LOW],[data-state=STALE]){color:var(--amber)}
-.table {width:100%;border-collapse:collapse;text-align:left}
-.table :is(td,th) {padding:12px 8px}
-@media(max-width:1239px){.panel{padding:12px 16px}.row{min-height:65px;gap:10px}.row,.table{font-size:14px}}
-.checklist{border:1px solid var(--line);border-radius:12px;background:white;overflow:auto;min-height:180px;flex:1;padding:0 18px}
-.checklist .row {grid-template-columns:1fr 2fr 1fr}
-.checklist .row>div:last-child {display:flex;align-items:center;gap:12px;justify-content:flex-end}
+.panel {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 18px 22px;
+  border-radius: 14px;
+}
+.panel h2 {
+  margin-bottom: 10px;
+}
+.panel p {
+  color: var(--muted);
+  margin: 12px 0;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.1fr;
+  align-items: center;
+  gap: 16px;
+  min-height: 76px;
+  padding: 10px 0;
+}
+.row + .row,
+.table td,
+.table th {
+  border-top: 1px solid var(--line);
+}
+.row small {
+  display: block;
+  margin-top: 2px;
+}
+.state {
+  color: var(--muted);
+  font-size: 14px;
+}
+.state:is([data-state='UP'], [data-state='OK']) {
+  color: var(--teal);
+}
+.state:is([data-state='DOWN'], [data-state='NO_SPACE'], [data-state='MISSING']) {
+  color: var(--red);
+}
+.state:is([data-state='LOW'], [data-state='STALE']) {
+  color: var(--amber);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.table :is(td, th) {
+  padding: 12px 8px;
+}
+@media (max-width: 1239px) {
+  .panel {
+    padding: 12px 16px;
+  }
+  .row {
+    min-height: 65px;
+    gap: 10px;
+  }
+  .row,
+  .table {
+    font-size: 14px;
+  }
+}
+.checklist {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  overflow: auto;
+  min-height: 180px;
+  flex: 1;
+  padding: 0 18px;
+}
+.checklist .row {
+  grid-template-columns: 1fr 2fr 1fr;
+}
+.checklist .row > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+}

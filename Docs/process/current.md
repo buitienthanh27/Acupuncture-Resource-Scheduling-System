@@ -2,6 +2,26 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-STYLE · Định dạng và kiểm tra mã · 29/12/2026
+
+Theo yêu cầu chủ dự án, dùng [Prettier](../../.prettierrc) và [EditorConfig](../../.editorconfig) theo ShopeeClone cho mã nguồn và kiểm thử. [ESLint](../../eslint.config.mjs) kiểm tra import kiểu và quy tắc React. Giữ kiểm tra ranh giới kiến trúc trong `npm run lint`. [Lệnh định dạng](../../README.md#kiểm-tra) chạy riêng. [Kết quả kiểm tra](evidence/oc07-style.md).
+
+Đã [xử lý 76 cảnh báo](evidence/oc07-style.md#rà-76-cảnh-báo-eslint) theo yêu cầu chủ dự án. Tách Hook khỏi component, giữ nguyên quy tắc ESLint và kiểm tra ranh giới import.
+
+## OC07-86 · Bảng điều phối · 29/12/2026
+
+[Kiểm 4.45 và 7.51](evidence/oc07-dispatch-ux.md) theo POS-28-S5/S6. Tách lượt đang xem khỏi lệnh duyệt nhóm. Khi phương án đổi phải xem lại. Phân biệt giờ kết thúc thủ thuật với giờ dự kiến trả giường. Giữ phê duyệt nhóm theo phiên bản và luồng thủ công có lý do. Chưa đo với nhân viên thật.
+
+[Đối chiếu Q01–Q09](evidence/oc07-dispatch-review-29.md) ghi nhận giới hạn dự báo khi hết giường, nhãn Đã giữ giường, duyệt nhóm gọn, điều phối màn nhỏ và chuyển động dùng chung. Chưa mở lệnh tách nhóm hay dự báo từ giường đang giữ.
+
+## OC07-85 · Kiểm hai trạm và đối chiếu gói thử · 29/12/2026
+
+[8.3, 8.16, 8.25 và 9.4](evidence/oc07-stations-g6.md) bổ sung kiểm nâng cấp, tab cũ, máy dùng chung, hai bác sĩ ghi trái chiều và hai quầy tranh một giường. G5 local kiểm 17 bước. Đối chiếu gói bằng dấu của `checks.json` giữ tách khỏi bản sao. Chưa nghiệm thu trên thiết bị đích hoặc chốt G6. Giữ nguyên quyền, quy trình chuyên môn và phạm vi hoãn.
+
+## OC07-84 · Quay lui và phục hồi trên local · 28/12/2026
+
+Mốc đã đẩy lên GitHub [f578262](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/f578262fe92a5a52a75a234b11500e52e2dca848) gồm 14 quyết định G1–G4. [Rà 73 mục](evidence/oc07-local-queue.md) và [kiểm quay lui, lưu WAL và phục hồi từng bản](evidence/oc07-web-pitr.md). Giữ điều kiện một nguồn ghi. Sau mốc có thay đổi phải cô lập và đối chiếu. Không bật lưu WAL trên dịch vụ đang dùng. Chờ kiểm trên máy tách biệt, đo đến hết OPS-05 và xét G6.
+
 ## OC07-G1-G4 · 28/12/2026
 
 Chủ dự án chọn [phương án A cho 14 mục](oc07-gates-local.md). Duyệt chuyển tiếp OC-01–06 và tiếp tục kiểm theo nhóm trên local. ADR-0001–0003 chấp nhận, 0004 chỉ thử chứng thư có điều kiện, 0005 hoãn, 0006 giữ ba danh mục. Ca thử đầu dùng Gợi ý. Cơ sở mới lấy kỳ 7 ngày lịch, nâng cấp giữ cấu hình. Khi tắt chức năng, kiểm quyền trước giao tệp. Không tự cấp thêm quyền hay bật nghiệp vụ hoãn.

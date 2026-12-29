@@ -1,16 +1,26 @@
 import { expect, it } from 'vitest'
-import { requireAssignedPosition, requireRecordRecipient, selectPosition, type PositionGrant }
-  from '../../src/backend/domain/identity/positions.js'
+import {
+  requireAssignedPosition,
+  requireRecordRecipient,
+  selectPosition,
+  type PositionGrant
+} from '../../src/backend/domain/identity/positions.js'
 import { confirmMeasurement } from '../../src/backend/domain/clinical/screening.js'
 import { recordCategoryDecision } from '../../src/backend/domain/clinical/category-review.js'
 
-const employee = { accountId: 'account', employeeId: 'staff', active: true,
-  canExamine: true, canTreat: true, medicalStaff: true }
+const employee = {
+  accountId: 'account',
+  employeeId: 'staff',
+  active: true,
+  canExamine: true,
+  canTreat: true,
+  medicalStaff: true
+}
 const grants: PositionGrant[] = [
   { position: 'DOCTOR', permissions: ['MEASURE', 'REVIEW_CATEGORY'] },
   { position: 'RECORDS', permissions: ['COMPLETE_RECORD'] },
   { position: 'GUIDE', permissions: [] },
-  { position: 'TECHNICIAN', permissions: [] },
+  { position: 'TECHNICIAN', permissions: [] }
 ]
 
 it('POS-01-S1/S2 scopes overlapping positions to the chosen context and actual assignment', () => {
@@ -35,8 +45,12 @@ it('POS-01-S1/S2 scopes overlapping positions to the chosen context and actual a
 it('POS-01-S3 rejects wrong, missing, inactive or unsuitable links without changing grants', () => {
   const before = structuredClone(grants)
   for (const position of ['DOCTOR', 'TECHNICIAN'] as const) {
-    for (const link of [null, { ...employee, active: false }, { ...employee, accountId: 'other' },
-      { ...employee, canTreat: false, canExamine: false }]) {
+    for (const link of [
+      null,
+      { ...employee, active: false },
+      { ...employee, accountId: 'other' },
+      { ...employee, canTreat: false, canExamine: false }
+    ]) {
       expect(() => selectPosition('account', grants, position, link)).toThrow('INVALID_EMPLOYEE_LINK')
     }
   }
@@ -61,7 +75,11 @@ it('POS-30-S1 cannot replace a records desk without an expressly authorized doct
   for (const person of [null, records, doctor]) {
     expect(() => requireRecordRecipient(false, person)).toThrow('RECORD_RECIPIENT_REQUIRED')
   }
-  const combined = selectPosition('account', [{ position: 'DOCTOR', permissions: ['COMPLETE_RECORD'] }],
-    'DOCTOR', employee)
+  const combined = selectPosition(
+    'account',
+    [{ position: 'DOCTOR', permissions: ['COMPLETE_RECORD'] }],
+    'DOCTOR',
+    employee
+  )
   expect(requireRecordRecipient(false, combined)).toBe('account')
 })

@@ -27,14 +27,20 @@ type Save = (state: Operations) => Promise<Change>
 type Prepare = (repo: CatalogStore, tx: Tx) => Promise<Save>
 
 // Acquire aggregate locks first. Only the returned save function may write, after the singleton check.
-export async function command(deps: Dependencies, identity: Identity, permission: Permission,
-  operation: string, payload: unknown, prepare: Prepare) {
+export async function command(
+  deps: Dependencies,
+  identity: Identity,
+  permission: Permission,
+  operation: string,
+  payload: unknown,
+  prepare: Prepare
+) {
   const action = { ...identity, operation, payload }
   check(identity.actor && identity.reason.trim() && identity.key, 'INVALID_COMMAND')
   const { security } = deps
   for (let attempt = 0; ; attempt++) {
     try {
-      const committed = await deps.uow.run(async tx => {
+      const committed = await deps.uow.run(async (tx) => {
         const repo = deps.catalog.forTransaction(tx)
         const initial = await repo.operations(false)
         verifyBinding(initial.datasetId, deps.datasetId)
@@ -50,15 +56,24 @@ export async function command(deps: Dependencies, identity: Identity, permission
         await security.require(tx, identity.actor, permission)
         const change = await save(state)
         const next = await repo.advance(identity.actor, change.config ?? true)
-        await security.record(tx, { actor: identity.actor, reason: identity.reason, at: state.now,
-          event: change.event ?? operation, before: change.before, after: change.after })
+        await security.record(tx, {
+          actor: identity.actor,
+          reason: identity.reason,
+          at: state.now,
+          event: change.event ?? operation,
+          before: change.before,
+          after: change.after
+        })
         const result = { ...next, pending: change.pending ?? false, value: change.after }
         await security.remember(tx, action, result)
         return { result, changed: true }
       })
       if (committed.changed) {
-        try { deps.publish({ operation, revision: committed.result.revision, value: committed.result.value }) }
-        catch { deps.notifyFailure() }
+        try {
+          deps.publish({ operation, revision: committed.result.revision, value: committed.result.value })
+        } catch {
+          deps.notifyFailure()
+        }
       }
       return committed.result
     } catch (error) {

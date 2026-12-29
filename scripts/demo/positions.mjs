@@ -1,4 +1,4 @@
-import {migrateWorkstations} from '../web-migrations.mjs'
+import { migrateWorkstations } from '../web-migrations.mjs'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { Pool } from 'pg'
@@ -7,14 +7,18 @@ import { secrets } from '../../dist/backend/infrastructure/security/argon.js'
 import { composeWebAccess } from '../../dist/backend/bootstrap/web-access.js'
 
 // Only used after sandbox() has checked the database and created its disposable schema.
-export async function seedPositions(db,team=false,dispatch=false,{emptyQueue=false}={}) {
-  const client=await db.pool.connect()
+export async function seedPositions(db, team = false, dispatch = false, { emptyQueue = false, legacyBaseline } = {}) {
+  const client = await db.pool.connect()
   try {
     await client.query('BEGIN')
-    await migrateWorkstations(client,db.role)
-    if(emptyQueue)await client.query("SET LOCAL clinicflow.fixture_empty_queue='on'")
-    await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql','utf8'))
-    await client.query(await readFile('tests/integration/fixtures/oc07-conditions.sql','utf8'))
+    if (legacyBaseline) {
+      // Verify the real migration before inserting any demonstration positions or grants.
+      const { rehearseUpgrade } = await import('./schema-manifest.mjs')
+      await rehearseUpgrade(client, db, legacyBaseline)
+    } else await migrateWorkstations(client, db.role)
+    if (emptyQueue) await client.query("SET LOCAL clinicflow.fixture_empty_queue='on'")
+    await client.query(await readFile('tests/integration/fixtures/oc07-worklist.sql', 'utf8'))
+    await client.query(await readFile('tests/integration/fixtures/oc07-conditions.sql', 'utf8'))
     // Only the isolated local dataset gets this illustrative approval and synthetic technician.
     await client.query(`
       UPDATE user_positions SET permissions=permissions||ARRAY['DISPATCH_MODE','RESUME_AUTO']
@@ -41,34 +45,59 @@ export async function seedPositions(db,team=false,dispatch=false,{emptyQueue=fal
       UPDATE employee_qualifications SET can_perform_setup=true,can_perform_closeout=true
         WHERE employee_id=(SELECT id FROM employees WHERE code='CF7-T2');
     `)
-    if(!emptyQueue)await client.query(await readFile('scripts/demo/active-bed.sql','utf8'))
-    if(dispatch)await client.query("SET LOCAL clinicflow.demo_ten='on'")
-    if(team||dispatch)await client.query(await readFile('scripts/demo/team.sql','utf8'))
-    if(dispatch)await client.query(await readFile('scripts/demo/dispatch.sql','utf8'))
+    if (!emptyQueue) await client.query(await readFile('scripts/demo/active-bed.sql', 'utf8'))
+    if (dispatch) await client.query("SET LOCAL clinicflow.demo_ten='on'")
+    if (team || dispatch) await client.query(await readFile('scripts/demo/team.sql', 'utf8'))
+    if (dispatch) await client.query(await readFile('scripts/demo/dispatch.sql', 'utf8'))
     await client.query('COMMIT')
-  } catch(error) {
+  } catch (error) {
     await client.query('ROLLBACK')
     throw error
-  } finally {client.release()}
+  } finally {
+    client.release()
+  }
 }
 
-export function localPortal(db,origin,desk,limits,events,legacyPolicy,periodPolicy) {
-  const runtime=new Pool(db.restricted.db)
-  const local={origin,desk,events,async prepare(username,requested){
-    const result=await db.pool.query(`SELECT p.position FROM users u JOIN user_positions p ON p.user_id=u.id
+export function localPortal(db, origin, desk, limits, events, legacyPolicy, periodPolicy) {
+  const runtime = new Pool(db.restricted.db)
+  const local = {
+    origin,
+    desk,
+    events,
+    async prepare(username, requested) {
+      const result = await db.pool.query(
+        `SELECT p.position FROM users u JOIN user_positions p ON p.user_id=u.id
       LEFT JOIN position_templates t ON p.template_id=t.id
       WHERE lower(u.username)=lower($1) AND NOT u.must_change_password AND coalesce(t.active,true)
-      ORDER BY array_position(ARRAY['RECEPTION','DISPATCH','DOCTOR','GUIDE','TECHNICIAN','RECORDS'],p.position)`,[username])
-    const position=requested??result.rows[0]?.position
-    if(!position)return null
-    // A distinct synthetic workstation per login. Never use client-supplied machine IDs.
-    const fingerprint=secrets.digest(randomUUID())
-    await db.pool.query(`INSERT INTO workstations(id,fingerprint,recovery_epoch,approved_by,approved_at,expires_at)
+      ORDER BY array_position(ARRAY['RECEPTION','DISPATCH','DOCTOR','GUIDE','TECHNICIAN','RECORDS'],p.position)`,
+        [username]
+      )
+      const position = requested ?? result.rows[0]?.position
+      if (!position) return null
+      // A distinct synthetic workstation per login. Never use client-supplied machine IDs.
+      const fingerprint = secrets.digest(randomUUID())
+      await db.pool.query(
+        `INSERT INTO workstations(id,fingerprint,recovery_epoch,approved_by,approved_at,expires_at)
       SELECT uuidv4(),$1,$2,id,clock_timestamp(),clock_timestamp()+interval '10 hours'
-      FROM users WHERE username='owner'`,[fingerprint,db.epoch])
-    return {fingerprint,position}
-  }}
-  const web=composeWebAccess(new PgUnitOfWork(runtime),
-    {kind:'HOST',origin:'https://localhost',protocol:1,datasetId:db.datasetId},limits,local,legacyPolicy,periodPolicy)
-  return {router:web.router,async close(){web.events.close();await runtime.end()}}
+      FROM users WHERE username='owner'`,
+        [fingerprint, db.epoch]
+      )
+      return { fingerprint, position }
+    }
+  }
+  const web = composeWebAccess(
+    new PgUnitOfWork(runtime),
+    { kind: 'HOST', origin: 'https://localhost', protocol: 1, datasetId: db.datasetId },
+    limits,
+    local,
+    legacyPolicy,
+    periodPolicy
+  )
+  return {
+    router: web.router,
+    async close() {
+      web.events.close()
+      await runtime.end()
+    }
+  }
 }

@@ -1,1 +1,1 @@
-export {default} from './StaffingReason'
+export { default } from './StaffingReason'

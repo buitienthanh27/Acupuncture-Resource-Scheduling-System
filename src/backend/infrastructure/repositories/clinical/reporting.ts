@@ -1,11 +1,21 @@
-import type {PoolClient} from 'pg'
-import type {TransactionContext as Tx} from '../../../domain/shared/transaction-context.js'
-import type {DischargeFilter,DischargeRow,CourseOverrun,DailyFilter,ExecutionParticipant,OverrunFilter,TreatmentExecutionReader} from '../../../application/contracts/reporting.js'
+import type { PoolClient } from 'pg'
+import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
+import type {
+  DischargeFilter,
+  DischargeRow,
+  CourseOverrun,
+  DailyFilter,
+  ExecutionParticipant,
+  OverrunFilter,
+  TreatmentExecutionReader
+} from '../../../application/contracts/reporting.js'
 
 export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> {
-  constructor(private readonly resolve:(tx:Tx)=>PoolClient){}
-  async overruns(tx:Tx,q:OverrunFilter){
-    return (await this.resolve(tx).query<CourseOverrun>(`
+  constructor(private readonly resolve: (tx: Tx) => PoolClient) {}
+  async overruns(tx: Tx, q: OverrunFilter) {
+    return (
+      await this.resolve(tx).query<CourseOverrun>(
+        `
       SELECT c.id AS "courseId",c.course_no AS "courseNo",c.status,p.id AS "patientId",
         p.internal_code AS "patientCode",p.display_name AS "patientName",
         c.completed_sessions AS "completedSessions",c.total_sessions AS "totalSessions",
@@ -16,11 +26,15 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
         AND ($3::text IS NULL OR c.status=$3) AND ($4::uuid IS NULL OR c.id>$4)
         AND ($6::text IS NULL OR strpos(lower(p.internal_code),lower($6))>0 OR strpos(lower(p.display_name),lower($6))>0)
         AND ($7::int IS NULL OR c.course_no=$7)
-      ORDER BY c.id LIMIT $5`,[q.patientId,q.courseId,q.status,q.after,q.limit+1,q.patient,q.courseNo])).rows
+      ORDER BY c.id LIMIT $5`,
+        [q.patientId, q.courseId, q.status, q.after, q.limit + 1, q.patient, q.courseNo]
+      )
+    ).rows
   }
 
-  async ongoing(tx:Tx,q:DailyFilter){
-    const result=await this.resolve(tx).query<{count:number}>(`
+  async ongoing(tx: Tx, q: DailyFilter) {
+    const result = await this.resolve(tx).query<{ count: number }>(
+      `
       SELECT count(*)::int AS count FROM (
         SELECT s.procedure_execution_id FROM treatment_session_steps s
         JOIN treatment_sessions t ON t.id=s.session_id WHERE t.status='IN_PROGRESS'
@@ -30,12 +44,16 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
           AND min(s.actual_started_at)<(($1::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
           AND $1::date<=(clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
           AND ($3::uuid IS NULL OR bool_or(s.effective_segments @> jsonb_build_array(jsonb_build_object('employeeId',$3::text))))
-      ) active`,[q.date,q.procedureId,q.employeeId])
+      ) active`,
+      [q.date, q.procedureId, q.employeeId]
+    )
     return result.rows[0]!.count
   }
 
-  async discharges(tx:Tx,q:DischargeFilter,limit:number,offset:number){
-    return (await this.resolve(tx).query<DischargeRow>(`
+  async discharges(tx: Tx, q: DischargeFilter, limit: number, offset: number) {
+    return (
+      await this.resolve(tx).query<DischargeRow>(
+        `
       SELECT c.id AS "courseId",c.course_no AS "courseNo",p.internal_code AS "patientCode",
         p.display_name AS "patientName",p.birth_year AS "birthYear",c.completed_sessions AS completed,c.total_sessions AS total,
         (c.started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS admitted,
@@ -64,20 +82,30 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
         AND coalesce(c.discharge_recorded_at,c.record_completed_at)>=($1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
         AND coalesce(c.discharge_recorded_at,c.record_completed_at)<(($2::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
       ORDER BY coalesce(c.discharge_recorded_at,c.record_completed_at) DESC,c.id LIMIT $5 OFFSET $6`,
-      [q.from,q.to,q.status,q.courseId,limit,offset])).rows
+        [q.from, q.to, q.status, q.courseId, limit, offset]
+      )
+    ).rows
   }
 
   // Select a whole method by its effective end BEFORE filtering employees. A
   // monitor may have left on the previous day. Ongoing methods have no final day.
-  async participants(tx:Tx,q:DailyFilter,maxRows:number,courseIds?:string[]){
-    return this.readParticipants(tx,q,maxRows+1,courseIds)
+  async participants(tx: Tx, q: DailyFilter, maxRows: number, courseIds?: string[]) {
+    return this.readParticipants(tx, q, maxRows + 1, courseIds)
   }
-  async forVisits(tx:Tx,visitIds:string[]){
-    if(!visitIds.length)return []
-    return this.readParticipants(tx,undefined,null,undefined,visitIds)
+  async forVisits(tx: Tx, visitIds: string[]) {
+    if (!visitIds.length) return []
+    return this.readParticipants(tx, undefined, null, undefined, visitIds)
   }
-  private async readParticipants(tx:Tx,q:DailyFilter|undefined,limit:number|null,courseIds?:string[],visitIds?:string[]){
-    return (await this.resolve(tx).query<ExecutionParticipant>(`
+  private async readParticipants(
+    tx: Tx,
+    q: DailyFilter | undefined,
+    limit: number | null,
+    courseIds?: string[],
+    visitIds?: string[]
+  ) {
+    return (
+      await this.resolve(tx).query<ExecutionParticipant>(
+        `
       WITH steps AS (
         SELECT st.session_id,st.procedure_execution_id,st.procedure_id,st.procedure_version_id,
           st.step_kind,st.status,st.effective_segments,st.historical_participants,
@@ -129,6 +157,8 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
         coalesce(v.diagnosis_snapshot->>'code','') AS "diagnosisCode",coalesce(v.diagnosis_snapshot->>'name','') AS "diagnosisName"
       FROM people a JOIN treatment_sessions t ON t.id=a.session_id JOIN visits v ON v.id=t.visit_id
         JOIN patients p ON p.id=v.patient_id ORDER BY a.procedure_execution_id,a.employee`,
-      [q?.date,q?.procedureId,q?.employeeId,limit,courseIds,visitIds])).rows
+        [q?.date, q?.procedureId, q?.employeeId, limit, courseIds, visitIds]
+      )
+    ).rows
   }
 }

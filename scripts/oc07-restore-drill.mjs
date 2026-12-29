@@ -9,7 +9,7 @@ import {join,resolve,dirname,basename} from 'node:path'
 import {Client} from 'pg'
 import {eligible,fenceWriters,reviewRestored} from './demo/restore-review.mjs'
 import {physicalTables} from './web-migrations.mjs'
-import {baseline,reconcile,rehearseUpgrade,verify} from './demo/schema-manifest.mjs'
+import {baseline,reconcile,rehearseUpgrade,verify,snapshotSql} from './demo/schema-manifest.mjs'
 import {sandbox} from './demo/database.mjs'
 import {demoFixture} from './demo/seed.mjs'
 import {seedPositions} from './demo/positions.mjs'
@@ -18,6 +18,9 @@ import {createPhysicalBase} from './web/physical-base.mjs'
 import {clinicDate} from '../dist/backend/domain/shared/clinic-date.js'
 import {decryptArchiveToFile,verifyArchive} from '../dist/backend/infrastructure/repositories/identity/archive.js'
 
+const pitr=process.argv.includes('--pitr')
+const rollbackOnly=process.argv.includes('--rollback')
+if([pitr,rollbackOnly,process.argv.includes('--load')].filter(Boolean).length>1)throw Error('SEPARATE_DRILLS')
 const windows=process.platform==='win32'
 const bin=await realpath(process.env.CLINICFLOW_DRILL_BIN||'tmp/pgsql/bin')
 const tool=name=>join(bin,name+(windows?'.exe':''))
@@ -30,6 +33,8 @@ for(const key of Object.keys(env))if(key.startsWith('PG')&&!['PGPASSWORD','PGCON
 const run=(name,args)=>promisify(execFile)(name,args,{env,windowsHide:true,timeout:90000})
 const status=await run(tool('pg_ctl'),['--version'])
 assert.match(status.stdout,/PostgreSQL\) 18\./)
+const serverEnv={...env}
+delete serverEnv.PGPASSWORD
 const active=new Set()
 async function launch(data,reviewOnly=false,requestedPort=0){
   const probe=createServer()
@@ -38,10 +43,22 @@ async function launch(data,reviewOnly=false,requestedPort=0){
   await new Promise(ok=>probe.close(ok))
   assert.equal(dirname(await realpath(data)),dir)
   // Windows postgres inherits pipe handles. Wait for pg_ctl exit with no pipes.
-  const starter=spawn(tool('pg_ctl'),['start','-D',data,'-l',data+'.log','-o','-p '+port+' -h 127.0.0.1 -c archive_mode=off -c autovacuum=off'+(reviewOnly?' -c default_transaction_read_only=on':''),'-w','-t','30'],
-    {env,windowsHide:true,stdio:'ignore'})
+  const archiving=pitr&&data===join(dir,'source')
+  const starter=spawn(tool('pg_ctl'),['start','-D',data,'-l',data+'.log','-o','-p '+port+' -h 127.0.0.1 -c archive_mode='+(archiving?'on':'off')+' -c autovacuum=off'+(reviewOnly?' -c default_transaction_read_only=on':''),'-w','-t','30'],
+    {env:serverEnv,windowsHide:true,stdio:'ignore'})
   await new Promise((ok,fail)=>{starter.once('error',fail);starter.once('exit',code=>code===0?ok():fail(Error('START_FAILED')))})
   active.add(data)
+  // pg_ctl can report a consistent replica while WAL replay is still in progress.
+  if(reviewOnly)for(let retry=0;;retry++){
+    try{
+      const [ready]=await query(port,'postgres',`SELECT pg_is_in_recovery() AS replay,
+        current_setting('transaction_read_only') AS locked`)
+      assert.equal(ready.locked,'on')
+      if(!ready.replay)break
+    }catch(error){if(error.code!=='57P03')throw error}
+    if(retry>=200)throw Error('RECOVERY_NOT_FINISHED')
+    await new Promise(resolve=>setTimeout(resolve,150))
+  }
   return port
 }
 async function stop(data){
@@ -93,7 +110,7 @@ async function measureVolume(label,operation){
 }
 let db,secret,peak=0,backupPeak=0
 const now=Date.now
-try{
+async function drill(){
   const data=join(dir,'source')
   const initFile=join(dir,'init-only')
   await writeFile(initFile,password+'\n',{mode:0o600,flag:'wx'})
@@ -117,6 +134,13 @@ try{
   await run(tool('pg_basebackup'),['-h','127.0.0.1','-p',String(port),'-U',user,'--no-password',
     '-D',original,'--wal-method=stream','--checkpoint=fast','--manifest-checksums=SHA256'])
   await run(tool('pg_verifybackup'),[original])
+  if(rollbackOnly){
+    const {rollbackBeforeWrites}=await import('./demo/rollback-rehearsal.mjs')
+    return rollbackBeforeWrites({original,dir,binding,before,pool:db.pool,active,launch,stop,
+      options:{host:'127.0.0.1',user,password,database},
+      freeze:async()=>{await db.pool.end();db=undefined;await stop(data)},
+      verifyDir:folder=>run(tool('pg_verifybackup'),[folder])})
+  }
   await seedPositions(db)
   await verify(db.pool,binding,'web')
   assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM user_sessions WHERE revoked_at IS NULL')).rows[0].n,0)
@@ -138,10 +162,7 @@ try{
     FROM ${schema}.clinic_operational_state WHERE id=1`
   async function checkpointAt(server){
     const names=await query(server,database,`SELECT tablename FROM pg_tables WHERE schemaname='${schema}' ORDER BY tablename`)
-    assert.ok(names.length&&names.every(t=>/^[a-z_0-9]+$/.test(t.tablename)))
-    const all=names.map(({tablename})=>`SELECT '${tablename}' AS name,count(*)::int AS n,
-      jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)) AS rows FROM ${schema}."${tablename}" t`).join(' UNION ALL ')
-    const rows=await query(server,database,all+' ORDER BY name')
+    const rows=await query(server,database,snapshotSql(names.map(t=>t.tablename),schema))
     return {summary:await query(server,database,checkpoint),rows}
   }
   // Fixture only. Each retained base contains the same synthetic file. The receipt
@@ -200,6 +221,7 @@ try{
       })
       created++
     }}
+  const chain=pitr?await (await import('./demo/wal-rehearsal.mjs')).prepareWal({cfg,dir,data,pem,pool:db.pool}):null
   const expected=new Map()
   // Only the scheduler clock is simulated. PostgreSQL uses real timestamps.
   const day=offset=>{const instant=now()-offset*86400000;Date.now=()=>instant}
@@ -258,6 +280,7 @@ try{
   assert.equal(last.insufficient,false)
   assert.deepEqual(last.keep.map(k=>k.id),[...expected.keys()])
   console.info('8.22/23 · 3 bases, 2 retained, duplicate scheduling, low space, failed run and catch-up OK')
+  const restorePoint=chain?await chain.mark(db.pool,()=>checkpointAt(port)):null
   if(process.argv.includes('--load')){
     // The load sample is separate from the two retained restore checkpoints.
     const {stationLoad}=await import('./demo/station-load.mjs')
@@ -350,7 +373,7 @@ try{
     if(prior){
       const delta=actual.rows.filter((table,n)=>JSON.stringify(table)!==JSON.stringify(prior[n])).map(t=>t.name)
       assert.deepEqual(delta.sort(),['clinic_operational_state','record_period_saves'])
-      if(process.argv.includes('--load'))assert.throws(()=>eligible(source,actual),/UNRECONCILED_SOURCE/)
+      if(pitr||process.argv.includes('--load'))assert.throws(()=>eligible(source,actual),/UNRECONCILED_SOURCE/)
       else{
         eligible(source,actual)
         selected={to,point:manifest.at}
@@ -368,8 +391,13 @@ try{
     assert.ok(archiveBytes>0&&clusterBytes>0)
     console.info('8.24',i+1,{tables,patients,visits,orders,positions,logs,elapsedMs,archiveBytes,clusterBytes})
   }
-  // Load mode intentionally writes after the most recent backup. Neither copy may open.
-  if(selected){
+  // PITR and load mode both have new writes after the latest base.
+  if(chain){
+    assert.equal(active.size,0)
+    await measureVolume('pitr-pair',()=>chain.replay({restorePoint,secret,source,eligible,launch,stop,checkpointAt,run,tar,size,
+      verifyDir:folder=>run(tool('pg_verifybackup'),[folder])}))
+    assert.equal(active.size,0)
+  }else if(selected){
     assert.equal(active.size,0)
     const reviewedPort=await launch(selected.to)
     try{
@@ -384,7 +412,8 @@ try{
   console.info('8.24 · sampled bytes, not continuous high-water marks',{
     source:await size(data),retainedPair:await size(target),firstTwoBaseRuns:backupPeak,twoRestoreWorkspace:peak
   })
-}finally{
+}
+try{await drill()}finally{
   Date.now=now
   secret?.fill(0)
   if(db)await db.pool.end()

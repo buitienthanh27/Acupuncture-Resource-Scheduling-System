@@ -1,1 +1,1 @@
-export {default} from './BookCheckIn'
+export { default } from './BookCheckIn'

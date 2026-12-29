@@ -1,1 +1,1 @@
-export {default} from './PeriodReview'
+export { default } from './PeriodReview'

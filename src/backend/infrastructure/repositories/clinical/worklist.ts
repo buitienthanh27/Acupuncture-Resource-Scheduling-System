@@ -22,7 +22,9 @@ const exam = `SELECT e.id,'EXAM' AS kind,${patient},e.status,e.version,e.examine
    (e.status='IN_PROGRESS' AND v.status='IN_INITIAL_EXAM') OR
    (e.status='COMPLETED' AND v.status='PENDING_ORDER_DETAILS'))`
 
-const referral = (doctor:boolean)=>`SELECT a.id,CASE WHEN a.position='GUIDE' THEN 'GUIDANCE' ELSE 'RECORD' END AS kind,
+const referral = (
+  doctor: boolean
+) => `SELECT a.id,CASE WHEN a.position='GUIDE' THEN 'GUIDANCE' ELSE 'RECORD' END AS kind,
   ${patient},a.status,a.version,a.recipient_id AS assignee,NULL::text AS phase,
   CASE WHEN a.position='RECORDS' THEN
     COALESCE((SELECT 'EXECUTION_REVIEW' WHERE EXISTS(SELECT FROM course_execution_reviews r
@@ -48,8 +50,8 @@ const referral = (doctor:boolean)=>`SELECT a.id,CASE WHEN a.position='GUIDE' THE
   (a.position='RECORDS' AND EXISTS(SELECT FROM treatment_courses c WHERE c.id=v.course_id
     AND c.status='COMPLETED' AND NULLIF(btrim(c.closure_decision),'') IS NOT NULL)) AS "closedCourse"
   ${fromVisits} JOIN visit_work_assignments a ON a.visit_id=v.id
-  WHERE ${doctor?"a.recipient_id=$4 AND a.position='RECORDS'":"a.recipient_id=$3 AND a.position=$4"}
-    AND (a.position='GUIDE' OR (SELECT dedicated_record_desk FROM clinic_operational_state WHERE id=1)=${doctor?'false':'true'})
+  WHERE ${doctor ? "a.recipient_id=$4 AND a.position='RECORDS'" : 'a.recipient_id=$3 AND a.position=$4'}
+    AND (a.position='GUIDE' OR (SELECT dedicated_record_desk FROM clinic_operational_state WHERE id=1)=${doctor ? 'false' : 'true'})
     AND a.ended_at IS NULL AND NOT v.is_retroactive_backfill
     AND (a.position='RECORDS' OR v.status IN ('QUEUED_FOR_BED','ALLOCATED','IN_TREATMENT'))`
 
@@ -73,21 +75,24 @@ export class PgWorklist implements WorklistReader {
   async read(tx: Tx, viewer: WorkViewer, filter: WorkFilter) {
     const args: (string | boolean | null)[] = [filter.id ?? null, !!filter.reminders]
     if (viewer.position === 'DOCTOR' || viewer.position === 'TECHNICIAN') args.push(viewer.employeeId)
-    if (viewer.position === 'GUIDE' || viewer.position === 'RECORDS') args.push(viewer.accountId,viewer.position)
-    const records=viewer.position==='DOCTOR'&&viewer.mayCompleteRecord&&(!viewer.actions||viewer.actions.includes('READ_DETAIL'))
-    if(records)args.push(viewer.accountId)
+    if (viewer.position === 'GUIDE' || viewer.position === 'RECORDS') args.push(viewer.accountId, viewer.position)
+    const records =
+      viewer.position === 'DOCTOR' &&
+      viewer.mayCompleteRecord &&
+      (!viewer.actions || viewer.actions.includes('READ_DETAIL'))
+    if (records) args.push(viewer.accountId)
     const scope = {
       RECEPTION: visit,
-      DISPATCH: visit + ' UNION ALL SELECT * FROM ('+phase+') pending WHERE reminder',
-      DOCTOR: records?exam+' UNION ALL '+referral(true):exam,
-      TECHNICIAN: phase + ' AND ('+performer+')=$3',
+      DISPATCH: visit + ' UNION ALL SELECT * FROM (' + phase + ') pending WHERE reminder',
+      DOCTOR: records ? exam + ' UNION ALL ' + referral(true) : exam,
+      TECHNICIAN: phase + ' AND (' + performer + ')=$3',
       GUIDE: referral(false),
-      RECORDS: referral(false),
+      RECORDS: referral(false)
     }[viewer.position]
     const sql = `SELECT * FROM (${scope}) work
       WHERE ($1::uuid IS NULL OR id=$1) AND (NOT $2::boolean OR reminder)
       ORDER BY arrival,"visitId",id`
-    const query=filter.id && filter.summary ? withVisitSummary(sql,viewer) : sql
-    return (await this.resolve(tx).query<Candidate>(query,args)).rows
+    const query = filter.id && filter.summary ? withVisitSummary(sql, viewer) : sql
+    return (await this.resolve(tx).query<Candidate>(query, args)).rows
   }
 }

@@ -27,21 +27,40 @@ export function healthRouter(deps: HealthDependencies) {
     }
     res.json(await deps.startup.read(req.query.retry === 'manual'))
   })
-  if (deps.development) router.get('/openapi/v1.json', (_req, res) => {
-    res.json({
-      openapi: '3.1.0', info: { title: 'ClinicFlow Foundation', version: '0.1.0' },
-      paths: {
-        '/health/live': { get: { responses: { 200: {
-          description: 'Host is alive',
-          content: { 'application/json': { schema: {
-            type: 'object', required: ['status'], properties: { status: { const: 'healthy' } },
-          } } },
-        } } } },
-        '/health/ready': { get: { responses: {
-          200: { description: 'Dependencies ready' }, 503: { description: 'Unavailable' },
-        } } },
-      },
+  if (deps.development)
+    router.get('/openapi/v1.json', (_req, res) => {
+      res.json({
+        openapi: '3.1.0',
+        info: { title: 'ClinicFlow Foundation', version: '0.1.0' },
+        paths: {
+          '/health/live': {
+            get: {
+              responses: {
+                200: {
+                  description: 'Host is alive',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        required: ['status'],
+                        properties: { status: { const: 'healthy' } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          '/health/ready': {
+            get: {
+              responses: {
+                200: { description: 'Dependencies ready' },
+                503: { description: 'Unavailable' }
+              }
+            }
+          }
+        }
+      })
     })
-  })
   return router
 }

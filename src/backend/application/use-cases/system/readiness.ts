@@ -7,8 +7,9 @@ export async function withinBudget(probe: Probe, ms: number, parent?: AbortSigna
   parent?.addEventListener('abort', cancel, { once: true })
   const timer = setTimeout(cancel, ms)
   try {
-    const aborted = new Promise<false>(resolve =>
-      controller.signal.addEventListener('abort', () => resolve(false), { once: true }))
+    const aborted = new Promise<false>((resolve) =>
+      controller.signal.addEventListener('abort', () => resolve(false), { once: true })
+    )
     return await Promise.race([aborted, probe(controller.signal)])
   } catch {
     return false

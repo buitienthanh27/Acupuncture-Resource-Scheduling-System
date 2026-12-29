@@ -1,6 +1,6 @@
 # OC-07 · Phiếu chuẩn bị 9.4 · 28/12/2026
 
-**Kiến nghị kỹ thuật — chưa phát hành.** Mốc chủ dự án chốt là tối ưu và 9.3 **trên máy phát triển**. Hồ sơ này dùng cho lần xét G6 theo [LAN-06-S1 và S2](../../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/clinic-lan-runtime/spec.md#scenario-lan-06-s1-thiếu-bằng-chứng-tại-cơ-sở) và [thẩm quyền G1–G7](../handbook.md). [78 mục](oc07-local-queue.md) gồm cả phần hoãn và việc sau phát hành. Không lấy số mục mở làm số lỗi chặn.
+**Kiến nghị kỹ thuật — chưa phát hành.** Mốc chủ dự án chốt là tối ưu và 9.3 **trên máy phát triển**. Hồ sơ này dùng cho lần xét G6 theo [LAN-06-S1 và S2](../../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/clinic-lan-runtime/spec.md#scenario-lan-06-s1-thiếu-bằng-chứng-tại-cơ-sở) và [thẩm quyền G1–G7](../handbook.md). [Danh mục đang mở](oc07-local-queue.md) gồm cả phần hoãn và việc sau phát hành. Không lấy số mục mở làm số lỗi chặn.
 
 | Trường do người có thẩm quyền ghi khi xét G6 | Trạng thái |
 | --- | --- |
@@ -8,6 +8,10 @@
 | Quyết định Go hoặc No-Go, chủ dự án, đại diện cơ sở khi cần, ngày giờ | Chưa có quyết định |
 | Nguồn nghiệm thu, phạm vi loại trừ được duyệt, ngoại lệ và người chịu trách nhiệm | Chờ đối chiếu |
 | Quyền triển khai 9.5 và bàn giao 9.6 | Chưa cấp |
+
+**Cập nhật 29/12/2026.** [Kiểm hai trạm và đối chiếu gói](oc07-stations-g6.md) bổ sung 8.3, 8.16, 8.25. Khi nhận gói, chạy công cụ từ mã nguồn tin cậy với dấu của `checks.json` lưu riêng lúc hoàn thành G5. Phiếu trên vẫn chờ người có thẩm quyền.
+
+**Lịch sử kiểm.** Sau mốc `f578262` có bổ sung hai công cụ vào gói thử. Dùng [bằng chứng quay lui và WAL](oc07-web-pitr.md) để đối chiếu dấu mới. Giữ nguyên dấu của lần trước bên dưới để truy vết.
 
 ## 1.12 và 8.2 · Phiên bản thử
 

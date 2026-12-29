@@ -6,7 +6,10 @@ export type BedAdmin = AdminState | 'DRAINING'
 export type Mobility = 'FIXED_TO_STATION' | 'PORTABLE_POOL'
 export type Duty = 'ON_DUTY' | 'ON_BREAK' | 'OFF_DUTY'
 export type Skill = 'DIRECT' | 'SETUP_DIRECT' | 'MACHINE_RUN' | 'CLOSEOUT'
-export interface Interval { start: number; end: number | null }
+export interface Interval {
+  start: number
+  end: number | null
+}
 export interface Qualification extends Interval {
   procedureId: string
   skills: readonly Skill[]
@@ -43,12 +46,21 @@ export function canAssignBed(admin: BedAdmin, state: BedState) {
   return admin === 'ACTIVE' && state === 'READY'
 }
 
-export function mount(machine: { admin: AdminState; mobility: Mobility }, bed: { admin: BedAdmin; kind: string },
-  range: Interval, occupied: readonly Interval[]) {
+export function mount(
+  machine: { admin: AdminState; mobility: Mobility },
+  bed: { admin: BedAdmin; kind: string },
+  range: Interval,
+  occupied: readonly Interval[]
+) {
   validRange(range)
-  check(machine.mobility === 'FIXED_TO_STATION' && machine.admin === 'ACTIVE'
-    && bed.admin === 'ACTIVE' && bed.kind === 'TREATMENT_BED', 'INVALID_ASSIGNMENT')
-  check(!occupied.some(other => overlaps(other, range)), 'RESOURCE_CONFLICT')
+  check(
+    machine.mobility === 'FIXED_TO_STATION' &&
+      machine.admin === 'ACTIVE' &&
+      bed.admin === 'ACTIVE' &&
+      bed.kind === 'TREATMENT_BED',
+    'INVALID_ASSIGNMENT'
+  )
+  check(!occupied.some((other) => overlaps(other, range)), 'RESOURCE_CONFLICT')
 }
 
 export function changeDuty(staff: Staff, target: Duty, actual: number): Pick<Staff, 'duty' | 'pending'> {
@@ -69,12 +81,16 @@ export function approveLimit(limit: number, actual: number) {
 export function validateQualification(next: Qualification, periods: readonly Qualification[]) {
   validRange(next)
   check(next.skills.length > 0 && new Set(next.skills).size === next.skills.length, 'INVALID_SKILLS')
-  check(!periods.some(p => p.procedureId === next.procedureId && overlaps(p, next)), 'RESOURCE_CONFLICT')
+  check(!periods.some((p) => p.procedureId === next.procedureId && overlaps(p, next)), 'RESOURCE_CONFLICT')
 }
 
 // A renewal at the exact boundary extends coverage only for skills present in both periods.
-export function qualified(periods: readonly Qualification[], procedureId: string, skill: Skill,
-  work: { start: number; end: number }) {
+export function qualified(
+  periods: readonly Qualification[],
+  procedureId: string,
+  skill: Skill,
+  work: { start: number; end: number }
+) {
   validRange(work)
   let through = work.start
   for (const p of periods.toSorted((a, b) => a.start - b.start)) {
@@ -86,8 +102,15 @@ export function qualified(periods: readonly Qualification[], procedureId: string
   return false
 }
 
-export function canReceive(staff: Staff, periods: readonly Qualification[], procedureId: string,
-  skill: Skill, work: { start: number; end: number }, freeIncludingBuffers: boolean, peakMonitors: number) {
+export function canReceive(
+  staff: Staff,
+  periods: readonly Qualification[],
+  procedureId: string,
+  skill: Skill,
+  work: { start: number; end: number },
+  freeIncludingBuffers: boolean,
+  peakMonitors: number
+) {
   if (!available(staff) || !staff.canTreat || !freeIncludingBuffers) return false
   if (skill === 'MACHINE_RUN' && peakMonitors >= (staff.monitorLimit ?? 0)) return false
   return qualified(periods, procedureId, skill, work)

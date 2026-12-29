@@ -2,8 +2,12 @@ export function healthUrl(development: boolean, configured?: string) {
   if (!development) return '/health/live'
   const origin = configured ?? 'http://127.0.0.1:3210'
   const url = URL.parse(origin)
-  if (!url || url.origin !== origin || !['http:', 'https:'].includes(url.protocol)
-    || !['localhost', '127.0.0.1'].includes(url.hostname)) {
+  if (
+    !url ||
+    url.origin !== origin ||
+    !['http:', 'https:'].includes(url.protocol) ||
+    !['localhost', '127.0.0.1'].includes(url.hostname)
+  ) {
     throw new Error('Invalid development origin')
   }
   return origin + '/health/live'

@@ -1,1 +1,1 @@
-export {default} from './BookTransfer'
+export { default } from './BookTransfer'

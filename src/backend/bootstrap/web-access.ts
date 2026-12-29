@@ -1,15 +1,20 @@
-import {readFile} from 'node:fs/promises'
-import {resolve} from 'node:path'
-import {stationWeb} from '../presentation/routers/station-web.js'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { stationWeb } from '../presentation/routers/station-web.js'
 import { PgWebAdmin } from '../infrastructure/repositories/identity/web-admin.js'
-import { ReadDirectory,SaveWebAccount,ActiveSessions,WorkflowSettings } from '../application/use-cases/identity/web-admin.js'
+import {
+  ReadDirectory,
+  SaveWebAccount,
+  ActiveSessions,
+  WorkflowSettings
+} from '../application/use-cases/identity/web-admin.js'
 import { webAdminRouter } from '../presentation/routers/web-admin.js'
 import { PgOrderDrafts } from '../infrastructure/repositories/clinical/order-drafts.js'
 import { PgSettings } from '../infrastructure/repositories/resources/web-settings.js'
-import {webPeriods,type WebPeriodPolicy} from './web-periods.js'
-import {webHistory} from './web-history.js'
-import {webLegacyEntry,type LegacyFieldPolicy} from './web-legacy-entry.js'
-import { ListTemplates,ManageTemplate } from '../application/use-cases/identity/templates.js'
+import { webPeriods, type WebPeriodPolicy } from './web-periods.js'
+import { webHistory } from './web-history.js'
+import { webLegacyEntry, type LegacyFieldPolicy } from './web-legacy-entry.js'
+import { ListTemplates, ManageTemplate } from '../application/use-cases/identity/templates.js'
 import { PgTemplates } from '../infrastructure/repositories/identity/templates.js'
 import { templateRouter } from '../presentation/routers/templates.js'
 import type { LoopbackPortal } from '../presentation/routers/browser.js'
@@ -40,17 +45,34 @@ import { ReadWorkingTime, AdjustWorkingTime } from '../application/use-cases/res
 import { PgWorkingTime } from '../infrastructure/repositories/resources/working-time.js'
 import { secrets } from '../infrastructure/security/argon.js'
 import type { WebDependencies } from '../application/ports/workstations.js'
-import { CheckWorkstation, RegisterWorkstation, RevokeWorkstation } from '../application/use-cases/identity/workstations.js'
-import { ChangeWebPosition, WebLogin, WebLogout, WithWebSession } from '../application/use-cases/identity/web-sessions.js'
+import {
+  CheckWorkstation,
+  RegisterWorkstation,
+  RevokeWorkstation
+} from '../application/use-cases/identity/workstations.js'
+import {
+  ChangeWebPosition,
+  WebLogin,
+  WebLogout,
+  WithWebSession
+} from '../application/use-cases/identity/web-sessions.js'
 import { BoardEvents } from '../presentation/routers/board-events.js'
 import { webAccessRouter } from '../presentation/routers/web-access.js'
 
-export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
-  limits: { failureLimit: number; cooldownMs: number; attemptsPerMinute: number }, local?:LoopbackPortal,
-  legacyPolicy?:LegacyFieldPolicy,periodPolicy?:WebPeriodPolicy) {
+export function composeWebAccess(
+  uow: PgUnitOfWork,
+  endpoint: WebEndpoint,
+  limits: { failureLimit: number; cooldownMs: number; attemptsPerMinute: number },
+  local?: LoopbackPortal,
+  legacyPolicy?: LegacyFieldPolicy,
+  periodPolicy?: WebPeriodPolicy
+) {
   const host = webEndpoint(endpoint)
-  if (host.kind !== 'HOST' || ![limits.failureLimit,limits.cooldownMs,limits.attemptsPerMinute]
-    .every(v => Number.isSafeInteger(v) && v > 0)) throw new Error('Invalid web configuration')
+  if (
+    host.kind !== 'HOST' ||
+    ![limits.failureLimit, limits.cooldownMs, limits.attemptsPerMinute].every((v) => Number.isSafeInteger(v) && v > 0)
+  )
+    throw new Error('Invalid web configuration')
   const resources = new PgCatalogScope(uow.resolve)
   const events = local?.events ?? new BoardEvents()
   const scope = new PgIdentityScope(uow.resolve, async (tx, lock) => {
@@ -58,128 +80,231 @@ export function composeWebAccess(uow: PgUnitOfWork, endpoint: WebEndpoint,
     return { id: state.datasetId, recovery: state.recovery, epoch: state.epoch }
   })
   const deps: WebDependencies = {
-    ...limits, uow, uid: randomUUID, datasetId: host.datasetId, secrets, scope,
+    ...limits,
+    uow,
+    uid: randomUUID,
+    datasetId: host.datasetId,
+    secrets,
+    scope,
     stations: new PgWorkstationScope(uow.resolve),
     revokeStreams: (user, session) => events.revoke(user, session),
     async employee(tx, employeeId) {
-      const person=await resources.linkedEmployee(tx,employeeId)
-      return person ? { employeeId: person.id, active: person.employment === 'ACTIVE',
-        canExamine: person.canExamine, canTreat: person.canTreat } : null
-    },
+      const person = await resources.linkedEmployee(tx, employeeId)
+      return person
+        ? {
+            employeeId: person.id,
+            active: person.employment === 'ACTIVE',
+            canExamine: person.canExamine,
+            canTreat: person.canTreat
+          }
+        : null
+    }
   }
   const sessions = new WithWebSession(deps)
   const worklist = new ReadWorklist(new PgWorklist(uow.resolve))
   function measurementKey(actor: MeasurementActor, command: MeasurementCommand) {
-    return { actor:actor.accountId, key:command.key, epoch:command.expectedRecoveryEpoch,
-      operation:'visit.measurement', expectedConfigVersion:command.expectedConfigVersion, reason:'MEASURED',
-      payload:{...command,position:actor.position,employeeId:actor.employeeId} }
+    return {
+      actor: actor.accountId,
+      key: command.key,
+      epoch: command.expectedRecoveryEpoch,
+      operation: 'visit.measurement',
+      expectedConfigVersion: command.expectedConfigVersion,
+      reason: 'MEASURED',
+      payload: { ...command, position: actor.position, employeeId: actor.employeeId }
+    }
   }
   const measurement = new ConfirmVisitMeasurement({
     clinical: new PgMeasurement(uow.resolve),
-    state:tx=>resources.forTransaction(tx).operations(true),
-    claim:(tx,actor,command)=>scope.forTransaction(tx).claim(measurementKey(actor,command)),
-    advance:(tx,user)=>resources.forTransaction(tx).advance(user,false),
-    audit:(tx,actor,id,version,now,reviewRequired)=>scope.forTransaction(tx).audit({
-      actor:actor.accountId, event:'VISIT_MEASURED', entityType:'visit', entity:id, reason:'MEASURED',
-      at:now, before:{version:version-1}, after:{version,station:actor.stationId,position:actor.position,
-        employeeId:actor.employeeId,recordedAt:now,reviewRequired:!!reviewRequired},
-    },[]),
-    remember:(tx,actor,command,receipt)=>scope.forTransaction(tx).remember(measurementKey(actor,command),receipt),
+    state: (tx) => resources.forTransaction(tx).operations(true),
+    claim: (tx, actor, command) => scope.forTransaction(tx).claim(measurementKey(actor, command)),
+    advance: (tx, user) => resources.forTransaction(tx).advance(user, false),
+    audit: (tx, actor, id, version, now, reviewRequired) =>
+      scope.forTransaction(tx).audit(
+        {
+          actor: actor.accountId,
+          event: 'VISIT_MEASURED',
+          entityType: 'visit',
+          entity: id,
+          reason: 'MEASURED',
+          at: now,
+          before: { version: version - 1 },
+          after: {
+            version,
+            station: actor.stationId,
+            position: actor.position,
+            employeeId: actor.employeeId,
+            recordedAt: now,
+            reviewRequired: !!reviewRequired
+          }
+        },
+        []
+      ),
+    remember: (tx, actor, command, receipt) =>
+      scope.forTransaction(tx).remember(measurementKey(actor, command), receipt)
   })
-  function referralKey(actor:ReferralActor,input:ReferralInput) {
-    return {actor:actor.accountId,key:input.key,epoch:input.expectedRecoveryEpoch,operation:'visit.referral',
-      expectedConfigVersion:input.expectedConfigVersion,reason:input.action,payload:{...input,position:actor.position}}
+  function referralKey(actor: ReferralActor, input: ReferralInput) {
+    return {
+      actor: actor.accountId,
+      key: input.key,
+      epoch: input.expectedRecoveryEpoch,
+      operation: 'visit.referral',
+      expectedConfigVersion: input.expectedConfigVersion,
+      reason: input.action,
+      payload: { ...input, position: actor.position }
+    }
   }
-  const hours=new PgWorkingTime(uow.resolve)
-  const shifts:ShiftDependencies={
-    catalog:resources,hours,
-    claim:(tx,input)=>scope.forTransaction(tx).claim(input),
-    remember:(tx,input,result)=>scope.forTransaction(tx).remember(input,result),
-    audit:(tx,entry)=>scope.forTransaction(tx).audit(entry,[]),
+  const hours = new PgWorkingTime(uow.resolve)
+  const shifts: ShiftDependencies = {
+    catalog: resources,
+    hours,
+    claim: (tx, input) => scope.forTransaction(tx).claim(input),
+    remember: (tx, input, result) => scope.forTransaction(tx).remember(input, result),
+    audit: (tx, entry) => scope.forTransaction(tx).audit(entry, [])
   }
-  const readTime=new ReadWorkingTime(shifts)
-  const adjustTime=new AdjustWorkingTime(shifts)
-  const jobs=new PgReferrals(uow.resolve)
-  const switches=new PgSettings(uow.resolve)
-  async function recipients(tx:Parameters<typeof uow.resolve>[0],position:'RECORDS'|'DOCTOR',target?:string){
-    const list=await new PgRecipients(uow.resolve(tx)).candidates(position,target)
-    const ids=list.flatMap(a=>a.employeeId?[a.employeeId]:[])
-    const staff=ids.length?await resources.forTransaction(tx).list('employees',ids,!!target):[]
-    const eligible=new Set(staff.filter(s=>s.employment==='ACTIVE'&&(position==='RECORDS'||s.canExamine)).map(s=>s.id))
-    return list.filter(a=>a.employeeId?eligible.has(a.employeeId):position==='RECORDS').map(({id,name})=>({id,name}))
+  const readTime = new ReadWorkingTime(shifts)
+  const adjustTime = new AdjustWorkingTime(shifts)
+  const jobs = new PgReferrals(uow.resolve)
+  const switches = new PgSettings(uow.resolve)
+  async function recipients(tx: Parameters<typeof uow.resolve>[0], position: 'RECORDS' | 'DOCTOR', target?: string) {
+    const list = await new PgRecipients(uow.resolve(tx)).candidates(position, target)
+    const ids = list.flatMap((a) => (a.employeeId ? [a.employeeId] : []))
+    const staff = ids.length ? await resources.forTransaction(tx).list('employees', ids, !!target) : []
+    const eligible = new Set(
+      staff.filter((s) => s.employment === 'ACTIVE' && (position === 'RECORDS' || s.canExamine)).map((s) => s.id)
+    )
+    return list
+      .filter((a) => (a.employeeId ? eligible.has(a.employeeId) : position === 'RECORDS'))
+      .map(({ id, name }) => ({ id, name }))
   }
-  const referrals:ReferralDependencies={
-    clinical:jobs,
-    state:async(tx,lock)=>({...await resources.forTransaction(tx).operations(lock),dedicatedRecords:await switches.dedicated(tx)}),
-    async candidates(tx,desk,target) {
-      if(desk==='RECORDS')return recipients(tx,await switches.dedicated(tx)?'RECORDS':'DOCTOR',target)
-      const accounts=await new PgRecipients(uow.resolve(tx)).candidates(desk,target)
-      const ids=accounts.flatMap(a=>a.employeeId?[a.employeeId]:[])
-      const staff=await resources.forTransaction(tx).list('employees',ids,!!target)
-      let outside=new Set<string>()
-      if(desk==='GUIDE') {
-        const {snapshot,now}=await resources.forTransaction(tx).operations(false)
-        if(!snapshot || snapshot.start>now || now>=snapshot.end) return []
-        outside=await hours.outsideHours(tx,ids,snapshot.key,now,snapshot.originalEnd)
+  const referrals: ReferralDependencies = {
+    clinical: jobs,
+    state: async (tx, lock) => ({
+      ...(await resources.forTransaction(tx).operations(lock)),
+      dedicatedRecords: await switches.dedicated(tx)
+    }),
+    async candidates(tx, desk, target) {
+      if (desk === 'RECORDS') return recipients(tx, (await switches.dedicated(tx)) ? 'RECORDS' : 'DOCTOR', target)
+      const accounts = await new PgRecipients(uow.resolve(tx)).candidates(desk, target)
+      const ids = accounts.flatMap((a) => (a.employeeId ? [a.employeeId] : []))
+      const staff = await resources.forTransaction(tx).list('employees', ids, !!target)
+      let outside = new Set<string>()
+      if (desk === 'GUIDE') {
+        const { snapshot, now } = await resources.forTransaction(tx).operations(false)
+        if (!snapshot || snapshot.start > now || now >= snapshot.end) return []
+        outside = await hours.outsideHours(tx, ids, snapshot.key, now, snapshot.originalEnd)
       }
-      return accounts.filter(a=>!!a.employeeId && !outside.has(a.employeeId) && staff.some(s=>s.id===a.employeeId &&
-        s.employment==='ACTIVE' && s.duty==='ON_DUTY'&&!s.pending))
-        .map(({id,name})=>({id,name}))
+      return accounts
+        .filter(
+          (a) =>
+            !!a.employeeId &&
+            !outside.has(a.employeeId) &&
+            staff.some((s) => s.id === a.employeeId && s.employment === 'ACTIVE' && s.duty === 'ON_DUTY' && !s.pending)
+        )
+        .map(({ id, name }) => ({ id, name }))
     },
-    claim:(tx,actor,input)=>scope.forTransaction(tx).claim(referralKey(actor,input)),
-    async finish(tx,actor,input,before,after,now) {
-      const store=scope.forTransaction(tx)
-      const receipt={...await resources.forTransaction(tx).advance(actor.accountId,false),pending:false,
-        value:input.action==='TRANSFER_RECORD'?{transferred:true}:after}
-      await store.audit({actor:actor.accountId,event:input.action,entityType:'visit',entity:input.visitId,
-        reason:input.action,at:now,before,after:{...after,station:actor.stationId,position:actor.position}},[])
-      await store.remember(referralKey(actor,input),receipt)
+    claim: (tx, actor, input) => scope.forTransaction(tx).claim(referralKey(actor, input)),
+    async finish(tx, actor, input, before, after, now) {
+      const store = scope.forTransaction(tx)
+      const receipt = {
+        ...(await resources.forTransaction(tx).advance(actor.accountId, false)),
+        pending: false,
+        value: input.action === 'TRANSFER_RECORD' ? { transferred: true } : after
+      }
+      await store.audit(
+        {
+          actor: actor.accountId,
+          event: input.action,
+          entityType: 'visit',
+          entity: input.visitId,
+          reason: input.action,
+          at: now,
+          before,
+          after: { ...after, station: actor.stationId, position: actor.position }
+        },
+        []
+      )
+      await store.remember(referralKey(actor, input), receipt)
       return receipt
-    },
+    }
   }
-  const changeReferral=new ChangeReferral(referrals)
-  const targets=new ReadReferralTargets(referrals)
-  const tokens=new BrowserTokens(uow,new PgTokens(uow.resolve),jwtCodec(host.datasetId),secrets,deps.revokeStreams)
+  const changeReferral = new ChangeReferral(referrals)
+  const targets = new ReadReferralTargets(referrals)
+  const tokens = new BrowserTokens(
+    uow,
+    new PgTokens(uow.resolve),
+    jwtCodec(host.datasetId),
+    secrets,
+    deps.revokeStreams
+  )
   const app = express().disable('x-powered-by')
-  const templates=new PgTemplates(uow.resolve)
-  const admin=new PgWebAdmin(uow.resolve)
-  const recordDesk=new RecordDeskHandover(deps,switches,jobs,recipients)
-  const settings=new WorkflowSettings(deps,switches,new PgOrderDrafts(uow.resolve))
-  const entry=webLegacyEntry(uow,deps,sessions,()=>events.publish(),legacyPolicy)
-  const station=new CheckWorkstation(deps)
-  const router=webAccessRouter(host, {
-    administration:webAdminRouter(new ReadDirectory(deps,admin),new SaveWebAccount(deps,admin,templates),
-      new ActiveSessions(deps,admin),settings,recordDesk,()=>events.publish()),
-    templates:templateRouter(new ListTemplates(deps,templates),new ManageTemplate(deps,templates)),
-    importEnabled:async tx=>(await switches.read(tx,false)).history,
-    workbook:webHistory(uow,deps,sessions,resources,()=>events.publish()),
-    legacyEntry:entry.router,periods:webPeriods(uow,deps,entry.periods,periodPolicy),
-    flow:clinicalFlow(uow,deps,resources,referrals,entry.targets,periodPolicy),
-    station, login: new WebLogin(deps), change: new ChangeWebPosition(deps),
-    worklist: async (tx, actor, filter) => {
-      const { epoch, configVersion } = await resources.forTransaction(tx).operations(false)
-      return { ...await worklist.execute(tx,actor,filter), epoch, configVersion }
+  const templates = new PgTemplates(uow.resolve)
+  const admin = new PgWebAdmin(uow.resolve)
+  const recordDesk = new RecordDeskHandover(deps, switches, jobs, recipients)
+  const settings = new WorkflowSettings(deps, switches, new PgOrderDrafts(uow.resolve))
+  const entry = webLegacyEntry(uow, deps, sessions, () => events.publish(), legacyPolicy)
+  const station = new CheckWorkstation(deps)
+  const router = webAccessRouter(
+    host,
+    {
+      administration: webAdminRouter(
+        new ReadDirectory(deps, admin),
+        new SaveWebAccount(deps, admin, templates),
+        new ActiveSessions(deps, admin),
+        settings,
+        recordDesk,
+        () => events.publish()
+      ),
+      templates: templateRouter(new ListTemplates(deps, templates), new ManageTemplate(deps, templates)),
+      importEnabled: async (tx) => (await switches.read(tx, false)).history,
+      workbook: webHistory(uow, deps, sessions, resources, () => events.publish()),
+      legacyEntry: entry.router,
+      periods: webPeriods(uow, deps, entry.periods, periodPolicy),
+      flow: clinicalFlow(uow, deps, resources, referrals, entry.targets, periodPolicy),
+      station,
+      login: new WebLogin(deps),
+      change: new ChangeWebPosition(deps),
+      worklist: async (tx, actor, filter) => {
+        const { epoch, configVersion } = await resources.forTransaction(tx).operations(false)
+        return { ...(await worklist.execute(tx, actor, filter)), epoch, configVersion }
+      },
+      measure: (tx, actor, command) => measurement.execute(tx, actor, command),
+      changeReferral: (tx, actor, input) => changeReferral.execute(tx, actor, input),
+      targets: (tx, actor) => targets.execute(tx, actor),
+      readTime: (tx, actor) => readTime.execute(tx, actor),
+      adjustTime: (tx, actor, input) => adjustTime.execute(tx, actor, input),
+      logout: new WebLogout(deps),
+      sessions,
+      events,
+      digest: secrets.digest,
+      revision: (tx) => resources.forTransaction(tx).operations(false)
     },
-    measure:(tx,actor,command)=>measurement.execute(tx,actor,command),
-    changeReferral:(tx,actor,input)=>changeReferral.execute(tx,actor,input),
-    targets:(tx,actor)=>targets.execute(tx,actor),
-    readTime:(tx,actor)=>readTime.execute(tx,actor),
-    adjustTime:(tx,actor,input)=>adjustTime.execute(tx,actor,input),
-    logout: new WebLogout(deps), sessions, events, digest: secrets.digest,
-    revision: tx => resources.forTransaction(tx).operations(false),
-  }, limits.attemptsPerMinute,tokens,local)
-  app.use('/api/v1',router)
-  async function serveClient(directory:string){
-    if(local)throw new Error('Use the local portal for demo assets')
-    const template=await readFile(resolve(directory,'index.html'),'utf8')
-    if(!template.includes('</head>')||/name=["']clinicflow-(origin|dataset)["']/.test(template))
+    limits.attemptsPerMinute,
+    tokens,
+    local
+  )
+  app.use('/api/v1', router)
+  async function serveClient(directory: string) {
+    if (local) throw new Error('Use the local portal for demo assets')
+    const template = await readFile(resolve(directory, 'index.html'), 'utf8')
+    if (!template.includes('</head>') || /name=["']clinicflow-(origin|dataset)["']/.test(template))
       throw new Error('Invalid web template')
-    const html=template.replace('</head>',`<meta name="clinicflow-origin" content="${host.origin}"><meta name="clinicflow-dataset" content="${host.datasetId}"></head>`)
-    app.use(stationWeb(host,station,resolve(directory,'assets'),html))
+    const html = template.replace(
+      '</head>',
+      `<meta name="clinicflow-origin" content="${host.origin}"><meta name="clinicflow-dataset" content="${host.datasetId}"></head>`
+    )
+    app.use(stationWeb(host, station, resolve(directory, 'assets'), html))
     return app
   }
-  return { app, router, sessions, events, serveClient, administration: {
-    recordDesk,
-    register: new RegisterWorkstation(deps), revoke: new RevokeWorkstation(deps),
-  } }
+  return {
+    app,
+    router,
+    sessions,
+    events,
+    serveClient,
+    administration: {
+      recordDesk,
+      register: new RegisterWorkstation(deps),
+      revoke: new RevokeWorkstation(deps)
+    }
+  }
 }

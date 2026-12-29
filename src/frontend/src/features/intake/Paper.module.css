@@ -1,34 +1,138 @@
-.workspace>nav {grid-column:1/-1;background:white;padding-inline:20px}
-.workspace {display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(300px,350px) minmax(0,1fr);min-height:0}
-.settings {padding:28px;display:flex;flex-direction:column;gap:16px;background:#fff;overflow:auto}
-.settings a {color:var(--teal)}
-.settings h1 {font-size:25px}
-.preview {overflow:auto;background:#e6ece8;padding:22px}
-.paper {background:white;color:#111;width:210mm;min-height:297mm;margin:auto;padding:13mm;font:11pt/1.4 Arial,sans-serif;display:flex;flex-direction:column;gap:4mm}
-.paper h2 {font:bold 15pt Arial,sans-serif;text-align:center;text-transform:uppercase;margin:2mm 0}
-.paper div {display:flex;align-items:center;justify-content:space-between}
-.paper .sign {padding:3mm 12mm;height:27mm;align-items:flex-start}
-.paper small {font-size:9pt;color:#222}
-.paper table {border-collapse:collapse;table-layout:fixed;font-size:10pt;width:100%}
-.paper :is(td,th) {border:1px solid #111;padding:1mm;text-align:center}
-.paper th:nth-child(1){width:7%}
-.paper th:nth-child(2){width:20%}
-.paper th:nth-child(3){width:14%}
-.paper th:nth-child(4){width:14%}
-.paper th:nth-child(5){width:23%}
-.paper td {height:15mm}
+.workspace > nav {
+  grid-column: 1/-1;
+  background: white;
+  padding-inline: 20px;
+}
+.workspace {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(300px, 350px) minmax(0, 1fr);
+  min-height: 0;
+}
+.settings {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: #fff;
+  overflow: auto;
+}
+.settings a {
+  color: var(--teal);
+}
+.settings h1 {
+  font-size: 25px;
+}
+.preview {
+  overflow: auto;
+  background: #e6ece8;
+  padding: 22px;
+}
+.paper {
+  background: white;
+  color: #111;
+  width: 210mm;
+  min-height: 297mm;
+  margin: auto;
+  padding: 13mm;
+  font:
+    11pt/1.4 Arial,
+    sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 4mm;
+}
+.paper h2 {
+  font:
+    bold 15pt Arial,
+    sans-serif;
+  text-align: center;
+  text-transform: uppercase;
+  margin: 2mm 0;
+}
+.paper div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.paper .sign {
+  padding: 3mm 12mm;
+  height: 27mm;
+  align-items: flex-start;
+}
+.paper small {
+  font-size: 9pt;
+  color: #222;
+}
+.paper table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 10pt;
+  width: 100%;
+}
+.paper :is(td, th) {
+  border: 1px solid #111;
+  padding: 1mm;
+  text-align: center;
+}
+.paper th:nth-child(1) {
+  width: 7%;
+}
+.paper th:nth-child(2) {
+  width: 20%;
+}
+.paper th:nth-child(3) {
+  width: 14%;
+}
+.paper th:nth-child(4) {
+  width: 14%;
+}
+.paper th:nth-child(5) {
+  width: 23%;
+}
+.paper td {
+  height: 15mm;
+}
 @media screen {
-  .workspace[data-zoom=false] .paper {zoom:.72}
-  .paper {box-shadow:0 2px 12px #102d2420}
+  .workspace[data-zoom='false'] .paper {
+    zoom: 0.72;
+  }
+  .paper {
+    box-shadow: 0 2px 12px #102d2420;
+  }
 }
-@media screen and (max-width:1150px){
-  .workspace {grid-template-columns:310px minmax(0,1fr)}
-  .settings {padding:20px}
-  .workspace[data-zoom=false] .paper {zoom:.57}
+@media screen and (max-width: 1150px) {
+  .workspace {
+    grid-template-columns: 310px minmax(0, 1fr);
+  }
+  .settings {
+    padding: 20px;
+  }
+  .workspace[data-zoom='false'] .paper {
+    zoom: 0.57;
+  }
 }
-@page {size:A4 portrait;margin:0}
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
 @media print {
-  :has(>.workspace)>aside,.workspace>nav,.settings {display:none}
-  :has(>.workspace),.workspace,.preview {display:block!important;height:auto!important;overflow:visible!important;padding:0!important;background:white}
-  .paper {min-height:auto;break-inside:avoid}
+  :has(> .workspace) > aside,
+  .workspace > nav,
+  .settings {
+    display: none;
+  }
+  :has(> .workspace),
+  .workspace,
+  .preview {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: white;
+  }
+  .paper {
+    min-height: auto;
+    break-inside: avoid;
+  }
 }

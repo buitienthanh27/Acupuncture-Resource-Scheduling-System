@@ -1,0 +1,73 @@
+.review {
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #355752;
+}
+.review ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.review li {
+  padding: 8px 4px;
+  border-top: 1px solid #d8e6e1;
+}
+.review strong {
+  color: var(--ink, #173a36);
+}
+.review b {
+  color: var(--teal, #086254);
+}
+.shared,
+.full > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.shared {
+  background: #edf7f3;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr 1.28fr 1.06fr;
+  gap: 10px;
+  align-items: center;
+}
+div.columns {
+  position: sticky;
+  top: 0;
+  background: #fffefa;
+  padding: 6px 4px;
+  font-weight: 600;
+}
+.full > div + div {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto;
+  margin-top: 4px;
+}
+@media (max-width: 620px) {
+  div.columns {
+    display: none;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 4px 10px;
+  }
+  .columns > :nth-child(even) {
+    text-align: end;
+  }
+  .full > div + div {
+    grid-template-columns: 1fr auto;
+  }
+  .full > div + div > :first-child {
+    grid-column: 1/-1;
+  }
+}

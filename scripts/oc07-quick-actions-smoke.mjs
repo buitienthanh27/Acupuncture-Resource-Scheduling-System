@@ -107,6 +107,37 @@ try{
     await users.press('Enter')
     await page.getByRole('dialog').waitFor()
     await page.keyboard.press('Escape')
+    const nav = page.getByRole('navigation', { name: 'Phân hệ' })
+    const sidebar = await nav.elementHandle()
+    await page.evaluate(() => {
+      window.transitions = []
+      const animate = Element.prototype.animate
+      Element.prototype.animate = function (frames, options) {
+        const animation = animate.call(this, frames, options)
+        if (animation.id === 'cf-workspace') {
+          window.transitions.push([animation.effect.getTiming().duration, this.closest('aside') === null])
+        }
+        return animation
+      }
+    })
+    for (const [path, target] of [
+      ['/catalog', 'button[data-open-result]'],
+      ['/resources', 'main'],
+      ['/reports/kpis', 'main[data-report=kpis]']
+    ]) {
+      await nav.locator('a[href="' + path + '"]').click()
+      await page.locator(target).first().waitFor()
+      await page.waitForURL('**' + path)
+      assert.ok(await sidebar.evaluate(el => el.isConnected))
+    }
+    await page.waitForFunction(() => window.transitions.length >= 3)
+    assert.deepEqual(await page.evaluate(() => window.transitions), Array(3).fill([180, true]))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await nav.locator('a[href="/catalog"]').click()
+    await page.locator('button[data-open-result]').first().waitFor()
+    assert.equal(await page.evaluate(() => window.transitions.length), 3)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    console.info('Navigation · 3 × 180 ms, sidebar retained, reduced motion OK')
     await page.goto('/role-templates')
     const position=page.getByLabel('Vị trí áp dụng')
     const state=page.getByLabel('Trạng thái mẫu')

@@ -1,1 +1,1 @@
-export {default} from './RecordDeskEditor'
+export { default } from './RecordDeskEditor'

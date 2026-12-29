@@ -15,7 +15,7 @@ export async function launch() {
   const marker = path.join(app.getPath('userData'), 'clinicflow.run')
   const previous = await readFile(marker, 'utf8').catch(() => 'unknown')
   await writeFile(marker, 'running')
-  const host = await startChild(previous !== 'clean',undefined,app.isPackaged)
+  const host = await startChild(previous !== 'clean', undefined, app.isPackaged)
   try {
     const window = createWindow(host)
     app.on('second-instance', () => {
@@ -26,14 +26,15 @@ export async function launch() {
     await window.loadURL(host.origin)
     let stopping: Promise<void> | undefined
     return {
-      host, window,
+      host,
+      window,
       stop() {
-        return stopping ??= (async () => {
+        return (stopping ??= (async () => {
           if (!window.isDestroyed()) window.destroy()
           await host.stop()
           await writeFile(marker, 'clean')
-        })()
-      },
+        })())
+      }
     }
   } catch (error) {
     await host.stop()
@@ -43,14 +44,18 @@ export async function launch() {
 
 // Minimizing has no authority to stop the local service or change a session.
 // The native menu and tray must supply an explicit decision.
-export function guardExit(window: ReturnType<typeof createWindow>, stop:()=>Promise<void>, minimize=()=>window.minimize()) {
-  let leaving:Promise<void>|undefined
-  window.on('close',event=>{
+export function guardExit(
+  window: ReturnType<typeof createWindow>,
+  stop: () => Promise<void>,
+  minimize = () => window.minimize()
+) {
+  let leaving: Promise<void> | undefined
+  window.on('close', (event) => {
     event.preventDefault()
     if (!leaving) minimize()
   })
-  return (confirmed:boolean) => {
+  return (confirmed: boolean) => {
     if (!confirmed) return Promise.resolve()
-    return leaving ??= Promise.resolve().then(stop)
+    return (leaving ??= Promise.resolve().then(stop))
   }
 }

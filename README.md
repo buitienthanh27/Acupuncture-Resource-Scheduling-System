@@ -118,17 +118,22 @@ Sau khi đã khởi động PostgreSQL thử và build web, chạy `node --env-f
 
 | Lệnh | Phạm vi |
 |---|---|
-| `npm run lint` và `npm run typecheck` | Kiến trúc và TypeScript |
+| `npm run prettier` | Kiểm tra định dạng trong `src`, `tests` và `eslint.config.mjs`. Dùng `npm run prettier:fix` để ghi lại các tệp được hỗ trợ. SQL và tài liệu giữ nguyên. |
+| `npm run lint` | Kiểm tra JavaScript, TypeScript, React Hooks, Fast Refresh và ranh giới import. `npm run lint:fix` sửa các lỗi ESLint có thể tự sửa rồi kiểm tra kiến trúc. Rà lại diff sau khi chạy. |
+| `npm run typecheck` | Kiểm tra kiểu TypeScript cho backend, frontend và kiểm thử desktop. |
 | `npm test` | Unit, HTTP và component |
 | `npm run test:pg` | PostgreSQL trong môi trường thử |
 | `node scripts/oc07-restore-drill.mjs --load` | Sau khi dựng web và chuẩn bị PostgreSQL 18 thử, đo 20 phiên với báo cáo, lịch và tra cứu trong lúc sao lưu. [Điều kiện kiểm](Docs/process/oc07-gates-local.md) và [kết quả](Docs/process/evidence/oc07-gates-checks.md). Chạy riêng với bộ hồi quy để tránh nhiễu. |
-| `npm run verify:local` | [Kiểm tra bản web local](Docs/process/evidence/oc07-local-workflow.md) với PostgreSQL 18 thử đang chạy, Chrome hoặc Edge. 14 bước gồm kiểm thành phần gói, đối soát báo cáo hai trạm và kiểm lại nguồn, bản dựng, migration. Chỉ dùng kết quả có `passed: true` trong `tmp/oc07-check-*/checks.json`. Xem [phạm vi gói thử và G6](Docs/process/evidence/oc07-94-local.md). |
+| `npm run verify:local` | Chạy 17 bước trên PostgreSQL 18 thử và Chrome hoặc Edge, gồm cả [nâng cấp, hai bác sĩ và hai quầy](Docs/process/evidence/oc07-stations-g6.md). Giữ riêng dấu SHA-256 của `checks.json` in cuối lần đạt. Xem [phạm vi gói thử và G6](Docs/process/evidence/oc07-94-local.md). |
+| `node scripts/web/local-handoff.mjs <thư-mục-lần-kiểm> <sha256-checks>` | Chạy từ mã nguồn tin cậy. Chọn thư mục `tmp/oc07-check-…` có `checks.json`, `inventory.json` và `candidate/`. Đối chiếu 17 bước, schema, migration và từng tệp với dấu đã lưu riêng. Kết quả chỉ dùng cho rà soát local. |
 | `node scripts/web/candidate.mjs <thư-mục-candidate> <sha256>` | Kiểm lại bản sao nguyên vẹn bằng dấu `candidate.sha256` đã lưu riêng từ lượt đạt. Không cài phụ thuộc hay thêm tệp vào thư mục dùng để đối chiếu. |
 | `npm run test:report-stations` | [Đối soát báo cáo trên hai trạm](Docs/process/evidence/oc07-report-stations.md), Excel, thay đổi cấu hình và thu hồi quyền trong PostgreSQL thử. Thêm `-- --headed` để xem Chrome. |
 | `npm run test:journey` | Diễn tập HTTPS một lượt qua sáu vị trí bằng dữ liệu giả, gồm chờ đủ thời gian vệ sinh. Cần PostgreSQL thử đang chạy. |
 | `npm run test:three-periods` | [Diễn tập 8.20](Docs/process/evidence/oc07-three-periods.md) trên đợt giả qua ba kỳ xuất. Dùng đồng hồ thật cho vệ sinh và chuyển giường, đối chiếu năm tệp trong `tmp/oc07-periods-*`. Không kết nối phần mềm cũ. |
 | `npm run test:period-review -- --headed` | [Đối chiếu kỳ và báo cáo ngày 7.46](Docs/process/evidence/oc07-period-review.md) trong Chrome, trên hai kỳ của đợt giả. Quyền xem thử chỉ có ở kịch bản này. Đặt `CLINICFLOW_SHOTS` để lưu 36 ảnh. |
 | `npm run test:web-upgrade` | [Diễn tập 5.3](Docs/process/evidence/oc07-53-upgrade-restore.md) trên dữ liệu giả. Kiểm cả cài mới, nâng cấp 26 → 54 bảng, hoàn tác và phục hồi bản sao vật lý trước và sau nâng cấp. Cần CSDL thử và bộ công cụ PostgreSQL 18. Chỉ kiểm manifest bằng `npm run test:web-schema`. |
+| `npm run test:web-rollback` | [8.4 trước ghi mới](Docs/process/evidence/oc07-web-pitr.md). Trên cụm tạm, kiểm quay lui 26 → 54 → 26 bảng, thu hồi phiên và chỉ mở lại một nguồn ghi. |
+| `npm run test:web-pitr` | [8.10, 8.23 và 8.24](Docs/process/evidence/oc07-web-pitr.md). PostgreSQL 18 tự lưu WAL mã hóa. Khôi phục độc lập cả hai bản sao tới cùng mốc và kiểm giao dịch ngay sau mốc bị loại. Chỉ dùng dữ liệu giả và công cụ PostgreSQL trong `tmp/pgsql/bin` hoặc `CLINICFLOW_DRILL_BIN`. |
 | `npm run test:restore-drill` | [Diễn tập 8.5 và 8.18](Docs/process/evidence/oc07-restored-periods.md) trên PostgreSQL 18 dùng một lần. So hai bản sao với nguồn, kiểm quyền và nhắc kỳ sau phục hồi. |
 | `npm run test:station-load` | [Đo tải API khi sao lưu](Docs/process/evidence/oc07-local-operations.md) trên cụm dùng một lần, cần bộ công cụ PostgreSQL 18. Khi có ghi mới sau bản sao cuối, cả hai bản phải giữ cô lập. |
 | `npm run test:web` | Trình duyệt trên web local |

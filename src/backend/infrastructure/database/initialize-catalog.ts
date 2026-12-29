@@ -10,10 +10,15 @@ export async function initializeCatalog(client: PoolClient, migrationSql: string
     SELECT 1 FROM information_schema.tables WHERE table_schema=current_schema() AND table_type='BASE TABLE'
   ) AS initialized`)
   if (rows[0]?.initialized !== false) throw new Error('CATALOG_ALREADY_INITIALIZED')
-  await client.query("SELECT set_config('clinicflow.dataset_id',$1,true), set_config('clinicflow.recovery_epoch',$2,true)",
-    [binding, recovery])
+  await client.query(
+    "SELECT set_config('clinicflow.dataset_id',$1,true), set_config('clinicflow.recovery_epoch',$2,true)",
+    [binding, recovery]
+  )
   await client.query(migrationSql)
-  const created = await client.query(`SELECT id FROM clinic_operational_state WHERE dataset_id=$1
-    AND recovery_epoch=$2 AND intake_gate_status='PAUSED'`, [binding, recovery])
+  const created = await client.query(
+    `SELECT id FROM clinic_operational_state WHERE dataset_id=$1
+    AND recovery_epoch=$2 AND intake_gate_status='PAUSED'`,
+    [binding, recovery]
+  )
   if (created.rowCount !== 1) throw new Error('CATALOG_BINDING_FAILED')
 }

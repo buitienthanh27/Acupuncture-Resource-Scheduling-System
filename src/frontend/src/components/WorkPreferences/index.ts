@@ -1,1 +1,1 @@
-export {default} from './WorkPreferences'
+export { default } from './WorkPreferences'

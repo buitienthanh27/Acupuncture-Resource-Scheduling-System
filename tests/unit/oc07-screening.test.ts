@@ -13,29 +13,42 @@ const choice = { visit: first.id, bed: 'G1', employee: 'A', machine: null, monit
 
 it('POS-09-S1 rejects prior visits, wrong patients and numbers alone in manual, Auto and Recommend', () => {
   const valid = solve(fixture([first])).schedule[0]!
-  for (const evidence of [null, { ...confirmed, visitId: 'old', systolic: 120, diastolic: 80 },
-    { ...confirmed, patientId: 'someone-else' }]) {
+  for (const evidence of [
+    null,
+    { ...confirmed, visitId: 'old', systolic: 120, diastolic: 80 },
+    { ...confirmed, patientId: 'someone-else' }
+  ]) {
     const held = screenBedDemand(first, evidence, false)
     const s = fixture([held, demand('second', undefined, at(-1))])
     expect(() => previewManual(s, choice)).toThrow('NOT_ELIGIBLE')
     expect(invalidPlacement(s, held, valid, [])).toBe('NOT_ELIGIBLE')
     for (const mode of ['RECOMMEND_ONLY', 'AUTO_ASSIGN'] as const) {
-      expect(solve({ ...s, mode }).schedule.map(p => p.visit)).toEqual(['second'])
+      expect(solve({ ...s, mode }).schedule.map((p) => p.visit)).toEqual(['second'])
     }
     expect(s.holds).toEqual([])
   }
 })
 
 it('POS-09-S2 accepts explicit confirmation without numbers, restores original rank and keeps facts out of plans', () => {
-  expect(confirmed).toEqual({ visitId: first.id, patientId: first.patient, actorId: 'account-A',
-    employeeId: 'employee-A', measuredAt: at(-2), recordedAt: now, systolic: null, diastolic: null })
+  expect(confirmed).toEqual({
+    visitId: first.id,
+    patientId: first.patient,
+    actorId: 'account-A',
+    employeeId: 'employee-A',
+    measuredAt: at(-2),
+    recordedAt: now,
+    systolic: null,
+    diastolic: null
+  })
   const ready = screenBedDemand(first, confirmed, false)
   expect(ready).toEqual(first)
   const s = fixture([demand('second', undefined, at(-1)), ready])
   expect(solve(s).schedule[0]?.visit).toBe('first')
   expect(previewManual(s, choice).result.schedule[0]?.visit).toBe('first')
-  expect(confirmMeasurement(visit, actor, now, now, { systolic: 120, diastolic: 80 }))
-    .toMatchObject({ systolic: 120, diastolic: 80 })
+  expect(confirmMeasurement(visit, actor, now, now, { systolic: 120, diastolic: 80 })).toMatchObject({
+    systolic: 120,
+    diastolic: 80
+  })
 })
 
 it('POS-09-S3 no proxy, no inferred clearance, no timeout and no override of other holds', () => {

@@ -12,7 +12,7 @@ beforeAll(() => db.create())
 afterAll(() => db.close())
 
 it('uses one repeatable snapshot across readers even during a concurrent parameter change', async () => {
-  const ctx = await runner.run(async ctx => {
+  const ctx = await runner.run(async (ctx) => {
     const tx = runner.transaction(ctx)
     const client = db.tx.resolve(tx)
     const before = await catalog.scheduling(tx)
@@ -24,9 +24,12 @@ it('uses one repeatable snapshot across readers even during a concurrent paramet
     return ctx
   })
   expect(() => runner.transaction(ctx)).toThrow('Inactive snapshot')
-  expect((await runner.run(ctx => catalog.scheduling(runner.transaction(ctx)))).mode).toBe('AUTO_ASSIGN')
-  await expect(runner.run(ctx => db.tx.resolve(runner.transaction(ctx)).query(
-    "UPDATE clinic_operational_state SET dispatch_mode='RECOMMEND_ONLY'"))).rejects.toMatchObject({ code: '25006' })
+  expect((await runner.run((ctx) => catalog.scheduling(runner.transaction(ctx)))).mode).toBe('AUTO_ASSIGN')
+  await expect(
+    runner.run((ctx) =>
+      db.tx.resolve(runner.transaction(ctx)).query("UPDATE clinic_operational_state SET dispatch_mode='RECOMMEND_ONLY'")
+    )
+  ).rejects.toMatchObject({ code: '25006' })
   expect(db.pool.idleCount).toBe(db.pool.totalCount)
 })
 
@@ -42,7 +45,7 @@ it('executes the built worker off-thread, rejects overload, cancels and releases
   await expect(first).rejects.toThrow('CANCELLED')
   const signal = new AbortController().signal
   const second = executor.run(job, signal)
-  await new Promise<void>(resolve => setImmediate(resolve))
+  await new Promise<void>((resolve) => setImmediate(resolve))
   expect(db.pool.idleCount).toBe(db.pool.totalCount)
   expect(await second).toMatchObject({ type: 'evaluate', result: { score: { completedWithinH: 1 } } })
   snapshot.policy.budgetMs = 1
@@ -50,15 +53,18 @@ it('executes the built worker off-thread, rejects overload, cancels and releases
 })
 
 it('returns only the last validated candidate on watchdog expiry, with a replayable count', async () => {
-  const executor = new SchedulingExecutor(1,new URL('./fixtures/scheduling-stalled.mjs',import.meta.url))
+  const executor = new SchedulingExecutor(1, new URL('./fixtures/scheduling-stalled.mjs', import.meta.url))
   const snapshot = scheduling()
-  snapshot.policy.budgetMs=1000
-  const job = {type:'evaluate' as const,snapshot}
+  snapshot.policy.budgetMs = 1000
+  const job = { type: 'evaluate' as const, snapshot }
   const signal = new AbortController().signal
-  const pending = executor.run(job,signal)
-  expect((await db.pool.query('SELECT 1 AS live')).rows).toEqual([{live:1}])
+  const pending = executor.run(job, signal)
+  expect((await db.pool.query('SELECT 1 AS live')).rows).toEqual([{ live: 1 }])
   const response = await pending
-  expect(response).toMatchObject({type:'evaluate',result:{ termination:'BEST_FOUND_TIME_LIMIT',exploredCount:1 }})
-  const replay = await new SchedulingExecutor(1).run(job,signal)
-  expect(replay.result).toEqual({...response.result,termination:'BEST_FOUND'})
+  expect(response).toMatchObject({
+    type: 'evaluate',
+    result: { termination: 'BEST_FOUND_TIME_LIMIT', exploredCount: 1 }
+  })
+  const replay = await new SchedulingExecutor(1).run(job, signal)
+  expect(replay.result).toEqual({ ...response.result, termination: 'BEST_FOUND' })
 })

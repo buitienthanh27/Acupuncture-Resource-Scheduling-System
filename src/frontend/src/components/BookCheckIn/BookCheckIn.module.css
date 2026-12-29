@@ -1,14 +1,62 @@
-.identity{display:grid;gap:3px;margin:16px 0;padding:12px 14px;border-radius:var(--cf-radius);background:var(--cf-tint);font-variant-numeric:tabular-nums}
-.identity strong{font-size:18px;line-height:1.4;color:var(--cf-text)}
-.identity span,.order span{color:var(--cf-secondary);font-size:14px}
-.order>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px}
-.order ol{margin:8px 0;padding-left:24px;max-height:30dvh;overflow:auto;overscroll-behavior:contain}
-.order li{padding:7px 4px;border-bottom:1px solid var(--cf-rule)}
-.order li::marker{color:var(--cf-secondary);font-variant-numeric:tabular-nums}
-.actions button{min-height:44px}
-.actions button+button{background:var(--cf-green);color:white;border-color:var(--cf-green)}
-.actions button+button:hover{background:var(--primary-hover)}
-@media(max-width:520px){.actions button:first-child{flex:0 0 auto}}
-@media(max-width:350px){
-  .actions button+button,.actions button:first-child{flex:1 0 100%}
+.identity {
+  display: grid;
+  gap: 3px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border-radius: var(--cf-radius);
+  background: var(--cf-tint);
+  font-variant-numeric: tabular-nums;
+}
+.identity strong {
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--cf-text);
+}
+.identity span,
+.order span {
+  color: var(--cf-secondary);
+  font-size: 14px;
+}
+.order > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.order ol {
+  margin: 8px 0;
+  padding-left: 24px;
+  max-height: 30dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.order li {
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--cf-rule);
+}
+.order li::marker {
+  color: var(--cf-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.actions button {
+  min-height: 44px;
+}
+.actions button + button {
+  background: var(--cf-green);
+  color: white;
+  border-color: var(--cf-green);
+}
+.actions button + button:hover {
+  background: var(--primary-hover);
+}
+@media (max-width: 520px) {
+  .actions button:first-child {
+    flex: 0 0 auto;
+  }
+}
+@media (max-width: 350px) {
+  .actions button + button,
+  .actions button:first-child {
+    flex: 1 0 100%;
+  }
 }

@@ -1,1 +1,1 @@
-export {default} from './VisitInterruption'
+export { default } from './VisitInterruption'

@@ -1,1 +1,1 @@
-export {default} from './HistoryDetail'
+export { default } from './HistoryDetail'

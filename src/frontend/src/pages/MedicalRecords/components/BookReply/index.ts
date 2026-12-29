@@ -1,1 +1,1 @@
-export {default} from './BookReply'
+export { default } from './BookReply'

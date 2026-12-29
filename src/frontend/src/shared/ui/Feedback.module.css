@@ -1,26 +1,109 @@
-.stack {font-family:'Be Vietnam Pro','Segoe UI',sans-serif;position:fixed;right:16px;top:80px;z-index:60;max-width:min(360px,calc(100vw - 32px));display:grid;gap:8px;pointer-events:none}
-.toast {display:flex;align-items:center;gap:10px;color:#153936;background:white;border:1px solid #c2ded3;border-radius:12px;box-shadow:0 6px 28px #103d3521;padding:6px 8px 6px 16px;pointer-events:auto;font-size:14px;animation:arrive var(--motion-base) var(--ease-open)}
-.toast svg {color:#18794e}
-.toast button {display:grid;place-items:center;background:none;color:inherit;border:none;cursor:pointer;height:44px;width:44px}
-.toast button:focus-visible {outline:2px solid #2563a5}
-@keyframes arrive {from{opacity:0;transform:translateY(-8px)}}
-@media(max-width:680px){.stack {top:auto;bottom:calc(76px + env(safe-area-inset-bottom))}}
-@media(prefers-reduced-motion:reduce){.toast{animation:none}}
-@media(min-width:900px){body:has(header[data-system-actions=true], [data-resource-actions=true]) .stack{right:224px}}
+.stack {
+  font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  position: fixed;
+  right: 16px;
+  top: 80px;
+  z-index: 60;
+  max-width: min(360px, calc(100vw - 32px));
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #153936;
+  background: white;
+  border: 1px solid #c2ded3;
+  border-radius: 12px;
+  box-shadow: 0 6px 28px #103d3521;
+  padding: 6px 8px 6px 16px;
+  pointer-events: auto;
+  font-size: 14px;
+  animation: arrive var(--motion-base) var(--ease-open);
+}
+.toast svg {
+  color: #18794e;
+}
+.toast button {
+  display: grid;
+  place-items: center;
+  background: none;
+  color: inherit;
+  border: none;
+  cursor: pointer;
+  height: 44px;
+  width: 44px;
+}
+.toast button:focus-visible {
+  outline: 2px solid #2563a5;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@media (max-width: 680px) {
+  .stack {
+    top: auto;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+@media (min-width: 900px) {
+  body:has(header[data-system-actions='true'], [data-resource-actions='true']) .stack {
+    right: 224px;
+  }
+}
 
-@media(max-width:920px){
-  .stack{top:auto;right:12px;bottom:calc(68px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
-  .stack .toast{max-width:100%}
-  body:has([data-resource-actions=true]) .stack{bottom:calc(8px + env(safe-area-inset-bottom))}
+@media (max-width: 920px) {
+  .stack {
+    top: auto;
+    right: 12px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px);
+  }
+  .stack .toast {
+    max-width: 100%;
+  }
+  body:has([data-resource-actions='true']) .stack {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+  }
 }
 
 /* Reserve the title area for feedback so that a result never covers the next step. */
-body:has([data-clinical-workspace]) .stack{
-  top:66px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 124px)
+body:has([data-clinical-workspace]) .stack {
+  top: 66px;
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 124px);
 }
-body:has([data-clinical-workspace]) .toast{pointer-events:none}
-body:has([data-clinical-workspace]) .toast button{pointer-events:auto;flex:none}
-@media(max-width:760px){
-  body:has([data-clinical-workspace]) .stack{left:8px;transform:none;max-width:calc(100vw - 72px)}
-  body:has([data-clinical-workspace]) .toast{font-size:13px;line-height:1.25;padding:0 4px 0 10px;gap:5px}
+body:has([data-clinical-workspace]) .toast {
+  pointer-events: none;
+}
+body:has([data-clinical-workspace]) .toast button {
+  pointer-events: auto;
+  flex: none;
+}
+@media (max-width: 760px) {
+  body:has([data-clinical-workspace]) .stack {
+    left: 8px;
+    transform: none;
+    max-width: calc(100vw - 72px);
+  }
+  body:has([data-clinical-workspace]) .toast {
+    font-size: 13px;
+    line-height: 1.25;
+    padding: 0 4px 0 10px;
+    gap: 5px;
+  }
 }

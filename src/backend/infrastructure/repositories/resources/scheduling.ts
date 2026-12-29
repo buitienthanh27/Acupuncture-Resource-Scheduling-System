@@ -19,20 +19,27 @@ export class PgDispatchCatalog implements DispatchCatalog<Tx>, DispatchControls<
   }
   async scheduling(tx: Tx) {
     const db = this.resolve(tx)
-    const [control] = (await db.query<Pick<Data,'mode'|'override'>>(
-      'SELECT dispatch_mode AS mode, sequence_mode_override AS override FROM clinic_operational_state WHERE id=1')).rows
+    const [control] = (
+      await db.query<Pick<Data, 'mode' | 'override'>>(
+        'SELECT dispatch_mode AS mode, sequence_mode_override AS override FROM clinic_operational_state WHERE id=1'
+      )
+    ).rows
     if (!control) throw new Error('Missing operations')
-    const qualifications = (await db.query<Data['qualifications'][number]>(`
+    const qualifications = (
+      await db.query<Data['qualifications'][number]>(`
       SELECT employee_id AS "employeeId", procedure_id AS "procedureId",
         (extract(epoch FROM valid_from)*1000)::float8 AS start, (extract(epoch FROM valid_to)*1000)::float8 AS "end",
         array_remove(ARRAY[CASE WHEN can_perform_direct THEN 'DIRECT' END,CASE WHEN can_perform_setup THEN 'SETUP_DIRECT' END,
         CASE WHEN can_monitor THEN 'MACHINE_RUN' END,CASE WHEN can_perform_closeout THEN 'CLOSEOUT' END],NULL) AS skills
-      FROM employee_qualifications ORDER BY employee_id,procedure_id,valid_from`)).rows
-    const versions = (await db.query<Data['versions'][number]>(`
+      FROM employee_qualifications ORDER BY employee_id,procedure_id,valid_from`)
+    ).rows
+    const versions = (
+      await db.query<Data['versions'][number]>(`
       SELECT v.id AS "versionId",v.display_name AS name,v.procedure_id AS "procedureId",v.required_device_type AS device,v.steps_definition AS steps
       FROM procedure_versions v JOIN procedures p ON p.id=v.procedure_id
       WHERE p.status='ACTIVE' AND v.approved_at IS NOT NULL AND v.status IN ('ACTIVE','SUPERSEDED')
-      ORDER BY v.id`)).rows
+      ORDER BY v.id`)
+    ).rows
     return { ...control, qualifications, versions }
   }
 }

@@ -1,1 +1,2 @@
-export {CourseRecord,doctorTask} from './CourseRecord'
+export { CourseRecord } from './CourseRecord'
+export { doctorTask } from './doctorTask'

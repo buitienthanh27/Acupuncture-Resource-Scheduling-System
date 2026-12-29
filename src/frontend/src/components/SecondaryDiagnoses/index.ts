@@ -1,1 +1,1 @@
-export {default} from './SecondaryDiagnoses'
+export { default } from './SecondaryDiagnoses'

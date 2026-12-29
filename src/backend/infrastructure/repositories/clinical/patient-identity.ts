@@ -1,6 +1,11 @@
 import type { PoolClient } from 'pg'
-import type { PatientIdentities, DirectoryRow, ActivityVisit, TrackedCourse } from '../../../application/ports/clinical/patient-identity.js'
-import type { CourseTrackingQuery,PatientActivityQuery } from '../../../application/contracts/clinical-flow.js'
+import type {
+  PatientIdentities,
+  DirectoryRow,
+  ActivityVisit,
+  TrackedCourse
+} from '../../../application/ports/clinical/patient-identity.js'
+import type { CourseTrackingQuery, PatientActivityQuery } from '../../../application/contracts/clinical-flow.js'
 import { PgTreatmentExecutionReader } from './reporting.js'
 import type { IdentityInput, IdentityMatch } from '../../../domain/clinical/patient-identity.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
@@ -10,9 +15,16 @@ import { DomainError } from '../../../domain/shared/domain-error.js'
 export class PgPatientIdentities implements PatientIdentities {
   constructor(private readonly resolve: (tx: Tx) => PoolClient) {}
 
-  async matches(tx: Tx, name: string, phone?: string, nationalId?: string,
-    page?:{after:string|null;limit:number}) {
-    return (await this.resolve(tx).query<IdentityMatch & {internalCode:string}>(`
+  async matches(
+    tx: Tx,
+    name: string,
+    phone?: string,
+    nationalId?: string,
+    page?: { after: string | null; limit: number }
+  ) {
+    return (
+      await this.resolve(tx).query<IdentityMatch & { internalCode: string }>(
+        `
       SELECT p.id, p.version,p.internal_code AS "internalCode", p.display_name AS "displayName", p.phone_normalized AS phone,
         p.birth_year AS "birthYear", to_char(p.birth_date,'YYYY-MM-DD') AS "birthDate",
         n.patient_id IS NOT NULL AS "hasNumber", coalesce(n.national_id=$3,false) AS "sameNumber"
@@ -20,12 +32,18 @@ export class PgPatientIdentities implements PatientIdentities {
       WHERE (clinical_name_key(p.display_name)=clinical_name_key($1) OR p.phone_normalized=$2
         OR p.id=(SELECT patient_id FROM patient_national_ids WHERE national_id=$3))
         AND ($4::uuid IS NULL OR p.id>$4)
-      ORDER BY p.id LIMIT $5 ${page?'':'FOR SHARE OF p'}`, [name, phone, nationalId, page?.after, page?.limit])).rows
+      ORDER BY p.id LIMIT $5 ${page ? '' : 'FOR SHARE OF p'}`,
+        [name, phone, nationalId, page?.after, page?.limit]
+      )
+    ).rows
   }
 
   private async addNumber(tx: Tx, id: string, nationalId: string) {
-    const saved = await this.resolve(tx).query(`INSERT INTO patient_national_ids(patient_id,national_id)
-      VALUES ($1,$2) ON CONFLICT DO NOTHING`, [id, nationalId])
+    const saved = await this.resolve(tx).query(
+      `INSERT INTO patient_national_ids(patient_id,national_id)
+      VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+      [id, nationalId]
+    )
     if (saved.rowCount !== 1) throw new DomainError('IDENTITY_CONFLICT')
   }
 
@@ -33,20 +51,25 @@ export class PgPatientIdentities implements PatientIdentities {
   async attach(tx: Tx, id: string, data: IdentityInput) {
     if (data.birthDate) {
       const saved = await this.resolve(tx).query(
-        'UPDATE patients SET birth_date=$2 WHERE id=$1 AND birth_date IS NULL AND version=1', [id, data.birthDate])
+        'UPDATE patients SET birth_date=$2 WHERE id=$1 AND birth_date IS NULL AND version=1',
+        [id, data.birthDate]
+      )
       if (saved.rowCount !== 1) throw new DomainError('STALE_REVISION')
     }
     if (data.nationalId) await this.addNumber(tx, id, data.nationalId)
   }
 
   async supplement(tx: Tx, id: string, version: number, data: IdentityInput) {
-    const result = await this.resolve(tx).query<{version:number}>(`
+    const result = await this.resolve(tx).query<{ version: number }>(
+      `
       UPDATE patients SET birth_year=coalesce(birth_year,$3), birth_date=coalesce(birth_date,$4),
         version=version+1, updated_at=clock_timestamp()
       WHERE id=$1 AND version=$2 AND status='ACTIVE'
         AND ($3::smallint IS NULL OR birth_year IS NULL OR (birth_year=$3 AND $4::date IS NOT NULL))
         AND ($4::date IS NULL OR birth_date IS NULL)
-      RETURNING version`, [id, version, data.birthYear, data.birthDate])
+      RETURNING version`,
+      [id, version, data.birthYear, data.birthDate]
+    )
     const saved = result.rows[0]
     if (!saved) throw new DomainError('STALE_REVISION')
     if (data.nationalId) await this.addNumber(tx, id, data.nationalId)
@@ -54,15 +77,19 @@ export class PgPatientIdentities implements PatientIdentities {
   }
 
   async correctNumber(tx: Tx, actor: string, id: string, version: number, number: string) {
-    const {rows}=await this.resolve(tx).query<{status:string}>(
-      'SELECT correct_patient_number($1,$2,$3,$4) AS status',[actor,id,version,number])
-    const status=rows[0]?.status
-    if(status==='CORRECTED')return version+1
-    throw new DomainError(status??'STALE_REVISION')
+    const { rows } = await this.resolve(tx).query<{ status: string }>(
+      'SELECT correct_patient_number($1,$2,$3,$4) AS status',
+      [actor, id, version, number]
+    )
+    const status = rows[0]?.status
+    if (status === 'CORRECTED') return version + 1
+    throw new DomainError(status ?? 'STALE_REVISION')
   }
 
   async activity(tx: Tx, q: PatientActivityQuery) {
-    const visits = (await this.resolve(tx).query<ActivityVisit>(`
+    const visits = (
+      await this.resolve(tx).query<ActivityVisit>(
+        `
       SELECT v.id AS "visitId",v.status,to_char(v.arrived_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS day,
         floor(extract(epoch FROM v.arrived_at)*1000)::float8 AS "arrivedAt",
         CASE WHEN x.actual_started_at IS NOT NULL THEN x.examiner_employee_id END AS examiner,
@@ -82,14 +109,18 @@ export class PgPatientIdentities implements PatientIdentities {
       LEFT JOIN users recorder ON recorder.id=c.discharge_recorded_by
       LEFT JOIN initial_examinations x ON x.visit_id=v.id AND x.course_id=c.id
       ORDER BY (v.arrived_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date DESC,v.arrived_at DESC,v.id`,
-      [q.patientId,q.from,q.to,q.limit+1,q.offset,q.visitId])).rows
-    const ids = visits.slice(0,q.limit).map(v => v.visitId)
-    const people = await new PgTreatmentExecutionReader(this.resolve).forVisits(tx,ids)
-    return {visits, people}
+        [q.patientId, q.from, q.to, q.limit + 1, q.offset, q.visitId]
+      )
+    ).rows
+    const ids = visits.slice(0, q.limit).map((v) => v.visitId)
+    const people = await new PgTreatmentExecutionReader(this.resolve).forVisits(tx, ids)
+    return { visits, people }
   }
 
-  async trackCourses(tx:Tx,q:CourseTrackingQuery,now:number) {
-    return (await this.resolve(tx).query<TrackedCourse>(`
+  async trackCourses(tx: Tx, q: CourseTrackingQuery, now: number) {
+    return (
+      await this.resolve(tx).query<TrackedCourse>(
+        `
       WITH active_courses AS MATERIALIZED (
         SELECT id,patient_id FROM treatment_courses WHERE status='ACTIVE'
       ), candidates AS MATERIALIZED (
@@ -126,14 +157,22 @@ export class PgPatientIdentities implements PatientIdentities {
       WHERE anchor.day BETWEEN $2::date AND $3::date
         AND ($5='ALL' OR ($5='STARTED')=(started.at IS NOT NULL))
         AND ($6::date IS NULL OR (anchor.day,c.id)>($6::date,$7::uuid))
-      ORDER BY anchor.day,c.id LIMIT $4`,[new Date(now),q.from,q.to,q.limit+1,q.filter,q.after?.day,q.after?.courseId])).rows
+      ORDER BY anchor.day,c.id LIMIT $4`,
+        [new Date(now), q.from, q.to, q.limit + 1, q.filter, q.after?.day, q.after?.courseId]
+      )
+    ).rows
   }
 
-  async directory(tx: Tx, key: string, offset: number, limit: number, showDays: boolean, afterCode?:string) {
+  async directory(tx: Tx, key: string, offset: number, limit: number, showDays: boolean, afterCode?: string) {
     const pattern = '%' + key.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_') + '%'
     const date = key.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3-$2-$1')
-    const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= '1900-01-01' &&
-      Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date) ? date : null
+    const dateKey =
+      /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      date >= '1900-01-01' &&
+      Number.isFinite(Date.parse(date)) &&
+      new Date(date).toISOString().startsWith(date)
+        ? date
+        : null
     const filter = `lower(p.internal_code) LIKE $1 ESCAPE '!' OR lower(p.external_ref_code) LIKE $1 ESCAPE '!'
       OR clinical_name_key(p.display_name) LIKE $1 ESCAPE '!' OR p.phone_normalized LIKE $1 ESCAPE '!'
       OR p.birth_year=$3 OR p.birth_date=$4::date
@@ -141,11 +180,14 @@ export class PgPatientIdentities implements PatientIdentities {
     // For one or two characters, limit both branches before sorting all common hits.
     // Longer terms can use PostgreSQL's combined bitmap of the selective predicates.
     const chars = [...key].length
-    const pair = chars === 2
-      ? 'patient_search_pairs(p.internal_code,p.external_ref_code,p.display_name,p.phone_normalized) @> ARRAY[$2::text] AND'
-      : ''
+    const pair =
+      chars === 2
+        ? 'patient_search_pairs(p.internal_code,p.external_ref_code,p.display_name,p.phone_normalized) @> ARRAY[$2::text] AND'
+        : ''
     const exact = "($2<>'' AND lower(p.internal_code)=$2)"
-    const candidates = chars <= 2 ? `
+    const candidates =
+      chars <= 2
+        ? `
       (SELECT p.*,true AS exact FROM patients p WHERE ${exact}
         AND ($8::text IS NULL OR (lower($8)=$2 AND p.internal_code>$8))
         ORDER BY p.internal_code LIMIT ($5::bigint+$6::bigint))
@@ -153,11 +195,14 @@ export class PgPatientIdentities implements PatientIdentities {
       (SELECT p.*,false AS exact FROM patients p
         WHERE ($8::text IS NULL OR lower($8)=$2 OR p.internal_code>$8)
           AND ($2='' OR (lower(p.internal_code)<>$2 AND ${pair} (${filter})))
-        ORDER BY p.internal_code LIMIT ($5::bigint+$6::bigint))` : `
+        ORDER BY p.internal_code LIMIT ($5::bigint+$6::bigint))`
+        : `
       SELECT p.*,${exact} AS exact FROM patients p
       WHERE (${filter}) AND ($8::text IS NULL OR
         (lower(p.internal_code)<>$2,p.internal_code)>(lower($8)<>$2,$8))`
-    return (await this.resolve(tx).query<DirectoryRow>(`
+    return (
+      await this.resolve(tx).query<DirectoryRow>(
+        `
       WITH page AS MATERIALIZED (
         SELECT p.id,p.internal_code AS "internalCode",p.display_name AS "displayName",p.version,
           p.birth_year AS "birthYear",to_char(p.birth_date,'YYYY-MM-DD') AS "birthDate",
@@ -182,6 +227,8 @@ export class PgPatientIdentities implements PatientIdentities {
         ) d ORDER BY d.day DESC) ELSE '{}'::text[] END AS days
       FROM page p LEFT JOIN treatment_courses c ON c.patient_id=p.id AND c.status IN ('PENDING_INITIAL_EXAM','ACTIVE')
       ORDER BY p.exact DESC,p."internalCode"`,
-      [pattern, key, /^\d{4}$/.test(key) ? Number(key) : null, dateKey, limit, offset, showDays,afterCode])).rows
+        [pattern, key, /^\d{4}$/.test(key) ? Number(key) : null, dateKey, limit, offset, showDays, afterCode]
+      )
+    ).rows
   }
 }

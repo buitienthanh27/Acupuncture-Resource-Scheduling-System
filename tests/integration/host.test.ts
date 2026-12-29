@@ -11,24 +11,37 @@ it('releases the HTTP port and pool after real requests, including unavailable P
   const url = 'http://127.0.0.1:' + host.port
   try {
     expect((await fetch(url + '/health/ready')).status).toBe(200)
-  } finally { await host.close() }
+  } finally {
+    await host.close()
+  }
   const failed = await startHost({
-    ...config, port: host.port, db: { ...testDatabase(process.env), port: 1 },
+    ...config,
+    port: host.port,
+    db: { ...testDatabase(process.env), port: 1 }
   })
   try {
     expect((await fetch(url + '/health/live')).status).toBe(200)
     expect((await fetch(url + '/health/ready')).status).toBe(503)
-  } finally { await failed.close() }
+  } finally {
+    await failed.close()
+  }
 })
 
 it('checks recovery even on a live database', async () => {
   testDatabase(process.env)
-  const container = createAppContainer(settings(process.env), { key: 'test', unclean: false }, {
-    inspect: async () => ({ binding: 'established', recovery: true, autoResumeRequired: true }),
-    requireAutoConfirmation: vi.fn(), enableAutoEvaluation: vi.fn(),
-  })
+  const container = createAppContainer(
+    settings(process.env),
+    { key: 'test', unclean: false },
+    {
+      inspect: async () => ({ binding: 'established', recovery: true, autoResumeRequired: true }),
+      requireAutoConfirmation: vi.fn(),
+      enableAutoEvaluation: vi.fn()
+    }
+  )
   try {
     expect(await container.health.ready()).toBe(false)
     expect(await container.health.startup.read()).toEqual({ status: 'RECOVERY_REQUIRED' })
-  } finally { await container.close() }
+  } finally {
+    await container.close()
+  }
 })

@@ -19,11 +19,18 @@ export interface WorkstationAccessPort {
   register(station: Station): Promise<void>
   revoke(station: Station): Promise<void>
   current(digest: string, stationId: string, epoch: string): Promise<WebPrincipal | null>
-  prepareExit(session: string,key: string): Promise<void>
+  prepareExit(session: string, key: string): Promise<void>
   positions(accountId: string, employeeId: string | null): Promise<(PositionGrant & { medicalStaff: boolean })[]>
   endSessions(stationId: string): Promise<{ user: string; session: string }[]>
-  issue(input: { user: string; stationId: string; position: Position; epoch: string; version: number
-    digest: string; expires: number }): Promise<void>
+  issue(input: {
+    user: string
+    stationId: string
+    position: Position
+    epoch: string
+    version: number
+    digest: string
+    expires: number
+  }): Promise<void>
 }
 
 export interface WebDependencies extends Dependencies {

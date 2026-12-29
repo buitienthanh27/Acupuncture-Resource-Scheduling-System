@@ -1,224 +1,377 @@
-import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
-import {Link,Navigate,Outlet,useInRouterContext,useLocation,useNavigate} from 'react-router'
-import {EditorMemory,type DraftScope} from './EditorMemory'
-import {ApiError,request} from '../resources/api'
-import {roles,type Session} from '../resources/resources'
-import {useConfirmation} from '../Confirmation'
-import {exitLock,exitLocked} from './completion-exit'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link, Navigate, Outlet, useInRouterContext, useLocation } from 'react-router'
+import { EditorMemory, type DraftScope } from './EditorMemory'
+import { ApiError, request } from '../resources/api'
+import { roles, type Session } from '../resources/resources'
+import { exitLock, exitLocked } from './completion-exit'
 import sign from './SignIn.module.css'
 import mark from '../../app/mark.svg'
 import base from '../resources/Resources.module.css'
 import s from './Desk.module.css'
+import { write } from '../../apis/session.api'
+import { useLogout } from '../../hooks/useLogout'
 
-export function Frame({children,note,wide=false}:{children:ReactNode;note:string;wide?:boolean}){
-  if(import.meta.env.MODE==='web')return <div className={base.shell}><main className={sign.stage}>
-    <section className={sign.box} data-wide={wide}>
-      <header><img src={mark} alt=""/><strong>ClinicFlow</strong></header>
-      <div className={s.card} data-wide={wide}>{children}</div>
-    </section></main></div>
-  return <div className={base.shell}><header className={base.bar}>
-    <strong><img src={mark} alt=""/>ClinicFlow</strong><div>{note}</div>
-  </header><main className={s.center}><section className={s.card} data-wide={wide}>{children}</section></main></div>
+export function Frame({ children, note, wide = false }: { children: ReactNode; note: string; wide?: boolean }) {
+  if (import.meta.env.MODE === 'web')
+    return (
+      <div className={base.shell}>
+        <main className={sign.stage}>
+          <section className={sign.box} data-wide={wide}>
+            <header>
+              <img src={mark} alt='' />
+              <strong>ClinicFlow</strong>
+            </header>
+            <div className={s.card} data-wide={wide}>
+              {children}
+            </div>
+          </section>
+        </main>
+      </div>
+    )
+  return (
+    <div className={base.shell}>
+      <header className={base.bar}>
+        <strong>
+          <img src={mark} alt='' />
+          ClinicFlow
+        </strong>
+        <div>{note}</div>
+      </header>
+      <main className={s.center}>
+        <section className={s.card} data-wide={wide}>
+          {children}
+        </section>
+      </main>
+    </div>
+  )
 }
 
-export function write<T>(path:string,body:object,user?:Session,method='POST'){
-  return request<T>(path,{method,headers:{'Content-Type':'application/json',...user?{'X-CSRF-Token':user.csrfToken}:{}},
-    body:JSON.stringify(body)})
-}
-export function useLogout(user:Session){
-  const [busy,setBusy]=useState(false)
-  const [error,show]=useState('')
-  const navigate=useNavigate()
-  const {ask,modal}=useConfirmation(busy)
-  const endSession=()=>{
-    if(busy)return
-    setBusy(true)
-    show('')
-    void write('auth/logout',{},user).then(()=>navigate('/login',{replace:true})).catch(e=>{
-      if(e instanceof ApiError&&e.status===401)navigate('/login',{replace:true})
-      else {show('Chưa xác nhận được đăng xuất. Hãy thử lại.');setBusy(false)}
-    })
-  }
-  const logout=()=>ask({title:'Đăng xuất khỏi ClinicFlow?',message:'Ca làm việc và các lượt điều trị vẫn được giữ nguyên.',
-    action:'Đăng xuất',cancel:'Ở lại',run:endSession})
-  return {logout,endSession,modal,busy,error}
-}
-
-function AccountOptions({user,readOnly,small,active}:{user:Session;readOnly:boolean;small:boolean;active:boolean}){
-  const ref=useRef<HTMLDetailsElement>(null)
-  const {logout,modal,error,busy}=useLogout(user)
-  useEffect(()=>{
-    function close(e:Event){
-      if(ref.current&&e.target instanceof Node&&!ref.current.contains(e.target))ref.current.open=false
+function AccountOptions({
+  user,
+  readOnly,
+  small,
+  active
+}: {
+  user: Session
+  readOnly: boolean
+  small: boolean
+  active: boolean
+}) {
+  const ref = useRef<HTMLDetailsElement>(null)
+  const { logout, modal, error, busy } = useLogout(user)
+  useEffect(() => {
+    function close(e: Event) {
+      if (ref.current && e.target instanceof Node && !ref.current.contains(e.target)) ref.current.open = false
     }
-    document.addEventListener('pointerdown',close)
-    document.addEventListener('focusin',close)
-    return ()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('focusin',close)}
-  },[])
-  const roleName=user.roles.map(r=>roles[r]).join(' · ')
-  const label=roleName+(readOnly?' · Chỉ xem':'')
-  return <><details ref={ref} className={s.account} data-small={small} data-active={active} onKeyDown={e=>{
-    if(e.key==='Escape'&&ref.current?.open){e.preventDefault();e.stopPropagation();ref.current.open=false;ref.current.querySelector('summary')?.focus()}
-  }}>
-    <summary title={(user.displayName||roleName)+' · '+label} aria-label="Tài khoản người trực"><span className={s.avatar} aria-hidden="true">{(user.displayName||roleName).trim().split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase()}</span><span><b>{user.displayName||label}</b>
-      {user.displayName&&user.displayName!==label&&<small>{label}</small>}</span><span aria-hidden="true">⌄</span></summary>
-    <section onClick={e=>{if(e.target instanceof Element&&e.target.closest('a')&&ref.current)ref.current.open=false}}>
-      <b>{user.displayName||roleName}</b>{user.displayName!==roleName&&<small>{roleName}</small>}
-      {import.meta.env.MODE!=='web'&&<Link to="/ops/status">Tình trạng hệ thống</Link>}
-      <Link to="/change-password">Đổi mật khẩu</Link>
-      {import.meta.env.MODE!=='web'&&user.roles.includes('OWNER')&&<Link to="/recovery-code">Thay mã khôi phục</Link>}
-      <button type="button" disabled={busy} onClick={logout}>Đăng xuất</button>
-    </section>
-  </details>{modal}{error&&<p role="alert" className={s.alert}>{error}</p>}</>
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('focusin', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('focusin', close)
+    }
+  }, [])
+  const roleName = user.roles.map((r) => roles[r]).join(' · ')
+  const label = roleName + (readOnly ? ' · Chỉ xem' : '')
+  return (
+    <>
+      <details
+        ref={ref}
+        className={s.account}
+        data-small={small}
+        data-active={active}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && ref.current?.open) {
+            e.preventDefault()
+            e.stopPropagation()
+            ref.current.open = false
+            ref.current.querySelector('summary')?.focus()
+          }
+        }}
+      >
+        <summary title={(user.displayName || roleName) + ' · ' + label} aria-label='Tài khoản người trực'>
+          <span className={s.avatar} aria-hidden='true'>
+            {(user.displayName || roleName)
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((v) => v[0])
+              .join('')
+              .toUpperCase()}
+          </span>
+          <span>
+            <b>{user.displayName || label}</b>
+            {user.displayName && user.displayName !== label && <small>{label}</small>}
+          </span>
+          <span aria-hidden='true'>⌄</span>
+        </summary>
+        <section
+          onClick={(e) => {
+            if (e.target instanceof Element && e.target.closest('a') && ref.current) ref.current.open = false
+          }}
+        >
+          <b>{user.displayName || roleName}</b>
+          {user.displayName !== roleName && <small>{roleName}</small>}
+          {import.meta.env.MODE !== 'web' && <Link to='/ops/status'>Tình trạng hệ thống</Link>}
+          <Link to='/change-password'>Đổi mật khẩu</Link>
+          {import.meta.env.MODE !== 'web' && user.roles.includes('OWNER') && (
+            <Link to='/recovery-code'>Thay mã khôi phục</Link>
+          )}
+          <button type='button' disabled={busy} onClick={logout}>
+            Đăng xuất
+          </button>
+        </section>
+      </details>
+      {modal}
+      {error && (
+        <p role='alert' className={s.alert}>
+          {error}
+        </p>
+      )}
+    </>
+  )
 }
-export function AccountMenu({user,readOnly,small,active}:{user:Session;readOnly:boolean;small:boolean;active:boolean}){
-  if(!useInRouterContext())return <span>{user.roles.map(r=>roles[r]).join(' · ')}{readOnly && ' · Chỉ xem'}</span>
-  return <AccountOptions user={user} readOnly={readOnly} small={small} active={active}/>
+export function AccountMenu({
+  user,
+  readOnly,
+  small,
+  active
+}: {
+  user: Session
+  readOnly: boolean
+  small: boolean
+  active: boolean
+}) {
+  if (!useInRouterContext())
+    return (
+      <span>
+        {user.roles.map((r) => roles[r]).join(' · ')}
+        {readOnly && ' · Chỉ xem'}
+      </span>
+    )
+  return <AccountOptions user={user} readOnly={readOnly} small={small} active={active} />
 }
 
-export interface DeskSession extends Session {profile:{current:{id:string;code:string}|undefined}}
-export function Guard(){
-  const profile=useRef<{id:string;code:string}|undefined>(undefined)
-  const [memory]=useState<DraftScope>(()=>({values:new Map(),suspended:false}))
-  const prior=useRef<Session|undefined>(undefined)
-  const [who,set]=useState<Session>()
-  const [state,change]=useState<'checking'|'ready'|'expired'|'lost'|'login'|'leaving'>('checking')
-  const [attempt,retry]=useState(0)
-  const context=useMemo(()=>who?{...who,profile}:undefined,[who])
-  const location=useLocation()
-  useEffect(()=>{
-    let live=true,recheck=false,lastActivity=0
-    let running:Promise<boolean>|undefined
-    let current:Session|undefined,timer:number|undefined
-    function hide(next:'lost'|'login'|'expired'|'leaving'){
-      if(!live)return
-      live=false
-      memory.suspended=next==='lost'&&!!(current||prior.current)
-      if(memory.suspended)prior.current=current??prior.current
-      else{prior.current=undefined;memory.values.clear()}
-      profile.current=undefined
+export interface DeskSession extends Session {
+  profile: { current: { id: string; code: string } | undefined }
+}
+export function Guard() {
+  const profile = useRef<{ id: string; code: string } | undefined>(undefined)
+  const [memory] = useState<DraftScope>(() => ({ values: new Map(), suspended: false }))
+  const prior = useRef<Session | undefined>(undefined)
+  const [who, set] = useState<Session>()
+  const [state, change] = useState<'checking' | 'ready' | 'expired' | 'lost' | 'login' | 'leaving'>('checking')
+  const [attempt, retry] = useState(0)
+  const context = useMemo(() => (who ? { ...who, profile } : undefined), [who])
+  const location = useLocation()
+  useEffect(() => {
+    let live = true,
+      recheck = false,
+      lastActivity = 0
+    let running: Promise<boolean> | undefined
+    let current: Session | undefined, timer: number | undefined
+    function hide(next: 'lost' | 'login' | 'expired' | 'leaving') {
+      if (!live) return
+      live = false
+      memory.suspended = next === 'lost' && !!(current || prior.current)
+      if (memory.suspended) prior.current = current ?? prior.current
+      else {
+        prior.current = undefined
+        memory.values.clear()
+      }
+      profile.current = undefined
       set(undefined)
       change(next)
     }
-    if(exitLocked()){hide('login');return}
-    function expired(){hide('expired')}
-    async function check(active:boolean){
-      try{
-        const next=active&&current?await write<Session>('auth/activity',{},current):await request<Session>('auth/me')
-        if(!live)return false
-        const delay=Math.min(next.expires,next.idleUntil)-Date.now()
-        const old=prior.current
-        if(old&&(old.id!==next.id||old.csrfToken!==next.csrfToken||old.position!==next.position||
-          old.roles.join()!==next.roles.join()||old.requiresPasswordChange!==next.requiresPasswordChange||
-          old.recovery!==next.recovery||Math.min(old.expires,old.idleUntil)<=Date.now())){
+    if (exitLocked()) {
+      hide('login')
+      return
+    }
+    function expired() {
+      hide('expired')
+    }
+    async function check(active: boolean) {
+      try {
+        const next =
+          active && current ? await write<Session>('auth/activity', {}, current) : await request<Session>('auth/me')
+        if (!live) return false
+        const delay = Math.min(next.expires, next.idleUntil) - Date.now()
+        const old = prior.current
+        if (
+          old &&
+          (old.id !== next.id ||
+            old.csrfToken !== next.csrfToken ||
+            old.position !== next.position ||
+            old.roles.join() !== next.roles.join() ||
+            old.requiresPasswordChange !== next.requiresPasswordChange ||
+            old.recovery !== next.recovery ||
+            Math.min(old.expires, old.idleUntil) <= Date.now())
+        ) {
           expired()
           return false
         }
-        prior.current=undefined
-        memory.suspended=false
-        if(!next.csrfToken||!(delay>0)||current&&(current.recovery!==next.recovery||current.id!==next.id||current.csrfToken!==next.csrfToken||
-          current.position!==next.position||current.roles.join()!==next.roles.join()||current.requiresPasswordChange!==next.requiresPasswordChange)){
+        prior.current = undefined
+        memory.suspended = false
+        if (
+          !next.csrfToken ||
+          !(delay > 0) ||
+          (current &&
+            (current.recovery !== next.recovery ||
+              current.id !== next.id ||
+              current.csrfToken !== next.csrfToken ||
+              current.position !== next.position ||
+              current.roles.join() !== next.roles.join() ||
+              current.requiresPasswordChange !== next.requiresPasswordChange))
+        ) {
           expired()
           return false
         }
         window.clearTimeout(timer)
-        timer=window.setTimeout(expired,delay)
-        if(!current||current.workbook?.join()!==next.workbook?.join())set(next)
-        current=next
+        timer = window.setTimeout(expired, delay)
+        if (!current || current.workbook?.join() !== next.workbook?.join()) set(next)
+        current = next
         change('ready')
         return true
-      }catch(e){
-        if(import.meta.env.MODE==='web'&&!current&&e instanceof ApiError&&e.status===401)hide('login')
-        else hide(e instanceof ApiError&&[401,403].includes(e.status)?'expired':'lost')
+      } catch (e) {
+        if (import.meta.env.MODE === 'web' && !current && e instanceof ApiError && e.status === 401) hide('login')
+        else hide(e instanceof ApiError && [401, 403].includes(e.status) ? 'expired' : 'lost')
         return false
       }
     }
-    function verify(active=false){
-      if(!live)return Promise.resolve(false)
-      if(running){recheck=true;return running}
-      running=check(active).finally(()=>{
-        running=undefined
-        if(recheck){recheck=false;void verify()}
+    function verify(active = false) {
+      if (!live) return Promise.resolve(false)
+      if (running) {
+        recheck = true
+        return running
+      }
+      running = check(active).finally(() => {
+        running = undefined
+        if (recheck) {
+          recheck = false
+          void verify()
+        }
       })
       return running
     }
-    const resume=(event:Event)=>{
-      if(!(event instanceof CustomEvent)||typeof event.detail!=='function')return
-      const acknowledge=event.detail as (valid:boolean)=>void
-      void (async()=>{
+    const resume = (event: Event) => {
+      if (!(event instanceof CustomEvent) || typeof event.detail !== 'function') return
+      const acknowledge = event.detail as (valid: boolean) => void
+      void (async () => {
         await running
         acknowledge(await verify())
       })()
     }
-    const passive=()=>void verify()
-    const active=()=>{
-      if(current&&Date.now()-lastActivity>30000){
-        lastActivity=Date.now()
+    const passive = () => void verify()
+    const active = () => {
+      if (current && Date.now() - lastActivity > 30000) {
+        lastActivity = Date.now()
         void verify(true)
       }
     }
-    const offline=()=>hide('lost')
-    const leaving=()=>hide('leaving')
-    const lockedElsewhere=(event:StorageEvent)=>{
-      if(event.key===exitLock&&event.newValue==='1')hide('login')
+    const offline = () => hide('lost')
+    const leaving = () => hide('leaving')
+    const lockedElsewhere = (event: StorageEvent) => {
+      if (event.key === exitLock && event.newValue === '1') hide('login')
     }
-    if(import.meta.env.MODE==='web')window.addEventListener('offline',offline)
-    window.addEventListener(exitLock,leaving)
-    window.addEventListener('storage',lockedElsewhere)
-    const tick=window.setInterval(passive,10000)
-    window.addEventListener('clinicflow-check-session',passive)
-    window.addEventListener('focus',passive)
-    window.addEventListener('clinicflow-tray-resume',resume)
-    window.addEventListener('clinicflow-expired',expired)
-    window.addEventListener('pointerdown',active)
-    window.addEventListener('keydown',active)
+    if (import.meta.env.MODE === 'web') window.addEventListener('offline', offline)
+    window.addEventListener(exitLock, leaving)
+    window.addEventListener('storage', lockedElsewhere)
+    const tick = window.setInterval(passive, 10000)
+    window.addEventListener('clinicflow-check-session', passive)
+    window.addEventListener('focus', passive)
+    window.addEventListener('clinicflow-tray-resume', resume)
+    window.addEventListener('clinicflow-expired', expired)
+    window.addEventListener('pointerdown', active)
+    window.addEventListener('keydown', active)
     passive()
-    return ()=>{
-      live=false
+    return () => {
+      live = false
       window.clearTimeout(timer)
-      window.removeEventListener('offline',offline)
-      window.removeEventListener(exitLock,leaving)
-      window.removeEventListener('storage',lockedElsewhere)
+      window.removeEventListener('offline', offline)
+      window.removeEventListener(exitLock, leaving)
+      window.removeEventListener('storage', lockedElsewhere)
       window.clearInterval(tick)
-      window.removeEventListener('clinicflow-check-session',passive)
-      window.removeEventListener('focus',passive)
-      window.removeEventListener('clinicflow-tray-resume',resume)
-      window.removeEventListener('clinicflow-expired',expired)
-      window.removeEventListener('pointerdown',active)
-      window.removeEventListener('keydown',active)
+      window.removeEventListener('clinicflow-check-session', passive)
+      window.removeEventListener('focus', passive)
+      window.removeEventListener('clinicflow-tray-resume', resume)
+      window.removeEventListener('clinicflow-expired', expired)
+      window.removeEventListener('pointerdown', active)
+      window.removeEventListener('keydown', active)
     }
-  },[attempt,memory])
-  useEffect(()=>{
-    if(state!=='lost')return
-    const until=prior.current
-    const resume=()=>{change('checking');retry(n=>n+1)}
-    const timeout=until?window.setTimeout(()=>{
-      memory.values.clear()
-      prior.current=undefined
-      change('expired')
-    },Math.max(0,Math.min(until.expires,until.idleUntil)-Date.now())):undefined
-    window.addEventListener('online',resume)
-    return ()=>{window.removeEventListener('online',resume);window.clearTimeout(timeout)}
-  },[state,memory])
-  if(state==='login')return <Navigate replace to="/login" state={{returnTo:location.pathname+location.search}}/>
-  if(state==='ready'&&who){
-    if(who.recovery&&location.pathname!=='/ops/recovery')return <Navigate to="/ops/recovery" replace/>
-    if(!who.recovery&&location.pathname==='/ops/recovery')return <Navigate to="/board" replace/>
-    if(who.requiresPasswordChange&&location.pathname!=='/change-password')return <Navigate to="/change-password" replace/>
-    if(import.meta.env.MODE==='web'&&location.pathname!=='/change-password'&&!!who.position!==(location.pathname==='/worklist'))return <Navigate replace to={who.position?'/worklist':'/board'}/>
-    return <EditorMemory.Provider value={memory}><Outlet context={context}/></EditorMemory.Provider>
+  }, [attempt, memory])
+  useEffect(() => {
+    if (state !== 'lost') return
+    const until = prior.current
+    const resume = () => {
+      change('checking')
+      retry((n) => n + 1)
+    }
+    const timeout = until
+      ? window.setTimeout(
+          () => {
+            memory.values.clear()
+            prior.current = undefined
+            change('expired')
+          },
+          Math.max(0, Math.min(until.expires, until.idleUntil) - Date.now())
+        )
+      : undefined
+    window.addEventListener('online', resume)
+    return () => {
+      window.removeEventListener('online', resume)
+      window.clearTimeout(timeout)
+    }
+  }, [state, memory])
+  if (state === 'login')
+    return <Navigate replace to='/login' state={{ returnTo: location.pathname + location.search }} />
+  if (state === 'ready' && who) {
+    if (who.recovery && location.pathname !== '/ops/recovery') return <Navigate to='/ops/recovery' replace />
+    if (!who.recovery && location.pathname === '/ops/recovery') return <Navigate to='/board' replace />
+    if (who.requiresPasswordChange && location.pathname !== '/change-password')
+      return <Navigate to='/change-password' replace />
+    if (
+      import.meta.env.MODE === 'web' &&
+      location.pathname !== '/change-password' &&
+      !!who.position !== (location.pathname === '/worklist')
+    )
+      return <Navigate replace to={who.position ? '/worklist' : '/board'} />
+    return (
+      <EditorMemory.Provider value={memory}>
+        <Outlet context={context} />
+      </EditorMemory.Provider>
+    )
   }
-  return <Frame note="Quầy điều phối">
-    {state==='leaving'?<>
-      <p role="status">Đang xác nhận và đăng xuất…</p>
-      <p>Nếu chưa thấy kết quả, đăng nhập lại bằng tài khoản vừa thao tác để đối chiếu.</p>
-    </>:
-      state==='checking'?<p role="status">Đang kiểm tra phiên…</p>:state==='lost'?<>
-      <h1>Chưa thể kiểm tra phiên</h1><p>Dữ liệu đã được ẩn. Kiểm tra kết nối rồi thử lại.</p>
-      <button className={base.primary} onClick={()=>{change('checking');retry(n=>n+1)}}>Thử lại</button>
-    </>:<>
-      <h1>Cần đăng nhập lại</h1><p>Phiên đã hết hạn hoặc quyền truy cập đã thay đổi. Dữ liệu tại quầy đã được ẩn.</p>
-      <Link replace className={s.action} to="/login">Đăng nhập lại</Link>
-    </>}
-  </Frame>
+  return (
+    <Frame note='Quầy điều phối'>
+      {state === 'leaving' ? (
+        <>
+          <p role='status'>Đang xác nhận và đăng xuất…</p>
+          <p>Nếu chưa thấy kết quả, đăng nhập lại bằng tài khoản vừa thao tác để đối chiếu.</p>
+        </>
+      ) : state === 'checking' ? (
+        <p role='status'>Đang kiểm tra phiên…</p>
+      ) : state === 'lost' ? (
+        <>
+          <h1>Chưa thể kiểm tra phiên</h1>
+          <p>Dữ liệu đã được ẩn. Kiểm tra kết nối rồi thử lại.</p>
+          <button
+            className={base.primary}
+            onClick={() => {
+              change('checking')
+              retry((n) => n + 1)
+            }}
+          >
+            Thử lại
+          </button>
+        </>
+      ) : (
+        <>
+          <h1>Cần đăng nhập lại</h1>
+          <p>Phiên đã hết hạn hoặc quyền truy cập đã thay đổi. Dữ liệu tại quầy đã được ẩn.</p>
+          <Link replace className={s.action} to='/login'>
+            Đăng nhập lại
+          </Link>
+        </>
+      )}
+    </Frame>
+  )
 }

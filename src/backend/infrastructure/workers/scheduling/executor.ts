@@ -2,13 +2,23 @@ import { Worker } from 'node:worker_threads'
 import type { Executor, Job, Output } from '../../../application/ports/clinical/scheduling.js'
 import { DomainError } from '../../../domain/shared/domain-error.js'
 
-
-interface Message { best?: Output; output?: Output; error?: string }
+interface Message {
+  best?: Output
+  output?: Output
+  error?: string
+}
 
 export class SchedulingExecutor implements Executor {
   private running = 0
-  constructor(private readonly capacity: number, private readonly entry = new URL(import.meta.url.endsWith('.ts')
-    ? '../../../../../dist/backend/infrastructure/workers/scheduling/entry.js' : './entry.js', import.meta.url)) {
+  constructor(
+    private readonly capacity: number,
+    private readonly entry = new URL(
+      import.meta.url.endsWith('.ts')
+        ? '../../../../../dist/backend/infrastructure/workers/scheduling/entry.js'
+        : './entry.js',
+      import.meta.url
+    )
+  ) {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new DomainError('INVALID_CAPACITY')
   }
 

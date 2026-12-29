@@ -23,16 +23,18 @@ it('roundtrips the snapshot without rounding bigint revisions and clips online H
 })
 
 it('protects the first 45-minute visit over two 22-minute visits and charges unserved waiting', () => {
-  const s = fixture([demand('C', [direct('heat', 20)]), demand('A', [electric, direct('heat')]),
-    demand('B', [direct('heat', 20)])], 45)
+  const s = fixture(
+    [demand('C', [direct('heat', 20)]), demand('A', [electric, direct('heat')]), demand('B', [direct('heat', 20)])],
+    45
+  )
   const r = checked(s)
-  expect(r.schedule.map(p => p.visit)).toEqual(['A'])
+  expect(r.schedule.map((p) => p.visit)).toEqual(['A'])
   expect(r.schedule[0]).toMatchObject({ start: now, treatmentEnd: at(43), release: at(45) })
   expect(r.score.waitingCost).toBe((5 + 50 + 50) * minute)
-  const shorter = checked({ ...s, queue: s.queue.filter(v => v.id !== 'A') })
+  const shorter = checked({ ...s, queue: s.queue.filter((v) => v.id !== 'A') })
   expect(shorter.score.completedWithinH).toBe(2)
   expect(validateSchedule(s, shorter.schedule, r.horizon)).toBe('QUEUE_PRIORITY')
-  expect(checked({ ...s, shiftEnd: at(44) }).schedule.map(p => p.visit)).toEqual(['B', 'C'])
+  expect(checked({ ...s, shiftEnd: at(44) }).schedule.map((p) => p.visit)).toEqual(['B', 'C'])
 })
 
 it('keeps the start of the earlier visitor while finding two parallel matching assignments', () => {
@@ -40,12 +42,15 @@ it('keeps the start of the earlier visitor while finding two parallel matching a
   s.beds = [...s.beds, { ...s.beds[0]!, id: 'G2' }]
   s.employees = [staff('A', ['heat', 'rare']), staff('B')]
   const r = checked(s)
-  expect(r.schedule.map(p => [p.visit, p.start, p.parts[0]?.employee])).toEqual([['P1', now, 'B'], ['P2', now, 'A']])
+  expect(r.schedule.map((p) => [p.visit, p.start, p.parts[0]?.employee])).toEqual([
+    ['P1', now, 'B'],
+    ['P2', now, 'A']
+  ])
   expect(checked({ ...s, beds: [...s.beds].reverse(), employees: [...s.employees].reverse() })).toEqual(r)
 })
 
 it('considers all actual past staff only after availability, including pending leave and last primary', () => {
-  const s = fixture([{ ...demand(), prior: ['B','C'], previousPrimary: 'C' }])
+  const s = fixture([{ ...demand(), prior: ['B', 'C'], previousPrimary: 'C' }])
   s.employees = [staff('A'), staff('B'), staff('C')]
   const assigned = () => checked(s).schedule[0]?.parts[0]?.employee
   expect(assigned()).toBe('C')
@@ -53,7 +58,10 @@ it('considers all actual past staff only after availability, including pending l
   expect(assigned()).toBe('B')
   s.employees = [staff('A'), { ...staff('B'), pending: 'OFF_DUTY' }, staff('C')]
   expect(assigned()).toBe('A')
-  s.employees = [{ ...staff('A'), duty: 'ON_BREAK' }, { ...staff('B'), duty: 'OFF_DUTY' }]
+  s.employees = [
+    { ...staff('A'), duty: 'ON_BREAK' },
+    { ...staff('B'), duty: 'OFF_DUTY' }
+  ]
   expect(assigned()).toBeUndefined()
 })
 
@@ -61,9 +69,9 @@ it('balances 40 vs 10 busy minutes after eligibility and never treats monitoring
   const s = fixture([{ ...demand(), prior: ['A'] }], 90)
   s.employees = [staff('A'), staff('B')]
   s.holds = [busy('A', 30, 70), busy('A', 35, 50), busy('B', 30, 40), busy('B', 0, 80, 'MONITOR')]
-  expect(checked(s).score.loadVector).toEqual([57,10])
+  expect(checked(s).score.loadVector).toEqual([57, 10])
   s.policy.tieBreakMode = 'BALANCE_LOAD'
-  expect(checked(s).score.loadVector).toEqual([40,27])
+  expect(checked(s).score.loadVector).toEqual([40, 27])
   s.employees = [staff('A'), staff('B', ['different'])]
   expect(checked(s).schedule[0]?.parts[0]?.employee).toBe('A')
 })
@@ -73,9 +81,12 @@ it('handles direct closeout substitution with one cleanup interval and no staff 
   s.holds = [busy('A', 15, 35)]
   s.employees = [staff('A'), staff('B', ['electric'], ['CLOSEOUT'])]
   const p = checked(s).schedule[0]!
-  expect(p.parts.map(a => [a.employee, a.start, a.busyUntil])).toEqual([
-    ['A', now, at(6)], ['A', at(5), at(25)], ['B', at(25), at(29)]])
-  expect(validateSchedule(s, [{ ...p, parts: p.parts.slice(0,-1) }], s.shiftEnd)).toBe('INCOMPLETE_ORDER')
+  expect(p.parts.map((a) => [a.employee, a.start, a.busyUntil])).toEqual([
+    ['A', now, at(6)],
+    ['A', at(5), at(25)],
+    ['B', at(25), at(29)]
+  ])
+  expect(validateSchedule(s, [{ ...p, parts: p.parts.slice(0, -1) }], s.shiftEnd)).toBe('INCOMPLETE_ORDER')
   const broken = structuredClone(p)
   broken.parts[2]!.busyUntil = at(28)
   expect(validateSchedule(s, [broken], s.shiftEnd)).toBe('MISSING_BUFFER')
@@ -86,17 +97,37 @@ it('rejects even a tiny skill gap and permits back-to-back renewals', () => {
   const s = fixture([], 17)
   s.queue = [demand()]
   const q = staff('A').qualifications[0]!
-  s.employees = [{ ...staff('A'), qualifications: [{ ...q, end: at(7) }, { ...q, start: at(7) + 1 }] }]
+  s.employees = [
+    {
+      ...staff('A'),
+      qualifications: [
+        { ...q, end: at(7) },
+        { ...q, start: at(7) + 1 }
+      ]
+    }
+  ]
   expect(checked(s).schedule).toEqual([])
-  s.employees = [{ ...staff('A'), qualifications: [{ ...q, end: at(7) }, { ...q, start: at(7) }] }]
+  s.employees = [
+    {
+      ...staff('A'),
+      qualifications: [
+        { ...q, end: at(7) },
+        { ...q, start: at(7) }
+      ]
+    }
+  ]
   expect(checked(s).schedule).toHaveLength(1)
 })
 
 it('sweeps open monitors once per run, handles adjacent boundaries and an individual capacity reduction', () => {
   const s = fixture([demand('X', [electric])], 29)
   const actual = busy('A', -5, null, 'MONITOR')
-  s.holds = [actual, { ...actual, end: at(25), phase: 'PLANNED' },
-    busy('A', 5, 10, 'MONITOR'), busy('A', 10, 18, 'MONITOR')]
+  s.holds = [
+    actual,
+    { ...actual, end: at(25), phase: 'PLANNED' },
+    busy('A', 5, 10, 'MONITOR'),
+    busy('A', 10, 18, 'MONITOR')
+  ]
   expect(monitorPeak(s.holds, 'A', { start: now, end: at(29) })).toBe(2)
   const plan = checked(s).schedule
   expect(plan).toHaveLength(1)
@@ -118,7 +149,11 @@ it('prefers a fitted machine and pairs one portable move with one free human and
   s.employees = [staff('A'), staff('B', [])]
   const p = checked(s).schedule[0]!
   expect(p.release).toBe(at(30))
-  expect(claims(p).filter(h => h.end === at(1)).map(h => h.id)).toEqual(['B', 'portable'])
+  expect(
+    claims(p)
+      .filter((h) => h.end === at(1))
+      .map((h) => h.id)
+  ).toEqual(['B', 'portable'])
   const bad = structuredClone(p)
   bad.parts[0]!.employee = 'A'
   expect(validateSchedule(s, [bad], s.shiftEnd)).toBe('RESOURCE_CONFLICT')
@@ -128,7 +163,10 @@ it('prefers a fitted machine and pairs one portable move with one free human and
 
 it('does not free ACTUAL by clock or admit draining and non-ready beds', () => {
   const s = fixture()
-  for (const bed of [{ ...s.beds[0]!, admin: 'DRAINING' as const }, { ...s.beds[0]!, state: 'CLEANING' as const }]) {
+  for (const bed of [
+    { ...s.beds[0]!, admin: 'DRAINING' as const },
+    { ...s.beds[0]!, state: 'CLEANING' as const }
+  ]) {
     expect(checked({ ...s, beds: [bed] }).schedule).toEqual([])
   }
   expect(checked({ ...s, beds: [] }).schedule).toEqual([])
@@ -140,7 +178,7 @@ it('requires three FLEXIBLE approvals and sees new procedures beyond a three-ite
   const v = demand('P1', [electric, direct('heat'), direct('new', 2), direct('other', 3)])
   const s = fixture([v], 60)
   s.holds = [busy('M1', 0, 15, 'MACHINE')]
-  s.employees = [staff('A', ['heat','electric','new','other'])]
+  s.employees = [staff('A', ['heat', 'electric', 'new', 'other'])]
   expect(checked(s).schedule).toEqual([])
   v.orderFlexible = true
   const r = checked(s)
@@ -161,7 +199,7 @@ it('preserves wait age, gates a leader hold and does not bypass clinical review 
   expect(warning(s, v).alert).toBe(true)
   expect(warning(s, { ...demand(), bypasses: 2 }).alert).toBe(true)
   expect(checked({ ...s, asOf: at(5) }).schedule[0]?.visit).toBe('A')
-  for (const guard of ['CLINICAL_HOLD','OVER_LIMIT','MISSING'] as const)
+  for (const guard of ['CLINICAL_HOLD', 'OVER_LIMIT', 'MISSING'] as const)
     expect(checked({ ...s, queue: [{ ...v, guard }] }).schedule).toEqual([])
   expect(checked({ ...s, queue: [{ ...v, windowKey: 'yesterday' }] }).schedule).toEqual([])
 })

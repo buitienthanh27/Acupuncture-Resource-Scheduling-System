@@ -64,7 +64,7 @@ Dùng một bộ biến CSS theo vai trò cho cả ứng dụng và các lớp m
 
 **Toast.** Một vùng thông báo dùng chung. Desktop ở góc trên phải dưới thanh công cụ, cách biên 16px. Mobile đặt phía trên thanh dưới và bàn phím, chừa vùng an toàn. Không che nút, dòng đang chọn hay focus. Khi modal đang mở, phản hồi liên quan ở trong modal, tin khác chờ. Tối đa hai toast desktop, một trên mobile. Gộp theo sự kiện, không phát lại do F5, đổi trang hay SSE. Tin thường tự ẩn sau 3 giây, tạm dừng khi hover hoặc focus, có nút đóng. Việc bắt buộc xử lý luôn còn ở màn hình. Dùng `role="status"` cho tin thường, `role="alert"` chỉ khi thật sự khẩn. Không đọc lặp, không hiện tên bệnh nhân, mã định danh hoặc bí mật trong toast.
 
-**Modal và drawer.** Tái sử dụng [Confirmation, useConfirmation và useDrawer](../../src/frontend/src/features/Confirmation.tsx). Form dài mở trong drawer, phần đầu và nút lưu cố định. Modal xác nhận nằm giữa, focus ban đầu ở lựa chọn an toàn, Tab trong lớp trên cùng, trả focus về nguồn khi đóng. Escape và nhấp ngoài chỉ hủy lớp trên, không xác nhận thay. Không đóng vì kéo chuột từ trong ra ngoài. Có nháp thì hỏi bỏ nháp. Đang ghi thì chặn đóng và gửi lại. Mất quyền ưu tiên che dữ liệu tức thời, kể cả đang chạy hiệu ứng.
+**Modal và drawer.** Tái sử dụng [Confirmation](../../src/frontend/src/features/Confirmation.tsx) với [useConfirmation và useDrawer](../../src/frontend/src/hooks/useConfirmation.tsx). Form dài mở trong drawer, phần đầu và nút lưu cố định. Modal xác nhận nằm giữa, focus ban đầu ở lựa chọn an toàn, Tab trong lớp trên cùng, trả focus về nguồn khi đóng. Escape và nhấp ngoài chỉ hủy lớp trên, không xác nhận thay. Không đóng vì kéo chuột từ trong ra ngoài. Có nháp thì hỏi bỏ nháp. Đang ghi thì chặn đóng và gửi lại. Mất quyền ưu tiên che dữ liệu tức thời, kể cả đang chạy hiệu ứng.
 
 ## 4. Chuyển động dùng chung
 
@@ -72,7 +72,7 @@ Mỗi thao tác có phản hồi bằng trạng thái, màu, chữ hoặc chuy�
 
 | Token thời gian | Cách dùng |
 |---|---|
-| `--motion-press` 110ms | Nhấn nút, đổi sắc độ, có thể thu nhẹ tới 0,99. Vùng bấm và bố cục giữ nguyên. |
+| `--motion-press` 90ms | Nhấn nút, đổi sắc độ, có thể thu nhẹ tới 0,99. Vùng bấm và bố cục giữ nguyên. |
 | `--motion-fast` 140ms | Hover, đổi biểu tượng và dấu chọn. Vòng focus xuất hiện ngay. |
 | `--motion-base` 180ms | Nút gạt, menu và toast. Dịch tối đa 8px. |
 | `--motion-tab` 200ms | Chỉ báo tab và nội dung đang chọn. Giữ cố định tiêu đề và danh sách. |
@@ -82,6 +82,13 @@ Mỗi thao tác có phản hồi bằng trạng thái, màu, chữ hoặc chuy�
 - Mở dùng `cubic-bezier(.2,0,0,1)`, đóng dùng `cubic-bezier(.4,0,1,1)`. Ưu tiên opacity và transform, chỉ đổi màu trên vùng nhỏ. Không dùng `transition: all`, không chuyển động blur liên tục. Cho phép đảo hướng giữa chừng. Không buộc người dùng đợi hết animation để bấm tiếp.
 - Cập nhật SSE giữ khóa theo ID, không chạy lại hiệu ứng vào trang, không làm nhảy hàng đang chọn hoặc đếm số từ đầu. Không dùng thứ tự dòng làm đích lệnh. Khi dữ liệu cũ, yêu cầu đối chiếu đúng bản ghi và phiên bản.
 - Với `prefers-reduced-motion: reduce`, bỏ trượt, phóng, nảy, lấp lánh, chuyển cảnh và cuộn tự động. Hiện trạng thái cuối ngay. Không phụ thuộc vào sự kiện kết thúc animation để mở khóa, chuyển focus hoặc gửi lệnh.
+
+### Chuyển trang và đổi vùng làm việc
+
+- [useSurfaceTransition](../../src/frontend/src/hooks/useSurfaceTransition.ts) làm hiện phần nội dung mới trong 180 ms sau khi trang đăng ký với khung dùng chung. Thanh bên giữ nguyên. Khi chuyển giữa bảng, lịch và phòng, nội dung dịch theo hướng của tab tối đa 5 px trong 200 ms. Lọc hàng chờ chỉ đổi độ hiện trong 140 ms. Không gắn lại toàn trang theo URL, giữ bản chụp màn hình cũ hoặc trì hoãn lệnh ghi để đợi hiệu ứng.
+- Chỉ chạy theo lựa chọn điều hướng. Dữ liệu mới, đồng hồ, mất quyền, đăng xuất và cảnh báo không chờ chuyển cảnh. Hủy hiệu ứng cũ khi đổi nhanh hoặc người dùng bật giảm chuyển động. Dùng lớp hiện hành cho ngăn, hộp thoại và menu.
+- Keyframe dùng chung tham chiếu qua biến `--key-cf-*` từ tokens.css để CSS Modules giữ đúng tên khi dựng web. API Web Animations dùng mili giây, cần quy đổi cả giá trị CSS viết bằng giây sau khi tối ưu. Kiểm thời lượng và sự kiện mở trên bản dựng thật, không chỉ đọc CSS hoặc xem ảnh tĩnh.
+- Tham khảo [transitions.dev](https://github.com/Jakubantalik/transitions.dev) về bộ token và giảm chuyển động, [Motion](https://github.com/motiondivision/motion) về điều khiển hoạt cảnh theo trạng thái và [transition.css](https://github.com/argyleink/transition.css) về chọn một chuyển cảnh cho mỗi vùng. Dùng CSS và Web Animations sẵn có, không sao chép mã hay thêm gói.
 
 ## 5. Tái sử dụng trước khi viết mới
 

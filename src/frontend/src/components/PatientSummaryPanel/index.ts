@@ -1,1 +1,1 @@
-export {default,PatientHeading} from './PatientSummaryPanel'
+export { default, PatientHeading } from './PatientSummaryPanel'

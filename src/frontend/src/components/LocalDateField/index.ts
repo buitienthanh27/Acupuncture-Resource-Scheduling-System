@@ -1,1 +1,1 @@
-export {default} from './LocalDateField'
+export { default } from './LocalDateField'

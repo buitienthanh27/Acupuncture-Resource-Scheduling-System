@@ -29,7 +29,7 @@ export class ReadStartup {
     private readonly database: Probe,
     private readonly ports: StartupPorts,
     private readonly unclean: boolean,
-    private readonly now: () => number = () => performance.now(),
+    private readonly now: () => number = () => performance.now()
   ) {}
 
   async afterRecovery() {
@@ -54,26 +54,39 @@ export class ReadStartup {
     clearTimeout(this.retryTimer)
     const now = this.now()
     if (!this.deadline || (manualRetry && now >= this.deadline)) this.deadline = now + 30_000
-    this.pending = this.attempt(this.deadline - now).then(result => {
-      if (result.status !== 'STARTING') this.terminal = result
-      else if (!result.retryAllowed && !this.cancelled.signal.aborted) {
-        this.retryTimer = setTimeout(() => {
-          void this.read().catch(() => { this.terminal = { status: 'BLOCKED' } })
-        }, Math.min(1000, this.deadline - this.now()))
-      }
-      return result
-    }).finally(() => { this.pending = undefined })
+    this.pending = this.attempt(this.deadline - now)
+      .then((result) => {
+        if (result.status !== 'STARTING') this.terminal = result
+        else if (!result.retryAllowed && !this.cancelled.signal.aborted) {
+          this.retryTimer = setTimeout(
+            () => {
+              void this.read().catch(() => {
+                this.terminal = { status: 'BLOCKED' }
+              })
+            },
+            Math.min(1000, this.deadline - this.now())
+          )
+        }
+        return result
+      })
+      .finally(() => {
+        this.pending = undefined
+      })
     return this.pending
   }
 
   private async attempt(remaining: number): Promise<StartupResult> {
     const signal = this.cancelled.signal
     let state: Installation | undefined
-    const connected = await withinBudget(async attemptSignal => {
-      if (!await this.database(attemptSignal) || attemptSignal.aborted) return false
-      state = await this.ports.inspect(attemptSignal)
-      return true
-    }, Math.min(3000, remaining), signal)
+    const connected = await withinBudget(
+      async (attemptSignal) => {
+        if (!(await this.database(attemptSignal)) || attemptSignal.aborted) return false
+        state = await this.ports.inspect(attemptSignal)
+        return true
+      },
+      Math.min(3000, remaining),
+      signal
+    )
     if (signal.aborted) return { status: 'BLOCKED' }
     if (!connected || !state) return { status: 'STARTING', retryAllowed: this.now() >= this.deadline }
     if (state.binding === 'invalid') return { status: 'BLOCKED' }

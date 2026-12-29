@@ -24,34 +24,60 @@ import { PgDispatchCatalog } from '../infrastructure/repositories/resources/sche
 import { SchedulingExecutor } from '../infrastructure/workers/scheduling/executor.js'
 import { dispatchRouter } from '../presentation/routers/dispatch.js'
 
-export function composeScheduling(uow: PgUnitOfWork, orders: OrderDependencies, actions: ResourceActions<TransactionContext>,invalidateDaily:InvalidateDaily,
-  authenticate: (review?:boolean) => Promise<string | null>, denied: (requestId: string) => Promise<void>,verify?:()=>Promise<void>) {
+export function composeScheduling(
+  uow: PgUnitOfWork,
+  orders: OrderDependencies,
+  actions: ResourceActions<TransactionContext>,
+  invalidateDaily: InvalidateDaily,
+  authenticate: (review?: boolean) => Promise<string | null>,
+  denied: (requestId: string) => Promise<void>,
+  verify?: () => Promise<void>
+) {
   const runner = new PgReadSnapshotRunner(uow)
   const data = { orders, clinical: new PgClinicalReader(uow.resolve), catalog: new PgDispatchCatalog(uow.resolve) }
   const deps: SchedulingDeps = {
-    require: (actor, permission) => uow.run(tx => orders.security.require(tx, actor, permission)),
+    require: (actor, permission) => uow.run((tx) => orders.security.require(tx, actor, permission)),
     digest: orders.digest,
-    reader: { runner, read: ctx => readInputs(data, runner.transaction(ctx)) },
-    executor: new SchedulingExecutor(Math.max(1, availableParallelism() - 1)),
+    reader: { runner, read: (ctx) => readInputs(data, runner.transaction(ctx)) },
+    executor: new SchedulingExecutor(Math.max(1, availableParallelism() - 1))
   }
   const signingKey = randomBytes(32)
   const writes = { ...data, controls: data.catalog, allocations: new PgAllocation(uow.resolve) }
   const commit = new CommitDispatch(writes)
   const audit = new PgSystemAudit(uow.resolve)
-  const web=verify?webEligibility(uow):null
-  const project=web?async (tx:TransactionContext,inputs:Awaited<ReturnType<typeof readInputs>>)=>webInputs(web,tx,inputs):undefined
-  const eligible=project?{...deps,reader:{runner,read:async (ctx:Parameters<typeof deps.reader.read>[0])=>
-    project(runner.transaction(ctx),await deps.reader.read(ctx))}}:deps
+  const web = verify ? webEligibility(uow) : null
+  const project = web
+    ? async (tx: TransactionContext, inputs: Awaited<ReturnType<typeof readInputs>>) => webInputs(web, tx, inputs)
+    : undefined
+  const eligible = project
+    ? {
+        ...deps,
+        reader: {
+          runner,
+          read: async (ctx: Parameters<typeof deps.reader.read>[0]) =>
+            project(runner.transaction(ctx), await deps.reader.read(ctx))
+        }
+      }
+    : deps
   const auto = new AutoDispatch(writes, eligible, {
-    ...project&&verify?{project,verify}:{},
+    ...(project && verify ? { project, verify } : {}),
     audit: (tx, key, value, action) => audit.record(tx, key, value, action),
-    advance: tx => data.catalog.advanceSystem(tx),
+    advance: (tx) => data.catalog.advanceSystem(tx)
   })
   const store = new PgExecution(uow.resolve)
-  const router = dispatchRouter({ execution:new ExecuteTreatment({...data,store,actions,invalidateDaily}),
-    board:new ReadDispatchBoard(deps,data,ctx=>runner.transaction(ctx),store), evaluate: new EvaluateDispatch(eligible), forecast: new ForecastRemainingShiftCapacity(eligible),
-    simulate: new RunCapacitySimulation(deps), compare: new ReadSimulationComparison(), commit,
-    sign: data => createHmac('sha256', signingKey).update(data).digest('hex') },
-    authenticate, denied)
+  const router = dispatchRouter(
+    {
+      execution: new ExecuteTreatment({ ...data, store, actions, invalidateDaily }),
+      board: new ReadDispatchBoard(deps, data, (ctx) => runner.transaction(ctx), store),
+      evaluate: new EvaluateDispatch(eligible),
+      forecast: new ForecastRemainingShiftCapacity(eligible),
+      simulate: new RunCapacitySimulation(deps),
+      compare: new ReadSimulationComparison(),
+      commit,
+      sign: (data) => createHmac('sha256', signingKey).update(data).digest('hex')
+    },
+    authenticate,
+    denied
+  )
   return { router, auto }
 }

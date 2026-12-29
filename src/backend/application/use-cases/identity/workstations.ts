@@ -17,16 +17,25 @@ export class RegisterWorkstation {
   constructor(private readonly d: WebDependencies) {}
   execute(adminDigest: string, fingerprint: string, expires: number) {
     const d = this.d
-    return d.uow.run(async tx => {
+    return d.uow.run(async (tx) => {
       const store = d.scope.forTransaction(tx)
       const admin = await requireOwner(d, store, adminDigest)
       const { epoch } = await binding(d, store)
       const devices = d.stations.forTransaction(tx)
       const station = approveStation(d.uid(), fingerprint, expires, admin.id, epoch, await devices.now())
       await devices.register(station)
-      await store.audit({ actor: admin.id, event: 'STATION_APPROVED', at: station.approvedAt,
-        entity: station.id, reason: 'STATION_APPROVED', before: null,
-        after: { id: station.id, approvedBy: admin.id, until: expires } }, admin.roles)
+      await store.audit(
+        {
+          actor: admin.id,
+          event: 'STATION_APPROVED',
+          at: station.approvedAt,
+          entity: station.id,
+          reason: 'STATION_APPROVED',
+          before: null,
+          after: { id: station.id, approvedBy: admin.id, until: expires }
+        },
+        admin.roles
+      )
       return station.id
     })
   }
@@ -36,7 +45,7 @@ export class RevokeWorkstation {
   constructor(private readonly d: WebDependencies) {}
   async execute(adminDigest: string, fingerprint: string) {
     const d = this.d
-    const ended = await d.uow.run(async tx => {
+    const ended = await d.uow.run(async (tx) => {
       const store = d.scope.forTransaction(tx)
       const devices = d.stations.forTransaction(tx)
       const admin = await requireOwner(d, store, adminDigest)
@@ -46,8 +55,18 @@ export class RevokeWorkstation {
       const next = revokeStation(current, admin.id, await devices.now())
       await devices.revoke(next)
       const sessions = await devices.endSessions(current.id)
-      await store.audit({ actor: admin.id, event: 'STATION_REVOKED', at: next.revokedAt!,
-        entity: current.id, reason: 'STATION_REVOKED', before: { active: true }, after: { active: false } }, admin.roles)
+      await store.audit(
+        {
+          actor: admin.id,
+          event: 'STATION_REVOKED',
+          at: next.revokedAt!,
+          entity: current.id,
+          reason: 'STATION_REVOKED',
+          before: { active: true },
+          after: { active: false }
+        },
+        admin.roles
+      )
       return sessions
     })
     for (const row of ended) d.revokeStreams(row.user, row.session)
@@ -56,7 +75,12 @@ export class RevokeWorkstation {
 
 // Recheck the current binding after waiting for a concurrent approval/revocation.
 // The caller holds the station lock until the protected transaction commits.
-export async function trustedStation(d: WebDependencies, tx: TransactionContext, fingerprint: string, exclusive: boolean) {
+export async function trustedStation(
+  d: WebDependencies,
+  tx: TransactionContext,
+  fingerprint: string,
+  exclusive: boolean
+) {
   const devices = d.stations.forTransaction(tx)
   const station = await devices.station(fingerprint, exclusive)
   const store = d.scope.forTransaction(tx)
@@ -67,6 +91,8 @@ export async function trustedStation(d: WebDependencies, tx: TransactionContext,
 export class CheckWorkstation {
   constructor(private readonly d: WebDependencies) {}
   async execute(fingerprint: string) {
-    await this.d.uow.run(async tx => { await trustedStation(this.d, tx, fingerprint, false) })
+    await this.d.uow.run(async (tx) => {
+      await trustedStation(this.d, tx, fingerprint, false)
+    })
   }
 }

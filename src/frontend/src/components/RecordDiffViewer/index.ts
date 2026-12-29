@@ -1,2 +1,2 @@
-export {default} from './RecordDiffViewer'
-export type {DiffField} from './RecordDiffViewer'
+export { default } from './RecordDiffViewer'
+export type { DiffField } from './RecordDiffViewer'

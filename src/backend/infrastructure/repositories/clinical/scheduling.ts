@@ -13,8 +13,16 @@ export class PgClinicalReader implements ClinicalReader {
   constructor(private readonly resolve: (tx: Tx) => PoolClient) {}
   // Public read side for the catalog. Called on the caller's transaction, after
   // locking the employee/machine for duty changes and new examinations.
-  async responsibilities(tx:Tx,employee:string) {
-    const {rows}=await this.resolve(tx).query<{owner:string;kind:string;actual:boolean;start:number;end:number|null;plannedExamId:string|null}>(`
+  async responsibilities(tx: Tx, employee: string) {
+    const { rows } = await this.resolve(tx).query<{
+      owner: string
+      kind: string
+      actual: boolean
+      start: number
+      end: number | null
+      plannedExamId: string | null
+    }>(
+      `
       SELECT coalesce(r.session_id,r.initial_exam_id) AS owner,r.resource_kind AS kind,
         r.reservation_phase='ACTUAL' AS actual,${ms('lower(r.occupied_range)')} AS start,${ms('upper(r.occupied_range)')} AS "end",
         CASE WHEN r.reservation_phase='PLANNED' THEN r.initial_exam_id END AS "plannedExamId"
@@ -29,39 +37,55 @@ export class PgClinicalReader implements ClinicalReader {
       FROM treatment_session_steps st JOIN treatment_sessions t ON t.id=st.session_id
       WHERE st.monitor_employee_id=$1 AND st.step_kind='MACHINE_RUN' AND t.status IN ('RESERVED','IN_PROGRESS')
         AND (st.status IN ('IN_PROGRESS','PAUSED') OR (st.status='PLANNED' AND upper(st.planned_range)>statement_timestamp()))
-      ORDER BY start,owner,kind`,[employee])
+      ORDER BY start,owner,kind`,
+      [employee]
+    )
     // A finite transition buffer blocks scheduling but has no work to hand over.
-    const actual=rows.filter(r=>r.actual&&r.end===null)
-    return {actual:new Set(actual.map(r=>r.owner)).size,monitors:actual.filter(r=>r.kind==='MONITOR').length,
-      plannedIds:[...new Set(rows.filter(r=>!r.actual).map(r=>r.owner))],
-      busy:rows.map(({kind,start,end,plannedExamId})=>({kind,start,end,plannedExamId}))}
+    const actual = rows.filter((r) => r.actual && r.end === null)
+    return {
+      actual: new Set(actual.map((r) => r.owner)).size,
+      monitors: actual.filter((r) => r.kind === 'MONITOR').length,
+      plannedIds: [...new Set(rows.filter((r) => !r.actual).map((r) => r.owner))],
+      busy: rows.map(({ kind, start, end, plannedExamId }) => ({ kind, start, end, plannedExamId }))
+    }
   }
 
-  async machineOccupied(tx:Tx,machine:string) {
-    return (await this.resolve(tx).query<{busy:boolean}>(`SELECT EXISTS(SELECT FROM resource_reservations
+  async machineOccupied(tx: Tx, machine: string) {
+    return (
+      await this.resolve(tx).query<{ busy: boolean }>(
+        `SELECT EXISTS(SELECT FROM resource_reservations
       WHERE resource_kind='MACHINE' AND resource_id=$1 AND status='ACTIVE'
-      AND (upper_inf(occupied_range) OR upper(occupied_range)>statement_timestamp())) AS busy`,[machine])).rows[0]!.busy
+      AND (upper_inf(occupied_range) OR upper(occupied_range)>statement_timestamp())) AS busy`,
+        [machine]
+      )
+    ).rows[0]!.busy
   }
 
-  async affectedOrders(tx:Tx,kind:string,code:string) {
-    const {rows}=await this.resolve(tx).query<{id:string}>(`SELECT o.id FROM treatment_orders o
+  async affectedOrders(tx: Tx, kind: string, code: string) {
+    const { rows } = await this.resolve(tx).query<{ id: string }>(
+      `SELECT o.id FROM treatment_orders o
       JOIN visits v ON v.id=o.visit_id WHERE v.status IN ('QUEUED_FOR_BED','TEMPORARILY_ABSENT','ALLOCATED','IN_TREATMENT')
       AND ($1='policies' OR ($1='packages' AND o.package_snapshot->>'code'=$2)
         OR ($1='diagnosis-codes' AND v.diagnosis_snapshot->>'code'=$2)
         OR ($1='procedures' AND EXISTS(SELECT FROM jsonb_array_elements(o.ordered_items) i
-          WHERE i->'method'->>'code'=$2))) ORDER BY o.id`,[kind,code])
-    return rows.map(r=>r.id)
+          WHERE i->'method'->>'code'=$2))) ORDER BY o.id`,
+      [kind, code]
+    )
+    return rows.map((r) => r.id)
   }
 
-  async reviewAt(tx:Tx) {
-    return (await this.resolve(tx).query<{due:number|null}>(`
+  async reviewAt(tx: Tx) {
+    return (
+      await this.resolve(tx).query<{ due: number | null }>(`
       SELECT ceil(extract(epoch FROM min(upper(st.planned_range)))*1000)::float8 AS due
       FROM treatment_sessions t JOIN treatment_session_steps st ON st.session_id=t.id
       WHERE t.status='IN_PROGRESS' AND st.status IN ('IN_PROGRESS','PAUSED')
-        AND NOT t.dispatch_explanation ? 'pendingReview'`)).rows[0]!.due
+        AND NOT t.dispatch_explanation ? 'pendingReview'`)
+    ).rows[0]!.due
   }
-  async active(tx:Tx) {
-    return (await this.resolve(tx).query<LiveSession>(`
+  async active(tx: Tx) {
+    return (
+      await this.resolve(tx).query<LiveSession>(`
       SELECT t.id,t.visit_id AS visit,t.bed_id AS bed,t.version,t.dispatch_source AS source,t.status,t.dispatch_explanation ? 'pendingReview' AS review,
         ${ms('t.planned_start_at')} AS start,${ms('t.planned_treatment_end_at')} AS finish,
         t.primary_employee_id AS "primary",ARRAY(
@@ -76,10 +100,13 @@ export class PgClinicalReader implements ClinicalReader {
       FROM treatment_sessions t WHERE t.status IN ('RESERVED','IN_PROGRESS','AWAITING_CLEANUP')
         OR EXISTS(SELECT FROM resource_reservations r WHERE r.session_id=t.id AND r.resource_kind='BED'
           AND r.status='ACTIVE' AND r.reservation_phase='ACTUAL' AND r.bed_contact_at IS NOT NULL)
-      ORDER BY t.id`)).rows
+      ORDER BY t.id`)
+    ).rows
   }
   async holds(tx: Tx, asOf: number, omitSession?: string) {
-    return (await this.resolve(tx).query<Hold>(`
+    return (
+      await this.resolve(tx).query<Hold>(
+        `
       SELECT resource_kind AS kind, resource_id AS id, reservation_phase AS phase,
         COALESCE(session_step_id, initial_exam_id, id)::text AS "stepId",
         ${ms('lower(occupied_range)')} AS start, ${ms('upper(occupied_range)')} AS "end",
@@ -92,11 +119,16 @@ export class PgClinicalReader implements ClinicalReader {
       FROM treatment_session_steps st WHERE session_id IS DISTINCT FROM $2::uuid AND step_kind='MACHINE_RUN' AND monitor_employee_id IS NOT NULL AND
         (status IN ('IN_PROGRESS','PAUSED') OR (status='PLANNED' AND upper(planned_range)>$1 AND EXISTS (
           SELECT FROM treatment_sessions t WHERE t.id=st.session_id AND t.status IN ('RESERVED','IN_PROGRESS'))))
-      ORDER BY kind,id,start,"stepId"`, [new Date(asOf),omitSession ?? null])).rows
+      ORDER BY kind,id,start,"stepId"`,
+        [new Date(asOf), omitSession ?? null]
+      )
+    ).rows
   }
 
   async waiting(tx: Tx, key: string, allocated?: string) {
-    return (await this.resolve(tx).query<Waiting>(`
+    return (
+      await this.resolve(tx).query<Waiting>(
+        `
       SELECT jsonb_build_object('id',v.id,'patientId',v.patient_id,'courseId',v.course_id,
         'version',v.version,'state',v.status,'arrivedAt',${ms('v.arrived_at')},'queuedAt',${ms('v.queued_for_bed_at')},
         'windowKey',v.intake_window_snapshot->>'windowKey','bypassCount',v.bypass_count,
@@ -129,6 +161,9 @@ export class PgClinicalReader implements ClinicalReader {
       ) history ON true
       WHERE (($2::uuid IS NOT NULL AND v.id=$2 AND v.status='ALLOCATED')
         OR ($2 IS NULL AND v.status IN ('WAITING_INITIAL_EXAM','IN_INITIAL_EXAM','PENDING_EXTERNAL','PENDING_ORDER_DETAILS','QUEUED_FOR_BED')))
-        AND v.intake_window_snapshot->>'windowKey'=$1 ORDER BY v.queued_for_bed_at,v.id`, [key,allocated ?? null])).rows
+        AND v.intake_window_snapshot->>'windowKey'=$1 ORDER BY v.queued_for_bed_at,v.id`,
+        [key, allocated ?? null]
+      )
+    ).rows
   }
 }

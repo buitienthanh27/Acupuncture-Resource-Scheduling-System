@@ -1,47 +1,112 @@
-body {margin:0}
+body {
+  margin: 0;
+}
 :root {
-  --cf-green:#096553;
-  --primary-hover:#075344;
-  --primary-press:#054438;
-  --cf-sidebar:#0b3d36;
-  --cf-selected:#bdebd9;
-  --control:#758c84;
-  --focus:#2563a5;
-  --cf-surface:#fff;
-  --cf-canvas:#f8f7f2;
-  --cf-text:#153936;
-  --cf-secondary:#496460;
-  --cf-rule:#dce6df;
-  --cf-tint:#e4f1ea;
-  --cf-selection-surface:#edf4ef;
-  --cf-danger:#b42318;
-  --cf-warning:#905006;
-  --cf-success:#126b48;
+  --cf-green: #096553;
+  --primary-hover: #075344;
+  --primary-press: #054438;
+  --cf-sidebar: #0b3d36;
+  --cf-selected: #bdebd9;
+  --control: #758c84;
+  --focus: #2563a5;
+  --cf-surface: #fff;
+  --cf-canvas: #f8f7f2;
+  --cf-text: #153936;
+  --cf-secondary: #496460;
+  --cf-rule: #dce6df;
+  --cf-tint: #e4f1ea;
+  --cf-selection-surface: #edf4ef;
+  --cf-danger: #b42318;
+  --cf-warning: #905006;
+  --cf-success: #126b48;
   --cf-font: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
-  --cf-body:14px;
-  --cf-title:24px;
-  --cf-gap:8px;
-  --cf-space:16px;
-  --cf-radius:8px;
-  --cf-panel-radius:12px;
-  --cf-elevation:0 1px 3px #123b3609;
-  --cf-float:0 8px 30px #123b3626,0 1px 4px #123b3614;
-  --motion-press:110ms;
-  --motion-fast:140ms;
-  --motion-base:180ms;
-  --motion-tab:200ms;
-  --motion-dialog:220ms;
-  --motion-panel:240ms;
-  --ease-open:cubic-bezier(.2,0,0,1);
-  --ease-close:cubic-bezier(.4,0,1,1);
+  --cf-body: 14px;
+  --cf-title: 24px;
+  --cf-gap: 8px;
+  --cf-space: 16px;
+  --cf-radius: 8px;
+  --cf-panel-radius: 12px;
+  --cf-elevation: 0 1px 3px #123b3609;
+  --cf-float: 0 8px 30px #123b3626, 0 1px 4px #123b3614;
+  /* Keep shared keyframe names in global CSS. CSS Modules otherwise scopes the references locally. */
+  --key-cf-open-menu: cf-open-menu;
+  --key-cf-open-panel: cf-open-panel;
+  --key-cf-open-dialog: cf-open-dialog;
+  --key-cf-arrive: cf-arrive;
+  --motion-press: 90ms;
+  --motion-distance-tab: 5px;
+  --motion-fast: 140ms;
+  --motion-base: 180ms;
+  --motion-tab: 200ms;
+  --motion-dialog: 220ms;
+  --motion-panel: 240ms;
+  --ease-open: cubic-bezier(0.2, 0, 0, 1);
+  --ease-close: cubic-bezier(0.4, 0, 1, 1);
 }
-@media(prefers-reduced-motion:reduce) {
-  :root {--motion-press:0ms;--motion-fast:0ms;--motion-base:0ms;--motion-panel:0ms;--motion-tab:0ms;--motion-dialog:0ms}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --key-cf-open-menu: none;
+    --key-cf-open-panel: none;
+    --key-cf-open-dialog: none;
+    --key-cf-arrive: none;
+    --motion-distance-tab: 0px;
+    --motion-press: 0ms;
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-panel: 0ms;
+    --motion-tab: 0ms;
+    --motion-dialog: 0ms;
+  }
 }
-@media(prefers-reduced-motion:no-preference) {
-  button,a,summary{transition:background-color var(--motion-fast),color var(--motion-fast),border-color var(--motion-fast),transform var(--motion-press)}
-  button:enabled:active{transform:scale(.99)}
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  a,
+  summary {
+    transition:
+      background-color var(--motion-fast),
+      color var(--motion-fast),
+      border-color var(--motion-fast),
+      transform var(--motion-press);
+  }
+  button:enabled:active {
+    transform: scale(0.99);
+  }
 }
-@keyframes cf-open-dialog{from{opacity:0;transform:scale(.98)}}
-@keyframes cf-open-panel{from{opacity:0;transform:translateX(100%)}}
-@keyframes cf-open-menu{from{opacity:0;transform:translateY(5px)}}
+@keyframes cf-open-dialog {
+  from {
+    opacity: 0.65;
+    transform: scale(0.98);
+  }
+}
+@keyframes cf-open-panel {
+  from {
+    opacity: 0.75;
+    transform: translateX(18px);
+  }
+}
+@keyframes cf-open-menu {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.99);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  main[data-clinical-workspace],
+  main[data-position-entry] {
+    animation: cf-arrive var(--motion-base) var(--ease-open);
+  }
+  dialog[open]::backdrop {
+    animation: cf-dim var(--motion-fast) var(--ease-open);
+  }
+}
+@keyframes cf-arrive {
+  from {
+    opacity: 0.8;
+  }
+}
+@keyframes cf-dim {
+  from {
+    opacity: 0;
+  }
+}

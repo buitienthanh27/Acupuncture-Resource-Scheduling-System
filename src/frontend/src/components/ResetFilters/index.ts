@@ -1,1 +1,1 @@
-export {default} from './ResetFilters'
+export { default } from './ResetFilters'

@@ -1,1 +1,1 @@
-export {default} from './AssignedQueue'
+export { default } from './AssignedQueue'

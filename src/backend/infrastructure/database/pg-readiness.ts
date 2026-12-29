@@ -3,7 +3,7 @@ import type { Probe } from '../../application/use-cases/system/readiness.js'
 
 // A late checkout must be returned even if the request has already timed out.
 export function pgReadiness(pool: Pick<Pool, 'connect'>): Probe {
-  return async signal => {
+  return async (signal) => {
     if (signal.aborted) return false
     const client = await pool.connect()
     if (signal.aborted) {

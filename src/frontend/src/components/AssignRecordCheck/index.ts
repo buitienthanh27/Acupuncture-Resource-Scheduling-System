@@ -1,1 +1,1 @@
-export {default} from './AssignRecordCheck'
+export { default } from './AssignRecordCheck'

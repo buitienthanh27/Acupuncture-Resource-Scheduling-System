@@ -66,6 +66,19 @@ function identifier(name){
   return '"'+name+'"'
 }
 
+// Compare all columns inside the isolated rehearsal. Preserve bigint precision
+// without sending row content to the verification log.
+export function snapshotSql(names,schema){
+  if(!names.length)throw Error('NO_TABLES')
+  const prefix=schema?identifier(schema)+'.':''
+  return names.map(name=>{
+    const table=prefix+identifier(name)
+    return `SELECT '${name}' AS name,count(*)::int AS n,
+      encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t))::text,'[]'),'UTF8')),'hex') AS digest
+      FROM ${table} t`
+  }).join(' UNION ALL ')+' ORDER BY name'
+}
+
 // Synthetic data only. Compare every original column, even timestamp microseconds.
 // Never print credentials, patient data, row contents or session identifiers.
 async function fingerprints(client,columns,active){
@@ -93,11 +106,11 @@ export async function baseline(client,db){
   return {columns,active,data:await fingerprints(client,columns,active)}
 }
 
-export async function reconcile(client,before,upgraded){
+export async function reconcile(client,before,upgraded,{revoked=false}={}){
   const actual=await fingerprints(client,before.columns,before.active)
   for(const [name,value] of Object.entries(before.data))
     if(actual[name].hash!==value.hash||actual[name].count!==value.count)throw Error('DATA_CHANGED '+name)
-  if(JSON.stringify(await activeIds(client))!==JSON.stringify(upgraded?[]:before.active))
+  if(JSON.stringify(await activeIds(client))!==JSON.stringify(upgraded||revoked?[]:before.active))
     throw Error('SESSION_MISMATCH')
   if(upgraded){
     const {rows:[row]}=await client.query(`SELECT EXISTS(SELECT FROM workstations) OR EXISTS(SELECT FROM user_positions)

@@ -1,6 +1,14 @@
 import type { TransactionContext as Tx } from '../../domain/shared/transaction-context.js'
 import type { UnitOfWork } from '../../domain/shared/unit-of-work.js'
-import type { BedInfo, MachineInfo, EmployeeInfo, DutyLoad, ResourceKeys, ResourceSnapshot, WorkPreferences } from '../contracts/resources.js'
+import type {
+  BedInfo,
+  MachineInfo,
+  EmployeeInfo,
+  DutyLoad,
+  ResourceKeys,
+  ResourceSnapshot,
+  WorkPreferences
+} from '../contracts/resources.js'
 import type { Calendar, Snapshot } from '../../domain/resources/calendar.js'
 import type { Revision, Kind } from '../../domain/resources/versions.js'
 import type { Qualification } from '../../domain/resources/resources.js'
@@ -8,15 +16,35 @@ import type { RepositoryScope } from './repository-scope.js'
 
 export type Resource = { beds: BedInfo; machines: MachineInfo; employees: EmployeeInfo }
 export type ResourceKind = keyof Resource
-export type Preference = { tieBreakMode: 'CONTINUITY' | 'BALANCE_LOAD'; waitAlertBypasses: number
-  waitAlertMinutes: number; overdueReminderMinutes: number }
-export interface Operations {
-  datasetId: string; epoch: string; recovery: boolean; autoResumeRequired: boolean
-  configVersion: number; revision: string; now: number; calendar: Calendar; calendarVersion: number
-  snapshot: Snapshot | null; gate: 'OPEN' | 'PAUSED'; preferences: Preference
-  backupConfigVersion: number; backupMinFreeGb: number | null
+export type Preference = {
+  tieBreakMode: 'CONTINUITY' | 'BALANCE_LOAD'
+  waitAlertBypasses: number
+  waitAlertMinutes: number
+  overdueReminderMinutes: number
 }
-export interface Assignment { id: string; bedId: string; machineId: string; start: number; end: number | null }
+export interface Operations {
+  datasetId: string
+  epoch: string
+  recovery: boolean
+  autoResumeRequired: boolean
+  configVersion: number
+  revision: string
+  now: number
+  calendar: Calendar
+  calendarVersion: number
+  snapshot: Snapshot | null
+  gate: 'OPEN' | 'PAUSED'
+  preferences: Preference
+  backupConfigVersion: number
+  backupMinFreeGb: number | null
+}
+export interface Assignment {
+  id: string
+  bedId: string
+  machineId: string
+  start: number
+  end: number | null
+}
 export interface CatalogStore {
   operations(lock: boolean): Promise<Operations>
   preferences(value: Preference): Promise<void>
@@ -35,22 +63,48 @@ export interface CatalogStore {
   assign(bedId: string, machineId: string, at: number, actor: string, reason: string): Promise<void>
   qualifications(employeeId: string, procedureId: string): Promise<Qualification[]>
   qualify(employeeId: string, value: Qualification, actor: string): Promise<void>
-  closeQualification(employeeId:string,procedureId:string,start:number,now:number):Promise<void>
+  closeQualification(employeeId: string, procedureId: string, start: number, now: number): Promise<void>
   revisions(kind: Kind, code?: string, lock?: boolean): Promise<Revision[]>
   saveRevision(value: Revision, mode: 'create' | 'edit' | 'transition', actor: string): Promise<Revision>
   historicalEmployee(code: string, at: number): Promise<EmployeeInfo | null>
 }
 
 export interface Identity {
-  actor: string; key: string; epoch: string; reason: string; expectedConfigVersion: number
+  actor: string
+  key: string
+  epoch: string
+  reason: string
+  expectedConfigVersion: number
 }
-export type Permission = 'resources:manage' | 'employees:duty' | 'employees:approve-monitor-limit'
-  | 'qualifications:approve' | 'clinical:draft' | 'clinical:approve' | 'dispatch:preferences'
-  | 'operating-calendar:manage' | 'resources:read' | 'catalog:read' | 'history:verify'
-export interface Result { value: unknown; revision: string; configVersion: number; pending: boolean }
-export interface Action extends Identity { operation: string; payload: unknown }
+export type Permission =
+  | 'resources:manage'
+  | 'employees:duty'
+  | 'employees:approve-monitor-limit'
+  | 'qualifications:approve'
+  | 'clinical:draft'
+  | 'clinical:approve'
+  | 'dispatch:preferences'
+  | 'operating-calendar:manage'
+  | 'resources:read'
+  | 'catalog:read'
+  | 'history:verify'
+export interface Result {
+  value: unknown
+  revision: string
+  configVersion: number
+  pending: boolean
+}
+export interface Action extends Identity {
+  operation: string
+  payload: unknown
+}
 export interface Audit {
-  actor: string; event: string; reason: string; at: number; before: unknown; after: unknown
+  actor: string
+  event: string
+  reason: string
+  at: number
+  before: unknown
+  after: unknown
 }
 // 020 provides the authenticated actor, role check, transactional audit and command claim.
 // A rejected check must be logged by the security boundary outside a rolled-back business transaction.
@@ -77,14 +131,14 @@ export interface Dependencies {
 }
 
 export interface WorkingTimeStore {
-  changePreferences(tx:Tx,id:string,version:number,value:WorkPreferences):Promise<WorkPreferences>
-  read(tx:Tx,employeeId:string,windowKey:string):Promise<{start:number;end:number}|null>
-  save(tx:Tx,employeeId:string,windowKey:string,start:number,end:number):Promise<void>
+  changePreferences(tx: Tx, id: string, version: number, value: WorkPreferences): Promise<WorkPreferences>
+  read(tx: Tx, employeeId: string, windowKey: string): Promise<{ start: number; end: number } | null>
+  save(tx: Tx, employeeId: string, windowKey: string, start: number, end: number): Promise<void>
 }
 export interface ShiftDependencies {
-  catalog:RepositoryScope<CatalogStore>
-  hours:WorkingTimeStore
-  claim(tx:Tx,input:Action):Promise<Result|null>
-  remember(tx:Tx,input:Action,receipt:Result):Promise<void>
-  audit(tx:Tx,input:Audit & {entity:string;entityType:'shift'}):Promise<void>
+  catalog: RepositoryScope<CatalogStore>
+  hours: WorkingTimeStore
+  claim(tx: Tx, input: Action): Promise<Result | null>
+  remember(tx: Tx, input: Action, receipt: Result): Promise<void>
+  audit(tx: Tx, input: Audit & { entity: string; entityType: 'shift' }): Promise<void>
 }

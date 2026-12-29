@@ -1,1 +1,1 @@
-export {default} from './WorkstationHeader'
+export { default } from './WorkstationHeader'

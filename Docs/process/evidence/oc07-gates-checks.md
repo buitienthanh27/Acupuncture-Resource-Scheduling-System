@@ -4,7 +4,7 @@ Ngày 28/12/2026, [chủ dự án chọn A](../oc07-gates-local.md). Mốc đầ
 
 ## Kết quả hồi quy
 
-Ngày 28/12 từ 18:35:18 đến 18:43:25 giờ Việt Nam, **14/14 bước kiểm local đạt**. [Kết quả máy đọc, dấu nguồn và bản dựng](oc07-gates-checks.json). Node 24.21.0, Chrome 159 chạy tự động không cửa sổ, PostgreSQL 18. Bản dựng 373 tệp được kiểm lại cùng dấu nguồn cuối lượt. SHA-256 của gói là `1c97fa395ad5bc7276633294ef968797e7bf0faf8fd1eee982be4584ef9bafe9`. Chưa có commit mới cho phần này.
+Ngày 28/12 từ 18:35:18 đến 18:43:25 giờ Việt Nam, **14/14 bước kiểm local đạt**. [Kết quả máy đọc, dấu nguồn và bản dựng](oc07-gates-checks.json). Node 24.21.0, Chrome 159 chạy tự động không cửa sổ, PostgreSQL 18. Bản dựng 373 tệp được kiểm lại cùng dấu nguồn cuối lượt. SHA-256 của gói là `1c97fa395ad5bc7276633294ef968797e7bf0faf8fd1eee982be4584ef9bafe9`. Đã lưu tại [f578262](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/f578262fe92a5a52a75a234b11500e52e2dca848). [Kiểm gói mới sau khi thêm WAL](oc07-web-pitr.md).
 
 | Nhóm | Kết quả và phạm vi |
 |---|---|

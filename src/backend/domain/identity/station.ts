@@ -8,8 +8,13 @@ export interface Endpoint {
 }
 
 export function verifyDestination(expected: Endpoint, server: Endpoint) {
-  if (expected.kind !== 'STATION' || server.kind !== 'HOST' || expected.origin !== server.origin ||
-      expected.datasetId !== server.datasetId) throw new DomainError('WRONG_CLINIC')
+  if (
+    expected.kind !== 'STATION' ||
+    server.kind !== 'HOST' ||
+    expected.origin !== server.origin ||
+    expected.datasetId !== server.datasetId
+  )
+    throw new DomainError('WRONG_CLINIC')
   if (expected.protocol !== server.protocol) throw new DomainError('INCOMPATIBLE_PROTOCOL')
 }
 
@@ -26,16 +31,35 @@ export interface Station {
   revokedBy: string | null
 }
 
-export function approveStation(id: string, fingerprint: string, expires: number, owner: string,
-  epoch: string, now: number): Station {
-  if (!id || !owner || !epoch || !/^[a-f0-9]{64}$/.test(fingerprint) ||
-      !Number.isSafeInteger(expires) || expires <= now) throw new DomainError('INVALID_STATION')
+export function approveStation(
+  id: string,
+  fingerprint: string,
+  expires: number,
+  owner: string,
+  epoch: string,
+  now: number
+): Station {
+  if (
+    !id ||
+    !owner ||
+    !epoch ||
+    !/^[a-f0-9]{64}$/.test(fingerprint) ||
+    !Number.isSafeInteger(expires) ||
+    expires <= now
+  )
+    throw new DomainError('INVALID_STATION')
   return { id, fingerprint, expires, epoch, approvedBy: owner, approvedAt: now, revokedAt: null, revokedBy: null }
 }
 
 export function verifyStation(station: Station | null, fingerprint: string, epoch: string, now: number) {
-  if (!station || station.epoch !== epoch || station.fingerprint !== fingerprint ||
-      station.revokedAt !== null || station.approvedAt > now || now >= station.expires) {
+  if (
+    !station ||
+    station.epoch !== epoch ||
+    station.fingerprint !== fingerprint ||
+    station.revokedAt !== null ||
+    station.approvedAt > now ||
+    now >= station.expires
+  ) {
     throw new DomainError('STATION_NOT_AUTHORIZED')
   }
   return station

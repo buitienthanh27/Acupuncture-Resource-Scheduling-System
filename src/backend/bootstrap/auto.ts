@@ -9,8 +9,11 @@ export class AutoLoop {
   private active: Promise<void> | undefined
   private dirty = false
   private enabled = false
-  constructor(private readonly useCase: Pick<AutoDispatch,'execute'>, private readonly installation: StartupPorts,
-    private readonly failure: () => void) {}
+  constructor(
+    private readonly useCase: Pick<AutoDispatch, 'execute'>,
+    private readonly installation: StartupPorts,
+    private readonly failure: () => void
+  ) {}
 
   start() {
     if (!this.enabled && !this.control.signal.aborted) {
@@ -37,11 +40,16 @@ export class AutoLoop {
     try {
       const state = await this.installation.inspect(AbortSignal.any([signal, AbortSignal.timeout(3000)]))
       if (state.binding !== 'established' || state.recovery || state.autoResumeRequired || signal.aborted) return
-      const wake = await this.useCase.execute(signal,timerDue)
-      if (!signal.aborted && wake.length) this.timer = setTimeout(() => this.tick(true), Math.max(1, Math.min(...wake) - Date.now()))
+      const wake = await this.useCase.execute(signal, timerDue)
+      if (!signal.aborted && wake.length)
+        this.timer = setTimeout(() => this.tick(true), Math.max(1, Math.min(...wake) - Date.now()))
     } catch (error) {
       if (signal.aborted) return
-      if (error instanceof DomainError && ['OUTSIDE_WINDOW','RECOVERY_REQUIRED','POLICY_UNAVAILABLE'].includes(error.code)) return
+      if (
+        error instanceof DomainError &&
+        ['OUTSIDE_WINDOW', 'RECOVERY_REQUIRED', 'POLICY_UNAVAILABLE'].includes(error.code)
+      )
+        return
       this.failure()
     }
   }

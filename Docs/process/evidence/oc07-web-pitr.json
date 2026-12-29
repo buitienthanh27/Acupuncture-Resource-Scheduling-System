@@ -1,0 +1,457 @@
+{
+  "scope": "local-only",
+  "queue": {
+    "total": 73,
+    "groups": {
+      "Đã kiểm local": 1,
+      "Cần bằng chứng": 9,
+      "Đã hoãn": 26,
+      "Ghép phần hoãn": 11,
+      "VPS và phục hồi": 13,
+      "Thiết bị và UAT": 10,
+      "Phát hành": 3
+    }
+  },
+  "verification": {
+    "scope": "local-only",
+    "started": "2026-12-28T15:22:30.624Z",
+    "revision": {
+      "head": "f578262fe92a5a52a75a234b11500e52e2dca848",
+      "modified": true,
+      "sourceSha256": "78f4e9705bc92d2b44b42debde0365eb60ecf48b9be1b1f4f5779ba26d52f665"
+    },
+    "checks": [
+      {
+        "name": "lint",
+        "ms": 10131,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "typecheck",
+        "ms": 21403,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test",
+        "ms": 40678,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-build",
+        "ms": 7265,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "candidate-check",
+        "ms": 1862,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "test-pg",
+        "ms": 186346,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "schema-check",
+        "ms": 8527,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "journey",
+        "ms": 67305,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "combined-discharge",
+        "ms": 13928,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "record-recheck",
+        "ms": 21320,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "paper-closure",
+        "ms": 30555,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "shared-exit",
+        "ms": 28478,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "web-access",
+        "ms": 42110,
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "report-stations",
+        "ms": 16518,
+        "exit": 0,
+        "signal": null
+      }
+    ],
+    "passed": true,
+    "structure": "0c4e7b67b57d9b4d7e2706fd6675863c050e557f4175bb18bb3530e1d46fd087",
+    "batchSha256": "0c3106a9f2b2e222bb38231909820f6dfd18e7699d8f5dd9abb96610b49f2832",
+    "candidate": {
+      "sha256": "77defdabcaf8ceb1554f32cde406f367e1e4e916984ba48a9b62c11837c1b781",
+      "bytes": 3150449,
+      "files": 375,
+      "web": "9bbf0cad71485ceea63ba63c327ae2a548ac49fbafc5584e2ae22b6285c112c3",
+      "backend": "93c0d05e4bb3fca259d63fe4d0f40cfbf065585b4638170044b152b1765908c1"
+    },
+    "finished": "2026-12-28T15:30:48.170Z"
+  },
+  "tests": {
+    "vitest": [
+      578,
+      180
+    ],
+    "package": 1,
+    "images": 284
+  },
+  "rollback": {
+    "revoked": 3,
+    "isolatedWriters": 1,
+    "elapsedMs": 10668
+  },
+  "pointInTime": {
+    "timeoutSec": 5,
+    "saveMs": 5558,
+    "bases": [
+      {
+        "tables": 54,
+        "patients": 10,
+        "visits": 10,
+        "orders": 7,
+        "positions": 13,
+        "logs": 19,
+        "elapsedMs": 10161,
+        "archiveBytes": 56627200,
+        "clusterBytes": 73054466
+      },
+      {
+        "tables": 54,
+        "patients": 10,
+        "visits": 10,
+        "orders": 7,
+        "positions": 13,
+        "logs": 19,
+        "elapsedMs": 9859,
+        "archiveBytes": 56637440,
+        "clusterBytes": 73070854
+      }
+    ],
+    "restores": [
+      {
+        "segments": 5,
+        "tables": 54,
+        "logs": 20,
+        "elapsedMs": 9461
+      },
+      {
+        "segments": 3,
+        "tables": 54,
+        "logs": 20,
+        "elapsedMs": 9305
+      }
+    ],
+    "volume": {
+      "rotate": {
+        "samples": 66,
+        "peakDelta": 145260544,
+        "elapsedMs": 6747
+      },
+      "restore-1": {
+        "samples": 78,
+        "peakDelta": 114307072,
+        "elapsedMs": 7933
+      },
+      "restore-2": {
+        "samples": 76,
+        "peakDelta": 113385472,
+        "elapsedMs": 7801
+      },
+      "pitr-pair": {
+        "samples": 198,
+        "peakDelta": 418234368,
+        "elapsedMs": 20617
+      }
+    },
+    "wal": {
+      "walBytes": 201346772,
+      "verifiedBytes": 134217728
+    },
+    "workspace": {
+      "source": 139777718,
+      "retainedPair": 314613334,
+      "firstTwoBaseRuns": 429168757,
+      "twoRestoreWorkspace": 839534378
+    }
+  },
+  "restoration": {
+    "verified": true,
+    "staleStationsDenied": 2
+  },
+  "loopback": {
+    "runs": 5,
+    "hideWorklistMs": [
+      80,
+      87,
+      97,
+      79,
+      30
+    ],
+    "images": 32
+  },
+  "load": {
+    "sessions": 20,
+    "streamClosedMs": 8,
+    "streams": {
+      "first": {
+        "ok": 20,
+        "errors": 0,
+        "p50ms": 259,
+        "p95ms": 293,
+        "nodeRssMiB": 135
+      },
+      "repeat": {
+        "ok": 120,
+        "errors": 0,
+        "p50ms": 96,
+        "p95ms": 113,
+        "nodeRssMiB": 156
+      },
+      "backup job": {
+        "ok": 400,
+        "errors": 0,
+        "p50ms": 108,
+        "p95ms": 176,
+        "nodeRssMiB": 211
+      }
+    },
+    "metrics": {
+      "cold": {
+        "search": {
+          "ok": 4,
+          "p50": 201,
+          "p95": 296
+        },
+        "plan": {
+          "ok": 1,
+          "p50": 341,
+          "p95": 341
+        },
+        "forecast": {
+          "ok": 1,
+          "p50": 220,
+          "p95": 220
+        },
+        "list": {
+          "ok": 14,
+          "p50": 278,
+          "p95": 334
+        },
+        "errors": 0,
+        "nodeRssMiB": 268
+      },
+      "repeated": {
+        "search": {
+          "ok": 40,
+          "p50": 39,
+          "p95": 83
+        },
+        "plan": {
+          "ok": 10,
+          "p50": 50,
+          "p95": 103
+        },
+        "forecast": {
+          "ok": 10,
+          "p50": 133,
+          "p95": 200
+        },
+        "list": {
+          "ok": 140,
+          "p50": 32,
+          "p95": 67
+        },
+        "errors": 0,
+        "nodeRssMiB": 291
+      },
+      "backup": {
+        "search": {
+          "ok": 100,
+          "p50": 58,
+          "p95": 99
+        },
+        "plan": {
+          "ok": 25,
+          "p50": 79,
+          "p95": 121
+        },
+        "forecast": {
+          "ok": 25,
+          "p50": 188,
+          "p95": 271
+        },
+        "list": {
+          "ok": 350,
+          "p50": 43,
+          "p95": 84
+        },
+        "errors": 0,
+        "nodeRssMiB": 299
+      },
+      "reports-cold": {
+        "search": {
+          "ok": 4,
+          "p50": 179,
+          "p95": 215
+        },
+        "plan": {
+          "ok": 1,
+          "p50": 382,
+          "p95": 382
+        },
+        "forecast": {
+          "ok": 1,
+          "p50": 576,
+          "p95": 576
+        },
+        "list": {
+          "ok": 12,
+          "p50": 265,
+          "p95": 317
+        },
+        "day": {
+          "ok": 2,
+          "p50": 59,
+          "p95": 81
+        },
+        "listExits": {
+          "ok": 2,
+          "p50": 11,
+          "p95": 13
+        },
+        "course": {
+          "ok": 2,
+          "p50": 19,
+          "p95": 27
+        },
+        "kpi": {
+          "ok": 2,
+          "p50": 30,
+          "p95": 36
+        },
+        "errors": 0,
+        "nodeRssMiB": 302
+      },
+      "reports-repeated": {
+        "search": {
+          "ok": 40,
+          "p50": 58,
+          "p95": 87
+        },
+        "plan": {
+          "ok": 10,
+          "p50": 127,
+          "p95": 183
+        },
+        "forecast": {
+          "ok": 10,
+          "p50": 234,
+          "p95": 301
+        },
+        "list": {
+          "ok": 120,
+          "p50": 42,
+          "p95": 66
+        },
+        "day": {
+          "ok": 20,
+          "p50": 48,
+          "p95": 53
+        },
+        "listExits": {
+          "ok": 20,
+          "p50": 19,
+          "p95": 27
+        },
+        "course": {
+          "ok": 20,
+          "p50": 18,
+          "p95": 28
+        },
+        "kpi": {
+          "ok": 20,
+          "p50": 19,
+          "p95": 26
+        },
+        "errors": 0,
+        "nodeRssMiB": 303
+      },
+      "reports-backup": {
+        "search": {
+          "ok": 84,
+          "p50": 68,
+          "p95": 98
+        },
+        "plan": {
+          "ok": 21,
+          "p50": 143,
+          "p95": 223
+        },
+        "forecast": {
+          "ok": 21,
+          "p50": 266,
+          "p95": 379
+        },
+        "list": {
+          "ok": 252,
+          "p50": 47,
+          "p95": 85
+        },
+        "day": {
+          "ok": 42,
+          "p50": 55,
+          "p95": 78
+        },
+        "listExits": {
+          "ok": 42,
+          "p50": 20,
+          "p95": 37
+        },
+        "course": {
+          "ok": 42,
+          "p50": 19,
+          "p95": 36
+        },
+        "kpi": {
+          "ok": 42,
+          "p50": 19,
+          "p95": 33
+        },
+        "errors": 0,
+        "nodeRssMiB": 320
+      }
+    },
+    "requests": 2092
+  }
+}

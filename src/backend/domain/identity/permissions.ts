@@ -1,11 +1,11 @@
 import { DomainError } from '../shared/domain-error.js'
 
 // Adding a login role must never add it to existing desk permissions.
-const desk = Object.freeze(['OWNER','ADMIN','TEAM_LEAD'] as const)
+const desk = Object.freeze(['OWNER', 'ADMIN', 'TEAM_LEAD'] as const)
 export const roles = [...desk] as const
-export type Role = typeof roles[number]
+export type Role = (typeof roles)[number]
 
-const management: readonly Role[] = Object.freeze(['OWNER','ADMIN'] as const)
+const management: readonly Role[] = Object.freeze(['OWNER', 'ADMIN'] as const)
 export const grants = {
   'board:read': desk,
   'events:board': desk,
@@ -62,29 +62,48 @@ export const grants = {
   'audit:read': management,
   'auth:password:change': desk,
   'ops:status:read': desk,
-  'ops:backup-configure': management,
+  'ops:backup-configure': management
 } satisfies Record<string, readonly Role[]>
 
 export type Permission = keyof typeof grants
 
 export function allowed(current: readonly Role[], permission: Permission) {
   const permitted: readonly Role[] = grants[permission]
-  return current.some(r => permitted.includes(r))
+  return current.some((r) => permitted.includes(r))
 }
 
 export interface Principal {
-  id: string; roles: Role[]; active: boolean; limited: boolean; temporaryUntil: number | null
-  displayName?:string; revoked: boolean; expires: number; lastActivity: number; now: number; sessionId: string
+  id: string
+  roles: Role[]
+  active: boolean
+  limited: boolean
+  temporaryUntil: number | null
+  displayName?: string
+  revoked: boolean
+  expires: number
+  lastActivity: number
+  now: number
+  sessionId: string
 }
 export const idleMs = 30 * 60000
 export const absoluteMs = 10 * 3600000
 export const temporaryMs = 24 * 3600000
 
 export function validate(s: Principal | null, permission?: Permission, limited = false): Principal {
-  if (!s || s.revoked || !s.active || s.now >= s.expires || s.now >= s.lastActivity + idleMs ||
-    (s.limited && (!s.temporaryUntil || s.now >= s.temporaryUntil))) throw new DomainError('UNAUTHENTICATED')
-  if ((s.limited && !limited && permission !== 'auth:password:change')
-    || (permission && !(s.limited && permission==='auth:password:change') && !allowed(s.roles, permission))) throw new DomainError('FORBIDDEN')
+  if (
+    !s ||
+    s.revoked ||
+    !s.active ||
+    s.now >= s.expires ||
+    s.now >= s.lastActivity + idleMs ||
+    (s.limited && (!s.temporaryUntil || s.now >= s.temporaryUntil))
+  )
+    throw new DomainError('UNAUTHENTICATED')
+  if (
+    (s.limited && !limited && permission !== 'auth:password:change') ||
+    (permission && !(s.limited && permission === 'auth:password:change') && !allowed(s.roles, permission))
+  )
+    throw new DomainError('FORBIDDEN')
   return s
 }
 

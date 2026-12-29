@@ -1,1 +1,2 @@
-export {ClosureFields,ClosureWait,ClosureDetails,dateLabel,outcomes,closureLabel} from './CourseClosure'
+export { ClosureFields, ClosureWait, ClosureDetails } from './CourseClosure'
+export { dateLabel, outcomes, closureLabel } from './closureLabels'

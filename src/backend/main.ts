@@ -13,7 +13,9 @@ async function main() {
   process.once('SIGTERM', stop)
   if (launch) {
     process.once('disconnect', stop)
-    process.on('message', message => { if (message === 'stop') void stop() })
+    process.on('message', (message) => {
+      if (message === 'stop') void stop()
+    })
     if (!process.connected) await stop()
     else process.send?.({ port: host.port, fingerprint: host.fingerprint })
   } else {

@@ -33,19 +33,27 @@ it('does not release if checkout failed and discards a broken client exactly onc
 it('propagates release failures and invalidates the transaction', async () => {
   const { pool, release } = fake()
   const uow = new PgUnitOfWork(pool)
-  release.mockImplementationOnce(() => { throw new Error('release') })
+  release.mockImplementationOnce(() => {
+    throw new Error('release')
+  })
   let stale!: () => PoolClient
-  await expect(uow.run(async tx => { stale = () => uow.resolve(tx) })).rejects.toThrow('release')
+  await expect(
+    uow.run(async (tx) => {
+      stale = () => uow.resolve(tx)
+    })
+  ).rejects.toThrow('release')
   expect(stale).toThrow('Inactive')
   expect(release).toHaveBeenCalledTimes(1)
 })
 
 it('discards on rollback failure without masking the application error', async () => {
   const { pool, query, release } = fake()
-  await expect(new PgUnitOfWork(pool).run(async () => {
-    query.mockRejectedValueOnce(new Error('network'))
-    throw new Error('primary')
-  })).rejects.toThrow('primary')
+  await expect(
+    new PgUnitOfWork(pool).run(async () => {
+      query.mockRejectedValueOnce(new Error('network'))
+      throw new Error('primary')
+    })
+  ).rejects.toThrow('primary')
   expect(release).toHaveBeenCalledExactlyOnceWith(true)
 })
 
@@ -72,5 +80,7 @@ it('includes pool wait and query time in one deadline, including late checkouts'
     await vi.advanceTimersByTimeAsync(1)
     expect(query).not.toHaveBeenCalled()
     expect(release).toHaveBeenCalledOnce()
-  } finally { vi.useRealTimers() }
+  } finally {
+    vi.useRealTimers()
+  }
 })

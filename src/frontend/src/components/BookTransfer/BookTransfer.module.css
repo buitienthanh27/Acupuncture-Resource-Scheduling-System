@@ -1,11 +1,48 @@
-.block{margin:10px 0 16px;min-width:0;overflow-wrap:anywhere}
-.block[data-compact=true],.block[data-compact=true] .line{margin:0}
-.line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
-.line strong{flex:1 1 180px;font-weight:600}
-.line select{flex:1 1 190px;min-width:0;max-width:100%}
-.more summary{cursor:pointer;color:var(--cf-green);line-height:44px;font-weight:600}
-.more summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.block p[role=alert]{color:var(--cf-warning)}
-.block button.primary{background:var(--cf-green);color:white}
-.block button.primary:enabled:hover{background:var(--primary-hover)}
-.block small{color:var(--cf-green)}
+.block {
+  margin: 10px 0 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.block[data-compact='true'],
+.block[data-compact='true'] .line {
+  margin: 0;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.line strong {
+  flex: 1 1 180px;
+  font-weight: 600;
+}
+.line select {
+  flex: 1 1 190px;
+  min-width: 0;
+  max-width: 100%;
+}
+.more summary {
+  cursor: pointer;
+  color: var(--cf-green);
+  line-height: 44px;
+  font-weight: 600;
+}
+.more summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.block p[role='alert'] {
+  color: var(--cf-warning);
+}
+.block button.primary {
+  background: var(--cf-green);
+  color: white;
+}
+.block button.primary:enabled:hover {
+  background: var(--primary-hover);
+}
+.block small {
+  color: var(--cf-green);
+}

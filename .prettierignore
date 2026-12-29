@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+tmp/
+package-lock.json
+.agents/
+.archify/
+.impeccable/
+Docs/
+glossary/
+openspec/
+src/frontend/public/licenses/

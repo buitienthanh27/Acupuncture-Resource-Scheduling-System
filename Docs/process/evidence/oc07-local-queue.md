@@ -1,6 +1,6 @@
 # OC-07 · 73 mục còn mở trước khi xét phát hành
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc `c5a395a` ngày 28/12/2026. Có 181/254 mục đã đánh dấu. [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc `f578262` ngày 28/12/2026. Có 181/254 mục đã đánh dấu. [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
 
 **36 mục** cần bằng chứng, hạ tầng hoặc kiểm thực tế, gồm cả 5.3 và các cổng phát hành. **26 mục** hoãn toàn phần. **11 mục** có cả phần được kiểm và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
 
@@ -22,6 +22,12 @@
 | Thiết bị và UAT | 8.11, 8.12 | [Đã thử 20 phiên và báo cáo khi sao lưu](oc07-gates-checks.md). Đo lại độ trễ và tài nguyên theo hồ sơ tải được chốt sau thăm dò 1.2 và 1.6. |
 | Thiết bị và UAT | 8.14, 9.3 | Đại diện sáu vị trí diễn lại ca khám và ngoại lệ trên bản được chọn. Người phụ trách ký kết quả của chính họ. [Bốn ca 9.3 và phiếu ghi kết quả](oc07-93-uat.md). |
 | Phát hành | 9.4, 9.5, 9.6 | Rà G5 đúng phiên bản đích trước khi G6 quyết định phát hành theo bằng chứng. Khi có quyền triển khai riêng mới chuyển dữ liệu và thử từng vai trò sau phát hành theo G7. |
+
+## Phần đã bổ sung sau rà soát
+
+[Diễn tập trên PostgreSQL 18](oc07-web-pitr.md) bao gồm quay lui 8.4 trước ghi mới và đối chiếu các thay đổi ở 8.5, 8.10, 8.23 và 8.24. Hai bản nền phải độc lập khôi phục được bằng WAL. Không lấy riêng kết quả trên máy phát triển để ký nghiệm thu máy đích. Giữ 8.4 cho phiên bản đích và kiểm chặn mọi máy ghi, 8.10 cho OPS-05 đến khi an toàn, 8.23–8.24 cho cron, lưu độc lập và phục hồi trên máy thứ hai. Các mã trong bảng không trùng nhau.
+
+[Kiểm 8.3, 8.16, 8.25 và chuẩn bị 9.4](oc07-stations-g6.md) bổ sung bằng chứng hai phiên trên cùng máy và đối chiếu gói G5. Vẫn cần đối chiếu trực tiếp hai thiết bị, máy chủ ngoài, người dùng và quyền triển khai theo từng cổng.
 
 ## Thứ tự tiếp theo
 

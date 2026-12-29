@@ -5,9 +5,11 @@ const established: Installation = { binding: 'established', recovery: false, aut
 const ports = (state = established) => ({
   inspect: vi.fn(async () => state),
   requireAutoConfirmation: vi.fn(async () => {}),
-  enableAutoEvaluation: vi.fn(),
+  enableAutoEvaluation: vi.fn()
 })
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 it('recovers at second 20 and never overlaps checks', async () => {
   let time = 0
@@ -82,23 +84,24 @@ it('persists the auto hold on a verified crash and respects it after a clean exi
   expect(p.enableAutoEvaluation).not.toHaveBeenCalled()
 })
 
-it.each([{ ...established, recovery: true }, { ...established, binding: 'invalid' as const }])(
-  'blocks all worker writes before restore or dataset verification', async state => {
-    const p = ports(state)
-    const startup = new ReadStartup(async () => true, p, true)
-    await startup.read()
-    await startup.read(true)
-    expect(p.inspect).toHaveBeenCalledOnce()
-    expect(p.requireAutoConfirmation).not.toHaveBeenCalled()
-    expect(p.enableAutoEvaluation).not.toHaveBeenCalled()
-  },
-)
+it.each([
+  { ...established, recovery: true },
+  { ...established, binding: 'invalid' as const }
+])('blocks all worker writes before restore or dataset verification', async (state) => {
+  const p = ports(state)
+  const startup = new ReadStartup(async () => true, p, true)
+  await startup.read()
+  await startup.read(true)
+  expect(p.inspect).toHaveBeenCalledOnce()
+  expect(p.requireAutoConfirmation).not.toHaveBeenCalled()
+  expect(p.enableAutoEvaluation).not.toHaveBeenCalled()
+})
 
-it('OPS-05 rechecks an earlier recovery result after release without restarting Auto',async()=>{
-  const p=ports({...established,recovery:true})
-  const startup=new ReadStartup(async()=>true,p,false)
+it('OPS-05 rechecks an earlier recovery result after release without restarting Auto', async () => {
+  const p = ports({ ...established, recovery: true })
+  const startup = new ReadStartup(async () => true, p, false)
   expect((await startup.read()).status).toBe('RECOVERY_REQUIRED')
-  p.inspect.mockResolvedValue({...established,autoResumeRequired:true})
+  p.inspect.mockResolvedValue({ ...established, autoResumeRequired: true })
   expect((await startup.read(true)).status).toBe('RECOVERY_REQUIRED')
   expect((await startup.afterRecovery()).status).toBe('READY')
   expect(p.enableAutoEvaluation).not.toHaveBeenCalled()

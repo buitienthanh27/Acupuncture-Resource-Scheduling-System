@@ -6,5 +6,5 @@ export default defineConfig({
   envPrefix: 'CLINICFLOW_PUBLIC_API_ORIGIN',
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   // Keep images and fonts on the app origin under the desktop CSP.
-  build: { outDir: '../../dist/frontend', emptyOutDir: true, assetsInlineLimit: 0 },
+  build: { outDir: '../../dist/frontend', emptyOutDir: true, assetsInlineLimit: 0 }
 })

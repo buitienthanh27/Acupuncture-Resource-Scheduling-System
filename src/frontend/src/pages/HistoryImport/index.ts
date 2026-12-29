@@ -1,1 +1,1 @@
-export {default} from './HistoryImport'
+export { default } from './HistoryImport'

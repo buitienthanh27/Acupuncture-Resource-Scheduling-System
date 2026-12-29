@@ -181,7 +181,8 @@ try{
   })
   await visit('tech',async page=>{
     await backlog(page).tap()
-    await page.getByText('Chưa xác nhận',{exact:true}).first().waitFor()
+    await page.getByText('G01 · Đến hạn kiểm tra', { exact: true }).waitFor()
+    assert.equal(await page.getByText('Chưa xác nhận', { exact: true }).count(), 0)
     assert.equal(await page.locator('[data-open-result]').count(),1)
     await checkBacklog(page)
     const check=page.getByRole('button',{name:/G01 · Đến hạn kiểm tra.*Xoa bóp.*Kiểm tra thủ thuật/})

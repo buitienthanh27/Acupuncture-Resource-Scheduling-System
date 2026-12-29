@@ -2,19 +2,60 @@ import type { UnitOfWork } from '../../domain/shared/unit-of-work.js'
 import type { Permission, Principal, Role } from '../../domain/identity/permissions.js'
 import type { RepositoryScope } from './repository-scope.js'
 
-export interface UserData { username: string; displayName: string; employeeId: string | null; roles: Role[] }
+export interface UserData {
+  username: string
+  displayName: string
+  employeeId: string | null
+  roles: Role[]
+}
 export interface Account extends UserData {
-  id: string; active: boolean; limited: boolean; hash: string; until: number | null
-  recoveryHash: string | null; recoveryEpoch: string | null; now: number; locked: boolean; version: number
+  id: string
+  active: boolean
+  limited: boolean
+  hash: string
+  until: number | null
+  recoveryHash: string | null
+  recoveryEpoch: string | null
+  now: number
+  locked: boolean
+  version: number
 }
 export interface Command {
-  actor: string; key: string; epoch: string; operation: string; payload: unknown; reason: string
+  actor: string
+  key: string
+  epoch: string
+  operation: string
+  payload: unknown
+  reason: string
   expectedConfigVersion: number
 }
-export interface Receipt { value: unknown; revision: string; configVersion: number; pending: boolean }
+export interface Receipt {
+  value: unknown
+  revision: string
+  configVersion: number
+  pending: boolean
+}
 export interface Audit {
-  actor: string; event: string; reason: string; at: number; before: unknown; after: unknown
-  entity?: string; entityType?: 'DISCHARGE_EXPORT' | 'KPI_EXPORT' | 'DAILY_EXPORT' | 'session' | 'dispatch' | 'patient' | 'intake' | 'visit' | 'course' | 'shift' | 'position_template'; requestId?: string
+  actor: string
+  event: string
+  reason: string
+  at: number
+  before: unknown
+  after: unknown
+  entity?: string
+  entityType?:
+    | 'DISCHARGE_EXPORT'
+    | 'KPI_EXPORT'
+    | 'DAILY_EXPORT'
+    | 'session'
+    | 'dispatch'
+    | 'patient'
+    | 'intake'
+    | 'visit'
+    | 'course'
+    | 'shift'
+    | 'position_template'
+  requestId?: string
 }
 export interface PasswordHasher {
   hash(password: string): Promise<string>
@@ -28,8 +69,8 @@ export interface SessionAuthenticator {
 }
 export interface AuditWriter {
   audit(event: Audit, roles: Role[]): Promise<void>
-  hasDailyExport(days:string[]):Promise<boolean>
-  historyProof(key:string):Promise<{actor:string;at:number;after:unknown}|null>
+  hasDailyExport(days: string[]): Promise<boolean>
+  historyProof(key: string): Promise<{ actor: string; at: number; after: unknown } | null>
 }
 export interface IdempotencyStore {
   findReceipt(command: Command): Promise<Receipt | null>
@@ -38,11 +79,16 @@ export interface IdempotencyStore {
 }
 
 export interface Store extends SessionAuthenticator, AuditWriter, IdempotencyStore {
-  approvedReviewer(epoch:string,id:string):Promise<boolean>
+  approvedReviewer(epoch: string, id: string): Promise<boolean>
   account(by: 'id' | 'username', value: string): Promise<Account | null>
   list(): Promise<(UserData & { id: string; active: boolean; version: number })[]>
   binding(lock: boolean): Promise<{ id: string; epoch: string; recovery: boolean }>
-  create(data: UserData, hash: string, actor: string | null, recovery?: { digest: string; epoch: string }): Promise<string>
+  create(
+    data: UserData,
+    hash: string,
+    actor: string | null,
+    recovery?: { digest: string; epoch: string }
+  ): Promise<string>
   update(id: string, data: UserData, active: boolean, actor: string): Promise<void>
   password(id: string, hash: string, temporary: boolean): Promise<void>
   recoveryCode(id: string, digest: string, epoch: string): Promise<void>
@@ -61,4 +107,8 @@ export interface Dependencies {
   cooldownMs: number
   revokeStreams(userId: string, sessionId?: string): void
 }
-export interface Authorization { permission?: Permission; limited?: boolean; updateAccount?: boolean }
+export interface Authorization {
+  permission?: Permission
+  limited?: boolean
+  updateAccount?: boolean
+}

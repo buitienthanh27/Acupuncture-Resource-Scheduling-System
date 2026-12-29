@@ -15,7 +15,7 @@ export function createPool(db: LocalDatabase, onIdleError: () => void) {
     connectionTimeoutMillis: PROBE_MS,
     idleTimeoutMillis: 10_000,
     application_name: 'clinicflow',
-    allowExitOnIdle: true,
+    allowExitOnIdle: true
   })
   pool.on('error', onIdleError)
   return pool

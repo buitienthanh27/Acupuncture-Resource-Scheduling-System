@@ -1,79 +1,129 @@
 import { DomainError } from '../shared/domain-error.js'
 import { claims, mergeBusy } from './availability.js'
 import { placements, type SearchBudget } from './generate.js'
-import { cohort, minute, onlineEnd, type Demand, type Hold, type Placement, type Result,
-  type Schedule, type Score, type Snapshot } from './model.js'
+import {
+  cohort,
+  minute,
+  onlineEnd,
+  type Demand,
+  type Hold,
+  type Placement,
+  type Result,
+  type Schedule,
+  type Score,
+  type Snapshot
+} from './model.js'
 import { invalidPlacement } from './validate.js'
 
 export function score(s: Snapshot, schedule: Schedule, horizon: number): Score {
-  let waitingCost = 0, priorServiceMatches = 0, previousPrimaryMatches = 0, cohesion = 0
-  const prior = new Set<string>(), primary = new Set<string>()
+  let waitingCost = 0,
+    cohesion = 0
+  const prior = new Set<string>(),
+    primary = new Set<string>()
   for (const v of cohort(s)) {
-    const plan = schedule.find(p => p.visit === v.id)
+    const plan = schedule.find((p) => p.visit === v.id)
     waitingCost += Math.max(0, Math.min(horizon, plan?.start ?? horizon) - v.queued)
     if (!plan) continue
-    const staff = plan.parts.filter(p => p.kind !== 'MOVE' && p.kind !== 'EXAM').map(p => p.employee)
-    if (staff.some(id => v.prior.includes(id))) prior.add(v.patient)
+    const staff = plan.parts.filter((p) => p.kind !== 'MOVE' && p.kind !== 'EXAM').map((p) => p.employee)
+    if (staff.some((id) => v.prior.includes(id))) prior.add(v.patient)
     if (v.previousPrimary && v.previousPrimary === staff[0]) primary.add(v.patient)
     cohesion += staff.length - new Set(staff).size
     for (const [i, p] of plan.parts.entries()) {
-      if (p.kind === 'CLOSEOUT' && p.employee === plan.parts[i-2]?.employee) cohesion++
+      if (p.kind === 'CLOSEOUT' && p.employee === plan.parts[i - 2]?.employee) cohesion++
     }
   }
-  priorServiceMatches = prior.size
-  previousPrimaryMatches = primary.size
-  const busy = [...s.holds, ...schedule.flatMap(claims)].filter(h => h.kind === 'STAFF_DIRECT')
-  const loadVector = s.employees.map(e => mergeBusy(busy.filter(h => h.id === e.id), s.asOf, horizon) / minute)
+  const busy = [...s.holds, ...schedule.flatMap(claims)].filter((h) => h.kind === 'STAFF_DIRECT')
+  const loadVector = s.employees
+    .map(
+      (e) =>
+        mergeBusy(
+          busy.filter((h) => h.id === e.id),
+          s.asOf,
+          horizon
+        ) / minute
+    )
     .sort((a, b) => b - a)
-  const key = JSON.stringify(schedule.map(p => [p.visit, p.start, p.bed, p.parts.map(t => [t.item, t.employee,
-    s.machines.find(m => m.id === t.equipment)?.mobility ?? '', t.equipment])]))
-  return { completedWithinH: schedule.filter(p => p.treatmentEnd <= horizon).length,
-    waitingCost, priorServiceMatches, previousPrimaryMatches, cohesion, loadVector, key }
+  const key = JSON.stringify(
+    schedule.map((p) => [
+      p.visit,
+      p.start,
+      p.bed,
+      p.parts.map((t) => [
+        t.item,
+        t.employee,
+        s.machines.find((m) => m.id === t.equipment)?.mobility ?? '',
+        t.equipment
+      ])
+    ])
+  )
+  return {
+    completedWithinH: schedule.filter((p) => p.treatmentEnd <= horizon).length,
+    waitingCost,
+    priorServiceMatches: prior.size,
+    previousPrimaryMatches: primary.size,
+    cohesion,
+    loadVector,
+    key
+  }
 }
 
 // Keep the explanation shown by dispatch identical to the comparison used by the solver.
-export function staffing(plan:Placement){
-  const work=plan.parts.filter(p=>p.kind!=='MOVE'&&p.kind!=='EXAM')
-  const [,run,,direct]=work
-  const nested=run?.kind==='MACHINE_RUN'&&direct?.kind==='DIRECT'&&direct.start<run.end
-  const shared=nested&&run.employee===direct.employee
-  const whole=work.length>0&&work.every(p=>p.employee===work[0]!.employee)
-  let changes=0
-  for(let i=1;i<work.length;i++){
-    const prev=work[i-1]!,current=work[i]!
-    if(prev.item!==current.item&&prev.employee!==current.employee)changes++
+export function staffing(plan: Placement) {
+  const work = plan.parts.filter((p) => p.kind !== 'MOVE' && p.kind !== 'EXAM')
+  const [, run, , direct] = work
+  const nested = run?.kind === 'MACHINE_RUN' && direct?.kind === 'DIRECT' && direct.start < run.end
+  const shared = nested && run.employee === direct.employee
+  const whole = work.length > 0 && work.every((p) => p.employee === work[0]!.employee)
+  let changes = 0
+  for (let i = 1; i < work.length; i++) {
+    const prev = work[i - 1]!,
+      current = work[i]!
+    if (prev.item !== current.item && prev.employee !== current.employee) changes++
   }
-  return {whole,changes,nested,shared}
+  return { whole, changes, nested, shared }
 }
 
-export function staffingSummary(s:Snapshot,schedule:Schedule){
-  return {preference:s.policy.tieBreakMode,
-    assignments:schedule.map(plan=>({visit:plan.visit,...staffing(plan)}))}
+export function staffingSummary(s: Snapshot, schedule: Schedule) {
+  return {
+    preference: s.policy.tieBreakMode,
+    assignments: schedule.map((plan) => ({ visit: plan.visit, ...staffing(plan) }))
+  }
 }
 
 function rank(s: Snapshot, result: Result) {
   const x = result.score
-  let nested = 0, shared = 0, wholeVisits = 0, changes = 0
+  let nested = 0,
+    shared = 0,
+    wholeVisits = 0,
+    changes = 0
   for (const plan of result.schedule) {
-    const item=staffing(plan)
-    if(item.nested)nested++
-    if(item.shared)shared++
-    if(item.whole)wholeVisits++
-    changes+=item.changes
+    const item = staffing(plan)
+    if (item.nested) nested++
+    if (item.shared) shared++
+    if (item.whole) wholeVisits++
+    changes += item.changes
   }
   const continuity = [-x.priorServiceMatches, -x.previousPrimaryMatches, -x.cohesion]
-  return [-x.completedWithinH, x.waitingCost, -nested, -shared, -wholeVisits, changes, ...s.policy.tieBreakMode === 'BALANCE_LOAD'
-    ? [...x.loadVector, ...continuity] : [...continuity, ...x.loadVector]]
+  return [
+    -x.completedWithinH,
+    x.waitingCost,
+    -nested,
+    -shared,
+    -wholeVisits,
+    changes,
+    ...(s.policy.tieBreakMode === 'BALANCE_LOAD' ? [...x.loadVector, ...continuity] : [...continuity, ...x.loadVector])
+  ]
 }
 
-export function compare(s: Snapshot, a: Result, b: Result, gapScore?: (plan:Schedule)=>number) {
+export function compare(s: Snapshot, a: Result, b: Result, gapScore?: (plan: Schedule) => number) {
   // Protect the earliest opportunity of the earlier patient across parallel alternatives.
   for (const v of cohort(s)) {
-    const left = a.schedule.find(p => p.visit === v.id)?.start
-    const right = b.schedule.find(p => p.visit === v.id)?.start
+    const left = a.schedule.find((p) => p.visit === v.id)?.start
+    const right = b.schedule.find((p) => p.visit === v.id)?.start
     if (left !== right) return (left ?? Infinity) - (right ?? Infinity)
   }
-  const left = rank(s, a), right = rank(s, b)
+  const left = rank(s, a),
+    right = rank(s, b)
   for (const [i, n] of left.entries()) if (n !== right[i]) return n - (right[i] ?? 0)
   if (gapScore) {
     const gap = gapScore(b.schedule) - gapScore(a.schedule)
@@ -84,33 +134,71 @@ export function compare(s: Snapshot, a: Result, b: Result, gapScore?: (plan:Sche
 
 export function warning(s: Snapshot, visit: Demand) {
   const due = visit.queued + s.policy.waitAlertMinutes * minute
-  return { visit: visit.id, due, bypasses: visit.bypasses,
-    alert: s.asOf >= due || visit.bypasses >= s.policy.waitAlertBypasses }
+  return {
+    visit: visit.id,
+    due,
+    bypasses: visit.bypasses,
+    alert: s.asOf >= due || visit.bypasses >= s.policy.waitAlertBypasses
+  }
 }
 
 function assertInputs(s: Snapshot, horizon: number) {
   const p = s.policy
-  if (![p.between, p.cleanup, p.move, p.horizon, p.exam, p.candidates, p.budgetMs].every(x =>
-    Number.isSafeInteger(x) && x > 0) || !Number.isSafeInteger(p.transition) || p.transition < 0 ||
-    !Number.isSafeInteger(horizon) || horizon > s.shiftEnd || horizon <= s.asOf ||
-    s.holds.some(h => !Number.isSafeInteger(h.start) || (h.end === null ? h.phase !== 'ACTUAL' :
-      !Number.isSafeInteger(h.end) || h.end <= h.start)) ||
-    [s.employees, s.beds, s.machines, s.queue].some(xs => new Set(xs.map(x => x.id)).size !== xs.length))
+  if (
+    ![p.between, p.cleanup, p.move, p.horizon, p.exam, p.candidates, p.budgetMs].every(
+      (x) => Number.isSafeInteger(x) && x > 0
+    ) ||
+    !Number.isSafeInteger(p.transition) ||
+    p.transition < 0 ||
+    !Number.isSafeInteger(horizon) ||
+    horizon > s.shiftEnd ||
+    horizon <= s.asOf ||
+    s.holds.some(
+      (h) =>
+        !Number.isSafeInteger(h.start) ||
+        (h.end === null ? h.phase !== 'ACTUAL' : !Number.isSafeInteger(h.end) || h.end <= h.start)
+    ) ||
+    [s.employees, s.beds, s.machines, s.queue].some((xs) => new Set(xs.map((x) => x.id)).size !== xs.length)
+  )
     throw new DomainError('INVALID_SNAPSHOT')
 }
 
 function directItem(v: Demand | undefined) {
-  if (!v || v.guard !== 'ELIGIBLE' || !v.orderId || v.orderVersion < 1 || v.waitUntil !== null ||
-      v.manual || v.needsExam || v.runWithDirect || v.prior.length || v.previousPrimary || v.items.length !== 1) return
+  if (
+    !v ||
+    v.guard !== 'ELIGIBLE' ||
+    !v.orderId ||
+    v.orderVersion < 1 ||
+    v.waitUntil !== null ||
+    v.manual ||
+    v.needsExam ||
+    v.runWithDirect ||
+    v.prior.length ||
+    v.previousPrimary ||
+    v.items.length !== 1
+  )
+    return
   const item = v.items[0]!
-  if (!item.device && !item.dependsOn.length && item.steps.length === 1 &&
-      item.steps[0]?.stepKind === 'DIRECT' && !item.steps[0].requiresDoctor) return item
+  if (
+    !item.device &&
+    !item.dependsOn.length &&
+    item.steps.length === 1 &&
+    item.steps[0]?.stepKind === 'DIRECT' &&
+    !item.steps[0].requiresDoctor
+  )
+    return item
 }
 
 function sameDirect(a: Demand, b: Demand | undefined) {
-  const x = directItem(a), y = directItem(b)
-  return !!x && !!y && x.procedureId === y.procedureId && x.versionId === y.versionId &&
+  const x = directItem(a),
+    y = directItem(b)
+  return (
+    !!x &&
+    !!y &&
+    x.procedureId === y.procedureId &&
+    x.versionId === y.versionId &&
     x.steps[0]!.durationMinutes === y.steps[0]!.durationMinutes
+  )
 }
 
 // Every pair at the earliest start is legal. If N beds and N employees can
@@ -125,15 +213,21 @@ function parallelChoice(queue: readonly Demand[], index: number, options: Placem
   for (let j = 1; j < count; j++) {
     if (!sameDirect(visit, queue[index + j])) return
   }
-  const beds = new Set<string>(), employees = new Set<string>(), pairs = new Set<string>()
-  let first: Placement | undefined, firstKey = ''
+  const beds = new Set<string>(),
+    employees = new Set<string>(),
+    pairs = new Set<string>()
+  let first: Placement | undefined,
+    firstKey = ''
   for (const plan of options) {
     const employee = plan.parts[0]!.employee
     beds.add(plan.bed)
     employees.add(employee)
     const key = JSON.stringify([plan.bed, employee])
     pairs.add(key)
-    if (!first || key < firstKey) { first = plan; firstKey = key }
+    if (!first || key < firstKey) {
+      first = plan
+      firstKey = key
+    }
   }
   if (beds.size === count && employees.size === count && pairs.size === options.length) return first
 }
@@ -145,7 +239,7 @@ function bedClasses(s: Snapshot) {
   const fixed = new Map<string, string[]>()
   for (const m of s.machines) {
     if (!m.location || m.admin !== 'ACTIVE' || m.mobility !== 'FIXED_TO_STATION') continue
-    const busy = s.holds.filter(h => h.kind === 'MACHINE' && h.id === m.id).map(h => [h.start, h.end])
+    const busy = s.holds.filter((h) => h.kind === 'MACHINE' && h.id === m.id).map((h) => [h.start, h.end])
     const devices = fixed.get(m.location) ?? []
     devices.push(JSON.stringify([m.device, busy]))
     fixed.set(m.location, devices)
@@ -156,7 +250,7 @@ function bedClasses(s: Snapshot) {
     for (const p of options) {
       let key = keys.get(p.bed)
       if (!key) {
-        const busy = holds.filter(h => h.kind === 'BED' && h.id === p.bed).map(h => [h.start, h.end])
+        const busy = holds.filter((h) => h.kind === 'BED' && h.id === p.bed).map((h) => [h.start, h.end])
         key = JSON.stringify([fixed.get(p.bed) ?? [], busy])
         keys.set(p.bed, key)
       }
@@ -168,8 +262,13 @@ function bedClasses(s: Snapshot) {
   }
 }
 
-export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Result) => void,
-  stopWhenAllFit = false, gapScore?: (plan:Schedule)=>number): Result {
+export function solve(
+  s: Snapshot,
+  horizon = onlineEnd(s),
+  onBest?: (result: Result) => void,
+  stopWhenAllFit = false,
+  gapScore?: (plan: Schedule) => number
+): Result {
   assertInputs(s, horizon)
   const budget: SearchBudget = { left: s.policy.candidates, limited: false }
   let best: Result | undefined
@@ -177,10 +276,16 @@ export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Res
   const skipped: Result['skipped'] = []
   const schedule: Placement[] = []
   const canExchange = !stopWhenAllFit && (!gapScore || ('occupancyOnly' in gapScore && gapScore.occupancyOnly === true))
-  const distinctBeds = canExchange && queue.every(v => v.guard !== 'ELIGIBLE' || directItem(v)) ? bedClasses(s) : null
+  const distinctBeds = canExchange && queue.every((v) => v.guard !== 'ELIGIBLE' || directItem(v)) ? bedClasses(s) : null
   function finish() {
-    const candidate: Result = { schedule: [...schedule], score: score(s, schedule, horizon), horizon,
-      termination: 'BEST_FOUND', exploredCount: s.policy.candidates - budget.left, skipped: [...skipped] }
+    const candidate: Result = {
+      schedule: [...schedule],
+      score: score(s, schedule, horizon),
+      horizon,
+      termination: 'BEST_FOUND',
+      exploredCount: s.policy.candidates - budget.left,
+      skipped: [...skipped]
+    }
     if (!best || compare(s, candidate, best, gapScore) < 0) {
       best = candidate
       onBest?.(candidate)
@@ -188,7 +293,10 @@ export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Res
   }
   function search(i: number, holds: readonly Hold[]) {
     const v = queue[i]
-    if (!v) { finish(); return }
+    if (!v) {
+      finish()
+      return
+    }
     if (budget.limited) return
     const options: Placement[] = []
     let earliest = horizon
@@ -196,7 +304,10 @@ export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Res
     const check = waiting ? { ...v, waitUntil: null } : v
     for (const plan of placements(s, check, holds, horizon, budget)) {
       if (invalidPlacement(s, check, plan, holds)) continue
-      if (plan.start < earliest) { earliest = plan.start; options.length = 0 }
+      if (plan.start < earliest) {
+        earliest = plan.start
+        options.length = 0
+      }
       if (plan.start === earliest) options.push(plan)
     }
     if (budget.limited) {
@@ -231,7 +342,14 @@ export function solve(s: Snapshot, horizon = onlineEnd(s), onBest?: (result: Res
   }
   search(0, s.holds)
   const exploredCount = s.policy.candidates - budget.left
-  if (!best) return { schedule: [], skipped: [], horizon, score: score(s, [], horizon), exploredCount,
-    termination: 'NO_FEASIBLE_PLAN_WITHIN_BUDGET' }
+  if (!best)
+    return {
+      schedule: [],
+      skipped: [],
+      horizon,
+      score: score(s, [], horizon),
+      exploredCount,
+      termination: 'NO_FEASIBLE_PLAN_WITHIN_BUDGET'
+    }
   return { ...best, exploredCount, termination: budget.limited ? 'CANDIDATE_LIMIT' : 'BEST_FOUND' }
 }

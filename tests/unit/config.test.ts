@@ -13,10 +13,22 @@ it('accepts a specific local origin and never falls through to ambient PG creden
 
 it('redacts credentials, raw errors and request data from Pino', () => {
   let output = ''
-  const log = createLogger({ write: value => { output += value } })
+  const log = createLogger({
+    write: (value) => {
+      output += value
+    }
+  })
   const secret = 'test-sensitive-value'
-  log.error({ password: secret, db: { password: secret }, err: new Error(secret),
-    req: { headers: { authorization: secret }, body: { name: secret } }, connectionString: secret }, 'failure')
+  log.error(
+    {
+      password: secret,
+      db: { password: secret },
+      err: new Error(secret),
+      req: { headers: { authorization: secret }, body: { name: secret } },
+      connectionString: secret
+    },
+    'failure'
+  )
   expect(output).toContain('failure')
   expect(output).not.toContain(secret)
 })

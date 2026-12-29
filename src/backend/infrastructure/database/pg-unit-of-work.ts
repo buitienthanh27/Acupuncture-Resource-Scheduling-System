@@ -19,7 +19,9 @@ export class PgUnitOfWork implements UnitOfWork {
     const context = Object.freeze({}) as TransactionContext
     let discard = true
     let connectionLost = false
-    const onError = () => { connectionLost = true }
+    const onError = () => {
+      connectionLost = true
+    }
     client.on('error', onError)
     try {
       await client.query('BEGIN')

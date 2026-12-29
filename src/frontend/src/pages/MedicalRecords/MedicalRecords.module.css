@@ -1,27 +1,118 @@
-.recordColumns.recordColumns{grid-template-columns:minmax(280px,300px) minmax(0,1fr)}
-.queueHeading,.patientHeader{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--cf-rule)}
-.filters .outside{color:var(--cf-warning)}
-.queueHeading{justify-content:space-between}
-.queueHeading strong{font-size:13px;font-variant-numeric:tabular-nums;color:var(--cf-green)}
-.filters{display:grid;gap:9px;padding:11px 16px;border-bottom:1px solid var(--cf-rule)}
-.filters label{display:grid;gap:4px;color:var(--cf-secondary);font-size:12px;font-weight:600}
-.filters select,.search input{width:100%}
-.search{position:relative;display:block}
-.search svg{position:absolute;top:50%;left:10px;width:17px;height:17px;transform:translateY(-50%);pointer-events:none}
-.queue .search input{padding-inline-start:34px}
-.queue button.recordRow{padding:11px 16px;grid-template-columns:minmax(0,1fr) fit-content(40%)}
-.recordRow span{grid-column:1/-1}
-.recordRow span[data-tone=attention]{color:var(--cf-warning);font-weight:600}
-.patientHeader{min-width:0;flex-wrap:wrap;background:var(--cf-surface)}
-.patientHeader>div{min-width:0;flex:1 1 140px;overflow-wrap:anywhere}
-.patientHeader h2{font-size:clamp(17px,2vw,22px)}
-.initials{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:50%;color:var(--cf-green);
-  background:color-mix(in srgb,var(--cf-green) 11%,var(--cf-surface));font-weight:700}
-@media(max-width:760px){
-  .recordColumns.recordColumns{grid-template-columns:minmax(0,1fr)}
-  .patientHeader{padding:10px 12px;gap:8px}
-  .patientHeader .initials{display:none}
+.recordColumns.recordColumns {
+  grid-template-columns: minmax(280px, 300px) minmax(0, 1fr);
+}
+.queueHeading,
+.patientHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--cf-rule);
+}
+.filters .outside {
+  color: var(--cf-warning);
+}
+.queueHeading {
+  justify-content: space-between;
+}
+.queueHeading strong {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cf-green);
+}
+.filters {
+  display: grid;
+  gap: 9px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--cf-rule);
+}
+.filters label {
+  display: grid;
+  gap: 4px;
+  color: var(--cf-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.filters select,
+.search input {
+  width: 100%;
+}
+.search {
+  position: relative;
+  display: block;
+}
+.search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 17px;
+  height: 17px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.queue .search input {
+  padding-inline-start: 34px;
+}
+.queue button.recordRow {
+  padding: 11px 16px;
+  grid-template-columns: minmax(0, 1fr) fit-content(40%);
+}
+.recordRow span {
+  grid-column: 1/-1;
+}
+.recordRow span[data-tone='attention'] {
+  color: var(--cf-warning);
+  font-weight: 600;
+}
+.patientHeader {
+  min-width: 0;
+  flex-wrap: wrap;
+  background: var(--cf-surface);
+}
+.patientHeader > div {
+  min-width: 0;
+  flex: 1 1 140px;
+  overflow-wrap: anywhere;
+}
+.patientHeader h2 {
+  font-size: clamp(17px, 2vw, 22px);
+}
+.initials {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--cf-green);
+  background: color-mix(in srgb, var(--cf-green) 11%, var(--cf-surface));
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .recordColumns.recordColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .patientHeader {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .patientHeader .initials {
+    display: none;
+  }
 }
 
-.filterCount{display:flex;align-items:center;justify-content:space-between;gap:4px}
-.queue .filterCount button{background:transparent;border:0;color:var(--cf-green);padding:0 6px;font-size:13px;min-height:44px;margin-block:-9px}
+.filterCount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.queue .filterCount button {
+  background: transparent;
+  border: 0;
+  color: var(--cf-green);
+  padding: 0 6px;
+  font-size: 13px;
+  min-height: 44px;
+  margin-block: -9px;
+}
