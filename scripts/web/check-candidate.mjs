@@ -7,8 +7,34 @@ import test from 'node:test'
 import { buildInventory, verifyCandidate } from './candidate.mjs'
 import { bundle } from './bundle-uat.mjs'
 import { fingerprint, requiredChecks, verifyLocalHandoff } from './local-handoff.mjs'
+import { localChecks } from './local-checks.mjs'
 import { reconcileQueue, reviewLocal } from './review-local.mjs'
 import { batchSha256, localProfiles } from '../web-migrations.mjs'
+
+test('G5 keeps distinct clinical scenarios and never benchmarks the server during the browser suite', () => {
+  const plan = new Map(localChecks('npm'))
+  assert.equal(plan.size, 28)
+  assert.deepEqual([...plan.keys()], requiredChecks)
+  const clinical = ['--env-file=.env', 'scripts/oc07-clinical-smoke.mjs']
+  const scenarios = {
+    'book-switch': ['--book-draft', '--switch-drafts'],
+    'readiness-mouse': ['--workspace-readiness'],
+    'readiness-touch': ['--workspace-readiness', '--touch-dispatch'],
+    'verify-order': ['--verify-order'],
+    'record-check': ['--record-check'],
+    'period-review': ['--record-recheck', '--midnight', '--period-review'],
+    summary: ['--summary'],
+    'legacy-entry': ['--record-recheck', '--legacy-entry'],
+    'legacy-midnight': ['--record-recheck', '--legacy-entry', '--midnight']
+  }
+  for (const [name, flags] of Object.entries(scenarios)) assert.deepEqual(plan.get(name), [...clinical, ...flags])
+  assert.deepEqual(plan.get('three-periods'), [
+    '--env-file=.env',
+    'scripts/oc07-shared-calendar.mjs',
+    '--three-periods'
+  ])
+  assert.ok([...plan.values()].every((args) => !args.includes('--load')))
+})
 
 test('G6 local copy binds runtime, SQL, backup and web assets to one external fingerprint', (t) => {
   const dir = mkdtempSync('tmp/check-copy-')
@@ -99,6 +125,9 @@ test('Local handoff refuses incomplete, unrelated or altered evidence even if al
   const { checks } = evidence
   for (const invalid of [
     checks.slice(1),
+    checks.slice(0, 18),
+    checks.filter((check) => check.name !== 'readiness-touch'),
+    checks.filter((check) => check.name !== 'legacy-entry'),
     checks.filter((check) => check.name !== 'station-rights'),
     [...checks, checks[0]],
     checks.toReversed(),

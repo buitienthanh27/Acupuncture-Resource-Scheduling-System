@@ -3,7 +3,7 @@ import {showStation} from './browser.mjs'
 import {capture} from './workspace-readiness.mjs'
 
 // Exercises the shipped screen, its authenticated API and the disposable PostgreSQL schema.
-export async function exerciseEntry({page,pool,target,row,grant,changeEmployee,changeTime,midnight}){
+export async function exerciseEntry({page,pool,target,recipient,row,grant,changeEmployee,changeTime,midnight}){
   await showStation(page)
   const button=(root,name)=>root.getByRole('button',{name,exact:true})
   const open=button(page,'Sao chép dữ liệu')
@@ -31,6 +31,19 @@ export async function exerciseEntry({page,pool,target,row,grant,changeEmployee,c
     assert.equal(command.patientId,target.patientId)
     assert.equal(command.courseId,target.courseId)
     assert.equal(command.compared,true)
+    assert.equal(command.day, target.day)
+    const receipt = await response.json()
+    assert.ok(Number.isSafeInteger(receipt.recordedAt) && receipt.recordedAt > 0)
+    assert.deepEqual(receipt, {
+      ...target,
+      actorId: recipient,
+      position: 'RECORDS',
+      epoch: command.expectedRecoveryEpoch,
+      sourceId: command.sourceId,
+      field: command.field,
+      revision: command.revision,
+      recordedAt: receipt.recordedAt
+    })
     assert.deepEqual(Object.keys(command).sort(),['compared','courseId','day','expectedConfigVersion',
       'expectedRecoveryEpoch','field','patientId','revision','sourceId','visitId'])
     await act(label).waitFor({state:'detached'})
@@ -40,7 +53,15 @@ export async function exerciseEntry({page,pool,target,row,grant,changeEmployee,c
   await open.waitFor()
   await shot('record',open)
   await open.focus()
-  await page.keyboard.press('Enter')
+  const [loaded] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/legacy-entry/fields') && r.request().method() === 'POST'),
+    page.keyboard.press('Enter')
+  ])
+  assert.equal(loaded.status(), 200)
+  const fields = await loaded.json()
+  for (const [key, value] of Object.entries(target)) assert.equal(fields[key], value)
+  const method = fields.items.find((item) => item.field === 'method')
+  assert.ok(method?.value)
   await sheet.getByText('0/3 đã đối chiếu').waitFor()
   await shot('pending',sheet.getByText('0/3 đã đối chiếu'))
   // Never touch the OS clipboard. Require a real browser policy denial before testing the button.
@@ -49,6 +70,8 @@ export async function exerciseEntry({page,pool,target,row,grant,changeEmployee,c
   const manual=sheet.getByRole('textbox',{name:'Chép thủ công Thủ thuật'})
   await manual.waitFor()
   assert.equal(await manual.evaluate(el=>el.value.length>0&&el.value.slice(el.selectionStart,el.selectionEnd)===el.value),true)
+  assert.equal(await manual.inputValue(), method.value)
+  assert.ok(await manual.evaluate((field) => field.readOnly))
   await shot('manual',manual)
   assert.equal(await count(),0)
   await act('Thủ thuật').click()
@@ -101,6 +124,8 @@ export async function exerciseEntry({page,pool,target,row,grant,changeEmployee,c
     await page.keyboard.press('Enter')
     await sheet.getByText('Chờ nhập',{exact:true}).first().waitFor()
     assert.equal(await sheet.getByText('Chờ nhập',{exact:true}).count(),3)
+    assert.equal(await count(), 5)
+    assert.equal(await sheet.getByRole('textbox', { name: /^Chép thủ công/ }).count(), 0)
     await shot('moved',sheet.getByText('0/3 đã đối chiếu'))
     await close()
     console.info('7.49 · Previous day cleared, keyboard selects new day, no receipt carried over.')
@@ -117,10 +142,16 @@ export async function exerciseEntry({page,pool,target,row,grant,changeEmployee,c
   await button(sheet,'Tải lại dữ liệu cần nhập').click()
   await act('Thời gian').click()
   grant('none')
-  await button(ask,'Xác nhận đã nhập').click()
+  const [denied] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/legacy-entry/confirm')),
+    button(ask, 'Xác nhận đã nhập').click()
+  ])
+  assert.equal(denied.status(), 403)
   await sheet.getByText('Không còn quyền đối chiếu lượt này.').waitFor()
   assert.equal(await sheet.getByText('Cần kiểm lại').count(),0)
   assert.equal(await count(),4)
+  assert.equal(await sheet.getByRole('button', { name: /^(Sao chép|Xác nhận) / }).count(), 0)
+  assert.equal(await sheet.getByText(method.value, { exact: true }).count(), 0)
   await shot('revoked',sheet.getByRole('alert'))
   await close()
   await page.reload()

@@ -1,0 +1,190 @@
+{
+  "scope": "local-only",
+  "started": "2026-12-29T13:47:39.466Z",
+  "revision": {
+    "head": "e5d1e4e46f82de36bc2cfacb46c3f47c7cb647c3",
+    "modified": true,
+    "sourceSha256": "7fc188d763c3838f5a1fff4aaf7597b288bf3cb093cbb306a75b400741fcb2b6"
+  },
+  "checks": [
+    {
+      "name": "lint",
+      "ms": 9843,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "typecheck",
+      "ms": 22009,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "test",
+      "ms": 14241,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "web-build",
+      "ms": 7633,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "candidate-check",
+      "ms": 13716,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "test-pg",
+      "ms": 185599,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "schema-check",
+      "ms": 8338,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "journey",
+      "ms": 65843,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "combined-discharge",
+      "ms": 13101,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "record-recheck",
+      "ms": 21327,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "paper-closure",
+      "ms": 30748,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "shared-exit",
+      "ms": 26149,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "web-access",
+      "ms": 41456,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "report-stations",
+      "ms": 16337,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "upgrade-stations",
+      "ms": 12308,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "station-rights",
+      "ms": 26900,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "review-race",
+      "ms": 22292,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "one-bed",
+      "ms": 8303,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "book-switch",
+      "ms": 20439,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "readiness-mouse",
+      "ms": 26277,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "readiness-touch",
+      "ms": 26517,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "verify-order",
+      "ms": 9881,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "record-check",
+      "ms": 17784,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "period-review",
+      "ms": 13667,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "summary",
+      "ms": 286728,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "three-periods",
+      "ms": 368155,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "legacy-entry",
+      "ms": 15299,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "legacy-midnight",
+      "ms": 13770,
+      "exit": 0,
+      "signal": null
+    }
+  ],
+  "passed": true,
+  "structure": "85965a9f16d58d772390bc2cfd18cf9daf623406431b01a6fafeed2f600e2758",
+  "batchSha256": "5a205240c997d2e62903ae406a920ea8cd4445c4493b8197de06c46bdb3cb715",
+  "candidate": {
+    "sha256": "fb2dbeb9b30f96b61ec8dc1978155ca01e674ffc7d53328facdcf3139c10b335",
+    "bytes": 3314307,
+    "files": 381,
+    "web": "9f93bb5cadccb971e3dbd38a4301485162fc6bbcb13c7cdfee117ce8b44dcaa5",
+    "backend": "efc31e4c49f25861164d4fa0bbeb1c3469dff1cc6c7460b7090022c6d81bd94b"
+  },
+  "finished": "2026-12-29T14:10:05.130Z"
+}

@@ -6,27 +6,9 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { batchSha256, localProfiles } from '../web-migrations.mjs'
 import { inspectCandidate } from './candidate.mjs'
+import { localChecks } from './local-checks.mjs'
 
-export const requiredChecks = [
-  'lint',
-  'typecheck',
-  'test',
-  'web-build',
-  'candidate-check',
-  'test-pg',
-  'schema-check',
-  'journey',
-  'combined-discharge',
-  'record-recheck',
-  'paper-closure',
-  'shared-exit',
-  'web-access',
-  'report-stations',
-  'upgrade-stations',
-  'station-rights',
-  'review-race',
-  'one-bed'
-]
+export const requiredChecks = localChecks('npm').map(([name]) => name)
 export const fingerprint = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const hash = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 

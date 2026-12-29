@@ -28,6 +28,8 @@
 
 ## Phần đã bổ sung sau rà soát
 
+[28 bước G5 và kiểm phục hồi riêng](oc07-e5d1e4e-regression.md) · Bổ sung kiểm sổ, đầu ca, chuyển ngày, hồ sơ, ba kỳ và W9 trên máy thử. Cần đúng phiên bản và đủ bằng chứng hiện trường trước 9.4.
+
 [8eaeef3 · Gói GitHub, sao lưu và đổi quyền Điều phối](oc07-8eaeef3-local.md) · 18 bước trên bản sạch, đối chiếu đúng gói và 73 mã. Bổ sung kịch bản tự động trên máy thử. Giữ phân nhóm và các điều kiện nghiệm thu bên dưới.
 
 [Đối chiếu gói G5 và phục hồi trên máy thử](oc07-899cc62-local.md) · bản sạch 899cc62, bản dựng độc lập, kiểm tệp trước công bố và hai lần phục hồi bằng WAL. Chưa thay thế diễn tập thực địa.

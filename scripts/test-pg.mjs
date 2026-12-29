@@ -8,6 +8,6 @@ if (env.CLINICFLOW_TEST_DB !== 'clinicflow_test' || env.CLINICFLOW_DB_NAME !== e
   process.exitCode = 2
 } else {
   const cli = fileURLToPath(new URL('../node_modules/vitest/vitest.mjs', import.meta.url))
-  const result = spawnSync(process.execPath, [cli, 'run', 'tests/integration'], { stdio: 'inherit' })
+  const result = spawnSync(process.execPath, [cli, 'run', '--exclude=tmp/**', 'tests/integration'], { stdio: 'inherit' })
   process.exitCode = result.status ?? 1
 }

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { buildInventory, verifyCandidate } from './web/candidate.mjs'
 import { fingerprint, verifyLocalHandoff } from './web/local-handoff.mjs'
+import { localChecks } from './web/local-checks.mjs'
 import { batchSha256, localProfiles } from './web-migrations.mjs'
 
 const env = { ...parseEnv(readFileSync('.env', 'utf8')), ...process.env }
@@ -69,34 +70,11 @@ function check(name, args) {
   save()
   if (child.status !== 0) throw new Error('Local verification stopped at ' + name)
 }
-for (const name of ['lint', 'typecheck', 'test', 'web:build']) {
-  check(name.replace(':', '-'), [npm, 'run', name])
+let built
+for (const [name, args] of localChecks(npm)) {
+  check(name, args)
+  if (name === 'web-build') built = await buildInventory()
 }
-const built = await buildInventory()
-check('candidate-check', [
-  '--env-file=.env',
-  '--test',
-  'scripts/web/check-candidate.mjs',
-  'scripts/web/check-uat.mjs',
-  'scripts/web/check-delivery.mjs'
-])
-check('test-pg', [npm, 'run', 'test:pg'])
-for (const name of ['schema-check', 'journey']) check(name, ['--env-file=.env', 'scripts/oc07-' + name + '.mjs'])
-for (const flag of ['combined-discharge', 'record-recheck', 'paper-closure', 'shared-exit']) {
-  check(flag, ['--env-file=.env', 'scripts/oc07-clinical-smoke.mjs', '--' + flag])
-}
-check('web-access', ['--env-file=.env', 'scripts/web-access-smoke.mjs'])
-check('report-stations', ['--env-file=.env', 'scripts/oc07-team-smoke.mjs', '--overview'])
-check('upgrade-stations', ['--env-file=.env', 'scripts/oc07-station-smoke.mjs', '--upgrade', '--renew', '--disconnect'])
-check('station-rights', ['--env-file=.env', 'scripts/oc07-station-smoke.mjs', '--rights'])
-check('review-race', [
-  '--env-file=.env',
-  'scripts/oc07-clinical-smoke.mjs',
-  '--category-review',
-  '--split-review',
-  '--review-race'
-])
-check('one-bed', ['--env-file=.env', 'scripts/oc07-team-smoke.mjs', '--one-bed'])
 const manifest = JSON.parse(readFileSync('tmp/oc07-web-manifest.json', 'utf8'))
 if (manifest.structure !== localProfiles.web.structure || manifest.batchSha256 !== batchSha256)
   throw Error('SCHEMA_MISMATCH')

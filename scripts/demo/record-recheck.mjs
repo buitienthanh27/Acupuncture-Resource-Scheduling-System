@@ -117,7 +117,7 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   await entry(checker,'fields',target,403)
   if(browserEntry){
     const {exerciseEntry}=await import('./legacy-clipboard.mjs')
-    await exerciseEntry({page:receiver.page,pool,target,row:row(receiver),midnight,
+    await exerciseEntry({page:receiver.page,pool,target,recipient:source.recipient,row:row(receiver),midnight,
       grant:next=>{access=next},changeEmployee:()=>amend(first,second,'Phiếu đối chiếu A'),
       changeTime:()=>amend(second,{...second,end:first.end-(midnight?120000:60000)},'Phiếu đối chiếu B')})
     return
