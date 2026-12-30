@@ -8,7 +8,7 @@ import type { Job } from '../../../../features/clinical/types'
 import { useConfirmation } from '../../../../hooks/useConfirmation'
 import { Icon } from '../../../../features/resources/Art'
 import useLegacyEntry from '../../../../hooks/useLegacyEntry'
-import type { EntryItem, EntryViewer, LegacyTarget } from '../../../../types/medical-record.type'
+import type { EntryItem, EntryItemKey, EntryViewer, LegacyTarget } from '../../../../types/medical-record.type'
 import s from './LegacyEntry.module.css'
 
 const entryModes = [
@@ -85,11 +85,15 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
   )
   const other = alternatives.length === 1 ? alternatives[0] : undefined
   const fields = useRef<HTMLDivElement>(null)
-  const pendingFocus = useRef<EntryItem | undefined>(undefined)
+  // An SSE refresh can unmount the next button just after it received focus.
+  // Keep only the confirmed field key until the user moves to another control.
+  const pendingFocus = useRef<EntryItemKey | undefined>(undefined)
+  function leaveField(event: React.FocusEvent) {
+    if (event.relatedTarget) pendingFocus.current = undefined
+  }
   useEffect(() => {
     const item = pendingFocus.current
     if (!item || saving || (!view && !error)) return
-    pendingFocus.current = undefined
     const at = items.findIndex(
       (i) =>
         i.sourceId === item.sourceId &&
@@ -97,12 +101,16 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
         i.revision === item.revision &&
         i.status === 'CONFIRMED'
     )
-    if (at < 0 || error) return
+    if (at < 0 || error) {
+      pendingFocus.current = undefined
+      return
+    }
     const needsReview = (i: EntryItem) => i.status !== 'CONFIRMED' && i.canConfirm
     const next = items.slice(at + 1).find(needsReview) ?? items.find(needsReview)
     const focus = requestAnimationFrame(() => {
       const root = fields.current
-      if (!root || !root.closest('dialog[open]')) return
+      if (pendingFocus.current !== item || !root?.closest('dialog[open]') || document.activeElement !== document.body)
+        return
       if (!next) {
         progress.current?.focus()
         return
@@ -134,7 +142,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
         </div>
       ),
       run: () => {
-        pendingFocus.current = item
+        pendingFocus.current = { sourceId: item.sourceId, field: item.field, revision: item.revision }
         void confirm(item)
       }
     })
@@ -173,7 +181,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
       ) : (
         <>
           <div className={s.progress}>
-            <span className={s.count} ref={progress} tabIndex={-1}>
+            <span className={s.count} ref={progress} onBlur={leaveField} tabIndex={-1}>
               {confirmed}/{items.length} đã đối chiếu
             </span>
             <span role='status'>{saving ? 'Đang lưu…' : notice}</span>
@@ -203,6 +211,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
           )}
           <div
             ref={fields}
+            onBlur={leaveField}
             onKeyDown={(event) => {
               if (
                 saving ||

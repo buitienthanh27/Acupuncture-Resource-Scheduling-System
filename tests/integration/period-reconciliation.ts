@@ -412,10 +412,29 @@ export async function checkPeriodRace(uow: PgUnitOfWork, pool: Pool) {
   expect((await list()).map((p) => p.delivery)).toEqual(['REISSUE', 'REISSUE'])
   await confirm(newer)
   expect((await list()).map((p) => p.delivery)).toEqual(['REISSUE', 'SAVED'])
+  // A desk with list and download permissions can compare both versions, without issue access.
+  const downloads = new RecordExports({
+    ...d,
+    authorize: async (tx, user, course, action, lock) => {
+      const session = await d.authorize(tx, user, course, action, lock)
+      if (action !== 'LIST' && action !== 'DOWNLOAD') throw new DomainError('FORBIDDEN')
+      return { ...session, files: { issue: false, download: true } }
+    }
+  })
+  const withDownloads = () => downloads.list(actor, key)
+  expect(await withDownloads()).toMatchObject([
+    { canIssue: false, file: { id: issued.exportId, current: false } },
+    { canIssue: false, file: { id: newer.exportId, current: true, previousId: final.exportId } }
+  ])
+  expect(await downloads.download(actor, key, final.exportId, signal)).toEqual(final)
+  expect(await downloads.download(actor, key, newer.exportId, signal)).toEqual(newer)
+  await expect(downloads.issue(actor, request(revised[1]!), signal)).rejects.toThrow('FORBIDDEN')
+  expect((await list()).every((period) => !period.file)).toBe(true)
   allowed = false
   await expect(service.download(actor, key, final.exportId, signal)).rejects.toThrow('FORBIDDEN')
   allowed = true
   sessionId = randomUUID()
+  expect((await withDownloads()).every((period) => !period.file)).toBe(true)
   await expect(service.download(actor, key, final.exportId, signal)).rejects.toThrow('FORBIDDEN')
   const counts = await pool.query(
     `SELECT count(*) AS files,count(s.file_id) AS saved

@@ -4273,11 +4273,20 @@ it('W9 and period delivery enforce active desk, field grants, recipient, immutab
   expect((await issue()).status).toBe(403)
   await grant('PERIOD_ISSUE', 'PERIOD_DOWNLOAD')
   expect((await row()).canIssue).toBe(true)
-  const issued = await issue()
-  expect(issued.status).toBe(200)
+  // Independent tabs may prepare the same current version before the other response arrives.
+  const candidateIds = [id, randomUUID()]
+  const attempts = await Promise.all(
+    candidateIds.map((requestId) => post('record-periods/issue', { ...key, epoch, contentId, start, end }, requestId))
+  )
+  expect(attempts.map((r) => r.status).sort()).toEqual([200, 409])
+  const winner = attempts.findIndex((r) => r.status === 200)
+  const issued = attempts[winner]!
+  const replay = () => post('record-periods/issue', { ...key, epoch, contentId, start, end }, candidateIds[winner])
+  expect(attempts[1 - winner]!.headers['x-clinicflow-export']).toBeUndefined()
+  expect((await post('record-periods/issue', { ...key, epoch, contentId, start, end }, randomUUID())).status).toBe(409)
   const exportId = issued.headers['x-clinicflow-export']
   const sha256 = issued.headers['x-clinicflow-sha256']
-  expect((await issue()).headers['x-clinicflow-export']).toBe(exportId)
+  expect((await replay()).headers['x-clinicflow-export']).toBe(exportId)
   const file = { ...key, exportId }
   const download = () => post('record-periods/download', file)
   const copy = await download()

@@ -17,6 +17,8 @@ export default function useRecordPeriods(
     // The shared session guard unmounts this view when the browser goes offline.
     const current = new AbortController()
     async function load() {
+      // Until the new grant snapshot arrives, old rows must not be downloadable.
+      set({})
       const { signal } = current
       const matches = (row: PeriodTarget) => row.patientId === patientId && row.courseId === courseId
       try {
@@ -46,8 +48,14 @@ export default function useRecordPeriods(
     },
     [viewer, csrfToken, patientId, courseId, epoch, refresh]
   )
-  async function save(row: RecordPeriod, issue: boolean) {
+  async function save(row: RecordPeriod, action: 'issue' | 'download' | 'previous') {
+    const issue = action === 'issue'
     if (active.current || !state.rows?.includes(row) || (issue ? !row.canIssue : !row.file)) return
+    let target = row
+    if (action === 'previous') {
+      if (!row.file?.current || !row.file.previousId || row.file.previousId === row.file.id) return
+      target = { ...row, file: { id: row.file.previousId, current: false } }
+    }
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
@@ -55,13 +63,13 @@ export default function useRecordPeriods(
     const key = issue ? (pending.current.get(row.contentId) ?? crypto.randomUUID()) : undefined
     if (key) pending.current.set(row.contentId, key)
     try {
-      const file = await api.periodFile({ viewer, csrfToken }, row, controller.signal, key)
+      const file = await api.periodFile({ viewer, csrfToken }, target, controller.signal, key)
       if (controller.signal.aborted) return
       const link = document.createElement('a')
       const url = URL.createObjectURL(file)
       link.href = url
       link.download =
-        'ClinicFlow-Ky-' + row.start + '_' + row.end + (!issue && !row.file?.current ? '-ban-truoc' : '') + '.xlsx'
+        'ClinicFlow-Ky-' + row.start + '_' + row.end + (!issue && !target.file?.current ? '-ban-truoc' : '') + '.xlsx'
       try {
         link.click()
       } finally {

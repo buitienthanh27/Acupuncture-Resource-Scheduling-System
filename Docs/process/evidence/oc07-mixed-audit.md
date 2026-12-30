@@ -13,6 +13,8 @@ Cập nhật sau rà soát · [W9 và giao tệp kỳ trên web local](oc07-w9-d
 3. **Ba kỳ**. [Kiểm qua API và PostgreSQL](../../../scripts/demo/compare-periods.mjs) so từng mã lần thực hiện, bệnh nhân, đợt, ngày và dữ liệu gốc. Bốn ngày có mặt 1, 7, 11, 21. Ngày 3 vắng. Kiểm ngày 7 hai lần chỉ tạo một kỳ. Toàn đợt có 4 lượt, 7 pha và 5 lần thực hiện. Đính chính từ ngày 8 về ngày 7, gửi lặp một lần, chỉ ghi một đính chính. Trạng thái theo thứ tự kỳ chuyển từ cả ba đã lưu sang **xuất lại / xuất lại / đã lưu**, rồi **xuất lại / đã lưu / đã lưu**, sau cùng cả ba đã lưu. Giữ 3 bản gốc và 2 bản thay thế, 5 xác nhận lưu và 3 biên nhận W9 gốc. Không tự xác nhận dữ liệu ngày mới. Định dạng và bằng chứng lưu là bộ thử nội bộ. Ảnh Chrome mô tả bài riêng qua hai kỳ, không dùng để chứng minh bài ba kỳ.
 4. **Hai trạm**. [Bài tranh chấp](../../../scripts/demo/draft-switch-race.mjs) cho máy A tắt sau khi B đã chuẩn bị giao nháp. Máy chủ trả 409 trước khi B cập nhật, không sinh nháp, không sinh chỉ định, giữ phiên bản khám và nhận định. [Bài báo cáo](../../../scripts/demo/report-stations.mjs) so 6 tệp Excel mỗi lần tại các cặp phiên bản bảng/cấu hình 12/1, 13/2, 14/3. Chặn B khi tắt trước cả thông báo SSE, từ chối cấu hình cũ và thu hồi phiên B không khóa A.
 
+Bổ sung sau c7164ce cho 5.24, 6.21, 7.46 và 8.15 · [Tải bản trước, xuất ở hai tab và kiểm lại quyền trong lúc chờ](oc07-period-history-local.md). Giữ nguyên các điều kiện còn thiếu trong bảng.
+
 ## Kiểm theo từng mã
 
 | Mục | Phần áp dụng đã đối chiếu | Điều kiện giữ mở |

@@ -498,6 +498,7 @@ ClinicFlow SHALL thay bảng Excel nhập liệu thủ công, cho sao chép từ
 - **THEN** hiện các trường đúng quyền theo ngày và người, có thể sao chép khi cần, không tự truyền hoặc báo đã nhập
 - **AND** bác sĩ kiêm nhiệm phải chuyển sang Hồ sơ. Kiểm riêng từng trường thủ thuật, mã nhân viên và thời gian.
 - **AND** chỉ có quyền xem thì được chép và không được xác nhận. Thiếu quyền xem thì ẩn trường kể cả khi đã cấp xác nhận. Sau bàn giao, chặn người giao đọc và xác nhận lại.
+- **AND** Khi đã nhận thay đổi quyền hoặc phân công, trong lúc kiểm lại không cho chép hoặc xác nhận dựa trên trường cũ. Phản hồi cũ đến muộn không được làm hiện lại nội dung.
 
 #### Scenario: POS-18-S5 Chặn clipboard và sửa sau xác nhận
 - **GIVEN** người có quyền đang đối chiếu đúng phiên bản
@@ -766,6 +767,7 @@ Hệ thống SHALL lập danh sách xuất theo chính sách có phiên bản, k
 - **GIVEN** kỳ đã xuất, chưa có bằng chứng bên ngoài tiếp nhận
 - **WHEN** đính chính chuyển lần thực hiện sang kỳ khác
 - **THEN** cả hai kỳ cần đối chiếu lại, giữ bản cũ, tải lại bản cũ không xóa nhắc, không tự báo đã gửi thành công
+- **AND** Khi đã xuất bản thay thế, Hồ sơ được giao vẫn tải được bản liền trước khác nội dung của cùng kỳ trong chính phiên đã phát cả hai bản, kể cả khi chỉ còn quyền xem và tải. Phân biệt tên tệp cũ và mới.
 
 #### Scenario: POS-26-S3 Kỳ cuối và lỗi tải
 - **GIVEN** kết thúc sớm còn ba ngày chưa xuất
@@ -774,6 +776,7 @@ Hệ thống SHALL lập danh sách xuất theo chính sách có phiên bản, k
 - **AND** kiểm trạm, phiên, người được giao và quyền xem kỳ. Xuất trả tệp nên cần cả quyền tải. Tải lại không đòi quyền tạo mới.
 - **AND** chỉ tải lại đúng bản đã cấp cho phiên này. Từ chối dữ liệu sai dấu kiểm. Nút tải và biên nhận W9 không phải bằng chứng lưu. Giữ chờ đến khi đầu nhận tin cậy xác nhận đúng bản.
 - **AND** Nếu cùng người được giao xuất cùng kỳ ở hai phiên khác nhau, mỗi phiên đủ quyền vẫn tải lại đúng bản hợp lệ của mình. Không lấy tệp mới nhất của phiên khác thay thế, không làm mất dấu bản đã xác nhận lưu.
+- **AND** Hai tab cùng phiên cùng xuất một nội dung chỉ tạo một bản. Gửi lặp cùng khóa trả lại bản đó. Tab gửi khóa khác khi đã có bản hiện hành phải đối chiếu lại. Không dùng dữ liệu kỳ cũ để cấp tệp trong lúc kiểm lại quyền.
 
 #### Scenario: POS-26-S4 Ngày điều trị thực
 - **GIVEN** lịch nghỉ ngày 03, các ngày thực làm là 01, 02, 04, 05, 06, 07 và 08, ngày 02 có hai buổi

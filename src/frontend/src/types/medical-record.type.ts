@@ -73,7 +73,7 @@ export type PeriodTarget = Pick<LegacyTarget, 'patientId' | 'courseId'>
 export type RecordPeriod = PeriodTarget & {
   contentId: string
   canIssue?: boolean
-  file?: { id: string; current: boolean }
+  file?: { id: string; current: boolean; previousId?: string }
   epoch: string
   start: string
   end: string

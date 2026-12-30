@@ -50,6 +50,7 @@ export interface PeriodArchive {
       latest: PeriodVersion
       confirmed: PeriodVersion | null
       own?: PeriodVersion
+      previous?: PeriodVersion
     }[]
   >
   issued(tx: Tx, id: string): Promise<PeriodFile | null>

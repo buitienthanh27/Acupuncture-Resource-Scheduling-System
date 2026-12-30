@@ -70,7 +70,7 @@ export function webPeriods(
           throw new DomainError('FORBIDDEN')
         return {
           sessionId: session.sessionId,
-          ...(action === 'LIST' && policy.files && { files: policy.files(session.principal) })
+          ...((action === 'LIST' || action === 'ISSUE') && policy.files && { files: policy.files(session.principal) })
         }
       },
       record: (tx, event) =>

@@ -32,7 +32,8 @@ export default function useLegacyEntry({ viewer, csrfToken }: EntryViewer, targe
     const controller = new AbortController()
     reading.current = controller
     const query = { patientId, courseId, visitId, day }
-    set((old) => (old.view ? old : {}))
+    // Fields may have been reassigned while this sheet was open.
+    set({})
     try {
       const view = await api.entryFields({ viewer, csrfToken }, query, controller.signal)
       if (!same(view, query)) throw new ApiError(404, 'WORK_NOT_FOUND')
@@ -66,7 +67,7 @@ export default function useLegacyEntry({ viewer, csrfToken }: EntryViewer, targe
   useEffect(() => () => writing.current?.abort(), [])
   async function confirm(item: EntryItem) {
     const { view } = state
-    if (!view || writing.current || !item.canConfirm || item.status === 'CONFIRMED') return
+    if (!view?.items.includes(item) || writing.current || !item.canConfirm || item.status === 'CONFIRMED') return
     reading.current?.abort()
     const controller = new AbortController()
     writing.current = controller

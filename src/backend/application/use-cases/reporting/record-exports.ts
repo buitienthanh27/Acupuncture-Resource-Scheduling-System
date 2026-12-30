@@ -20,7 +20,12 @@ type Access = {
   revision: string
 }
 type Status = 'READY' | 'AWAITING_CONFIRMATION' | 'SAVED' | 'REISSUE'
-type PeriodRow = PeriodContent & { epoch: string; contentId: string; delivery: Status }
+type PeriodRow = PeriodContent & {
+  epoch: string
+  contentId: string
+  delivery: Status
+  file?: { id: string; current: boolean; previousId?: string }
+}
 
 function belongs(row: PeriodCourseKey, key: PeriodCourseKey) {
   return row.courseId === key.courseId && row.patientId === key.patientId
@@ -37,6 +42,13 @@ function current(rows: readonly PeriodRow[], target: Pick<PreparePeriod, 'start'
   const row = rows.find((p) => p.start === target.start && p.end === target.end && p.contentId === target.contentId)
   if (!row) throw new DomainError('STALE_REVISION')
   if (row.missing.length) throw new DomainError('INCOMPLETE_EXPORT')
+  return row
+}
+// A retry with its original key is handled by replay(). A different tab
+// must refresh the list and use the existing download instead of issuing a duplicate.
+function forIssue(rows: readonly PeriodRow[], target: PreparePeriod) {
+  const row = current(rows, target)
+  if (row.file?.current) throw new DomainError('STALE_REVISION')
   return row
 }
 function output(file: PeriodFile) {
@@ -127,16 +139,21 @@ export class RecordExports {
             : 'AWAITING_CONFIRMATION'
       // A file always belongs to the session that requested it. Never expose its identifier to another desk.
       const own = s.files?.download ? h?.own : undefined
-      if (
-        own &&
-        (!belongs(own, key) ||
-          own.actor !== s.actor ||
-          own.sessionId !== s.sessionId ||
-          own.epoch !== s.epoch ||
-          own.start !== content.start ||
-          own.end !== content.end ||
-          own.periodVersion !== content.policy.version)
-      )
+      const previous = own?.contentId === contentId ? h?.previous : undefined
+      for (const file of [own, previous]) {
+        if (
+          file &&
+          (!belongs(file, key) ||
+            file.actor !== s.actor ||
+            file.sessionId !== s.sessionId ||
+            file.epoch !== s.epoch ||
+            file.start !== content.start ||
+            file.end !== content.end ||
+            file.periodVersion !== content.policy.version)
+        )
+          throw new DomainError('STALE_REVISION')
+      }
+      if (previous && (previous.id === own?.id || previous.contentId === contentId))
         throw new DomainError('STALE_REVISION')
       return {
         ...content,
@@ -144,7 +161,9 @@ export class RecordExports {
         contentId,
         delivery: status,
         ...(s.files && { canIssue: s.files.issue && !content.missing.length && own?.contentId !== contentId }),
-        ...(own && { file: { id: own.id, current: own.contentId === contentId } })
+        ...(own && {
+          file: { id: own.id, current: own.contentId === contentId, ...(previous && { previousId: previous.id }) }
+        })
       }
     })
   }
@@ -176,7 +195,7 @@ export class RecordExports {
       if (s.epoch !== request.epoch) throw new DomainError('STALE_REVISION')
       const prior = await this.replay(tx, s, request)
       if (prior) return { prior }
-      const row = current(await this.worklist(tx, request, s), request)
+      const row = forIssue(await this.worklist(tx, request, s), request)
       return { sessionId: s.sessionId, row }
     })
     signal.throwIfAborted()
@@ -192,7 +211,7 @@ export class RecordExports {
       if (s.epoch !== request.epoch || s.sessionId !== snapshot.sessionId) throw new DomainError('UNAUTHENTICATED')
       const prior = await this.replay(tx, s, request)
       if (prior) return output(await this.file(tx, s, request, prior.id))
-      current(await this.worklist(tx, request, s), request)
+      forIssue(await this.worklist(tx, request, s), request)
       signal.throwIfAborted()
       const file: PeriodFile = {
         id: d.id(),

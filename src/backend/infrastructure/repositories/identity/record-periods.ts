@@ -50,33 +50,46 @@ export class PgRecordPeriods implements PeriodArchive {
     epochs: readonly string[],
     viewer?: Pick<PeriodFile, 'actor' | 'sessionId' | 'epoch'>
   ) {
-    // At most four metadata rows per period. Rank by issue order, never by UUID or save time.
+    // Only the issuing session can see a predecessor. Repeated downloads or historic
+    // duplicate issues of the same content must not displace the previous version.
     const { rows } = await this.resolve(tx).query<
-      PeriodVersion & { saved: boolean; own: boolean; sequence_no: string }
+      PeriodVersion & { saved: boolean; own: boolean; older: boolean; sequence_no: string }
     >(
-      `SELECT DISTINCT ON (f.start_day,saved,own) ${metadata}, f.actor_id AS actor,
-        f.session_id AS "sessionId", f.sequence_no, s.file_id IS NOT NULL AS saved,
-        (f.actor_id=$4 AND f.session_id=$5 AND f.recovery_epoch=$6) IS TRUE AS own
-      ${source}
-      WHERE f.course_id=$1 AND f.recovery_epoch=ANY($2::uuid[]) AND f.patient_id=$3
-      ORDER BY f.start_day,saved,own,f.sequence_no DESC`,
+      `WITH versions AS (
+        SELECT ${metadata}, f.actor_id AS actor, f.session_id AS "sessionId",
+          f.sequence_no, s.file_id IS NOT NULL AS saved,
+          (f.actor_id=$4 AND f.session_id=$5 AND f.recovery_epoch=$6) IS TRUE AS own
+        ${source}
+        WHERE f.course_id=$1 AND f.recovery_epoch=ANY($2::uuid[]) AND f.patient_id=$3
+      ), ranked AS (
+        SELECT *, own AND "contentId" <> first_value("contentId") OVER (
+          PARTITION BY "start", own ORDER BY sequence_no DESC
+        ) AS older FROM versions
+      )
+      SELECT DISTINCT ON ("start",saved,own,older) * FROM ranked
+      ORDER BY "start",saved,own,older,sequence_no DESC`,
       [key.courseId, epochs, key.patientId, viewer?.actor ?? null, viewer?.sessionId ?? null, viewer?.epoch ?? null]
     )
-    const ranked = rows.map(({ saved, own, sequence_no, ...row }) => ({
+    const ranked = rows.map(({ saved, own, older, sequence_no, ...row }) => ({
       saved,
       own,
+      older,
       sequence: BigInt(sequence_no),
       row
     }))
-    const results = new Map<string, { latest: PeriodVersion; confirmed: PeriodVersion | null; own?: PeriodVersion }>()
-    for (const { saved, own, row } of ranked.sort((a, b) => Number(b.sequence - a.sequence))) {
+    const results = new Map<
+      string,
+      { latest: PeriodVersion; confirmed: PeriodVersion | null; own?: PeriodVersion; previous?: PeriodVersion }
+    >()
+    for (const { saved, own, older, row } of ranked.sort((a, b) => Number(b.sequence - a.sequence))) {
       let entry = results.get(row.start)
       if (!entry) {
         entry = { latest: row, confirmed: null }
         results.set(row.start, entry)
       }
       if (saved) entry.confirmed ??= row
-      if (own) entry.own ??= row
+      if (own && older) entry.previous ??= row
+      else if (own) entry.own ??= row
     }
     return [...results.values()]
   }

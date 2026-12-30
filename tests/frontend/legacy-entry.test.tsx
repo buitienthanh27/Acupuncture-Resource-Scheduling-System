@@ -79,6 +79,24 @@ it('Hủy lần đọc cũ và không đưa trường vừa bị thu hồi trở
   expect(result.current.view?.items).toHaveLength(0)
 })
 
+it('Ẩn trường ngay khi kiểm lại quyền và không dùng mục trước lần cập nhật để ghi', async () => {
+  const pending = Promise.withResolvers<EntryView>()
+  vi.spyOn(api, 'entryFields').mockResolvedValueOnce(response).mockReturnValueOnce(pending.promise)
+  const write = vi.spyOn(api, 'confirmEntry')
+  const { result, rerender } = renderHook((tick: number) => useLegacyEntry(viewer, target, tick), { initialProps: 1 })
+  await waitFor(() => expect(result.current.view?.items).toHaveLength(1))
+  rerender(2)
+  expect(result.current.view).toBeUndefined()
+  await act(() => result.current.confirm(item))
+  await act(async () => {
+    pending.resolve({ ...response, items: [{ ...item, canConfirm: false }] })
+    await pending.promise
+  })
+  await act(() => result.current.confirm(item))
+  expect(write).not.toHaveBeenCalled()
+  expect(result.current.view?.items[0]?.canConfirm).toBe(false)
+})
+
 it('Đọc lại quyền nếu trạm khác thay đổi trong lúc ghi biên nhận, không gửi lại lệnh', async () => {
   const read = vi
     .spyOn(api, 'entryFields')

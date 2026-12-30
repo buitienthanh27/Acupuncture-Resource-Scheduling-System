@@ -164,13 +164,18 @@ function PeriodSheet({ props, close }: { props: Props; close: () => void }) {
                       {(row.canIssue || row.file) && (
                         <div className={s.files} aria-busy={busy}>
                           {row.canIssue && (
-                            <button disabled={busy || props.busy} onClick={() => void save(row, true)}>
+                            <button disabled={busy || props.busy} onClick={() => void save(row, 'issue')}>
                               Xuất Excel
                             </button>
                           )}
                           {row.file && (
-                            <button disabled={busy || props.busy} onClick={() => void save(row, false)}>
+                            <button disabled={busy || props.busy} onClick={() => void save(row, 'download')}>
                               {row.file.current ? 'Tải lại tệp' : 'Tải bản trước'}
+                            </button>
+                          )}
+                          {row.file?.current && row.file.previousId && (
+                            <button disabled={busy || props.busy} onClick={() => void save(row, 'previous')}>
+                              Tải bản trước
                             </button>
                           )}
                         </div>

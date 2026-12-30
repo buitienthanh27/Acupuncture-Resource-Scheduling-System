@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · Mốc ổn định c7164ce và phần Hồ sơ thử tiếp · 30/12/2026
+
+Chủ dự án chốt c7164ce làm mốc ổn định. [Rà 73 mục và kiểm bổ sung trên local](evidence/oc07-period-history-local.md) cho POS-18-S4 và POS-26-S2/S3. Giữ bản liền trước của cùng phiên sau đính chính, chặn hai tab xuất trùng và ẩn dữ liệu W9, kỳ khi kiểm lại quyền. Chưa đổi mốc phát hành hoặc kết luận đã nhận tệp. Phần cần hiện trường và phần hoãn giữ mở.
+
 ## OC07 · Đối chiếu chỉ định và tệp kỳ theo phiên · 30/12/2026
 
 Quyền yêu cầu xác minh quên sổ không cho đọc chỉ định cũ. Khi vượt tổng, chỉ mở dùng lại sau xác nhận đúng lượt và kiểm căn cứ còn hiệu lực. Hai phiên của cùng người được giao giữ riêng bản tải lại của mỗi phiên. Giữ nguyên yêu cầu bằng chứng lưu từ bên nhận. [Rà bảy module, kiểm quyền và hồi quy](evidence/oc07-seven-modules-review.md).

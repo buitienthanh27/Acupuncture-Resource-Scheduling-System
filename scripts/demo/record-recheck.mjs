@@ -313,6 +313,24 @@ async function exerciseDelivery({ receiver, load, pool, source, move, facts, ver
   assert.equal(await button(fields,'Chép và kiểm Thủ thuật').count(),0)
   await button(fields,'Sao chép Thủ thuật').waitFor()
   await capture(page,'01-rights',confirm)
+  const reread = async (routeName, dialog, reload, name) => {
+    const release = Promise.withResolvers()
+    await page.route('**/' + routeName, async (route) => {
+      await release.promise
+      await route.continue()
+    }, { times: 1 })
+    try {
+      await button(dialog, reload).press('Enter')
+      const loader = dialog.locator('[data-skeleton]')
+      await loader.waitFor()
+      assert.equal(await dialog.getByRole('button', { name: /Tải bản trước|Tải lại tệp|Xuất Excel|Chép và kiểm|Sao chép/ }).count(), 0)
+      await capture(page, name, loader)
+    } finally {
+      release.resolve()
+    }
+  }
+  await reread('legacy-entry/fields', fields, 'Tải lại dữ liệu cần nhập', '01-loading')
+  await confirm.waitFor()
   await page.keyboard.press('Escape')
   await fields.waitFor({state:'detached'})
   await button(page,'Đối chiếu kỳ').press('Enter')
@@ -354,6 +372,8 @@ async function exerciseDelivery({ receiver, load, pool, source, move, facts, ver
   await page.keyboard.press('Escape')
   await sheet.waitFor({ state: 'detached' })
   await move()
+  // Wait for the updated assignment and detail before opening the period sheet.
+  await page.getByText('Phiếu đối chiếu qua ngày', { exact: true }).first().waitFor()
   await button(page, 'Đối chiếu kỳ').click()
   await status('2 kỳ cần xuất lại').waitFor()
   assert.equal(await status('Cần xuất lại').count(), 2)
@@ -370,7 +390,16 @@ async function exerciseDelivery({ receiver, load, pool, source, move, facts, ver
   await status('Chờ xác nhận lưu').waitFor()
   assert.equal(await status('Cần xuất lại').count(), 1)
   assert.ok(updated.equals(await save(copy, 'download')))
+  await reread('record-periods/list', sheet, 'Tải lại kỳ', '06-loading')
+  await copy.waitFor()
+  assert.equal(await previous.count(), 1)
+  await previous.focus()
   await capture(page, '06-replaced', copy)
+  const [oldDownload] = await Promise.all([page.waitForEvent('download'), previous.press('Enter')])
+  assert.match(oldDownload.suggestedFilename(), /-ban-truoc\.xlsx$/)
+  assert.ok(earlier.equals(await readFile(await oldDownload.path())))
+  assert.ok(updated.equals(await save(copy, 'download')))
+  assert.equal(await status('Cần xuất lại').count(), 1)
   assert.deepEqual(await facts(), verified)
   const count = await pool.query(
     'SELECT count(*)::int AS issued, count(s.file_id)::int AS saved FROM record_period_files f LEFT JOIN record_period_saves s ON f.id=s.file_id WHERE f.course_id=$1',
