@@ -1,5 +1,7 @@
 # OC-07 · Phiếu chuẩn bị 9.4 · 28/12/2026
 
+[30/12 · 10f328b, G5, gói GitHub và phục hồi local](oc07-10f328b-local.md) · [Phạm vi đầu](../oc07-first-release.md). Giữ trống quyết định G6.
+
 [Bổ sung 29/12 · G5 bản sạch 8eaeef3 và gói CI thực tế](oc07-8eaeef3-local.md). Giữ G6 mở.
 
 **Bổ sung ngày 29/12, sau 7.55.** [Bản 003ab7c và gói đã dựng lại](oc07-003ab7c-local.md) có dấu mới. Đối chiếu 40 migration. Các lần thử trước dưới đây chỉ dùng để truy vết.

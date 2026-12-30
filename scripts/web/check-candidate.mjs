@@ -4,11 +4,13 @@ import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'no
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
+import { zipSync } from 'fflate'
+import { reviewGithub } from './review-github.mjs'
 import { buildInventory, verifyCandidate } from './candidate.mjs'
 import { bundle } from './bundle-uat.mjs'
 import { fingerprint, requiredChecks, verifyLocalHandoff } from './local-handoff.mjs'
 import { localChecks } from './local-checks.mjs'
-import { reconcileQueue, reviewLocal } from './review-local.mjs'
+import { cleanHandoff, reconcileQueue, reviewLocal } from './review-local.mjs'
 import { batchSha256, localProfiles } from '../web-migrations.mjs'
 
 test('G5 keeps distinct clinical scenarios and never benchmarks the server during the browser suite', () => {
@@ -103,6 +105,79 @@ test('LAN-06-S1 compares the delivered archive itself with a clean G5 and two in
   writeFileSync(join(delivery, 'clinicflow.tar.gz'), other)
   writeFileSync(metadata, JSON.stringify({ ...info, sha256: fingerprint(other) }))
   assert.throws(() => review(delivery, fingerprint(other)), /CANDIDATE_MISMATCH/)
+})
+
+test('9.4 binds the GitHub ZIP to the successful push, exact attempt and G5 files without granting release', async (t) => {
+  const { dir, pinned, head } = await handoffFixture(t)
+  const handoff = cleanHandoff(dir, pinned, head)
+  const delivery = join(dir, 'delivery')
+  const tarDigest = await bundle(delivery, head)
+  const files = {
+    'clinicflow.tar.gz': readFileSync(join(delivery, 'clinicflow.tar.gz')),
+    'inventory.json': readFileSync(join(delivery, 'inventory.json'))
+  }
+  const zip = zipSync(files)
+  const repository = { full_name: 'buitienthanh27/Acupuncture-Resource-Scheduling-System' }
+  const run = {
+    id: 123,
+    head_sha: head,
+    head_branch: 'main',
+    event: 'push',
+    repository,
+    head_repository: repository,
+    path: '.github/workflows/clinicflow.yml',
+    run_attempt: 2,
+    status: 'completed',
+    conclusion: 'success'
+  }
+  const artifact = {
+    id: 678,
+    workflow_run: { id: run.id, head_sha: head, head_branch: 'main' },
+    name: 'clinicflow-' + head + '-2',
+    expired: false
+  }
+  const check = (change = {}, patch = {}, bytes = zip) =>
+    reviewGithub(
+      handoff,
+      123,
+      { ...run, ...change },
+      {
+        total_count: 1,
+        artifacts: [{ ...artifact, digest: 'sha256:' + fingerprint(bytes), size_in_bytes: bytes.length, ...patch }]
+      },
+      bytes
+    )
+  const result = check()
+  assert.equal(result.deliverySha256, tarDigest)
+  assert.equal(result.zipSha256, fingerprint(zip))
+  assert.equal(result.artifactId, 678)
+  assert.equal(result.releaseDecision, null)
+  for (const patch of [
+    { id: 999 },
+    { head_sha: 'b'.repeat(40) },
+    { event: 'pull_request' },
+    { head_branch: 'other' },
+    { repository: {} },
+    { head_repository: {} },
+    { path: 'other.yml' },
+    { status: 'in_progress' },
+    { conclusion: 'failure' }
+  ]) {
+    assert.throws(() => check(patch), /UNEXPECTED_GITHUB_RUN/)
+  }
+  assert.throws(
+    () => reviewGithub(handoff, 123, run, { total_count: 2, artifacts: [artifact, artifact] }, zip),
+    /UNEXPECTED_GITHUB_ARTIFACT/
+  )
+  assert.throws(() => check({ run_attempt: 3 }), /UNEXPECTED_GITHUB_ARTIFACT/)
+  assert.throws(() => check({}, { expired: true }), /UNEXPECTED_GITHUB_ARTIFACT/)
+  assert.throws(() => check({}, { workflow_run: { ...artifact.workflow_run, id: 999 } }), /UNEXPECTED_GITHUB_ARTIFACT/)
+  assert.throws(() => check({}, { digest: 'sha256:' + tarDigest }), /ZIP_DIGEST_MISMATCH/)
+  assert.throws(() => check({}, { size_in_bytes: 1 }), /ZIP_DIGEST_MISMATCH/)
+  assert.throws(() => check({}, {}, zipSync({ 'inventory.json': files['inventory.json'] })), /INVALID_ZIP_CONTENTS/)
+  assert.throws(() => check({}, {}, zipSync({ ...files, 'extra.txt': new Uint8Array([1]) })), /INVALID_ZIP_CONTENTS/)
+  const wrong = Buffer.from(JSON.stringify({ ...JSON.parse(files['inventory.json']), revision: 'f'.repeat(40) }))
+  assert.throws(() => check({}, {}, zipSync({ ...files, 'inventory.json': wrong })), /DELIVERY_MISMATCH/)
 })
 
 test('Local handoff refuses incomplete, unrelated or altered evidence even if all candidate files are present', async (t) => {

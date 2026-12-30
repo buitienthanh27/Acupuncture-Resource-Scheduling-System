@@ -126,6 +126,8 @@ Sau khi đã khởi động PostgreSQL thử và build web, chạy `node --env-f
 | `npm test` | Unit, HTTP và component |
 | `npm run test:pg` | PostgreSQL trong môi trường thử |
 | `node scripts/oc07-restore-drill.mjs --load` | Sau khi dựng web và chuẩn bị PostgreSQL 18 thử, đo 20 phiên với báo cáo, lịch và tra cứu trong lúc sao lưu. [Điều kiện kiểm](Docs/process/oc07-gates-local.md) và [kết quả](Docs/process/evidence/oc07-gates-checks.md). Chạy riêng với bộ hồi quy để tránh nhiễu. |
+| `npm run review:scope` | Rà [phạm vi đợt đầu](Docs/process/oc07-first-release.md), các phần hoãn và bằng chứng cần thu. |
+| `npm run bench:reports:web -- --small` | Dựng lại web, thử 120 hồ sơ với 18 phiên HTTP và 2 ngữ cảnh Chrome. Chạy riêng trước hoặc sau G5. Bỏ `--small` để thử khối lớn. |
 | `npm run verify:local` | Chạy [28 bước G5](Docs/process/evidence/oc07-e5d1e4e-regression.md) trên PostgreSQL 18 thử và Chrome hoặc Edge. Mỗi ca dùng dữ liệu giả riêng. Giữ riêng SHA-256 của `checks.json` in cuối lần đạt. Trong lúc chạy, không sửa mã hoặc dựng lại web. |
 | `npm run verify:recovery` | Sau khi các bộ kiểm khác đã dừng, dựng web một lần rồi thử hoàn tác và đo 20 phiên khi sao lưu. Dùng hai cụm PostgreSQL 18 tạm riêng với công cụ trong `tmp/pgsql/bin` hoặc `CLINICFLOW_DRILL_BIN`. Đo thăm dò, không tính vào kết quả G5. |
 | `node scripts/web/local-handoff.mjs <thư-mục-lần-kiểm> <sha256-checks>` | Chạy từ mã nguồn tin cậy. Chọn thư mục `tmp/oc07-check-…` có `checks.json`, `inventory.json` và `candidate/`. Đối chiếu 28 bước theo đúng thứ tự, schema, migration và từng tệp với dấu đã lưu riêng. Kết quả chỉ dùng cho rà soát local. |
@@ -153,6 +155,16 @@ Sau khi đã khởi động PostgreSQL thử và build web, chạy `node --env-f
 | `npm run test:roles` | Sáu vị trí trên cùng website, đổi quyền và thu hồi phiên |
 | `npm run test:flow` | Luồng nghiệp vụ OC-07 qua API |
 | `npm run test:clinical` | Chromium với ba phiên độc lập, ký tuần tự hoặc kết hợp, xung đột, máy tạm dừng và vệ sinh. Có chờ đệm theo đồng hồ thật. |
+
+### Đối chiếu ZIP GitHub cho 9.4
+
+Dùng mã nguồn tin cậy ở thư mục gốc có lịch sử Git của commit được thử. Giữ riêng mã SHA-256 in cuối lượt G5. Tải ZIP gốc của workflow **ClinicFlow web** trên nhánh `main` về `tmp/`. Không đổi tên nội dung, không giải nén rồi nén lại. Lấy mã số lần chạy từ liên kết GitHub Actions. Lệnh đọc metadata công khai từ GitHub bằng mã lần chạy, đọc bản G5 và ZIP trên máy, trả JSON ra màn hình.
+
+```text
+node scripts/web/review-github.mjs <thư-mục-G5> <sha256-checks> <commit-40-ký-tự> <mã-lần-chạy> <đường-dẫn-zip>
+```
+
+Đối chiếu các dấu riêng cho ZIP và tar, danh mục tệp với G5, lô migration và phạm vi từ đúng commit. Lệnh dừng nếu thiếu metadata, gói hết hạn, sai nhánh, khác lần đóng gói hoặc không khớp phiên bản. Khi GitHub không truy cập được, lệnh `review-local.mjs` ở trên vẫn kiểm được tệp nén với dấu độc lập. Phần nguồn gốc ZIP còn phải kiểm sau. Kết quả local luôn giữ `releaseDecision` là `null`. [Biên bản mẫu](Docs/process/evidence/oc07-10f328b-local.md).
 
 **Xem kiểm thử tự động trên màn hình.** Khi PostgreSQL thử đã chạy và có bản build web, truyền `--headed` vào kịch bản muốn xem. Playwright mở Chrome hoặc Edge và chuyển cửa sổ theo trạm đang thao tác. Dùng schema giả riêng trong `clinicflow_test` và cổng tạm.
 

@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · 9.4 · Kiểm lại 10f328b trên local · 30/12/2026
+
+[Đối chiếu bản đã đẩy](evidence/oc07-10f328b-local.md). Đã chạy lệnh npm mẫu nhỏ, kiểm G5 sạch, ZIP theo lần chạy GitHub và hai cách phục hồi trên cụm thử. Đọc phạm vi từ đúng commit. Giữ phần tại cơ sở để sau và quyết định G6 trống.
+
 ## OC07 · Chuẩn bị 9.4 · 30/12/2026
 
 [Phạm vi phát hành đầu](oc07-first-release.md) và [G5 sạch, HTTP, Chrome và gói db628c4](evidence/oc07-db628c4-local.md). Xét phần áp dụng của 17 mục hỗn hợp, tách giá và tính công, vật tư, QR, ảnh căn cước và Cloudinary. Không tự đóng mục, duyệt ngưỡng hoặc mở vận hành.

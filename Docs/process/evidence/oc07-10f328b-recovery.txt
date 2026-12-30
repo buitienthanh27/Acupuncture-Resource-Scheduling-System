@@ -1,0 +1,55 @@
+node scripts/oc07-restore-drill.mjs --rollback
+8.4 · 26 -> 54 -> 26, changed revision blocked, restored columns verified { revoked: 3, isolatedWriters: 1, elapsedMs: 9977 }
+
+node scripts/oc07-restore-drill.mjs --pitr
+8.22 · daily and catch-up in UTC, one verified base warns SECOND_COPY_PENDING on create and retry
+8.23 · PG18 archive_command active, encrypted WAL outside PGDATA
+8.22 · midnight during verification, cron BUSY, catch-up published one new physical base
+8.23 · daily and catch-up refused with SPACE, both encrypted bases and manifests unchanged
+8.23 · overlapping directories, PGDATA and wrong passfile refused OK
+8.23 · changed staging payload rejected before publication, both prior bases retained
+8.24 · sampled volume delta rotate { samples: 60, peakDelta: 146464768, elapsedMs: 6182 }
+8.23 · only days 02 and 03 kept, day 02 byte-identical, no stale warning
+8.22 · UTC process, dedicated replication role, daily + catch-up, no duplicate on restart OK
+8.22/23 · 3 bases, 2 retained, duplicate scheduling, low space, failed run and catch-up OK
+8.10 · archive_timeout 5s, first write to archived target (ms) 5677
+8.5 · two in-flight writes rolled back at shutdown, committed source preserved
+8.22 · startup before PostgreSQL, retry and verify existing pair OK
+5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 54
+8.24 · sampled volume delta restore-1 { samples: 60, peakDelta: 113582080, elapsedMs: 6153 }
+8.24 1 {
+  tables: '54',
+  patients: '10',
+  visits: '10',
+  orders: '7',
+  positions: '13',
+  logs: '19',
+  elapsedMs: 7963,
+  archiveBytes: 56678400,
+  clusterBytes: 73104924
+}
+8.24 · sampled volume delta restore-2 { samples: 57, peakDelta: 113414144, elapsedMs: 5867 }
+8.5 · new receipt and board revision detected, stale candidate excluded
+8.24 2 {
+  tables: '54',
+  patients: '10',
+  visits: '10',
+  orders: '7',
+  positions: '13',
+  logs: '19',
+  elapsedMs: 7718,
+  archiveBytes: 56688640,
+  clusterBytes: 73121312
+}
+8.23 · missing, wrong epoch, dataset, private key, unsafe name and damaged WAL refused
+8.23 · same WAL retry accepted unchanged, conflicting content, key and cluster refused
+8.10/24 · PITR 1 { segments: 7, tables: 54, logs: '20', elapsedMs: 8885 }
+8.10/24 · PITR 2 { segments: 3, tables: 54, logs: '20', elapsedMs: 7343 }
+8.10 · both copies reached named target, later write excluded, no release { walBytes: 251684988, verifiedBytes: 167772160 }
+8.24 · sampled volume delta pitr-pair { samples: 171, peakDelta: 477118464, elapsedMs: 17826 }
+8.24 · sampled bytes, not continuous high-water marks {
+  source: 139827569,
+  retainedPair: 365053950,
+  firstTwoBaseRuns: 479705350,
+  twoRestoreWorkspace: 890278636
+}

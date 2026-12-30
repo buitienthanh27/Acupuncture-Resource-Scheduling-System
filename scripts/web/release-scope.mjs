@@ -69,14 +69,14 @@ export function releaseScope(tasks, queue, fieldNotes, evidence) {
   }
 }
 
-if (import.meta.main) {
-  const read = (file) => readFileSync(file, 'utf8')
+export function readReleaseScope(read = (file) => readFileSync(file, 'utf8')) {
   const root = 'Docs/process/evidence/oc07-'
-  const scope = releaseScope(
+  return releaseScope(
     read('openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md'),
     read(root + 'local-queue.md'),
     read(root + 'onsite-remaining.md'),
     read(root + 'mixed-audit.md')
   )
-  console.log(JSON.stringify(scope, null, 2))
 }
+
+if (import.meta.main) console.log(JSON.stringify(readReleaseScope(), null, 2))
