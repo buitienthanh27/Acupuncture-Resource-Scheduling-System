@@ -152,3 +152,22 @@
     transition: none;
   }
 }
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+.files button {
+  min-height: 44px;
+  flex: 1 1 auto;
+  color: var(--cf-green);
+}
+.files button:first-child:not(:disabled) {
+  background: var(--cf-green);
+  color: white;
+}
+.note[role='alert'] {
+  color: var(--cf-warning);
+}

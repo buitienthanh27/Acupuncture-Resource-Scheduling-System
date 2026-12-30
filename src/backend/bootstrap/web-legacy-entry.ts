@@ -24,7 +24,8 @@ export function webLegacyEntry(
   deps: WebDependencies,
   sessions: WithWebSession,
   invalidate: () => void,
-  policy?: LegacyFieldPolicy
+  policy?: LegacyFieldPolicy,
+  courseRead?: (tx: Tx, actor: FlowActor, key: PeriodCourseKey) => Promise<boolean>
 ) {
   const { legacy, facts, periods } = composeRecordReconciliation<Operator>(
     pg,
@@ -60,6 +61,7 @@ export function webLegacyEntry(
   async function targets(tx: Tx, actor: FlowActor, key: PeriodCourseKey, now: number) {
     const allowed: LegacyTarget[] = []
     if (!policy || actor.position !== 'RECORDS') return allowed
+    if (courseRead) return (await courseRead(tx, actor, key)) ? facts.entryTargets(tx, key, now) : allowed
     for (const target of await facts.entryTargets(tx, key, now)) {
       const fields = await policy(tx, { actor, stationId: actor.stationId }, target, false)
       if (fields?.readable.length) allowed.push(target)

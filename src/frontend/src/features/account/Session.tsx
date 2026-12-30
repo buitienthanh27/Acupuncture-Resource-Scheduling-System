@@ -231,6 +231,7 @@ export function Guard() {
         if (
           !current ||
           current.workbook?.join() !== next.workbook?.join() ||
+          current.delivery?.join() !== next.delivery?.join() ||
           current.paper?.join() !== next.paper?.join()
         )
           set(next)

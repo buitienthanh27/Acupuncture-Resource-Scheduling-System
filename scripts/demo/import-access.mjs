@@ -23,7 +23,7 @@ export async function importAccess(browser, local) {
   }
   async function assign(username, position, grants) {
     const { options, members } = await manage('GET')
-    const actions = options[position].filter((a) => !a.startsWith('HISTORY_') && !a.startsWith('PAPER_'))
+    const actions = options[position].filter((a) => !a.startsWith('HISTORY_') && !a.startsWith('PAPER_') && !/^(ENTRY_|PERIOD_)/.test(a))
     const template = await manage(
       'POST',
       '',
@@ -43,6 +43,7 @@ export async function importAccess(browser, local) {
     await denied(request(tmp, afterTemplate, 'template'))
     await denied(request(tmp, afterTemplate, 'preview', {}))
     const me = await (await tmp.request.get('/api/v1/auth/me')).json()
+    assert.equal(me.delivery,undefined)
     await denied(tmp.request.get('/api/v1/intake/paper/print', { headers: { 'X-ClinicFlow-Viewer': me.id } }))
     await tmp.close()
     const url = '/api/v1/system/accounts'

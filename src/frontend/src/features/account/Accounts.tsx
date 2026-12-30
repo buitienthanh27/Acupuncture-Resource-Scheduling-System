@@ -525,6 +525,17 @@ function ProfilePanel({
                   </p>
                 )}
                 {special.map((k) => {
+                  const requires =
+                    k.startsWith('ENTRY_') && k.endsWith('_CONFIRM')
+                      ? [k.replace('_CONFIRM', '_READ')]
+                      : k === 'PERIOD_ISSUE'
+                        ? ['PERIOD_LIST', 'PERIOD_DOWNLOAD']
+                        : k === 'PERIOD_DOWNLOAD'
+                          ? ['PERIOD_LIST']
+                          : []
+                  const missing = requires.filter(
+                    (key) => !g.permissions.includes(key) || (t && !t.actions.includes(key))
+                  )
                   const limited = t && !t.actions.includes(personalAction(k))
                   return (
                     <label key={k} className={s.choice}>
@@ -536,6 +547,9 @@ function ProfilePanel({
                       />
                       {labels[k]}
                       {limited && <small>Ngoài mẫu</small>}
+                      {!limited && g.permissions.includes(k) && missing.length > 0 && (
+                        <small>Cần {missing.map((key) => labels[key]?.split(' · ').at(-1)).join(' và ')}</small>
+                      )}
                     </label>
                   )
                 })}

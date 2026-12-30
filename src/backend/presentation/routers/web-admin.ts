@@ -2,7 +2,7 @@ import type { RecordDeskHandover } from '../../application/use-cases/identity/re
 import express from 'express'
 import { z } from 'zod'
 import { DomainError } from '../../domain/shared/domain-error.js'
-import { positions, paperGrants, workbookGrants } from '../../domain/identity/positions.js'
+import { positions, deliveryGrants, paperGrants, workbookGrants } from '../../domain/identity/positions.js'
 import type {
   ActiveSessions,
   ReadDirectory,
@@ -32,11 +32,12 @@ const grant = z.strictObject({
         'RESUME_AUTO',
         ...workbookGrants,
         ...paperGrants,
+        ...deliveryGrants,
         'PAPER_VERIFY',
         'HISTORY_VERIFY'
       ])
     )
-    .max(21)
+    .max(21 + deliveryGrants.length)
 })
 const account = z.strictObject({
   username: z.string().trim().min(1).max(64),

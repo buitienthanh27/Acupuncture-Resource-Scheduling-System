@@ -100,7 +100,7 @@ function ReissueSummary({ rows, reviews }: { rows: RecordPeriod[]; reviews: Prop
 
 function PeriodSheet({ props, close }: { props: Props; close: () => void }) {
   const { target, job, epoch, refresh } = props
-  const { rows, error, denied, reload } = useRecordPeriods(props, target, epoch, refresh)
+  const { rows, error, denied, reload, busy, notice, save } = useRecordPeriods(props, target, epoch, refresh)
   const [selected, select] = useState<string>()
   const first = rows?.find((row) => row.missing.length || row.delivery === 'REISSUE') ?? rows?.at(-1)
   const expanded = selected ?? first?.start
@@ -112,7 +112,7 @@ function PeriodSheet({ props, close }: { props: Props; close: () => void }) {
           <small>{job.patientCode}</small>
         </div>
         {rows && (
-          <button onClick={reload} aria-label='Tải lại kỳ' title='Tải lại kỳ'>
+          <button disabled={busy} onClick={reload} aria-label='Tải lại kỳ' title='Tải lại kỳ'>
             <Icon name='reload' />
           </button>
         )}
@@ -158,7 +158,30 @@ function PeriodSheet({ props, close }: { props: Props; close: () => void }) {
                       </small>
                     )}
                   </button>
-                  {open && <Days row={row} />}
+                  {open && (
+                    <>
+                      <Days row={row} />
+                      {(row.canIssue || row.file) && (
+                        <div className={s.files} aria-busy={busy}>
+                          {row.canIssue && (
+                            <button disabled={busy || props.busy} onClick={() => void save(row, true)}>
+                              Xuất Excel
+                            </button>
+                          )}
+                          {row.file && (
+                            <button disabled={busy || props.busy} onClick={() => void save(row, false)}>
+                              {row.file.current ? 'Tải lại tệp' : 'Tải bản trước'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      {notice?.start === row.start && (
+                        <p className={s.note} role={notice.error ? 'alert' : 'status'}>
+                          {notice.message}
+                        </p>
+                      )}
+                    </>
+                  )}
                 </section>
               )
             })}

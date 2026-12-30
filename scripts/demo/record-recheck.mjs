@@ -5,7 +5,7 @@ import {composeRecordReconciliation} from '../../dist/backend/bootstrap/legacy-e
 import {capture} from './workspace-readiness.mjs'
 import {clinicDate} from '../../dist/backend/domain/shared/clinic-date.js'
 
-export async function exerciseRecordRecheck({writer,password,checker,receiver,fixture,click,button,confirm,layout,setPolicy,periodReview}){
+export async function exerciseRecordRecheck({writer,password,checker,receiver,fixture,click,button,confirm,layout,setPolicy,periodReview,deliveryGrants}){
   const {pool}=fixture
   const midnight=process.argv.includes('--midnight')
   const browserEntry=process.argv.includes('--legacy-entry')
@@ -96,6 +96,7 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   const prior=await load()
   const verified=await facts()
   assert.ok(verified.record_completed_at)
+  if(deliveryGrants)return exerciseDelivery({receiver,load,pool,source})
   if(periodReview)return periodReview.run({checker,receiver,writer,source,load,pool,verified,facts,
     move:()=>amend(first,{...first,end:first.end-120000},'Phiếu đối chiếu qua ngày')})
   // Only this synthetic visit and named recipient receive W9 access in this disposable fixture.
@@ -294,4 +295,94 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   assert.equal((await pool.query("SELECT FROM audit_logs WHERE action_code='EXECUTION_CORRECT'")).rowCount,3)
   console.info('EXE-11 → POS-05-S4 → RPT-04 · Lệnh thật, sau kiểm vẫn còn nhắc xuất lại ngày liên quan')
   console.info('POS-05-S4 · Sau ra viện chỉ mở việc rà lại, giữ người, thời điểm, 2 buổi và quyết định')
+}
+
+async function exerciseDelivery({receiver,load,pool,source}){
+  const {page}=receiver
+  const {showStation}=await import('./browser.mjs')
+  await showStation(page)
+  const current=await load()
+  assert.equal(current.periodTarget?.courseId,source.course)
+  assert.ok(current.legacyTargets?.length)
+  const button=(where,name)=>where.getByRole('button',{name,exact:true})
+  await button(page,'Sao chép dữ liệu').press('Enter')
+  const fields=page.getByRole('dialog',{name:'Nhập sang phần mềm cũ'})
+  const confirm=button(fields,'Chép và kiểm Thời gian')
+  await confirm.waitFor()
+  assert.equal(await fields.getByText('Mã nhân viên',{exact:true}).count(),0)
+  assert.equal(await button(fields,'Chép và kiểm Thủ thuật').count(),0)
+  await button(fields,'Sao chép Thủ thuật').waitFor()
+  await capture(page,'01-rights',confirm)
+  await page.keyboard.press('Escape')
+  await fields.waitFor({state:'detached'})
+  await button(page,'Đối chiếu kỳ').press('Enter')
+  const sheet=page.getByRole('dialog',{name:'Đối chiếu hồ sơ theo kỳ'})
+  const issue=button(sheet,'Xuất Excel')
+  await issue.waitFor()
+  await capture(page,'02-issue',issue)
+  const save=async (control,action)=>{
+    const [file,response]=await Promise.all([page.waitForEvent('download'),page.waitForResponse(r=>r.url().endsWith('/record-periods/'+action)),control.click()])
+    assert.equal(response.status(),200)
+    assert.match(file.suggestedFilename(),/^ClinicFlow-Ky-.*\.xlsx$/)
+    return readFile(await file.path())
+  }
+  const first=await save(issue,'issue')
+  const copy=button(sheet,'Tải lại tệp')
+  await copy.waitFor()
+  await sheet.getByText('Chờ xác nhận lưu',{exact:true}).waitFor()
+  assert.ok(first.equals(await save(copy,'download')))
+  await capture(page,'03-download',copy)
+  let corrupted=false
+  page.once('download',()=>{corrupted=true})
+  await page.route('**/record-periods/download',async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,body:Buffer.from('invalid-test-file')})
+  },{times:1})
+  await copy.click()
+  await sheet.getByText(/Chưa nhận được tệp/).waitFor()
+  assert.equal(corrupted,false)
+  await capture(page,'04-retry',copy)
+  const {rows:[result]}=await pool.query('SELECT count(*) AS issued,count(s.file_id) AS saved FROM record_period_files f LEFT JOIN record_period_saves s ON f.id=s.file_id WHERE f.course_id=$1',[source.course])
+  assert.deepEqual(result,{issued:'1',saved:'0'})
+  console.info('W9 / assigned field access, Excel re-download identical and unconfirmed · passed')
+}
+
+export async function configureDelivery(browser, demo) {
+  const { importAccess }=await import('./import-access.mjs')
+  const {admin,manage,assign}=await importAccess(browser,demo)
+  try {
+    const {options}=await manage('GET')
+    for(const [position,actions] of Object.entries(options)){
+      assert.equal(actions.filter(a=>/^(ENTRY_|PERIOD_)/.test(a)).length,position==='RECORDS'?9:0)
+    }
+    await manage('POST','',{position:'DOCTOR',name:'Sai vị trí',actions:['PERIOD_LIST']},403)
+    const page=await admin.newPage()
+    page.setDefaultTimeout(14000)
+    await page.goto('/role-templates')
+    await page.getByRole('button',{name:'Tạo mẫu mới'}).click()
+    const panel=page.getByRole('dialog',{name:'Tạo mẫu phân quyền'})
+    await panel.getByRole('combobox',{name:/^Vị trí/}).selectOption('RECORDS')
+    for(const [label,name] of [['Hồ sơ theo kỳ','00-period'],['Chép dữ liệu','00-fields']]){
+      await panel.getByLabel('Tìm quyền').fill(label)
+      const boxes=panel.getByRole('checkbox',{name:new RegExp(label)})
+      await boxes.first().waitFor()
+      assert.equal(await boxes.count(),name==='00-period'?3:6)
+      for(const checkbox of await boxes.all())assert.equal(await checkbox.isChecked(),false)
+      await capture(page,name,boxes.first())
+    }
+    await assign('discharge','RECORDS',['ENTRY_METHOD_READ','ENTRY_TIME_READ','ENTRY_TIME_CONFIRM','PERIOD_LIST','PERIOD_ISSUE','PERIOD_DOWNLOAD'])
+    await page.goto('/users')
+    await page.getByRole('button',{name:'Chi tiết discharge',exact:true}).click()
+    await page.getByRole('button',{name:'Chỉnh sửa',exact:true}).click()
+    const account=page.getByRole('dialog',{name:'Chỉnh sửa tài khoản'})
+    const read=account.getByRole('checkbox',{name:/Chép dữ liệu · Xem thời gian/})
+    assert.equal(await read.isChecked(),true)
+    await read.uncheck()
+    await account.getByText('Cần Xem thời gian').waitFor()
+    await capture(page,'00-account',read)
+    await read.check()
+    await page.close()
+  }finally{
+    await admin.close()
+  }
 }

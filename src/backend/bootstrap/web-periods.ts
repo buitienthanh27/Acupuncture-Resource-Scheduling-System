@@ -17,6 +17,7 @@ import { periodRouter } from '../presentation/routers/record-periods.js'
 // No implied rights from daily reports or record completion. The host must supply
 // a scoped grant, a file encoder and trusted evidence of saving the specific file.
 export interface WebPeriodPolicy extends Pick<PeriodDependencies, 'write' | 'trustedPeriodSave'> {
+  files?(principal: ActivePosition): { issue: boolean; download: boolean }
   allows(
     tx: Tx,
     actor: Omit<FlowActor, 'stationId'>,
@@ -67,7 +68,10 @@ export function webPeriods(
           !(await policy.allows(tx, session.principal, session.stationId, key, action, lock))
         )
           throw new DomainError('FORBIDDEN')
-        return { sessionId: session.sessionId }
+        return {
+          sessionId: session.sessionId,
+          ...(action === 'LIST' && policy.files && { files: policy.files(session.principal) })
+        }
       },
       record: (tx, event) =>
         deps.scope

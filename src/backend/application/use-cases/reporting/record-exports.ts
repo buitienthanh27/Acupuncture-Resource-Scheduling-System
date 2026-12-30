@@ -11,7 +11,14 @@ export interface PreparePeriod extends PeriodCourseKey {
   contentId: string
   requestId: string
 }
-type Access = { actor: string; sessionId: string; epoch: string; now: number; revision: string }
+type Access = {
+  files?: { issue: boolean; download: boolean }
+  actor: string
+  sessionId: string
+  epoch: string
+  now: number
+  revision: string
+}
 type Status = 'READY' | 'AWAITING_CONFIRMATION' | 'SAVED' | 'REISSUE'
 type PeriodRow = PeriodContent & { epoch: string; contentId: string; delivery: Status }
 
@@ -47,12 +54,12 @@ export class RecordExports {
     lock: boolean
   ): Promise<Access> {
     const state = await this.d.state(tx, lock)
-    const { sessionId } = await this.d.authorize(tx, actor, key, op, lock)
+    const { sessionId, files } = await this.d.authorize(tx, actor, key, op, lock)
     if (op === 'ISSUE') {
       const download = await this.d.authorize(tx, actor, key, 'DOWNLOAD', lock)
       if (download.sessionId !== sessionId) throw new DomainError('UNAUTHENTICATED')
     }
-    return { actor, sessionId, epoch: state.epoch, revision: state.revision, now: state.now }
+    return { actor, sessionId, ...(files && { files }), epoch: state.epoch, revision: state.revision, now: state.now }
   }
 
   private async worklist(tx: Tx, key: PeriodCourseKey, s: Access): Promise<PeriodRow[]> {
@@ -116,7 +123,23 @@ export class RecordExports {
         : h && unchanged(h.latest)
           ? 'AWAITING_CONFIRMATION'
           : 'READY'
-      return { ...content, epoch: s.epoch, contentId, delivery: status }
+      // A file always belongs to the session that requested it. Never expose its identifier to another desk.
+      const own =
+        s.files?.download &&
+        h &&
+        h.latest.actor === s.actor &&
+        h.latest.sessionId === s.sessionId &&
+        h.latest.epoch === s.epoch
+          ? h.latest
+          : undefined
+      return {
+        ...content,
+        epoch: s.epoch,
+        contentId,
+        delivery: status,
+        ...(s.files && { canIssue: s.files.issue && !content.missing.length && own?.contentId !== contentId }),
+        ...(own && { file: { id: own.id, current: own.contentId === contentId } })
+      }
     })
   }
 

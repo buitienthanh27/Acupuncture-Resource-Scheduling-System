@@ -39,7 +39,7 @@ function renew() {
   ))
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function requestResponse(path: string, init: RequestInit = {}): Promise<Response> {
   const send = () =>
     fetch('/api/v1/' + path, {
       credentials: 'same-origin',
@@ -78,6 +78,11 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       : []
     throw new ApiError(response.status, payload?.error?.code ?? 'UNAVAILABLE', fields)
   }
+  return response
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await requestResponse(path, init)
   if (response.status === 204) return undefined as T
   return response.json()
 }

@@ -23,6 +23,22 @@ const grants: PositionGrant[] = [
   { position: 'TECHNICIAN', permissions: [] }
 ]
 
+it('W9 uses only the intersection of personal and template grants at the active records desk', () => {
+  const personal: PositionGrant = {
+    position: 'RECORDS',
+    permissions: ['ENTRY_TIME_CONFIRM', 'ENTRY_METHOD_READ', 'PERIOD_DOWNLOAD'],
+    actions: ['READ_DETAIL', 'ENTRY_METHOD_READ', 'ENTRY_TIME_READ', 'PERIOD_ISSUE', 'PERIOD_DOWNLOAD']
+  }
+  expect(selectPosition('account', grants, 'RECORDS', employee).delivery).toBeUndefined()
+  expect(selectPosition('account', [personal], 'RECORDS', employee)).toMatchObject({
+    delivery: ['ENTRY_METHOD_READ', 'PERIOD_DOWNLOAD'],
+    actions: ['READ_DETAIL', 'ENTRY_METHOD_READ', 'PERIOD_DOWNLOAD']
+  })
+  expect(
+    selectPosition('account', [{ ...personal, position: 'DOCTOR' }, personal], 'DOCTOR', employee).delivery
+  ).toBeUndefined()
+})
+
 it('POS-01-S1/S2 scopes overlapping positions to the chosen context and actual assignment', () => {
   const doctor = selectPosition('account', grants, 'DOCTOR', employee)
   const records = selectPosition('account', grants, 'RECORDS', employee)

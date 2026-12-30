@@ -4,6 +4,17 @@ import { DomainError } from '../shared/domain-error.js'
 // supplies current server-side grants for one account, never client claims.
 export const positions = ['RECEPTION', 'DISPATCH', 'DOCTOR', 'GUIDE', 'TECHNICIAN', 'RECORDS'] as const
 export type Position = (typeof positions)[number]
+export const deliveryGrants = [
+  'ENTRY_METHOD_READ',
+  'ENTRY_METHOD_CONFIRM',
+  'ENTRY_EMPLOYEE_READ',
+  'ENTRY_EMPLOYEE_CONFIRM',
+  'ENTRY_TIME_READ',
+  'ENTRY_TIME_CONFIRM',
+  'PERIOD_LIST',
+  'PERIOD_ISSUE',
+  'PERIOD_DOWNLOAD'
+] as const
 export const paperGrants = ['PAPER_PRINT', 'PAPER_PREVIEW', 'PAPER_CONFIRM'] as const
 export const workbookGrants = [
   'HISTORY_TEMPLATE',
@@ -13,6 +24,7 @@ export const workbookGrants = [
   'HISTORY_ERRORS'
 ] as const
 export type SpecialGrant =
+  | (typeof deliveryGrants)[number]
   | (typeof paperGrants)[number]
   | 'PAPER_VERIFY'
   | (typeof workbookGrants)[number]
@@ -46,7 +58,7 @@ export const personalGrants: Record<Position, readonly SpecialGrant[]> = {
     'COMPLETE_RECORD',
     'RECORD_DISCHARGE'
   ],
-  RECORDS: [...workbookGrants, ...paperGrants, 'COMPLETE_RECORD', 'RECORD_DISCHARGE']
+  RECORDS: [...workbookGrants, ...paperGrants, ...deliveryGrants, 'COMPLETE_RECORD', 'RECORD_DISCHARGE']
 }
 
 export interface PositionGrant {
@@ -85,17 +97,21 @@ export function selectPosition(
       selected.actions.includes(
         action === 'CONFIRM_FOR_OTHER' ? 'PROXY_COMPLETE' : action === 'RECORD_DISCHARGE' ? 'DISCHARGE' : action
       ))
+  const delivery = position === 'RECORDS' ? deliveryGrants.filter(has) : []
   const paper = personalGrants[position].filter((key) => key.startsWith('PAPER_') && has(key))
   const workbook = personalGrants[position].filter((key) => key.startsWith('HISTORY_') && has(key))
   return {
+    ...(delivery.length ? { delivery } : {}),
     ...(paper.length ? { paper } : {}),
     ...(workbook.length ? { workbook } : {}),
     ...(selected.actions
       ? {
           actions: selected.actions.filter((key) =>
-            key.startsWith('PAPER_')
-              ? paper.some((p) => p === key)
-              : !key.startsWith('HISTORY_') || workbook.some((w) => w === key)
+            key.startsWith('ENTRY_') || key.startsWith('PERIOD_')
+              ? delivery.some((g) => g === key)
+              : key.startsWith('PAPER_')
+                ? paper.some((p) => p === key)
+                : !key.startsWith('HISTORY_') || workbook.some((w) => w === key)
           )
         }
       : {}),

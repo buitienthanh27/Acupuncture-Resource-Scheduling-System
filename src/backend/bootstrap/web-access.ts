@@ -58,6 +58,7 @@ import {
 } from '../application/use-cases/identity/web-sessions.js'
 import { BoardEvents } from '../presentation/routers/board-events.js'
 import { webAccessRouter } from '../presentation/routers/web-access.js'
+import { recordDelivery } from './record-delivery.js'
 
 export function composeWebAccess(
   uow: PgUnitOfWork,
@@ -241,7 +242,16 @@ export function composeWebAccess(
   const admin = new PgWebAdmin(uow.resolve)
   const recordDesk = new RecordDeskHandover(deps, switches, jobs, recipients)
   const settings = new WorkflowSettings(deps, switches, new PgOrderDrafts(uow.resolve))
-  const entry = webLegacyEntry(uow, deps, sessions, () => events.publish(), legacyPolicy)
+  const defaults = recordDelivery(uow)
+  const periods = periodPolicy ?? defaults.period
+  const entry = webLegacyEntry(
+    uow,
+    deps,
+    sessions,
+    () => events.publish(),
+    legacyPolicy ?? defaults.legacy,
+    legacyPolicy ? undefined : defaults.courseRead
+  )
   const station = new CheckWorkstation(deps)
   const router = webAccessRouter(
     host,
@@ -258,8 +268,8 @@ export function composeWebAccess(
       importEnabled: async (tx) => (await switches.read(tx, false)).history,
       workbook: webHistory(uow, deps, sessions, resources, () => events.publish()),
       legacyEntry: entry.router,
-      periods: webPeriods(uow, deps, entry.periods, periodPolicy),
-      flow: clinicalFlow(uow, deps, resources, referrals, entry.targets, periodPolicy),
+      periods: webPeriods(uow, deps, entry.periods, periods),
+      flow: clinicalFlow(uow, deps, resources, referrals, entry.targets, periods),
       station,
       login: new WebLogin(deps),
       change: new ChangeWebPosition(deps),

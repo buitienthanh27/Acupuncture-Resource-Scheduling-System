@@ -41,6 +41,8 @@ type Migration =
   | '091_draft_switches'
   | '092_record_period_files'
   | '093_paper_permissions'
+  | '094_record_delivery'
+  | '095_report_windows'
 
 export function readMigration(name: Migration) {
   return readFile(`src/backend/infrastructure/database/migrations/${name}.sql`, 'utf8')

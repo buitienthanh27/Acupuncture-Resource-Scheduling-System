@@ -48,7 +48,7 @@ export class PgRecordPeriods implements PeriodArchive {
     // Rank metadata only. Never fetch all historical payloads to render the list.
     const { rows } = await this.resolve(tx).query<PeriodVersion & { saved: boolean; sequence: string }>(
       `
-      SELECT DISTINCT ON (f.start_day,(s.file_id IS NOT NULL)) ${metadata},s.file_id IS NOT NULL AS saved,f.sequence_no::text AS sequence
+      SELECT DISTINCT ON (f.start_day,(s.file_id IS NOT NULL)) ${metadata},f.actor_id AS actor,f.session_id AS "sessionId",s.file_id IS NOT NULL AS saved,f.sequence_no::text AS sequence
       ${source}
       WHERE f.course_id=$1 AND f.recovery_epoch=ANY($2::uuid[]) AND f.patient_id=$3
       ORDER BY f.start_day,(s.file_id IS NOT NULL),f.sequence_no DESC`,

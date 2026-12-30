@@ -1,3 +1,4 @@
+import { periodWorkbook } from '../../src/backend/infrastructure/excel/daily-workbook.js'
 import { ConfirmDailySave } from '../../src/backend/application/use-cases/reporting/confirm-save.js'
 import { expect, it, vi } from 'vitest'
 import { strFromU8, unzipSync } from 'fflate'
@@ -170,4 +171,32 @@ it('RPT-04 rejects a prior epoch, old signature and mismatched revision, then re
   issued.saved = true
   await save()
   expect(record).toHaveBeenCalledOnce()
+})
+
+it('POS-26-S3 Excel nội bộ tách ngày đến và giờ thực hiện, giữ phiên bản, không thêm buổi', async () => {
+  const key = { patientId: 'patient-mock', courseId: 'course-mock' }
+  const bytes = await periodWorkbook(
+    {
+      ...key,
+      start: '2026-03-02',
+      end: '2026-03-04',
+      status: 'FINAL',
+      policy: { basis: 'TREATMENT', days: 7, version: 12 },
+      presentDays: ['2026-03-02'],
+      missing: [],
+      services: [
+        { ...key, id: 'mock-step', kind: 'TREATMENT', completedAt: Date.parse('2026-03-02T17:01:00Z'), version: 13 },
+        { ...key, id: 'mock-exam', kind: 'EXAM', completedAt: Date.parse('2026-03-02T16:40:00Z'), version: 14 }
+      ]
+    },
+    new AbortController().signal
+  )
+  const files = unzipSync(bytes)
+  const table = strFromU8(files['xl/worksheets/sheet1.xml']!)
+  const metadata = strFromU8(files['xl/worksheets/sheet2.xml']!)
+  expect(table.match(/<row /g)).toHaveLength(4)
+  expect(table).toMatch(/Có mặt.*23:40:00.*Khám.*mock-exam.*2026-03-03.*00:01:00.*Thủ thuật.*mock-step/s)
+  expect(table).not.toMatch(/2026-03-04|<f[ >]|hyperlink/)
+  for (const text of ['patient-mock', 'course-mock', 'Ngày điều trị', 'Kỳ cuối', 'Asia/Ho_Chi_Minh', '2026-03-04'])
+    expect(metadata).toContain(text)
 })

@@ -385,7 +385,8 @@ function TemplatePanel({ data, ui, item, mode, change, close }: Props) {
                         (action) =>
                           !['TRACK_OPEN_COURSES', 'ASSIGN_RECORD_CHECK'].includes(action) &&
                           !(form.position === 'DOCTOR' && action === 'REQUEST_DETAIL') &&
-                          !action.startsWith('HISTORY_')
+                          !action.startsWith('HISTORY_') &&
+                          !/^(ENTRY_|PERIOD_)/.test(action)
                       )
                     })
                   }}

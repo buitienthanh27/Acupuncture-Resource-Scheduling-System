@@ -24,6 +24,8 @@ import type {
 
 export type PeriodOperation = 'LIST' | 'ISSUE' | 'DOWNLOAD' | 'CONFIRM'
 export interface PeriodVersion extends RecordPeriodSnapshot, PeriodWindow {
+  readonly actor?: string
+  readonly sessionId?: string
   readonly contentId: string
 }
 export interface PeriodFile extends PeriodVersion {
@@ -65,7 +67,7 @@ export interface PeriodDependencies extends Pick<
     key: PeriodCourseKey,
     action: PeriodOperation,
     lock: boolean
-  ): Promise<{ sessionId: string }>
+  ): Promise<{ sessionId: string; files?: { issue: boolean; download: boolean } }>
   clinical: RecordPeriodReader<Tx>
   archive: PeriodArchive
   write(content: PeriodContent, signal: AbortSignal): Promise<Uint8Array>

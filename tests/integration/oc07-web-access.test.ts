@@ -1,3 +1,4 @@
+import { unzipSync } from 'fflate'
 import { request as httpsRequest } from 'node:https'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
@@ -151,6 +152,8 @@ beforeAll(async () => {
     await client.query(await readMigration('091_draft_switches'))
     await client.query(await readMigration('092_record_period_files'))
     await client.query(await readMigration('093_paper_permissions'))
+    await client.query(await readMigration('094_record_delivery'))
+    await client.query(await readMigration('095_report_windows'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(
       0
@@ -4165,6 +4168,117 @@ it('5.24 8.18 POS-26-S2/S3 LAN-05-S5 preserves corrections and reminders across 
   checkPeriodRace(uow, db.pool))
 it('POS-26-S4 reads real dates, multiple visits and late backfill from PostgreSQL', () => checkTreatmentDays(uow))
 it('POS-18-S5 binds receipts to a visit, revision, position and active grant', () => checkLegacyReceipts(uow, db.pool))
+
+it('W9 and period delivery enforce active desk, field grants, recipient, immutable bytes and trusted save', async () => {
+  const { target, sourceId } = await legacyTarget(db.pool)
+  const key = { patientId: target.patientId, courseId: target.courseId }
+  await db.pool.query(
+    "UPDATE treatment_courses SET status='COMPLETED',completed_at='2025-03-08T16:30:00+07:00' WHERE id=$1",
+    [key.courseId]
+  )
+  await db.pool.query(
+    "UPDATE visits SET is_retroactive_backfill=false,intake_window_snapshot=jsonb_build_object('windowKey','W9') WHERE id=$1",
+    [target.visitId]
+  )
+  const auth = async (position: string) => cookies(await api(tls.a, 'login', {}, { ...credentials, position }))
+  let session = await auth('RECORDS')
+  const post = (route: string, body: object, requestId?: string) =>
+    call(
+      host.port,
+      tls.a,
+      '/api/v1/' + route,
+      { ...base, ...session, ...(requestId ? { 'Idempotency-Key': requestId } : {}) },
+      body
+    )
+  const fields = () => post('legacy-entry/fields', target)
+  const list = () => post('record-periods/list', key)
+  expect((await list()).status).toBe(403)
+  const grant = async (...extra: string[]) => {
+    await db.pool.query("UPDATE user_positions SET permissions=$2 WHERE user_id=$1 AND position='RECORDS'", [
+      worker,
+      ['ENTRY_METHOD_READ', 'ENTRY_EMPLOYEE_CONFIRM', 'ENTRY_TIME_READ', 'ENTRY_TIME_CONFIRM', 'PERIOD_LIST', ...extra]
+    ])
+    session = await auth('RECORDS')
+  }
+  await grant()
+  expect((await fields()).status).toBe(403)
+  await db.pool.query(
+    "INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by) VALUES ($1,$2,'RECORDS',$3,$4)",
+    [randomUUID(), target.visitId, worker, owner]
+  )
+  session = await auth('DOCTOR')
+  expect((await list()).status).toBe(403)
+  expect((await fields()).status).toBe(403)
+  session = await auth('RECORDS')
+  const read = await fields()
+  expect(read.status, read.text).toBe(200)
+  const { items, epoch, configVersion } = JSON.parse(read.text)
+  expect(items).toMatchObject([
+    { field: 'method', canConfirm: false },
+    { field: 'time', canConfirm: true }
+  ])
+  expect(read.text).not.toContain('CF7-T1')
+  const submit = (item: { field: string; revision: string }) =>
+    post(
+      'legacy-entry/confirm',
+      {
+        ...target,
+        sourceId,
+        field: item.field,
+        revision: item.revision,
+        expectedRecoveryEpoch: epoch,
+        expectedConfigVersion: configVersion,
+        compared: true
+      },
+      randomUUID()
+    )
+  expect((await submit(items[0])).status).toBe(403)
+  expect((await submit(items[1])).status).toBe(200)
+  const row = async () => {
+    const result = await list()
+    expect(result.status, result.text).toBe(200)
+    return JSON.parse(result.text)[0]
+  }
+  const first = await row()
+  expect(first.canIssue).toBe(false)
+  const { contentId, start, end } = first
+  const id = randomUUID()
+  const issue = () => post('record-periods/issue', { ...key, epoch, contentId, start, end }, id)
+  expect((await issue()).status).toBe(403)
+  await grant('PERIOD_ISSUE')
+  expect((await issue()).status).toBe(403)
+  await grant('PERIOD_ISSUE', 'PERIOD_DOWNLOAD')
+  expect((await row()).canIssue).toBe(true)
+  const issued = await issue()
+  expect(issued.status).toBe(200)
+  const exportId = issued.headers['x-clinicflow-export']
+  const sha256 = issued.headers['x-clinicflow-sha256']
+  expect((await issue()).headers['x-clinicflow-export']).toBe(exportId)
+  const file = { ...key, exportId }
+  const download = () => post('record-periods/download', file)
+  const copy = await download()
+  expect(copy.headers['x-clinicflow-sha256']).toBe(sha256)
+  expect(copy.text).toBe(issued.text)
+  const { rows } = await db.pool.query('SELECT payload FROM record_period_files WHERE course_id=$1', [key.courseId])
+  expect(rows).toHaveLength(1)
+  const entries = unzipSync(rows[0].payload)
+  expect(Object.keys(entries)).toContain('xl/worksheets/sheet1.xml')
+  expect((await post('record-periods/confirm', { ...file, sha256, proof: 'browser' })).status).toBe(403)
+  expect(await row()).toMatchObject({
+    delivery: 'AWAITING_CONFIRMATION',
+    canIssue: false,
+    file: { id: exportId, current: true }
+  })
+  await grant('PERIOD_DOWNLOAD')
+  expect((await row()).file).toBeUndefined()
+  expect((await download()).status).toBe(403)
+  await db.pool.query("UPDATE visit_work_assignments SET recipient_id=$2 WHERE visit_id=$1 AND position='RECORDS'", [
+    target.visitId,
+    owner
+  ])
+  expect((await list()).status).toBe(403)
+  expect((await fields()).status).toBe(403)
+})
 
 it('6.21 POS-26-S3 blocks file access without a policy or after access is withdrawn', async () => {
   const { target } = await legacyTarget(db.pool)

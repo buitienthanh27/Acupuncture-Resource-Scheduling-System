@@ -1,4 +1,4 @@
-import { request } from '../utils/http'
+import { request, requestResponse } from '../utils/http'
 import type { PeriodTarget, RecordPeriod } from '../types/medical-record.type'
 import type { Detail } from '../features/clinical/types'
 import type {
@@ -11,8 +11,8 @@ import type {
   EntryReceipt
 } from '../types/medical-record.type'
 
-function entryRequest<T>(session: EntryViewer, path: string, data: object, signal: AbortSignal, key?: string) {
-  return request<T>(path, {
+function options(session: EntryViewer, data: object, signal: AbortSignal, key?: string): RequestInit {
+  return {
     method: 'POST',
     body: JSON.stringify(data),
     headers: {
@@ -22,7 +22,10 @@ function entryRequest<T>(session: EntryViewer, path: string, data: object, signa
       ...(key ? { 'Idempotency-Key': key } : {})
     },
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])
-  })
+  }
+}
+function entryRequest<T>(session: EntryViewer, path: string, data: object, signal: AbortSignal, key?: string) {
+  return request<T>(path, options(session, data, signal, key))
 }
 
 export function coursePath(command: { action: string; courseId?: unknown; queryId?: unknown }) {
@@ -50,6 +53,30 @@ export function coursePath(command: { action: string; courseId?: unknown; queryI
 }
 
 const medicalRecordApi = {
+  async periodFile(session: EntryViewer, row: RecordPeriod, signal: AbortSignal, requestId?: string) {
+    const { patientId, courseId, epoch, contentId, start, end, file } = row
+    if (requestId ? !row.canIssue : !file) throw new Error('Unavailable export')
+    const data = requestId
+      ? { patientId, courseId, epoch, contentId, start, end }
+      : { patientId, courseId, exportId: file?.id }
+    const response = await requestResponse(
+      'record-periods/' + (requestId ? 'issue' : 'download'),
+      options(session, data, signal, requestId)
+    )
+    const id = response.headers.get('X-ClinicFlow-Export')
+    const expected = response.headers.get('X-ClinicFlow-SHA256')
+    if (
+      !id ||
+      (!requestId && id !== file?.id) ||
+      !response.headers.get('Content-Type')?.startsWith('application/octet-stream')
+    )
+      throw new Error('Unexpected export')
+    const bytes = await response.arrayBuffer()
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    if (!bytes.byteLength || Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('') !== expected)
+      throw new Error('Incomplete export')
+    return new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  },
   periods(session: EntryViewer, target: PeriodTarget, signal: AbortSignal) {
     return entryRequest<RecordPeriod[]>(session, 'record-periods/list', target, signal)
   },

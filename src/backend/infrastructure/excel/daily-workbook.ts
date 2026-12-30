@@ -2,7 +2,7 @@ import { setImmediate } from 'node:timers/promises'
 import { strToU8, zip, type Zippable } from 'fflate'
 import type { AggregateTable, DailySnapshot, KpiWriterPort, XlsxWriterPort } from '../../application/ports/reporting.js'
 import type { DailyRow } from '../../domain/reporting/daily.js'
-import type { DischargeRow } from '../../application/contracts/reporting.js'
+import type { DischargeRow, PeriodContent } from '../../application/contracts/reporting.js'
 
 const columns = [
   'reportDate',
@@ -254,6 +254,56 @@ export class DailyWorkbook implements XlsxWriterPort {
   }
 }
 
+// Internal reconciliation extract only. Do not infer treatment names or personnel
+// from the current catalog, or include fields outside this authorized period.
+export function periodWorkbook(content: PeriodContent, signal: AbortSignal) {
+  signal.throwIfAborted()
+  const lines = [
+    sheet([18, 18, 24, 42, 16]),
+    row(1, ['Ngày', 'Giờ hoàn tất', 'Nghiệp vụ', 'Mã lần thực hiện', 'Phiên bản'])
+  ]
+  const events = [...content.services].sort((a, b) => a.completedAt - b.completedAt || a.id.localeCompare(b.id))
+  const present = new Set(content.presentDays)
+  const days = new Map<string, typeof events>()
+  for (const event of events) {
+    const day = local.format(event.completedAt).slice(0, 10)
+    if (!days.has(day)) days.set(day, [])
+    days.get(day)!.push(event)
+  }
+  for (const day of [...new Set([...present, ...days.keys()])].sort()) {
+    if (present.has(day)) lines.push(row(lines.length, [day, '', 'Có mặt', '', '']))
+    for (const event of days.get(day) ?? []) {
+      lines.push(
+        row(lines.length, [
+          day,
+          local.format(event.completedAt).slice(11),
+          event.kind === 'EXAM' ? 'Khám' : 'Thủ thuật',
+          event.id,
+          event.version
+        ])
+      )
+    }
+  }
+  lines.push('</sheetData><autoFilter ref="A1:E' + (lines.length - 1) + '"/></worksheet>')
+  return workbook(
+    'Đối chiếu kỳ',
+    lines,
+    [
+      ['Phạm vi', 'Hồ sơ nội bộ'],
+      ['Mã bệnh nhân nội bộ', content.patientId],
+      ['Mã đợt', content.courseId],
+      ['Từ ngày', content.start],
+      ['Đến ngày', content.end],
+      ['Ngày có mặt', present.size],
+      ['Cơ sở tính', content.policy.basis === 'CALENDAR' ? 'Ngày lịch' : 'Ngày điều trị'],
+      ['Độ dài kỳ', content.policy.days],
+      ['Phiên bản chính sách', content.policy.version],
+      ['Loại kỳ', content.status === 'FINAL' ? 'Kỳ cuối' : 'Đến hạn'],
+      ['Múi giờ', timezone]
+    ],
+    signal
+  )
+}
 export class KpiWorkbook implements KpiWriterPort {
   async write(table: AggregateTable, signal: AbortSignal) {
     signal.throwIfAborted()
@@ -279,7 +329,7 @@ export class KpiWorkbook implements KpiWriterPort {
 }
 
 function workbook(
-  name: 'KPI' | 'Tổng hợp ra viện' | 'Executions',
+  name: 'Đối chiếu kỳ' | 'KPI' | 'Tổng hợp ra viện' | 'Executions',
   lines: string[],
   meta: (string | number)[][],
   signal: AbortSignal,

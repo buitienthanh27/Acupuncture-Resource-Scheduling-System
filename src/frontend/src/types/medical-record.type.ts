@@ -71,6 +71,9 @@ export type RecordData = {
 export type LegacyTarget = { patientId: string; courseId: string; visitId: string; day: string }
 export type PeriodTarget = Pick<LegacyTarget, 'patientId' | 'courseId'>
 export type RecordPeriod = PeriodTarget & {
+  contentId: string
+  canIssue?: boolean
+  file?: { id: string; current: boolean }
   epoch: string
   start: string
   end: string

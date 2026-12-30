@@ -16,6 +16,22 @@ const dischargeScope = `WHERE c.record_completed_at IS NOT NULL AND c.status='CO
         AND coalesce(c.discharge_recorded_at,c.record_completed_at)>=($1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
         AND coalesce(c.discharge_recorded_at,c.record_completed_at)<(($2::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`
 
+// Candidate sessions only. Aggregate all related steps before applying the final day and employee filter.
+// Corrections can move the only finishing step across midnight without touching actual_ended_at.
+const dailySessions = `AND t.id IN (
+    SELECT session_id FROM treatment_session_steps
+    WHERE actual_ended_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+      AND actual_ended_at < (($1::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+    UNION ALL
+    SELECT x.id FROM treatment_sessions x
+    WHERE x.dispatch_explanation->'execution' ? 'stepEnds'
+      AND EXISTS (
+        SELECT FROM jsonb_each_text(x.dispatch_explanation->'execution'->'stepEnds') e
+        WHERE e.value::float8 >= extract(epoch FROM ($1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))*1000
+          AND e.value::float8 < extract(epoch FROM (($1::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))*1000
+      )
+  )`
+
 export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> {
   constructor(private readonly resolve: (tx: Tx) => PoolClient) {}
   async overruns(tx: Tx, q: OverrunFilter) {
@@ -87,7 +103,12 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
         ARRAY(SELECT DISTINCT trim(concat_ws(' · ',x->>'code',x->>'name'))
           FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.info->'secondary')='array'
             THEN d.info->'secondary' ELSE '[]' END) x WHERE x->>'code' IS NOT NULL OR x->>'name' IS NOT NULL) AS secondary
-      FROM treatment_courses c JOIN patients p ON p.id=c.patient_id
+      FROM (
+        SELECT c.id,c.patient_id,c.course_no,c.completed_sessions,c.total_sessions,c.started_at,
+               c.record_completed_at,c.discharge_recorded_at,c.record_completed_by,c.discharge_recorded_by
+        FROM treatment_courses c ${dischargeScope}
+        ORDER BY coalesce(c.discharge_recorded_at,c.record_completed_at) DESC,c.id LIMIT $5 OFFSET $6
+      ) c JOIN patients p ON p.id=c.patient_id
       LEFT JOIN users checker ON checker.id=c.record_completed_by
       LEFT JOIN users confirmer ON confirmer.id=c.discharge_recorded_by
       LEFT JOIN LATERAL (
@@ -97,8 +118,7 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
           AND v.status IN ('COMPLETED','INTERRUPTED')
         ORDER BY v.arrived_at DESC,v.id DESC LIMIT 1
       ) d ON true LEFT JOIN employees doctor ON doctor.id=d.clinician
-      ${dischargeScope}
-      ORDER BY coalesce(c.discharge_recorded_at,c.record_completed_at) DESC,c.id LIMIT $5 OFFSET $6`,
+      ORDER BY coalesce(c.discharge_recorded_at,c.record_completed_at) DESC,c.id`,
         [q.from, q.to, q.status, q.courseId, limit, offset]
       )
     ).rows
@@ -134,6 +154,7 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
         WHERE t.status NOT IN ('CANCELLED','RESERVED') AND ($2::uuid IS NULL OR st.procedure_id=$2)
           AND ($5::uuid[] IS NULL OR t.visit_id IN (SELECT id FROM visits WHERE course_id=ANY($5)))
           AND ($6::uuid[] IS NULL OR t.visit_id=ANY($6))
+          ${q && !courseIds && !visitIds ? dailySessions : ''}
       ), methods AS (
         SELECT session_id,procedure_execution_id,max(ended) AS finished,bool_or(status<>'COMPLETED') AS interrupted
         FROM steps GROUP BY session_id,procedure_execution_id

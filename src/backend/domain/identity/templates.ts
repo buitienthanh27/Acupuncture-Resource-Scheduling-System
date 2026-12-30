@@ -1,5 +1,5 @@
 import { DomainError } from '../shared/domain-error.js'
-import { paperGrants, workbookGrants as history, type Position } from './positions.js'
+import { deliveryGrants, paperGrants, workbookGrants as history, type Position } from './positions.js'
 
 // A template is a ceiling. Explicit grants, qualifications and visit ownership still apply.
 export const templateActions: Record<Position, readonly string[]> = {
@@ -101,7 +101,7 @@ export function selectableActions(position: Position): readonly string[] {
       ...history,
       ...paperGrants
     ]
-  if (position === 'RECORDS') return [...templateActions.RECORDS, ...history, ...paperGrants]
+  if (position === 'RECORDS') return [...templateActions.RECORDS, ...history, ...paperGrants, ...deliveryGrants]
   if (position === 'DOCTOR')
     return [
       ...templateActions.DOCTOR,

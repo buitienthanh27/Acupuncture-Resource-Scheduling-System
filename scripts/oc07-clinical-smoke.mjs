@@ -31,8 +31,9 @@ const dischargeDesk = process.argv.includes('--discharge-desk')
 const sharedExit = process.argv.includes('--shared-exit')
 const proxyCompletion = process.argv.includes('--proxy-completion')
 const recordRecheck = process.argv.includes('--record-recheck')
+const deliveryGrants = recordRecheck && process.argv.includes('--delivery-grants')
 const periodReview =
-  recordRecheck && process.argv.includes('--period-review')
+  recordRecheck && (deliveryGrants || process.argv.includes('--period-review'))
     ? (await import('./demo/period-review.mjs')).periodReview()
     : undefined
 const workspaceUX = process.argv.includes('--workspace-ux')
@@ -48,8 +49,8 @@ const demo = await startLocalWeb({
   port: Number(process.env.CLINICFLOW_SMOKE_PORT ?? 0),
   patients: reviewPreview,
   team: workspaceReadiness,
-  periodPolicy: periodReview?.policy,
-  legacyPolicy: recordRecheck ? async (...args) => recordPolicy?.(...args) ?? null : undefined,
+  periodPolicy: deliveryGrants ? undefined : periodReview?.policy,
+  legacyPolicy: recordRecheck && !deliveryGrants ? async (...args) => recordPolicy?.(...args) ?? null : undefined,
   ...(process.argv.includes('--recovery') ||
   summaryReview ||
   templateScope ||
@@ -304,7 +305,8 @@ clinicalSmoke: try {
     break clinicalSmoke
   }
   if (recordRecheck) {
-    const { exerciseRecordRecheck } = await import('./demo/record-recheck.mjs')
+    const { exerciseRecordRecheck,configureDelivery } = await import('./demo/record-recheck.mjs')
+    if(deliveryGrants)await configureDelivery(browser,demo)
     await exerciseRecordRecheck({
       writer: b,
       password: demo.password,
@@ -315,7 +317,7 @@ clinicalSmoke: try {
       button,
       confirm,
       layout,
-      periodReview,
+      periodReview,deliveryGrants,
       setPolicy: (policy) => {
         recordPolicy = policy
       }
