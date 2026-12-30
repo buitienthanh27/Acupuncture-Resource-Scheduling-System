@@ -47,7 +47,9 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
     })
     assert.deepEqual(Object.keys(command).sort(),['compared','courseId','day','expectedConfigVersion',
       'expectedRecoveryEpoch','field','patientId','revision','sourceId','visitId'])
-    await act(label).waitFor({state:'detached'})
+    const submitted = quick ? button(sheet,'Chép và kiểm ' + label)
+      : final === 'Xác nhận đã kiểm' ? button(sheet,'Đã kiểm ngày cũ · '+label) : act(label)
+    await submitted.waitFor({state:'detached'})
   }
   await page.reload()
   await row.click()
@@ -65,33 +67,63 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   assert.ok(method?.value)
   await sheet.getByText('0/3 đã đối chiếu').waitFor()
   await shot('pending',sheet.getByText('0/3 đã đối chiếu'))
-  const firstCopy = button(sheet,'Sao chép Thủ thuật')
+  const quickMode = button(sheet,'Nhập nhanh')
+  const separate = button(sheet,'Từng bước')
+  assert.equal(await quickMode.getAttribute('aria-pressed'),'true')
+  assert.equal(await sheet.getByRole('button',{name:/^Chép và kiểm /}).count(),3)
+  assert.equal(await sheet.getByRole('button',{name:/^Xác nhận /}).count(),0)
+  if (process.argv.includes('--quick-entry')) {
+    const size = page.viewportSize()
+    for (const [width, height] of [[320,680],[360,740],[390,844],[1024,768],[1440,900]]) {
+      await page.setViewportSize({width,height})
+      const boxes = await sheet.getByRole('button',{name:/^Chép và kiểm /}).evaluateAll((buttons) =>
+        buttons.map((b) => {
+          const box = b.getBoundingClientRect()
+          const caption = b.querySelector('[role=status]')
+          return [box.width>=44, box.height>=44, b.scrollWidth<=b.clientWidth+1, caption.getBoundingClientRect().height<=parseFloat(getComputedStyle(caption).fontSize)*1.8]
+        }))
+      assert.ok(boxes.length===3 && boxes.flat().every(Boolean),width+'px '+JSON.stringify(boxes))
+    }
+    await page.setViewportSize(size)
+  }
+  const firstCopy = button(sheet,'Chép và kiểm Thủ thuật')
   await firstCopy.focus()
   await page.keyboard.press('Alt+ArrowDown')
-  assert.ok(await button(sheet,'Sao chép Mã nhân viên').evaluate(el=>el===document.activeElement))
+  assert.ok(await button(sheet,'Chép và kiểm Mã nhân viên').evaluate(el=>el===document.activeElement))
   await page.keyboard.press('Alt+ArrowUp')
   assert.ok(await firstCopy.evaluate(el=>el===document.activeElement))
   assert.equal(await count(),0)
   // Never touch the OS clipboard. Require a real browser policy denial before testing the button.
   assert.equal(await page.evaluate(()=>document.featurePolicy.allowsFeature('clipboard-write')),false)
-  const quickMode = sheet.getByRole('checkbox', {name: 'Mở đối chiếu khi chép'})
-  if (process.argv.includes('--measure-entry')) {
+  const measure = process.argv.includes('--measure-entry')
+  if (measure || process.argv.includes('--quick-entry')) {
     // Isolate work on this sheet. No OS clipboard, external software or user think time.
-    const finish = await measureActions(page, 'legacy')
-    await quickMode.check()
+    const finish = measure && await measureActions(page, 'legacy')
+    let n=0
     for (const label of ['Thủ thuật', 'Mã nhân viên', 'Thời gian']) {
       await button(sheet, 'Chép và kiểm ' + label).click()
       await ask.getByRole('textbox', { name: 'Chép thủ công ' + label }).waitFor()
+      if (!measure) {
+        assert.equal(await count(),n)
+        await shot('quick-'+(n+1),ask)
+      }
       await confirm(label,'Xác nhận đã nhập',true)
+      n++
+      if (!measure) {
+        await page.waitForFunction((name) => name
+          ? document.activeElement?.getAttribute('aria-label') === name
+          : document.activeElement?.textContent === '3/3 đã đối chiếu',
+          [null,'Chép và kiểm Mã nhân viên','Chép và kiểm Thời gian',null][n],{timeout:3000})
+        assert.equal(await count(),n)
+        await shot('done-'+n,sheet.getByText(n+'/3 đã đối chiếu'))
+      }
     }
     await sheet.getByText('3/3 đã đối chiếu').waitFor()
-    await finish(7, 3)
+    if (finish) await finish(6, 3)
     assert.equal(await count(), 3)
     await close()
     return
   }
-  assert.ok(!await quickMode.isChecked())
-  await quickMode.check()
   const quickCopy=button(sheet,'Chép và kiểm Thủ thuật')
   await quickCopy.click()
   const selection=ask.getByRole('textbox',{name:'Chép thủ công Thủ thuật'})
@@ -104,7 +136,42 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   await ask.waitFor({state:'detached'})
   assert.equal(await count(),0)
   assert.ok(await quickCopy.evaluate(el=>el===document.activeElement))
-  await quickMode.uncheck()
+  // Fixture-only clipboard stand-in. The page's OS policy remains denied.
+  // A late success after switching modes must not open a confirmation.
+  const simulated = await page.evaluateHandle((expected) => {
+    let release
+    let writes = 0
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value) => {
+          if (value !== expected) throw Error('Wrong field')
+          if (++writes === 2) await new Promise((resolve) => { release = resolve })
+        }
+      }
+    })
+    return async () => {
+      release()
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      delete navigator.clipboard
+      return writes
+    }
+  }, method.value)
+  await quickCopy.press('Enter')
+  await ask.getByText('Đã chép vào bộ nhớ tạm').waitFor()
+  await ask.getByText(method.value,{exact:true}).waitFor()
+  assert.equal(await count(),0)
+  await page.keyboard.press('Escape')
+  await ask.waitFor({state:'detached'})
+  await quickCopy.click()
+  await button(sheet,'Đang chép Thủ thuật').waitFor()
+  await separate.click()
+  assert.equal(await simulated.evaluate((finish) => finish()),2)
+  await simulated.dispose()
+  assert.equal(await ask.count(),0)
+  assert.equal(await separate.getAttribute('aria-pressed'),'true')
+  assert.equal(await count(),0)
+  await shot('separate',button(sheet,'Sao chép Thủ thuật'))
   await button(sheet,'Sao chép Thủ thuật').click()
   const manual=sheet.getByRole('textbox',{name:'Chép thủ công Thủ thuật'})
   await manual.waitFor()
@@ -144,6 +211,7 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   await open.click()
   await sheet.getByText('2/3 đã đối chiếu').waitFor()
   assert.equal(await sheet.getByText('Cần kiểm lại',{exact:true}).count(),1)
+  assert.equal(await separate.getAttribute('aria-pressed'),'true')
   await shot('employee',act('Mã nhân viên'))
   await confirm('Mã nhân viên')
   await close()
@@ -154,7 +222,8 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
     await sheet.getByText('0/3 đã đối chiếu').waitFor()
     assert.equal(await sheet.getByText('3 trường không còn thuộc ngày này').count(),1)
     assert.equal(await sheet.getByRole('button',{name:/^Đã kiểm ngày cũ /}).count(),3)
-    assert.equal(await sheet.getByRole('button',{name:/^Sao chép/}).count(),0)
+    assert.equal(await sheet.getByRole('button',{name:/^(Sao chép|Chép và kiểm)/}).count(),0)
+    assert.equal(await quickMode.count(),0)
     await shot('removed',sheet.getByText('0/3 đã đối chiếu'))
     await confirm('Thời gian','Xác nhận đã kiểm')
     const picker=sheet.getByLabel('Ngày và lượt điều trị')
@@ -186,6 +255,7 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   await sheet.getByText('Chỉ xem').waitFor()
   assert.equal(await sheet.getByRole('button',{name:/^Xác nhận/}).count(),0)
   assert.equal(await quickMode.count(),0)
+  assert.equal(await sheet.getByRole('button',{name:/^Chép và kiểm/}).count(),0)
   await shot('readonly',sheet.getByText('Chỉ xem'))
   grant('write')
   await button(sheet,'Tải lại dữ liệu cần nhập').click()
@@ -199,7 +269,7 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   await sheet.getByText('Không còn quyền đối chiếu lượt này.').waitFor()
   assert.equal(await sheet.getByText('Cần kiểm lại').count(),0)
   assert.equal(await count(),4)
-  assert.equal(await sheet.getByRole('button', { name: /^(Sao chép|Xác nhận) / }).count(), 0)
+  assert.equal(await sheet.getByRole('button', { name: /^(Sao chép|Chép và kiểm|Xác nhận) / }).count(), 0)
   assert.equal(await sheet.getByText(method.value, { exact: true }).count(), 0)
   await shot('revoked',sheet.getByRole('alert'))
   await close()

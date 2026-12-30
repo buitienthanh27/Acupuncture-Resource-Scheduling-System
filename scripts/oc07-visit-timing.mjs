@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
+import { buildInventory } from './web/candidate.mjs'
 import { sandbox } from './demo/database.mjs'
 import { startLocalWeb } from './web.mjs'
 import { prepareVisitCase } from './demo/visit-cases.mjs'
@@ -496,9 +497,31 @@ async function journey() {
   return { ...rows[0], methods, durations: rows.map((x) => x.duration), gap, waiting: queue.length }
 }
 
+// Keep operator actions separate from the fixture timer, screenshots and sign-in.
+// Wall time still includes those waits. The history check happens after discharge.
+function operatorMeasurements() {
+  return stations.map(({ role, position }) => {
+    const activity = events.filter((e) => e.role === role && e.phase !== 'Đăng nhập' && e.phase !== 'Đối chiếu')
+    const work = activity.filter((e) => e.kind !== 'wait')
+    const totalMs = (rows) => Math.round(rows.reduce((ms, e) => ms + e.ms, 0))
+    assert.ok(work.length, 'No recorded actions for ' + position)
+    return {
+      position,
+      actions: work.length,
+      presses: work.filter((e) => e.kind === 'tap' || e.kind === 'click').length,
+      inputs: work.filter((e) => e.kind === 'select' || e.kind === 'fill').length,
+      activeMs: totalMs(work),
+      waitMs: totalMs(activity.filter((e) => e.kind === 'wait'))
+    }
+  })
+}
+
 try {
+  const { sha256: candidateSha256 } = await buildInventory()
   await setup()
   const check = await journey()
+  assert.equal(new Set(stations.map((s) => s.position)).size, 6)
+  assert.equal((await buildInventory()).sha256, candidateSha256, 'Build changed during the UAT rehearsal')
   assert.deepEqual(issues, [])
   console.info('OK', events.length, photos.length)
   await writeFile(
@@ -506,6 +529,8 @@ try {
     JSON.stringify(
       {
         scenario,
+        candidateSha256,
+        operatorMeasurements: operatorMeasurements(),
         chrome: browser.version(),
         date: new Date(),
         headed,

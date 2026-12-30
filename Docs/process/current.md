@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · W9 · POS-18-S4/S5 · 30/12/2026
+
+Hồ sơ mở Nhập nhanh khi có trường mới được phép xác nhận. Nếu chỉ cần kiểm lại đính chính thì mở Từng bước. Vẫn xác nhận riêng từng trường sau đối chiếu, không đổi quyền và không tự ghi khi chép. [Kiểm sáu vị trí, W9 và ngoại lệ 9.3](evidence/oc07-uat-six-records.md).
+
 ## OC07-P1 · POS-29-S3 · 7.60 · 30/12/2026
 
 Thời hạn để bắt đầu chuyển là số phút do phòng khám đặt tại Hệ thống → Cấu hình nghiệp vụ → Chính sách vận hành → Giữ chỗ chuyển giường. Không gán sẵn. Khi chưa đặt, chỉ chặn giữ chuyển. Điều phối giữ đồng thời giường đích, máy, người thực hiện và người vệ sinh. Chưa bắt đầu thì tự hết hiệu lực theo hạn đã lưu. Đang chuyển phải đối chiếu tại giường cũ hoặc giường đích. Chỉ khi xác nhận đã đến mới chuyển giường cũ sang vệ sinh. Không lấy thời điểm giữ làm giờ điều trị. [Kiểm thử local](evidence/oc07-transfer-hold.md).

@@ -1,5 +1,6 @@
 import LoadingSkeleton from '../../../../components/LoadingSkeleton'
 import { useEffect, useRef, useState } from 'react'
+import ChoiceBar from '../../../../components/ChoiceBar'
 import CopyField from '../../../../components/CopyField'
 import SearchSelect from '../../../../components/SearchSelect'
 import { Sheet } from '../../../../features/clinical/Workspace'
@@ -10,6 +11,11 @@ import useLegacyEntry from '../../../../hooks/useLegacyEntry'
 import type { EntryItem, EntryViewer, LegacyTarget } from '../../../../types/medical-record.type'
 import s from './LegacyEntry.module.css'
 
+const entryModes = [
+  { id: 'quick', label: 'Nhập nhanh' },
+  { id: 'separate', label: 'Từng bước' }
+] as const
+type EntryMode = (typeof entryModes)[number]['id']
 const noItems: EntryItem[] = []
 const labels = { method: 'Thủ thuật', time: 'Thời gian', employee: 'Mã nhân viên' }
 const status = { PENDING: 'Chờ nhập', RECHECK: 'Cần kiểm lại', CONFIRMED: 'Đã nhập' }
@@ -48,7 +54,11 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
   const { active, choose, job, targets, refresh } = props
   const { view, error, notice, denied, saving, load, confirm } = useLegacyEntry(props, active, refresh)
   const items = view?.items ?? noItems
-  const [quick, setQuick] = useState(false)
+  const [choice, setChoice] = useState<EntryMode>()
+  const editable = items.filter((i) => i.value !== null && i.canConfirm && i.status !== 'CONFIRMED')
+  // A correction can be checked against the destination without overwriting the clipboard.
+  const mode = choice ?? (editable.some((i) => i.status === 'PENDING') ? 'quick' : 'separate')
+  const progress = useRef<HTMLSpanElement>(null)
   const confirmed = items.filter((i) => i.status === 'CONFIRMED').length
   const scope = JSON.stringify([
     view?.epoch,
@@ -88,11 +98,15 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
         i.status === 'CONFIRMED'
     )
     if (at < 0 || error) return
-    const next = items.slice(at + 1).find((i) => i.status !== 'CONFIRMED' && i.canConfirm)
-    if (!next) return
+    const needsReview = (i: EntryItem) => i.status !== 'CONFIRMED' && i.canConfirm
+    const next = items.slice(at + 1).find(needsReview) ?? items.find(needsReview)
     const focus = requestAnimationFrame(() => {
       const root = fields.current
       if (!root || !root.closest('dialog[open]')) return
+      if (!next) {
+        progress.current?.focus()
+        return
+      }
       const target = root.querySelector<HTMLElement>('[data-entry-index="' + items.indexOf(next) + '"] button:enabled')
       target?.focus()
     })
@@ -159,19 +173,23 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
       ) : (
         <>
           <div className={s.progress}>
-            <strong>
+            <span className={s.count} ref={progress} tabIndex={-1}>
               {confirmed}/{items.length} đã đối chiếu
-            </strong>
+            </span>
             <span role='status'>{saving ? 'Đang lưu…' : notice}</span>
             <button aria-label='Tải lại dữ liệu cần nhập' disabled={saving} onClick={() => void load()}>
               <Icon name='reload' />
             </button>
           </div>
-          {items.some((item) => item.value !== null && item.canConfirm && item.status !== 'CONFIRMED') && (
-            <label className={s.quick}>
-              <input type='checkbox' checked={quick} disabled={saving} onChange={(e) => setQuick(e.target.checked)} />
-              Mở đối chiếu khi chép
-            </label>
+          {editable.length > 0 && (
+            <ChoiceBar<EntryMode>
+              items={entryModes}
+              value={mode}
+              choose={setChoice}
+              label='Cách nhập dữ liệu'
+              layout='situation'
+              busy={saving}
+            />
           )}
           {removedCount > 0 && (
             <div className={s.moved}>
@@ -221,7 +239,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
                       index={items.indexOf(item)}
                       item={item}
                       disabled={saving}
-                      quick={quick}
+                      quick={mode === 'quick'}
                       review={(manual) => review(item, method && item.field !== 'method' ? method : number, manual)}
                     />
                   ))}
@@ -275,8 +293,9 @@ function FieldRow({
   const name = labels[item.field]
   const done = item.status === 'CONFIRMED'
   const removed = item.value === null
+  const paired = quick && item.canConfirm && !done && !removed
   const acknowledge = (pending: boolean) =>
-    done ? null : item.canConfirm ? (
+    done || paired ? null : item.canConfirm ? (
       <button
         className={s.confirm}
         disabled={disabled || pending}
@@ -289,7 +308,13 @@ function FieldRow({
       <small>Chỉ xem</small>
     )
   return (
-    <div className={s.row} data-entry-index={index} data-removed={removed} data-state={item.status}>
+    <div
+      className={s.row}
+      data-entry-index={index}
+      data-compact={paired || (done && !removed)}
+      data-removed={removed}
+      data-state={item.status}
+    >
       <div className={s.title}>
         <strong>{name}</strong>
         <span>
@@ -301,12 +326,7 @@ function FieldRow({
       {item.value === null ? (
         acknowledge(false)
       ) : (
-        <CopyField
-          label={name}
-          value={item.value}
-          disabled={disabled}
-          onReview={quick && item.canConfirm && !done ? review : undefined}
-        >
+        <CopyField label={name} value={item.value} disabled={disabled} onReview={paired ? review : undefined}>
           {acknowledge}
         </CopyField>
       )}

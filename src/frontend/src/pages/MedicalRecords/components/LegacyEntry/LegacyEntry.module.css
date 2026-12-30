@@ -155,20 +155,57 @@
   min-height: 44px;
 }
 
-.quick.quick {
-  display: flex;
-  align-items: center;
-  flex-direction: row;
-  gap: 8px;
-  min-height: 44px;
-  font-size: 14px;
-  cursor: pointer;
+.progress .count {
+  font-size: var(--cf-body);
+  font-weight: 700;
+  border-radius: var(--cf-radius);
 }
-.quick.quick input {
-  width: 18px;
-  height: 18px;
-  min-height: 0;
-  accent-color: var(--cf-green);
+.count:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.row[data-compact='true'] {
+  grid-template-columns: minmax(0, 1fr) 132px;
+  align-items: center;
+  gap: 4px 8px;
+}
+.row[data-compact='true'] .title,
+.row[data-compact='true'] textarea,
+.row[data-compact='true'] > small {
+  grid-column: 1 / -1;
+}
+.row[data-compact='true'] > div:last-child {
+  grid-column: 2;
+  margin: 0;
+}
+.row[data-compact='true'] button {
+  width: 100%;
+  padding-inline: 6px;
+  min-width: 0;
+}
+.row[data-compact='true']:not([data-state='CONFIRMED']) button {
+  background: var(--cf-tint);
+  color: var(--cf-green);
+  border-color: transparent;
+}
+.row[data-compact='true'] button:hover:enabled {
+  background: var(--cf-selected);
+}
+@media (max-width: 360px) {
+  .row[data-compact='true'] {
+    grid-template-columns: minmax(0, 1fr) 112px;
+  }
+  .row[data-compact='true'] p {
+    font-size: 15px;
+  }
+  .row[data-compact='true'] button {
+    font-size: 13px;
+    padding-inline: 3px;
+    gap: 4px;
+  }
+  .row[data-compact='true'] button svg {
+    display: none;
+  }
 }
 .check textarea {
   width: 100%;
