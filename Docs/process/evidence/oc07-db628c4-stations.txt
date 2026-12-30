@@ -1,0 +1,66 @@
+8.22 · daily and catch-up in UTC, one verified base warns SECOND_COPY_PENDING on create and retry
+8.23 · daily and catch-up refused with SPACE, both encrypted bases and manifests unchanged
+8.23 · overlapping directories, PGDATA and wrong passfile refused OK
+8.23 · changed staging payload rejected before publication, both prior bases retained
+8.24 · sampled volume delta rotate { samples: 68, peakDelta: 113414144, elapsedMs: 7480 }
+8.23 · only days 02 and 03 kept, day 02 byte-identical, no stale warning
+8.22 · UTC process, dedicated replication role, daily + catch-up, no duplicate on restart OK
+8.22/23 · 3 bases, 2 retained, duplicate scheduling, low space, failed run and catch-up OK
+8.11/12 · 20 HTTPS sessions + SSE, six positions win32 10.0.26300 AMD Ryzen 7 8845HS w/ Radeon 780M Graphics      16 threads 15 GiB v24.21.0
+8.12 first { ok: 20, errors: 0, p50ms: 323, p95ms: 367, nodeRssMiB: 134 }
+8.12 repeat { ok: 120, errors: 0, p50ms: 132, p95ms: 180, nodeRssMiB: 159 }
+8.24 · sampled volume delta load-station { samples: 48, peakDelta: 113602560, elapsedMs: 5652 }
+8.12 backup job { ok: 400, errors: 0, p50ms: 163, p95ms: 202, nodeRssMiB: 184 }
+8.11 · one revoked, 19 still authorized, stream termination including transaction, ms 10
+8.12 · local portal 20 sessions 4 board entries 10 resources
+8.12 · cold {"search":{"ok":4,"p50":277,"p95":345},"plan":{"ok":1,"p50":419,"p95":419},"forecast":{"ok":1,"p50":238,"p95":238},"list":{"ok":14,"p50":332,"p95":405},"forecastStatus":["UNCERTAIN"],"totals":["3/0/0/3/2"],"errors":0,"nodeRssMiB":205}
+8.12 · repeated {"search":{"ok":40,"p50":57,"p95":71},"plan":{"ok":10,"p50":74,"p95":95},"forecast":{"ok":10,"p50":191,"p95":229},"list":{"ok":140,"p50":39,"p95":61},"forecastStatus":["UNCERTAIN"],"totals":["3/0/0/3/2"],"errors":0,"nodeRssMiB":210}
+8.24 · sampled volume delta load-portal { samples: 154, peakDelta: 124354560, elapsedMs: 16722 }
+8.12 · backup {"search":{"ok":148,"p50":119,"p95":153},"plan":{"ok":37,"p50":156,"p95":211},"forecast":{"ok":37,"p50":371,"p95":426},"list":{"ok":518,"p50":84,"p95":123},"forecastStatus":["UNCERTAIN"],"totals":["3/0/0/3/2"],"errors":0,"nodeRssMiB":296}
+8.12 · no writes to schedule, orders or holds OK
+8.12 · reports + portal 20 sessions 11 board entries 10 resources
+8.12 · reports-cold {"search":{"ok":4,"p50":246,"p95":309},"plan":{"ok":1,"p50":482,"p95":482},"forecast":{"ok":1,"p50":669,"p95":669},"list":{"ok":12,"p50":348,"p95":392},"day":{"ok":2,"p50":58,"p95":86},"listExits":{"ok":2,"p50":13,"p95":14},"course":{"ok":2,"p50":18,"p95":18},"kpi":{"ok":2,"p50":32,"p95":53},"forecastStatus":["UNCERTAIN"],"totals":["9/2/1/6/2"],"errors":0,"nodeRssMiB":311}
+8.12 · reports-repeated {"search":{"ok":40,"p50":65,"p95":85},"plan":{"ok":10,"p50":125,"p95":157},"forecast":{"ok":10,"p50":274,"p95":304},"list":{"ok":120,"p50":51,"p95":74},"day":{"ok":20,"p50":55,"p95":81},"listExits":{"ok":20,"p50":16,"p95":32},"course":{"ok":20,"p50":17,"p95":21},"kpi":{"ok":20,"p50":21,"p95":31},"forecastStatus":["UNCERTAIN"],"totals":["9/2/1/6/2"],"errors":0,"nodeRssMiB":331}
+8.24 · sampled volume delta load-reports { samples: 72, peakDelta: 137191424, elapsedMs: 7496 }
+8.12 · reports-backup {"search":{"ok":76,"p50":77,"p95":188},"plan":{"ok":19,"p50":169,"p95":265},"forecast":{"ok":19,"p50":317,"p95":405},"list":{"ok":228,"p50":54,"p95":83},"day":{"ok":38,"p50":61,"p95":94},"listExits":{"ok":38,"p50":22,"p95":135},"course":{"ok":38,"p50":20,"p95":57},"kpi":{"ok":38,"p50":24,"p95":30},"forecastStatus":["UNCERTAIN"],"totals":["9/2/1/6/2"],"errors":0,"nodeRssMiB":345}
+8.12 · no writes to schedule, orders or holds OK
+8.24 · sampled volume delta load-writes { samples: 63, peakDelta: 123650048, elapsedMs: 6557 }
+8.12 writes {"elapsedMs":6648,"conflicts":["STALE_REVISION"],"backup":true,"overlap":9,"samples":{"auth/login/200":{"count":6,"p50":407,"p95":426,"max":426},"flow/200":{"count":2,"p50":5,"p95":178,"max":178},"reports/discharges/200":{"count":52,"p50":40,"p95":129,"max":270},"reports/daily-executions/200":{"count":26,"p50":42,"p95":101,"max":235},"reports/kpis/200":{"count":26,"p50":56,"p95":129,"max":274},"ALLOCATE/200":{"count":2,"p50":10,"p95":198,"max":198},"ALLOCATE/409":{"count":2,"p50":120,"p95":344,"max":344},"CREATE_PATIENT/200":{"count":40,"p50":52,"p95":84,"max":97},"CHECK_IN/200":{"count":4,"p50":10,"p95":105,"max":105}}}
+8.24 · sampled volume delta committed-base { samples: 59, peakDelta: 122458112, elapsedMs: 6343 }
+8.24 · sampled volume delta committed-restore { samples: 146, peakDelta: 178073600, elapsedMs: 16064 }
+8.12 · committed writer schema restored, all 54 table counts and digests match
+8.5 · two in-flight writes rolled back at shutdown, committed source preserved
+8.22 · startup before PostgreSQL, retry and verify existing pair OK
+5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 54
+8.24 · sampled volume delta restore-1 { samples: 63, peakDelta: 113790976, elapsedMs: 6748 }
+8.24 1 {
+  tables: '54',
+  patients: '10',
+  visits: '10',
+  orders: '7',
+  positions: '13',
+  logs: '19',
+  elapsedMs: 9014,
+  archiveBytes: 56678400,
+  clusterBytes: 73104398
+}
+8.24 · sampled volume delta restore-2 { samples: 57, peakDelta: 113594368, elapsedMs: 6127 }
+8.5 · new receipt and board revision detected, stale candidate excluded
+8.24 2 {
+  tables: '54',
+  patients: '10',
+  visits: '10',
+  orders: '7',
+  positions: '13',
+  logs: '19',
+  elapsedMs: 8160,
+  archiveBytes: 56688640,
+  clusterBytes: 73120786
+}
+8.5 · workload after backup, no candidate released
+8.24 · sampled bytes, not continuous high-water marks {
+  source: 95876489,
+  retainedPair: 113368962,
+  firstTwoBaseRuns: 311915446,
+  twoRestoreWorkspace: 1060363098
+}

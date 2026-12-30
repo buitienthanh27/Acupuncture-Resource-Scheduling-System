@@ -35,12 +35,20 @@ export async function competingReviews({ reviewer, racer, queue, write, click, c
   // stations, rather than assuming an independent API read refreshed either form.
   const states = await Promise.all(
     stations.map(async ({ page }) => {
-      const [response] = await Promise.all([
-        page.waitForResponse((r) => r.url().endsWith('/api/v1/clinical-reviews') && r.request().method() === 'GET'),
-        page.reload()
-      ])
-      assert.equal(response.status(), 200)
-      return response.json()
+      // A late response from the document being replaced can arrive while reload is starting.
+      // Bind to the GET issued by the new main frame, then read that response before interacting.
+      const readQueue = async () => {
+        await page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
+        const request = await page.waitForRequest(
+          (r) => r.method() === 'GET' && r.url().endsWith('/api/v1/clinical-reviews') && r.frame() === page.mainFrame()
+        )
+        const response = await request.response()
+        assert.ok(response)
+        assert.equal(response.status(), 200)
+        return response.json()
+      }
+      const [state] = await Promise.all([readQueue(), page.reload()])
+      return state
     })
   )
   for (const [i, x] of stations.entries()) {
@@ -107,8 +115,8 @@ export async function competingReviews({ reviewer, racer, queue, write, click, c
     else assert.equal((await retry.json()).error.code, 'STALE_REVISION')
     assert.ok(!(await queue(x)).items.some((r) => r.id === reviewId))
     await x.page.getByText('Nội dung này đã rời hàng chờ.').waitFor()
-    assert.equal(await x.page.getByText('Chưa có nội dung cần quyền của anh/chị.').count(),0)
-    assert.equal(await x.page.getByText(/Yêu cầu đã thay đổi/).count(),0)
+    assert.equal(await x.page.getByText('Chưa có nội dung cần quyền của anh/chị.').count(), 0)
+    assert.equal(await x.page.getByText(/Yêu cầu đã thay đổi/).count(), 0)
     await layout(x, i === win ? 'da-ghi' : 'doc-lai')
   }
   assert.deepEqual(await snapshot(), after)

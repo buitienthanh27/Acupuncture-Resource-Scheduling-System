@@ -1,0 +1,289 @@
+{
+  "scope": "local-synthetic-only",
+  "started": "2026-12-30T08:16:15.764Z",
+  "finished": "2026-12-30T08:17:14.094Z",
+  "browserName": "159.0.8154.113",
+  "records": 100000,
+  "lookupPlans": [
+    {
+      "stage": "bulk",
+      "example": 1,
+      "median": {
+        "ms": 151.982,
+        "hit": 1451,
+        "read": 0,
+        "seq": [
+          "patients"
+        ],
+        "indexes": [
+          "patient_national_ids_national_id_key",
+          "ux_one_open_course_per_patient"
+        ]
+      }
+    },
+    {
+      "stage": "bulk",
+      "example": 2,
+      "median": {
+        "ms": 148.323,
+        "hit": 1451,
+        "read": 0,
+        "seq": [
+          "patients"
+        ],
+        "indexes": [
+          "patient_national_ids_national_id_key",
+          "ux_one_open_course_per_patient"
+        ]
+      }
+    },
+    {
+      "stage": "bulk",
+      "example": 3,
+      "median": {
+        "ms": 148.625,
+        "hit": 1451,
+        "read": 0,
+        "seq": [
+          "patients"
+        ],
+        "indexes": [
+          "patient_national_ids_national_id_key",
+          "ux_one_open_course_per_patient"
+        ]
+      }
+    },
+    {
+      "stage": "maintained",
+      "example": 1,
+      "median": {
+        "ms": 1.289,
+        "hit": 107,
+        "read": 0,
+        "seq": [],
+        "indexes": [
+          "patient_national_ids_national_id_key",
+          "patient_codes_search",
+          "patient_codes_search",
+          "idx_patients_name_trgm",
+          "idx_patients_phone_trgm",
+          "patients_pkey",
+          "ux_one_open_course_per_patient"
+        ]
+      }
+    },
+    {
+      "stage": "maintained",
+      "example": 2,
+      "median": {
+        "ms": 0.958,
+        "hit": 112,
+        "read": 0,
+        "seq": [],
+        "indexes": [
+          "patient_national_ids_national_id_key",
+          "patient_codes_search",
+          "patient_codes_search",
+          "idx_patients_name_trgm",
+          "idx_patients_phone_trgm",
+          "patients_pkey",
+          "ux_one_open_course_per_patient"
+        ]
+      }
+    },
+    {
+      "stage": "maintained",
+      "example": 3,
+      "median": {
+        "ms": 0.986,
+        "hit": 118,
+        "read": 0,
+        "seq": [],
+        "indexes": [
+          "patient_national_ids_national_id_key",
+          "patient_codes_search",
+          "patient_codes_search",
+          "idx_patients_name_trgm",
+          "idx_patients_phone_trgm",
+          "patients_pkey",
+          "ux_one_open_course_per_patient"
+        ]
+      }
+    }
+  ],
+  "reportPatients": 120,
+  "completed": 121,
+  "employeeContributions": 122,
+  "apiClients": 18,
+  "browserContexts": 2,
+  "positions": 6,
+  "first": 1,
+  "repeat": 20,
+  "measuredMs": 22941,
+  "nodeCpuMs": 13406,
+  "schemaBytes": 299368448,
+  "batches": 84,
+  "httpSamples": 1512,
+  "browserBackgroundSamples": 84,
+  "uiSamples": 84,
+  "errors": 0,
+  "peakNodeRssMiB": 377,
+  "samples": {
+    "first.http.daily": {
+      "samples": 2,
+      "p50": 66.21,
+      "p95": 165.68,
+      "max": 165.68
+    },
+    "first.http.search": {
+      "samples": 12,
+      "p50": 79,
+      "p95": 476.79,
+      "max": 476.79
+    },
+    "first.http.worklist": {
+      "samples": 40,
+      "p50": 57.8,
+      "p95": 490.63,
+      "max": 499.95
+    },
+    "first.http.detail": {
+      "samples": 2,
+      "p50": 128.58,
+      "p95": 442.86,
+      "max": 442.86
+    },
+    "first.background.daily": {
+      "samples": 2,
+      "p50": 79.63,
+      "p95": 598.19,
+      "max": 598.19
+    },
+    "first.ui.desktop.daily": {
+      "samples": 1,
+      "p50": 622.24,
+      "p95": 622.24,
+      "max": 622.24
+    },
+    "first.http.plan": {
+      "samples": 12,
+      "p50": 278.84,
+      "p95": 768.16,
+      "max": 768.16
+    },
+    "first.http.discharges": {
+      "samples": 2,
+      "p50": 44.41,
+      "p95": 75.97,
+      "max": 75.97
+    },
+    "first.background.discharges": {
+      "samples": 2,
+      "p50": 51.95,
+      "p95": 109.34,
+      "max": 109.34
+    },
+    "first.ui.desktop.discharges": {
+      "samples": 1,
+      "p50": 133.71,
+      "p95": 133.71,
+      "max": 133.71
+    },
+    "first.http.kpi": {
+      "samples": 2,
+      "p50": 138.64,
+      "p95": 146.88,
+      "max": 146.88
+    },
+    "first.ui.mobile.daily": {
+      "samples": 1,
+      "p50": 132,
+      "p95": 132,
+      "max": 132
+    },
+    "first.ui.mobile.discharges": {
+      "samples": 1,
+      "p50": 129.74,
+      "p95": 129.74,
+      "max": 129.74
+    },
+    "repeat.http.worklist": {
+      "samples": 800,
+      "p50": 36.7,
+      "p95": 58.98,
+      "max": 79.05
+    },
+    "repeat.http.daily": {
+      "samples": 40,
+      "p50": 53.06,
+      "p95": 63.51,
+      "max": 64.98
+    },
+    "repeat.http.search": {
+      "samples": 240,
+      "p50": 57.22,
+      "p95": 71.71,
+      "max": 80.92
+    },
+    "repeat.background.daily": {
+      "samples": 40,
+      "p50": 60.73,
+      "p95": 72.15,
+      "max": 78.56
+    },
+    "repeat.http.detail": {
+      "samples": 40,
+      "p50": 70.66,
+      "p95": 82.16,
+      "max": 86.62
+    },
+    "repeat.ui.desktop.daily": {
+      "samples": 20,
+      "p50": 115.27,
+      "p95": 129.66,
+      "max": 131.58
+    },
+    "repeat.http.plan": {
+      "samples": 240,
+      "p50": 233.52,
+      "p95": 264.62,
+      "max": 310.3
+    },
+    "repeat.http.discharges": {
+      "samples": 40,
+      "p50": 33.81,
+      "p95": 42.21,
+      "max": 43.5
+    },
+    "repeat.background.discharges": {
+      "samples": 40,
+      "p50": 40.91,
+      "p95": 51.13,
+      "max": 75.29
+    },
+    "repeat.ui.desktop.discharges": {
+      "samples": 20,
+      "p50": 99.32,
+      "p95": 119.21,
+      "max": 125.81
+    },
+    "repeat.http.kpi": {
+      "samples": 40,
+      "p50": 113.53,
+      "p95": 214.84,
+      "max": 223.06
+    },
+    "repeat.ui.mobile.daily": {
+      "samples": 20,
+      "p50": 95.23,
+      "p95": 107.16,
+      "max": 108.66
+    },
+    "repeat.ui.mobile.discharges": {
+      "samples": 20,
+      "p50": 91.69,
+      "p95": 104.54,
+      "max": 107.98
+    }
+  }
+}

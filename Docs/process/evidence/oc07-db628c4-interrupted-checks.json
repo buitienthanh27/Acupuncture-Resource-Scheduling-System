@@ -1,0 +1,114 @@
+{
+  "scope": "local-only",
+  "started": "2026-12-30T07:49:51.834Z",
+  "revision": {
+    "head": "db628c47d0c260461b9755f1587fb5e321447265",
+    "modified": false,
+    "sourceSha256": "47a69a407ef7a6a5109def65b128a61cde38cd775ade961285dea93d20e5c1dc"
+  },
+  "checks": [
+    {
+      "name": "lint",
+      "ms": 11255,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "typecheck",
+      "ms": 25912,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "test",
+      "ms": 14815,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "web-build",
+      "ms": 8924,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "candidate-check",
+      "ms": 15652,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "test-pg",
+      "ms": 192026,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "schema-check",
+      "ms": 9148,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "journey",
+      "ms": 66464,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "combined-discharge",
+      "ms": 15488,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "record-recheck",
+      "ms": 21875,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "paper-closure",
+      "ms": 33625,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "shared-exit",
+      "ms": 31454,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "web-access",
+      "ms": 44023,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "report-stations",
+      "ms": 19663,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "upgrade-stations",
+      "ms": 13241,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "station-rights",
+      "ms": 28991,
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "review-race",
+      "ms": 16490,
+      "exit": 1,
+      "signal": null
+    }
+  ],
+  "passed": false
+}

@@ -471,6 +471,8 @@ Loại việc trong CSDL vẫn là RECORDS. Kiểm vị trí đang mở, ngườ
 
 ### Chuẩn bị 9.4 · LAN-06-S1 · Tự động hóa trên main
 
+[Phạm vi phát hành đầu](../../../Docs/process/oc07-first-release.md) tách theo nghĩa vụ cần thử. Với mỗi mã hỗn hợp, kiểm phần áp dụng và giữ mở phần hoãn. Đối chiếu bằng `npm run review:scope`. Chỉ dùng đo tải HTTP, giao diện và biên bản G5 sạch làm bằng chứng local theo LAN-06-S1/S3. Quyết định G6 vẫn thuộc người duyệt.
+
 CI chạy kiểm thử và đóng gói từ cùng một bản nguồn. Chỉ chuyển gói đúng SHA và dấu kiểm tới môi trường UAT được bật riêng, khóa theo máy và dừng khi môi trường, phiên bản dữ liệu hoặc kiểm tra trạm không khớp. Không thay quyết định G6 hay tự động hóa 9.5. [Hướng dẫn](../../../deploy/uat/README.md) · [Ca tại cơ sở](../../../Docs/process/evidence/oc07-94-vps.md).
 
 8.12 và 9.4 dùng ngân sách thử 4 GiB RAM và 50 GB SSD. Khảo sát chỉ đọc trước trên VPS miễn phí 16 GB đang có hai dự án. Máy này chỉ dùng cho UAT với dữ liệu giả. Chọn mua VPS riêng cho khách hàng sau khi đo và kiểm lại trên hạ tầng đích trước G6. Tách cụm PostgreSQL, mount, nhóm systemd và khóa bot. Dùng loopback cùng đường hầm SSH cho lần đầu. Mẫu thử chọn 18444 vì 18443 đã có dịch vụ. Cấu hình có cổng tường minh giữ đúng cổng đã duyệt và chặn khi bị chiếm. Tài khoản khảo sát không nhận quyền triển khai. Không chiếm 80/443, không thay dịch vụ sẵn có. Đo nền và đo tăng thêm, chốt ngưỡng rồi đo lại trước khi kết luận. Thiếu cách ly thì dừng trước cài đặt.

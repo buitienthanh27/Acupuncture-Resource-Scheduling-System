@@ -1,5 +1,7 @@
 # OC-07 · 73 mục còn mở trước khi xét phát hành
 
+[Phạm vi đợt đầu](../oc07-first-release.md) · `npm run review:scope` đối chiếu các mã còn mở với [sổ hiện trường](oc07-onsite-remaining.md) và [17 mã hỗn hợp](oc07-mixed-audit.md). [Bằng chứng db628c4](oc07-db628c4-local.md).
+
 Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005) ngày 30/12/2026. Có 187/260 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md), [7.56–7.59 kiểm ngày 30/12](oc07-p1-web.md) và [7.60 giữ chỗ chuyển giường](oc07-transfer-hold.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
 
 [Tách riêng các mục cần hiện trường](oc07-onsite-remaining.md) · **33 mục** chờ bằng chứng, hạ tầng hoặc kiểm thực tế. **3 mục** thuộc các cổng phát hành. **20 mục** hoãn toàn phần. **17 mục** có cả phần đang áp dụng và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
