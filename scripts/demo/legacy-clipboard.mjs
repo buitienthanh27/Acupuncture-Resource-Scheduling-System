@@ -22,8 +22,10 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   }
   const confirm=async(label,final='Xác nhận đã nhập',quick=false)=>{
     if(!quick) await (final==='Xác nhận đã kiểm' ? button(sheet,'Đã kiểm ngày cũ · '+label) : act(label)).click()
-    const [response]=await Promise.all([
-      page.waitForResponse(r=>r.url().endsWith('/legacy-entry/confirm')),
+    // The receipt invalidates fields via SSE. Read the updated revision before opening the next dialog.
+    const [response, freshRead] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith('/legacy-entry/confirm')),
+      page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/legacy-entry/fields')),
       button(ask,final).click(),
     ])
     assert.equal(response.status(),200,await response.text())
@@ -47,6 +49,16 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
     })
     assert.deepEqual(Object.keys(command).sort(),['compared','courseId','day','expectedConfigVersion',
       'expectedRecoveryEpoch','field','patientId','revision','sourceId','visitId'])
+    assert.equal(freshRead.status(), 200)
+    const view = await freshRead.json()
+    assert.equal(view.visitId, target.visitId)
+    assert.equal(view.courseId, target.courseId)
+    assert.equal(view.patientId, target.patientId)
+    assert.equal(view.day, target.day)
+    const updated = view.items.find((i) => i.sourceId === command.sourceId && i.field === command.field)
+    assert.equal(updated?.status, 'CONFIRMED')
+    assert.equal(updated.last.recordedAt, receipt.recordedAt)
+    await sheet.getByRole('button', { name: 'Tải lại dữ liệu cần nhập' }).waitFor()
     const submitted = quick ? button(sheet,'Chép và kiểm ' + label)
       : final === 'Xác nhận đã kiểm' ? button(sheet,'Đã kiểm ngày cũ · '+label) : act(label)
     await submitted.waitFor({state:'detached'})

@@ -258,7 +258,12 @@ async function checkNextDay({b,station,fixture,button,write,board,touchDispatch}
     JOIN visits v ON v.id=s.visit_id JOIN patients p ON p.id=v.patient_id WHERE p.internal_code='CF7-04'`)).rows
   const inProgress=await live()
   await showStation(b.page)
-  await button(b,'Cập nhật danh sách').click()
+  const [freshRead] = await Promise.all([
+    b.page.waitForResponse((r) => r.request().method() === 'GET' && r.url() === b.origin + '/api/v1/flow'),
+    button(b, 'Cập nhật danh sách').click()
+  ])
+  assert.equal(freshRead.status(), 200)
+  assert.ok((await freshRead.json()).tasks.some((member) => member.code === 'CF7-T1' && member.exam))
   const tasks=button(b,'Nhận việc')
   await tasks.press('Enter')
   const panel=b.page.getByRole('dialog',{name:'Nhận việc'})
@@ -269,7 +274,13 @@ async function checkNextDay({b,station,fixture,button,write,board,touchDispatch}
   await panel.getByText('Không tìm thấy nhân viên phù hợp.').waitFor()
   await search.fill('ky thuat vien mau a')
   await exam.and(panel.locator('[aria-checked=true][aria-disabled=false]')).waitFor()
-  await exam.press('Space')
+  await exam.focus()
+  assert.ok(await exam.evaluate((el) => document.activeElement === el))
+  const [saved] = await Promise.all([
+    b.page.waitForResponse((r) => r.request().method() === 'POST' && r.url() === b.origin + '/api/v1/shift/current'),
+    b.page.keyboard.press('Space')
+  ])
+  assert.equal(saved.status(), 200)
   await exam.and(panel.locator('[aria-checked=false]')).waitFor()
   assert.equal(await treat.getAttribute('aria-checked'), 'true')
   await search.fill('')

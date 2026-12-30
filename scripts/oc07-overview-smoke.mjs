@@ -122,8 +122,10 @@ async function testReports({pool,page,shot,desk,demo}){
     assert.ok([401,403,404].includes((await desk.request.get(demo.origin+'/api/v1/reports/discharges'+suffix)).status()))
   for(const [tab,label] of [['daily','Báo cáo ngày'],['discharges','Bệnh nhân ra viện']]){
     await page.getByRole('link',{name:label,exact:true}).click()
-    const patient=(tab==='daily'?page.getByRole('row').filter({hasText:'+1'}):page)
-      .getByRole('button',{name:'Người bệnh mẫu 12'})
+    // A router transition may leave the previous table visible after the URL changes.
+    const report = page.locator('main[data-report="' + tab + '"]')
+    const patient = (tab === 'daily' ? report.getByRole('row').filter({ hasText: '+1' }) : report)
+      .getByRole('button', { name: 'Người bệnh mẫu 12', exact: true })
     await patient.waitFor()
     if(tab==='daily'){
       assert.equal(await page.locator('tbody tr').count(),2)
