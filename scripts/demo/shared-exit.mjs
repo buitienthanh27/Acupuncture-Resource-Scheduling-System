@@ -65,6 +65,13 @@ export async function exerciseSharedExit({ fixture, station, c, id, click, confi
   console.info('POS-14-S1 · Phiên bản công đoạn đổi từ máy khác, xác nhận cũ bị khóa')
 
   const path = '**/api/v1/flow/completion-exit/*/confirm'
+  // A tab opened *before* leaving must hide the task even without another round trip.
+  const sibling = await c.page.context().newPage()
+  await sibling.goto(c.origin + '/worklist')
+  await patient({ page: sibling }).click()
+  await sibling.getByRole('button', { name: 'Hoàn tất Thiết lập', disabled: false }).waitFor()
+  await sibling.route('**/api/v1/**', (route) => route.abort('internetdisconnected'))
+  await showStation(c.page)
   let release
   const lost = new Promise((resolve) => {
     release = resolve
@@ -104,6 +111,11 @@ export async function exerciseSharedExit({ fixture, station, c, id, click, confi
     await c.page.getByText(/đăng nhập lại bằng tài khoản vừa thao tác để đối chiếu/).waitFor()
     assert.equal(await c.page.locator('[data-clinical-workspace]').count(), 0)
     assert.equal(await c.page.getByText(reason, { exact: true }).count(), 0)
+    await sibling.getByRole('heading', { name: 'Đăng nhập hệ thống' }).waitFor({ timeout: 5000 })
+    assert.equal(await sibling.locator('[data-clinical-workspace]').count(), 0)
+    assert.doesNotMatch(await sibling.locator('body').innerText(), /CF7-01|Người bệnh mẫu|Hoàn tất Thiết lập/)
+    console.info('8.16 · Tab cũ đã ẩn lượt và về đăng nhập khi không thể đọc lại API')
+    await layout({ page: sibling }, 'roi-may-tab-cu')
     await layout(c, 'roi-may-an-du-lieu')
     assert.equal((await c.get('flow/' + id)).status(), 401)
     assert.equal((await c.get('auth/csrf')).status(), 401)
@@ -120,6 +132,7 @@ export async function exerciseSharedExit({ fixture, station, c, id, click, confi
     }
   } finally {
     release()
+    await sibling.close()
   }
   await loginTitle.waitFor()
 

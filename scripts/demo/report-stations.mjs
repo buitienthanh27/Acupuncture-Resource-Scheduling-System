@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import {createHash} from 'node:crypto'
 import {strFromU8,unzipSync} from 'fflate'
 import {reportReference,verifyReportRows} from './report-sample.mjs'
@@ -23,31 +25,68 @@ const rev=async pool=>(await pool.query(`SELECT board_revision::text AS board,co
 const exportsCount=async pool=>(await pool.query(`SELECT count(*) AS n FROM audit_logs
   WHERE action_code IN ('DAILY_EXPORT_ISSUED','DISCHARGE_EXPORT_ISSUED','KPI_EXPORT_ISSUED')`)).rows[0].n
 
-// Only inspect the two internally generated files of this disposable fixture.
-async function sheet(pool,client,username,path,daily,revision){
-  const res=await client.get(api+path)
-  assert.equal(res.status(),200)
-  assert.match(res.headers()['cache-control'],/no-store/)
-  const id=res.headers()['x-export-id']
+// Only inspect the internally generated workbooks of this disposable fixture.
+async function issuedWorkbook(pool, client, username, path, event, revision) {
+  const res = await client.get(api + path)
+  assert.equal(res.status(), 200)
+  assert.match(res.headers()['cache-control'], /no-store/)
+  const id = res.headers()['x-export-id']
   assert.ok(id)
-  const bytes=await res.body()
-  const {rows}=await pool.query(`SELECT a.after_state AS receipt,u.username FROM audit_logs a
+  const bytes = await res.body()
+  const { rows } = await pool.query(
+    `SELECT a.after_state AS receipt,u.username FROM audit_logs a
     JOIN users u ON u.id=a.actor_user_id WHERE a.action_code=$1 AND
-    (a.entity_id=$2 OR a.after_state->>'exportId'=$2)`,[daily?'DAILY_EXPORT_ISSUED':'DISCHARGE_EXPORT_ISSUED',id])
-  assert.equal(rows.length,1)
-  assert.equal(rows[0].username,username)
-  const {receipt}=rows[0]
-  assert.equal(receipt.sha256,createHash('sha256').update(bytes).digest('hex'))
-  assert.equal(receipt.revision,revision)
-  assert.equal(receipt.rowCount,daily?2:1)
-  if(!daily)assert.equal(receipt.executions,2)
-  const zip=unzipSync(bytes)
-  const read=n=>strFromU8(zip['xl/worksheets/sheet'+n+'.xml'])
-  const summary=read(1),details=daily?summary:read(2)
-  assert.doesNotMatch(details,/<f[ >]|allocation|đơn giá|tiền công/i)
-  const data=details.match(/<row .*?<\/row>/gs).slice(1)
-  assert.equal(data.length,2)
-  return {summary,details,data}
+    (a.entity_id=$2 OR a.after_state->>'exportId'=$2)`,
+    [event, id]
+  )
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].username, username)
+  const { receipt } = rows[0]
+  assert.equal(receipt.sha256, createHash('sha256').update(bytes).digest('hex'))
+  assert.equal(receipt.revision, revision)
+  const zip = unzipSync(bytes)
+  return { receipt, read: (n) => strFromU8(zip['xl/worksheets/sheet' + n + '.xml']) }
+}
+
+async function kpiSheet(pool, client, username, path, kpi) {
+  const { receipt, read } = await issuedWorkbook(pool, client, username, path, 'KPI_EXPORT_ISSUED', kpi.revision)
+  const rows = read(1)
+    .match(/<row .*?<\/row>/gs)
+    .slice(1)
+  assert.equal(rows.length, receipt.rowCount)
+  const metadata = read(2).match(/<row .*?<\/row>/gs)
+  const versions = metadata.filter((row) => row.includes('>Phiên bản dữ liệu</t>'))
+  assert.equal(versions.length, 1)
+  assert.ok(versions[0].includes('>' + kpi.revision + '</t>'))
+  const { beds, waiting } = kpi.live
+  // Compare counts, since durations can advance between requests.
+  const totals = {
+    'Có mặt đang chờ': waiting.total,
+    'Giường hoạt động': beds.active,
+    'Đang điều trị': beds.treating,
+    'Sẵn sàng': beds.ready,
+    'Đã giữ': beds.reserved,
+    'Đang vệ sinh': beds.cleaning
+  }
+  for (const [label, value] of Object.entries(totals)) {
+    const matches = rows.filter((row) => row.includes('>Lúc cập nhật</t>') && row.includes('>' + label + '</t>'))
+    assert.equal(matches.length, 1, label)
+    assert.ok(matches[0].includes('<v>' + value + '</v>'), label)
+  }
+  return totals
+}
+
+async function sheet(pool, client, username, path, daily, revision) {
+  const event = daily ? 'DAILY_EXPORT_ISSUED' : 'DISCHARGE_EXPORT_ISSUED'
+  const { receipt, read } = await issuedWorkbook(pool, client, username, path, event, revision)
+  assert.equal(receipt.rowCount, daily ? 2 : 1)
+  if (!daily) assert.equal(receipt.executions, 2)
+  const summary = read(1),
+    details = daily ? summary : read(2)
+  assert.doesNotMatch(details, /<f[ >]|allocation|đơn giá|tiền công/i)
+  const data = details.match(/<row .*?<\/row>/gs).slice(1)
+  assert.equal(data.length, 2)
+  return { summary, details, data }
 }
 async function compare({pool,client,username,paths,source,revision}){
   const day=await json(client,paths.day)
@@ -55,6 +94,7 @@ async function compare({pool,client,username,paths,source,revision}){
   const detail=await json(client,paths.detail)
   const kpi=await json(client,paths.kpi)
   verifyReportRows({day,list,detail,kpi},source,revision)
+  const live=await kpiSheet(pool,client,username,paths.kpiFile,kpi)
   const daily=await sheet(pool,client,username,paths.dailyFile,true,revision.board)
   const exit=await sheet(pool,client,username,paths.exitFile,false,revision.board)
   assert.ok(exit.summary.includes(source[0].course)&&exit.summary.includes('Chờ ra viện'))
@@ -69,7 +109,7 @@ async function compare({pool,client,username,paths,source,revision}){
     }
   }
   assert.deepEqual(await rev(pool),revision)
-  return {rows:day.rows,course:detail.course,daily:daily.details,exit:exit.details,summary:exit.summary}
+  return {live,rows:day.rows,course:detail.course,daily:daily.details,exit:exit.details,summary:exit.summary}
 }
 
 export async function checkReportStations({pool,page,shot,browser,demo,technician,course,today}){
@@ -87,11 +127,26 @@ export async function checkReportStations({pool,page,shot,browser,demo,technicia
     await remote.waitForURL('/board')
     const base={paths,pool,source}
     const a={client:page.request,username:'owner'},b={client:remote.request,username:'leader'}
-    const check=async revision=>{
-      const left=await compare({...base,...a,revision})
-      const right=await compare({...base,...b,revision})
-      assert.deepEqual(left,right)
-      console.info('8.17 · Two stations, two reports, 2 executions, 3 staff entries, 4 verified XLSX receipts',revision)
+    const revisions = []
+    const check = async (revision) => {
+      const initialCount = Number(await exportsCount(pool))
+      const left = await compare({ ...base, ...a, revision })
+      const right = await compare({ ...base, ...b, revision })
+      assert.deepEqual(left, right)
+      const receipts = Number(await exportsCount(pool)) - initialCount
+      assert.equal(receipts, 6)
+      revisions.push({
+        ...revision,
+        stations: 2,
+        receipts,
+        executions: left.rows.length,
+        staffEntries: left.rows.flatMap((row) => row.staff).length,
+        live: left.live
+      })
+      console.info(
+        '8.17 · Two stations, KPI + two reports, 2 executions, 3 staff entries, 6 verified XLSX receipts',
+        revision
+      )
       return left
     }
     const start=await rev(pool)
@@ -104,6 +159,10 @@ export async function checkReportStations({pool,page,shot,browser,demo,technicia
     await shot({page:remote},'station-b-daily1024')
     await changeAndRevoke({page,remote,a,b,pool,paths,demo,shot,start,before,check,source})
     assert.deepEqual(errors,[])
+    if (process.env.CLINICFLOW_SHOTS) {
+      const file = join(process.env.CLINICFLOW_SHOTS, 'report-revisions.json')
+      await writeFile(file, JSON.stringify(revisions, null, 2) + '\n')
+    }
   }finally{await context.close()}
 }
 
@@ -164,6 +223,7 @@ async function changeAndRevoke({page,remote,a,b,pool,paths,demo,shot,start,befor
     await page.getByRole('link',{name:'Mở mô phỏng',exact:true}).waitFor()
     const [retry]=await Promise.all([remote.waitForResponse(r=>r.url().endsWith('/simulations/compare')),run.click()])
     assert.equal(retry.status(),200)
+    assert.deepEqual(await check(enabled),before)
     await remote.goto('/reports/discharges')
     await remote.getByRole('button',{name:'Người bệnh mẫu 12'}).waitFor()
     await shot({page:remote},'station-b-exit1024')

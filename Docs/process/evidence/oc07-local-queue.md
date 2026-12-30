@@ -28,6 +28,8 @@
 
 ## Phần đã bổ sung sau rà soát
 
+[Kiểm bổ sung 8.16, 8.17 và 8.25 trên máy thử](oc07-816-817-825-local.md) · 30/12/2026. Đối chiếu tab cũ, Excel KPI theo phiên bản và nhóm điều phối sau khi một quầy đã giữ giường. Giữ nguyên các điều kiện còn thiếu trong bảng trên.
+
 - [1d81fdb · G5 sạch 28 bước và gói GitHub](oc07-1d81fdb-local.md). Sau mốc đó, bổ sung kiểm giao ngày khi cron và chạy bù cùng hoạt động. Cần kiểm lại trên môi trường đích.
 
 [28 bước G5 và kiểm phục hồi riêng](oc07-e5d1e4e-regression.md) · Bổ sung kiểm sổ, đầu ca, chuyển ngày, hồ sơ, ba kỳ và W9 trên máy thử. Cần đúng phiên bản và đủ bằng chứng hiện trường trước 9.4.

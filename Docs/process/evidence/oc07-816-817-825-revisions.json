@@ -1,0 +1,50 @@
+[
+  {
+    "board": "12",
+    "config": 1,
+    "stations": 2,
+    "receipts": 6,
+    "executions": 2,
+    "staffEntries": 3,
+    "live": {
+      "Có mặt đang chờ": 9,
+      "Giường hoạt động": 9,
+      "Đang điều trị": 1,
+      "Sẵn sàng": 5,
+      "Đã giữ": 3,
+      "Đang vệ sinh": 0
+    }
+  },
+  {
+    "board": "13",
+    "config": 2,
+    "stations": 2,
+    "receipts": 6,
+    "executions": 2,
+    "staffEntries": 3,
+    "live": {
+      "Có mặt đang chờ": 9,
+      "Giường hoạt động": 9,
+      "Đang điều trị": 1,
+      "Sẵn sàng": 5,
+      "Đã giữ": 3,
+      "Đang vệ sinh": 0
+    }
+  },
+  {
+    "board": "14",
+    "config": 3,
+    "stations": 2,
+    "receipts": 6,
+    "executions": 2,
+    "staffEntries": 3,
+    "live": {
+      "Có mặt đang chờ": 9,
+      "Giường hoạt động": 9,
+      "Đang điều trị": 1,
+      "Sẵn sàng": 5,
+      "Đã giữ": 3,
+      "Đang vệ sinh": 0
+    }
+  }
+]

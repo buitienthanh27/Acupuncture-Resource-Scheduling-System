@@ -8,6 +8,9 @@ export async function oneBedRace({ desk, other, board, get, write, shot, pool, s
   const { immediate, future, revision } = board.plan
   const ids = [...immediate, ...future].map((x) => x.visit)
   assert.equal(new Set(ids).size, 5)
+  const exams = async () =>
+    (await pool.query('SELECT * FROM initial_examinations WHERE visit_id=ANY($1::uuid[]) ORDER BY id', [ids])).rows
+  const previousExams = await exams()
   const held = async () =>
     (
       await pool.query(
@@ -204,7 +207,74 @@ export async function oneBedRace({ desk, other, board, get, write, shot, pool, s
       assert.deepEqual(await held(), after)
     }
   }
-  console.info(single ? 'POS-28-S8 · one recommended reservation, replay verified, stale group rejected' :
-    '8.25 · LAN-04-S6 · one manual reservation, two stale group requests refused, four unassigned, both boards refreshed'
+  // Only a fresh, explicit review may reserve the two remaining immediate visits.
+  const revised = (await get(desk)).plan
+  assert.equal(revised.immediate.length, 2)
+  const assigned = [proposed, ...revised.immediate]
+  const assignedVisits = assigned.map((item) => item.visit).sort()
+  assert.deepEqual(assignedVisits, immediate.map((item) => item.visit).sort())
+  const page = desk.page
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: 'Phân cả 2 lượt', exact: true }).click()
+  const review = page.getByRole('alertdialog')
+  await review.waitFor()
+  for (const item of [...immediate, ...future]) {
+    const code = jobs.find((job) => job.visitId === item.visit).patientCode
+    assert.equal(
+      (await review.innerText()).includes(code),
+      revised.immediate.some((next) => next.visit === item.visit)
+    )
+  }
+  await shot(desk, 'renewed-pair-1440')
+  assert.deepEqual(await held(), after)
+  const [saved] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/flow')),
+    review.getByRole('button', { name: 'Xác nhận phân giường' }).click()
+  ])
+  assert.equal(saved.status(), 200)
+  const newRequest = saved.request()
+  const newKey = await newRequest.headerValue('idempotency-key')
+  assert.ok(newKey && newKey !== groupKey)
+  const renewed = newRequest.postDataJSON().command
+  assert.equal(renewed.revision, revised.revision)
+  const duplicate = await write(desk, board, renewed, newKey)
+  assert.equal(duplicate.status(), 200)
+  assert.deepEqual(await duplicate.json(), await saved.json())
+  const committed = await held()
+  assert.deepEqual(committed.map((entry) => entry.visit_id).sort(), assignedVisits)
+  assert.equal(new Set(committed.map((entry) => entry.bed_id)).size, 3)
+  assert.deepEqual(
+    committed.find((entry) => entry.visit_id === proposed.visit),
+    after[0]
+  )
+  for (const row of committed) {
+    assert.equal(row.status, 'RESERVED')
+    assert.equal(row.actual_started_at, null)
+    assert.equal(row.bed_id, assigned.find((item) => item.visit === row.visit_id).bed)
+    assert.ok(row.steps.length > 0 && row.steps.every((step) => step.status === 'PLANNED'))
+  }
+  const newLogs = (await audits()).filter((row) => row.id !== manualLog[0].id)
+  assert.deepEqual(
+    newLogs.map((row) => [row.action_code, row.username]),
+    [['WEB_ALLOCATE', 'dispatch']]
+  )
+  assert.deepEqual(await exams(), previousExams)
+  for (const x of [desk, other]) {
+    await x.page.reload()
+    const refreshed = await get(x)
+    await x.page.locator('footer[data-revision="' + refreshed.plan.revision + '"][aria-busy=false]').waitFor()
+    for (const visit of ids) {
+      const current = refreshed.visits.find((v) => v.visitId === visit)
+      assert.equal(current.bed, assigned.find((item) => item.visit === visit)?.bed ?? null)
+    }
+    await x.page.setViewportSize(x === desk ? { width: 1440, height: 900 } : { width: 1024, height: 768 })
+    await shot(x, x === desk ? 'after-pair-1440' : 'after-pair-1024')
+  }
+  assert.deepEqual(await held(), committed)
+  console.info('8.25 · Fresh review approved 2 visits once, 3 reservations, 2 future visits untouched, exams unchanged')
+  console.info(
+    single
+      ? 'POS-28-S8 · One recommendation approved before the stale group was rejected'
+      : 'LAN-04-S6 · One manual reservation survived both attempts to submit the stale group'
   )
 }
