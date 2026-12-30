@@ -28,6 +28,8 @@
 
 ## Phần đã bổ sung sau rà soát
 
+- [1d81fdb · G5 sạch 28 bước và gói GitHub](oc07-1d81fdb-local.md). Sau mốc đó, bổ sung kiểm giao ngày khi cron và chạy bù cùng hoạt động. Cần kiểm lại trên môi trường đích.
+
 [28 bước G5 và kiểm phục hồi riêng](oc07-e5d1e4e-regression.md) · Bổ sung kiểm sổ, đầu ca, chuyển ngày, hồ sơ, ba kỳ và W9 trên máy thử. Cần đúng phiên bản và đủ bằng chứng hiện trường trước 9.4.
 
 [8eaeef3 · Gói GitHub, sao lưu và đổi quyền Điều phối](oc07-8eaeef3-local.md) · 18 bước trên bản sạch, đối chiếu đúng gói và 73 mã. Bổ sung kịch bản tự động trên máy thử. Giữ phân nhóm và các điều kiện nghiệm thu bên dưới.
@@ -41,6 +43,16 @@ Ngày 29/12, chuyển 1.14, 1.17, 5.14, 6.15 và 8.15 sang nhóm ghép phần ho
 [Diễn tập trên PostgreSQL 18](oc07-web-pitr.md) bao gồm quay lui 8.4 trước ghi mới và đối chiếu các thay đổi ở 8.5, 8.10, 8.23 và 8.24. Hai bản nền phải độc lập khôi phục được bằng WAL. Không lấy riêng kết quả trên máy phát triển để ký nghiệm thu máy đích. Giữ 8.4 cho phiên bản đích và kiểm chặn mọi máy ghi, 8.10 cho OPS-05 đến khi an toàn, 8.23–8.24 cho cron, lưu độc lập và phục hồi trên máy thứ hai. Các mã trong bảng không trùng nhau.
 
 [Kiểm 8.3, 8.16, 8.25 và chuẩn bị 9.4](oc07-stations-g6.md) bổ sung bằng chứng hai phiên trên cùng máy và đối chiếu gói G5. Vẫn cần đối chiếu trực tiếp hai thiết bị, máy chủ ngoài, người dùng và quyền triển khai theo từng cổng.
+
+## Phân loại 73 mục theo điều kiện còn thiếu · 29/12/2026
+
+**182/255 đã hoàn tất.** Đối chiếu từng mã với [kết quả 1d81fdb](oc07-1d81fdb-delivery.json). Chưa thấy mã nào trong 73 mục có thể đóng chỉ bằng việc viết thêm mã trên PC. Có thể tiếp tục sửa lỗi tái hiện được và lưu bằng chứng riêng.
+
+- **37 mục liên quan đến phần hoãn** gồm 21 hoãn toàn bộ và 16 ghép phần đã kiểm với yêu cầu còn hoãn. Chỉ kiểm phần đang mở khi có thay đổi liên quan.
+- **33 mục cần điều kiện thực tế** gồm 10 mục chờ bằng chứng hoặc duyệt bản đích (kể cả 5.3), 13 mục máy chủ và phục hồi, 10 mục thiết bị, tải hoặc nghiệm thu của người dùng.
+- **3 mục phát hành** gồm 9.4–9.6. G5 đạt là một phần của 9.4. Không tự quyết định G6, chuyển dữ liệu hoặc ký nghiệm thu.
+
+Khi sửa một lỗi, chạy ca tái hiện và hồi quy liên quan. Gom kiểm G5 đủ 28 bước theo commit ứng viên sạch hoặc yêu cầu cụ thể. Dùng lại biên bản khi cùng mã, môi trường và phạm vi kiểm. Chỉ tạo báo cáo ảnh mới khi đổi giao diện hoặc cần đối chiếu hình ảnh. Ghi kết quả mới và điều kiện còn thiếu, tránh lặp lại kiểm thực địa bằng mô phỏng.
 
 ## Thứ tự tiếp theo
 

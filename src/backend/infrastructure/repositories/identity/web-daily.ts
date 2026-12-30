@@ -12,6 +12,7 @@ type Job = {
   datasetId: string
   epoch: string
   requiredBytes: number
+  retryAtMidnight?: boolean
   createVerifiedBase: (staging: string) => Promise<void>
   // Must verify authenticated decryption, not just a ciphertext checksum.
   verify: (manifest: string) => Promise<{ id: string; format: string; at: number; size: number }>
@@ -110,81 +111,110 @@ export async function webDaily(pool: Pool, job: Job) {
     const root = join(target, 'daily-' + epoch)
     await mkdir(root, { recursive: true, mode: 0o700 })
     const initial = await directory(root)
-    const date = clinicDate(Date.now())
-    const recheck = async () => {
+    const checkBoundTarget = async () => {
       const now = await directory(root)
-      if (
-        now.dev !== initial.dev ||
-        now.ino !== initial.ino ||
-        (await realpath(job.target)) !== target ||
-        (await measureTarget(target, datasetId, requiredBytes)).missing
-      )
+      if (now.dev !== initial.dev || now.ino !== initial.ino || (await realpath(job.target)) !== target)
         throw Error('TARGET')
+      const latest = await measureTarget(target, datasetId, requiredBytes)
+      if (latest.missing || latest.freeBytes === null) throw Error('TARGET')
       await check()
-      if (date !== clinicDate(Date.now())) throw Error('DAY_CHANGED')
+      return latest.freeBytes
     }
-    const entries = []
-    const inventory = (await readdir(root)).sort()
-    // A crashed writer may leave unowned files. Alert without deleting or counting them.
-    const pendingCleanup = inventory.some((name) => /^\.(partial|retired)-/.test(name))
-    for (const day of inventory) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue
-      if (day > date) throw Error('CLOCK_ROLLBACK')
-      entries.push(await inspect(join(root, day), day, job))
+    const publish = (date: string) => publishDay(job, target, root, date, checkBoundTarget)
+    try {
+      return await publish(clinicDate(Date.now()))
+    } catch (error) {
+      // Cron may already have returned BUSY. Keep the same session lock and original target for one fresh attempt.
+      if (!job.retryAtMidnight || !(error instanceof Midnight)) throw error
+      await checkBoundTarget()
+      return await publish(error.date)
     }
-    const current = entries.some((entry) => entry.date === date)
-    if (!current) {
-      if (space.freeBytes < requiredBytes) throw Error('SPACE')
-      const stage = await mkdtemp(join(root, '.partial-'))
-      const folder = join(root, date)
-      const original = await directory(stage)
-      try {
-        await job.createVerifiedBase(stage)
-        const verified = await inspect(stage, date, job)
-        await sync(join(stage, verified.id + '.enc'))
-        await sync(verified.file)
-        await sync(stage, true)
-        // An older survivor may have been damaged during a long base backup.
-        const previous = entries.at(-1)
-        if (previous && (await inspect(previous.folder, previous.date, job)).id !== previous.id)
-          throw Error('WRONG_GENERATION')
-        await recheck()
-        // Revalidating the previous generation may outlast the first check of this stage.
-        await verified.unchanged()
-        await rename(stage, folder)
-      } catch (error) {
-        const currentStage = await directory(stage)
-        if (currentStage.dev === original.dev && currentStage.ino === original.ino) await discard(stage)
-        throw error
-      }
-      entries.push(await inspect(folder, date, job))
-    }
-    // A failed directory flush must stop rotation, including a retry after a crash.
-    await sync(root, true)
-    await sync(target, true)
-    await recheck()
-    const survivors = entries.slice(-2)
-    const confirmPair = () => Promise.all(survivors.map((entry) => entry.unchanged()))
-    await confirmPair()
-    for (const old of entries.slice(0, -2)) {
-      if (old.pinned) continue
-      const fresh = await inspect(old.folder, old.date, job)
-      if (fresh.pinned || fresh.id !== old.id) continue
-      await recheck()
-      if ((await readdir(old.folder)).includes('PIN')) continue
-      // Withdraw the entire pair first. Interrupted cleanup cannot expose half a generation.
-      const retired = join(root, '.retired-' + randomUUID())
-      await confirmPair()
-      await rename(old.folder, retired)
-      await unlink(join(retired, old.id + '.json'))
-      await unlink(join(retired, old.id + '.enc'))
-      await rmdir(retired)
-    }
-    const keep = survivors.map(({ date, folder, id, file, pinned }) => ({ date, folder, id, file, pinned }))
-    return { status: current ? 'CURRENT' : 'CREATED', insufficient: keep.length < 2, pendingCleanup, keep } as const
   } finally {
     client.off('error', lost)
     // Dedicated connection, also releases the session lock after any exception.
     client.release(true)
   }
+}
+
+class Midnight extends Error {
+  constructor(readonly date: string) {
+    super('DAY_CHANGED')
+  }
+}
+
+async function publishDay(
+  job: Job,
+  target: string,
+  root: string,
+  date: string,
+  checkBoundTarget: () => Promise<number>
+) {
+  const recheck = async () => {
+    const freeBytes = await checkBoundTarget()
+    const today = clinicDate(Date.now())
+    if (today < date) throw Error('CLOCK_ROLLBACK')
+    if (today > date) throw new Midnight(today)
+    return freeBytes
+  }
+  const entries = []
+  const inventory = (await readdir(root)).sort()
+  // A crashed writer may leave unowned files. Alert without deleting or counting them.
+  const pendingCleanup = inventory.some((name) => /^\.(partial|retired)-/.test(name))
+  for (const day of inventory) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue
+    if (day > date) throw Error('CLOCK_ROLLBACK')
+    entries.push(await inspect(join(root, day), day, job))
+  }
+  const current = entries.some((entry) => entry.date === date)
+  if (!current) {
+    if ((await recheck()) < job.requiredBytes) throw Error('SPACE')
+    const stage = await mkdtemp(join(root, '.partial-'))
+    const folder = join(root, date)
+    const original = await directory(stage)
+    try {
+      await job.createVerifiedBase(stage)
+      await recheck()
+      const verified = await inspect(stage, date, job)
+      await sync(join(stage, verified.id + '.enc'))
+      await sync(verified.file)
+      await sync(stage, true)
+      // An older survivor may have been damaged during a long base backup.
+      const previous = entries.at(-1)
+      if (previous && (await inspect(previous.folder, previous.date, job)).id !== previous.id)
+        throw Error('WRONG_GENERATION')
+      await recheck()
+      // Revalidating the previous generation may outlast the first check of this stage.
+      await verified.unchanged()
+      await rename(stage, folder)
+    } catch (error) {
+      const currentStage = await directory(stage)
+      if (currentStage.dev === original.dev && currentStage.ino === original.ino) await discard(stage)
+      throw error
+    }
+    entries.push(await inspect(folder, date, job))
+  }
+  // A failed directory flush must stop rotation, including a retry after a crash.
+  await sync(root, true)
+  await sync(target, true)
+  await recheck()
+  const survivors = entries.slice(-2)
+  const confirmPair = () => Promise.all(survivors.map((entry) => entry.unchanged()))
+  await confirmPair()
+  for (const old of entries.slice(0, -2)) {
+    if (old.pinned) continue
+    const fresh = await inspect(old.folder, old.date, job)
+    if (fresh.pinned || fresh.id !== old.id) continue
+    await recheck()
+    if ((await readdir(old.folder)).includes('PIN')) continue
+    // Withdraw the entire pair first. Interrupted cleanup cannot expose half a generation.
+    const retired = join(root, '.retired-' + randomUUID())
+    await confirmPair()
+    await rename(old.folder, retired)
+    await unlink(join(retired, old.id + '.json'))
+    await unlink(join(retired, old.id + '.enc'))
+    await rmdir(retired)
+  }
+  await recheck()
+  const keep = survivors.map(({ date, folder, id, file, pinned }) => ({ date, folder, id, file, pinned }))
+  return { status: current ? 'CURRENT' : 'CREATED', insufficient: keep.length < 2, pendingCleanup, keep } as const
 }

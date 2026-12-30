@@ -72,6 +72,7 @@ async function run(){
   try{
     await ready(pool,cfg,mode==='--catch-up')
     return await webDaily(pool,{target:cfg.target,datasetId:cfg.datasetId,epoch:cfg.epoch,requiredBytes:cfg.requiredBytes,
+      retryAtMidnight: true,
       createVerifiedBase:stage=>createPhysicalBase(cfg,stage,{...env,PGPASSFILE:cfg.passfile,PGCONNECT_TIMEOUT:'10'}),
       async verify(manifest){
         // An operator-managed adapter must perform authenticated decryption. It never receives the DB credentials.

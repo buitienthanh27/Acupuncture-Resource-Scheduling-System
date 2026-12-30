@@ -250,7 +250,8 @@ async function drill(){
   assert.equal(first.insufficient,true)
   assert.equal((await webDaily(db.pool,job)).status,'CURRENT')
   for(const offset of [1,0]){
-    day(offset)
+    const midnight = pitr && offset === 1
+    day(midnight ? 2 : offset)
     await db.pool.query('UPDATE clinic_operational_state SET board_revision=board_revision+1 WHERE id=1')
     if(!offset){
       await db.pool.query('INSERT INTO record_period_saves(file_id) VALUES ($1)',[fixture.id])
@@ -258,7 +259,29 @@ async function drill(){
       await assert.rejects(webDaily(db.pool,{...job,createVerifiedBase:async()=>{throw Error('PG_FAILED')}}),/PG_FAILED/)
       assert.equal(created,2)
     }
-    if(offset)await webDaily(db.pool,job)
+    if (midnight) {
+      // While catch-up checks the current base, a second worker arrives at midnight.
+      // The base it would have missed must be one of the two we restore and replay below.
+      let crossed = false
+      const result = await webDaily(db.pool, {
+        ...job,
+        retryAtMidnight: true,
+        async verify(file) {
+          const proof = await job.verify(file)
+          if (!crossed) {
+            crossed = true
+            day(1)
+            assert.deepEqual(await runCron('--daily'), { status: 'BUSY' })
+          }
+          return proof
+        }
+      })
+      assert.ok(crossed)
+      assert.equal(result.status, 'CREATED')
+      assert.deepEqual(result.keep.map(g => g.date), [clinicDate(now() - 2 * 86400000), clinicDate(now() - 86400000)])
+      assert.equal(created, 2)
+      console.info('8.22 · midnight during verification, cron BUSY, catch-up published one new physical base')
+    } else if(offset)await webDaily(db.pool,job)
     else{
       Date.now=now
       const held = join(target, 'daily-' + db.epoch)

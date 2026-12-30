@@ -8,7 +8,7 @@ Khi đẩy main lên GitHub, chạy CI trên dữ liệu giả và đóng gói �
 
 Hoãn SSD riêng theo yêu cầu chủ dự án. [Kiểm lại gói, bản sao và quyền sau phục hồi](evidence/oc07-899cc62-local.md) trên máy thử. Đối chiếu dấu của đúng gói nén với G5 trước khi trình G6. Giữ CD tắt.
 
-[OC-07 · Bản sạch 8eaeef3](evidence/oc07-8eaeef3-local.md) đã đối chiếu đủ 381 tệp của gói GitHub với G5. Bổ sung kiểm cảnh báo sao lưu, luân phiên và đổi quyền Điều phối trên PC. Giữ mở 8.22, 8.23, 8.25 và 9.4 đến khi đủ bằng chứng đích. Chưa quyết định phát hành.
+[G5 sạch 1d81fdb và phép đối chiếu 9.4](evidence/oc07-1d81fdb-local.md) khớp 381 tệp của gói GitHub. Sau commit, kiểm riêng tình huống chạy bù qua 00:00 giờ Việt Nam trên PC. Giữ mở 8.22–8.25 và 9.4 đến khi đủ bằng chứng đích. Chưa quyết định phát hành.
 
 ## OC07-PAPER · Phiếu dự phòng trên web · 29/12/2026
 
