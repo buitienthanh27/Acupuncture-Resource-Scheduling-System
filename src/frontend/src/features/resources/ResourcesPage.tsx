@@ -1,6 +1,7 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import SearchSelect from '../../components/SearchSelect'
 import { useRef, useState, type ReactNode } from 'react'
-import { EmptyState, LoadingSkeleton } from '../../shared/ui/Workspace'
+import { EmptyState } from '../../shared/ui/Workspace'
 import { DataTable, PageHeader, Search } from './Panel'
 import { ResourceLinks } from './Navigation'
 import { DeskPage } from './DeskLayout'

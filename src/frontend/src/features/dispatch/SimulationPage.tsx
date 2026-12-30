@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useRef, useState } from 'react'
 import { useFeatures } from '../../hooks/useFeatures'
 import { hour } from '../intake/desk'
@@ -190,11 +191,13 @@ function Simulator({ user, expire }: { user: Session; expire(): void }) {
                 ) : (
                   <div role='status'>
                     <h2>
-                      {busy
-                        ? 'Đang kiểm tra hai phương án…'
-                        : enabled
-                          ? 'Hai phương án, cùng một hàng chờ'
-                          : 'Chưa có kết quả'}
+                      {busy ? (
+                        <LoadingSkeleton variant='compact' label='Đang kiểm tra hai phương án…' />
+                      ) : enabled ? (
+                        'Hai phương án, cùng một hàng chờ'
+                      ) : (
+                        'Chưa có kết quả'
+                      )}
                     </h2>
                     {(busy || enabled) && (
                       <p>

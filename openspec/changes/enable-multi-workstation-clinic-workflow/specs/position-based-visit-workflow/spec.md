@@ -72,6 +72,7 @@ Quầy SHALL giữ đúng định danh bệnh nhân, lượt và liệu trình k
 - **WHEN** máy chủ kiểm điều kiện tiếp nhận
 - **THEN** quầy thấy “Đã lưu hồ sơ” cùng mã P01 và “Chưa tiếp nhận” cùng nguyên nhân, không có lượt hoặc chỗ giữ trước
 - **AND** lần tiếp nhận hợp lệ tiếp theo dùng đúng P01, kiểm lại hiện diện, quyền, ca và lượt đang mở
+- **AND** Điều phối có quyền tạm ngừng hoặc mở lại đúng ca, quầy giữ nháp và kiểm lại khi ghi. Mở lại không vượt giờ nhận, kín giường không tự ngừng nhận
 
 #### Scenario: POS-02-S7 Sổ khớp nhưng chưa xác nhận đo
 - **GIVEN** khách có mặt, đợt còn hiệu lực, sổ khớp và chưa xác nhận đo cho lượt mới
@@ -348,6 +349,7 @@ Mỗi bệnh nhân SHALL có giới hạn chung trong ngày Việt Nam trên m�
 - **GIVEN** đã dùng một suất và chỉ định hai buổi thuộc ngày khác
 - **WHEN** bệnh nhân quay lại với mã khác trong ca sau
 - **THEN** giữ lượt chờ bác sĩ xác nhận đúng ngày, chưa xếp giường, Tiếp nhận không tăng tổng
+- **AND** Sau khi giải quyết yêu cầu kiểm tra sau đo, chỉ bác sĩ ký có quyền được xác nhận ngày, tổng gồm suất đầu và lý do. Việc duyệt không giữ giường và không tiêu suất
 
 #### Scenario: POS-13-S3 Dừng hẳn
 - **GIVEN** bệnh nhân đã dùng giường và bắt đầu bước đầu rồi dừng giữa chừng
@@ -358,6 +360,7 @@ Mỗi bệnh nhân SHALL có giới hạn chung trong ngày Việt Nam trên m�
 - **GIVEN** cùng buổi đã bắt đầu, bàn giao và tạm dừng, người có quyền chọn tính khi ngừng hẳn với lý do
 - **WHEN** chốt vệ sinh cuối và gửi lại cùng lệnh
 - **THEN** chỉ cộng một buổi vào đợt, một suất ngày, dùng giường chưa bắt đầu vẫn phải vệ sinh nhưng chưa tiêu suất
+- **AND** KTV chính có quyền có thể ghi dùng giường khi mới giữ. Bắt đầu bình thường không thêm bước. Dừng trước bước đầu không cộng buổi
 
 #### Scenario: POS-13-S5 Vượt tổng
 - **GIVEN** liệu trình đang mở đã đạt 10/10
@@ -899,6 +902,7 @@ Bộ giải SHALL giữ ưu tiên hàng chờ, dồn phần chưa chạy theo ca
 - **GIVEN** bước đầu đang chạy và bước mới cần giường chuyên dụng
 - **WHEN** bác sĩ bổ sung chỉ định vào phần còn lại khi máy đang bận
 - **THEN** tính lại phần chưa chạy, báo chờ hoặc đề xuất hợp lệ, giữ việc thật và dấu vết chuyển, không trả giường theo đồng hồ
+- **AND** Chỉ bác sĩ ký được bổ sung có căn cứ. Điều phối xác nhận phương án mới trên giường hiện tại hoặc xác nhận đã chuyển thật kèm lý do. Chỉ người được giao xác nhận sạch giường cũ khi đủ thời gian. Giữ nguyên buổi và từ chối phương án cũ
 
 #### Scenario: POS-29-S4 Tăng ca và dồn phần chưa bắt đầu
 - **GIVEN** nhân viên đã đặt ca, Điều phối chỉnh giờ kết thúc thành 11:40 với mốc ngừng nhận trước 20 phút

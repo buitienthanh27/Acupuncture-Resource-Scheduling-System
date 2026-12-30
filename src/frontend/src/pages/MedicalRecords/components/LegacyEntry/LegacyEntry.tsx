@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import LoadingSkeleton from '../../../../components/LoadingSkeleton'
+import { useEffect, useRef, useState } from 'react'
 import CopyField from '../../../../components/CopyField'
 import SearchSelect from '../../../../components/SearchSelect'
 import { Sheet } from '../../../../features/clinical/Workspace'
@@ -6,10 +7,10 @@ import type { Job } from '../../../../features/clinical/types'
 import { useConfirmation } from '../../../../hooks/useConfirmation'
 import { Icon } from '../../../../features/resources/Art'
 import useLegacyEntry from '../../../../hooks/useLegacyEntry'
-import { LoadingSkeleton } from '../../../../shared/ui/Workspace'
 import type { EntryItem, EntryViewer, LegacyTarget } from '../../../../types/medical-record.type'
 import s from './LegacyEntry.module.css'
 
+const noItems: EntryItem[] = []
 const labels = { method: 'Thủ thuật', time: 'Thời gian', employee: 'Mã nhân viên' }
 const status = { PENDING: 'Chờ nhập', RECHECK: 'Cần kiểm lại', CONFIRMED: 'Đã nhập' }
 const when = new Intl.DateTimeFormat('vi-VN', {
@@ -46,7 +47,7 @@ export default function LegacyEntry(props: Props) {
 function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: string) => void }) {
   const { active, choose, job, targets, refresh } = props
   const { view, error, notice, denied, saving, load, confirm } = useLegacyEntry(props, active, refresh)
-  const items = view?.items ?? []
+  const items = view?.items ?? noItems
   const confirmed = items.filter((i) => i.status === 'CONFIRMED').length
   const scope = JSON.stringify([
     view?.epoch,
@@ -63,6 +64,39 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
     }
   })
   const day = days.find((d) => d.key === keyOf(active))!.label
+  const removedCount = items.filter((i) => i.value === null).length
+  const alternatives = targets.filter(
+    (t) =>
+      t.visitId === active.visitId &&
+      t.courseId === active.courseId &&
+      t.patientId === active.patientId &&
+      t.day !== active.day
+  )
+  const other = alternatives.length === 1 ? alternatives[0] : undefined
+  const fields = useRef<HTMLDivElement>(null)
+  const pendingFocus = useRef<EntryItem | undefined>(undefined)
+  useEffect(() => {
+    const item = pendingFocus.current
+    if (!item || saving) return
+    pendingFocus.current = undefined
+    const at = items.findIndex(
+      (i) =>
+        i.sourceId === item.sourceId &&
+        i.field === item.field &&
+        i.revision === item.revision &&
+        i.status === 'CONFIRMED'
+    )
+    if (at < 0 || error) return
+    const next = items.slice(at + 1).find((i) => i.status !== 'CONFIRMED' && i.canConfirm)
+    if (!next) return
+    const focus = requestAnimationFrame(() => {
+      const root = fields.current
+      if (!root || !root.closest('dialog[open]')) return
+      const target = root.querySelector<HTMLElement>('[data-entry-index="' + items.indexOf(next) + '"] button:enabled')
+      target?.focus()
+    })
+    return () => cancelAnimationFrame(focus)
+  }, [items, saving, error])
   const patient = job.patientName + ' · ' + job.patientCode
   function review(item: EntryItem, occurrence: string) {
     const removed = item.value === null
@@ -79,7 +113,10 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
           <p>Xác nhận khi đã kiểm tra bên phần mềm cũ.</p>
         </div>
       ),
-      run: () => void confirm(item)
+      run: () => {
+        pendingFocus.current = item
+        void confirm(item)
+      }
     })
   }
   return (
@@ -110,7 +147,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
           {!denied && <button onClick={() => void load()}>Kiểm tra lại</button>}
         </div>
       ) : !view ? (
-        <LoadingSkeleton label='Đang tải trường dữ liệu…' />
+        <LoadingSkeleton variant='form' label='Đang tải trường dữ liệu…' />
       ) : !items.length ? (
         <p role='status'>Không có dữ liệu cần nhập trong lượt này.</p>
       ) : (
@@ -124,24 +161,61 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
               <Icon name='reload' />
             </button>
           </div>
-          {sources.map((id, index) => {
-            const group = items.filter((i) => i.sourceId === id)
-            const number = 'Lần thực hiện ' + (index + 1)
-            const method = group.find((i) => i.field === 'method')?.value
-            return (
-              <section key={id} aria-label={number} className={s.group}>
-                {sources.length > 1 && <h3>{number}</h3>}
-                {group.map((item) => (
-                  <FieldRow
-                    key={[item.field, item.revision, item.status].join('/')}
-                    item={item}
-                    disabled={saving}
-                    review={() => review(item, method && item.field !== 'method' ? method : number)}
-                  />
-                ))}
-              </section>
-            )
-          })}
+          {removedCount > 0 && (
+            <div className={s.moved}>
+              <strong>{removedCount} trường không còn thuộc ngày này</strong>
+              {other && (
+                <button disabled={saving} onClick={() => choose(keyOf(other))}>
+                  Mở ngày {other.day.split('-').reverse().join('/')}
+                </button>
+              )}
+            </div>
+          )}
+          <div
+            ref={fields}
+            onKeyDown={(event) => {
+              if (
+                saving ||
+                !event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                !['ArrowUp', 'ArrowDown'].includes(event.key)
+              )
+                return
+              const target = event.target
+              if (!(target instanceof HTMLButtonElement)) return
+              const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-entry-index]'))
+              const index = rows.findIndex((row) => row.contains(target))
+              if (index < 0) return
+              const next =
+                rows[index + (event.key === 'ArrowDown' ? 1 : -1)]?.querySelector<HTMLButtonElement>('button:enabled')
+              if (next) {
+                event.preventDefault()
+                next.focus()
+              }
+            }}
+          >
+            {sources.map((id, index) => {
+              const group = items.filter((i) => i.sourceId === id)
+              const number = 'Lần thực hiện ' + (index + 1)
+              const method = group.find((i) => i.field === 'method')?.value
+              return (
+                <section key={id} aria-label={number} className={s.group}>
+                  {sources.length > 1 && <h3>{number}</h3>}
+                  {group.map((item) => (
+                    <FieldRow
+                      key={[item.field, item.revision, item.status].join('/')}
+                      index={items.indexOf(item)}
+                      item={item}
+                      disabled={saving}
+                      review={() => review(item, method && item.field !== 'method' ? method : number)}
+                    />
+                  ))}
+                </section>
+              )
+            })}
+          </div>
         </>
       )}
       {modal}
@@ -149,7 +223,17 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
   )
 }
 
-function FieldRow({ item, disabled, review }: { item: EntryItem; disabled: boolean; review: () => void }) {
+function FieldRow({
+  item,
+  index,
+  disabled,
+  review
+}: {
+  index: number
+  item: EntryItem
+  disabled: boolean
+  review: () => void
+}) {
   const name = labels[item.field]
   const done = item.status === 'CONFIRMED'
   const removed = item.value === null
@@ -162,7 +246,7 @@ function FieldRow({ item, disabled, review }: { item: EntryItem; disabled: boole
       <small>Chỉ xem</small>
     )
   return (
-    <div className={s.row} data-state={item.status}>
+    <div className={s.row} data-entry-index={index} data-removed={removed} data-state={item.status}>
       <div className={s.title}>
         <strong>{name}</strong>
         <span>
@@ -172,10 +256,7 @@ function FieldRow({ item, disabled, review }: { item: EntryItem; disabled: boole
         </span>
       </div>
       {item.value === null ? (
-        <>
-          <p>Không còn thuộc ngày này</p>
-          {acknowledge(false)}
-        </>
+        acknowledge(false)
       ) : (
         <CopyField label={name} value={item.value} disabled={disabled}>
           {acknowledge}

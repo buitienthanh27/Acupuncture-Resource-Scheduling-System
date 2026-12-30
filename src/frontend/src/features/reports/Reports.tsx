@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate, useOutletContext, useSearchParams } from 'react-router'
 import { DeskModal } from '../Confirmation'
@@ -254,7 +255,7 @@ export function Reports({ tab }: { tab: Tab }) {
                   Không còn ngày cần xuất lại. <Link to='/reports/daily'>Về báo cáo ngày</Link>
                 </p>
               ) : (
-                !failed && <p role='status'>Đang đối chiếu các ngày…</p>
+                !failed && <LoadingSkeleton variant='compact' label='Đang đối chiếu các ngày…' />
               )}
             </div>
           </>

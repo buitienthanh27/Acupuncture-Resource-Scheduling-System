@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useOutletContext, useLocation, useNavigate } from 'react-router'
 import { Icon } from '../resources/Art'
@@ -60,6 +61,7 @@ export function Shell<T>({
   children,
   actions,
   drawer,
+  settings = false,
   editing = false
 }: {
   ui: SystemState<T>
@@ -67,6 +69,7 @@ export function Shell<T>({
   children: ReactNode
   actions?: ReactNode
   drawer?: ReactNode
+  settings?: boolean
   editing?: boolean
 }) {
   return (
@@ -91,10 +94,8 @@ export function Shell<T>({
             Tải lại
           </button>
         ) : (
-          <div className={s.loading} role='status' aria-label='Đang tải'>
-            <span />
-            <span />
-            <span />
+          <div className={s.list}>
+            <LoadingSkeleton variant={settings ? 'form' : 'list'} label={'Đang tải ' + title.toLowerCase() + '…'} />
           </div>
         )}
         {drawer}

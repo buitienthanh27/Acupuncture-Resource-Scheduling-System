@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import LocalDateField from '../../components/LocalDateField'
 import SearchSelect from '../../components/SearchSelect'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
@@ -423,7 +424,7 @@ function PaperForm({
         </>
       }
     >
-      {!options && !error && <p role='status'>Đang đọc hồ sơ…</p>}
+      {!options && !error && <LoadingSkeleton variant='detail' label='Đang đọc hồ sơ…' />}
       {options && !options.courses.length && (
         <p className={s.note}>
           Hồ sơ chưa có liệu trình được duyệt. Kiểm tra lại hồ sơ hoặc nhập lịch sử ban đầu trước khi ghi phiếu.
@@ -560,7 +561,7 @@ export function Backfill({ station }: { station?: Session } = {}) {
         ) : !query.trim() ? (
           <p>Nhập thông tin trên phiếu để tìm hồ sơ đã có.</p>
         ) : !found ? (
-          <p role='status'>Đang tìm hồ sơ…</p>
+          <LoadingSkeleton variant='list' label='Đang tìm hồ sơ…' />
         ) : !found.length ? (
           <p>Chưa có hồ sơ phù hợp. Kiểm tra lại mã hoặc họ tên.</p>
         ) : (

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import PatientSummaryPanel from '../../components/PatientSummaryPanel'
 import { useEffect, useRef, useState } from 'react'
 import { useConfirmation } from '../../hooks/useConfirmation'
@@ -52,7 +53,7 @@ export function GuideAssignment(props: DispatchProps) {
     return () => abort.abort()
   }, [board, viewer, visit.guidanceDone])
   if (visit.guidanceDone) return <p>Đã hoàn tất hướng dẫn.</p>
-  if (!snapshot) return <p role='status'>Đang kiểm tra người hướng dẫn…</p>
+  if (!snapshot) return <LoadingSkeleton variant='compact' label='Đang kiểm tra người hướng dẫn…' />
   const data = snapshot.data
   const current = data?.assignments.find((item) => item.visitId === visit.visitId)
   if (

@@ -3,6 +3,10 @@ import type { Session } from '../features/resources/resources'
 import { request } from '../utils/http'
 import { coursePath } from './medical-record.api'
 
+export function readClinical<T>(url: string, viewer: string, signal: AbortSignal) {
+  return request<T>(url, { headers: { 'X-ClinicFlow-Viewer': viewer }, signal })
+}
+
 export function deskPost<T>(user: Session, path: string, body: unknown, key?: string, signal?: AbortSignal) {
   return request<T>(path, {
     method: 'POST',

@@ -425,6 +425,11 @@ clinicalSmoke: try {
     touchDispatch ? button(b, 'Giao khám').tap() : button(b, 'Giao khám').click()
   ])
   assert.equal(matched.status(), 200, await matched.text())
+  if (bookDraft) {
+    const assigned = b.page.getByText(/^Đã giao · .* · /)
+    await assigned.waitFor()
+    await capture(b.page, '612-da-giao', assigned, /^Sơ đồ ·/)
+  }
   await showStation(a.page)
   await button(a, 'Bắt đầu khám').waitFor()
   if (sequential) {
@@ -1741,6 +1746,10 @@ clinicalSmoke: try {
         .getByText(/Hoàn tất sớm/)
         .first()
         .waitFor()
+      const actualClock = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', timeStyle: 'medium' })
+      const interval = [setup.actualStart, setup.actualEnd].map((at) => actualClock.format(at)).join(' – ')
+      assert.ok((await b.page.getByText(/Hoàn tất sớm/).first().innerText()).includes(interval))
+      console.info('Setup ms · scheduled / observed', setup.plannedEnd - setup.plannedStart, setup.actualEnd - setup.actualStart)
       if (process.env.CLINICFLOW_SHOTS) await capture(b.page, 'parallel-bed', b.page.getByText(/Hoàn tất sớm/).first())
       await click(b, 'Đóng chi tiết')
       console.info('OK · Hai pha thực tế trên cùng giường, chặn kết thúc máy sớm')

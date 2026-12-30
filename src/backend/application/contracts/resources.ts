@@ -137,6 +137,7 @@ export interface IntakeDeskPort<Tx> {
     configVersion: number
     recovery: boolean
     revision: string
+    intakeInHours?: boolean
     accepting: boolean
   }>
 }

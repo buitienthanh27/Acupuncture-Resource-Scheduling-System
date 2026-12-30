@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useDrawer } from '../../hooks/useConfirmation'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useOutletContext } from 'react-router'
@@ -98,7 +99,11 @@ function StandaloneWorkspace({ reports = false, children }: WorkspaceProps) {
     >
       <main className={s.empty} role='status'>
         <Icon name='lock' />
-        <h2>{user ? 'Tài khoản không có quyền mô phỏng' : error || 'Đang kiểm tra phiên…'}</h2>
+        <h2>
+          {user
+            ? 'Tài khoản không có quyền mô phỏng'
+            : error || <LoadingSkeleton variant='compact' label='Đang kiểm tra phiên…' />}
+        </h2>
         {user ? (
           <Link to='/board'>Về điều phối</Link>
         ) : (

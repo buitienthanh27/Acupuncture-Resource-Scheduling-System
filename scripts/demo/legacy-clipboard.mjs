@@ -64,8 +64,44 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   assert.ok(method?.value)
   await sheet.getByText('0/3 đã đối chiếu').waitFor()
   await shot('pending',sheet.getByText('0/3 đã đối chiếu'))
+  const firstCopy = button(sheet,'Sao chép Thủ thuật')
+  await firstCopy.focus()
+  await page.keyboard.press('Alt+ArrowDown')
+  assert.ok(await button(sheet,'Sao chép Mã nhân viên').evaluate(el=>el===document.activeElement))
+  await page.keyboard.press('Alt+ArrowUp')
+  assert.ok(await firstCopy.evaluate(el=>el===document.activeElement))
+  assert.equal(await count(),0)
   // Never touch the OS clipboard. Require a real browser policy denial before testing the button.
   assert.equal(await page.evaluate(()=>document.featurePolicy.allowsFeature('clipboard-write')),false)
+  if (process.argv.includes('--measure-entry')) {
+    // Isolate work on this sheet. No OS clipboard, external software or user think time.
+    const before = page.url()
+    await page.evaluate(() => {
+      window.entryBench = { clicks: 0, dialogs: 0, started: performance.now() }
+      document.addEventListener('click', (event) => {
+        if (!event.isTrusted || !event.target.closest('button')) return
+        window.entryBench.clicks++
+        if (event.target.closest('[role=alertdialog]')) window.entryBench.dialogs++
+      }, { capture: true })
+    })
+    for (const label of ['Thủ thuật', 'Mã nhân viên', 'Thời gian']) {
+      await button(sheet, 'Sao chép ' + label).click()
+      await sheet.getByRole('textbox', { name: 'Chép thủ công ' + label }).waitFor()
+      await confirm(label)
+    }
+    await sheet.getByText('3/3 đã đối chiếu').waitFor()
+    const result = await page.evaluate(() => ({
+      clicks: window.entryBench.clicks, dialogs: window.entryBench.dialogs,
+      elapsedMs: Math.round(performance.now() - window.entryBench.started)
+    }))
+    assert.equal(page.url(), before)
+    assert.equal(await count(), 3)
+    console.info('7.49 · Local three-field actions', result)
+    assert.equal(result.clicks, 9)
+    assert.equal(result.dialogs, 3)
+    await close()
+    return
+  }
   await button(sheet,'Sao chép Thủ thuật').click()
   const manual=sheet.getByRole('textbox',{name:'Chép thủ công Thủ thuật'})
   await manual.waitFor()
@@ -81,6 +117,7 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   await ask.waitFor({state:'detached'})
   assert.equal(await count(),0)
   await confirm('Thủ thuật')
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Sao chép Mã nhân viên',undefined,{timeout:3000})
   await confirm('Mã nhân viên')
   await page.route('**/legacy-entry/confirm',async route=>{
     const saved=await route.fetch()
@@ -112,7 +149,8 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   await open.click()
   if(midnight){
     await sheet.getByText('0/3 đã đối chiếu').waitFor()
-    assert.equal(await sheet.getByText('Không còn thuộc ngày này').count(),3)
+    assert.equal(await sheet.getByText('3 trường không còn thuộc ngày này').count(),1)
+    assert.equal(await sheet.getByRole('button',{name:/^Xác nhận /}).count(),3)
     assert.equal(await sheet.getByRole('button',{name:/^Sao chép/}).count(),0)
     await shot('removed',sheet.getByText('0/3 đã đối chiếu'))
     await confirm('Thời gian','Xác nhận đã kiểm')
@@ -127,6 +165,13 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
     assert.equal(await count(), 5)
     assert.equal(await sheet.getByRole('textbox', { name: /^Chép thủ công/ }).count(), 0)
     await shot('moved',sheet.getByText('0/3 đã đối chiếu'))
+    const destination = await picker.inputValue()
+    await picker.selectOption({ index: 0 })
+    const shortcut = sheet.getByRole('button', { name: /^Mở ngày / })
+    await shortcut.click()
+    await sheet.getByText('Chờ nhập', { exact: true }).first().waitFor()
+    assert.equal(await picker.inputValue(), destination)
+    assert.equal(await count(), 5)
     await close()
     console.info('7.49 · Previous day cleared, keyboard selects new day, no receipt carried over.')
     return

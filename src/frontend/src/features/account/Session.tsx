@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, Outlet, useInRouterContext, useLocation } from 'react-router'
 import { EditorMemory, type DraftScope } from './EditorMemory'
@@ -353,7 +354,7 @@ export function Guard() {
           <p>Nếu chưa thấy kết quả, đăng nhập lại bằng tài khoản vừa thao tác để đối chiếu.</p>
         </>
       ) : state === 'checking' ? (
-        <p role='status'>Đang kiểm tra phiên…</p>
+        <LoadingSkeleton variant='form' rows={2} label='Đang kiểm tra phiên…' />
       ) : state === 'lost' ? (
         <>
           <h1>Chưa thể kiểm tra phiên</h1>

@@ -1,0 +1,50 @@
+.form,
+.form label {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.form {
+  max-width: 44rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.form h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.form label {
+  font-weight: 600;
+  gap: 8px;
+}
+.form label small {
+  color: var(--cf-danger);
+}
+.form textarea,
+.form input,
+.form select {
+  width: 100%;
+  font-weight: 400;
+}
+.summary,
+.step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+.summary {
+  padding: 14px;
+  background: var(--cf-selection-surface);
+  color: var(--cf-sidebar);
+  border-radius: 12px;
+}
+.step {
+  border-bottom: 1px solid var(--cf-rule);
+}
+.step span {
+  font-size: 0.875rem;
+  color: var(--cf-secondary);
+}

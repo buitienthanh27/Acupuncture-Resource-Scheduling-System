@@ -122,27 +122,6 @@ button.more[aria-haspopup='menu'] {
 .empty button {
   color: var(--cf-green);
 }
-.loader {
-  display: grid;
-  gap: var(--cf-gap);
-  color: var(--cf-secondary);
-}
-.loader div {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
-  gap: 10%;
-  padding: 20px;
-  background: var(--cf-surface);
-  border-radius: var(--cf-radius);
-}
-.loader i {
-  border-radius: 6px;
-  height: 14px;
-  background: var(--cf-tint);
-}
-.loader div:nth-child(even) i:first-child {
-  width: 74%;
-}
 @media (prefers-reduced-motion: no-preference) {
   .menu[data-state='open'] {
     animation: var(--key-cf-open-menu) var(--motion-base) var(--ease-open);
@@ -153,9 +132,6 @@ button.more[aria-haspopup='menu'] {
   .content[data-state='active'] {
     animation: reveal var(--motion-tab) var(--ease-open);
   }
-  .loader i {
-    animation: pending 1.2s ease-in-out 3 alternate;
-  }
 }
 @keyframes reveal {
   from {
@@ -163,11 +139,7 @@ button.more[aria-haspopup='menu'] {
     transform: translateY(2px);
   }
 }
-@keyframes pending {
-  to {
-    opacity: 0.5;
-  }
-}
+
 @supports (backdrop-filter: blur(12px)) {
   @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
     .menu {

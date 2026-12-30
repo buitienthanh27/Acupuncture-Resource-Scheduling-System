@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useDrawer } from '../../hooks/useConfirmation'
 import type { Ask } from '../Confirmation'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -460,11 +461,13 @@ function Recent({ id, user, ui }: Pick<Props, 'user' | 'ui'> & { id: string }) {
         ))
       ) : (
         <p>
-          {items === null
-            ? 'Chưa tải được lịch sử. Hãy mở lại hồ sơ.'
-            : items
-              ? 'Chưa có buổi điều trị đã ghi.'
-              : 'Đang tải lịch sử…'}
+          {items === null ? (
+            'Chưa tải được lịch sử. Hãy mở lại hồ sơ.'
+          ) : items ? (
+            'Chưa có buổi điều trị đã ghi.'
+          ) : (
+            <LoadingSkeleton variant='compact' label='Đang tải lịch sử…' />
+          )}
         </p>
       )}
     </div>
@@ -523,7 +526,13 @@ function FindExisting({ user, ui, data, reuse, create }: Props & { reuse: Reuse;
       {term && (
         <div aria-live='polite'>
           {!rows ? (
-            <small>{rows === null ? 'Chưa tra cứu được. Kiểm tra kết nối rồi thử lại.' : 'Đang tìm…'}</small>
+            <small>
+              {rows === null ? (
+                'Chưa tra cứu được. Kiểm tra kết nối rồi thử lại.'
+              ) : (
+                <LoadingSkeleton variant='compact' label='Đang tìm…' />
+              )}
+            </small>
           ) : rows.people.length ? (
             <>
               <small>Đối chiếu mã và năm sinh trước khi chọn</small>
@@ -629,7 +638,8 @@ function RecordForm({
       live = false
     }
   }, [person, user.id, user.csrfToken, expire])
-  if (person && !existing) return <section>{error || 'Đang tải hồ sơ…'}</section>
+  if (person && !existing)
+    return <section>{error || <LoadingSkeleton variant='detail' label='Đang tải hồ sơ…' />}</section>
   return (
     <section>
       {!person && <FindExisting user={user} ui={ui} data={desk} reuse={reuse} create={create} />}

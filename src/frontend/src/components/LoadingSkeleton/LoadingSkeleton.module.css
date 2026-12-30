@@ -1,0 +1,93 @@
+.loader {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  align-content: start;
+  align-self: stretch;
+  gap: 12px;
+  padding: clamp(12px, 2vw, 24px);
+  box-sizing: border-box;
+  pointer-events: none;
+  overflow: hidden;
+}
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.row {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 0.65fr);
+  align-items: center;
+  min-height: 44px;
+}
+.row i {
+  display: block;
+  height: 13px;
+  border-radius: 6px;
+  background: var(--cf-rule);
+}
+.row:nth-child(even) i:first-child {
+  width: 76%;
+}
+.loader[data-skeleton='detail'] .row,
+.loader[data-skeleton='form'] .row {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 58px;
+  gap: 9px;
+}
+.loader[data-skeleton='detail'] i:first-child,
+.loader[data-skeleton='form'] i:first-child {
+  width: 34%;
+  height: 12px;
+}
+.loader[data-skeleton='detail'] i:last-child {
+  width: 88%;
+}
+.loader[data-skeleton='detail'] .row:nth-child(even) i:last-child {
+  width: 64%;
+}
+.loader[data-skeleton='form'] i:last-child {
+  height: 44px;
+  background: var(--cf-selection-surface);
+  border-radius: 10px;
+}
+.loader[data-skeleton='compact'] {
+  max-width: 22rem;
+  padding: 6px 0;
+  gap: 6px;
+}
+.loader[data-skeleton='compact'] .row {
+  grid-template-columns: 3fr 1fr;
+  min-height: 22px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row {
+    animation: pending 1.15s ease-in-out 4 alternate;
+  }
+  .row:nth-child(even) {
+    animation-delay: var(--motion-fast);
+  }
+}
+@keyframes pending {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (forced-colors: active) {
+  .label {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+    white-space: normal;
+  }
+  .row {
+    display: none;
+  }
+}

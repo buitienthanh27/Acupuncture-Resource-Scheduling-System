@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import SearchSelect from '../../components/SearchSelect'
 import { useEffect, useState } from 'react'
 import { useEditorState } from '../account/EditorMemory'
@@ -315,7 +316,7 @@ export function ManualAssignment({
             ) : !bed ? (
               'Chọn giường để kiểm tra lịch.'
             ) : !result ? (
-              'Đang kiểm tra lịch…'
+              <LoadingSkeleton variant='compact' label='Đang kiểm tra lịch…' />
             ) : result.error ? (
               <>
                 <p>{result.error}</p>

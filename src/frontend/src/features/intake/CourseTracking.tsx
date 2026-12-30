@@ -1,6 +1,7 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import LocalDateField from '../../components/LocalDateField'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { EmptyState, LoadingSkeleton } from '../../shared/ui/Workspace'
+import { EmptyState } from '../../shared/ui/Workspace'
 import { ApiError } from '../resources/api'
 import type { Session } from '../resources/resources'
 import type { Job } from '../clinical/types'

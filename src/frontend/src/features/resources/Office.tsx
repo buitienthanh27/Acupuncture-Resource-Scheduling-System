@@ -1,7 +1,7 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { access } from './administration'
-import { LoadingSkeleton } from '../../shared/ui/Workspace'
 import { Conditions } from './Conditions'
 import { initialGroupView } from './groupView'
 import { Rooms } from './Directory'

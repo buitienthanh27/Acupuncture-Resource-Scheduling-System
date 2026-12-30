@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import { ActionMenu, EmptyState } from '../../shared/ui/Workspace'
 import { access } from './administration'
@@ -277,11 +278,13 @@ function CatalogEditor({
           {rights.draft && (
             <p className={s.hint}>
               <Icon name='work' />
-              {count === undefined
-                ? 'Đang kiểm tra ảnh hưởng…'
-                : count === null
-                  ? 'Chưa đọc được ảnh hưởng. Hãy tải lại.'
-                  : count + ' chỉ định cần kiểm tra lại. Giữ nguyên công việc đang chạy.'}
+              {count === undefined ? (
+                <LoadingSkeleton variant='compact' label='Đang kiểm tra ảnh hưởng…' />
+              ) : count === null ? (
+                'Chưa đọc được ảnh hưởng. Hãy tải lại.'
+              ) : (
+                count + ' chỉ định cần kiểm tra lại. Giữ nguyên công việc đang chạy.'
+              )}
             </p>
           )}
           {mode === 'approve' && (

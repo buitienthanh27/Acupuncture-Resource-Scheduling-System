@@ -146,6 +146,9 @@ export interface BoardVisit {
   examVersion: number | null
   bed: string | null
   sessionStatus: string | null
+  reservedContact?: boolean
+  hasStarted?: boolean
+  awaitingPlan?: boolean
   treatmentOutcome: 'NORMAL' | 'INTERRUPTED_PRESERVED' | 'INTERRUPTED_COUNTED' | null
   cleanupStage?: 'WAITING' | 'VACATED' | 'CLEANING' | null
   methods: string[]
@@ -244,7 +247,7 @@ export interface FlowStore {
   followUp(
     tx: Tx,
     actor: FlowActor
-  ): Promise<{ visitId: string; patientCode: string; patientName: string; status: string }[]>
+  ): Promise<{ visitId: string; patientCode: string; patientName: string; status: string; measured: boolean }[]>
 }
 export interface WebClinic {
   sealReview(value: string): string

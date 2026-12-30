@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import RecordDiffViewer from '../../components/RecordDiffViewer'
 import SearchSelect from '../../components/SearchSelect'
 import LocalDateField from '../../components/LocalDateField'
@@ -377,7 +378,7 @@ export function Audit() {
               {error}
             </p>
           ) : !page ? (
-            <p role='status'>Đang đọc nhật ký…</p>
+            <LoadingSkeleton variant='list' label='Đang đọc nhật ký…' />
           ) : (
             <>
               <div className={s.table} role='region' aria-label='Lịch sử thao tác' tabIndex={0}>

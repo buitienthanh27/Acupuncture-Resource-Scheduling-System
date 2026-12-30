@@ -242,3 +242,48 @@
 .recipients button span {
   color: var(--cf-green);
 }
+
+button.checkRow.checkRow.checkRow {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 10px;
+  align-items: baseline;
+}
+button.checkRow > :is(span, small:last-child) {
+  grid-column: 1/-1;
+  text-align: left;
+  justify-self: start;
+}
+.transfer svg,
+.moreInfo span:last-child {
+  display: none;
+}
+@media (max-width: 480px) {
+  footer.midActions[aria-label] {
+    gap: 6px;
+    padding: 7px 8px;
+  }
+  footer.midActions[aria-label] .transfer {
+    flex: 0 0 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  footer.midActions .transfer svg {
+    display: inline-block;
+    width: 19px;
+    height: 19px;
+  }
+  footer.midActions .transfer span,
+  footer.midActions .moreInfo span:first-child {
+    display: none;
+  }
+  footer.midActions[aria-label] button:not(.transfer):enabled,
+  footer.midActions[aria-label] button:not(.transfer):disabled {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  footer.midActions .moreInfo span:last-child {
+    display: inline;
+  }
+}

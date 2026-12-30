@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import type { Duration } from '../../types/order-draft.type'
 import { OrderScope } from '../../components/BookFields'
 import SecondaryDiagnoses from '../../components/SecondaryDiagnoses'
@@ -46,7 +47,11 @@ export function OrderVerification({
   if (!data)
     return (
       <p className={s.empty} role='status'>
-        {error ? 'Phiếu không còn chờ hoặc không đủ quyền xem.' : 'Đang tải phiếu…'}
+        {error ? (
+          'Phiếu không còn chờ hoặc không đủ quyền xem.'
+        ) : (
+          <LoadingSkeleton variant='compact' label='Đang tải phiếu…' />
+        )}
       </p>
     )
   return <VerificationForm row={row} data={data} control={control} draft={draft} />

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { IntakeTabs } from './IntakeTabs'
@@ -163,7 +164,7 @@ export function PrintSheet({ station }: { station?: Session } = {}) {
           {error ? (
             <p role='alert'>Chưa thể lấy mẫu phiếu. Kiểm tra quyền và tải lại.</p>
           ) : !sheet ? (
-            <p role='status'>Đang lấy mẫu…</p>
+            <LoadingSkeleton variant='form' label='Đang lấy mẫu…' />
           ) : (
             <>
               <form

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import SearchSelect from '../../components/SearchSelect'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, read, session } from '../resources/api'
@@ -194,7 +195,7 @@ export function OrderPanel({ ui, data, user, visit: v, back }: Props & { visit: 
             <button onClick={ui.reload}>Đóng và tải lại</button>
           </>
         ) : (
-          <p>Đang kiểm tra lịch sử…</p>
+          <LoadingSkeleton variant='detail' label='Đang kiểm tra lịch sử…' />
         )}
       </section>
     )

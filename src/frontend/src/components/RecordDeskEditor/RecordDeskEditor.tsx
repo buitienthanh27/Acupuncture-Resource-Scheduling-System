@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useState } from 'react'
 import useRecordDesk from '../../hooks/useRecordDesk'
 import { changeRecordDesk } from '../../apis/record-desk.api'
@@ -87,7 +88,7 @@ export default function RecordDeskEditor({ ui, close }: { ui: Editor; close: () 
           <button onClick={retry}>Thử lại</button>
         </>
       ) : !desk ? (
-        <p role='status'>Đang kiểm tra việc chờ…</p>
+        <LoadingSkeleton variant='compact' label='Đang kiểm tra việc chờ…' />
       ) : (
         <div className={s.form}>
           {missingJobs.length > 0 && (

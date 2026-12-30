@@ -231,12 +231,33 @@ export type Detail = Stamp &
     sessionVersion: number
     sessionStatus: string
     steps?: Step[]
+    dayLimit?: { day: string; used: number; allowed: number }
+    assignedCleanup?: boolean
+    canRecordContact?: boolean
+    bedContact?: number | null
+    priorCleanups?: { reservationId: string; bedCode?: string; cleanAfter: number }[]
+    awaitingPlan?: boolean
+    orderVersion?: number
+    methods?: { id: string; name: string }[]
+    awaitingMethods?: string[]
+    availableSlots?: number
+    remainder?: {
+      status: string
+      count?: number
+      from?: string
+      cleaner?: string | null
+      plan?: Placement
+      proposal?: string
+    }
     issues?: Issue[]
     bedCode?: string
     cleanAfter: number | null
     cleanupReadyAt?: number | null
   }
 export type BoardVisit = {
+  reservedContact?: boolean
+  hasStarted?: boolean
+  awaitingPlan?: boolean
   visitId: string
   state: string
   version: number
@@ -337,6 +358,9 @@ export type Plan = {
   termination: string
 }
 export type Board = Stamp & {
+  gate?: 'OPEN' | 'PAUSED'
+  intakeUntil?: number | null
+  intakeInHours?: boolean
   outstanding: { visitId: string; sessionVersion: number; bedCode: string; issues: Issue[] }[]
   start: number | null
   end: number | null
@@ -351,14 +375,14 @@ export type Board = Stamp & {
   mayAckOverrun?: boolean
   mayConfirmForOther?: boolean
   technicians: { id: string; name: string }[]
-  doctors: { id: string; name: string; accepting?: boolean }[]
+  doctors: { id: string; name: string; code?: string; accepting?: boolean }[]
   desks: { id: string; code: string }[]
   beds: Bed[]
   staff: { id: string; name: string }[]
   machines: (Named & { location: string | null; admin: string })[]
   programs: { id: string; name: string }[]
 }
-export type Follow = { visitId: string; patientCode: string; patientName: string; status: string }
+export type Follow = { visitId: string; measured: boolean; patientCode: string; patientName: string; status: string }
 export type Timer = { visitId: string; stepId: string; method: string; bed: string; end: number; paused: boolean }
 export type Station = Stamp & {
   assignedDrafts?: DraftJob[]
@@ -367,6 +391,12 @@ export type Station = Stamp & {
   mayCloseCourse?: boolean
   workPreferences?: { exam: boolean; treat: boolean } | null
 }
+export const exactTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit'
+}).format
 export const time = (at: number | null) =>
   at
     ? new Date(at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import HistoryDetail from '../../components/HistoryDetail'
@@ -209,7 +210,7 @@ function ImportForm({ user, expire }: { user: Session; expire(): void }) {
             <p>Để xem tệp, cần quyền tải tệp lên và xem trước tại vị trí này.</p>
           )}
         </div>
-        {busy && <p role='status'>Đang kiểm tra từng nhóm…</p>}
+        {busy && <LoadingSkeleton variant='compact' label='Đang kiểm tra từng nhóm…' />}
         {preview && (
           <>
             <div className={s.summary} role='group' aria-label='Lọc theo trạng thái nhóm'>
@@ -448,7 +449,11 @@ function DeskHistory() {
         <ImportForm key={user.id} user={user} expire={ui.expire} />
       ) : (
         <main className={s.page}>
-          <p role='status'>{ui.busy ? 'Đang mở…' : 'Cần phiên đăng nhập hợp lệ để nhập lịch sử.'}</p>
+          {ui.busy ? (
+            <LoadingSkeleton variant='compact' label='Đang mở…' />
+          ) : (
+            <p role='status'>Cần phiên đăng nhập hợp lệ để nhập lịch sử.</p>
+          )}
           <Link to='/intake'>Trở về quầy</Link>
         </main>
       )}

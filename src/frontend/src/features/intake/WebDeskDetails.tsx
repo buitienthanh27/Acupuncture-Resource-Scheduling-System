@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import PatientSummaryPanel, { PatientHeading } from '../../components/PatientSummaryPanel'
 import { Icon } from '../resources/Art'
 import usePatientActivity from '../../hooks/usePatientActivity'
@@ -430,7 +431,7 @@ export function ActivityView({
             )}
           </div>
         ) : !result ? (
-          <span role='status'>Đang tải lịch sử…</span>
+          <LoadingSkeleton variant='detail' label='Đang tải lịch sử…' />
         ) : result.items.length === 0 ? (
           <span role='status'>Chưa có lượt trong khoảng đã chọn.</span>
         ) : (
@@ -827,7 +828,7 @@ export function VisitPanel({
             </div>
           </>
         ) : (
-          !notice && <p role='status'>Đang tải lượt…</p>
+          !notice && <LoadingSkeleton variant='detail' label='Đang tải lượt…' />
         )}
       </div>
       {verification && detail && (

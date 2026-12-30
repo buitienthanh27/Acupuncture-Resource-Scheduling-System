@@ -1,8 +1,9 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { navigateResults } from '../../utils/navigateResults'
 import WorkstationHeader from '../../components/WorkstationHeader'
 import BookCheckIn from '../../components/BookCheckIn'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AnimatedTabs, EmptyState, LoadingSkeleton } from '../../shared/ui/Workspace'
+import { AnimatedTabs, EmptyState } from '../../shared/ui/Workspace'
 import { useSaveNotice } from '../../hooks/useNotify'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import { useDraft } from '../../hooks/useDraft'
@@ -638,131 +639,142 @@ export function WebDesk({
                 navigateResults(event, !afterCode && !directory.nextCode)
             }}
           >
-            <AnimatedTabs
-              label='Bệnh nhân'
-              value={tab === 'tracking' && !canTrack ? 'desk' : tab}
-              onChange={changeTab}
-              tabs={[
-                {
-                  id: 'desk',
-                  label: 'Tiếp nhận',
-                  content: (
-                    <>
-                      {searchBar}
-                      {term.trim() ? (
-                        directoryView
-                      ) : (
-                        <>
-                          <h2>Còn việc tại quầy</h2>
-                          {items?.length ? (
-                            <ul className={s.rows}>
-                              {items.map((j) => (
-                                <li key={j.id}>
-                                  <div>
-                                    <strong>{j.patientName}</strong>
-                                    <small>{j.patientCode}</small>
-                                  </div>
-                                  <span className={s.status}>{states[j.status] ?? j.next}</span>
-                                  <button
-                                    onClick={() =>
-                                      viewVisit({
-                                        visitId: j.visitId,
-                                        displayName: j.patientName,
-                                        internalCode: j.patientCode
-                                      })
-                                    }
-                                  >
-                                    Mở lượt
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <EmptyState title={items ? 'Chưa có lượt cần xử lý' : 'Đang tải lượt tại quầy'} />
-                          )}
-                        </>
-                      )}
-                    </>
-                  )
-                },
-                {
-                  id: 'people',
-                  label: 'Danh sách bệnh nhân',
-                  content: (
-                    <>
-                      {searchBar}
-                      {directoryView}
-                    </>
-                  )
-                },
-                {
-                  id: 'today',
-                  label: 'Lượt hôm nay',
-                  content: (
-                    <>
-                      {today && (
-                        <p role='status'>
-                          {displayDay(today.day)} · {allVisits} lượt · {today.patients} bệnh nhân · {today.present} lượt
-                          đang có mặt
-                        </p>
-                      )}
-                      <div className={s.filters} aria-label='Lọc lượt hôm nay'>
-                        {(Object.keys(filters) as TodayFilter[]).map((key) => (
-                          <button
-                            key={key}
-                            aria-pressed={key === filter}
-                            onClick={() => {
-                              setFilter(key)
-                              setOffset(0)
-                              setToday(undefined)
-                              failFetch('')
-                            }}
-                          >
-                            {filters[key]}
-                            {today && ` ${key === 'ALL' ? allVisits : (today.counts[key] ?? 0)}`}
-                          </button>
-                        ))}
-                      </div>
-                      {!canRead ? (
-                        <EmptyState title='Chưa có quyền xem lượt tại quầy' />
-                      ) : fetchError ? (
-                        <p role='alert'>{fetchError}</p>
-                      ) : !today ? (
-                        <LoadingSkeleton label='Đang tải lượt…' />
-                      ) : today.items.length ? (
-                        <ul className={s.rows}>{visibleRows(today.items)}</ul>
-                      ) : (
-                        <EmptyState title='Chưa có lượt trong bộ lọc này' />
-                      )}
-                      {today &&
-                        pager(
-                          () => {
-                            setOffset(Math.max(0, offset - 50))
-                            setToday(undefined)
-                          },
-                          () => {
-                            setOffset(offset + 50)
-                            setToday(undefined)
-                          },
-                          offset > 0,
-                          offset + 50 < (total ?? 0)
+            {!state ? (
+              !stationError && !failed && <LoadingSkeleton label='Đang tải quầy tiếp nhận…' />
+            ) : (
+              <AnimatedTabs
+                label='Bệnh nhân'
+                value={tab === 'tracking' && !canTrack ? 'desk' : tab}
+                onChange={changeTab}
+                tabs={[
+                  {
+                    id: 'desk',
+                    label: 'Tiếp nhận',
+                    content: (
+                      <>
+                        {searchBar}
+                        {term.trim() ? (
+                          directoryView
+                        ) : (
+                          <>
+                            <h2>Còn việc tại quầy</h2>
+                            {!items ? (
+                              !failed && <LoadingSkeleton label='Đang tải lượt tại quầy…' />
+                            ) : items.length ? (
+                              <ul className={s.rows}>
+                                {items.map((j) => (
+                                  <li key={j.id}>
+                                    <div>
+                                      <strong>{j.patientName}</strong>
+                                      <small>{j.patientCode}</small>
+                                    </div>
+                                    <span className={s.status}>{states[j.status] ?? j.next}</span>
+                                    <button
+                                      onClick={() =>
+                                        viewVisit({
+                                          visitId: j.visitId,
+                                          displayName: j.patientName,
+                                          internalCode: j.patientCode
+                                        })
+                                      }
+                                    >
+                                      Mở lượt
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <EmptyState title='Chưa có lượt cần xử lý' />
+                            )}
+                          </>
                         )}
-                    </>
-                  )
-                },
-                ...(canTrack && state && items
-                  ? [
-                      {
-                        id: 'tracking' as const,
-                        label: 'Theo dõi điều trị',
-                        content: (
-                          <CourseTracking user={user} now={state.now} revision={items} requestRevision={refreshCount} />
-                        )
-                      }
-                    ]
-                  : [])
-              ]}
-            />
+                      </>
+                    )
+                  },
+                  {
+                    id: 'people',
+                    label: 'Danh sách bệnh nhân',
+                    content: (
+                      <>
+                        {searchBar}
+                        {directoryView}
+                      </>
+                    )
+                  },
+                  {
+                    id: 'today',
+                    label: 'Lượt hôm nay',
+                    content: (
+                      <>
+                        {today && (
+                          <p role='status'>
+                            {displayDay(today.day)} · {allVisits} lượt · {today.patients} bệnh nhân · {today.present}{' '}
+                            lượt đang có mặt
+                          </p>
+                        )}
+                        <div className={s.filters} aria-label='Lọc lượt hôm nay'>
+                          {(Object.keys(filters) as TodayFilter[]).map((key) => (
+                            <button
+                              key={key}
+                              aria-pressed={key === filter}
+                              onClick={() => {
+                                setFilter(key)
+                                setOffset(0)
+                                setToday(undefined)
+                                failFetch('')
+                              }}
+                            >
+                              {filters[key]}
+                              {today && ` ${key === 'ALL' ? allVisits : (today.counts[key] ?? 0)}`}
+                            </button>
+                          ))}
+                        </div>
+                        {!canRead ? (
+                          <EmptyState title='Chưa có quyền xem lượt tại quầy' />
+                        ) : fetchError ? (
+                          <p role='alert'>{fetchError}</p>
+                        ) : !today ? (
+                          <LoadingSkeleton variant='detail' label='Đang tải lượt…' />
+                        ) : today.items.length ? (
+                          <ul className={s.rows}>{visibleRows(today.items)}</ul>
+                        ) : (
+                          <EmptyState title='Chưa có lượt trong bộ lọc này' />
+                        )}
+                        {today &&
+                          pager(
+                            () => {
+                              setOffset(Math.max(0, offset - 50))
+                              setToday(undefined)
+                            },
+                            () => {
+                              setOffset(offset + 50)
+                              setToday(undefined)
+                            },
+                            offset > 0,
+                            offset + 50 < (total ?? 0)
+                          )}
+                      </>
+                    )
+                  },
+                  ...(canTrack && state && items
+                    ? [
+                        {
+                          id: 'tracking' as const,
+                          label: 'Theo dõi điều trị',
+                          content: (
+                            <CourseTracking
+                              user={user}
+                              now={state.now}
+                              revision={items}
+                              requestRevision={refreshCount}
+                            />
+                          )
+                        }
+                      ]
+                    : [])
+                ]}
+              />
+            )}
           </section>
           {state && person && (
             <PersonPanel

@@ -116,18 +116,3 @@ export function EmptyState({ title, children, reset }: { title: string; children
     </div>
   )
 }
-
-export function LoadingSkeleton({ label = 'Đang tải dữ liệu…' }: { label?: string }) {
-  return (
-    <div role='status' className={s.loader}>
-      {label}
-      {[0, 1, 2, 3, 4].map((index) => (
-        <div key={index} aria-hidden='true'>
-          <i />
-          <i />
-          <i />
-        </div>
-      ))}
-    </div>
-  )
-}

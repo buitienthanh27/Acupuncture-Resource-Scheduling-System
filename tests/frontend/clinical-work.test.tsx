@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import LoadingSkeleton from '../../src/frontend/src/components/LoadingSkeleton'
+import IntakeGate from '../../src/frontend/src/components/IntakeGate'
+import { Doctor } from '../../src/frontend/src/features/clinical/Doctor'
+import VisitInterruption from '../../src/frontend/src/components/VisitInterruption'
 import { Technician, TechnicianExit } from '../../src/frontend/src/features/clinical/Technician'
 import { canExitWithStep } from '../../src/frontend/src/features/clinical/technicianSteps'
 import { Running } from '../../src/frontend/src/features/clinical/Workspace'
@@ -223,6 +227,44 @@ it('keeps the timeline scroll position on a clock update and centers a new shift
   rerender(view(3601000, 5401000))
   expect(grid.scrollLeft).toBe(300)
   expect(disconnect).toHaveBeenCalledOnce()
+})
+
+it('Giao khám phân biệt người trùng tên, hiện bàn đã ghép và chặn lựa chọn mất hiệu lực', () => {
+  const { board, visit } = dispatchFixture()
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  const name = 'Bác sĩ thử có tên dài'
+  const send = vi.fn()
+  const a = { id: 'a', name, code: 'BS-01' }
+  const b = { id: 'b', name, code: 'BS-02' }
+  const view = (doctors: Board['doctors']) => (
+    <Dispatch
+      viewer='desk'
+      recorder='desk'
+      draft={vi.fn()}
+      preview={vi.fn()}
+      control={{ busy: false, refresh: vi.fn(), send }}
+      jobs={[{ ...job, kind: 'VISIT' }]}
+      data={{
+        ...board,
+        actions: ['ASSIGN_EXAM'],
+        doctors,
+        desks: [{ id: 'desk1', code: 'EX-01' }],
+        visits: [{ ...visit, state: 'WAITING_INITIAL_EXAM', doctor: 'a', desk: 'desk1' }]
+      }}
+    />
+  )
+  const { rerender } = render(view([a, b]))
+  fireEvent.click(screen.getByRole('button', { name: /^Chờ khám/ }))
+  fireEvent.click(screen.getByRole('button', { name: /CF-TEST/ }))
+  const field = screen.getByLabelText('Bác sĩ khám')
+  expect(within(field).getByRole('option', { name: name + ' · BS-02' })).toBeTruthy()
+  expect(screen.getByText('Đã giao · ' + name + ' · BS-01 · EX-01')).toBeTruthy()
+  fireEvent.change(field, { target: { value: 'b' } })
+  rerender(view([a]))
+  const change = screen.getByRole('button', { name: 'Đổi phân công' })
+  expect(change.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(change)
+  expect(send).not.toHaveBeenCalled()
 })
 
 it('Giường trống có thời gian dự kiến chưa giữ chỗ, chỉ cho phân sau khi có phương án ngay', () => {
@@ -631,4 +673,131 @@ it('Hàng chờ xét toàn ca, trạng thái giường chỉ đếm phòng đang
   rerender(view('NO_SLOT', [bed], 'CANDIDATE_LIMIT'))
   expect(queue.getByText('Chưa tìm thấy trong giới hạn tính')).toBeTruthy()
   expect(queue.queryByText(/Dự kiến/)).toBeNull()
+})
+
+it('P1 · gate checks permission, window and config while confirmation is open', () => {
+  const { board } = dispatchFixture()
+  const send = vi.fn()
+  const view = (allowed: boolean, version: number, inside = true) => (
+    <IntakeGate
+      control={{ busy: false, send, refresh: vi.fn() }}
+      data={{
+        ...board,
+        windowKey: 'A',
+        configVersion: version,
+        gate: 'OPEN',
+        intakeInHours: inside,
+        actions: allowed ? ['INTAKE_GATE'] : []
+      }}
+    />
+  )
+  const { rerender } = render(view(false, 1))
+  expect(screen.queryByRole('button')).toBeNull()
+  rerender(view(true, 1))
+  fireEvent.click(screen.getByText('Tạm ngừng nhận'))
+  expect(screen.getByRole('alertdialog')).toBeTruthy()
+  rerender(view(true, 2))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  rerender(view(true, 2, false))
+  expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true)
+  rerender(view(true, 2))
+  fireEvent.click(screen.getByText('Tạm ngừng nhận'))
+  rerender(view(false, 2))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('P1 · no contact means no reserved interruption and contact never offers counting a session', () => {
+  const { board, visit } = dispatchFixture()
+  const send = vi.fn()
+  const view = (reservedContact: boolean, mayInterrupt: boolean) => (
+    <VisitInterruption
+      patient='CF-TEST'
+      visit={{ ...visit, state: 'ALLOCATED', reservedContact, sessionStatus: 'RESERVED', sessionVersion: 2 }}
+      data={{ ...board, mayInterrupt, actions: ['INTERRUPT'] }}
+      control={{ busy: false, send, refresh: vi.fn() }}
+    />
+  )
+  const { rerender } = render(view(false, true))
+  expect(screen.queryByRole('button')).toBeNull()
+  rerender(view(true, false))
+  expect(screen.queryByRole('button')).toBeNull()
+  rerender(view(true, true))
+  fireEvent.click(screen.getByRole('button', { name: 'Dừng cả lượt' }))
+  expect(screen.queryByRole('radio')).toBeNull()
+  expect(screen.getByText(/Không tính buổi hoặc suất ngày/)).toBeTruthy()
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('P1 · a day approval needs a dedicated grant, no pending screening and a current visit', () => {
+  const send = vi.fn()
+  const state = {
+    ...data,
+    position: 'DOCTOR',
+    state: 'QUEUED_FOR_BED',
+    steps: [],
+    actions: ['APPROVE_DAY'],
+    dayLimit: { day: '2026-12-30', used: 1, allowed: 1 }
+  }
+  const today: Detail = { ...state }
+  delete today.steps
+  const view = (d: Detail) => (
+    <Doctor job={job} data={d} draft={vi.fn()} control={{ busy: false, send, refresh: vi.fn() }} />
+  )
+  const { rerender } = render(view({ ...today, screeningPending: true }))
+  expect(screen.queryByRole('spinbutton')).toBeNull()
+  rerender(view({ ...today, actions: ['SIGN_ORDER'] }))
+  expect(screen.queryByRole('spinbutton')).toBeNull()
+  rerender(view(today))
+  fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } })
+  const review = screen.getByRole('button', { name: 'Xem lại tổng suất' }) as HTMLButtonElement
+  expect(review.disabled).toBe(true)
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Đã đối chiếu' } })
+  fireEvent.click(review)
+  expect(screen.getByRole('alertdialog').textContent).toContain('30/12/2026')
+  rerender(view({ ...today, visitVersion: 2 }))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('P1 · prior bed timer cannot release by itself or confirm the new bed', () => {
+  vi.useFakeTimers()
+  const send = vi.fn()
+  const view = (actions: string[]) => (
+    <Technician
+      data={{
+        ...data,
+        actions,
+        steps: [],
+        priorCleanups: [{ bedCode: 'G09', reservationId: 'old', cleanAfter: data.now + 1250 }]
+      }}
+      job={job}
+      control={{ busy: false, refresh: vi.fn(), send }}
+    />
+  )
+  const { rerender } = render(view([]))
+  expect(screen.queryByText(/Vệ sinh giường cũ/)).toBeNull()
+  rerender(view(['CLEAN']))
+  const clean = screen.getByRole('button', { name: /Xác nhận sạch G09/ }) as HTMLButtonElement
+  expect(clean.disabled).toBe(true)
+  act(() => vi.advanceTimersByTime(2100))
+  expect(clean.disabled).toBe(false)
+  expect(send).not.toHaveBeenCalled()
+  fireEvent.click(clean)
+  fireEvent.click(screen.getByText('Trả giường cũ'))
+  expect(send).toHaveBeenCalledWith(
+    expect.anything(),
+    { action: 'CLEAN_OLD', visitId: 'v', sessionVersion: 2, reservationId: 'old' },
+    expect.any(String)
+  )
+})
+
+it('shared skeleton announces one label, bounds rows and never takes focus', () => {
+  const view = render(<LoadingSkeleton variant='form' rows={99} label='Đang mở Bàn khám…' />)
+  const status = screen.getByRole('status')
+  expect(status.textContent).toBe('Đang mở Bàn khám…')
+  expect(status.querySelectorAll('[aria-hidden="true"]')).toHaveLength(10)
+  expect(status.querySelector('button,input,[tabindex]')).toBeNull()
+  view.rerender(<LoadingSkeleton variant='compact' />)
+  expect(status.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1)
 })

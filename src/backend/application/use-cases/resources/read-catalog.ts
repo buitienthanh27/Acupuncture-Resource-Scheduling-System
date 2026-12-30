@@ -74,6 +74,7 @@ export class ResourcePorts
     const { calendar, calendarVersion, now, epoch, configVersion, recovery } = state
     const prior = state.snapshot
     const current = prior && prior.start <= now && now < prior.end ? prior : null
+    const snapshot = current ?? currentShift(calendar, calendarVersion, now, actor)
     return {
       now,
       epoch,
@@ -82,8 +83,9 @@ export class ResourcePorts
       opened: !!current,
       revision: state.revision,
       accepting: accepting(current, state.gate, now, recovery),
+      intakeInHours: accepting(snapshot, 'OPEN', now, recovery),
       gate: current ? state.gate : ('PAUSED' as const),
-      snapshot: current ?? currentShift(calendar, calendarVersion, now, actor)
+      snapshot
     }
   }
 

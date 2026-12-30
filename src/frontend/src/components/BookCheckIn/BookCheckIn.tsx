@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect } from 'react'
 import { DeskModal } from '../../features/Confirmation'
 import type { Session } from '../../features/resources/resources'
@@ -51,7 +52,7 @@ export default function BookCheckIn({ user, person, close, viewVisit, review, ac
       ) : book?.status === 'RECHECK_REQUIRED' ? (
         <p role='status'>Chỉ định cần được rà lại. Mở hồ sơ để tiếp nhận chờ kiểm tra.</p>
       ) : (
-        <p role='status'>{visitId ? 'Đang mở lượt đã có…' : 'Đang lấy chỉ định…'}</p>
+        <LoadingSkeleton variant='detail' label={visitId ? 'Đang mở lượt đã có…' : 'Đang lấy chỉ định…'} />
       )}
       <footer className={s.actions}>
         <button type='button' onClick={close}>

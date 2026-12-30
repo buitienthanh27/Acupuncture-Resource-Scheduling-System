@@ -1,3 +1,4 @@
+import SearchSelect from '../../components/SearchSelect'
 import { useState } from 'react'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import { Action, Sheet } from './Workspace'
@@ -8,6 +9,31 @@ const minute = 60000
 function onDate(day: number, clock: string) {
   const date = new Date(day + 7 * 60 * minute).toISOString().slice(0, 10)
   return Date.parse(date + 'T' + clock + ':00+07:00')
+}
+
+function ClockField({ label, value, change }: { label: string; value: string; change: (v: string) => void }) {
+  const [hour, minutes] = value.split(':')
+  return (
+    <div role='group' aria-label={label} className={s.clockField}>
+      <span>{label}</span>
+      <div>
+        {(['Giờ', 'Phút'] as const).map((unit, i) => (
+          <SearchSelect
+            key={unit}
+            aria-label={unit + ' · ' + label}
+            value={i ? minutes : hour}
+            onChange={(e) => change(i ? hour + ':' + e.target.value : e.target.value + ':' + minutes)}
+          >
+            {Array.from({ length: i ? 60 : 24 }, (_, n) => String(n).padStart(2, '0')).map((option) => (
+              <option value={option} key={option}>
+                {option}
+              </option>
+            ))}
+          </SearchSelect>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export function ShiftHours({ data, control }: { data: Station; control: Control }) {
@@ -90,16 +116,8 @@ function HoursForm({
         </div>
       )}
       <div className={s.fields}>
-        {!overtime && (
-          <label>
-            Bắt đầu làm
-            <input type='time' value={start} onChange={(e) => inputStart(e.target.value)} />
-          </label>
-        )}
-        <label>
-          {overtime ? 'Kết thúc ca lúc' : 'Làm đến'}
-          <input type='time' value={end} onChange={(e) => inputEnd(e.target.value)} />
-        </label>
+        {!overtime && <ClockField label='Bắt đầu làm' value={start} change={inputStart} />}
+        <ClockField label={overtime ? 'Kết thúc ca lúc' : 'Làm đến'} value={end} change={inputEnd} />
       </div>
       {stale ? (
         <p role='alert'>Ca đã thay đổi. Đóng và mở lại để xem giờ mới.</p>

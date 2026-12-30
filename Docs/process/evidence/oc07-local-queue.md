@@ -1,6 +1,6 @@
 # OC-07 · 73 mục còn mở trước khi xét phát hành
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [899cc62](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/899cc621d436f34cd86991b9cfd970d9fbe74e4e) ngày 29/12/2026. Có 182/255 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [899cc62](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/899cc621d436f34cd86991b9cfd970d9fbe74e4e) ngày 29/12/2026. Có 186/259 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md) và [7.56–7.59 kiểm ngày 30/12](oc07-p1-web.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
 
 **36 mục** cần bằng chứng, hạ tầng hoặc kiểm thực tế, gồm cả 5.3 và các cổng phát hành. **21 mục** hoãn toàn phần. **16 mục** có cả phần đang áp dụng và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
 
@@ -46,7 +46,7 @@ Ngày 29/12, chuyển 1.14, 1.17, 5.14, 6.15 và 8.15 sang nhóm ghép phần ho
 
 ## Phân loại 73 mục theo điều kiện còn thiếu · 29/12/2026
 
-**182/255 đã hoàn tất.** Đối chiếu từng mã với [kết quả 1d81fdb](oc07-1d81fdb-delivery.json). Chưa thấy mã nào trong 73 mục có thể đóng chỉ bằng việc viết thêm mã trên PC. Có thể tiếp tục sửa lỗi tái hiện được và lưu bằng chứng riêng.
+**186/259 đã hoàn tất.** Đối chiếu từng mã với [kết quả 1d81fdb](oc07-1d81fdb-delivery.json). Chưa thấy mã nào trong 73 mục có thể đóng chỉ bằng việc viết thêm mã trên PC. Có thể tiếp tục sửa lỗi tái hiện được và lưu bằng chứng riêng.
 
 - **37 mục liên quan đến phần hoãn** gồm 21 hoãn toàn bộ và 16 ghép phần đã kiểm với yêu cầu còn hoãn. Chỉ kiểm phần đang mở khi có thay đổi liên quan.
 - **33 mục cần điều kiện thực tế** gồm 10 mục chờ bằng chứng hoặc duyệt bản đích (kể cả 5.3), 13 mục máy chủ và phục hồi, 10 mục thiết bị, tải hoặc nghiệm thu của người dùng.

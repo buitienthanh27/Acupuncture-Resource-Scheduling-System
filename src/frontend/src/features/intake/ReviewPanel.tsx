@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import SearchSelect from '../../components/SearchSelect'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, read, session } from '../resources/api'
@@ -118,7 +119,7 @@ export function ReviewPanel({ ui, data, user, visit: v, back }: Props & { visit:
             <button onClick={ui.reload}>Đóng và tải lại</button>
           </>
         ) : (
-          <p>Đang kiểm tra phiên bản…</p>
+          <LoadingSkeleton variant='compact' label='Đang kiểm tra phiên bản…' />
         )}
       </section>
     )

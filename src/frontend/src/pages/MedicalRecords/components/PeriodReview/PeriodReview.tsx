@@ -1,9 +1,9 @@
+import LoadingSkeleton from '../../../../components/LoadingSkeleton'
 import { useState } from 'react'
 import { Sheet } from '../../../../features/clinical/Workspace'
 import { time, type Job } from '../../../../features/clinical/types'
 import { Icon } from '../../../../features/resources/Art'
 import useRecordPeriods from '../../../../hooks/useRecordPeriods'
-import { LoadingSkeleton } from '../../../../shared/ui/Workspace'
 import type { EntryViewer, ExecutionReview, PeriodTarget, RecordPeriod } from '../../../../types/medical-record.type'
 import s from './PeriodReview.module.css'
 

@@ -77,6 +77,7 @@ export function Settings() {
     ))
   return (
     <Shell
+      settings
       title='Cấu hình nghiệp vụ'
       ui={ui}
       drawer={drawer}

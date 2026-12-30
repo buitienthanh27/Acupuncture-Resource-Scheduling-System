@@ -19,6 +19,7 @@ import { IssuePanel } from './IssuePanel'
 import { ProxyCompletion } from './ProxyCompletion'
 import VisitInterruption from '../../components/VisitInterruption'
 import { Action, Sheet } from './Workspace'
+import RemainderPlan from '../../components/RemainderPlan'
 import DispatchBed, { treatmentEnd } from '../../components/DispatchBed'
 import b from '../resources/Resources.module.css'
 import {
@@ -26,6 +27,7 @@ import {
   issueNames,
   keyText,
   label,
+  exactTime,
   time,
   type Board,
   type BoardVisit,
@@ -63,6 +65,7 @@ function cleanup(v: BoardVisit) {
         : 'Cần kiểm tra giường'
 }
 function next(v: BoardVisit, board: Board) {
+  if (v.awaitingPlan) return 'Cần phân lại'
   const stage = cleanup(v)
   if (stage) return (v.treatmentOutcome?.startsWith('INTERRUPTED') ? 'Đã dừng · ' : '') + stage
   if (v.state === 'TEMPORARILY_ABSENT') return 'Tạm vắng'
@@ -97,17 +100,38 @@ function Assignment({ v, data, control }: { v: BoardVisit; data: Board; control:
     [deskId, desk] = useState(v.desk ?? '')
   const { ask, modal } = useConfirmation(control.busy)
   if (!can(data, 'ASSIGN_EXAM') || !v.examVersion) return null
+  const byName = (name: string) => name.trim().normalize('NFC').toLocaleLowerCase('vi')
+  const displayName = (d: Board['doctors'][number]) =>
+    d.code && data.doctors.some((other) => other.id !== d.id && byName(other.name) === byName(d.name))
+      ? d.name + ' · ' + d.code
+      : d.name
+  const examiner = data.doctors.find((d) => d.id === examinerId)
+  const assigned = data.doctors.find((d) => d.id === v.doctor)
+  const assignedDesk = data.desks.find((d) => d.id === v.desk)
+  const invalid =
+    (!!examinerId && (!examiner || examiner.accepting === false)) ||
+    (!!deskId && !data.desks.some((d) => d.id === deskId))
   return (
-    <div className={s.line}>
-      <SearchSelect aria-label='Bác sĩ khám' value={examinerId} onChange={(e) => person(e.target.value)}>
-        <option value=''>Tự tìm bác sĩ</option>
-        {data.doctors.map((d) => (
-          <option key={d.id} value={d.id} disabled={d.accepting === false}>
-            {d.name}
-            {d.accepting === false ? ' · Không nhận khám' : ''}
-          </option>
-        ))}
-      </SearchSelect>
+    <div className={w.examAssignment}>
+      {assigned && assignedDesk && (
+        <small>
+          Đã giao · {displayName(assigned)} · {assignedDesk.code}
+        </small>
+      )}
+      <div className={w.examiner}>
+        <SearchSelect aria-label='Bác sĩ khám' value={examinerId} onChange={(e) => person(e.target.value)}>
+          <option value=''>Tự tìm bác sĩ</option>
+          {data.doctors.map((d) => (
+            <option key={d.id} value={d.id} data-search={d.code} disabled={d.accepting === false}>
+              {displayName(d)}
+              {d.accepting === false ? ' · Không nhận khám' : ''}
+            </option>
+          ))}
+        </SearchSelect>
+        <span aria-hidden='true'>
+          {examiner ? displayName(examiner) : examinerId ? 'Chọn lại bác sĩ' : 'Tự tìm bác sĩ'}
+        </span>
+      </div>
       <SearchSelect aria-label='Bàn khám' value={deskId} onChange={(e) => desk(e.target.value)}>
         <option value=''>Tự tìm bàn</option>
         {data.desks.map((d) => (
@@ -118,7 +142,7 @@ function Assignment({ v, data, control }: { v: BoardVisit; data: Board; control:
       </SearchSelect>
       <button
         className={b.primary}
-        disabled={control.busy}
+        disabled={control.busy || invalid}
         onClick={() => {
           const run = () =>
             void control.send(
@@ -145,6 +169,7 @@ function Assignment({ v, data, control }: { v: BoardVisit; data: Board; control:
       >
         {v.desk ? 'Đổi phân công' : 'Giao khám'}
       </button>
+      {invalid && <small role='alert'>Chọn lại bác sĩ hoặc bàn đang nhận khám.</small>}
       {modal}
     </div>
   )
@@ -200,7 +225,9 @@ export function Dispatch({
     if (map && screen === 0 && pendingFocus.current) {
       pendingFocus.current = false
       mapHeading.current?.focus({ preventScroll: true })
-      mapHeading.current?.scrollIntoView({ block: 'nearest' })
+      const bed = stage.current?.querySelector('button[aria-current=true]')
+      if (bed) bed.scrollIntoView({ block: 'nearest' })
+      else mapHeading.current?.scrollIntoView({ block: 'nearest' })
       return
     }
     if (screen !== 1 && selection)
@@ -322,6 +349,10 @@ export function Dispatch({
       ? immediate[0]
       : undefined)
   const team = (items: { employee: string }[]) => [...new Set(items.map((x) => x.employee))].map(name).join(', ')
+  // Keep the proposed bed next to its action in the single-column mobile view.
+  const pinnedBed =
+    compact && screen === 0 && map && selectedPlan ? beds.find((x) => x.id === selectedPlan.bed) : undefined
+  const visibleBeds = pinnedBed ? [pinnedBed, ...beds.filter((x) => x !== pinnedBed)] : beds
   const target = active?.visitId ?? selectedPlan?.visit
   const categoryNotice = plan?.categoryNotices?.find((n) => n.visitId === target)
   const details = current?.parts.map((p) => ({ ...p, method: active?.itemNames[p.item] })) ?? active?.phases ?? []
@@ -568,7 +599,7 @@ export function Dispatch({
               />
             ) : (
               <div className={w.bedGrid}>
-                {beds.map((x) => {
+                {visibleBeds.map((x) => {
                   const occupied = all.find((v) => v.bed === x.id)
                   const stage = occupied && cleanup(occupied)
                   const suggestion = occupied
@@ -798,6 +829,17 @@ export function Dispatch({
                   <PatientSummaryPanel visitId={active.visitId} code={byId.get(active.visitId)?.patientCode ?? ''} />
                 )}
               </div>
+              {active.awaitingPlan && can(data, 'READ_DETAIL') && (
+                <RemainderPlan
+                  key={active.visitId}
+                  viewer={viewer}
+                  board={data}
+                  visit={active}
+                  patient={caption(active.visitId)}
+                  control={control}
+                  blocked={!!blocked}
+                />
+              )}
               {plan && <TimeBudget plan={plan} visit={active.visitId} />}
               <CourseOverrun
                 key={active.visitId + '/' + active.overrun?.courseVersion}
@@ -910,8 +952,11 @@ export function Dispatch({
                       </small>
                       {'actualStart' in p && p.actualStart !== null && (
                         <span>
-                          Thực tế · {time(p.actualStart)} –{' '}
-                          {p.actualEnd ? time(p.actualEnd) : p.status === 'PAUSED' ? 'Tạm dừng' : 'Đang làm'}
+                          Thực tế · {exactTime(p.actualStart)} –{' '}
+                          {p.actualEnd ? exactTime(p.actualEnd) : p.status === 'PAUSED' ? 'Tạm dừng' : 'Đang làm'}
+                          {p.actualEnd && p.actualEnd > p.actualStart && p.actualEnd - p.actualStart < 1000
+                            ? ' · Dưới 1 giây'
+                            : ''}
                           {p.actualEnd && p.actualEnd - p.actualStart < p.plannedEnd - p.plannedStart
                             ? ' · Hoàn tất sớm'
                             : ''}

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import SearchSelect from '../../components/SearchSelect'
 import { useState, type ReactNode } from 'react'
 import { Gate } from '../intake/IntakePanel'
@@ -33,19 +34,21 @@ export function CapacityStrip({ ui }: { ui: BoardUI }) {
       <div>
         <strong>Dự báo đến {hour(b.shiftEnd)}</strong>
         <small>
-          {forecasting
-            ? 'Đang tính…'
-            : forecastError
-              ? 'Chưa có kết quả'
-              : closed
-                ? 'Đã ngừng nhận'
-                : !ui.profile
-                  ? 'Chưa chọn giả định'
-                  : f?.conditional || timed(f?.termination)
-                    ? 'Có điều kiện'
-                    : f
-                      ? 'Cập nhật ' + clock(f.asOf)
-                      : 'Đang chờ'}
+          {forecasting ? (
+            <LoadingSkeleton variant='compact' label='Đang tính…' />
+          ) : forecastError ? (
+            'Chưa có kết quả'
+          ) : closed ? (
+            'Đã ngừng nhận'
+          ) : !ui.profile ? (
+            'Chưa chọn giả định'
+          ) : f?.conditional || timed(f?.termination) ? (
+            'Có điều kiện'
+          ) : f ? (
+            'Cập nhật ' + clock(f.asOf)
+          ) : (
+            'Đang chờ'
+          )}
         </small>
       </div>
       {figures(f).map(([label, value], i) => (
@@ -165,7 +168,7 @@ export function CapacityPanel({ ui, feedback }: { ui: BoardUI; feedback: ReactNo
           </Note>
         </>
       ) : ui.loading ? (
-        <Note>Đang tính lại dự báo theo giả định mới…</Note>
+        <LoadingSkeleton variant='compact' label='Đang tính lại dự báo theo giả định mới…' />
       ) : (
         <>
           {ui.access.lead && (

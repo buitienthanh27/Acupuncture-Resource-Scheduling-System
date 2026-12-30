@@ -134,3 +134,23 @@
     font-size: 16px;
   }
 }
+
+.moved,
+.row[data-removed='true'] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 0;
+}
+.moved strong,
+.row[data-removed='true'] .title {
+  flex: 1 1 130px;
+}
+.moved strong {
+  color: var(--cf-warning);
+}
+.moved button {
+  color: var(--cf-green);
+  min-height: 44px;
+}

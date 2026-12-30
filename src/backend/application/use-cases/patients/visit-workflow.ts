@@ -482,7 +482,10 @@ export class VisitWorkflow {
         return {
           ...shared,
           windowKey: desk.snapshot?.key ?? null,
-          plan: preview ? {...preview.summary, releaseForecast: releaseForecast(preview.snapshot,visits)} : null,
+          gate: desk.gate,
+          intakeInHours: desk.intakeInHours,
+          intakeUntil: desk.snapshot?.extension?.until ?? desk.snapshot?.cutoff ?? null,
+          plan: preview ? { ...preview.summary, releaseForecast: releaseForecast(preview.snapshot, visits) } : null,
           tasks,
           outstanding: await this.web.store.outstanding(tx),
           mayChangeMode: !!actor.mayChangeMode,
@@ -503,6 +506,7 @@ export class VisitWorkflow {
             .filter((e) => doctors.includes(e.id))
             .map((e) => ({
               id: e.id,
+              code: e.code,
               name: e.name,
               accepting:
                 !!windows.get(e.id)?.exam &&
@@ -744,10 +748,26 @@ export class VisitWorkflow {
     ) {
       const t = await this.execution.load(tx, v.sessionId, false)
       if (!actor.mayApproveResume || !t.steps.some((s) => s.status === 'PAUSED')) {
+        const order = await o.orders.readOrder(tx, id, false)
+        check(order && order.id === t.order && order.version === t.orderVersion, 'STALE_REVISION')
         const { methods } = await o.resources.treatmentOptions(tx)
+        const { policy } = await o.resources.configuration(tx)
+        const remaining =
+          policy?.maxOrderProcedures == null ? 32 : Math.max(0, policy.maxOrderProcedures - order.items.length)
         return {
           ...info,
           sessionVersion: t.version,
+          availableSlots: Math.min(32, remaining),
+          awaitingMethods: t.notes.awaitingPlan
+            ? order.items
+                .filter((item) => !order.started.includes(item.orderItemId))
+                .map(
+                  (item) =>
+                    item.method?.name ??
+                    methods.find((m) => m.id === item.procedureVersionId)?.name ??
+                    'Thủ thuật đang chờ'
+                )
+            : [],
           orderVersion: t.orderVersion,
           bedId: t.bed,
           awaitingPlan: !!t.notes.awaitingPlan,
@@ -760,7 +780,9 @@ export class VisitWorkflow {
               method: s.name,
               employeeId: s.employee
             })),
-          methods: methods.map((m) => ({ id: m.id, name: m.name }))
+          methods: methods
+            .filter((m) => !order.items.some((item) => item.procedureId === m.procedureId))
+            .map((m) => ({ id: m.id, name: m.name }))
         }
       }
     }
@@ -884,7 +906,8 @@ export class VisitWorkflow {
         }
       })
     const bed = t.beds.find((b) => b.bed === t.bed && !b.confirmed)
-    const bedCode = (await o.resources.roster(tx)).beds.find((b) => b.id === t.bed)?.code
+    const { beds } = await o.resources.roster(tx)
+    const bedCode = beds.find((b) => b.id === t.bed)?.code
     const cleaner =
       t.status === 'AWAITING_CLEANUP' && bed && !bed.cleaning
         ? (bed.cleaner ?? lastDirect(t.steps)?.employee ?? (t.start === null ? t.primary : null))
@@ -920,11 +943,23 @@ export class VisitWorkflow {
       awaitingPlan: !!t.notes.awaitingPlan,
       priorCleanups: t.beds
         .filter((b) => b.bed !== t.bed && !b.confirmed && b.cleaner === actor.employeeId)
-        .map((b) => ({ reservationId: b.id, bedId: b.bed, cleanAfter: b.cleaning! + b.minimum! * 60000 + b.pausedMs })),
+        .map((b) => ({
+          reservationId: b.id,
+          bedId: b.bed,
+          bedCode: beds.find((station) => station.id === b.bed)?.code,
+          cleanAfter: b.cleaning! + b.minimum! * 60000 + b.pausedMs
+        })),
       issues:
         actor.position === 'TECHNICIAN'
           ? (await this.web.store.issues(tx, t.id)).filter((i) => i.employee === actor.employeeId)
           : [],
+      assignedCleanup:
+        actor.position === 'TECHNICIAN' && !!actor.employeeId && (bed?.cleaner ?? cleaner) === actor.employeeId,
+      canRecordContact:
+        actor.position === 'TECHNICIAN' &&
+        t.primary === actor.employeeId &&
+        t.status === 'RESERVED' &&
+        bed?.contact === null,
       bedContact: bed?.contact ?? null,
       cleanAfter: bed?.cleaning && bed.minimum ? bed.cleaning + bed.minimum * 60000 + bed.pausedMs : null
     }

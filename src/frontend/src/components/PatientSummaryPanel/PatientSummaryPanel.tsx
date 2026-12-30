@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useState, type ReactNode } from 'react'
 import { DeskModal } from '../../features/Confirmation'
 import { Icon } from '../../features/resources/Art'
@@ -83,8 +84,8 @@ function Contents({ job, mode }: { job: Job; mode: Props['mode'] }) {
     )
   if (!data)
     return (
-      <div className={s.loading} role='status'>
-        Đang tải tiến trình…
+      <div className={s.loading}>
+        <LoadingSkeleton variant='detail' label='Đang tải tiến trình…' />
       </div>
     )
   const v = data.summary,

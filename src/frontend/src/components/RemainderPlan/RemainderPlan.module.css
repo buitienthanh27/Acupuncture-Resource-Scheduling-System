@@ -1,0 +1,46 @@
+.panel,
+.panel label {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.panel {
+  padding: 16px;
+  background: var(--cf-selection-surface);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.panel header,
+.phase {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.phase {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cf-rule);
+}
+.phase small {
+  display: block;
+  color: var(--cf-secondary);
+  margin-top: 4px;
+}
+.phase time {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.panel p {
+  margin: 0;
+}
+.panel label {
+  font-weight: 600;
+  gap: 6px;
+}
+.panel textarea {
+  width: 100%;
+  font-weight: 400;
+  background: var(--cf-surface);
+}

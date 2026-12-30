@@ -3,6 +3,7 @@ import BookFields, { OrderScope, SessionCount } from '../../components/BookField
 import OrderSigningPreview, { signingAction } from '../../components/OrderSigningPreview'
 import type { Duration } from '../../types/order-draft.type'
 import SecondaryDiagnoses from '../../components/SecondaryDiagnoses'
+import OrderFollowUp from '../../components/OrderFollowUp'
 import SearchSelect from '../../components/SearchSelect'
 import TemplatePicker from '../../components/TemplatePicker'
 import { useMemo, useState, useRef } from 'react'
@@ -201,8 +202,18 @@ function ApproveMachine({ control, data, draft, job }: Props) {
 }
 
 export function Doctor(props: Props) {
-  if (props.data.steps) return <ApproveMachine {...props} />
   const { data, control } = props
+  const day = data.dayLimit
+  if (
+    data.state === 'QUEUED_FOR_BED' &&
+    !data.screeningPending &&
+    day &&
+    day.used >= day.allowed &&
+    can(data, 'APPROVE_DAY')
+  )
+    return <OrderFollowUp {...props} day={day} />
+  if (data.orderVersion != null && data.methods && can(data, 'SIGN_ORDER')) return <OrderFollowUp {...props} />
+  if (data.steps) return <ApproveMachine {...props} />
   if (data.state === 'WAITING_INITIAL_EXAM')
     return (
       <div className={s.body}>

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import SearchSelect from '../../components/SearchSelect'
 import { useDrawer } from '../../hooks/useConfirmation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -64,11 +65,13 @@ function History({ data, bed, expire }: { data: Snapshot; bed: Bed; expire(): vo
         ))
       ) : (
         <small>
-          {rows === null
-            ? 'Chưa tải được lịch sử. Hãy tải lại.'
-            : rows
-              ? 'Chưa có lần gắn máy nào.'
-              : 'Đang tải lịch sử…'}
+          {rows === null ? (
+            'Chưa tải được lịch sử. Hãy tải lại.'
+          ) : rows ? (
+            'Chưa có lần gắn máy nào.'
+          ) : (
+            <LoadingSkeleton variant='compact' label='Đang tải lịch sử…' />
+          )}
         </small>
       )}
     </section>

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import LocalDateField from '../../components/LocalDateField'
 import { useEffect, useId, useState } from 'react'
 import { useConfirmation } from '../../hooks/useConfirmation'
@@ -162,7 +163,7 @@ export function ProxyCompletion({
           {caption}
           {location ? ' · ' + location : ''}
         </strong>
-        {!failed && !detail && <p role='status'>Đang kiểm tra phân công…</p>}
+        {!failed && !detail && <LoadingSkeleton variant='compact' label='Đang kiểm tra phân công…' />}
         {failed && (
           <div role='alert'>
             <p>Chưa đọc được công đoạn. Kiểm tra quyền và kết nối.</p>

@@ -133,3 +133,13 @@
     padding: 4px 0;
   }
 }
+
+.viewer[data-compact='true'] .table {
+  scroll-margin-top: 92px;
+}
+.viewer[data-compact='true'] .header > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}

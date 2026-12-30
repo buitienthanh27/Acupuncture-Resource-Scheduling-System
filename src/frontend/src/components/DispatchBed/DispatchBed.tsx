@@ -99,6 +99,8 @@ function Tile({
             <Icon name='alert' />
             {incident ? 'Báo cáo KTV' : 'Cần kiểm tra'}
           </StatusBadge>
+        ) : visit?.awaitingPlan ? (
+          <StatusBadge state='ALERT'>Cần phân lại</StatusBadge>
         ) : stage ? (
           <StatusBadge state='CLEANING'>
             <Icon name='clean' />

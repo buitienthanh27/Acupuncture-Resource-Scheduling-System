@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-P1 · 7.56–7.59 · 30/12/2026
+
+Chốt nối bốn thao tác web vào lệnh hiện có. KTV ghi dùng giường trước bước đầu, Điều phối đổi trạng thái nhận ca, bác sĩ ký duyệt tổng suất trong ngày và bổ sung khi đang làm. Điều phối phân phần còn lại, KTV được giao xác nhận sạch giường cũ. Không tự chuyển người, tăng suất hoặc ghi hoàn tất. Dùng chung khung chờ trên mọi trang và thông báo tương phản cao. Giờ thực tế trên chi tiết giường hiển thị đến giây. Giữ biên nhận theo từng trường của phần mềm cũ và tách quyền xem hồ sơ với quyền kỳ xuất, đối chiếu. [Kiểm tra local và phản hồi G5](evidence/oc07-p1-web.md).
+
 ## OC07-UAT · Tự động kiểm tra main và triển khai thử có điều kiện
 
 Khi đẩy main lên GitHub, chạy CI trên dữ liệu giả và đóng gói đúng SHA. Thử ngân sách 4 GiB RAM, 50 GB SSD trên VPS miễn phí 16 GB đang có hai dự án. Máy này chỉ dùng để thử với dữ liệu giả. Khách hàng sẽ dùng VPS riêng, mua sau khi đo tải. Khảo sát SSH chỉ đọc trước, cô lập dịch vụ, đĩa và PostgreSQL, giữ nguyên mạng và dịch vụ cũ. Ban đầu kiểm đường hầm 18444 do 18443 đã bị chiếm. Sau khi chủ dự án cho phép, thử qua Internet bằng mTLS trên tên phụ và TCP riêng 18444. Giữ nguyên Transport. Lối vào `/phong-kham` trên miền chính chuyển 302 đến trang đăng nhập trên bí danh www cổng 18444. Đích yêu cầu chứng thư trạm hợp lệ. Vùng thử dùng RAM và mất khi khởi động lại. Tách quyền khảo sát và triển khai. Giữ CD tắt đến khi có ổ riêng, đã kiểm cách ly, đúng khóa và bật riêng. Bộ nhận phải đối chiếu cùng thiết bị khối riêng trước khi nhận, giải nén và chuyển bản. Khóa cập nhật trong ca thử. Chưa có quyền chuyển dữ liệu, nâng CSDL tự động hay phát hành thật. [Chuẩn bị 9.4](evidence/oc07-94-vps.md). [Ghi đồng thời trên VPS và phục hồi trên NVMe PC](evidence/oc07-write-load.md).

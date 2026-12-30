@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Frame } from './Session'
 import { clientHeaders } from './client'
@@ -54,7 +55,7 @@ export function WebStartup({ children }: { children: ReactNode }) {
   if (state === 'checking')
     return (
       <Frame note=''>
-        <p role='status'>Đang kiểm tra kết nối…</p>
+        <LoadingSkeleton variant='form' rows={2} label='Đang kiểm tra kết nối…' />
       </Frame>
     )
   if (state === 'outdated')

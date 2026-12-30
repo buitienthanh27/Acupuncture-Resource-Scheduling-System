@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useFeatures } from '../../hooks/useFeatures'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router'
@@ -61,7 +62,15 @@ export function Intake() {
       {!data || !space ? (
         <main className={s.lock} aria-live='polite'>
           <Icon name={ui.locked ? 'lock' : 'time'} />
-          <h2>{ui.locked ? 'Cần đăng nhập lại' : busy ? 'Đang tải quầy tiếp nhận…' : 'Chưa thể mở quầy'}</h2>
+          <h2>
+            {ui.locked ? (
+              'Cần đăng nhập lại'
+            ) : busy ? (
+              <LoadingSkeleton variant='compact' label='Đang tải quầy tiếp nhận…' />
+            ) : (
+              'Chưa thể mở quầy'
+            )}
+          </h2>
           <p>{ui.locked ? 'Phiên làm việc đã thay đổi hoặc hết hạn.' : ui.error}</p>
           {!busy && <button onClick={ui.reload}>Thử lại</button>}
         </main>
@@ -235,11 +244,13 @@ export function Intake() {
                     <div className={s.empty}>
                       <Icon name='search' />
                       <h2>
-                        {busy
-                          ? 'Đang tìm…'
-                          : query || filter
-                            ? 'Không tìm thấy bệnh nhân phù hợp'
-                            : 'Chưa có hồ sơ bệnh nhân'}
+                        {busy ? (
+                          <LoadingSkeleton variant='compact' label='Đang tìm…' />
+                        ) : query || filter ? (
+                          'Không tìm thấy bệnh nhân phù hợp'
+                        ) : (
+                          'Chưa có hồ sơ bệnh nhân'
+                        )}
                       </h2>
                       <p>
                         {query || filter

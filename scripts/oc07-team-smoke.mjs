@@ -485,11 +485,15 @@ try {
       'OK · 10 lượt có mặt, 2/1/2/4/1, 2 xếp ngay, 1 thiếu máy, 1 chờ hướng dẫn, tạm vắng và quá hạn riêng. Khe 22 phút và ba trục ở hai kích thước.'
     )
     const clock = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(11, 16)
+    const setTime = async (page, label, value) => {
+      const [hour, minute] = clock(value).split(':')
+      await page.getByLabel('Giờ · ' + label).selectOption(hour)
+      await page.getByLabel('Phút · ' + label).selectOption(minute)
+    }
     const shift = async (x, extra) => {
       const before = await get(x)
       await button(x, 'Tăng ca').click()
-      const field = x.page.getByLabel('Kết thúc ca lúc')
-      await field.fill(clock(before.end + extra * 60000))
+      await setTime(x.page, 'Kết thúc ca lúc', before.end + extra * 60000)
       await button(x, 'Xem lại thay đổi').click()
       const response = x.page.waitForResponse(
         (r) => r.url().endsWith('/shift/current') && r.request().method() === 'POST'
@@ -502,7 +506,7 @@ try {
       assert.equal(after.originalEnd, board.end)
       assert.equal(after.cutoff, after.end - 20 * 60000)
       assert.equal(after.visits.find((v) => v.visitId === id('04')).state, 'IN_TREATMENT')
-      await field.waitFor({ state: 'detached' })
+      await x.page.getByLabel('Giờ · Kết thúc ca lúc').waitFor({ state: 'detached' })
       await x.page
         .getByText(new RegExp('Ngừng nhận ' + clock(after.cutoff)))
         .first()
@@ -517,7 +521,7 @@ try {
       409
     )
     await button(second, 'Giờ của tôi').tap()
-    await second.page.getByLabel('Làm đến').fill(clock(extended.end))
+    await setTime(second.page, 'Làm đến', extended.end)
     const hoursResult = second.page.waitForResponse(
       (r) => r.url().endsWith('/shift/current') && r.request().method() === 'POST'
     )

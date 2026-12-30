@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -45,7 +46,7 @@ function Board({ user, expire }: { user: Session; expire: () => void }) {
       ) : (
         <main className={s.empty} role='status'>
           <Icon name={ui.error ? 'alert' : 'time'} />
-          <h2>{ui.error || 'Đang đọc bảng điều phối…'}</h2>
+          <h2>{ui.error || <LoadingSkeleton variant='compact' label='Đang đọc bảng điều phối…' />}</h2>
           {!ui.loading && (
             <div className={s.row}>
               <Link to='/intake'>Về tiếp nhận</Link>
@@ -330,7 +331,7 @@ export function BoardBody({ ui }: { ui: BoardUI }) {
             <div className={w.proposal}>
               <div>
                 {ui.evaluating && !r ? (
-                  <strong>Đang tìm phương án…</strong>
+                  <LoadingSkeleton variant='compact' label='Đang tìm phương án…' />
                 ) : (
                   <>
                     <strong>{titleOf(v)}</strong>

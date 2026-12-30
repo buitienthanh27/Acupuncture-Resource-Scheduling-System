@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import PatientSummaryPanel from '../../components/PatientSummaryPanel'
 import WorkstationHeader from '../../components/WorkstationHeader'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -13,8 +14,9 @@ import base from '../resources/Resources.module.css'
 import { Guidance } from './Guidance'
 import { CourseRecord, doctorTask } from '../../components/CourseRecord'
 import { sendClinical } from '../../apis/clinical.api'
-import { LoadingSkeleton } from '../../shared/ui/Workspace'
 import { Running } from './Workspace'
+import IntakeGate from '../../components/IntakeGate'
+import useClinicalRead from '../../hooks/useClinicalRead'
 import { ShiftHours } from './ShiftHours'
 import w from './Work.module.css'
 import { Technician, TechnicianExit } from './Technician'
@@ -86,29 +88,6 @@ const messages: Record<string, string> = {
   BED_AWAITING_CLEANUP: 'Chưa hết thời gian vệ sinh giường.',
   FORBIDDEN: 'Vị trí hiện tại không có quyền thực hiện thao tác này.'
 }
-function useRead<T extends Stamp>(user: Session, url: string, revision: Job[] | undefined, tick: number) {
-  const [snap, set] = useState<{ url: string; revision: Job[]; tick: number; data?: T; error?: string }>()
-  useEffect(() => {
-    if (!url || !revision) return
-    let valid = true
-    void request<T>(url, { headers: { 'X-ClinicFlow-Viewer': user.id } })
-      .then((data) => {
-        if (data.position !== user.position) throw new Error()
-        if (valid) set({ url, revision, tick, data })
-      })
-      .catch((e) => {
-        if (valid)
-          set({ url, revision, tick, error: messages[e.code] ?? 'Chưa tải được dữ liệu. Kiểm tra kết nối và thử lại.' })
-      })
-    return () => {
-      valid = false
-    }
-  }, [user.id, user.position, url, revision, tick])
-  return url && revision && snap?.url === url
-    ? { ...snap, refreshing: snap.revision !== revision || snap.tick !== tick }
-    : undefined
-}
-
 export function Clinical({
   user,
   items,
@@ -160,9 +139,9 @@ export function Clinical({
   const [shared, showShared] = useState(false)
   const [finishedCount, finish] = useState(0)
   const [paper, showPaper] = useState(false)
-  const queue = useRead<Queue>(user, doctor ? 'clinical-reviews' : '', items, tick)
+  const queue = useClinicalRead<Queue>(user, doctor ? 'clinical-reviews' : '', items, tick, messages)
   const records = position === 'RECORDS'
-  const root = useRead<Board | Station>(user, 'flow', items, tick)
+  const root = useClinicalRead<Board | Station>(user, 'flow', items, tick, messages)
   const canAssignCheck = board && root?.data?.actions?.includes('ASSIGN_RECORD_CHECK')
   const allowedPaper =
     canAssignCheck ||
@@ -175,16 +154,18 @@ export function Clinical({
       const task =
         doctor && station
           ? doctorTask(station, next.status)
-          : next.status === 'AWAITING_CLEANUP'
-            ? { kind: 'PHASE', next: 'Trả giường' }
-            : null
+          : next.status === 'OLD_CLEANUP'
+            ? { kind: 'PHASE', next: 'Vệ sinh giường cũ' }
+            : next.status === 'AWAITING_CLEANUP'
+              ? { kind: 'PHASE', next: 'Trả giường' }
+              : null
       if (task)
         jobs.push({
           id: next.visitId,
           visitId: next.visitId,
           patientName: next.patientName || next.patientCode,
           patientCode: next.patientCode,
-          measured: true,
+          measured: next.measured === true,
           services: [],
           ...task,
           reminder: false,
@@ -214,7 +195,13 @@ export function Clinical({
       })
   const target = jobs.find((j) => j.visitId === selection)
   const isRecord = target?.kind === 'RECORD' || target?.kind === 'BOOK'
-  const detail = useRead<Detail>(user, board || guide || !target ? '' : 'flow/' + target.visitId, items, tick)
+  const detail = useClinicalRead<Detail>(
+    user,
+    board || guide || !target ? '' : 'flow/' + target.visitId,
+    items,
+    tick,
+    messages
+  )
   const source = detail?.data
   const missing = selection && !target && !!items && !board
   useEffect(() => {
@@ -251,6 +238,7 @@ export function Clinical({
           'SIGN_ORDER',
           'CLEAN',
           'APPROVE_RESUME',
+          'APPROVE_DAY',
           'CLOSE_COURSE',
           'SUBMIT_DETAIL',
           'RESOLVE_RECORD_CHECK',
@@ -265,6 +253,7 @@ export function Clinical({
       if (
         [
           'FINISH_PENDING',
+          'SUPPLEMENT',
           'REQUEST_DETAIL',
           'RETURN_CLOSURE_PAPER',
           'REVIEW_CLOSURE_PAPER',
@@ -377,6 +366,7 @@ export function Clinical({
   const dispatch = board && !paper && root?.data && 'plan' in root.data ? root.data : undefined
   const shiftActions = (
     <>
+      {dispatch && <IntakeGate data={dispatch} control={stationControl} />}
       {root?.data && <ShiftHours data={root.data} control={stationControl} />}
       {allowedPaper && (
         <button disabled={busy} onClick={() => leave(() => showPaper(!paper))}>
@@ -460,8 +450,8 @@ export function Clinical({
           </div>
         )}
         <Suspense fallback={<LoadingSkeleton label='Đang mở công việc…' />}>
-          {!items ? (
-            !failed && <p role='status'>Đang cập nhật…</p>
+          {!items || (!root && !jobs.length) ? (
+            !failed && <LoadingSkeleton variant='list' label='Đang tải danh sách công việc…' />
           ) : doctor && shared ? (
             queue?.data && (queue.data.enabled || queue.data.verificationEnabled) ? (
               <ReviewQueue
@@ -475,7 +465,11 @@ export function Clinical({
               />
             ) : (
               <div className={s.empty}>
-                <p>{queue?.error ?? 'Đang kiểm tra quyền duyệt…'}</p>
+                {queue?.error ? (
+                  <p>{queue.error}</p>
+                ) : (
+                  <LoadingSkeleton variant='compact' label='Đang kiểm tra quyền duyệt…' />
+                )}
                 <button onClick={() => showShared(false)}>Về Bàn khám</button>
               </div>
             )
@@ -483,7 +477,7 @@ export function Clinical({
             station ? (
               <Guidance jobs={jobs} source={station} control={stationControl} />
             ) : (
-              !root?.error && <p role='status'>Đang tải…</p>
+              !root?.error && <LoadingSkeleton variant='list' label='Đang tải…' />
             )
           ) : allowedPaper && paper ? (
             <PaperCourse
@@ -518,10 +512,10 @@ export function Clinical({
                 draft={edit}
               />
             ) : (
-              !root?.error && <p>Đang kiểm tra nguồn lực…</p>
+              !root?.error && <LoadingSkeleton variant='list' label='Đang kiểm tra nguồn lực…' />
             )
           ) : records ? (
-            <Suspense fallback={<LoadingSkeleton label='Đang tải hồ sơ…' />}>
+            <Suspense fallback={<LoadingSkeleton variant='detail' label='Đang tải hồ sơ…' />}>
               <MedicalRecords
                 jobs={jobs}
                 selected={selection}
@@ -593,14 +587,14 @@ export function Clinical({
                           control={controls}
                         />
                       ) : doctor ? (
-                        <Suspense fallback={<LoadingSkeleton label='Đang mở Bàn khám…' />}>
+                        <Suspense fallback={<LoadingSkeleton variant='form' label='Đang mở Bàn khám…' />}>
                           <Doctor key={target.visitId} data={source} job={target} control={controls} draft={edit} />
                         </Suspense>
                       ) : (
                         <Technician job={target} key={target.visitId} data={source} control={controls} />
                       )
                     ) : (
-                      !detail?.error && <p className={s.empty}>Đang đối chiếu lượt…</p>
+                      !detail?.error && <LoadingSkeleton variant='detail' label='Đang đối chiếu lượt…' />
                     )}
                   </>
                 )}

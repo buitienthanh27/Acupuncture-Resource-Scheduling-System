@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import SearchSelect from '../../components/SearchSelect'
 import { useEffect, useState } from 'react'
 import { read } from '../resources/api'
@@ -215,7 +216,7 @@ export function Amendment({ ui, a, act }: Controls) {
                   : ' · Chưa đủ điều kiện, kiểm tra lịch sử và chỉ định.')}
           </Note>
         ) : (
-          <p>Đang kiểm tra giới hạn…</p>
+          <LoadingSkeleton variant='compact' label='Đang kiểm tra giới hạn…' />
         ))}
       <ClinicalSource ui={ui}>
         {(employeeId, source) =>

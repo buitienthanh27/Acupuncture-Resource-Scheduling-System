@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { request } from '../resources/api'
@@ -59,9 +60,15 @@ export function FeaturePage({ name, children }: { name: keyof Features; children
   }, [allowed])
   if (opened || allowed) return children
   return (
-    <main role='status' style={{ padding: 24, fontFamily: 'Be Vietnam Pro,Segoe UI,sans-serif' }}>
+    <main style={{ padding: 24, fontFamily: 'Be Vietnam Pro,Segoe UI,sans-serif' }}>
       <h1>
-        {allowed === false ? 'Chức năng đã tắt' : features.failed ? 'Chưa tải được cấu hình' : 'Đang kiểm tra quyền…'}
+        {allowed === false ? (
+          'Chức năng đã tắt'
+        ) : features.failed ? (
+          'Chưa tải được cấu hình'
+        ) : (
+          <LoadingSkeleton variant={name === 'simulation' ? 'form' : 'list'} label='Đang kiểm tra quyền…' />
+        )}
       </h1>
       <Link to='/board'>Về điều phối</Link>
     </main>

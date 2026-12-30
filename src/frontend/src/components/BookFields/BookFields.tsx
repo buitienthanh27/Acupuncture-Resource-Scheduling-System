@@ -48,14 +48,11 @@ export function BookComparison({
     before: text(id, before),
     after: text(id, entry)
   }))
-  const changes: string[] = []
   for (const id of new Set([...before.procedures, ...entry.procedures])) {
-    const title = catalog.methods.find((m) => m.procedureId === id)?.name ?? 'Thủ thuật đã thay đổi'
+    const method = catalog.methods.find((m) => m.procedureId === id)
+    const title = method ? method.name + ' · ' + method.totalMinutes + ' phút' : 'Thủ thuật đã thay đổi'
     const from = before.procedures.indexOf(id),
       to = entry.procedures.indexOf(id)
-    if (from < 0) changes.push('Thêm ' + title)
-    else if (to < 0) changes.push('Bỏ ' + title)
-    else if (from !== to) changes.push(title + ' ' + (from + 1) + ' → ' + (to + 1))
     fields.push({
       id,
       label: from < 0 ? 'Thêm thủ thuật' : to < 0 ? 'Bỏ thủ thuật' : from === to ? 'Giữ' : 'Đổi thứ tự',
@@ -64,16 +61,13 @@ export function BookComparison({
     })
   }
   return (
-    <>
-      {!!changes.length && <p aria-label='Thay đổi thủ thuật'>{changes.join(' · ')}</p>}
-      <RecordDiffViewer
-        compact
-        title='Đối chiếu theo sổ'
-        fields={fields}
-        beforeLabel='Bác sĩ chuyển'
-        afterLabel='Hồ sơ nhập'
-      />
-    </>
+    <RecordDiffViewer
+      compact
+      title='Đối chiếu theo sổ'
+      fields={fields}
+      beforeLabel='Bác sĩ chuyển'
+      afterLabel='Hồ sơ nhập'
+    />
   )
 }
 

@@ -20,7 +20,7 @@ function Status({ notice, remove }: { notice: Notice; remove: (id: number) => vo
     <div
       className={s.toast}
       role='status'
-      onPointerEnter={() => over(true)}
+      onPointerEnter={(event) => over(event.pointerType !== 'touch')}
       onPointerLeave={() => over(false)}
       onFocus={() => inside(true)}
       onBlur={() => inside(false)}

@@ -1,7 +1,7 @@
+import LoadingSkeleton from './components/LoadingSkeleton'
 import { WebStartup } from './features/account/WebStartup'
 import { FeaturePage } from './features/account/FeatureGate'
 import './shared/styles/tokens.css'
-import { LoadingSkeleton } from './shared/ui/Workspace'
 import { Worklist } from './features/account/Worklist'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, createRoutesFromElements, Navigate, Route, RouterProvider } from 'react-router'
@@ -48,7 +48,7 @@ const router = createBrowserRouter(
           <Route
             path='/ops/recovery'
             element={
-              <Suspense fallback={<p role='status'>Đang mở…</p>}>
+              <Suspense fallback={<LoadingSkeleton variant='list' label='Đang mở…' />}>
                 <Recovery />
               </Suspense>
             }

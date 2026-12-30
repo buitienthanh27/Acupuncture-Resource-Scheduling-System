@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useConfirmation } from '../../hooks/useConfirmation'
@@ -264,7 +265,7 @@ export function Correction({ ui, feedback }: Props) {
             />
           </label>
           {!rows ? (
-            <p>Đang đọc các đoạn…</p>
+            <LoadingSkeleton variant='compact' label='Đang đọc các đoạn…' />
           ) : !rows.length ? (
             <Note>Chưa có đoạn phù hợp.</Note>
           ) : (

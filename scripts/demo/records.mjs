@@ -211,6 +211,12 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   assert.equal(checked.verified,true)
   assert.equal(checked.mayRecordDischarge,false)
   assert.equal(checked.completed,before.completed)
+  // The second tab shares a session but did not initiate the handoff.
+  const secondTab=await desk.page.context().newPage()
+  await secondTab.goto(desk.page.url())
+  await row({page:secondTab}).click()
+  await secondTab.getByText(decision,{exact:true}).first().waitFor()
+  await showStation(desk.page)
   await capture(desk.page,'desk-transfer',button(desk,'Bàn giao hồ sơ'))
   await click(desk,'Bàn giao hồ sơ')
   const receive=button(desk,'Hồ sơ có quyền ra viện')
@@ -231,6 +237,14 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   await confirm(desk,'Xác nhận bàn giao')
   await gone(desk)
   await denied(desk)
+  await gone({page:secondTab})
+  for(const page of [desk.page,secondTab]){
+    await page.getByText(decision,{exact:true}).first().waitFor({state:'detached'})
+    const text=await page.locator('body').textContent()
+    for(const value of ['CF7-01',decision,reply,secondReply]) assert.ok(!text.includes(value))
+  }
+  await secondTab.close()
+  console.info('Handoff · both tabs cleared, old session denied')
   await release.page.setViewportSize({width:390,height:844})
   await row(release).tap()
   await release.page.getByText(secondReply,{exact:true}).waitFor()

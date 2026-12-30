@@ -2,6 +2,8 @@ body {
   margin: 0;
 }
 :root {
+  --cf-notice: #152f43;
+  --cf-notice-success: #77e6bf;
   --cf-green: #096553;
   --primary-hover: #075344;
   --primary-press: #054438;

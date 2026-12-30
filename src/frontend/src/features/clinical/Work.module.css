@@ -424,6 +424,7 @@ button.alerts.alerts.alerts,
 }
 .reviewBar,
 .actionBar {
+  anchor-name: --cf-treatment-actions;
   background: #f6fbf9;
   border-top: 1px solid #dce9e5;
   padding: 12px 16px;
@@ -1498,4 +1499,80 @@ button.more.more,
     font-size: 12px;
     padding-inline: 4px;
   }
+}
+
+.reviewBar .examAssignment {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(124px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  container-type: inline-size;
+}
+.examAssignment > small {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.examAssignment select {
+  min-width: 0;
+  width: 100%;
+}
+.examiner {
+  display: grid;
+  min-width: 0;
+  position: relative;
+}
+.examiner > span {
+  grid-area: 1 / 1;
+  align-self: center;
+  padding: 10px 32px 10px 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  color: var(--cf-text);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.examAssignment .examiner select {
+  grid-area: 1 / 1;
+  height: 100%;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+@media (forced-colors: active) {
+  .examAssignment .examiner select {
+    -webkit-text-fill-color: CanvasText;
+    color: CanvasText;
+  }
+  .examiner > span {
+    visibility: hidden;
+  }
+}
+@container (max-width: 480px) {
+  .examAssignment .examiner {
+    grid-column: 1 / -1;
+  }
+  .examAssignment > select {
+    grid-column: 1 / 3;
+  }
+}
+@media (max-width: 760px) {
+  .dispatch .reviewBar:has(.examAssignment) {
+    max-height: none;
+    gap: 6px;
+  }
+  .examAssignment :is(button, select) {
+    min-height: 44px;
+  }
+}
+
+.examiner::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 6px);
+  right: 12px;
+  width: 6px;
+  height: 6px;
+  border: solid var(--cf-text);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
 }

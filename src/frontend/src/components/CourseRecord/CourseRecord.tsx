@@ -1,3 +1,5 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
+import { Icon } from '../../features/resources/Art'
 import SearchSelect from '../SearchSelect'
 import { useEffect, useRef, useState } from 'react'
 import { useEditorState } from '../../features/account/EditorMemory'
@@ -356,12 +358,13 @@ export function CourseRecord({ job, data, viewer, control, draft }: Props) {
         reviewExecution ||
         canTransfer) && (
         <footer
-          className={s.foot + ' ' + (!doctor ? r.actionBar : '')}
+          className={[s.foot, !doctor && r.actionBar, mid && !returning && r.midActions].filter(Boolean).join(' ')}
           aria-label={doctor ? 'Thao tác tại bàn khám' : 'Thao tác hồ sơ'}
         >
           {canTransfer && !returning && (
             <button className={r.transfer} aria-label='Bàn giao hồ sơ' disabled={busy} onClick={() => transfer(true)}>
-              Bàn giao
+              <Icon name='swap' />
+              <span>Bàn giao</span>
             </button>
           )}
           {closing && data.closureBlock && (
@@ -448,8 +451,14 @@ export function CourseRecord({ job, data, viewer, control, draft }: Props) {
           ) : (
             <>
               {requestMore && (
-                <button disabled={busy} onClick={() => update({ ...form, text: '', returning: true, paper: false })}>
-                  Yêu cầu bổ sung
+                <button
+                  aria-label='Yêu cầu bổ sung'
+                  className={r.moreInfo}
+                  disabled={busy}
+                  onClick={() => update({ ...form, text: '', returning: true, paper: false })}
+                >
+                  <span>Yêu cầu bổ sung</span>
+                  <span>Bổ sung</span>
                 </button>
               )}
               {resolve && (
@@ -637,7 +646,7 @@ function Transfer({
           </button>
         </div>
       ) : !targets ? (
-        <p role='status'>Đang tải người nhận…</p>
+        <LoadingSkeleton variant='compact' label='Đang tải người nhận…' />
       ) : !targets.length ? (
         <p>Chưa có người khác đủ quyền nhận hồ sơ.</p>
       ) : targets.length <= 4 ? (

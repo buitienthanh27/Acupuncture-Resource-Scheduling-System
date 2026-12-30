@@ -1,5 +1,5 @@
 .stack {
-  font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  font-family: var(--cf-font);
   position: fixed;
   right: 16px;
   top: 80px;
@@ -12,23 +12,36 @@
 .toast {
   display: flex;
   align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
   gap: 10px;
-  color: #153936;
-  background: white;
-  border: 1px solid #c2ded3;
-  border-radius: 12px;
-  box-shadow: 0 6px 28px #103d3521;
+  color: #fff;
+  background: var(--cf-notice);
+  border: 1px solid #ffffff26;
+  border-radius: 14px;
+  box-shadow:
+    0 5px 18px #0a20382e,
+    0 1px 3px #0a203824;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
   padding: 6px 8px 6px 16px;
   pointer-events: auto;
   font-size: 14px;
   animation: arrive var(--motion-base) var(--ease-open);
 }
-.toast svg {
-  color: #18794e;
+.toast > svg {
+  color: var(--cf-notice-success);
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 .toast button {
   display: grid;
   place-items: center;
+  flex: none;
+  padding: 0;
+  border-radius: 10px;
   background: none;
   color: inherit;
   border: none;
@@ -36,19 +49,17 @@
   height: 44px;
   width: 44px;
 }
+.toast button:hover {
+  background: #ffffff1a;
+}
 .toast button:focus-visible {
-  outline: 2px solid #2563a5;
+  outline: 2px solid var(--cf-notice-success);
+  outline-offset: -4px;
 }
 @keyframes arrive {
   from {
     opacity: 0;
     transform: translateY(-8px);
-  }
-}
-@media (max-width: 680px) {
-  .stack {
-    top: auto;
-    bottom: calc(76px + env(safe-area-inset-bottom));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -65,7 +76,10 @@
 @media (max-width: 920px) {
   .stack {
     top: auto;
-    right: 12px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
     bottom: calc(68px + env(safe-area-inset-bottom));
     max-width: calc(100vw - 24px);
   }
@@ -96,15 +110,15 @@ body:has([data-clinical-workspace]) .toast button {
 }
 @media (max-width: 760px) {
   body:has([data-clinical-workspace]) .stack {
-    left: 8px;
-    transform: none;
-    max-width: calc(100vw - 72px);
+    top: auto;
+    bottom: calc(110px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px);
   }
   body:has([data-clinical-workspace]) .toast {
-    font-size: 13px;
-    line-height: 1.25;
-    padding: 0 4px 0 10px;
-    gap: 5px;
+    font-size: 14px;
+    line-height: 1.4;
+    padding: 2px 4px 2px 14px;
+    gap: 8px;
   }
 }
 
@@ -130,9 +144,20 @@ body:has([data-clinical-workspace][data-dispatch='true']) .toast {
 }
 @media (max-width: 940px) {
   body:has([data-clinical-workspace][data-dispatch='true']) .stack {
-    top: 52px;
-    left: auto;
-    right: 8px;
-    max-width: calc(100vw - 16px);
+    top: auto;
+    bottom: calc(116px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    right: auto;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@supports (bottom: anchor(top)) {
+  @media (max-width: 760px) {
+    body:has([data-clinical-workspace][data-dispatch='false']) .stack {
+      position-anchor: --cf-treatment-actions;
+      bottom: calc(anchor(top, 106px) + 12px);
+    }
   }
 }

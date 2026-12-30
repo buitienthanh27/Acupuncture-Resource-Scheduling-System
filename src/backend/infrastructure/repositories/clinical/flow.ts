@@ -241,7 +241,13 @@ export class PgFlow implements FlowStore {
         ORDER BY lower(r.occupied_range) DESC,r.id DESC LIMIT 1
       ) END AS "cleanupStage",
       t.treatment_outcome AS "treatmentOutcome",
-      t.version AS "sessionVersion",coalesce(t.dispatch_explanation->'workIssues','[]'::jsonb) AS issues,
+      CASE WHEN t.status='RESERVED' THEN EXISTS(
+        SELECT FROM resource_reservations r WHERE r.session_id=t.id AND r.resource_id=t.bed_id AND r.resource_kind='BED'
+        AND r.status='ACTIVE' AND r.bed_contact_at IS NOT NULL AND r.cleanup_confirmed_at IS NULL
+      ) ELSE false END AS "reservedContact",
+      t.actual_started_at IS NOT NULL AS "hasStarted",
+        COALESCE(t.dispatch_explanation->'execution'->>'awaitingPlan','false') = 'true' AS "awaitingPlan",
+        t.version AS "sessionVersion",coalesce(t.dispatch_explanation->'workIssues','[]'::jsonb) AS issues,
       CASE WHEN c.status='ACTIVE' AND c.completed_sessions>=c.total_sessions
         AND v.status IN ('WAITING_INITIAL_EXAM','IN_INITIAL_EXAM','PENDING_EXTERNAL','PENDING_ORDER_DETAILS','QUEUED_FOR_BED')
         AND t.id IS NULL THEN jsonb_build_object('courseVersion',c.version,'completed',c.completed_sessions,
@@ -714,13 +720,17 @@ export class PgFlow implements FlowStore {
       patientCode: string
       patientName: string
       status: string
+      measured: boolean
     }>(
-      `SELECT v.id AS "visitId",
+      `SELECT v.id AS "visitId",v.bp_measured_at IS NOT NULL AS measured,
       p.internal_code AS "patientCode",p.display_name AS "patientName",CASE WHEN c.status='COMPLETED' OR EXISTS(SELECT FROM course_record_queries q
           WHERE q.visit_id=v.id AND q.signer_id=$2 AND q.replied_at IS NULL) THEN 'DETAIL_REQUESTED'
         WHEN v.status='QUEUED_FOR_BED' AND v.bp_review_required AND v.bp_reviewed_at IS NULL THEN 'SCREENING_REVIEW'
         WHEN v.status='QUEUED_FOR_BED' THEN 'DAY_LIMIT_REVIEW'
-        WHEN t.status='IN_PROGRESS' THEN 'PAUSED' ELSE t.status END AS status
+        WHEN $1='TECHNICIAN' AND t.status='IN_PROGRESS' THEN 'OLD_CLEANUP'
+        WHEN t.status='IN_PROGRESS' AND $4 AND EXISTS(
+          SELECT FROM treatment_session_steps st WHERE st.session_id=t.id AND st.status='PAUSED') THEN 'PAUSED'
+        WHEN t.status='IN_PROGRESS' THEN 'TREATMENT_REVIEW' ELSE t.status END AS status
       FROM visits v JOIN patients p ON v.patient_id=p.id
       JOIN treatment_courses c ON c.id=v.course_id LEFT JOIN treatment_sessions t ON t.visit_id=v.id AND t.status<>'CANCELLED'
       JOIN treatment_orders o ON o.visit_id=v.id WHERE NOT v.is_retroactive_backfill AND
@@ -735,14 +745,26 @@ export class PgFlow implements FlowStore {
           AND n.status<>'LEFT_WAITING' AND (n.arrived_at,n.id)>(v.arrived_at,v.id)))
       OR ($1='DOCTOR' AND (
         EXISTS(SELECT 1 FROM course_record_queries q WHERE q.visit_id=v.id AND q.signer_id=$2 AND q.replied_at IS NULL)
+        OR ($5 AND o.confirmed_by_user_id=$2 AND v.status='IN_TREATMENT' AND t.status='IN_PROGRESS')
         OR ($4 AND o.confirmed_by_user_id=$2 AND t.status='IN_PROGRESS' AND
           EXISTS(SELECT 1 FROM treatment_session_steps s WHERE s.session_id=t.id AND s.status='PAUSED'))))
-      OR ($1='TECHNICIAN' AND t.status='AWAITING_CLEANUP' AND $3::uuid=COALESCE((
+      OR ($1='TECHNICIAN' AND $6 AND t.status IN ('IN_PROGRESS','AWAITING_CLEANUP') AND EXISTS (
+          SELECT FROM resource_reservations r WHERE r.session_id=t.id AND r.resource_kind='BED'
+          AND r.resource_id<>t.bed_id AND r.reservation_phase='ACTUAL' AND r.status='ACTIVE'
+          AND r.cleanup_employee_id=$3 AND r.cleanup_confirmed_at IS NULL))
+        OR ($1='TECHNICIAN' AND t.status='AWAITING_CLEANUP' AND $3::uuid=COALESCE((
         SELECT assigned_employee_id FROM treatment_session_steps WHERE session_id=t.id AND actual_started_at IS NOT NULL
         AND step_kind<>'MACHINE_RUN' ORDER BY actual_started_at DESC,sequence_no DESC LIMIT 1),
         CASE WHEN t.actual_started_at IS NULL THEN t.primary_employee_id END)))
       ORDER BY v.arrived_at ASC`,
-      [actor.position, actor.accountId, actor.employeeId, actor.mayApproveResume]
+      [
+        actor.position,
+        actor.accountId,
+        actor.employeeId,
+        actor.mayApproveResume,
+        !!actor.employeeId && (!actor.actions || actor.actions.includes('SIGN_ORDER')),
+        !actor.actions || actor.actions.includes('CLEAN')
+      ]
     )
     return rows.rows
   }

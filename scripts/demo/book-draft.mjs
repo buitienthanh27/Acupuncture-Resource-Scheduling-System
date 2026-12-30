@@ -172,7 +172,8 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
   await table.getByRole('row',{name:/Bỏ thủ thuật.*Cứu/}).waitFor()
   await table.getByRole('row',{name:/Thêm thủ thuật.*Xoa bóp/}).waitFor()
   assert.equal((await board()).visits.find(v=>v.visitId===id).bed,null)
-  assert.match(await page.getByLabel('Thay đổi thủ thuật').innerText(),/Bỏ Cứu.*Thêm Xoa bóp/)
+  await page.getByText(/thay đổi cần đối chiếu/).first().waitFor()
+  assert.match(await table.innerText(),/Xoa bóp.*phút/)
   if(process.argv.includes('--switch-drafts')){
     const check=button(a,'Đã đối chiếu lượt khám')
     if(await check.isVisible())await check.click()

@@ -31,7 +31,7 @@ async function rehearse(scenario) {
       return post(command.action==='ASSIGN_EXAM'?'visits/'+command.visitId+'/assign-examiner':'flow',
         {expectedRecoveryEpoch:epoch,expectedConfigVersion:configVersion,command},key)
     }
-    return {read,send,post}
+    return {read,send,post,storage:()=>client.storageState()}
   }
   try {
     const visits=await sql('SELECT p.internal_code,v.id FROM visits v JOIN patients p ON v.patient_id=p.id')
@@ -41,6 +41,7 @@ async function rehearse(scenario) {
     // Load both sessions before collecting a common revision. Startup can flag the overdue demo step.
     await Promise.all([a.read(),b.read()])
     if(drill)return await drill.run({db,station,sql,id,a,b})
+    if(scenario==='p1')return await (await import('./demo/p1-workflow.mjs')).reviewP1({station,sql,id,a,b,origin:app.origin})
     if(scenario==='remainder')return await rehearseRemainder({station,sql,id,a,b})
     const target=async n=>{
       const {visitVersion,examVersion}=await b.read(id(n))
@@ -177,7 +178,7 @@ async function rehearse(scenario) {
   }
 }
 
-for(const scenario of process.argv.includes('--three-periods')?['three-periods']:process.argv.includes('--remainder')?['remainder']:['stale-group','original-end','two-desks','direct-exam-first','direct-treatment-first','monitor-exam-first','monitor-treatment-first','race']){
+for(const scenario of process.argv.includes('--p1')?['p1']:process.argv.includes('--three-periods')?['three-periods']:process.argv.includes('--remainder')?['remainder']:['stale-group','original-end','two-desks','direct-exam-first','direct-treatment-first','monitor-exam-first','monitor-treatment-first','race']){
   await rehearse(scenario)
   console.log('OC-07 · '+scenario+' OK')
 }

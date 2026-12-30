@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import LocalDateField from '../../components/LocalDateField'
 import SearchSelect from '../../components/SearchSelect'
 import { useEffect, useState } from 'react'
@@ -177,7 +178,15 @@ function Qualifications({
         </div>
       ))}
       {!terms?.length && (
-        <small>{terms ? 'Chưa có khoảng hiệu lực.' : id ? 'Đang đọc lịch sử…' : 'Chưa có thủ thuật để chọn.'}</small>
+        <small>
+          {terms ? (
+            'Chưa có khoảng hiệu lực.'
+          ) : id ? (
+            <LoadingSkeleton variant='compact' label='Đang đọc lịch sử…' />
+          ) : (
+            'Chưa có thủ thuật để chọn.'
+          )}
+        </small>
       )}
       {selected && (
         <button type='button' onClick={() => selectPeriod()}>

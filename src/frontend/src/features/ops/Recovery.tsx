@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Sidebar } from '../resources/Navigation'
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router'
@@ -214,7 +215,7 @@ export function Recovery() {
         {error || logout.error ? (
           <p role='alert'>Chưa xác minh được phiên phục hồi. Vui lòng đăng nhập lại hoặc liên hệ quản trị viên.</p>
         ) : !review ? (
-          <p role='status'>Đang đọc thông tin…</p>
+          <LoadingSkeleton variant='compact' label='Đang đọc thông tin…' />
         ) : (
           <>
             <div className={s.summary}>

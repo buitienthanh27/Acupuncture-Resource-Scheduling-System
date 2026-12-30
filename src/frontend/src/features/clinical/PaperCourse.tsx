@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import AssignRecordCheck from '../../components/AssignRecordCheck'
 import LocalDateField from '../../components/LocalDateField'
 import SearchSelect from '../../components/SearchSelect'
@@ -113,18 +114,14 @@ export function PaperCourse({
             Tìm đợt
           </Action>
         </form>
-        {search.code && !rows && !error && (
-          <p className={s.empty} role='status'>
-            Đang tải các đợt…
-          </p>
-        )}
+        {search.code && !rows && !error && <LoadingSkeleton variant='detail' label='Đang tải các đợt…' />}
         {rows?.length === 0 && <p className={s.empty}>Không tìm thấy đợt phù hợp trong phạm vi quyền.</p>}
         <div className={s.scroll}>
           {!paper.unavailable &&
             rows?.map((row) => (
               <button
                 type='button'
-                className={s.row}
+                className={s.row + ' ' + r.checkRow}
                 key={row.status + row.visitId}
                 aria-current={row === selected}
                 disabled={control.busy}
@@ -201,11 +198,7 @@ export function PaperCourse({
                 </button>
               </div>
             ) : (
-              !error && (
-                <p className={s.empty} role='status'>
-                  Đang tải đợt…
-                </p>
-              )
+              !error && <LoadingSkeleton variant='detail' label='Đang tải đợt…' />
             )}
           </>
         )}

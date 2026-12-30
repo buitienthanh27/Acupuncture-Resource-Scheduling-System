@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useOutletContext } from 'react-router'
 import { Icon } from '../resources/Art'
@@ -125,7 +126,13 @@ export function Auth({ mode }: { mode: Mode }) {
   if (mode === 'setup' && !handover)
     return (
       <Frame note='Bàn giao ban đầu'>
-        <h1>{handover === false ? 'Chưa mở bàn giao' : 'Đang kiểm tra bàn giao…'}</h1>
+        <h1>
+          {handover === false ? (
+            'Chưa mở bàn giao'
+          ) : (
+            <LoadingSkeleton variant='compact' label='Đang kiểm tra bàn giao…' />
+          )}
+        </h1>
         <Link to='/login'>Về đăng nhập</Link>
       </Frame>
     )

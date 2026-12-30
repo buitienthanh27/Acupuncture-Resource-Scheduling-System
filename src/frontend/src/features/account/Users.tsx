@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import SearchSelect from '../../components/SearchSelect'
 import { useEffect, useState, useRef, type FormEvent } from 'react'
 import { Link, useOutletContext } from 'react-router'
@@ -260,7 +261,7 @@ function Manage({ user }: { user: Session }) {
             </div>
           </>
         ) : (
-          !error && <p role='status'>Đang tải tài khoản…</p>
+          !error && <LoadingSkeleton variant='list' label='Đang tải tài khoản…' />
         )}
       </main>
       {editor !== undefined && data && (

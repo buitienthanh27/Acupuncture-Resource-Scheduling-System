@@ -24,6 +24,7 @@ export default function VisitInterruption({ data, visit, control, patient, child
       {children}
     </details>
   )
+  const beforeStart = visit.sessionStatus === 'RESERVED' && visit.reservedContact === true
   const outcome = visit.treatmentOutcome
   if (visit.sessionStatus === 'AWAITING_CLEANUP' && outcome?.startsWith('INTERRUPTED')) {
     return (
@@ -31,7 +32,9 @@ export default function VisitInterruption({ data, visit, control, patient, child
         <p className={s.info} role='status'>
           {outcome === 'INTERRUPTED_COUNTED'
             ? 'Đã dừng lượt. Sẽ cộng một buổi sau khi xác nhận sạch.'
-            : 'Đã bảo lưu. Giữ phần đã hoàn tất, không cộng buổi và vẫn tính suất ngày.'}{' '}
+            : visit.hasStarted === false
+              ? 'Đã dừng trước khi điều trị. Không tính buổi hoặc suất ngày.'
+              : 'Đã bảo lưu. Giữ phần đã hoàn tất, không cộng buổi và vẫn tính suất ngày.'}{' '}
           Giường chưa sẵn sàng.
         </p>
         {history}
@@ -41,14 +44,14 @@ export default function VisitInterruption({ data, visit, control, patient, child
   if (
     !data.mayInterrupt ||
     !can(data, 'INTERRUPT') ||
-    visit.sessionStatus !== 'IN_PROGRESS' ||
-    !visit.phases.some((step) => step.actualStart !== null)
+    (!beforeStart && (visit.sessionStatus !== 'IN_PROGRESS' || !visit.phases.some((step) => step.actualStart !== null)))
   )
     return children
 
   const changed = recheck || version !== visit.sessionVersion
-  const consequence =
-    decision === 'COUNT'
+  const consequence = beforeStart
+    ? 'Đã dùng giường, chưa điều trị. Không tính buổi hoặc suất ngày.'
+    : decision === 'COUNT'
       ? 'Sẽ cộng một buổi sau khi xác nhận sạch.'
       : 'Bảo lưu, không cộng buổi. Lượt vẫn tính một suất điều trị trong ngày.'
   return (
@@ -57,27 +60,29 @@ export default function VisitInterruption({ data, visit, control, patient, child
         {edit ? (
           <fieldset disabled={control.busy} className={s.fields}>
             <legend>Dừng cả lượt</legend>
-            <fieldset className={w.decisions}>
-              <legend>Cách tính buổi</legend>
-              <label>
-                <input
-                  type='radio'
-                  name='countSession'
-                  checked={decision === 'PRESERVE'}
-                  onChange={() => setDecision('PRESERVE')}
-                />
-                Bảo lưu, không cộng buổi
-              </label>
-              <label>
-                <input
-                  type='radio'
-                  name='countSession'
-                  checked={decision === 'COUNT'}
-                  onChange={() => setDecision('COUNT')}
-                />
-                Tính một buổi sau vệ sinh
-              </label>
-            </fieldset>
+            {!beforeStart && (
+              <fieldset className={w.decisions}>
+                <legend>Cách tính buổi</legend>
+                <label>
+                  <input
+                    type='radio'
+                    name='countSession'
+                    checked={decision === 'PRESERVE'}
+                    onChange={() => setDecision('PRESERVE')}
+                  />
+                  Bảo lưu, không cộng buổi
+                </label>
+                <label>
+                  <input
+                    type='radio'
+                    name='countSession'
+                    checked={decision === 'COUNT'}
+                    onChange={() => setDecision('COUNT')}
+                  />
+                  Tính một buổi sau vệ sinh
+                </label>
+              </fieldset>
+            )}
             <label>
               Lý do dừng
               <textarea rows={2} maxLength={300} value={reason} onChange={(e) => note(e.target.value)} />
@@ -96,7 +101,7 @@ export default function VisitInterruption({ data, visit, control, patient, child
                 </button>
               </div>
             ) : (
-              <p>{decision ? consequence : 'Các công đoạn chưa làm sẽ bị hủy.'}</p>
+              <p>{beforeStart || decision ? consequence : 'Các công đoạn chưa làm sẽ bị hủy.'}</p>
             )}
             <div className={s.line}>
               <button
@@ -111,12 +116,17 @@ export default function VisitInterruption({ data, visit, control, patient, child
               <Action
                 className={w.stop}
                 busy={control.busy}
-                disabled={changed || !decision || !reason.trim()}
+                disabled={changed || (!beforeStart && !decision) || !reason.trim()}
                 onClick={() =>
                   ask({
                     title: 'Dừng toàn bộ lượt điều trị?',
                     message:
-                      patient + '. ' + consequence + ' Giữ phần đã hoàn tất, hủy phần chưa làm và vệ sinh giường.',
+                      patient +
+                      '. ' +
+                      consequence +
+                      (beforeStart
+                        ? ' Cần vệ sinh giường.'
+                        : ' Giữ phần đã hoàn tất, hủy phần chưa làm và vệ sinh giường.'),
                     danger: true,
                     action: 'Dừng cả lượt',
                     run: async () => {
@@ -127,7 +137,7 @@ export default function VisitInterruption({ data, visit, control, patient, child
                             action: 'INTERRUPT',
                             visitId: visit.visitId,
                             sessionVersion: visit.sessionVersion,
-                            decision,
+                            decision: beforeStart ? 'PRESERVE' : decision,
                             reason: reason.trim()
                           },
                           'Đã ghi nhận dừng lượt.'

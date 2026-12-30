@@ -32,7 +32,9 @@ export default function RecordDiffViewer({
       <div className={s.header}>
         <div>
           <h3 id={heading}>{title}</h3>
-          {!compact && <p>{changed.length} trường thay đổi</p>}
+          <p>
+            {changed.length} {compact ? 'thay đổi cần đối chiếu' : 'trường thay đổi'}
+          </p>
         </div>
         <label data-no-dirty=''>
           <input type='checkbox' checked={changedOnly} onChange={(event) => setChangedOnly(event.target.checked)} />

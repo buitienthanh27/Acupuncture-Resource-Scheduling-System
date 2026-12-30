@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import useSurfaceTransition from '../../hooks/useSurfaceTransition'
 import { FeatureGate } from '../account/FeatureGate'
 import {
@@ -57,7 +58,10 @@ export function DeskLayout() {
             <Suspense
               fallback={
                 <main className={s.main}>
-                  <p role='status'>Đang mở…</p>
+                  <LoadingSkeleton
+                    variant={pathname === '/settings' || pathname === '/simulation' ? 'form' : 'list'}
+                    label='Đang mở…'
+                  />
                 </main>
               }
             >

@@ -8,6 +8,7 @@ import {
   can,
   issueNames,
   label,
+  exactTime,
   time,
   type Action as Command,
   type Control,
@@ -134,6 +135,35 @@ function Exceptions({
       <strong>
         {job.patientName} · {job.patientCode} · {data.bedCode}
       </strong>
+      {data.canRecordContact && can(data, 'BED_CONTACT') && (
+        <button
+          disabled={control.busy || !!reason.trim()}
+          onClick={() =>
+            ask({
+              title: 'Người bệnh đã dùng giường ' + data.bedCode + '?',
+              message:
+                job.patientName +
+                ' · ' +
+                job.patientCode +
+                '. Nếu dừng trước thủ thuật, giường vẫn phải vệ sinh. Chưa tính suất điều trị.',
+              action: 'Ghi đã dùng giường',
+              run: async () => {
+                if (
+                  await control.send(
+                    data,
+                    { action: 'BED_CONTACT', visitId, sessionVersion },
+                    'Đã ghi nhận dùng giường.'
+                  )
+                )
+                  close()
+                else fail(true)
+              }
+            })
+          }
+        >
+          Đã dùng giường trước thủ thuật
+        </button>
+      )}
       {run && can(data, 'PAUSE_STEP') && (
         <button
           disabled={control.busy}
@@ -344,7 +374,10 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
   const [early, review] = useState<Step | null>(null)
   const [reason, note] = useState(''),
     [error, fail] = useState(false)
-  const { ask, modal } = useConfirmation(control.busy)
+  const { ask, modal } = useConfirmation(
+    control.busy,
+    [data.visitId, data.sessionVersion, data.configVersion].join('/')
+  )
   const [show, open] = useEditorState('report-open-' + data.visitId, false)
   const now = useClock(data.now)
   const { visitId, sessionVersion, steps = [], cleanAfter } = data
@@ -372,13 +405,18 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
           run: close
         })
       : close()
-  const cleaning = data.sessionStatus === 'AWAITING_CLEANUP'
+  const cleaning = data.sessionStatus === 'AWAITING_CLEANUP' && data.assignedCleanup !== false
   const completed = steps.filter((x) => x.status === 'COMPLETED').length
   const cleanupWait = cleaning && !cleanAfter && data.cleanupReadyAt ? Math.max(0, data.cleanupReadyAt - now) : 0
   const wait = cleanAfter ? Math.max(0, cleanAfter - now) : cleanupWait
   const readyAt = cleanAfter ?? data.cleanupReadyAt
   const mayClean = can(data, cleanAfter ? 'CLEAN' : 'VACATE')
-  const menu = !cleaning && pending.length > 0 && (can(data, 'REPORT_ISSUE') || (run && can(data, 'PAUSE_STEP')))
+  const menu =
+    !cleaning &&
+    pending.length > 0 &&
+    ((data.canRecordContact && can(data, 'BED_CONTACT')) ||
+      can(data, 'REPORT_ISSUE') ||
+      (run && can(data, 'PAUSE_STEP')))
   function submit(action: string, message: string, step?: Step) {
     void control.send(
       data,
@@ -396,6 +434,40 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
   return (
     <>
       <div className={s.body + ' ' + w.taskBody}>
+        {data.sessionStatus === 'RESERVED' && data.bedContact != null && (
+          <p className={s.info}>
+            Đã dùng {data.bedCode} lúc {time(data.bedContact)} · Chưa bắt đầu điều trị
+          </p>
+        )}
+        {can(data, 'CLEAN') &&
+          data.priorCleanups?.map(({ reservationId, bedCode, cleanAfter }) => (
+            <div className={w.nextTask} key={reservationId}>
+              <strong>Vệ sinh giường cũ · {bedCode}</strong>
+              <p>
+                Đã chuyển sang {data.bedCode} · Xác nhận sạch từ {time(cleanAfter)}
+              </p>
+              <Action
+                busy={control.busy}
+                disabled={!bedCode || now < cleanAfter}
+                onClick={() =>
+                  ask({
+                    title: 'Giường ' + bedCode + ' đã sạch?',
+                    message: 'Trả giường cũ để sử dụng lại. Lượt ' + job.patientCode + ' vẫn ở ' + data.bedCode + '.',
+                    action: 'Trả giường cũ',
+                    run: () =>
+                      void control.send(
+                        data,
+                        { action: 'CLEAN_OLD', visitId, sessionVersion, reservationId },
+                        'Đã trả giường ' + bedCode + '.'
+                      )
+                  })
+                }
+              >
+                Xác nhận sạch {bedCode}
+                {now < cleanAfter && ' · ' + duration(cleanAfter - now)}
+              </Action>
+            </div>
+          ))}
         {data.categoryNotice && (
           <p className={s.info}>
             {data.categoryNotice.status === 'DUE'
@@ -416,12 +488,7 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
             {readyAt && wait > 0 ? (
               <p>
                 {cleanAfter ? 'Xác nhận từ ' : 'Có thể vệ sinh sau '}
-                {new Date(readyAt).toLocaleTimeString('vi-VN', {
-                  timeZone: 'Asia/Ho_Chi_Minh',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit'
-                })}
+                {exactTime(readyAt)}
               </p>
             ) : (
               <p>
@@ -458,7 +525,11 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
               : 'Chưa thể chèn ' + direct.method + '. Kiểm tra lại sau khi thu máy.'}
           </p>
         )}
-        {cleaning ? null : data.guiding ? (
+        {data.awaitingPlan ? (
+          <p className={s.info}>
+            {live.length ? 'Hoàn tất bước đang làm trước khi phân lại.' : 'Chờ Điều phối phân phần còn lại.'}
+          </p>
+        ) : cleaning || data.priorCleanups?.length ? null : data.guiding ? (
           <p className={s.info}>Chờ hoàn tất hướng dẫn trước khi bắt đầu công đoạn tiếp theo.</p>
         ) : !pending.length || (!next && !live.length && !paused) ? (
           <p className={s.info}>Chờ công đoạn trước hoặc kiểm tra lại phân công.</p>
@@ -611,9 +682,9 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
           ) : (
             <p role='alert'>Công đoạn đã thay đổi. Hãy kiểm tra lại phân công.</p>
           )}
-          {modal}
         </Sheet>
       )}
+      {modal}
       {show && menu && <Exceptions data={data} job={job} control={control} steps={pending} close={() => open(false)} />}
     </>
   )

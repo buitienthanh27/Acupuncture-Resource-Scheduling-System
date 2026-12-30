@@ -1,9 +1,9 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import PatientSummaryPanel from '../../components/PatientSummaryPanel'
 import BookReply from './components/BookReply'
 import { CourseRecord } from '../../components/CourseRecord'
 import type { Control, Detail, Job } from '../../features/clinical/types'
 import { Icon } from '../../features/resources/Art'
-import { LoadingSkeleton } from '../../shared/ui/Workspace'
 import RecordPatientHeader from './components/RecordPatientHeader'
 import LegacyEntry from './components/LegacyEntry'
 import PeriodReview from './components/PeriodReview'
@@ -117,7 +117,7 @@ export default function MedicalRecords({
                 draft={draft}
               />
             ) : (
-              !detailError && <LoadingSkeleton label='Đang tải hồ sơ…' />
+              !detailError && <LoadingSkeleton variant='detail' label='Đang tải hồ sơ…' />
             )}
           </>
         )}

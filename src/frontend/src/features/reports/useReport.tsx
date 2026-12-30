@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import { ApiError, request } from '../resources/api'
 import s from '../account/Desk.module.css'
@@ -34,7 +35,7 @@ export function useReport<T>(path: string, revision: number) {
         {current.error}
       </p>
     ) : !current ? (
-      <p role='status'>Đang đọc báo cáo…</p>
+      <LoadingSkeleton variant='list' label='Đang đọc báo cáo…' />
     ) : null
   }
 }

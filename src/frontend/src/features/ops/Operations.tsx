@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { NavLink, useOutletContext } from 'react-router'
 import { DeskPage } from '../resources/DeskLayout'
@@ -224,7 +225,7 @@ export function Operations({ backups = false }: { backups?: boolean }) {
             {error} <button onClick={refresh}>Thử lại</button>
           </p>
         ) : !data ? (
-          <p role='status'>Đang đọc trạng thái…</p>
+          <LoadingSkeleton variant='compact' label='Đang đọc trạng thái…' />
         ) : (
           <>
             {(!data.observedAt || data.stale) && (
