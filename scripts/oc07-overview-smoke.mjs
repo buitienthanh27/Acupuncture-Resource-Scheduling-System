@@ -12,7 +12,7 @@ export async function testOverview({pool,browser,demo,desk,board,write,shot,tech
   page.setDefaultTimeout(15000)
   const response=()=>page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/reports/kpis')
   const live=page.getByRole('region',{name:'Tại thời điểm cập nhật'})
-  const period=page.getByRole('region',{name:'Trong kỳ'})
+  const period=page.getByRole('region',{name:'Trong kỳ',exact:true})
   async function read(pending){
     const reply=await pending
     assert.equal(reply.status(),200)
@@ -26,6 +26,10 @@ export async function testOverview({pool,browser,demo,desk,board,write,shot,tech
     return data
   }
   try{
+    const assigned = await pool.query(`UPDATE visit_work_assignments SET status='IN_PROGRESS', version=version+1
+      WHERE position='GUIDE' AND status='ASSIGNED' AND ended_at IS NULL AND visit_id IN
+      (SELECT v.id FROM visits v JOIN patients p ON p.id=v.patient_id WHERE p.internal_code='CF7-09')`)
+    assert.equal(assigned.rowCount,1)
     await page.goto('/login')
     await page.locator('[name=username]').fill('owner')
     await page.locator('[name=password]').fill(demo.password)
@@ -35,9 +39,18 @@ export async function testOverview({pool,browser,demo,desk,board,write,shot,tech
     await page.goto('/reports')
     await page.waitForURL('/reports/kpis')
     const a=await read(initial)
+    assert.equal(a.admission.counts.reduce((a,b)=>a+b,0),a.arrivals)
+    const trend = page.getByRole('slider',{name:'Lượt tiếp nhận trong kỳ'})
+    await trend.press('Home')
+    assert.equal(await trend.getAttribute('aria-valuenow'),'1')
+    await trend.press('ArrowRight')
+    assert.equal(await trend.getAttribute('aria-valuenow'),'2')
+    await trend.blur()
     const scope='/api/v1/reports/kpis?from='+new Date(a.window.from).toISOString()+'&to='+new Date(a.window.to).toISOString()
     assert.ok([401,403,404].includes((await desk.request.get(demo.origin+scope)).status()))
     assert.deepEqual(a.live.waiting.groups,{exam:2,verification:1,measurement:2,placement:4,reserved:1})
+    assert.deepEqual(a.live.guidance,{visits:1,guides:1})
+    await live.getByText(/Đang hướng dẫn/).waitFor()
     assert.equal(a.live.waiting.total,10)
     assert.equal(a.live.waiting.absent,1)
     assert.equal(a.live.beds.active,9)
@@ -51,11 +64,17 @@ export async function testOverview({pool,browser,demo,desk,board,write,shot,tech
     for(const [width,height] of [[1440,900],[1024,768],[768,1024],[390,844],[320,680]]){
       await page.setViewportSize({width,height})
       await page.emulateMedia({reducedMotion:width<768?'reduce':'no-preference'})
+      const dateField = page.getByLabel('Ngày báo cáo')
+      assert.ok(await dateField.evaluate(el=>el.scrollWidth<=el.clientWidth+1), 'visible date at '+width)
+      if(width<=760) assert.ok(await page.locator('main header form').evaluate(el=>el.clientWidth>=el.parentElement.clientWidth-2),'full filter at '+width)
       await shot({page},'overview'+width)
       const overflow=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('main,main section,main dl,main form')]
         .filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>[e.tagName,e.clientWidth,e.scrollWidth]))
       assert.deepEqual(overflow,[],JSON.stringify({width,overflow}))
     }
+    await page.setViewportSize({width:390,height:844})
+    await live.getByText(/Đang hướng dẫn/).scrollIntoViewIfNeeded()
+    await shot({page},'guidance390')
     await page.setViewportSize({width:1024,height:768})
     const {revision,proposal}=board.plan
     assert.equal((await write(desk,board,{action:'ALLOCATE',revision,proposal})).status(),200)
@@ -79,6 +98,7 @@ export async function testOverview({pool,browser,demo,desk,board,write,shot,tech
     assert.equal(c.patients,0)
     assert.equal(c.wait.mean,null)
     assert.equal(c.bedUse.percent,null)
+    assert.deepEqual(c.live.guidance,a.live.guidance)
     assert.equal(c.live.waiting.total,10)
     await period.getByText('Chưa đủ dữ liệu',{exact:true}).first().waitFor()
     const details=page.getByRole('button',{name:'Hiệu suất và thời gian chờ'})
@@ -116,7 +136,38 @@ async function testReports({pool,page,shot,desk,demo}){
     for(const [width,height] of [[1440,900],[1024,768],[768,1024],[390,844],[320,680]]){
       await page.setViewportSize({width,height})
       await page.emulateMedia({reducedMotion:width<768?'reduce':'no-preference'})
+      const chart = page.getByRole('slider',{name:tab==='daily'?'Hoàn tất theo giờ':'Hồ sơ theo giờ'})
+      await chart.waitFor()
+      if(width<=920){
+        const control=page.getByRole('button',{name:/Bộ lọc/})
+        await control.tap()
+        assert.equal(await control.getAttribute('aria-expanded'),'true')
+        assert.ok((await control.boundingBox()).height>=44)
+        assert.ok(await page.locator('main form').isVisible())
+        await shot({page},tab+'-filters'+width)
+        await control.tap()
+        assert.equal(await control.getAttribute('aria-expanded'),'false')
+      }
       await shot({page},tab+width)
+      if(tab==='daily') {
+        const summary = page.getByRole('button',{name:'Theo nhân viên', exact:true})
+        await summary.press('Enter')
+        const panel = page.getByRole('dialog',{name:'Thủ thuật theo nhân viên'})
+        await panel.getByText('2 thủ thuật hoàn tất',{exact:true}).waitFor()
+        const people = panel.getByRole('button',{name:/^Lọc theo /})
+        assert.equal(await people.count(),3)
+        for (const code of ['CF7-T2','CF7-T3','CF7-T4']) {
+          const row = panel.getByRole('button',{name:new RegExp(code + ', 1 thủ thuật$')})
+          const bounds = await row.evaluate(el=>[el.querySelector('span'),el.querySelector('strong')].map(v=>v.getBoundingClientRect().top))
+          assert.ok(Math.abs(bounds[0]-bounds[1]) < 5,'number and name must share the same line')
+          assert.ok((await row.boundingBox()).height >= 44)
+        }
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+        await shot({page},'staff-summary'+width)
+        await page.keyboard.press('Escape')
+        await panel.waitFor({state:'hidden'})
+        assert.ok(await summary.evaluate(el=>el===document.activeElement))
+      }
       const nav=page.getByRole('navigation',{name:'Báo cáo tại quầy'})
       if(width<=920){
         const select=nav.getByRole('combobox',{name:'Loại báo cáo'})
@@ -131,6 +182,15 @@ async function testReports({pool,page,shot,desk,demo}){
     }
     await page.setViewportSize({width:390,height:844})
     if(tab==='daily'){
+      await page.getByRole('button',{name:'Theo nhân viên',exact:true}).tap()
+      await page.getByRole('button',{name:/Lọc theo .*CF7-T2/}).tap()
+      const reset = page.getByRole('button',{name:'Bỏ lọc nhân viên'})
+      assert.match(await reset.innerText(),/CF7-T2/)
+      await reset.waitFor()
+      assert.equal(await page.locator('tbody tr').count(),1)
+      await page.locator('main').evaluate(el=>el.scrollTop=0)
+      await page.getByRole('button',{name:/Bộ lọc/}).getByText('1 nhân viên',{exact:true}).waitFor()
+      await shot({page},'staff-filter390')
       const row=page.locator('tbody tr').filter({hasText:'+1'})
       const toggle=row.locator('summary')
       await toggle.press('Enter')
@@ -142,6 +202,10 @@ async function testReports({pool,page,shot,desk,demo}){
       await capture(page,'report-periods',toggle)
       await toggle.tap()
       assert.equal(await staff.evaluate(el=>el.open),false)
+      await reset.tap()
+      await page.getByRole('button',{name:'Theo nhân viên',exact:true}).waitFor()
+      assert.equal(await page.locator('tbody tr').count(),2)
+      console.info('OK · POS-31 · 2 executions, 3 contributions, 5 sizes, keyboard, touch, handoff filter')
     }
     await patient.tap()
     const dialog=page.getByRole('dialog')
@@ -192,6 +256,26 @@ async function testReports({pool,page,shot,desk,demo}){
     }
     await page.setViewportSize({width:1440,height:900})
   }
+  await page.getByRole('link',{name:'Liệu trình vượt số buổi',exact:true}).click()
+  await page.getByText(/đợt trên trang này/).waitFor()
+  for(const width of [390,320]) {
+    await page.setViewportSize({width,height:760})
+    const toggle = page.getByRole('button',{name:/Bộ lọc/})
+    await toggle.tap()
+    await page.getByRole('textbox',{name:'Bệnh nhân',exact:true}).fill('KHONG-KHOP')
+    await page.getByRole('button',{name:'Lọc kết quả'}).tap()
+    await page.getByText('Không có đợt khớp với điều kiện lọc.').waitFor()
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+    assert.ok((await toggle.innerText()).includes('Bệnh nhân'))
+    assert.ok(await page.locator('main[data-report]').evaluate(n=>n.scrollWidth<=n.clientWidth+1))
+    await shot({page},'overruns'+width)
+    await toggle.tap()
+    await page.getByRole('button',{name:'Xóa lọc'}).tap()
+    await page.getByText(/đợt trên trang này/).waitFor()
+  }
+  await page.setViewportSize({width:1440,height:900})
+  await page.getByRole('link',{name:'Bệnh nhân ra viện',exact:true}).click()
+  await page.locator('tbody').getByText('Chờ ra viện',{exact:true}).waitFor()
   console.info('OK · POS-32 · 2 tabs × 5 sizes, handoff, detail, 2 downloads, linked sheets, empty, denied')
   return {course,today}
 }

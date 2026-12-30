@@ -31,6 +31,13 @@ export class PgReferrals implements ReferralRepository, RecordDeskJobs<Tx> {
     await this.close(tx, previous, 'CANCELLED')
     return this.assign(tx, previous.visitId, 'RECORDS', recipient, by)
   }
+  async reportAssignments(tx: Tx) {
+    // The reporting reader also serves pre-062 datasets. Missing guidance is not a zero workload.
+    const source = await this.resolve(tx).query<{ available: boolean }>(
+      "SELECT to_regclass('visit_work_assignments') IS NOT NULL AS available"
+    )
+    return source.rows[0]?.available ? this.assignments(tx) : null
+  }
   async assignments(tx: Tx) {
     const rows = await this.resolve(tx).query<Assignment>(`SELECT ${fields} FROM visit_work_assignments
       WHERE position='GUIDE' AND ended_at IS NULL AND visit_id IN

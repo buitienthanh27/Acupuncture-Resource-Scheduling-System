@@ -10,6 +10,12 @@ import type {
   TreatmentExecutionReader
 } from '../../../application/contracts/reporting.js'
 
+const dischargeScope = `WHERE c.record_completed_at IS NOT NULL AND c.status='COMPLETED'
+        AND ($3='ALL' OR (c.discharge_recorded_at IS NOT NULL)=($3='DISCHARGED'))
+        AND ($4::uuid IS NULL OR c.id=$4)
+        AND coalesce(c.discharge_recorded_at,c.record_completed_at)>=($1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+        AND coalesce(c.discharge_recorded_at,c.record_completed_at)<(($2::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`
+
 export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> {
   constructor(private readonly resolve: (tx: Tx) => PoolClient) {}
   async overruns(tx: Tx, q: OverrunFilter) {
@@ -50,6 +56,21 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
     return result.rows[0]!.count
   }
 
+  async dischargeActivity(tx: Tx, q: DischargeFilter) {
+    // The summary skips patient, diagnosis and staff lookups. Same scope as the paginated list.
+    return (
+      await this.resolve(tx).query<{ at: number; waiting: number; discharged: number }>(
+        `SELECT extract(epoch FROM date_trunc('hour',coalesce(c.discharge_recorded_at,c.record_completed_at),
+          'Asia/Ho_Chi_Minh'))::float8 * 1000 AS at,
+        count(*) FILTER (WHERE c.discharge_recorded_at IS NULL)::int AS waiting,
+        count(c.discharge_recorded_at)::int AS discharged
+      FROM treatment_courses c ${dischargeScope}
+      GROUP BY 1`,
+        [q.from, q.to, q.status, q.courseId]
+      )
+    ).rows
+  }
+
   async discharges(tx: Tx, q: DischargeFilter, limit: number, offset: number) {
     return (
       await this.resolve(tx).query<DischargeRow>(
@@ -76,11 +97,7 @@ export class PgTreatmentExecutionReader implements TreatmentExecutionReader<Tx> 
           AND v.status IN ('COMPLETED','INTERRUPTED')
         ORDER BY v.arrived_at DESC,v.id DESC LIMIT 1
       ) d ON true LEFT JOIN employees doctor ON doctor.id=d.clinician
-      WHERE c.record_completed_at IS NOT NULL AND c.status='COMPLETED'
-        AND ($3='ALL' OR (c.discharge_recorded_at IS NOT NULL)=($3='DISCHARGED'))
-        AND ($4::uuid IS NULL OR c.id=$4)
-        AND coalesce(c.discharge_recorded_at,c.record_completed_at)>=($1::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-        AND coalesce(c.discharge_recorded_at,c.record_completed_at)<(($2::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+      ${dischargeScope}
       ORDER BY coalesce(c.discharge_recorded_at,c.record_completed_at) DESC,c.id LIMIT $5 OFFSET $6`,
         [q.from, q.to, q.status, q.courseId, limit, offset]
       )

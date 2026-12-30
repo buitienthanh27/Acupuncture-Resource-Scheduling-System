@@ -137,13 +137,22 @@ export class GetOperationalKpis {
       )
       const currentShift =
         snapshot && snapshot.start <= now && now < snapshot.end ? { from: snapshot.start, to: snapshot.end } : null
-      const { arrivals, patients, waiting } = visitOverview(facts.attendance, window)
-      const live = { asOf: now, waiting, beds: bedOverview(resources.currentBeds) }
+      const { arrivals, patients, waiting, admission } = visitOverview(facts.attendance, window)
+      // A visit can be in guidance and still waiting for a bed. Never add the two totals.
+      const guiding = (await this.d.guidanceAssignments(tx))?.filter((a) => a.status === 'IN_PROGRESS')
+      const guidance = guiding
+        ? {
+            visits: new Set(guiding.map((a) => a.visitId)).size,
+            guides: new Set(guiding.map((a) => a.recipientId)).size
+          }
+        : null
+      const live = { asOf: now, waiting, guidance, beds: bedOverview(resources.currentBeds) }
       return {
         sessionId,
         data: {
           ...report,
           arrivals,
+          admission,
           patients,
           live,
           labels,

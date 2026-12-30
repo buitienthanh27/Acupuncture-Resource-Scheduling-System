@@ -1,3 +1,4 @@
+import { activity, dayStart } from './activity.js'
 import { DomainError } from '../shared/domain-error.js'
 
 export interface DailyRow {
@@ -29,10 +30,59 @@ export interface Participant {
   periods: { start: number; end: number; role: string; direct: boolean }[]
 }
 
+type Contribution = Pick<DailyRow, 'sessionId' | 'procedureExecutionId' | 'executionStatus' | 'isBackfill'> & {
+  employeeId: string
+}
+
+function executionKey(row: Pick<DailyRow, 'sessionId' | 'procedureExecutionId'>) {
+  return row.sessionId + '/' + row.procedureExecutionId
+}
+
+export function dailyActivity(
+  date: string,
+  people: readonly (Contribution & { procedureId: string; finishedAt: number })[]
+) {
+  const start = dayStart(date)
+  const completed = activity(start, start + 86400000)
+  const methods = new Map<string, number>()
+  const seen = new Set<string>()
+  let backfill = 0
+  for (const p of people) {
+    if (p.executionStatus !== 'COMPLETED') continue
+    const key = executionKey(p)
+    if (seen.has(key)) continue
+    seen.add(key)
+    if (p.isBackfill) backfill++
+    else completed.add(p.finishedAt)
+    methods.set(p.procedureId, (methods.get(p.procedureId) ?? 0) + 1)
+  }
+  return {
+    completed: completed.series,
+    backfill,
+    methods: Array.from(methods, ([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count)
+  }
+}
+
+// One contribution per person, even when a handoff returns to the first person.
+// The daily total remains the number of executions, never the sum of contributions.
+export function staffContributions(people: readonly Contribution[], employeeId?: string) {
+  const counts = new Map<string, { seen: Set<string>; backfill: number }>()
+  for (const p of people) {
+    if (p.executionStatus !== 'COMPLETED' || (employeeId && p.employeeId !== employeeId)) continue
+    const count = counts.get(p.employeeId) ?? { seen: new Set<string>(), backfill: 0 }
+    const key = executionKey(p)
+    if (count.seen.has(key)) continue
+    count.seen.add(key)
+    if (p.isBackfill) count.backfill++
+    counts.set(p.employeeId, count)
+  }
+  return Array.from(counts, ([employeeId, { seen, backfill }]) => ({ employeeId, completed: seen.size, backfill }))
+}
+
 export function byExecution(rows: (Omit<DailyRow, 'staff'> & { periods: Participant['periods'] })[]): DailyRow[] {
   const groups = new Map<string, typeof rows>()
   for (const r of rows) {
-    const key = r.sessionId + '/' + r.procedureExecutionId
+    const key = executionKey(r)
     const group = groups.get(key) ?? []
     group.push(r)
     groups.set(key, group)

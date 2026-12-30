@@ -1,3 +1,4 @@
+import { activity } from './activity.js'
 import type { MeasurementWindow } from './kpis.js'
 
 interface Arrival {
@@ -20,6 +21,7 @@ export function visitOverview(rows: readonly Arrival[], window: MeasurementWindo
   const groups = { exam: 0, verification: 0, measurement: 0, placement: 0, reserved: 0 }
   const patients = new Set<string>()
   const visits = new Set<string>()
+  const admission = activity(window.from, window.to)
   let arrivals = 0,
     absent = 0,
     longestMinutes: number | null = null
@@ -28,6 +30,7 @@ export function visitOverview(rows: readonly Arrival[], window: MeasurementWindo
     visits.add(row.visit)
     if (row.arrived >= window.from && row.arrived < window.to) {
       arrivals++
+      admission.add(row.arrived)
       patients.add(row.patient)
     }
     switch (row.state) {
@@ -56,6 +59,7 @@ export function visitOverview(rows: readonly Arrival[], window: MeasurementWindo
   }
   return {
     arrivals,
+    admission: admission.series,
     patients: patients.size,
     waiting: { groups, absent, longestMinutes, total: Object.values(groups).reduce((sum, n) => sum + n, 0) }
   }

@@ -5,6 +5,7 @@ import type { ReportDependencies } from '../application/ports/reporting.js'
 import type { TransactionSecurity } from '../application/use-cases/identity/security.js'
 import type { ResourcePorts } from '../application/use-cases/resources/read-catalog.js'
 import { ExportDailyTreatmentExcel, PreviewDailyTreatment } from '../application/use-cases/reporting/daily-export.js'
+import { PgReferrals } from '../infrastructure/repositories/clinical/referrals.js'
 import { PgClinicalMetrics } from '../infrastructure/repositories/clinical/metrics.js'
 import { PgCapacityHistory } from '../infrastructure/repositories/resources/capacity-history.js'
 import { PgReportTimeline } from '../infrastructure/repositories/identity/report-timeline.js'
@@ -55,8 +56,10 @@ export function composeReports(
     sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
     id: randomUUID
   }
+  const referrals = new PgReferrals(uow.resolve)
   const metrics = new GetOperationalKpis({
     ...deps,
+    guidanceAssignments: (tx) => referrals.reportAssignments(tx),
     metrics: new PgClinicalMetrics(uow.resolve),
     capacity: new PgCapacityHistory(uow.resolve),
     timeline: new PgReportTimeline(uow.resolve)

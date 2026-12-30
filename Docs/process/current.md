@@ -2,6 +2,14 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · W9, POS-24, POS-26 và Báo cáo · 30/12/2026
+
+[17 mục hỗn hợp](evidence/oc07-mixed-audit.md) và [biểu đồ theo kỳ, bộ lọc](evidence/oc07-442-reporting.md). Khi có thay đổi từ trạm khác trong lúc ghi W9, ẩn nội dung cũ và đọc lại sau thành công. Giữ đối chiếu thủ công khi mất phản hồi. Chưa cấp quyền chuyển dữ liệu hoặc giao tệp kỳ cho UAT.
+
+## OC07 · POS-31, POS-32 · 30/12/2026
+
+[Thống kê vận hành 4.42](evidence/oc07-442-reporting.md) tách khỏi giá máy. Báo cáo ngày đếm một lần hoàn tất cho mỗi thủ thuật, mỗi nhân viên tham gia một lần. Tải Hướng dẫn lúc cập nhật tách khỏi tổng chờ. Xem [73 mục theo điều kiện nghiệm thu](evidence/oc07-onsite-remaining.md). Mốc 0145509 đã chốt 8.16, 8.17 và 8.25 trên máy thử.
+
 ## OC07 · POS-03, POS-05, POS-24 · 30/12/2026
 
 Tại Bàn khám, con trỏ đi theo thao tác trên máy tính, không tự điền căn cứ hoặc tự ký. Khi kết thúc đợt, danh sách người nhận ngắn cho chọn đích danh, danh sách dài giữ tìm kiếm. Người nhận mất quyền thì phải chọn lại, giữ căn cứ. [Kết quả đo và kiểm hai trạm](evidence/oc07-exam-quick-handoff.md).

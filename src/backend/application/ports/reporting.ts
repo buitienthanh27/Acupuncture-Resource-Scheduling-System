@@ -1,3 +1,4 @@
+import type { Assignment } from '../contracts/referrals.js'
 import type { TransactionContext as Tx } from '../../domain/shared/transaction-context.js'
 import type { UnitOfWork } from '../../domain/shared/unit-of-work.js'
 import type { DailyRow } from '../../domain/reporting/daily.js'
@@ -74,6 +75,7 @@ export interface PeriodDependencies extends Pick<
 export type ReportPermission =
   'reports:daily-execution:export' | 'reports:read' | 'reports:service-values:read' | 'audit:read'
 export interface DischargeReader {
+  dischargeActivity(tx: Tx, q: DischargeFilter): Promise<{ at: number; waiting: number; discharged: number }[]>
   discharges(tx: Tx, q: DischargeFilter, limit: number, offset: number): Promise<DischargeRow[]>
   participants(tx: Tx, q: DailyFilter, limit: number, courseIds: string[]): Promise<ExecutionParticipant[]>
 }
@@ -165,6 +167,7 @@ export interface TimelineReader {
 }
 export interface MetricsDependencies extends Pick<ReportDependencies, 'access' | 'read' | 'state'> {
   resources: Pick<TreatmentCatalogPort<Tx>, 'historyOptions'>
+  guidanceAssignments(tx: Tx): Promise<readonly Pick<Assignment, 'recipientId' | 'visitId' | 'status'>[] | null>
   metrics: ClinicalMetricsReader<Tx>
   capacity: CapacityHistoryReader<Tx>
   timeline: TimelineReader

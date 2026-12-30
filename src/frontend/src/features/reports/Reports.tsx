@@ -169,11 +169,7 @@ export function Reports({ tab }: { tab: Tab }) {
         refresh()
       }}
     >
-      <main
-        className={s.page}
-        data-system={tab === 'daily' || tab === 'discharges' || tab === 'pending'}
-        data-report={tab}
-      >
+      <main className={s.page} data-system={tab !== 'kpis'} data-report={tab}>
         <nav className={s.links} aria-label='Báo cáo tại quầy'>
           {links.map(([id, label]) => (
             <NavLink key={id} to={'/reports/' + id}>

@@ -1,3 +1,8 @@
+import { ActivityChart, Distribution, ReportFigures } from '../../components/ReportCharts'
+import type { ActivitySeries } from '../../types/reportChart.type'
+import DailyStaffSummary from '../../components/DailyStaffSummary'
+import type { StaffContribution } from '../../types/dailyStaff.type'
+import { Icon } from '../resources/Art'
 import SearchSelect from '../../components/SearchSelect'
 import { participationRoles as jobs } from '../../utils/participationRoles'
 import LocalDateField from '../../components/LocalDateField'
@@ -42,6 +47,8 @@ type Preview = {
   | { limited: true }
   | {
       limited: false
+      activity: { completed: ActivitySeries; backfill: number; methods: { id: string; count: number }[] }
+      contributions: StaffContribution[]
       completedPatients: number
       completedExecutions: number
       rowCount: number
@@ -57,9 +64,11 @@ function roles(r: Row) {
 }
 export function ReportFilters({ label, open, toggle }: { label: string; open: boolean; toggle: () => void }) {
   return (
-    <button className={s.filterToggle} aria-expanded={open} onClick={toggle}>
+    <button type='button' className={s.filterToggle} aria-expanded={open} onClick={toggle}>
+      <Icon name='settings' />
       <strong>Bộ lọc</strong>
-      {label}
+      <span>{label}</span>
+      <Icon name='down' />
     </button>
   )
 }
@@ -174,6 +183,13 @@ export function Daily({
     apply({ filter, page, version: version + 1 })
   }
   const ready = data && !dirty && !data.limited ? data : null
+  const methodLabels = new Map(ready?.procedures.map(({ id, label }) => [id, label]))
+  const methods = ready?.activity?.methods ?? []
+  const topMethods = methods
+    .slice(0, 4)
+    .map(({ id, count }) => ({ label: methodLabels.get(id) ?? 'Chưa rõ thủ thuật', count }))
+  if (methods.length > 4)
+    topMethods.push({ label: 'Khác', count: methods.slice(4).reduce((sum, row) => sum + row.count, 0) })
   function step(offset: -1 | 0 | 1) {
     if (dirty || !data) return
     const next = offset
@@ -204,7 +220,11 @@ export function Daily({
       </header>
       <ReportFilters
         open={expanded}
-        label={dirty ? 'Chưa áp dụng' : emp || method ? 'Đang lọc' : 'Cả ngày'}
+        label={
+          dirty
+            ? 'Chưa áp dụng'
+            : [emp ? '1 nhân viên' : '', method ? '1 thủ thuật' : ''].filter(Boolean).join(' · ') || 'Tất cả'
+        }
         toggle={() => expand(!expanded)}
       />
       <form
@@ -280,7 +300,68 @@ export function Daily({
             <span>
               <b>{ready.ongoing}</b> Chưa kết thúc
             </span>
+            {method && (
+              <button
+                type='button'
+                className={s.staffFilter}
+                aria-label='Bỏ lọc thủ thuật'
+                onClick={() => {
+                  pick('')
+                  preview(filters(date, emp, ''))
+                }}
+              >
+                {methodLabels.get(method) ?? 'Thủ thuật'} <Icon name='close' />
+              </button>
+            )}
+            {emp ? (
+              <button
+                type='button'
+                className={s.staffFilter}
+                aria-label='Bỏ lọc nhân viên'
+                onClick={() => {
+                  select('')
+                  preview(filters(date, '', method))
+                }}
+              >
+                {ready.employees.find((option) => option.id === emp)?.label ?? 'Bỏ lọc nhân viên'} <Icon name='close' />
+              </button>
+            ) : (
+              ready.contributions?.length > 0 && (
+                <DailyStaffSummary
+                  date={day(filter.date)}
+                  procedure={ready.procedures.find((option) => option.id === method)?.label}
+                  employees={ready.employees}
+                  contributions={ready.contributions}
+                  completed={ready.completedExecutions}
+                  filter={(id) => {
+                    select(id)
+                    preview(filters(date, id, method))
+                  }}
+                />
+              )
+            )}
           </div>
+          {ready.completedExecutions > 0 && ready.activity && (
+            <ReportFigures>
+              <ActivityChart
+                key={filter.date + emp + method}
+                title='Hoàn tất theo giờ'
+                unit='lần'
+                series={ready.activity.completed}
+                hint={
+                  ready.activity.backfill
+                    ? ready.activity.backfill + ' lần nhập lịch sử chỉ tính trong cơ cấu.'
+                    : undefined
+                }
+              />
+              <Distribution
+                title='Cơ cấu thủ thuật'
+                center={String(ready.completedExecutions)}
+                caption='lần'
+                items={topMethods}
+              />
+            </ReportFigures>
+          )}
           <div className={s.table}>
             {ready.rows.length ? (
               <table>
@@ -385,6 +466,7 @@ const labels: Record<string, string> = {
   PENDING_INITIAL_EXAM: 'Chờ khám đầu'
 }
 export function Overruns({ revision }: { revision: number }) {
+  const [expanded, expand] = useState(false)
   const [filter, set] = useState(''),
     [pages, go] = useState<string[]>([])
   const [version, update] = useState(0)
@@ -399,6 +481,7 @@ export function Overruns({ revision }: { revision: number }) {
     revision + version
   )
   function search(query: string) {
+    expand(false)
     set(query)
     update((n) => n + 1)
     go([])
@@ -415,6 +498,15 @@ export function Overruns({ revision }: { revision: number }) {
           <small>Mỗi đợt một dòng. Chỉ tính buổi đã ghi nhận vượt số được duyệt.</small>
         </div>
       </header>
+      <ReportFilters
+        label={
+          [query.has('patient') && 'Bệnh nhân', query.has('courseNo') && 'Đợt', query.has('status') && 'Trạng thái']
+            .filter(Boolean)
+            .join(' · ') || 'Tất cả'
+        }
+        open={expanded}
+        toggle={() => expand(!expanded)}
+      />
       <form
         className={s.filters}
         onSubmit={(e) => {
@@ -476,12 +568,19 @@ export function Overruns({ revision }: { revision: number }) {
                         </button>
                         <small>{c.patientCode}</small>
                       </td>
-                      <td>{c.courseNo}</td>
-                      <td>{labels[c.status]}</td>
-                      <td>{c.completedSessions}</td>
-                      <td>{c.totalSessions}</td>
-                      <td>
+                      <td data-field='Đợt'>{c.courseNo}</td>
+                      <td data-field='Trạng thái'>{labels[c.status]}</td>
+                      <td data-field='Thực hiện'>{c.completedSessions}</td>
+                      <td data-field='Được duyệt'>{c.totalSessions}</td>
+                      <td data-field='Vượt'>
                         <b className={s.note}>+{c.excess} buổi</b>
+                        <meter
+                          className={s.overrun}
+                          aria-label={'Buổi vượt trong ' + c.completedSessions + ' buổi thực hiện'}
+                          min={0}
+                          max={c.completedSessions}
+                          value={c.excess}
+                        />
                       </td>
                     </tr>
                   ))}

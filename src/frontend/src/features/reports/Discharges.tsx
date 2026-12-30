@@ -1,3 +1,5 @@
+import { ActivityChart, Distribution, ReportFigures } from '../../components/ReportCharts'
+import type { ActivitySeries } from '../../types/reportChart.type'
 import LocalDateField from '../../components/LocalDateField'
 import ChoiceBar from '../../components/ChoiceBar'
 import { useState } from 'react'
@@ -113,7 +115,11 @@ export function Discharges({ revision, save }: { revision: number; save: (filter
   const [expanded, expand] = useState(false)
   const [selected, open] = useState<string>()
   const path = 'discharges?' + new URLSearchParams(filter)
-  const { data, feedback } = useReport<{ rows: Course[]; more: boolean }>(path + '&page=' + page, revision + version)
+  const { data, feedback } = useReport<{
+    rows: Course[]
+    more: boolean
+    summary: { waiting: number; discharged: number; trend: ActivitySeries }
+  }>(path + '&page=' + page, revision + version)
   const invalid = !draft.from || !draft.to || draft.from > draft.to
   const datesChanged = draft.from !== filter.from || draft.to !== filter.to
   const dirty = datesChanged || draft.status !== filter.status
@@ -215,6 +221,25 @@ export function Discharges({ revision, save }: { revision: number; save: (filter
         <p className={s.note}>Chọn Áp dụng để xem kết quả mới.</p>
       ) : (
         feedback
+      )}
+      {ready && data?.summary && data.summary.waiting + data.summary.discharged > 0 && (
+        <ReportFigures>
+          <ActivityChart
+            key={path}
+            title={filter.from === filter.to ? 'Hồ sơ theo giờ' : 'Hồ sơ trong kỳ'}
+            unit='đợt'
+            series={data.summary.trend}
+          />
+          <Distribution
+            title='Trạng thái hồ sơ'
+            center={String(data.summary.waiting + data.summary.discharged)}
+            caption='đợt'
+            items={[
+              { label: 'Đã ra viện', count: data.summary.discharged },
+              { label: 'Chờ ra viện', count: data.summary.waiting, color: '#d59836' }
+            ]}
+          />
+        </ReportFigures>
       )}
       <div className={s.table}>
         {ready &&

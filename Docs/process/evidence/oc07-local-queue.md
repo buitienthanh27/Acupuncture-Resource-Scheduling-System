@@ -1,8 +1,8 @@
 # OC-07 · 73 mục còn mở trước khi xét phát hành
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [899cc62](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/899cc621d436f34cd86991b9cfd970d9fbe74e4e) ngày 29/12/2026. Có 187/260 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md), [7.56–7.59 kiểm ngày 30/12](oc07-p1-web.md) và [7.60 giữ chỗ chuyển giường](oc07-transfer-hold.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005) ngày 30/12/2026. Có 187/260 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md), [7.56–7.59 kiểm ngày 30/12](oc07-p1-web.md) và [7.60 giữ chỗ chuyển giường](oc07-transfer-hold.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
 
-**36 mục** cần bằng chứng, hạ tầng hoặc kiểm thực tế, gồm cả 5.3 và các cổng phát hành. **21 mục** hoãn toàn phần. **16 mục** có cả phần đang áp dụng và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
+[Tách riêng các mục cần hiện trường](oc07-onsite-remaining.md) · **33 mục** chờ bằng chứng, hạ tầng hoặc kiểm thực tế. **3 mục** thuộc các cổng phát hành. **20 mục** hoãn toàn phần. **17 mục** có cả phần đang áp dụng và phần hoãn. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
 
 | Nhóm | Mã | Việc cần làm để nghiệm thu |
 | --- | --- | --- |
@@ -15,7 +15,8 @@
 | Ghép phần hoãn | 5.14, 6.15 | [Migration 071](../../../src/backend/infrastructure/database/migrations/071_patient_identity.sql), [kiểm quyền nhận diện](../../../tests/integration/oc07-web-access.test.ts), [quyền theo dõi đợt](oc07-course-tracking.md) và [giao tệp](oc07-workbook-access.md) có thể kiểm riêng. Phần ảnh chưa mở. |
 | Ghép phần hoãn | 1.17 | [Kiểm POS-19-S3](../../../tests/unit/oc07-staff-priority.test.ts) về số lần đổi nhân viên vẫn áp dụng. ADR-0005 và POS-21-S6 về phân bổ tiền giữ hoãn. |
 | Đã hoãn | 4.27, 7.36 | Hoãn QR và ảnh căn cước đến khi có mẫu giả, máy quét, quyền và thời hạn giữ. Phần nhập tay và quyền xem đợt không phụ thuộc ảnh. |
-| Đã hoãn | 1.15, 2.19, 2.20, 2.21, 3.7, 3.8, 4.30, 4.31, 4.32, 4.33, 4.42, 5.19, 5.20, 5.21, 6.17, 7.27, 7.37, 7.38 | Đợt sau mới chốt giá, công, phân bổ, sửa giá, đối soát tiền và tệp giá trị. Không cộng tiền vào báo cáo vận hành. |
+| Đã hoãn | 1.15, 2.19, 2.20, 2.21, 3.7, 3.8, 4.30, 4.31, 4.32, 4.33, 5.19, 5.20, 5.21, 6.17, 7.27, 7.37, 7.38 | Đợt sau mới chốt giá, công, phân bổ, sửa giá, đối soát tiền và tệp giá trị. Không cộng tiền vào báo cáo vận hành. |
+| Ghép phần hoãn | 4.42 | [Thủ thuật theo nhân viên, tải hướng dẫn và đếm đúng khi bàn giao](oc07-442-reporting.md). Giá máy và trường hợp thiếu giá thuộc đợt sau. |
 | Ghép phần hoãn | 1.20, 4.35, 5.24, 6.18, 6.21, 7.40, 7.42, 7.46, 8.18, 8.20 | Giữ bằng chứng riêng cho chồng pha, công tắc, kỳ, thu hồi quyền, khôi phục và báo cáo hoạt động. Còn phần giá, phân bổ hoặc ảnh. 1.20 và 8.20 cần mẫu đối chiếu từ cơ sở. |
 | Đã hoãn | 8.8 | Chưa thử Cloudinary. Chỉ dùng đích thử khi chủ dự án mở lại phạm vi. |
 | VPS và phục hồi | 1.18, 8.1, 8.2, 8.3, 8.4, 8.6, 8.7, 8.21 | Đã [kiểm mTLS từ một PC qua Internet](oc07-94-vps.md#kiểm-vps-thử-qua-internet--29122026) trên máy dùng chung. Chờ máy và hai mạng đích để kiểm cài, nâng cấp, quay lui, khởi động lại, HTTPS, gia hạn, API và SSE. Không restart host có Transport. |
@@ -46,11 +47,11 @@ Ngày 29/12, chuyển 1.14, 1.17, 5.14, 6.15 và 8.15 sang nhóm ghép phần ho
 
 [Kiểm 8.3, 8.16, 8.25 và chuẩn bị 9.4](oc07-stations-g6.md) bổ sung bằng chứng hai phiên trên cùng máy và đối chiếu gói G5. Vẫn cần đối chiếu trực tiếp hai thiết bị, máy chủ ngoài, người dùng và quyền triển khai theo từng cổng.
 
-## Phân loại 73 mục theo điều kiện còn thiếu · 29/12/2026
+## Phân loại 73 mục theo điều kiện còn thiếu
 
-**186/259 đã hoàn tất.** Đối chiếu từng mã với [kết quả 1d81fdb](oc07-1d81fdb-delivery.json). Chưa thấy mã nào trong 73 mục có thể đóng chỉ bằng việc viết thêm mã trên PC. Có thể tiếp tục sửa lỗi tái hiện được và lưu bằng chứng riêng.
+**187/260 đã hoàn tất.** [Danh sách riêng cho hiện trường và các phần còn làm được trên máy](oc07-onsite-remaining.md). Đã chuyển 4.42 sang nhóm ghép vì POS-31 còn phần thống kê vận hành độc lập với số tiền. Giữ nguyên trạng thái mở cho đến khi đủ điều kiện từng mã.
 
-- **37 mục liên quan đến phần hoãn** gồm 21 hoãn toàn bộ và 16 ghép phần đã kiểm với yêu cầu còn hoãn. Chỉ kiểm phần đang mở khi có thay đổi liên quan.
+- **37 mục liên quan đến phần hoãn** gồm 20 hoãn toàn bộ và 17 ghép phần đã kiểm với yêu cầu còn hoãn. Chỉ kiểm phần đang mở khi có thay đổi liên quan.
 - **33 mục cần điều kiện thực tế** gồm 10 mục chờ bằng chứng hoặc duyệt bản đích (kể cả 5.3), 13 mục máy chủ và phục hồi, 10 mục thiết bị, tải hoặc nghiệm thu của người dùng.
 - **3 mục phát hành** gồm 9.4–9.6. G5 đạt là một phần của 9.4. Không tự quyết định G6, chuyển dữ liệu hoặc ký nghiệm thu.
 

@@ -1,0 +1,64 @@
+.trigger {
+  min-height: 44px;
+  margin-inline-start: auto;
+  color: var(--cf-green);
+  font-weight: 600;
+}
+.summary strong {
+  color: var(--cf-text);
+  font-size: 18px;
+}
+.summary p {
+  margin: 6px 0 0;
+  font-size: var(--cf-body);
+  color: var(--cf-secondary);
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rows li + li {
+  border-top: 1px solid var(--cf-rule);
+}
+.rows li button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--cf-gap);
+  text-align: start;
+  padding: 14px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--cf-text);
+  font-size: var(--cf-body);
+  overflow-wrap: anywhere;
+}
+.rows li button:is(:hover, :focus-visible) {
+  background: var(--cf-selection-surface);
+}
+.rows strong {
+  color: var(--cf-green);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+.rows i {
+  display: block;
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--cf-tint);
+}
+.rows i i {
+  background: var(--cf-green);
+}
+.rows small {
+  grid-column: 1 / -1;
+  color: var(--cf-secondary);
+}
+@media (max-width: 760px) {
+  .trigger {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}

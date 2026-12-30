@@ -62,6 +62,8 @@ async function kpiSheet(pool, client, username, path, kpi) {
   // Compare counts, since durations can advance between requests.
   const totals = {
     'Có mặt đang chờ': waiting.total,
+    'Đang hướng dẫn': kpi.live.guidance.visits,
+    'Nhân viên đang hướng dẫn': kpi.live.guidance.guides,
     'Giường hoạt động': beds.active,
     'Đang điều trị': beds.treating,
     'Sẵn sàng': beds.ready,

@@ -186,6 +186,7 @@ const preview = {
   patients: 1,
   completedPatients: 1,
   completedExecutions: 1,
+  contributions: [{ employeeId: 'e1', completed: 1, backfill: 0 }],
   distinctExecutions: 1,
   rowCount: 1,
   ongoing: 1,
@@ -208,6 +209,7 @@ it('RPT-01/04 shows details, invalidates old rows on filter, handles a filtered 
               patients: 0,
               distinctExecutions: 0,
               completedPatients: 0,
+              contributions: [],
               completedExecutions: 0
             }
           : preview
@@ -220,6 +222,7 @@ it('RPT-01/04 shows details, invalidates old rows on filter, handles a filtered 
   fireEvent.click(within(drawer).getAllByRole('button', { name: 'Đóng' })[0]!)
   fill('Nhân viên', 'e1')
   expect(screen.queryByText('An Mẫu')).toBeNull()
+  expect(screen.queryByText('Theo nhân viên')).toBeNull()
   expect((btn('Lưu Excel') as HTMLButtonElement).disabled).toBe(true)
   click('Xem trước')
   await screen.findByText(/Không có thủ thuật kết thúc theo bộ lọc này/)
@@ -227,6 +230,29 @@ it('RPT-01/04 shows details, invalidates old rows on filter, handles a filtered 
   click('Chọn nơi lưu')
   await screen.findByText(/Đã lưu theo bộ lọc/)
   expect(save).toHaveBeenCalledWith({ date: '2026-12-18', employeeId: 'e1' })
+})
+it('POS-31 selects the right employee by ID with identical names, then drops summary on denial', async () => {
+  const requested: string[] = []
+  mount('/reports/daily?date=2026-12-18', (path) => {
+    requested.push(path)
+    if (path.endsWith('/pending')) return reply({ items: [] })
+    if (path.includes('employeeId=e2')) return error('FORBIDDEN', 403)
+    return reply({
+      ...preview,
+      employees: [...preview.employees, { id: 'e2', label: 'Mai Mẫu · NV-02' }],
+      contributions: [...preview.contributions, { employeeId: 'e2', completed: 1, backfill: 1 }]
+    })
+  })
+  await screen.findByText('Theo nhân viên')
+  click('Theo nhân viên')
+  const panel = within(screen.getByRole('dialog'))
+  expect(panel.getByText('Trong đó có 1 từ lịch sử nhập')).toBeTruthy()
+  fireEvent.click(panel.getByRole('button', { name: /NV-02/ }))
+  await screen.findByText(/Không có quyền xem/)
+  expect(requested.some((path) => path.includes('date=2026-12-18') && path.includes('employeeId=e2'))).toBe(true)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText('An Mẫu')).toBeNull()
+  expect(screen.queryByText('Theo nhân viên')).toBeNull()
 })
 it('RPT-04 retains reminders on cancellation and stale result, refreshes only from the server', async () => {
   const statuses = ['cancelled', 'stale', 'saved']
@@ -252,6 +278,7 @@ it('RPT-01 never presents limited or denied preview as an empty file', async () 
         : reply({ ...preview, limited: true, rows: [] })
   )
   await screen.findByText(/Vượt giới hạn xuất/)
+  expect(screen.queryByText('Theo nhân viên')).toBeNull()
   expect((btn('Lưu Excel') as HTMLButtonElement).disabled).toBe(true)
   denied = true
   click('Xem trước')

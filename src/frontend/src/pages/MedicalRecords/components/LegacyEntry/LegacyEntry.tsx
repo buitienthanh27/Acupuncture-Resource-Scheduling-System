@@ -26,7 +26,7 @@ const when = new Intl.DateTimeFormat('vi-VN', {
   minute: '2-digit',
   timeZone: 'Asia/Ho_Chi_Minh'
 })
-const keyOf = (target: LegacyTarget) => target.visitId + '/' + target.day
+const keyOf = (target: LegacyTarget) => [target.patientId, target.courseId, target.visitId, target.day].join('/')
 type Props = EntryViewer & { targets: LegacyTarget[]; job: Job; refresh: number; busy: boolean }
 
 export default function LegacyEntry(props: Props) {
@@ -88,7 +88,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
   const pendingFocus = useRef<EntryItem | undefined>(undefined)
   useEffect(() => {
     const item = pendingFocus.current
-    if (!item || saving) return
+    if (!item || saving || (!view && !error)) return
     pendingFocus.current = undefined
     const at = items.findIndex(
       (i) =>
@@ -111,7 +111,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
       target?.focus()
     })
     return () => cancelAnimationFrame(focus)
-  }, [items, saving, error])
+  }, [items, saving, error, view])
   const patient = job.patientName + ' · ' + job.patientCode
   function review(item: EntryItem, occurrence: string, manual?: boolean) {
     const removed = item.value === null

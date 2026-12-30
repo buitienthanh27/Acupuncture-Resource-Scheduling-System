@@ -1,3 +1,4 @@
+import { activity, dayStart } from '../../../domain/reporting/activity.js'
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import type { DischargeFilter } from '../../contracts/reporting.js'
 import type { DischargeReader, DischargeWriter, ReportDependencies } from '../../ports/reporting.js'
@@ -16,7 +17,21 @@ export class Discharges {
       await this.d.access(tx, actor, permission, false)
       const pageSize = 50
       const items = await this.reader.discharges(tx, q, pageSize + 1, (page - 1) * pageSize)
-      if (!q.courseId) return { rows: items.slice(0, pageSize), more: items.length > pageSize }
+      if (!q.courseId) {
+        const trend = activity(dayStart(q.from), dayStart(q.to) + 86400000)
+        let waiting = 0,
+          discharged = 0
+        for (const hour of await this.reader.dischargeActivity(tx, q)) {
+          waiting += hour.waiting
+          discharged += hour.discharged
+          trend.add(hour.at, hour.waiting + hour.discharged)
+        }
+        return {
+          rows: items.slice(0, pageSize),
+          more: items.length > pageSize,
+          summary: { waiting, discharged, trend: trend.series }
+        }
+      }
       if (!items.length) throw new DomainError('STALE_REVISION')
       const parts = await this.reader.participants(tx, { date: q.from }, this.d.limit, [q.courseId])
       const { rows } = await executionRows(this.d, tx, parts)

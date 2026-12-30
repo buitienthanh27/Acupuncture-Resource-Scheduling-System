@@ -4,6 +4,7 @@ import { usage, type Bed } from './resources'
 import s from './Resources.module.css'
 
 const paths = {
+  down: 'M6 9l6 6 6-6',
   copy: 'M9 8h10q2 0 2 2v9q0 2-2 2H9q-2 0-2-2v-9q0-2 2-2ZM16 5V4q0-1-1-1H5q-2 0-2 2v10q0 1 1 1',
   settings:
     'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10M8 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',

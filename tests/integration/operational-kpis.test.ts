@@ -45,6 +45,7 @@ it('RPT-01 uses actual phases and completion, not reservations, monitors or pend
     bedUse: { percent: null },
     timezone: 'Asia/Ho_Chi_Minh'
   })
+  expect(body.live.guidance).toBeNull() // No visit assignments in the pre-web schema.
   expect(Object.values(body.actual.methods)).toEqual([1])
   expect(body.directUse.numerator).toBeGreaterThanOrEqual(6)
   expect(body.directUse.numerator).toBeLessThan(6.5)
@@ -67,6 +68,7 @@ it('RPT-01 uses actual phases and completion, not reservations, monitors or pend
   const xml = Object.values(files)
     .map((x) => strFromU8(x))
     .join('')
+  expect(xml).not.toContain('Đang hướng dẫn')
   expect(xml).toContain('Lượt tiếp nhận')
   expect(xml).toContain('Bệnh nhân riêng biệt')
   expect(xml).toContain('Đã phân chờ bắt đầu')

@@ -45,4 +45,4 @@ Dùng schema PostgreSQL thử tách riêng, hai kết nối và đồng hồ mô
 | Bản phục hồi thứ hai | Phát lại 3 đoạn WAL, 54 bảng, 20 dòng nhật ký, 7.868 ms. |
 | Đối chiếu mốc | Cả hai đạt đúng điểm đặt tên, loại trừ lần ghi sau mốc. Từ chối WAL hỏng và sai nguồn. |
 
-Hai bản lưu chiếm 348.173.160 byte. Thư mục diễn tập khi phục hồi hai bản được lấy mẫu ở 856.318.322 byte. Đây là số đo trên dữ liệu giả, chưa xác nhận RPO, RTO hay dung lượng sử dụng thực tế. Chưa kiểm mất điện trên VPS, SSD riêng hoặc bàn giao tại cơ sở. Giữ mở 8.22–8.24. Xem [phân loại các mục còn lại](oc07-local-queue.md#phân-loại-73-mục-theo-điều-kiện-còn-thiếu--29122026).
+Hai bản lưu chiếm 348.173.160 byte. Thư mục diễn tập khi phục hồi hai bản được lấy mẫu ở 856.318.322 byte. Đây là số đo trên dữ liệu giả, chưa xác nhận RPO, RTO hay dung lượng sử dụng thực tế. Chưa kiểm mất điện trên VPS, SSD riêng hoặc bàn giao tại cơ sở. Giữ mở 8.22–8.24. Xem [phân loại các mục còn lại](oc07-local-queue.md#phân-loại-73-mục-theo-điều-kiện-còn-thiếu).

@@ -58,6 +58,10 @@ function aggregate(k: Metrics): AggregateTable {
   live('Chờ đo', waiting.groups.measurement)
   live('Chờ phân giường', waiting.groups.placement)
   live('Đã phân chờ bắt đầu', waiting.groups.reserved)
+  if (k.live.guidance) {
+    live('Đang hướng dẫn', k.live.guidance.visits)
+    live('Nhân viên đang hướng dẫn', k.live.guidance.guides, 'người')
+  }
   live('Tạm vắng', waiting.absent)
   live('Chờ giường lâu nhất', waiting.longestMinutes, 'phút')
   live('Giường hoạt động', beds.active, 'giường')

@@ -1,5 +1,5 @@
 import { DomainError } from '../../../domain/shared/domain-error.js'
-import { participation, byExecution } from '../../../domain/reporting/daily.js'
+import { participation, byExecution, staffContributions, dailyActivity } from '../../../domain/reporting/daily.js'
 import type { ReportDependencies } from '../../ports/reporting.js'
 import type { DailyFilter, ExecutionParticipant } from '../../contracts/reporting.js'
 
@@ -62,6 +62,10 @@ async function snapshot(
     const options = preview
       ? {
           limited,
+          ...(!limited && {
+            contributions: staffContributions(people, filter.employeeId),
+            activity: dailyActivity(filter.date, people)
+          }),
           ongoing: await d.clinical.ongoing(tx, filter),
           employees: [...employees.values()].map((e) => ({ id: e.id, label: e.name + ' · ' + e.code })),
           procedures: [

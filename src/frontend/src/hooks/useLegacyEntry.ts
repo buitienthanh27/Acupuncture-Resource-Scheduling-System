@@ -23,6 +23,7 @@ export default function useLegacyEntry({ viewer, csrfToken }: EntryViewer, targe
   const reading = useRef<AbortController | null>(null)
   const writing = useRef<AbortController | null>(null)
   const needsCheck = useRef(false)
+  const afterWrite = useRef<(() => Promise<void>) | null>(null)
   const { patientId, courseId, visitId, day } = target
   const load = useCallback(async () => {
     if (writing.current) return
@@ -42,7 +43,12 @@ export default function useLegacyEntry({ viewer, csrfToken }: EntryViewer, targe
   }, [viewer, csrfToken, patientId, courseId, visitId, day])
   useEffect(() => {
     const refreshView = () => {
-      if (!needsCheck.current) void load()
+      if (needsCheck.current) return
+      // SSE can arrive before the receipt. Hide old fields, coalesce invalidations and only re-read.
+      if (writing.current) {
+        afterWrite.current = load
+        set({})
+      } else void load()
     }
     refreshView()
     const offline = () => {
@@ -75,7 +81,7 @@ export default function useLegacyEntry({ viewer, csrfToken }: EntryViewer, targe
         receipt.revision !== item.revision
       )
         throw new Error('Unexpected receipt')
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted && !afterWrite.current)
         set({
           view: {
             ...view,
@@ -90,7 +96,12 @@ export default function useLegacyEntry({ viewer, csrfToken }: EntryViewer, targe
       }
     } finally {
       writing.current = null
-      if (!controller.signal.aborted) lock(false)
+      const reread = afterWrite.current
+      afterWrite.current = null
+      if (!controller.signal.aborted) {
+        lock(false)
+        if (!needsCheck.current && reread) await reread()
+      }
     }
   }
   return { ...state, saving, confirm, load }

@@ -1,3 +1,5 @@
+import { ActivityChart, Distribution, ReportFigures } from '../../components/ReportCharts'
+import type { ActivitySeries } from '../../types/reportChart.type'
 import LocalDateField from '../../components/LocalDateField'
 import { useRef, useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -22,10 +24,12 @@ type Volume = {
 }
 type Measure = { percent: number | null; denominator: number | null; numerator: number; ongoing: boolean }
 interface Metrics {
+  admission: ActivitySeries
   arrivals: number
   patients: number
   live: {
     asOf: number
+    guidance: { visits: number; guides: number } | null
     waiting: {
       total: number
       absent: number
@@ -193,12 +197,12 @@ const stages = [
 const bedStates = [
   ['treating', 'Đang điều trị'],
   ['ready', 'Sẵn sàng'],
-  ['reserved', 'Đã giữ'],
-  ['cleaning', 'Vệ sinh']
+  ['cleaning', 'Vệ sinh'],
+  ['reserved', 'Đã giữ']
 ] as const
 
 function Overview({ data: d }: { data: Metrics }) {
-  const { waiting, beds, asOf } = d.live
+  const { waiting, beds, asOf, guidance } = d.live
   const { mean, sample } = d.wait
   const use = d.bedUse
   const longest = waiting.longestMinutes
@@ -257,6 +261,35 @@ function Overview({ data: d }: { data: Metrics }) {
           <b>{d.history.normal + d.history.interruptedCounted + d.history.interruptedPreserved}</b>
         </p>
       </section>
+      {d.admission && (
+        <ReportFigures>
+          <ActivityChart
+            key={d.window.from + '-' + d.window.to}
+            title='Lượt tiếp nhận trong kỳ'
+            unit='lượt'
+            series={d.admission}
+          />
+          <section className={k.utilization}>
+            <h3>Mức sử dụng trong kỳ</h3>
+            {(
+              [
+                ['Giường', d.bedUse],
+                ['Nhân viên trực tiếp', d.directUse]
+              ] as const
+            ).map(([title, metric]) => (
+              <div key={title}>
+                <div>
+                  {title}
+                  <strong>{metric.percent === null ? '—' : number(metric.percent) + '%'}</strong>
+                </div>
+                <i>
+                  <i style={{ width: Math.min(100, metric.percent ?? 0) + '%' }} />
+                </i>
+              </div>
+            ))}
+          </section>
+        </ReportFigures>
+      )}
       <section aria-label='Tại thời điểm cập nhật' className={k.live}>
         <h2>
           Lúc cập nhật <small>{time(asOf)}</small>
@@ -284,25 +317,19 @@ function Overview({ data: d }: { data: Metrics }) {
               <b>{longest === null ? '—' : longest < 1 ? 'Dưới 1 phút' : value(Math.floor(longest), 'phút')}</b> · Tạm
               vắng <b>{waiting.absent}</b>
             </p>
+            {guidance && (
+              <p>
+                Đang hướng dẫn <b>{guidance.visits} lượt</b> · <b>{guidance.guides} nhân viên</b>
+              </p>
+            )}
           </div>
           <div>
-            <h3>
-              <b>{beds.active ? beds.treating + '/' + beds.active : '—'}</b> giường đang điều trị
-            </h3>
-            <div className={k.band} aria-hidden='true'>
-              {bedStates.map(([key]) => beds[key] > 0 && <i key={key} data-state={key} style={{ flex: beds[key] }} />)}
-            </div>
-            <dl className={k.beds}>
-              {bedStates.map(([key, title]) => (
-                <div key={key}>
-                  <dt>
-                    <i aria-hidden='true' data-state={key} />
-                    {title}
-                  </dt>
-                  <dd>{beds[key]}</dd>
-                </div>
-              ))}
-            </dl>
+            <Distribution
+              title='Trạng thái giường'
+              center={beds.active ? beds.treating + '/' + beds.active : '—'}
+              caption='đang dùng'
+              items={bedStates.map(([key, label]) => ({ label, count: beds[key] }))}
+            />
             {!beds.active && <p>Chưa có giường hoạt động.</p>}
           </div>
         </div>
@@ -560,26 +587,26 @@ export function Kpis({ revision, reload }: { revision: number; reload(): void })
   const { data: d, feedback } = useReport<Metrics>('kpis?' + new URLSearchParams({ from, to }), revision)
   return (
     <>
-      <header>
+      <header className={k.top}>
         <div>
           <h1>KPI vận hành</h1>
           <small>{periodLabel(range)} · Giờ Việt Nam</small>
         </div>
+        <Period
+          applied={range}
+          current={d?.currentShift ?? null}
+          change={() => edit(true)}
+          apply={(r) => {
+            edit(false)
+            notify('')
+            select(r)
+            reload()
+          }}
+        />
         <button className={base.primary} disabled={!d || dirty} onClick={() => save(true)}>
           Xuất tổng hợp
         </button>
       </header>
-      <Period
-        applied={range}
-        current={d?.currentShift ?? null}
-        change={() => edit(true)}
-        apply={(r) => {
-          edit(false)
-          notify('')
-          select(r)
-          reload()
-        }}
-      />
       {dirty && <p className={s.note}>Bộ lọc vừa đổi. Chọn Áp dụng để cập nhật số liệu trước khi xuất.</p>}
       {feedback}
       {notice && (

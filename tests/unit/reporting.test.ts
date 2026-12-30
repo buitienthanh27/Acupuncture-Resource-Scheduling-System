@@ -1,12 +1,42 @@
 import { ConfirmDailySave } from '../../src/backend/application/use-cases/reporting/confirm-save.js'
 import { expect, it, vi } from 'vitest'
 import { strFromU8, unzipSync } from 'fflate'
-import { participation } from '../../src/backend/domain/reporting/daily.js'
+import { activity, dayStart } from '../../src/backend/domain/reporting/activity.js'
+import { participation, staffContributions, dailyActivity } from '../../src/backend/domain/reporting/daily.js'
 import { PreviewDailyTreatment } from '../../src/backend/application/use-cases/reporting/daily-export.js'
 import { GetCourseOverruns, GetPendingExports } from '../../src/backend/application/use-cases/reporting/lists.js'
 import { settings } from '../../src/backend/config/settings.js'
 
 import { prepare, sample, date, part, start } from '../reporting-profile.js'
+
+it('RPT-02 biểu đồ tính một lần cho mỗi thủ thuật, tách nhập bù, bỏ lần dừng và giữ mốc nửa đêm Việt Nam', () => {
+  const origin = dayStart(date)
+  const event = {
+    sessionId: 's',
+    procedureExecutionId: 'e',
+    employeeId: 'a',
+    procedureId: 'm',
+    finishedAt: origin,
+    isBackfill: false,
+    executionStatus: 'COMPLETED' as const
+  }
+  const result = dailyActivity(date, [
+    event,
+    { ...event, employeeId: 'b' },
+    { ...event, procedureExecutionId: 'h', isBackfill: true },
+    { ...event, sessionId: 'other', finishedAt: origin + 86400000 - 1 },
+    { ...event, procedureExecutionId: 'z', executionStatus: 'INTERRUPTED' }
+  ])
+  expect(result.methods).toEqual([{ id: 'm', count: 3 }])
+  expect(result.backfill).toBe(1)
+  expect(result.completed.counts).toEqual([1, ...Array(22).fill(0), 1])
+})
+it('RPT-01 chia kỳ dài thành tối đa 24 cột, loại đúng mốc cuối và giữ cột ngắn cuối', () => {
+  const end = 31 * 86400000
+  const chart = activity(0, end)
+  for (const t of [-1, 0, end - 1, end]) chart.add(t)
+  expect(chart.series.counts).toEqual([1, ...Array(14).fill(0), 1])
+})
 
 it('RPT-02 combines only effective direct intervals, without turning monitor or missing history into direct time', () => {
   const monitor = { ...part, role: 'MONITOR', direct: false, end: start + 600000 }
@@ -33,6 +63,23 @@ it('RPT-02 string cells retain special prefixes and versioned names even when th
   await expect(wrong.runExport()).rejects.toThrow('INVALID_REPORT_SOURCE')
   expect(wrong.record).not.toHaveBeenCalled()
 })
+it('POS-31 counts once per participating employee, even on return, and separates backfill', () => {
+  const second = { ...sample, employeeId: 'b' }
+  const people = [
+    sample,
+    second,
+    sample,
+    { ...sample, sessionId: 'another', isBackfill: true },
+    { ...second, procedureExecutionId: 'stopped', executionStatus: 'INTERRUPTED' as const }
+  ]
+  expect(staffContributions(people)).toEqual([
+    { employeeId: 'a', completed: 2, backfill: 1 },
+    { employeeId: 'b', completed: 1, backfill: 0 }
+  ])
+  expect(staffContributions(people, 'b')).toEqual([{ employeeId: 'b', completed: 1, backfill: 0 }])
+  expect(staffContributions(people, 'unknown')).toEqual([])
+})
+
 it('7.46 counts completions across pages, excluding patients with only interruptions but keeping their rows', async () => {
   const rows = Array.from({ length: 51 }, (_, i) => ({
     ...sample,
@@ -49,8 +96,11 @@ it('7.46 counts completions across pages, excluding patients with only interrupt
       rowCount: 52,
       distinctExecutions: 52,
       completedPatients: 2,
-      completedExecutions: 51
+      completedExecutions: 51,
+      contributions: [{ employeeId: 'a', completed: 51, backfill: 0 }]
     })
+    expect(result.activity?.completed.counts.reduce((sum, value) => sum + value, 0)).toBe(51)
+    expect(result.activity?.methods).toEqual([{ id: 'p', count: 51 }])
     expect(result.rows).toHaveLength(page === 1 ? 50 : 2)
   }
 })
@@ -62,6 +112,8 @@ it('RPT-02 limit applies after grouping, never silently truncates, and abort pre
   const result = await new PreviewDailyTreatment(many.d).execute('desk', { date }, new AbortController().signal, 1)
   expect(result).toMatchObject({ limited: true, rows: [], employees: [{ id: 'a' }], procedures: [{ id: 'p' }] })
   expect(result).not.toHaveProperty('rowCount')
+  expect(result).not.toHaveProperty('contributions')
+  expect(result).not.toHaveProperty('activity')
   await expect(many.runExport()).rejects.toThrow('EXPORT_LIMIT_EXCEEDED')
   expect(write).not.toHaveBeenCalled()
   expect(many.record).not.toHaveBeenCalled()

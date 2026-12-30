@@ -78,3 +78,61 @@ it('Hủy lần đọc cũ và không đưa trường vừa bị thu hồi trở
   })
   expect(result.current.view?.items).toHaveLength(0)
 })
+
+it('Đọc lại quyền nếu trạm khác thay đổi trong lúc ghi biên nhận, không gửi lại lệnh', async () => {
+  const read = vi
+    .spyOn(api, 'entryFields')
+    .mockResolvedValueOnce(response)
+    .mockResolvedValue({ ...response, items: [] })
+  const receipt = { ...target, ...item, epoch: response.epoch, actorId: 'a', position: 'records', recordedAt: 100 }
+  let release!: (v: typeof receipt) => void
+  const write = vi.spyOn(api, 'confirmEntry').mockReturnValue(
+    new Promise<typeof receipt>((resolve) => {
+      release = resolve
+    })
+  )
+  const { result, rerender } = renderHook((tick: number) => useLegacyEntry(viewer, target, tick), { initialProps: 1 })
+  await waitFor(() => expect(result.current.view?.items).toHaveLength(1))
+  let pending!: Promise<void>
+  act(() => {
+    pending = result.current.confirm(item)
+  })
+  rerender(2)
+  rerender(3)
+  expect(result.current.view).toBeUndefined()
+  await act(async () => {
+    release(receipt)
+    await pending
+  })
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(result.current.view?.items).toEqual([])
+})
+
+it('Không đọc hoặc ghi lại khi đã nhận cập nhật cấu hình nhưng mất phản hồi ghi', async () => {
+  const read = vi.spyOn(api, 'entryFields').mockResolvedValue(response)
+  let reject!: (reason: Error) => void
+  const write = vi.spyOn(api, 'confirmEntry').mockReturnValue(
+    new Promise<never>((_, fail) => {
+      reject = fail
+    })
+  )
+  const { result, rerender } = renderHook((tick: number) => useLegacyEntry(viewer, target, tick), { initialProps: 1 })
+  await waitFor(() => expect(result.current.view?.items).toHaveLength(1))
+  let pending!: Promise<void>
+  act(() => {
+    pending = result.current.confirm(item)
+  })
+  rerender(2)
+  await act(async () => {
+    reject(new Error('timeout'))
+    await pending
+  })
+  rerender(3)
+  expect(result.current.error).toContain('Chưa rõ kết quả')
+  expect(result.current.view).toBeUndefined()
+  expect(read).toHaveBeenCalledTimes(1)
+  await act(() => result.current.load())
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(write).toHaveBeenCalledTimes(1)
+})

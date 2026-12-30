@@ -33,6 +33,7 @@ function fixture() {
     access: vi.fn(async () => ({ sessionId: 'private' })),
     state: vi.fn(async () => ({ now: 200 * m, epoch: 'origin', revision: '12' })),
     resources: { historyOptions: async () => ({ diagnoses: [], packages: [], methods: [] }) },
+    guidanceAssignments: async () => [],
     metrics: {
       read: vi.fn(async () => ({
         attendance: [],
@@ -118,6 +119,7 @@ it('POS-23-S1 counts visits and patients by arrival, keeping completed sessions 
     actual: { normal: 45, interruptedCounted: 1 },
     history: { normal: 2 }
   })
+  expect(result.admission.counts.reduce((a, b) => a + b, 0)).toBe(55)
   expect(JSON.stringify(result)).not.toContain('"patient"')
 })
 
@@ -181,6 +183,21 @@ it('POS-23-S3 filters present bed waits before max and separates a historic peri
     live: { asOf: 200 * m, waiting: { total: 3, absent: 1, longestMinutes: 38 } }
   })
   expect(visitOverview([], { ...range, asOf: 1 }).waiting.longestMinutes).toBeNull()
+})
+
+it('POS-31 counts only active guidance, without adding those visits to waiting or exposing identifiers', async () => {
+  const { d, get } = fixture()
+  d.guidanceAssignments = async () => [
+    { visitId: 'visit-one', recipientId: 'guide-A', status: 'IN_PROGRESS' },
+    { visitId: 'visit-two', recipientId: 'guide-A', status: 'IN_PROGRESS' },
+    { visitId: 'visit-one', recipientId: 'guide-B', status: 'CANCELLED' },
+    { visitId: 'visit-three', recipientId: 'guide-C', status: 'ASSIGNED' },
+    { visitId: 'visit-four', recipientId: 'guide-B', status: 'DONE' }
+  ]
+  const { live } = await get()
+  expect(live.guidance).toEqual({ visits: 2, guides: 1 })
+  expect(live.waiting.total).toBe(0)
+  expect(JSON.stringify(live)).not.toMatch(/visit-one|guide-A/)
 })
 
 it('POS-23-S4 clips active intervals, unions overlap and counts a held bed separately from treatment', async () => {
