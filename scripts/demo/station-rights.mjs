@@ -222,8 +222,52 @@ async function sharedStation({ management, db, login, signIn, peer, capture, bro
     assert.equal(file.status(), 200)
     assert.match(file.headers()['content-disposition'], /ClinicFlow-History-v1.xlsx/)
     assert.match(file.headers()['cache-control'], /no-store/)
-    assert.equal((await file.body()).subarray(0, 2).toString(), 'PK')
+    const original = await file.body()
+    assert.equal(original.subarray(0, 2).toString(), 'PK')
     await file.dispose()
+
+    // Exercise the control itself. A bare anchor cannot send the station binding.
+    const form = await page.context().newPage()
+    form.setDefaultTimeout(12000)
+    await form.goto(home + '/worklist?history=1')
+    const template = form.getByRole('button', { name: 'Tải mẫu Excel v1', exact: true })
+    await template.waitFor()
+    assert.equal(await form.getByRole('button', { name: 'Chọn tệp Excel' }).count(), 0)
+    assert.equal(await form.locator('input[type=file]').count(), 0)
+    await form.emulateMedia({ reducedMotion: 'reduce' })
+    await capture('mau-excel-', form)
+    const endpoint = home + '/api/v1/' + path
+    const downloads = []
+    form.on('download', (d) => downloads.push(d))
+    await form.route(endpoint, (route) => route.fulfill({ status: 503, json: {} }), { times: 1 })
+    await form.setViewportSize({ width: 390, height: 844 })
+    await template.tap()
+    await form.getByRole('alert').filter({ hasText: 'Chưa tải được mẫu Excel' }).waitFor()
+    assert.equal(downloads.length, 0)
+    await capture('loi-mau-excel-', form)
+    const [download, response] = await Promise.all([
+      form.waitForEvent('download'),
+      form.waitForResponse(endpoint),
+      template.press('Enter')
+    ])
+    assert.equal(response.status(), 200)
+    assert.equal(response.request().headers()['x-clinicflow-dataset'], db.datasetId)
+    assert.equal(response.request().headers()['x-clinicflow-protocol'], '1')
+    assert.ok(response.request().headers()['x-clinicflow-viewer'])
+    assert.equal(downloads.length, 1)
+    assert.equal(await download.failure(), null)
+    assert.equal(download.suggestedFilename(), 'ClinicFlow-History-v1.xlsx')
+    const chunks = []
+    for await (const part of await download.createReadStream()) chunks.push(part)
+    assert.ok(original.equals(Buffer.concat(chunks)), 'Tải mẫu từ giao diện trạm')
+    assert.equal(new URL(form.url()).search, '?history=1')
+    const otherViewer = await get(path, { 'X-ClinicFlow-Viewer': 'previous-operator' })
+    assert.equal(otherViewer.status(), 401)
+    assert.equal(otherViewer.headers()['content-disposition'], undefined)
+    assert.match(otherViewer.headers()['cache-control'], /no-store/)
+    await otherViewer.dispose()
+    console.info('6.15 · Excel template downloaded via keyboard, original bytes, no upload or stale viewer')
+    await form.close()
 
     // The back entry belongs to the previous operator, in this exact browser profile.
     const old = await page.context().newPage()

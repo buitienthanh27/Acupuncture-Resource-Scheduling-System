@@ -3,15 +3,7 @@ import type { Assignment, Session, Snapshot, command } from './resources'
 
 export { ApiError, request }
 
-export async function session(user?: Session) {
-  const next = await request<Session>(
-    user ? 'auth/activity' : 'auth/me',
-    user ? { method: 'POST', headers: { 'X-CSRF-Token': user.csrfToken } } : {}
-  )
-  if (next.requiresPasswordChange || !next.csrfToken || !(Math.min(next.expires, next.idleUntil) > Date.now()))
-    throw new ApiError(401, 'UNAUTHENTICATED')
-  return next
-}
+export { session } from '../../apis/session.api'
 
 export type Version = Pick<Snapshot, 'actorId' | 'configVersion' | 'recoveryEpoch' | 'revision'>
 

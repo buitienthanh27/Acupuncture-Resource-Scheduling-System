@@ -1,5 +1,5 @@
 import { worklistEvents } from './client'
-import { historyRights } from '../intake/history'
+import { historyRights } from '../../utils/historyRights'
 import { lazy, useEffect, useMemo, useState } from 'react'
 import { SummaryScope } from '../../hooks/usePatientSummary'
 import type { Job } from '../clinical/types'
@@ -155,7 +155,7 @@ export function Worklist() {
   if (location.search === '?history=1' && historyRights(user).visible)
     return (
       <Feedback>
-        <HistoryImport key={user.id + user.position} user={user} title={names[user.position!]!} />
+        <HistoryImport user={user} title={names[user.position!]!} />
       </Feedback>
     )
   return (

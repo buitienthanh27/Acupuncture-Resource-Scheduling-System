@@ -112,8 +112,6 @@ const priorWebEdges = new Set([
   'apis/clinical.api.ts -> type features/clinical/types.ts',
   'apis/clinical.api.ts -> type features/resources/resources.ts',
   'apis/medical-record.api.ts -> type features/clinical/types.ts',
-  'apis/history.api.ts -> type features/resources/resources.ts',
-  'apis/history.api.ts -> features/resources/api.ts',
   'shared/ui/Feedback.tsx -> features/resources/Art.tsx',
   'utils/http.ts -> features/account/client.ts',
 ])

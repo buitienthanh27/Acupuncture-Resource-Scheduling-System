@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · Mốc ổn định 6740935 và kiểm tệp tại trạm · 30/12/2026
+
+Chủ dự án chốt `6740935` làm mốc ổn định mới. G5 đạt 28/28 trên mốc đó. [Rà 73 mục và kiểm tệp trên local](evidence/oc07-6740935-local.md) ghi riêng bản sửa sau mốc. Giữ nguyên phạm vi hoãn và các điều kiện nghiệm thu 9.4.
+
 ## OC07 · Mốc ổn định c7164ce và phần Hồ sơ thử tiếp · 30/12/2026
 
 Chủ dự án chốt c7164ce làm mốc ổn định. [Rà 73 mục và kiểm bổ sung trên local](evidence/oc07-period-history-local.md) cho POS-18-S4 và POS-26-S2/S3. Giữ bản liền trước của cùng phiên sau đính chính, chặn hai tab xuất trùng và ẩn dữ liệu W9, kỳ khi kiểm lại quyền. Chưa đổi mốc phát hành hoặc kết luận đã nhận tệp. Phần cần hiện trường và phần hoãn giữ mở.

@@ -143,20 +143,23 @@ export function Reports({ tab }: { tab: Tab }) {
     reload((n) => n + 1)
   }
   useEffect(() => {
-    let live = true
+    const controller = new AbortController()
     set(undefined)
     fail(false)
-    void request<Pending>('reports/daily-executions/pending')
+    void request<Pending>('reports/daily-executions/pending', {
+      headers: { 'X-ClinicFlow-Viewer': user.id },
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
+    })
       .then((data) => {
-        if (live) set(data)
+        if (!controller.signal.aborted) set(data)
       })
       .catch(() => {
-        if (live) fail(true)
+        if (!controller.signal.aborted) fail(true)
       })
     return () => {
-      live = false
+      controller.abort()
     }
-  }, [revision])
+  }, [revision, user.id])
   const ok = ['download', 'saved', 'filtered', 'cancelled'].includes(result)
   return (
     <DeskPage

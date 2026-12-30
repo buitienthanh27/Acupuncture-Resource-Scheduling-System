@@ -118,6 +118,16 @@ export async function testOverview({pool,browser,demo,desk,board,write,shot,tech
 async function testReports({pool,page,shot,desk,demo}){
   const {course,today}=await seedReportSample(pool)
   const query='?from='+today+'&to='+today
+  // The cookies are valid for the new operator, but the tab still belongs to the previous viewer.
+  for (const path of ['daily-executions/pending', 'daily-executions?date=' + today, 'discharges.xlsx' + query, 'kpis.xlsx' + query]) {
+    const reply = await page.request.get('/api/v1/reports/' + path, { headers: { 'X-ClinicFlow-Viewer': 'previous-operator' } })
+    assert.equal(reply.status(), 401, path)
+    assert.match(reply.headers()['cache-control'], /no-store/)
+    assert.equal(reply.headers()['content-disposition'], undefined)
+    assert.doesNotMatch(await reply.text(), /CF7-|Người bệnh mẫu/)
+    await reply.dispose()
+  }
+  console.info('8.17 · Previous viewer denied for reminders, daily list and report downloads')
   for(const suffix of [query,query+'&courseId='+course,'.xlsx'+query])
     assert.ok([401,403,404].includes((await desk.request.get(demo.origin+'/api/v1/reports/discharges'+suffix)).status()))
   for(const [tab,label] of [['daily','Báo cáo ngày'],['discharges','Bệnh nhân ra viện']]){

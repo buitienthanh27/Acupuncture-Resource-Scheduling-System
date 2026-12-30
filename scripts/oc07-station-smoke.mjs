@@ -298,4 +298,5 @@ try {
   await runtime.end()
   await management?.close()
   await db.close()
+  console.info('Station rehearsal · browser, local hosts and disposable database closed')
 }

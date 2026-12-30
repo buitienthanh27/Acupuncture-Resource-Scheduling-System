@@ -1,17 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { requestHistory } from '../apis/history.api'
+import { historyTemplate, requestHistory } from '../apis/history.api'
 import { useDraft } from './useDraft'
+import { useNotify } from './useNotify'
+import { downloadBlob } from '../utils/download'
+import { historyRights } from '../utils/historyRights'
 import { rights } from '../features/intake/desk'
-import {
-  canMap,
-  historyRights,
-  encodeFile,
-  errorsCsv,
-  groupFailed,
-  initial,
-  problems,
-  totals
-} from '../features/intake/history'
+import { canMap, encodeFile, errorsCsv, groupFailed, initial, problems, totals } from '../features/intake/history'
 import type { Session } from '../features/resources/resources'
 import type { Group, HistoryCommand, HistoryResult, ImportPreview, Mapping } from '../types/history.type'
 import { ApiError } from '../utils/http'
@@ -40,6 +34,8 @@ export default function useHistoryImport(user: Session, expire: () => void) {
     [bulkStatus, status] = useState(''),
     [bulkEmployee, staff] = useState('')
   const [uncertain, recover] = useState<HistoryCommand>()
+  const [loadingTemplate, setLoadingTemplate] = useState(false)
+  const notify = useNotify()
   const active = useRef<AbortController | null>(null)
   useEffect(
     () => () => {
@@ -65,13 +61,23 @@ export default function useHistoryImport(user: Session, expire: () => void) {
   const editable = (g: Group) => clinical && bucket(g) === 'pending'
   const completed = Object.values(results).filter((code) => code === 'VERIFIED' || code === 'IMPORTED').length
   const exceeded = chosen.some((g) => totals(g, mappings[g.group] ?? initial(g)).some((c) => c.over))
-  async function download() {
-    if (active.current || !file || !preview || !role.errors || uncertain) return
+  async function download(kind: 'template' | 'errors') {
+    const template = kind === 'template'
+    if (active.current || uncertain || (template ? !role.template : !role.errors)) return
     const controller = new AbortController()
     active.current = controller
+    setLoadingTemplate(template)
     run(true)
     warn('')
     try {
+      if (template) {
+        const blob = await historyTemplate(user, controller.signal)
+        if (controller.signal.aborted) return
+        downloadBlob(blob, 'ClinicFlow-History-v1.xlsx')
+        notify('Đã chuyển mẫu Excel tới trình duyệt.')
+        return
+      }
+      if (!file || !preview) return
       let rows = groups
       if (user.position) {
         const bytes = await encodeFile(file)
@@ -89,19 +95,17 @@ export default function useHistoryImport(user: Session, expire: () => void) {
       if (controller.signal.aborted) return
       const csv = errorsCsv(rows, results)
       if (!csv) return warn('Không còn lỗi trong tệp. Hãy đối chiếu lại.')
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-      const link = document.createElement('a')
-      link.download = 'Loi-lich-su.csv'
-      link.href = url
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'Loi-lich-su.csv')
     } catch (e) {
       if (controller.signal.aborted) return
       if (e instanceof ApiError && [401, 403].includes(e.status)) return expire()
-      warn('Chưa thể tải danh sách lỗi. Hãy thử lại.')
+      warn(template ? 'Chưa tải được mẫu Excel. Hãy thử lại.' : 'Chưa thể tải danh sách lỗi. Hãy thử lại.')
     } finally {
       active.current = null
-      if (!controller.signal.aborted) run(false)
+      if (!controller.signal.aborted) {
+        setLoadingTemplate(false)
+        run(false)
+      }
     }
   }
 
@@ -276,6 +280,7 @@ export default function useHistoryImport(user: Session, expire: () => void) {
     chosen,
     focus,
     download,
+    loadingTemplate,
     editable,
     completed,
     exceeded,

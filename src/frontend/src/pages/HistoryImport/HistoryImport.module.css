@@ -1,3 +1,19 @@
+header.stationBar {
+  justify-content: space-between;
+  gap: 8px;
+}
+.stationBar > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  header.stationBar strong {
+    font-size: 16px;
+    white-space: normal;
+  }
+}
 .page {
   padding: clamp(12px, 2vw, 28px);
   overflow: auto;
@@ -45,6 +61,10 @@
 }
 .intro .data p {
   color: var(--muted);
+}
+.template {
+  justify-self: start;
+  min-width: 10rem;
 }
 .drop {
   background: var(--cf-canvas);

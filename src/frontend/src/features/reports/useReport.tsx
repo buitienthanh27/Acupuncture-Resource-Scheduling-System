@@ -1,14 +1,20 @@
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router'
+import type { Session } from '../../types/session.type'
 import { ApiError, request } from '../resources/api'
 import s from '../account/Desk.module.css'
 
 export function useReport<T>(path: string, revision: number) {
   const [response, set] = useState<{ key: string; data?: T; error?: string }>()
-  const key = revision + '|' + path
+  const viewer = useOutletContext<Session>().id
+  const key = viewer + '|' + revision + '|' + path
   useEffect(() => {
     const cancel = new AbortController()
-    void request<T>('reports/' + path, { signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(15000)]) })
+    void request<T>('reports/' + path, {
+      headers: { 'X-ClinicFlow-Viewer': viewer },
+      signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(15000)])
+    })
       .then((data) => {
         if (!cancel.signal.aborted) set({ key, data })
       })
@@ -26,7 +32,7 @@ export function useReport<T>(path: string, revision: number) {
         })
       })
     return () => cancel.abort()
-  }, [path, key])
+  }, [path, key, viewer])
   const current = response?.key === key ? response : null
   return {
     data: current?.data,

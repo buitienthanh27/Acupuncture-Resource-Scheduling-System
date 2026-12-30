@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, renderHook } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
+import { createElement } from 'react'
+import { MemoryRouter } from 'react-router'
+import HistoryImport from '../../src/frontend/src/pages/HistoryImport'
 import useHistoryImport from '../../src/frontend/src/hooks/useHistoryImport'
 import { requestHistory } from '../../src/frontend/src/apis/history.api'
 import { errorsCsv } from '../../src/frontend/src/features/intake/history'
@@ -42,6 +45,35 @@ const group: Group = {
 const preview = { actorId: user.id, epoch: 'epoch', configVersion: 1, groups: [group] }
 const file = new File(['test'], 'thu.xlsx')
 const api = vi.mocked(requestHistory)
+
+it('6.15 clears a selected file and aborts its preview if only the template grant remains', async () => {
+  const full = ['HISTORY_TEMPLATE', 'HISTORY_UPLOAD', 'HISTORY_PREVIEW']
+  const page = (workbook: string[]) =>
+    createElement(
+      MemoryRouter,
+      {},
+      createElement(HistoryImport, { user: { ...user, position: 'RECORDS', workbook }, title: 'Hồ sơ' })
+    )
+  const pending = Promise.withResolvers<typeof preview>()
+  api.mockReturnValueOnce(pending.promise)
+  const view = render(page(full))
+  fireEvent.change(view.container.querySelector('input[type=file]')!, { target: { files: [file] } })
+  view.rerender(page(full.slice().reverse()))
+  expect(view.getByText(file.name)).toBeTruthy()
+  fireEvent.click(view.getByRole('button', { name: 'Xem trước lịch sử' }))
+  await waitFor(() => expect(api).toHaveBeenCalledOnce())
+  const signal = api.mock.calls[0]![4]
+  expect(signal.aborted).toBe(false)
+  view.rerender(page(['HISTORY_TEMPLATE']))
+  expect(signal.aborted).toBe(true)
+  expect(view.getByRole('button', { name: 'Tải mẫu Excel v1' })).toBeTruthy()
+  expect(view.container.querySelector('input[type=file]')).toBeNull()
+  view.rerender(page(full))
+  await act(async () => pending.resolve(preview))
+  expect(view.queryByText(file.name)).toBeNull()
+  expect(view.queryByText(group.name)).toBeNull()
+  expect(view.queryByRole('button', { name: 'Xem trước lịch sử' })).toBeNull()
+})
 
 it('POS-18-S3 exports just failed groups including unknown server codes and escapes spreadsheet formulas', () => {
   const csv = errorsCsv(

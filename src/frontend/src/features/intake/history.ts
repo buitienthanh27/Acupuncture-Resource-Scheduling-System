@@ -1,20 +1,5 @@
-import type { Session } from '../resources/resources'
 import type { Group, Mapping } from '../../types/history.type'
 
-export function historyRights(user: Session) {
-  const has = (key: string) => user.workbook?.includes('HISTORY_' + key) === true
-  const position = ['RECEPTION', 'RECORDS', 'DOCTOR'].includes(user.position ?? '')
-  const write = position && has('UPLOAD') && has('PREVIEW')
-  const template = position && has('TEMPLATE')
-  return {
-    visible: write || template,
-    template,
-    write,
-    lead: write && has('CONFIRM'),
-    errors: write && has('ERRORS'),
-    clinical: write && user.position === 'DOCTOR' && !!user.employeeId && has('VERIFY')
-  }
-}
 export function issueText(p: Group['problems'][number]) {
   if (p.code === 'INVALID_CELL' && p.length !== undefined) {
     if (!p.length) return 'Để trống. Điền ' + p.field.toLocaleLowerCase('vi') + ' theo chứng từ rồi tải lại tệp.'

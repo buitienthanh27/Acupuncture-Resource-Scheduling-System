@@ -1,12 +1,15 @@
-import { clientHeaders } from '../account/client'
 import { useMemo } from 'react'
+import { useOutletContext } from 'react-router'
+import { readWorkbook } from '../../apis/workbook.api'
+import { downloadBlob } from '../../utils/download'
+import { ApiError } from '../../utils/http'
+import type { Session } from '../../types/session.type'
 import type { Filter } from './Tables'
 import type { KpiFilter } from './Kpis'
 import type { DischargeFilter } from '../../types/discharge.type'
 
-const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-
 export function useReportWriter() {
+  const user = useOutletContext<Session>()
   return useMemo(() => {
     if (import.meta.env.MODE !== 'web') {
       const desktop = window.clinicReports
@@ -34,39 +37,27 @@ export function useReportWriter() {
           if ('status' in filter) params.set('status', filter.status)
           if (daily && filter.employeeId) params.set('employeeId', filter.employeeId)
           if (daily && filter.procedureId) params.set('procedureId', filter.procedureId)
-          const response = await fetch('/api/v1/reports/' + file + '.xlsx?' + params, {
-            cache: 'no-store',
-            credentials: 'same-origin',
-            headers: clientHeaders(),
-            signal: controller.signal
-          })
-          if (response.status === 401) window.dispatchEvent(new Event('clinicflow-expired'))
-          if ([401, 403].includes(response.status)) return 'denied'
-          if (response.status === 413) return 'limit'
-          if (response.status === 409) return 'stale'
-          if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !== xlsx) return 'failed'
-          const blob = await response.blob()
+          const { file: blob } = await readWorkbook('reports/' + file + '.xlsx?' + params, user, controller.signal)
           if (controller.signal.aborted) return 'cancelled'
-          const link = document.createElement('a')
-          link.href = URL.createObjectURL(blob)
-          link.download = daily
+          const filename = daily
             ? 'ClinicFlow-Daily-' + filter.date + '.xlsx'
             : 'status' in filter
               ? 'ClinicFlow-Discharges-' + filter.from + '-' + filter.to + '.xlsx'
               : 'ClinicFlow-KPI.xlsx'
-          try {
-            link.click()
-          } finally {
-            window.setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-          }
+          downloadBlob(blob, filename)
           // The browser cannot attest a durable save. Never acknowledge a daily export here.
           return 'download'
-        } catch {
+        } catch (error) {
+          if (error instanceof ApiError) {
+            if ([401, 403].includes(error.status)) return 'denied'
+            if (error.status === 413) return 'limit'
+            if (error.status === 409) return 'stale'
+          }
           return controller.signal.aborted ? 'cancelled' : 'failed'
         } finally {
           pending = undefined
         }
       }
     }
-  }, [])
+  }, [user])
 }

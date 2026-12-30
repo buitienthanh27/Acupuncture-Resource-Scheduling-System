@@ -154,16 +154,17 @@ export function webAccessRouter(
         throw new DomainError('FORBIDDEN')
       })
     })
+  // Bind requests from a still-open tab to its viewer, even after another tab replaces the cookies.
+  router.use(['/legacy-entry', '/record-periods', '/intake/history', '/reports'], (req, res, next) => {
+    const viewer = req.get('X-ClinicFlow-Viewer')
+    if (viewer && viewer !== res.locals.credential.subject) throw new DomainError('UNAUTHENTICATED')
+    next()
+  })
   router.use(api.workbook)
   if (local)
     router.use(['/ops/print-sheet', '/ops/retroactive-sessions'], () => {
       throw new DomainError('FORBIDDEN')
     })
-  router.use(['/legacy-entry', '/record-periods'], (req, res, next) => {
-    const viewer = req.get('X-ClinicFlow-Viewer')
-    if (viewer && viewer !== res.locals.credential.subject) throw new DomainError('UNAUTHENTICATED')
-    next()
-  })
   router.use(api.legacyEntry)
   router.use(api.periods)
   router.use(api.templates)

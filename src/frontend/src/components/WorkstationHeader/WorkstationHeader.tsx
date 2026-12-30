@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router'
 import mark from '../../app/mark.svg'
 import { ActionMenu } from '../../shared/ui/Workspace'
-import { historyRights } from '../../features/intake/history'
+import { historyRights } from '../../utils/historyRights'
 import type { Session } from '../../features/resources/resources'
 import base from '../../features/resources/Resources.module.css'
 import s from './WorkstationHeader.module.css'

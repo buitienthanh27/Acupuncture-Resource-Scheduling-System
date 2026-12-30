@@ -54,6 +54,7 @@ function ImportForm({ user, expire }: { user: Session; expire(): void }) {
     chosen,
     focus,
     download,
+    loadingTemplate,
     editable,
     completed,
     exceeded,
@@ -91,8 +92,14 @@ function ImportForm({ user, expire }: { user: Session; expire(): void }) {
         <div>
           <h1>Nhập lịch sử điều trị</h1>
           <p>
-            {clinical ? 'Đối chiếu chuyên môn' : role.lead ? 'Xem trước và duyệt ghi' : 'Xem trước tại quầy'} · Tệp
-            Excel v1
+            {!role.write
+              ? 'Chỉ tải mẫu'
+              : clinical
+                ? 'Đối chiếu chuyên môn'
+                : role.lead
+                  ? 'Xem trước và duyệt ghi'
+                  : 'Xem trước tại quầy'}{' '}
+            · Tệp Excel v1
           </p>
         </div>
         {!busy && !user.position && <Link to='/intake'>{preview ? 'Trở về quầy' : 'Bỏ qua bước này'}</Link>}
@@ -142,27 +149,29 @@ function ImportForm({ user, expire }: { user: Session; expire(): void }) {
         </div>
       )}
       <fieldset disabled={busy || !!uncertain} style={{ border: 0, padding: 0, minWidth: 0 }}>
-        <input
-          ref={input}
-          hidden
-          type='file'
-          accept='.xlsx'
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (!f) return
-            clear()
-            pick(undefined)
-            if (!/\.xlsx$/i.test(f.name) || f.size > 10 * 1024 * 1024)
-              return warn('Chọn tệp .xlsx tối đa 10 MB. Có thể chia theo bệnh nhân.')
-            pick(f)
-          }}
-        />
+        {role.write && (
+          <input
+            ref={input}
+            hidden
+            type='file'
+            accept='.xlsx'
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              clear()
+              pick(undefined)
+              if (!/\.xlsx$/i.test(f.name) || f.size > 10 * 1024 * 1024)
+                return warn('Chọn tệp .xlsx tối đa 10 MB. Có thể chia theo bệnh nhân.')
+              pick(f)
+            }}
+          />
+        )}
         <div className={preview ? s.bar : s.intro}>
           {!preview && (
             <>
-              <h2>Đối chiếu trước khi ghi hồ sơ</h2>
-              <p>Nhập khi có lịch sử cũ. Có thể bổ sung sau khi phòng khám đã bắt đầu tiếp nhận.</p>
+              <h2>{role.write ? 'Đối chiếu trước khi ghi hồ sơ' : 'Mẫu nhập lịch sử'}</h2>
+              {role.write && <p>Nhập khi có lịch sử cũ. Có thể bổ sung sau khi phòng khám đã bắt đầu tiếp nhận.</p>}
               <div className={s.data}>
                 <div>
                   <strong>Lịch sử · A–P</strong>
@@ -177,9 +186,14 @@ function ImportForm({ user, expire }: { user: Session; expire(): void }) {
                 </div>
               </div>
               {role.template && (
-                <a href='/api/v1/intake/history/template' download>
-                  Tải mẫu Excel v1
-                </a>
+                <button
+                  type='button'
+                  className={role.write ? s.template : base.primary}
+                  aria-busy={loadingTemplate}
+                  onClick={() => void download('template')}
+                >
+                  {loadingTemplate ? 'Đang tải mẫu…' : 'Tải mẫu Excel v1'}
+                </button>
               )}
             </>
           )}
@@ -210,7 +224,12 @@ function ImportForm({ user, expire }: { user: Session; expire(): void }) {
             <p>Để xem tệp, cần quyền tải tệp lên và xem trước tại vị trí này.</p>
           )}
         </div>
-        {busy && <LoadingSkeleton variant='compact' label='Đang kiểm tra từng nhóm…' />}
+        {busy && (
+          <LoadingSkeleton
+            variant='compact'
+            label={loadingTemplate ? 'Đang tải mẫu Excel…' : 'Đang kiểm tra từng nhóm…'}
+          />
+        )}
         {preview && (
           <>
             <div className={s.summary} role='group' aria-label='Lọc theo trạng thái nhóm'>
@@ -229,7 +248,9 @@ function ImportForm({ user, expire }: { user: Session; expire(): void }) {
                   {tabs[key]} <strong>{counts[key]}</strong>
                 </button>
               ))}
-              {counts.errors > 0 && role.errors && <button onClick={() => void download()}>Tải danh sách lỗi</button>}
+              {counts.errors > 0 && role.errors && (
+                <button onClick={() => void download('errors')}>Tải danh sách lỗi</button>
+              )}
             </div>
             <div className={s.split}>
               <div className={s.groups}>
@@ -420,11 +441,12 @@ export default function HistoryImport({ user, title }: { user?: Session; title?:
   if (user)
     return (
       <div className={base.shell}>
-        <header className={base.bar}>
+        <header className={base.bar + ' ' + s.stationBar}>
           <strong>ClinicFlow · {title}</strong>
           <Link to='/worklist'>Về công việc</Link>
         </header>
         <ImportForm
+          key={JSON.stringify([user.id, user.position, user.employeeId, user.workbook?.slice().sort()])}
           user={user}
           expire={() => {
             window.location.replace('/worklist')

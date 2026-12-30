@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import api from '../apis/medical-record.api'
 import type { EntryViewer, PeriodTarget, RecordPeriod } from '../types/medical-record.type'
 import { ApiError } from '../utils/http'
+import { downloadBlob } from '../utils/download'
 
 type State = { rows?: RecordPeriod[]; error?: string; denied?: boolean }
 
@@ -65,16 +66,10 @@ export default function useRecordPeriods(
     try {
       const file = await api.periodFile({ viewer, csrfToken }, target, controller.signal, key)
       if (controller.signal.aborted) return
-      const link = document.createElement('a')
-      const url = URL.createObjectURL(file)
-      link.href = url
-      link.download =
+      downloadBlob(
+        file,
         'ClinicFlow-Ky-' + row.start + '_' + row.end + (!issue && !target.file?.current ? '-ban-truoc' : '') + '.xlsx'
-      try {
-        link.click()
-      } finally {
-        window.setTimeout(() => URL.revokeObjectURL(url), 30000)
-      }
+      )
       notify({ start: row.start, message: 'Đã chuyển tệp tới trình duyệt.', error: false })
       if (issue) update((n) => n + 1)
     } catch (error) {
