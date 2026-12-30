@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · Đối chiếu chỉ định và tệp kỳ theo phiên · 30/12/2026
+
+Quyền yêu cầu xác minh quên sổ không cho đọc chỉ định cũ. Khi vượt tổng, chỉ mở dùng lại sau xác nhận đúng lượt và kiểm căn cứ còn hiệu lực. Hai phiên của cùng người được giao giữ riêng bản tải lại của mỗi phiên. Giữ nguyên yêu cầu bằng chứng lưu từ bên nhận. [Rà bảy module, kiểm quyền và hồi quy](evidence/oc07-seven-modules-review.md).
+
 ## OC07 · 9.4 · Kiểm lại 10f328b trên local · 30/12/2026
 
 [Đối chiếu bản đã đẩy](evidence/oc07-10f328b-local.md). Đã chạy lệnh npm mẫu nhỏ, kiểm G5 sạch, ZIP theo lần chạy GitHub và hai cách phục hồi trên cụm thử. Đọc phạm vi từ đúng commit. Giữ phần tại cơ sở để sau và quyết định G6 trống.

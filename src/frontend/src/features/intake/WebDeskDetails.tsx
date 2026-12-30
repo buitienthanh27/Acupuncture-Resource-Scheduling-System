@@ -532,6 +532,12 @@ export function VisitPanel({
   const [reviewRequired, requireReview] = useState(false)
   const inFlight = useRef(false)
   const measurementKey = useRef<string | null>(null)
+  const canVerifyBook = detail?.mayVerifyForgottenBook ?? !!detail?.prior
+  const canCompare =
+    detail?.state === 'PENDING_ORDER_DETAILS' &&
+    !detail.reviewStatus &&
+    (!detail.over || detail.overrunApproved) &&
+    can('REUSE_ORDER')
   const { ask, modal } = useConfirmation(busy || sending)
   useEffect(() => {
     const controller = new AbortController()
@@ -656,7 +662,12 @@ export function VisitPanel({
                     : 'Chờ xử lý duyệt chuyên môn'}
               </p>
             )}
-            {detail.state === 'PENDING_ORDER_DETAILS' && detail.prior && !detail.reviewStatus && can('REUSE_ORDER') && (
+            {canCompare && detail.needsOrderReview && (
+              <p className={s.warning} role='status'>
+                Chỉ định cũ cần bác sĩ kiểm tra lại.
+              </p>
+            )}
+            {canCompare && detail.prior && (
               <section className={s.summary} aria-label='Chỉ định trước để đối chiếu'>
                 <h3>Chỉ định lần trước</h3>
                 <p>{detail.prior.services.filter(Boolean).join(' · ')}</p>
@@ -747,7 +758,7 @@ export function VisitPanel({
                 <button
                   disabled={sending || busy}
                   onClick={() => {
-                    setVerification(detail.prior ? 'FORGOT_BOOK' : 'OUTSIDE_ORDER')
+                    setVerification(canVerifyBook ? 'FORGOT_BOOK' : 'OUTSIDE_ORDER')
                     setVerificationSource('')
                   }}
                 >
@@ -859,7 +870,7 @@ export function VisitPanel({
             <label>
               Trường hợp
               <select value={verification} onChange={(e) => setVerification(e.target.value as typeof verification)}>
-                {detail.prior && <option value='FORGOT_BOOK'>Quên sổ khám</option>}
+                {canVerifyBook && <option value='FORGOT_BOOK'>Quên sổ khám</option>}
                 <option value='OUTSIDE_ORDER'>Phiếu chỉ định ngoài</option>
               </select>
             </label>

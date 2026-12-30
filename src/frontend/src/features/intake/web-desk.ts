@@ -68,6 +68,8 @@ export type Visit = Stamp & {
   reviewStatus?: { id: string; version: number; status: string } | null
   orderVerification?: { kind: 'FORGOT_BOOK' | 'OUTSIDE_ORDER'; source: string } | null
   mayRequestOrderVerification?: boolean
+  mayVerifyForgottenBook?: boolean
+  needsOrderReview?: boolean
   prior?: {
     sourceOrderId: string
     sourceVersion: number

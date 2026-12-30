@@ -44,26 +44,39 @@ export class PgRecordPeriods implements PeriodArchive {
     if (rows.filter((row) => row.origin).length !== 1) throw new DomainError('RECOVERY_REQUIRED')
     return rows.map((row) => row.epoch)
   }
-  async history(tx: Tx, key: PeriodCourseKey, epochs: readonly string[]) {
-    // Rank metadata only. Never fetch all historical payloads to render the list.
-    const { rows } = await this.resolve(tx).query<PeriodVersion & { saved: boolean; sequence: string }>(
-      `
-      SELECT DISTINCT ON (f.start_day,(s.file_id IS NOT NULL)) ${metadata},f.actor_id AS actor,f.session_id AS "sessionId",s.file_id IS NOT NULL AS saved,f.sequence_no::text AS sequence
+  async history(
+    tx: Tx,
+    key: PeriodCourseKey,
+    epochs: readonly string[],
+    viewer?: Pick<PeriodFile, 'actor' | 'sessionId' | 'epoch'>
+  ) {
+    // At most four metadata rows per period. Rank by issue order, never by UUID or save time.
+    const { rows } = await this.resolve(tx).query<
+      PeriodVersion & { saved: boolean; own: boolean; sequence_no: string }
+    >(
+      `SELECT DISTINCT ON (f.start_day,saved,own) ${metadata}, f.actor_id AS actor,
+        f.session_id AS "sessionId", f.sequence_no, s.file_id IS NOT NULL AS saved,
+        (f.actor_id=$4 AND f.session_id=$5 AND f.recovery_epoch=$6) IS TRUE AS own
       ${source}
       WHERE f.course_id=$1 AND f.recovery_epoch=ANY($2::uuid[]) AND f.patient_id=$3
-      ORDER BY f.start_day,(s.file_id IS NOT NULL),f.sequence_no DESC`,
-      [key.courseId, epochs, key.patientId]
+      ORDER BY f.start_day,saved,own,f.sequence_no DESC`,
+      [key.courseId, epochs, key.patientId, viewer?.actor ?? null, viewer?.sessionId ?? null, viewer?.epoch ?? null]
     )
-    const results = new Map<string, { latest: PeriodVersion; confirmed: PeriodVersion | null }>()
-    const latest = new Map<string, bigint>()
-    for (const { saved, sequence, ...row } of rows) {
-      const entry = results.get(row.start)
-      if (!entry) results.set(row.start, { latest: row, confirmed: saved ? row : null })
-      else {
-        if (saved) entry.confirmed = row
-        if (BigInt(sequence) > latest.get(row.start)!) entry.latest = row
+    const ranked = rows.map(({ saved, own, sequence_no, ...row }) => ({
+      saved,
+      own,
+      sequence: BigInt(sequence_no),
+      row
+    }))
+    const results = new Map<string, { latest: PeriodVersion; confirmed: PeriodVersion | null; own?: PeriodVersion }>()
+    for (const { saved, own, row } of ranked.sort((a, b) => Number(b.sequence - a.sequence))) {
+      let entry = results.get(row.start)
+      if (!entry) {
+        entry = { latest: row, confirmed: null }
+        results.set(row.start, entry)
       }
-      latest.set(row.start, BigInt(sequence))
+      if (saved) entry.confirmed ??= row
+      if (own) entry.own ??= row
     }
     return [...results.values()]
   }

@@ -65,7 +65,7 @@ export class RecordExports {
   private async worklist(tx: Tx, key: PeriodCourseKey, s: Access): Promise<PeriodRow[]> {
     const epochs = await this.d.archive.reconciledEpochs(tx, s.epoch)
     if (!epochs.includes(s.epoch)) throw new DomainError('RECOVERY_REQUIRED')
-    const history = await this.d.archive.history(tx, key, epochs)
+    const history = await this.d.archive.history(tx, key, epochs, s.files?.download ? s : undefined)
     const prior = new Map(history.map((row) => [row.latest.start, row]))
     if (prior.size !== history.length) throw new DomainError('STALE_REVISION')
     for (const { latest, confirmed } of history) {
@@ -126,14 +126,18 @@ export class RecordExports {
             ? 'SAVED'
             : 'AWAITING_CONFIRMATION'
       // A file always belongs to the session that requested it. Never expose its identifier to another desk.
-      const own =
-        s.files?.download &&
-        h &&
-        h.latest.actor === s.actor &&
-        h.latest.sessionId === s.sessionId &&
-        h.latest.epoch === s.epoch
-          ? h.latest
-          : undefined
+      const own = s.files?.download ? h?.own : undefined
+      if (
+        own &&
+        (!belongs(own, key) ||
+          own.actor !== s.actor ||
+          own.sessionId !== s.sessionId ||
+          own.epoch !== s.epoch ||
+          own.start !== content.start ||
+          own.end !== content.end ||
+          own.periodVersion !== content.policy.version)
+      )
+        throw new DomainError('STALE_REVISION')
       return {
         ...content,
         epoch: s.epoch,

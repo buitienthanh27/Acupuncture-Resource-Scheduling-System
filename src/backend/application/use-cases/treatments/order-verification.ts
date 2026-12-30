@@ -7,7 +7,7 @@ import type { Identity } from '../../ports/clinical/intake.js'
 import type { OrderVerificationStore } from '../../ports/clinical/order-verification.js'
 import type { OrderDependencies } from '../../ports/clinical/orders.js'
 import { ConfirmOrder, ReadOrderOptions } from './orders.js'
-import { canCopyOrder, reuseOrder } from './reuse-order.js'
+import { previewReuse, reuseOrder } from './reuse-order.js'
 
 type Request = Extract<WorkflowChange, { action: 'REQUEST_ORDER_VERIFICATION' }>
 type Resolve = Extract<WorkflowChange, { action: 'RESOLVE_ORDER_VERIFICATION' }>
@@ -122,7 +122,10 @@ export class OrderVerification {
     const state = await this.d.windows.current(tx, false)
     check(!state.recovery, 'RECOVERY_REQUIRED')
     const prior = r.kind === 'FORGOT_BOOK' ? await this.flow.lastOrder(tx, v) : null
-    const previous = prior ? await this.d.orders.readOrder(tx, prior.visitId, false) : null
+    const previous =
+      !patient.historyReviewRequired && v.total && (v.completed < v.total || v.overrunApproved)
+        ? await previewReuse(this.d, tx, prior, state.configVersion)
+        : null
     let options: Awaited<ReturnType<ReadOrderOptions['execute']>> | null = null
     let orderUnavailable = false
     if (r.kind === 'OUTSIDE_ORDER' && a.actions?.includes('SIGN_ORDER')) {
@@ -151,14 +154,11 @@ export class OrderVerification {
       epoch: state.epoch,
       configVersion: state.configVersion,
       position: a.position,
-      prior:
-        (prior &&
-          canCopyOrder(previous, prior.version) && {
-            orderId: prior.orderId,
-            version: prior.version,
-            methods: previous.items.map((i) => i.method?.name ?? '')
-          }) ||
-        null,
+      prior: previous && {
+        orderId: previous.sourceOrderId,
+        version: previous.sourceVersion,
+        methods: previous.services
+      },
       options,
       orderUnavailable
     }

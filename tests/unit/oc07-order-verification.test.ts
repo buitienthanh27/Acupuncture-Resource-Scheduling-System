@@ -7,25 +7,61 @@ import type { CurrentOrder, OrderDependencies } from '../../src/backend/applicat
 import type { TransactionContext } from '../../src/backend/domain/shared/transaction-context.js'
 import { requireFlowAction } from '../../src/backend/application/use-cases/patients/visit-workflow.js'
 import { OrderVerification } from '../../src/backend/application/use-cases/treatments/order-verification.js'
-import { canCopyOrder } from '../../src/backend/application/use-cases/treatments/reuse-order.js'
+import { canCopyOrder, previewReuse } from '../../src/backend/application/use-cases/treatments/reuse-order.js'
+
+const order: CurrentOrder = {
+  id: 'order',
+  version: 1,
+  evidence: {},
+  review: null,
+  pairs: [],
+  started: [],
+  sequence: 'FIXED',
+  ack: null,
+  pkg: { id: 'package', code: 'PKG', name: 'Gói mẫu', version: 1, procedureIds: ['procedure'], defaultSessions: 1 },
+  code: { id: 'code', code: 'C', name: 'Mã mẫu', version: 1 },
+  diagnosisId: 'diagnosis',
+  items: [
+    { orderItemId: 'item', procedureId: 'procedure', procedureVersionId: 'method', requestedOrder: 1, dependsOn: [] }
+  ]
+}
+
+it('POS-02/S3 POS-10/S1 POS-25/S2 checks the same signed order and active policy at all reuse previews', async () => {
+  const tx = {} as TransactionContext
+  const source = {
+    visitId: 'source',
+    orderId: order.id,
+    diagnosisId: order.code.id,
+    version: 1,
+    employeeId: 'doctor',
+    signerId: 'operator'
+  }
+  const method = { procedureId: 'procedure', id: 'method', name: 'Thủ thuật mẫu' }
+  const catalog = { diagnoses: [order.code], methods: [method] }
+  const readOrder = vi.fn(async () => order)
+  const treatmentOptions = vi.fn(async () => catalog)
+  const d = {
+    orders: { readOrder },
+    resources: { configuration: async () => ({ version: 2, policy: { maxOrderProcedures: 1 } }), treatmentOptions }
+  } as unknown as OrderDependencies
+  const preview = () => previewReuse(d, tx, source, 2)
+  expect(await previewReuse(d, tx, null, 2)).toBeNull()
+  expect(readOrder).not.toHaveBeenCalled()
+  expect(await previewReuse(d, tx, { ...source, orderId: 'other' }, 2)).toBeNull()
+  expect(await previewReuse(d, tx, source, 3)).toBeNull()
+  readOrder.mockResolvedValueOnce({ ...order, items: [...order.items, { ...order.items[0]!, orderItemId: 'second' }] })
+  expect(await preview()).toBeNull()
+  expect(treatmentOptions).not.toHaveBeenCalled()
+  treatmentOptions.mockResolvedValueOnce({ ...catalog, diagnoses: [] })
+  expect(await preview()).toBeNull()
+  treatmentOptions.mockResolvedValueOnce({ ...catalog, methods: [{ ...method, procedureId: 'other' }] })
+  expect(await preview()).toBeNull()
+  treatmentOptions.mockResolvedValueOnce({ ...catalog, methods: [{ ...method, id: 'next-version' }] })
+  expect(await preview()).toBeNull()
+  expect(await preview()).toEqual({ sourceOrderId: order.id, sourceVersion: 1, services: [method.name] })
+})
 
 it('POS-10-S1 copies an eligible version and rejects a prior review, authorized pair or stale history', () => {
-  const order: CurrentOrder = {
-    id: 'order',
-    version: 1,
-    evidence: {},
-    review: null,
-    pairs: [],
-    started: [],
-    sequence: 'FIXED',
-    ack: null,
-    pkg: { id: 'package', code: 'PKG', name: 'Gói mẫu', version: 1, procedureIds: ['procedure'], defaultSessions: 1 },
-    code: { id: 'code', code: 'C', name: 'Mã mẫu', version: 1 },
-    diagnosisId: 'diagnosis',
-    items: [
-      { orderItemId: 'item', procedureId: 'procedure', procedureVersionId: 'method', requestedOrder: 1, dependsOn: [] }
-    ]
-  }
   expect(canCopyOrder(order, 1)).toBe(true)
   expect(canCopyOrder(order, 2)).toBe(false)
   expect(canCopyOrder({ ...order, pairs: [['a', 'b']] }, 1)).toBe(false)

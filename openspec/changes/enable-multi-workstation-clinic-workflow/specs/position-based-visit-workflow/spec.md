@@ -54,6 +54,7 @@ Quầy SHALL giữ đúng định danh bệnh nhân, lượt và liệu trình k
 - **WHEN** quầy thử đưa vào hàng chờ điều trị
 - **THEN** hiển thị phần phải xác minh hoặc phê duyệt lại, giữ đúng lượt đang mở và chưa giữ giường
 - **AND** nếu phiên bản đã đổi sau khi quầy xem, không áp dụng bản cũ hoặc tự nhận bản mới, chỉ rõ cần đối chiếu lại và chuyển đúng người có quyền
+- **AND** Khi Tiếp nhận chỉ có quyền yêu cầu xác minh và xem lượt, vẫn cho gửi yêu cầu quên sổ nếu hợp lệ. Không trả thủ thuật, mã và phiên bản chỉ định cũ cho người thiếu quyền dùng lại. Kiểm cùng căn cứ khi đối chiếu, mở lượt và ghi.
 
 #### Scenario: POS-02-S4 Mở Tiếp nhận khi vừa có khách đến
 - **GIVEN** người trực có quyền tiếp nhận và có cả bệnh nhân đang chờ lẫn bệnh nhân chỉ có lịch sử
@@ -366,6 +367,7 @@ Mỗi bệnh nhân SHALL có giới hạn chung trong ngày Việt Nam trên m�
 - **GIVEN** liệu trình đang mở đã đạt 10/10
 - **WHEN** Tiếp nhận chuyển cho Điều phối được cấp quyền vượt hoặc quản lý có quyền
 - **THEN** thấy dự kiến 11/10 và vượt 1, chỉ tiếp tục sau xác nhận có căn cứ và lý do riêng lượt, không tăng tổng duyệt
+- **AND** Trước xác nhận hợp lệ của chính lượt này không hiện thao tác dùng lại theo sổ. Sau xác nhận vẫn kiểm hiệu lực chỉ định và dữ liệu cần rà trước khi cho dùng lại.
 
 ### Requirement: POS-14 Tự ghi, ghi thay và tiếp tục sau sự cố
 Kỹ thuật viên MUST làm đúng việc cá nhân trên trình duyệt được duyệt. Điều phối hoặc Hướng dẫn có quyền riêng được ghi thay việc có thật với căn cứ, lý do, người làm và giờ thực. Duyệt chạy tiếp cần bác sĩ khác với người thực hiện, có quyền riêng, đang làm và đủ năng lực.
@@ -771,6 +773,7 @@ Hệ thống SHALL lập danh sách xuất theo chính sách có phiên bản, k
 - **THEN** chưa ghi thành công khi chưa xác nhận, cho tải lại đúng bản sau kiểm quyền, không nhân dòng hoặc phát sinh buổi cho đủ bảy ngày
 - **AND** kiểm trạm, phiên, người được giao và quyền xem kỳ. Xuất trả tệp nên cần cả quyền tải. Tải lại không đòi quyền tạo mới.
 - **AND** chỉ tải lại đúng bản đã cấp cho phiên này. Từ chối dữ liệu sai dấu kiểm. Nút tải và biên nhận W9 không phải bằng chứng lưu. Giữ chờ đến khi đầu nhận tin cậy xác nhận đúng bản.
+- **AND** Nếu cùng người được giao xuất cùng kỳ ở hai phiên khác nhau, mỗi phiên đủ quyền vẫn tải lại đúng bản hợp lệ của mình. Không lấy tệp mới nhất của phiên khác thay thế, không làm mất dấu bản đã xác nhận lưu.
 
 #### Scenario: POS-26-S4 Ngày điều trị thực
 - **GIVEN** lịch nghỉ ngày 03, các ngày thực làm là 01, 02, 04, 05, 06, 07 và 08, ngày 02 có hai buổi

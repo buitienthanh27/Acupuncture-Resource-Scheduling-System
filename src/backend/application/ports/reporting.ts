@@ -39,15 +39,17 @@ export interface PeriodFile extends PeriodVersion {
 export interface PeriodArchive {
   // Recovery lineage is for period metadata only. Never authorize a past file or session.
   reconciledEpochs(tx: Tx, epoch: string): Promise<readonly string[]>
-  // Metadata only. One row per issued interval, with the last confirmed revision if any.
+  // Metadata only. Shared delivery status and session-specific download are independent.
   history(
     tx: Tx,
     key: PeriodCourseKey,
-    epochs: readonly string[]
+    epochs: readonly string[],
+    viewer?: Pick<PeriodFile, 'actor' | 'sessionId' | 'epoch'>
   ): Promise<
     readonly {
       latest: PeriodVersion
       confirmed: PeriodVersion | null
+      own?: PeriodVersion
     }[]
   >
   issued(tx: Tx, id: string): Promise<PeriodFile | null>

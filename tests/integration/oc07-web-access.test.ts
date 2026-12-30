@@ -2689,6 +2689,30 @@ it('OC07 six positions from presence to treatment and protected release', async 
   const pending = await flow(front, id)
   expect(pending.state).toBe('PENDING_ORDER_DETAILS')
   expect(pending.prior.sourceOrderId).toBe(signed.value.orderId)
+  // A verification request is not permission to view and reuse the previous order.
+  await approveB()
+  const limited = randomUUID()
+  await db.pool.query(
+    `INSERT INTO position_templates(id,position,name,actions)
+    VALUES ($1,'RECEPTION','Chỉ gửi xác minh',ARRAY['READ_DETAIL','REQUEST_ORDER_VERIFICATION'])`,
+    [limited]
+  )
+  const assign = (template: string | null) =>
+    db.pool.query(
+      `UPDATE user_positions SET template_id=$1 WHERE position='RECEPTION'
+      AND user_id=(SELECT id FROM users WHERE username='nurse')`,
+      [template]
+    )
+  try {
+    await assign(limited)
+    const nurse = cookies(await api(tls.b, 'login', {}, { username: 'nurse', position: 'RECEPTION', password }))
+    const read = await call(host.port, tls.b, '/api/v1/flow' + id, { ...base, ...nurse })
+    expect(ok(read)).toMatchObject({ mayRequestOrderVerification: true, mayVerifyForgottenBook: true, prior: null })
+    expect(read.text).not.toContain(signed.value.orderId)
+  } finally {
+    await assign(null)
+    await db.pool.query('DELETE FROM position_templates WHERE id=$1', [limited])
+  }
   const copy = {
     visitId,
     action: 'REUSE_ORDER',
@@ -2906,7 +2930,6 @@ it('OC07 six positions from presence to treatment and protected release', async 
   const extended = process.env.CLINICFLOW_WAIT_CLEAN === '1' || process.env.npm_lifecycle_event === 'test:flow'
   const byDispatcher = process.env.CLINICFLOW_PROXY_DISPATCH === '1'
   if (process.env.CLINICFLOW_PROXY_RACE === '1') {
-    await approveB()
     const second = cookies(await api(tls.b, 'login', {}, { username: 'proxy', position: 'DISPATCH', password }))
     const detail = ok(await call(host.port, tls.b, '/api/v1/flow' + id, { ...base, ...second }))
     const step = detail.steps.find((s: { id: string }) => s.id === stepId)
@@ -4270,6 +4293,31 @@ it('W9 and period delivery enforce active desk, field grants, recipient, immutab
     canIssue: false,
     file: { id: exportId, current: true }
   })
+  // Two stations can use the same account, but only the issuing session can download its copy.
+  await approveB()
+  const atB = cookies(await api(tls.b, 'login', {}, { ...credentials, position: 'RECORDS' }))
+  const other = (route: string, payload: object) =>
+    call(
+      host.port,
+      tls.b,
+      '/api/v1/record-periods/' + route,
+      { ...base, ...atB, 'Idempotency-Key': randomUUID() },
+      payload
+    )
+  expect(JSON.parse((await other('list', key)).text)[0].file).toBeUndefined()
+  expect((await other('download', file)).status).toBe(403)
+  const second = await other('issue', { ...key, epoch, contentId, start, end })
+  expect(second.status).toBe(200)
+  const secondId = second.headers['x-clinicflow-export']
+  expect(secondId).not.toBe(exportId)
+  expect(JSON.parse((await other('list', key)).text)[0].file).toEqual({ id: secondId, current: true })
+  expect(await row()).toMatchObject({
+    delivery: 'AWAITING_CONFIRMATION',
+    canIssue: false,
+    file: { id: exportId, current: true }
+  })
+  expect((await post('record-periods/download', { ...key, exportId: secondId })).status).toBe(403)
+  expect((await download()).headers['x-clinicflow-sha256']).toBe(sha256)
   const transfer = (recipient: string) =>
     db.pool.query("UPDATE visit_work_assignments SET recipient_id=$2 WHERE visit_id=$1 AND position='RECORDS'", [
       target.visitId,

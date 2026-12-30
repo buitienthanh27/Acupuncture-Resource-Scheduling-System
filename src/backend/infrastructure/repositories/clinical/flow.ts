@@ -44,6 +44,7 @@ export class PgFlow implements FlowStore {
     }
     const result = await db.query<FlowVisit>(
       `SELECT (v.arrived_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS "checkDay",v.id AS "visitId",v.patient_id AS "patientId",p.internal_code AS "patientCode",v.version,
+      (p.history_review_required OR p.status<>'ACTIVE') AS "patientNeedsReview",
       c.id AS "courseId",c.version AS "courseVersion",c.completed_sessions AS completed,c.total_sessions AS total,
       v.status AS state,v.intake_window_snapshot->>'windowKey' AS "windowKey",v.bp_measured_at IS NOT NULL AS measured,
       (v.bp_review_required AND v.bp_reviewed_at IS NULL) AS "screeningPending",

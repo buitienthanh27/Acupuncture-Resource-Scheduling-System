@@ -70,6 +70,7 @@ export type RecordHistory = {
   reviews: ExecutionReview[]
 }
 export interface FlowVisit {
+  patientNeedsReview?: boolean
   checkDetails?: { signer: string | null; start: number | null; end: number | null }
   checkDay?: string
   pendingExecutionReview?: boolean

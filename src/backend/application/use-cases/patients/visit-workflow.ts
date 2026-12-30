@@ -57,7 +57,7 @@ import { releaseForecast } from '../scheduling/release-forecast.js'
 import { WebPlan } from '../scheduling/web-plan.js'
 import { PerformWebStep, proxyAfter } from '../treatments/web-steps.js'
 import { PlanRemainder } from '../treatments/remainder.js'
-import { canCopyOrder, reuseOrder } from '../treatments/reuse-order.js'
+import { previewReuse, reuseOrder } from '../treatments/reuse-order.js'
 
 const roleFor = {
   RECEPTION: [
@@ -381,12 +381,8 @@ export class VisitWorkflow {
       return { status: 'RECHECK_REQUIRED' }
     const deferred = await this.web.store.deferred(tx, course.id, patient.id)
     const source = await this.web.store.lastOrder(tx, { ...q, visitId: null, deferred })
-    if (!source || !(await o.resources.activeDiagnosis(tx, source.diagnosisId))) return { status: 'RECHECK_REQUIRED' }
-    const order = await o.orders.readOrder(tx, source.visitId, false)
-    if (!canCopyOrder(order, source.version)) return { status: 'RECHECK_REQUIRED' }
-    const { methods } = await o.resources.treatmentOptions(tx)
-    const services = order.items.map((item) => methods.find((m) => m.id === item.procedureVersionId)?.name)
-    if (services.some((name) => !name)) return { status: 'RECHECK_REQUIRED' }
+    const preview = await previewReuse(o, tx, source, state.configVersion)
+    if (!preview) return { status: 'RECHECK_REQUIRED' }
     return {
       ...q,
       status: 'COMPARE_BOOK',
@@ -394,9 +390,7 @@ export class VisitWorkflow {
       displayName: patient.displayName,
       completed: course.completed,
       total: course.total,
-      services,
-      sourceOrderId: order.id,
-      sourceVersion: order.version,
+      ...preview,
       accepting: state.accepting,
       windowKey: state.windowKey
     }
@@ -573,21 +567,22 @@ export class VisitWorkflow {
     }
     if (actor.position === 'RECEPTION') {
       check(!['COMPLETED', 'LEFT_WAITING', 'INTERRUPTED'].includes(v.state), 'WORK_NOT_FOUND')
-      const prior = v.state === 'PENDING_ORDER_DETAILS' ? await this.web.store.lastOrder(tx, v) : null
-      const order = prior ? await o.orders.readOrder(tx, prior.visitId, false) : null
+      const mayVerify =
+        actor.actions?.includes('REQUEST_ORDER_VERIFICATION') === true &&
+        !v.sessionId &&
+        (v.state === 'WAITING_INITIAL_EXAM' || (v.state === 'PENDING_ORDER_DETAILS' && !v.examId))
+      const mayReuse = !actor.actions || actor.actions.includes('REUSE_ORDER')
+      const source =
+        (mayReuse || mayVerify) && v.state === 'PENDING_ORDER_DETAILS' && !v.examId && v.courseStatus === 'ACTIVE'
+          ? await this.web.store.lastOrder(tx, v)
+          : null
+      const preview = mayReuse && !v.patientNeedsReview ? await previewReuse(o, tx, source, state.configVersion) : null
       return {
         ...info,
-        mayRequestOrderVerification:
-          actor.actions?.includes('REQUEST_ORDER_VERIFICATION') === true &&
-          !v.sessionId &&
-          (v.state === 'WAITING_INITIAL_EXAM' || (v.state === 'PENDING_ORDER_DETAILS' && !v.examId)),
-        prior: order && {
-          sourceOrderId: order.id,
-          sourceVersion: order.version,
-          services: order.items.map((i) => i.method?.name ?? null),
-          total: v.total,
-          completed: v.completed
-        }
+        mayRequestOrderVerification: mayVerify,
+        ...(source && mayVerify && { mayVerifyForgottenBook: true }),
+        ...(source && mayReuse && !preview && { needsOrderReview: true }),
+        prior: preview && { ...preview, total: v.total, completed: v.completed }
       }
     }
     if (record) {
