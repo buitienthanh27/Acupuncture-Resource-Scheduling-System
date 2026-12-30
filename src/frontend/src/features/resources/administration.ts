@@ -123,6 +123,7 @@ export interface Calendar {
   exceptions?: { date: string; windows: Shift[] }[]
   timezone: 'Asia/Ho_Chi_Minh'
   windows: Shift[]
+  transferHoldMinutes?: number
   cutoffBeforeEndMinutes: number
 }
 export interface Preferences {

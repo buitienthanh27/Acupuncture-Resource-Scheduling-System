@@ -79,7 +79,7 @@ function Administration({ tab }: { tab: Exclude<Section, 'stations'> }) {
         ) : (
           <main className={s.main}>
             {busy ? (
-              <LoadingSkeleton />
+              <LoadingSkeleton layout={source === 'conditions' ? 'catalog' : undefined} />
             ) : (
               <div role='alert' className={s.empty}>
                 <Icon name={expired ? 'lock' : 'alert'} />

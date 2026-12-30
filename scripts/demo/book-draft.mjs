@@ -1,3 +1,4 @@
+import { measureActions } from './action-meter.mjs'
 import assert from 'node:assert/strict'
 import {showStation} from './browser.mjs'
 import {capture} from './workspace-readiness.mjs'
@@ -181,10 +182,21 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
     assert.equal(await page.getByLabel('Nhận định của bác sĩ').inputValue(),'Khám thử tại bàn')
   }
   await capture(page,'729-doi-chieu',table)
-  await click(a,'Áp dụng bản nháp')
+  const measure = process.argv.includes('--measure-book') && await measureActions(page, 'book')
+  const scopeName=temporary?'Chỉ buổi này':'Từ buổi này đến hết đợt'
+  const choices=page.getByRole('group',{name:'Áp dụng bản nháp'})
   assert.ok(await button(a,'Ký chỉ định').isDisabled())
-  const scope=page.getByRole('radio',{name:temporary?'Chỉ buổi này':'Từ buổi này đến hết đợt'})
-  await scope.check()
+  await capture(page,'729-pham-vi',choices)
+  await choices.getByRole('button',{ name:scopeName, exact:true }).click()
+  const scope=page.getByRole('radio',{name:scopeName,exact:true})
+  assert.ok(await scope.isChecked())
+  assert.equal(await page.getByRole('alertdialog').count(),0)
+  if(!measure){
+    const other=page.getByRole('radio',{name:temporary?'Từ buổi này đến hết đợt':'Chỉ buổi này',exact:true})
+    await other.check()
+    assert.ok(!await scope.isChecked())
+    await scope.check()
+  }
   await capture(page,temporary?'729-mot-buoi':'729-ca-dot',page.getByRole('group',{name:'Áp dụng chỉ định'}))
   await click(a,'Ký chỉ định')
   const dialog=page.getByRole('alertdialog')
@@ -194,6 +206,7 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
   const [response]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/confirm-order')),
     confirm(a,temporary?'Ký riêng buổi này':'Ký đến hết đợt')])
   assert.equal(response.status(),200,await response.text())
+  if(measure) await measure(3,1)
   const value=(await response.json()).value
   assert.equal(value.total,10)
   const db=fixture.pool

@@ -8,7 +8,7 @@ type Choice =
   | { status: 'WAIT_CURRENT' | 'WAIT_MACHINE' | 'WAIT_RESOURCES' | 'WAIT_CLEANER' | 'WAIT_WINDOW' }
 
 // An expected end is never evidence that a patient, worker or machine has left.
-export function remainder(s: Snapshot, t: Treatment, demand: Demand): Choice {
+export function remainder(s: Snapshot, t: Treatment, demand: Demand, pinned?: Placement): Choice {
   if (t.steps.some((x) => x.status !== 'SKIPPED' && x.status !== 'COMPLETED')) return { status: 'WAIT_CURRENT' }
   if (t.window !== s.windowKey || s.asOf >= s.shiftEnd || s.recovery) return { status: 'WAIT_WINDOW' }
   const current = s.beds.find((b) => b.id === t.bed)
@@ -21,11 +21,29 @@ export function remainder(s: Snapshot, t: Treatment, demand: Demand): Choice {
   function choose(moving: boolean, holds: Hold[]) {
     // The web workflow does not attest a physical move of portable equipment.
     const beds = s.beds
-      .filter((b) => (moving ? !t.beds.some((old) => old.bed === b.id) : b.id === t.bed))
+      .filter(
+        (b) => (!pinned || b.id === pinned.bed) && (moving ? !t.beds.some((old) => old.bed === b.id) : b.id === t.bed)
+      )
       .map((b) => (b.id === t.bed ? { ...b, state: 'READY' as const } : b))
     const local = { ...s, beds, asOf: earliest, holds }
     let best: Placement | undefined
     for (const p of placements(local, demand, holds, s.shiftEnd, budget)) {
+      if (
+        pinned &&
+        (p.bed !== pinned.bed ||
+          p.parts.length !== pinned.parts.length ||
+          p.parts.some((part, index) => {
+            const held = pinned.parts[index]!
+            return (
+              part.employee !== held.employee ||
+              part.equipment !== held.equipment ||
+              part.item !== held.item ||
+              part.kind !== held.kind ||
+              part.end - part.start !== held.end - held.start
+            )
+          }))
+      )
+        continue
       if (p.parts.some((x) => x.kind === 'MOVE')) continue
       if (
         moving &&
@@ -40,10 +58,14 @@ export function remainder(s: Snapshot, t: Treatment, demand: Demand): Choice {
   // Only the current session's actual bed is reusable. Other patients' holds stay in force.
   const reservation = t.beds.find((b) => b.bed === t.bed && b.confirmed === null)
   if (!reservation || reservation.contact === null || reservation.vacated !== null) return { status: 'WAIT_RESOURCES' }
-  const same = choose(
-    false,
-    s.holds.filter((h) => !(h.kind === 'BED' && h.id === t.bed && h.phase === 'ACTUAL' && h.stepId === reservation.id))
-  )
+  const same =
+    !pinned &&
+    choose(
+      false,
+      s.holds.filter(
+        (h) => !(h.kind === 'BED' && h.id === t.bed && h.phase === 'ACTUAL' && h.stepId === reservation.id)
+      )
+    )
   if (same) return { status: 'READY', plan: same, cleaner: null }
   const cleaner = lastDirect(t.steps)?.employee
   const person = s.employees.find((e) => e.id === cleaner)

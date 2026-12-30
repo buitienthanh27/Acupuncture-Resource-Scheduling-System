@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Control, Detail, Job, Options } from '../../features/clinical/types'
 import { can, time } from '../../features/clinical/types'
-import type { BookEntry } from '../../types/order-draft.type'
+import type { BookEntry, Duration } from '../../types/order-draft.type'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import SearchSelect from '../SearchSelect'
 import { BookComparison } from '../BookFields'
@@ -15,7 +15,7 @@ type Props = {
   control: Control
   fresh: boolean
   applied: boolean
-  apply: (entry: BookEntry, version: number) => void
+  apply: (entry: BookEntry, version: number, scope: Duration | '') => void
 }
 
 export default function BookTransfer({ data, job, entry, control, options, fresh, applied, apply }: Props) {
@@ -129,8 +129,23 @@ export default function BookTransfer({ data, job, entry, control, options, fresh
             <p role='alert'>Danh mục đã đổi. Thu hồi và đối chiếu lại.</p>
           ) : applied ? (
             <small role='status'>Đã đưa bản {row.version} vào chỉ định</small>
+          ) : data.orderBase ? (
+            <fieldset className={s.applyScope} disabled={locked}>
+              <legend>Áp dụng bản nháp</legend>
+              <button type='button' onClick={() => apply(row.entry, row.version, 'VISIT')}>
+                Chỉ buổi này
+              </button>
+              <button type='button' onClick={() => apply(row.entry, row.version, 'COURSE')}>
+                Từ buổi này đến hết đợt
+              </button>
+            </fieldset>
           ) : (
-            <button className={s.primary} disabled={locked} onClick={() => apply(row.entry, row.version)}>
+            <button
+              type='button'
+              className={s.primary}
+              disabled={locked}
+              onClick={() => apply(row.entry, row.version, '')}
+            >
               Áp dụng bản nháp
             </button>
           )}

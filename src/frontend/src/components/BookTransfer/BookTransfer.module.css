@@ -46,3 +46,28 @@
 .block small {
   color: var(--cf-green);
 }
+
+.applyScope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 12px 0 0;
+  border: 0;
+  padding: 0;
+}
+.applyScope legend {
+  font-weight: 600;
+  font-size: 14px;
+  padding: 0 0 6px;
+}
+.applyScope button {
+  min-height: 44px;
+  color: var(--cf-green);
+  white-space: normal;
+}
+@media (max-width: 540px) {
+  .applyScope button {
+    flex: 1 1 100%;
+  }
+}

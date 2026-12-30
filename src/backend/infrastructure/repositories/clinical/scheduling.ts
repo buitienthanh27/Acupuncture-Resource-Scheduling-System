@@ -110,12 +110,16 @@ export class PgClinicalReader implements ClinicalReader {
       SELECT resource_kind AS kind, resource_id AS id, reservation_phase AS phase,
         COALESCE(session_step_id, initial_exam_id, id)::text AS "stepId",
         ${ms('lower(occupied_range)')} AS start, ${ms('upper(occupied_range)')} AS "end",
-        initial_exam_id IS NOT NULL AND resource_kind='STAFF_DIRECT' AS examination
-      FROM resource_reservations WHERE ($2::uuid IS NULL OR session_id IS DISTINCT FROM $2::uuid) AND status='ACTIVE' AND occupied_range && tstzrange($1,NULL,'[)')
+        initial_exam_id IS NOT NULL AND resource_kind='STAFF_DIRECT' AS examination,
+        reservation_phase='PLANNED' AND session_step_id IS NULL AND EXISTS (
+          SELECT 1 FROM treatment_sessions t WHERE t.id=r.session_id
+          AND (t.dispatch_explanation #> '{execution,remainderHold,rangeIds}') ? r.id::text
+        ) AS transfer
+      FROM resource_reservations r WHERE ($2::uuid IS NULL OR session_id IS DISTINCT FROM $2::uuid) AND status='ACTIVE' AND occupied_range && tstzrange($1,NULL,'[)')
       UNION ALL
       SELECT 'MONITOR', monitor_employee_id, CASE WHEN status='PLANNED' THEN 'PLANNED' ELSE 'ACTUAL' END, id::text,
         CASE WHEN status='PLANNED' THEN ${ms('lower(planned_range)')} ELSE ${monitorStart} END,
-        CASE WHEN status='PLANNED' THEN ${ms('upper(planned_range)')} ELSE NULL END, false
+        CASE WHEN status='PLANNED' THEN ${ms('upper(planned_range)')} ELSE NULL END, false, false
       FROM treatment_session_steps st WHERE session_id IS DISTINCT FROM $2::uuid AND step_kind='MACHINE_RUN' AND monitor_employee_id IS NOT NULL AND
         (status IN ('IN_PROGRESS','PAUSED') OR (status='PLANNED' AND upper(planned_range)>$1 AND EXISTS (
           SELECT FROM treatment_sessions t WHERE t.id=st.session_id AND t.status IN ('RESERVED','IN_PROGRESS'))))

@@ -903,6 +903,9 @@ Bộ giải SHALL giữ ưu tiên hàng chờ, dồn phần chưa chạy theo ca
 - **WHEN** bác sĩ bổ sung chỉ định vào phần còn lại khi máy đang bận
 - **THEN** tính lại phần chưa chạy, báo chờ hoặc đề xuất hợp lệ, giữ việc thật và dấu vết chuyển, không trả giường theo đồng hồ
 - **AND** Chỉ bác sĩ ký được bổ sung có căn cứ. Điều phối xác nhận phương án mới trên giường hiện tại hoặc xác nhận đã chuyển thật kèm lý do. Chỉ người được giao xác nhận sạch giường cũ khi đủ thời gian. Giữ nguyên buổi và từ chối phương án cũ
+- **AND** Thời hạn bắt đầu chuyển do phòng khám đặt trong Hệ thống → Cấu hình nghiệp vụ → Chính sách vận hành theo phút nguyên dương. Không gán sẵn. Khi chưa cấu hình, vẫn được phân tiếp cùng giường, không được giữ để chuyển.
+- **AND** Trước khi chuyển thật, Điều phối kiểm và giữ độc quyền giường đích, máy, nhân viên được chọn và người vệ sinh. Không đổi giường thực tế, tính lại các đề xuất bị ảnh hưởng. Dùng giờ máy chủ và thời hạn đã lưu lúc giữ. Hết hạn khi chưa bắt đầu thì tự hết hiệu lực, hoặc có thể hủy sớm.
+- **AND** Chỉ bắt đầu chuyển khi còn hạn và đúng nguồn lực. Sau khi bắt đầu, giữ đến khi đối chiếu đã đến hoặc vẫn ở giường cũ kể cả khi quá hạn. Chỉ khi đã đến mới ghi chuyển và bắt đầu vệ sinh giường cũ. Kiểm lại quyền, phiên bản, xung đột, ghi lý do và chống gửi lặp ở từng bước.
 
 #### Scenario: POS-29-S4 Tăng ca và dồn phần chưa bắt đầu
 - **GIVEN** nhân viên đã đặt ca, Điều phối chỉnh giờ kết thúc thành 11:40 với mốc ngừng nhận trước 20 phút

@@ -56,6 +56,7 @@ export class ResourcePorts
     const { calendarVersion, configVersion, epoch, recovery, autoResumeRequired, now, snapshot } = state
     return {
       revision: state.revision,
+      transferHoldMinutes: state.calendar.transferHoldMinutes,
       calendarVersion,
       configVersion,
       epoch,

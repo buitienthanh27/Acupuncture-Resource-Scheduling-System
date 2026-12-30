@@ -42,6 +42,7 @@ export default function VisitInterruption({ data, visit, control, patient, child
     )
   }
   if (
+    visit.transferState ||
     !data.mayInterrupt ||
     !can(data, 'INTERRUPT') ||
     (!beforeStart && (visit.sessionStatus !== 'IN_PROGRESS' || !visit.phases.some((step) => step.actualStart !== null)))

@@ -166,6 +166,7 @@ export interface OperatingWindowPort<Tx> {
     configVersion: number
     epoch: string
     accepting: boolean
+    transferHoldMinutes?: number | undefined
     autoResumeRequired: boolean
     recovery: boolean
     now: number

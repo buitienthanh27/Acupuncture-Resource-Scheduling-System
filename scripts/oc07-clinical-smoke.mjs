@@ -1695,6 +1695,7 @@ clinicalSmoke: try {
       await patient(c).tap()
       await c.page.getByRole('timer').nth(1).waitFor()
       assert.deepEqual(await running(), clocks)
+      await c.page.locator('button[data-open-result]').filter({hasText:'CF7-01'}).filter({hasText:'Đang điều trị'}).waitFor({state:'attached'})
       await layout(c, 'parallel')
       const techSummary = await inspectSummary(c.page, 'ps-tech')
       assert.equal(techSummary.visitId, id)

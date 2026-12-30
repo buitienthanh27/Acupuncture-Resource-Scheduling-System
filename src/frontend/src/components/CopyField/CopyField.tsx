@@ -2,15 +2,21 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../features/resources/Art'
 import s from './CopyField.module.css'
 
-type Props = { label: string; value: string; disabled?: boolean; children?: (pending: boolean) => ReactNode }
+type Props = {
+  label: string
+  value: string
+  disabled?: boolean
+  children?: (pending: boolean) => ReactNode
+  onReview?: ((manual: boolean) => void) | undefined
+}
 
 // The beUI / Arc UI Copy Button interaction, with a selectable fallback for managed workstations.
 // A copy has no business callback. Acknowledgement stays a separate, explicit action.
 export default function CopyField(props: Props) {
-  return <CopyValue key={props.value} {...props} />
+  return <CopyValue key={JSON.stringify([props.value, !!props.onReview])} {...props} />
 }
 
-function CopyValue({ label, value, disabled, children }: Props) {
+function CopyValue({ label, value, disabled, children, onReview }: Props) {
   const [state, set] = useState<'ready' | 'pending' | 'manual' | 'copied'>('ready')
   const input = useRef<HTMLTextAreaElement>(null)
   function select() {
@@ -24,19 +30,31 @@ function CopyValue({ label, value, disabled, children }: Props) {
       return () => window.clearTimeout(timer)
     }
   }, [state])
-  async function copy() {
+  async function copy(button: HTMLButtonElement) {
     if (state === 'manual') return select()
     if (disabled || state === 'pending') return
+    if (onReview) button.focus({ preventScroll: true })
     set('pending')
+    let manual = false
     try {
       await navigator.clipboard.writeText(value)
-      set('copied')
     } catch {
-      set('manual')
+      manual = true
     }
+    if (!button.isConnected) return
+    if (onReview) {
+      set('ready')
+      // Keep the action focused while copying. Ignore a late result after leaving this field.
+      if (document.activeElement === button) onReview(manual)
+    } else set(manual ? 'manual' : 'copied')
   }
   const pending = state === 'pending'
-  const caption = { ready: 'Sao chép', manual: 'Chọn lại', pending: 'Đang chép', copied: 'Đã chép' }[state]
+  const caption = {
+    ready: onReview ? 'Chép và kiểm' : 'Sao chép',
+    manual: 'Chọn lại',
+    pending: 'Đang chép',
+    copied: 'Đã chép'
+  }[state]
   return (
     <>
       {state === 'manual' ? (
@@ -57,11 +75,12 @@ function CopyValue({ label, value, disabled, children }: Props) {
       <div className={s.actions}>
         <button
           type='button'
-          disabled={disabled || pending}
+          disabled={disabled || (pending && !onReview)}
+          aria-disabled={disabled || pending}
           aria-busy={pending}
           aria-label={caption + ' ' + label}
           data-copied={state === 'copied'}
-          onClick={() => void copy()}
+          onClick={(event) => void copy(event.currentTarget)}
         >
           <span key={state === 'copied' ? 'done' : 'copy'} className={s.icon}>
             <Icon name={state === 'copied' ? 'check' : 'copy'} />

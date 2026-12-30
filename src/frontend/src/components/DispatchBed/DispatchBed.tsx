@@ -63,7 +63,7 @@ function Tile({
       ? 'clean'
       : locked
         ? 'locked'
-        : reserved
+        : reserved || bed.transferUntil
           ? 'held'
           : proposal
             ? 'plan'
@@ -99,6 +99,8 @@ function Tile({
             <Icon name='alert' />
             {incident ? 'Báo cáo KTV' : 'Cần kiểm tra'}
           </StatusBadge>
+        ) : visit?.transferState ? (
+          <StatusBadge state='PLAN'>{visit.transferState === 'MOVING' ? 'Đang chuyển' : 'Đã giữ chỗ'}</StatusBadge>
         ) : visit?.awaitingPlan ? (
           <StatusBadge state='ALERT'>Cần phân lại</StatusBadge>
         ) : stage ? (
@@ -111,6 +113,8 @@ function Tile({
             <Icon name='lock' />
             Tạm ngừng
           </StatusBadge>
+        ) : bed.transferUntil ? (
+          <StatusBadge state='PLAN'>Giữ chuyển giường</StatusBadge>
         ) : proposal ? (
           <StatusBadge state='PLAN'>
             <Icon name='time' />
@@ -129,7 +133,7 @@ function Tile({
         <span className={s.art}>
           {art}
           <small data-off={!!off}>
-            {off && !locked && bed.state === 'READY' ? 'Giường trống · ' : ''}
+            {off && !locked && !bed.transferUntil && bed.state === 'READY' ? 'Giường trống · ' : ''}
             {equipment}
           </small>
         </span>

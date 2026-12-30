@@ -205,6 +205,7 @@ export type WorkflowChange = Stamp &
     | (Session & { action: 'SUPPLEMENT'; orderVersion: number; appendVersionIds: string[]; source: string })
     | (Session & {
         action: 'ASSIGN_REMAINDER'
+        operation?: 'HOLD' | 'BEGIN' | 'CANCEL' | 'RECONCILE' | undefined
         proposal: string
         targetBedId: string
         transferred: boolean

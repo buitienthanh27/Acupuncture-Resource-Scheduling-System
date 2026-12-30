@@ -1,3 +1,4 @@
+import { measureActions } from './action-meter.mjs'
 import assert from 'node:assert/strict'
 import {showStation} from './browser.mjs'
 import {capture} from './workspace-readiness.mjs'
@@ -19,8 +20,8 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
     await sheet.waitFor({state:'detached'})
     assert.ok(await open.evaluate(el=>document.activeElement===el))
   }
-  const confirm=async(label,final='Xác nhận đã nhập')=>{
-    await act(label).click()
+  const confirm=async(label,final='Xác nhận đã nhập',quick=false)=>{
+    if(!quick) await (final==='Xác nhận đã kiểm' ? button(sheet,'Đã kiểm ngày cũ · '+label) : act(label)).click()
     const [response]=await Promise.all([
       page.waitForResponse(r=>r.url().endsWith('/legacy-entry/confirm')),
       button(ask,final).click(),
@@ -73,35 +74,37 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   assert.equal(await count(),0)
   // Never touch the OS clipboard. Require a real browser policy denial before testing the button.
   assert.equal(await page.evaluate(()=>document.featurePolicy.allowsFeature('clipboard-write')),false)
+  const quickMode = sheet.getByRole('checkbox', {name: 'Mở đối chiếu khi chép'})
   if (process.argv.includes('--measure-entry')) {
     // Isolate work on this sheet. No OS clipboard, external software or user think time.
-    const before = page.url()
-    await page.evaluate(() => {
-      window.entryBench = { clicks: 0, dialogs: 0, started: performance.now() }
-      document.addEventListener('click', (event) => {
-        if (!event.isTrusted || !event.target.closest('button')) return
-        window.entryBench.clicks++
-        if (event.target.closest('[role=alertdialog]')) window.entryBench.dialogs++
-      }, { capture: true })
-    })
+    const finish = await measureActions(page, 'legacy')
+    await quickMode.check()
     for (const label of ['Thủ thuật', 'Mã nhân viên', 'Thời gian']) {
-      await button(sheet, 'Sao chép ' + label).click()
-      await sheet.getByRole('textbox', { name: 'Chép thủ công ' + label }).waitFor()
-      await confirm(label)
+      await button(sheet, 'Chép và kiểm ' + label).click()
+      await ask.getByRole('textbox', { name: 'Chép thủ công ' + label }).waitFor()
+      await confirm(label,'Xác nhận đã nhập',true)
     }
     await sheet.getByText('3/3 đã đối chiếu').waitFor()
-    const result = await page.evaluate(() => ({
-      clicks: window.entryBench.clicks, dialogs: window.entryBench.dialogs,
-      elapsedMs: Math.round(performance.now() - window.entryBench.started)
-    }))
-    assert.equal(page.url(), before)
+    await finish(7, 3)
     assert.equal(await count(), 3)
-    console.info('7.49 · Local three-field actions', result)
-    assert.equal(result.clicks, 9)
-    assert.equal(result.dialogs, 3)
     await close()
     return
   }
+  assert.ok(!await quickMode.isChecked())
+  await quickMode.check()
+  const quickCopy=button(sheet,'Chép và kiểm Thủ thuật')
+  await quickCopy.click()
+  const selection=ask.getByRole('textbox',{name:'Chép thủ công Thủ thuật'})
+  await selection.waitFor()
+  await page.waitForFunction(()=>document.activeElement?.matches('dialog[role="alertdialog"] textarea:read-only')&&document.activeElement.selectionEnd===document.activeElement.value.length)
+  assert.equal(await selection.inputValue(),method.value)
+  assert.equal(await count(),0)
+  await shot('quick',ask)
+  await page.keyboard.press('Escape')
+  await ask.waitFor({state:'detached'})
+  assert.equal(await count(),0)
+  assert.ok(await quickCopy.evaluate(el=>el===document.activeElement))
+  await quickMode.uncheck()
   await button(sheet,'Sao chép Thủ thuật').click()
   const manual=sheet.getByRole('textbox',{name:'Chép thủ công Thủ thuật'})
   await manual.waitFor()
@@ -150,7 +153,7 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   if(midnight){
     await sheet.getByText('0/3 đã đối chiếu').waitFor()
     assert.equal(await sheet.getByText('3 trường không còn thuộc ngày này').count(),1)
-    assert.equal(await sheet.getByRole('button',{name:/^Xác nhận /}).count(),3)
+    assert.equal(await sheet.getByRole('button',{name:/^Đã kiểm ngày cũ /}).count(),3)
     assert.equal(await sheet.getByRole('button',{name:/^Sao chép/}).count(),0)
     await shot('removed',sheet.getByText('0/3 đã đối chiếu'))
     await confirm('Thời gian','Xác nhận đã kiểm')
@@ -182,6 +185,7 @@ export async function exerciseEntry({page,pool,target,recipient,row,grant,change
   await button(sheet,'Tải lại dữ liệu cần nhập').click()
   await sheet.getByText('Chỉ xem').waitFor()
   assert.equal(await sheet.getByRole('button',{name:/^Xác nhận/}).count(),0)
+  assert.equal(await quickMode.count(),0)
   await shot('readonly',sheet.getByText('Chỉ xem'))
   grant('write')
   await button(sheet,'Tải lại dữ liệu cần nhập').click()

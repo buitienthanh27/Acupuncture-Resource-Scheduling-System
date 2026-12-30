@@ -477,6 +477,8 @@ export class VisitWorkflow {
           state.windowKey && (await o.resources.configuration(tx)).policy
             ? await new WebPlan(this.d, this.web).preview(tx)
             : null
+        const holds = preview?.snapshot.holds ?? (await this.d.clinical.holds(tx, state.now))
+        const transfers = new Map(holds.filter((h) => h.kind === 'BED' && h.transfer).map((h) => [h.id, h.end]))
         const visits = await this.web.store.dispatchVisits(tx, desk.snapshot?.key ?? '')
         const options = await o.resources.treatmentOptions(tx)
         return {
@@ -498,7 +500,14 @@ export class VisitWorkflow {
           start: desk.snapshot?.start ?? null,
           beds: roster.beds
             .filter((b) => b.kind === 'TREATMENT_BED' && b.admin !== 'RETIRED')
-            .map(({ id, code, zone, admin, state }) => ({ id, code, zone, admin, state })),
+            .map(({ id, code, zone, admin, state }) => ({
+              id,
+              code,
+              zone,
+              admin,
+              state,
+              ...(transfers.has(id) ? { transferUntil: transfers.get(id) } : {})
+            })),
           machines: roster.machines.map(({ id, code, name, location, admin }) => ({ id, code, name, location, admin })),
           staff: roster.employees.map(({ id, name }) => ({ id, name })),
           programs: options.packages.map(({ id, name }) => ({ id, name })),

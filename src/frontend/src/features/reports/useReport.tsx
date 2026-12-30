@@ -35,7 +35,7 @@ export function useReport<T>(path: string, revision: number) {
         {current.error}
       </p>
     ) : !current ? (
-      <LoadingSkeleton variant='list' label='Đang đọc báo cáo…' />
+      <LoadingSkeleton layout='reports' variant='list' label='Đang đọc báo cáo…' />
     ) : null
   }
 }

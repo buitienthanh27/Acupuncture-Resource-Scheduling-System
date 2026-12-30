@@ -7,7 +7,7 @@ import DispatchGaps, { TimeBudget } from '../../components/DispatchGaps'
 import useDispatchGaps from '../../hooks/useDispatchGaps'
 import WorkPreferences from '../../components/WorkPreferences'
 import StaffingReason from '../../components/StaffingReason'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useEditorState } from '../account/EditorMemory'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import { navigateResults } from '../../utils/navigateResults'
@@ -65,6 +65,7 @@ function cleanup(v: BoardVisit) {
         : 'Cần kiểm tra giường'
 }
 function next(v: BoardVisit, board: Board) {
+  if (v.transferState) return v.transferState === 'MOVING' ? 'Đang chuyển' : 'Đã giữ chỗ'
   if (v.awaitingPlan) return 'Cần phân lại'
   const stage = cleanup(v)
   if (stage) return (v.treatmentOutcome?.startsWith('INTERRUPTED') ? 'Đã dừng · ' : '') + stage
@@ -87,7 +88,10 @@ function next(v: BoardVisit, board: Board) {
   const short = plan?.shortfalls.find((p) => p.visit === v.visitId)
   if (short) return 'Thiếu ít nhất ' + short.minimumMissingMinutes + ' phút'
   const reason = plan?.skipped.find((p) => p.visit === v.visitId)?.reason
-  if (reason === 'NO_SLOT' && !board.beds.some((x) => x.admin === 'ACTIVE' && x.state === 'READY')) {
+  if (
+    reason === 'NO_SLOT' &&
+    !board.beds.some((x) => x.admin === 'ACTIVE' && x.state === 'READY' && !x.transferUntil)
+  ) {
     return board.beds.some((x) => x.admin === 'ACTIVE') ? 'Chờ giường trống' : 'Chưa có giường hoạt động'
   }
   if (reason === 'NO_SLOT' && plan?.termination && plan.termination !== 'BEST_FOUND')
@@ -184,11 +188,13 @@ export function Dispatch({
   preview,
   draft,
   tools,
+  shiftActions,
   stale,
   blocked,
   onRecheck
 }: {
   tools?: React.ReactNode
+  shiftActions?: React.ReactNode
   stale?: boolean
   blocked?: boolean
   onRecheck?: () => void
@@ -207,6 +213,15 @@ export function Dispatch({
   const [selection, choose] = useState(''),
     [axis, scale] = useState('bed')
   const compact = useCompactDispatch()
+  const mobile = useCompactDispatch(true)
+  const expiry = Math.min(...data.beds.map((b) => b.transferUntil ?? Infinity))
+  const refreshTransfer = useEffectEvent(() => control.refresh())
+  useEffect(() => {
+    const delay = expiry - data.now
+    if (!Number.isFinite(delay) || delay > 2147483500) return
+    const timer = window.setTimeout(() => refreshTransfer(), Math.max(0, delay) + 100)
+    return () => window.clearTimeout(timer)
+  }, [expiry, data.now])
   const [map, showMap] = useState(false)
   const [extra, showExtra] = useState(false)
   const stage = useSurfaceTransition<HTMLDivElement>(screen, 'tab')
@@ -264,7 +279,7 @@ export function Dispatch({
     .filter((x) => !room || x.zone === room)
     .sort((a, b) => a.zone.localeCompare(b.zone, 'vi') || a.code.localeCompare(b.code, 'vi', { numeric: true }))
   const emptyBeds = beds.filter((x) => x.admin === 'ACTIVE' && x.state === 'READY').length
-  const reservedBeds = beds.filter((x) => x.state === 'RESERVED').length
+  const reservedBeds = beds.filter((x) => x.state === 'RESERVED' || x.transferUntil).length
   const occupiedBeds = beds.filter((x) => x.state === 'IN_TREATMENT').length
   const matches = (v: BoardVisit) => keyText([caption(v.visitId), ...v.methods].join(' ')).includes(keyText(query))
   const queue = waiting.filter((v) => bucket(v) === filter && matches(v))
@@ -351,7 +366,7 @@ export function Dispatch({
   const team = (items: { employee: string }[]) => [...new Set(items.map((x) => x.employee))].map(name).join(', ')
   // Keep the proposed bed next to its action in the single-column mobile view.
   const pinnedBed =
-    compact && screen === 0 && map && selectedPlan ? beds.find((x) => x.id === selectedPlan.bed) : undefined
+    mobile && screen === 0 && map && selectedPlan ? beds.find((x) => x.id === selectedPlan.bed) : undefined
   const visibleBeds = pinnedBed ? [pinnedBed, ...beds.filter((x) => x !== pinnedBed)] : beds
   const target = active?.visitId ?? selectedPlan?.visit
   const categoryNotice = plan?.categoryNotices?.find((n) => n.visitId === target)
@@ -408,12 +423,13 @@ export function Dispatch({
           <i aria-hidden='true' style={{ transform: 'translateX(' + screen * 100 + '%)' }} />
         </div>
         {plan && <DispatchMode plan={plan} data={data} control={control} />}
-        {(manageTasks || !!absent.length) && (
+        {(manageTasks || !!absent.length || (mobile && shiftActions)) && (
           <>
             <button className={w.more} aria-expanded={extra} onClick={() => showExtra(!extra)}>
               Thêm{absent.length ? ' · ' + absent.length : ''}
             </button>
             <div className={w.extras} data-open={extra}>
+              {mobile && shiftActions}
               {manageTasks && <button onClick={() => open('tasks')}>Nhận việc</button>}
               {!!absent.length && <button onClick={() => open('absent')}>Tạm vắng · {absent.length}</button>}
             </div>
@@ -424,7 +440,12 @@ export function Dispatch({
             Cần nhận · {alertCount} lượt
           </button>
         )}
-        {tools && <section className={w.tools}>{tools}</section>}
+        {tools && (
+          <section className={w.tools}>
+            {!mobile && shiftActions}
+            {tools}
+          </section>
+        )}
       </div>
       {drawer === 'tasks' && manageTasks && (
         <WorkPreferences key={data.windowKey} data={data} control={control} close={() => open(null)} />

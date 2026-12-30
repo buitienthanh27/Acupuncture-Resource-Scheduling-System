@@ -242,6 +242,8 @@ export type Detail = Stamp &
     awaitingMethods?: string[]
     availableSlots?: number
     remainder?: {
+      holdMinutes?: number
+      transfer?: { expiresAt: number; startedAt?: number; now: number; reason: string }
       status: string
       count?: number
       from?: string
@@ -256,6 +258,7 @@ export type Detail = Stamp &
   }
 export type BoardVisit = {
   reservedContact?: boolean
+  transferState?: 'HELD' | 'MOVING' | null
   hasStarted?: boolean
   awaitingPlan?: boolean
   visitId: string
@@ -283,6 +286,7 @@ export type BoardVisit = {
   phases: Phase[]
 }
 export type Bed = {
+  transferUntil?: number
   id: string
   code: string
   zone: string

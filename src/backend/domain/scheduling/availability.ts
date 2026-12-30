@@ -64,7 +64,7 @@ export function available(e: Employee, part: Part, procedure: string, holds: rea
     if (part.kind !== 'MOVE' && !qualified(e, procedure, part.kind, part)) return false
   }
   if (part.kind === 'MACHINE_RUN') {
-    if (holds.some((h) => h.examination && h.id === e.id && overlaps(h, part))) return false
+    if (holds.some((h) => (h.examination || h.transfer) && h.id === e.id && overlaps(h, part))) return false
     return monitorPeak(holds, e.id, part) < (e.monitorLimit ?? 0)
   }
   return !holds.some(

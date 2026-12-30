@@ -102,6 +102,7 @@ export const calendar = z.strictObject({
   calendar: z
     .strictObject({
       timezone: z.literal('Asia/Ho_Chi_Minh'),
+      transferHoldMinutes: positive.optional(),
       cutoffBeforeEndMinutes: positive,
       windows: windows.min(1),
       weekly: z

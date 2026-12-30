@@ -44,3 +44,7 @@
   font-weight: 400;
   background: var(--cf-surface);
 }
+
+.timer {
+  font-variant-numeric: tabular-nums;
+}

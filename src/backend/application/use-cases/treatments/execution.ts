@@ -624,6 +624,13 @@ export class ExecuteTreatment {
           await o.security.require(tx, user.actor, permission, closeout)
           const now = state.now,
             at = effectiveTime(input.effectiveAt, now, user.reason)
+          const pending = t.notes.remainderHold
+          if (pending && (pending.startedAt || pending.expiresAt > now)) {
+            check(
+              !['INTERRUPT', 'SUPPLEMENT', 'AMEND', 'TRANSFER', 'TRANSFER_APPROVAL'].includes(input.kind),
+              'RECHECK_REQUIRED'
+            )
+          }
           const from = input.start ?? at
           const holds: Hold[] = [...(await this.d.clinical.holds(tx, from, t.id))]
           if (from < now) holds.push(...(await store.history(tx, t.id, from)))

@@ -77,6 +77,37 @@ export async function reviewP1({ station, sql, id, a, b, origin }) {
   }
   try {
     const visitId = id(12)
+    if (['all','move','settings'].includes(mode)) {
+      const owner = await station('owner')
+      const admin=await open(owner)
+      await admin.goto(origin+'/settings')
+      const policy=async()=>btn(admin,'Chính sách vận hành').click()
+      await policy()
+      await btn(admin,'Đặt thời hạn').click()
+      const form=admin.getByRole('dialog').last()
+      const input=form.getByLabel('Thời hạn giữ chỗ chuyển giường (phút)')
+      assert.equal(await input.inputValue(),'')
+      await input.fill('0')
+      await form.getByLabel('Lý do thay đổi').fill('Thử nghiệm chuyển giường theo ca')
+      assert.ok(await btn(form,'Lưu thời hạn').isDisabled())
+      await input.fill('2')
+      await shot(admin,'40-cau-hinh')
+      await btn(form,'Lưu thời hạn').click()
+      const change=admin.waitForResponse(r=>r.url().includes('operating-calendar')&&r.request().method()==='PATCH')
+      await btn(admin.getByRole('alertdialog'),'Lưu thời hạn').click()
+      const response=await change
+      assert.equal(response.status(),200,await response.text())
+      await seen(admin.getByText('2 phút để bắt đầu chuyển',{exact:true}))
+      await admin.reload()
+      await policy()
+      await seen(admin.getByText('2 phút để bắt đầu chuyển',{exact:true}))
+      await shot(admin,'41-da-luu')
+      await admin.setViewportSize({width:390,height:844})
+      await btn(admin,'Đặt thời hạn').click()
+      assert.equal(await input.inputValue(),'2')
+      await shot(admin,'42-cau-hinh-mobile')
+      if(mode==='settings')return
+    }
     const desk = await open(a)
     const visit = id(6)
     const doctor = await station('doctor', 'DOCTOR')
@@ -248,7 +279,8 @@ export async function reviewP1({ station, sql, id, a, b, origin }) {
     assert.equal(p.status, 'READY')
     assert.equal((await a.read()).beds.find((bed) => bed.id === p.plan.bed).code, target)
     await btn(drawer, 'Tính lại').click()
-    const confirm = btn(drawer, same ? 'Phân tiếp tại giường' : 'Xác nhận chuyển giường')
+    const confirm = btn(drawer, same ? 'Phân tiếp tại giường' : 'Giữ chỗ chuyển giường')
+    if(!same) assert.equal(p.holdMinutes,2)
     await seen(confirm)
     assert.ok(await confirm.isDisabled())
     await drawer
@@ -256,11 +288,41 @@ export async function reviewP1({ station, sql, id, a, b, origin }) {
       .fill(same ? 'Đủ điều kiện tại giường hiện tại' : 'Chuyển đến giường có máy phù hợp')
     await shot(desk, same ? '13-giu-giuong' : '10-phan-lai')
     await confirm.click()
+    if(!same) {
+      await seen(btn(drawer,'Bắt đầu chuyển'))
+      await shot(desk,'43-giu-cho')
+      const reserved = (await a.read()).beds.find(b=>b.code===target)
+      assert.ok(reserved.transferUntil)
+      assert.equal((await tech.read(visitId)).bedCode,'G09')
+      await btn(drawer,'Bắt đầu chuyển').click()
+      await approve(desk,'Bắt đầu chuyển','ASSIGN_REMAINDER')
+      const finish=btn(drawer,'Xác nhận đã đến '+target)
+      await seen(finish)
+      await shot(desk,'44-dang-chuyen')
+      await desk.setViewportSize({width:390,height:844})
+      await finish.scrollIntoViewIfNeeded()
+      await shot(desk,'45-dang-chuyen-mobile')
+      await desk.setViewportSize({width:1440,height:900})
+      await finish.click()
+    }
     await shot(desk, same ? '14-xac-nhan-tai-cho' : '11-xac-nhan-chuyen')
     await approve(desk, same ? 'Xác nhận phân tiếp' : 'Đã chuyển · Phân tiếp', 'ASSIGN_REMAINDER')
     const updated = await tech.read(visitId)
     assert.equal(updated.bedCode, target)
     assert.equal(updated.priorCleanups.length, same ? 0 : 1)
+    const recomputed=(await b.read()).plan
+    const active=await sql(`SELECT r.resource_id,r.resource_kind,lower(r.occupied_range) AS start,upper(r.occupied_range) AS finish
+      FROM resource_reservations r JOIN treatment_sessions t ON t.id=r.session_id
+      WHERE t.visit_id=$1 AND r.status='ACTIVE' AND r.reservation_phase='PLANNED'`,[visitId])
+    const staff=active.filter(r=>r.resource_kind==='STAFF_DIRECT')
+    assert.ok(staff.length)
+    for(const item of recomputed.immediate){
+      assert.notEqual(item.bed,p.plan.bed)
+      for(const part of item.parts) for(const h of staff) {
+        if(part.kind!=='MACHINE_RUN' && part.employee===h.resource_id) assert.ok(part.busyUntil<= +h.start || part.start>= +h.finish)
+      }
+    }
+    console.log('P1 · no confirmed bed or staff collision after recomputation',target,staff.length)
     if (!same) {
       await showStation(mobile)
       const clean = mobile.getByRole('button', { name: /Xác nhận sạch G09/ })

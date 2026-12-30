@@ -247,6 +247,9 @@ export class PgFlow implements FlowStore {
       ) ELSE false END AS "reservedContact",
       t.actual_started_at IS NOT NULL AS "hasStarted",
         COALESCE(t.dispatch_explanation->'execution'->>'awaitingPlan','false') = 'true' AS "awaitingPlan",
+        CASE WHEN t.dispatch_explanation #>> '{execution,remainderHold,startedAt}' IS NOT NULL THEN 'MOVING'
+          WHEN (t.dispatch_explanation #>> '{execution,remainderHold,expiresAt}')::bigint > extract(epoch FROM statement_timestamp()) * 1000 THEN 'HELD'
+          END AS "transferState",
         t.version AS "sessionVersion",coalesce(t.dispatch_explanation->'workIssues','[]'::jsonb) AS issues,
       CASE WHEN c.status='ACTIVE' AND c.completed_sessions>=c.total_sessions
         AND v.status IN ('WAITING_INITIAL_EXAM','IN_INITIAL_EXAM','PENDING_EXTERNAL','PENDING_ORDER_DETAILS','QUEUED_FOR_BED')

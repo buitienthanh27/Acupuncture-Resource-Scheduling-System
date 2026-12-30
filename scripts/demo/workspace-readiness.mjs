@@ -3,6 +3,7 @@ import {showStation} from './browser.mjs'
 
 const shots=process.env.CLINICFLOW_SHOTS
 export async function capture(page, name, target, dispatchPane) {
+  if (!shots && (process.argv.includes('--measure-book') || process.argv.includes('--measure-entry'))) return
   if (shots) await page.locator('[data-toast-stack]').waitFor({ state: 'hidden' })
   const previous = page.viewportSize()
   const motion = await page.evaluate(() =>
@@ -20,8 +21,9 @@ export async function capture(page, name, target, dispatchPane) {
     // A desktop selection does not switch the compact board to its action pane on resize.
     if (dispatchPane) {
       const panes = page.getByRole('group', { name: 'Khu vực điều phối' })
-      await panes.or(target).first().waitFor()
-      if (await panes.isVisible()) {
+      // Wait for the responsive React tree, not a button in the previous viewport.
+      await panes.waitFor({ state: width <= 940 ? 'visible' : 'hidden' })
+      if (width <= 940) {
         const tab = panes.getByRole('button', { name: dispatchPane })
         if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click()
         assert.equal(await tab.getAttribute('aria-pressed'), 'true')

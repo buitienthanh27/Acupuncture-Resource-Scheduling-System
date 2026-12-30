@@ -776,7 +776,7 @@ function Prescription(props: Props & { options: Options }) {
               ...(source.trim() ? { source: source.trim() } : {}),
               ...(!invalidTotal ? { total: +total } : {})
             }}
-            apply={(e, version) => {
+            apply={(e, version, scope) => {
               update({
                 diagnosis: e.diagnosisId ?? '',
                 secondaryDiagnosisIds: secondaryDiagnosisIds.filter((id) => id !== e.diagnosisId),
@@ -791,8 +791,12 @@ function Prescription(props: Props & { options: Options }) {
                 diagnosisEvidence: assessmentDraft
               })
               approve('')
-              chooseScope('')
+              chooseScope(scope)
               acceptDraft(version)
+              if (scope)
+                requestAnimationFrame(() =>
+                  scopeField.current?.querySelector<HTMLInputElement>('input:checked')?.focus()
+                )
             }}
           />
         </div>
@@ -1160,7 +1164,7 @@ function Prescription(props: Props & { options: Options }) {
                 )}
               </>
             )}
-            {data.orderBase && !review && (
+            {data.orderBase && !review && !needBook && (
               <div ref={scopeField}>
                 <OrderScope
                   value={duration}
@@ -1225,6 +1229,7 @@ function Prescription(props: Props & { options: Options }) {
         )}
         <div className={w.signActions}>
           {data.orderBase &&
+            !needBook &&
             !review &&
             (duration ? (
               <span>{scopeLabel}</span>

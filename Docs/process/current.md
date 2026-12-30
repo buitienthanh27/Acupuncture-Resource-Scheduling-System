@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07-P1 · POS-29-S3 · 7.60 · 30/12/2026
+
+Thời hạn để bắt đầu chuyển là số phút do phòng khám đặt tại Hệ thống → Cấu hình nghiệp vụ → Chính sách vận hành → Giữ chỗ chuyển giường. Không gán sẵn. Khi chưa đặt, chỉ chặn giữ chuyển. Điều phối giữ đồng thời giường đích, máy, người thực hiện và người vệ sinh. Chưa bắt đầu thì tự hết hiệu lực theo hạn đã lưu. Đang chuyển phải đối chiếu tại giường cũ hoặc giường đích. Chỉ khi xác nhận đã đến mới chuyển giường cũ sang vệ sinh. Không lấy thời điểm giữ làm giờ điều trị. [Kiểm thử local](evidence/oc07-transfer-hold.md).
+
 ## OC07-P1 · 7.56–7.59 · 30/12/2026
 
 Chốt nối bốn thao tác web vào lệnh hiện có. KTV ghi dùng giường trước bước đầu, Điều phối đổi trạng thái nhận ca, bác sĩ ký duyệt tổng suất trong ngày và bổ sung khi đang làm. Điều phối phân phần còn lại, KTV được giao xác nhận sạch giường cũ. Không tự chuyển người, tăng suất hoặc ghi hoàn tất. Dùng chung khung chờ trên mọi trang và thông báo tương phản cao. Giờ thực tế trên chi tiết giường hiển thị đến giây. Giữ biên nhận theo từng trường của phần mềm cũ và tách quyền xem hồ sơ với quyền kỳ xuất, đối chiếu. [Kiểm tra local và phản hồi G5](evidence/oc07-p1-web.md).

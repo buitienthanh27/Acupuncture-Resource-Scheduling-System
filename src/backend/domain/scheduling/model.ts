@@ -42,6 +42,7 @@ export interface Hold extends Interval {
   id: string
   phase: 'ACTUAL' | 'PLANNED'
   stepId: string
+  transfer?: boolean
   examination?: boolean
 }
 export interface OrderItem {

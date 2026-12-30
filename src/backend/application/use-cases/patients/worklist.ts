@@ -57,8 +57,12 @@ function next(row: Candidate) {
         : row.reminder
           ? 'Kiểm tra bước đến hạn'
           : row.status === 'PLANNED'
-            ? 'Kiểm tra trước khi bắt đầu'
-            : 'Theo dõi thực hiện'
+            ? row.phase === 'CLOSEOUT'
+              ? 'Chờ thu máy'
+              : 'Chờ bắt đầu'
+            : row.phase === 'SETUP_DIRECT'
+              ? 'Đang thiết lập'
+              : 'Đang điều trị'
     case 'VISIT':
       return row.status === 'WAITING_INITIAL_EXAM'
         ? 'Chờ khám'

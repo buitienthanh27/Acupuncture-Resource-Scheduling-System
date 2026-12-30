@@ -48,6 +48,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
   const { active, choose, job, targets, refresh } = props
   const { view, error, notice, denied, saving, load, confirm } = useLegacyEntry(props, active, refresh)
   const items = view?.items ?? noItems
+  const [quick, setQuick] = useState(false)
   const confirmed = items.filter((i) => i.status === 'CONFIRMED').length
   const scope = JSON.stringify([
     view?.epoch,
@@ -98,7 +99,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
     return () => cancelAnimationFrame(focus)
   }, [items, saving, error])
   const patient = job.patientName + ' · ' + job.patientCode
-  function review(item: EntryItem, occurrence: string) {
+  function review(item: EntryItem, occurrence: string, manual?: boolean) {
     const removed = item.value === null
     ask({
       title: removed ? 'Đã đối chiếu mục chuyển ngày?' : 'Đã nhập vào phần mềm cũ?',
@@ -109,7 +110,12 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
           <strong>
             {occurrence} · {labels[item.field]}
           </strong>
-          <p>{removed ? 'Mục này không còn thuộc ngày đã chọn.' : item.value}</p>
+          {manual && item.value !== null ? (
+            <ManualSelection label={labels[item.field]} value={item.value} />
+          ) : (
+            <p>{removed ? 'Mục này không còn thuộc ngày đã chọn.' : item.value}</p>
+          )}
+          {manual === false && <small role='status'>Đã chép vào bộ nhớ tạm</small>}
           <p>Xác nhận khi đã kiểm tra bên phần mềm cũ.</p>
         </div>
       ),
@@ -161,6 +167,12 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
               <Icon name='reload' />
             </button>
           </div>
+          {items.some((item) => item.value !== null && item.canConfirm && item.status !== 'CONFIRMED') && (
+            <label className={s.quick}>
+              <input type='checkbox' checked={quick} disabled={saving} onChange={(e) => setQuick(e.target.checked)} />
+              Mở đối chiếu khi chép
+            </label>
+          )}
           {removedCount > 0 && (
             <div className={s.moved}>
               <strong>{removedCount} trường không còn thuộc ngày này</strong>
@@ -209,7 +221,8 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
                       index={items.indexOf(item)}
                       item={item}
                       disabled={saving}
-                      review={() => review(item, method && item.field !== 'method' ? method : number)}
+                      quick={quick}
+                      review={(manual) => review(item, method && item.field !== 'method' ? method : number, manual)}
                     />
                   ))}
                 </section>
@@ -223,24 +236,54 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
   )
 }
 
+function ManualSelection({ label, value }: { label: string; value: string }) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (field.current?.closest('dialog[open]')) field.current.select()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return (
+    <>
+      <textarea
+        ref={field}
+        aria-label={'Chép thủ công ' + label}
+        readOnly
+        rows={2}
+        value={value}
+        onFocus={(e) => e.target.select()}
+      />
+      <small>Trình duyệt chặn sao chép. Hãy chép phần đã chọn.</small>
+    </>
+  )
+}
+
 function FieldRow({
   item,
   index,
   disabled,
+  quick,
   review
 }: {
   index: number
   item: EntryItem
   disabled: boolean
-  review: () => void
+  quick: boolean
+  review: (manual?: boolean) => void
 }) {
   const name = labels[item.field]
   const done = item.status === 'CONFIRMED'
   const removed = item.value === null
   const acknowledge = (pending: boolean) =>
     done ? null : item.canConfirm ? (
-      <button className={s.confirm} disabled={disabled || pending} aria-label={'Xác nhận ' + name} onClick={review}>
-        {disabled ? 'Đang lưu…' : 'Xác nhận'}
+      <button
+        className={s.confirm}
+        disabled={disabled || pending}
+        aria-label={(removed ? 'Đã kiểm ngày cũ · ' : 'Xác nhận ') + name}
+        onClick={() => review()}
+      >
+        {disabled ? 'Đang lưu…' : removed ? 'Đã kiểm ngày cũ' : 'Xác nhận'}
       </button>
     ) : (
       <small>Chỉ xem</small>
@@ -258,7 +301,12 @@ function FieldRow({
       {item.value === null ? (
         acknowledge(false)
       ) : (
-        <CopyField label={name} value={item.value} disabled={disabled}>
+        <CopyField
+          label={name}
+          value={item.value}
+          disabled={disabled}
+          onReview={quick && item.canConfirm && !done ? review : undefined}
+        >
           {acknowledge}
         </CopyField>
       )}

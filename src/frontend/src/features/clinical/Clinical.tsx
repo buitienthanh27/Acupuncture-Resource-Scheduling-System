@@ -141,6 +141,7 @@ export function Clinical({
   const [paper, showPaper] = useState(false)
   const queue = useClinicalRead<Queue>(user, doctor ? 'clinical-reviews' : '', items, tick, messages)
   const records = position === 'RECORDS'
+  const layout = board ? 'dispatch' : doctor ? 'doctor' : records ? 'records' : guide ? 'guide' : 'technician'
   const root = useClinicalRead<Board | Station>(user, 'flow', items, tick, messages)
   const canAssignCheck = board && root?.data?.actions?.includes('ASSIGN_RECORD_CHECK')
   const allowedPaper =
@@ -176,9 +177,15 @@ export function Clinical({
     }
   // The queue groups by visit. Keep a due step visible even when the last step is still planned.
   if (position === 'TECHNICIAN') {
-    const due = new Map(items?.filter((j) => j.pending).map((j) => [j.visitId, j]))
+    const rank = (j: Job) =>
+      j.pending || j.reminder ? 4 : j.status === 'PAUSED' ? 3 : j.status === 'IN_PROGRESS' ? 2 : 1
+    const priority = new Map<string, Job>()
+    for (const row of items ?? []) {
+      const previous = priority.get(row.visitId)
+      if (!previous || rank(row) > rank(previous)) priority.set(row.visitId, row)
+    }
     jobs.forEach((job, i) => {
-      jobs[i] = due.get(job.visitId) ?? job
+      jobs[i] = priority.get(job.visitId) ?? job
     })
   }
   if (records)
@@ -449,9 +456,9 @@ export function Clinical({
             </button>
           </div>
         )}
-        <Suspense fallback={<LoadingSkeleton label='Đang mở công việc…' />}>
+        <Suspense fallback={<LoadingSkeleton layout={layout} label='Đang mở công việc…' />}>
           {!items || (!root && !jobs.length) ? (
-            !failed && <LoadingSkeleton variant='list' label='Đang tải danh sách công việc…' />
+            !failed && <LoadingSkeleton layout={layout} variant='list' label='Đang tải danh sách công việc…' />
           ) : doctor && shared ? (
             queue?.data && (queue.data.enabled || queue.data.verificationEnabled) ? (
               <ReviewQueue
@@ -491,12 +498,8 @@ export function Clinical({
           ) : board ? (
             root?.data && 'plan' in root.data ? (
               <Dispatch
-                tools={
-                  <>
-                    {shiftActions}
-                    {reloadButton}
-                  </>
-                }
+                tools={reloadButton}
+                shiftActions={shiftActions}
                 stale={!!stalePlan}
                 blocked={!!stalePlan || !!error || !!root.error || failed}
                 onRecheck={() => {
@@ -512,7 +515,7 @@ export function Clinical({
                 draft={edit}
               />
             ) : (
-              !root?.error && <LoadingSkeleton variant='list' label='Đang kiểm tra nguồn lực…' />
+              !root?.error && <LoadingSkeleton layout='dispatch' variant='list' label='Đang kiểm tra nguồn lực…' />
             )
           ) : records ? (
             <Suspense fallback={<LoadingSkeleton variant='detail' label='Đang tải hồ sơ…' />}>

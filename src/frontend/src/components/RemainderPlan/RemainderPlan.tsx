@@ -1,4 +1,5 @@
 import LoadingSkeleton from '../../components/LoadingSkeleton'
+import { duration, useClock } from '../../hooks/useClock'
 import { useState } from 'react'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import useClinicalRead from '../../hooks/useClinicalRead'
@@ -22,9 +23,21 @@ export default function RemainderPlan({ viewer, board, visit, patient, control, 
   const result = data?.remainder
   const { plan, from, proposal, cleaner } = result ?? {}
   const [reason, note] = useState('')
+  const held = result?.transfer
+  const now = useClock(held?.now ?? board.now)
+  const moving = !!held?.startedAt
+  const expired = held && !moving && now >= held.expiresAt
   const { ask, modal } = useConfirmation(
     control.busy || !!blocked || !!read?.refreshing,
-    [visit.visitId, visit.sessionVersion, board.configVersion, board.epoch, proposal, can(board, 'ALLOCATE')].join('/')
+    [
+      visit.visitId,
+      visit.sessionVersion,
+      board.configVersion,
+      board.epoch,
+      proposal,
+      expired,
+      can(board, 'ALLOCATE')
+    ].join('/')
   )
   const current =
     data &&
@@ -61,7 +74,23 @@ export default function RemainderPlan({ viewer, board, visit, patient, control, 
         <p role='status'>{waiting[result.status] ?? 'Cần kiểm tra lại phương án.'}</p>
       ) : ready ? (
         <>
-          <strong>Đề xuất · {where}</strong>
+          <strong>
+            {moving ? 'Đang chuyển' : expired ? 'Đã hết hạn' : held ? 'Đã giữ chỗ' : 'Đề xuất'} · {where}
+          </strong>
+          {move &&
+            (moving ? (
+              <p>Chờ đối chiếu. Giường, máy và nhân viên vẫn được giữ.</p>
+            ) : expired ? (
+              <p role='status'>Đã trả chỗ. Tính lại trước khi chuyển.</p>
+            ) : held ? (
+              <p>
+                Bắt đầu chuyển trong <strong className={s.timer}>{duration(held.expiresAt - now)}</strong>
+              </p>
+            ) : result.holdMinutes ? (
+              <p>Giữ giường, máy và nhân viên trong {result.holdMinutes} phút.</p>
+            ) : (
+              <p role='status'>Chưa đặt thời hạn giữ chỗ. Vào Hệ thống → Cấu hình nghiệp vụ → Chính sách vận hành.</p>
+            ))}
           {plan.parts.map((part, i) => (
             <div key={i} className={s.phase}>
               <span>
@@ -82,51 +111,107 @@ export default function RemainderPlan({ viewer, board, visit, patient, control, 
               Vệ sinh {bed(from)} · {name(cleaner)}
             </p>
           )}
-          {can(board, 'ALLOCATE') && (
+          {can(board, 'ALLOCATE') && !expired && (!move || held || result.holdMinutes) && (
             <>
-              <label>
-                Lý do phân lại
-                <textarea value={reason} maxLength={500} rows={2} onChange={(e) => note(e.target.value)} />
-              </label>
+              {!held && (
+                <label>
+                  Lý do phân lại
+                  <textarea value={reason} maxLength={500} rows={2} onChange={(e) => note(e.target.value)} />
+                </label>
+              )}
               <Action
                 busy={control.busy}
-                disabled={!reason.trim() || blocked || read.refreshing}
-                onClick={() =>
+                disabled={(!held && !reason.trim()) || blocked || read.refreshing}
+                onClick={() => {
+                  const operation = !move || moving ? undefined : held ? 'BEGIN' : 'HOLD'
+                  const command = {
+                    action: 'ASSIGN_REMAINDER',
+                    visitId: visit.visitId,
+                    sessionVersion: data.sessionVersion,
+                    proposal,
+                    targetBedId: plan.bed,
+                    transferred: moving,
+                    operation,
+                    reason: held?.reason ?? reason.trim()
+                  }
+                  if (operation === 'HOLD') {
+                    void control.send(data, command, 'Đã giữ chỗ chuyển giường.')
+                    return
+                  }
                   ask({
-                    title: move
+                    title: moving
                       ? 'Đã chuyển người bệnh sang ' + bed(plan.bed) + '?'
-                      : 'Phân tiếp tại ' + bed(from) + '?',
+                      : held
+                        ? 'Bắt đầu chuyển giường?'
+                        : 'Phân tiếp tại ' + bed(from) + '?',
                     message: patient + ' · ' + where,
                     details: (
                       <>
-                        <p>{reason.trim()}</p>
+                        <p>{command.reason}</p>
                         <p>
-                          {move
-                            ? 'Chỉ xác nhận sau khi chuyển thực tế. Giường ' + bed(from) + ' sẽ chuyển sang vệ sinh.'
-                            : 'Giữ nguyên giường và buổi đang thực hiện.'}
+                          {moving
+                            ? 'Giường ' + bed(from) + ' sẽ chuyển sang vệ sinh.'
+                            : held
+                              ? 'Chỉ trả chỗ sau khi đối chiếu vị trí người bệnh.'
+                              : 'Giữ nguyên giường và buổi đang thực hiện.'}
                         </p>
                       </>
                     ),
-                    action: move ? 'Đã chuyển · Phân tiếp' : 'Xác nhận phân tiếp',
+                    action: moving ? 'Đã chuyển · Phân tiếp' : held ? 'Bắt đầu chuyển' : 'Xác nhận phân tiếp',
                     run: () =>
                       void control.send(
                         data,
-                        {
-                          action: 'ASSIGN_REMAINDER',
-                          visitId: visit.visitId,
-                          sessionVersion: data.sessionVersion,
-                          proposal,
-                          targetBedId: plan.bed,
-                          transferred: move,
-                          reason: reason.trim()
-                        },
-                        'Đã phân phần còn lại tại ' + bed(plan.bed) + '.'
+                        command,
+                        operation
+                          ? 'Đã bắt đầu chuyển. Đối chiếu khi đến nơi.'
+                          : 'Đã phân phần còn lại tại ' + bed(plan.bed) + '.'
                       )
                   })
-                }
+                }}
               >
-                {move ? 'Xác nhận chuyển giường' : 'Phân tiếp tại giường'}
+                {moving
+                  ? 'Xác nhận đã đến ' + bed(plan.bed)
+                  : held
+                    ? 'Bắt đầu chuyển'
+                    : move
+                      ? 'Giữ chỗ chuyển giường'
+                      : 'Phân tiếp tại giường'}
               </Action>
+              {held && (
+                <button
+                  disabled={control.busy || blocked || read.refreshing}
+                  onClick={() =>
+                    ask({
+                      title: moving ? 'Người bệnh vẫn ở ' + bed(from) + '?' : 'Hủy giữ chỗ?',
+                      message:
+                        patient +
+                        ' · Trả giường ' +
+                        bed(plan.bed) +
+                        ', máy và nhân viên. Giữ nguyên ' +
+                        bed(from) +
+                        '.',
+                      action: moving ? 'Đã đối chiếu · Trả chỗ' : 'Hủy giữ chỗ',
+                      run: () =>
+                        void control.send(
+                          data,
+                          {
+                            action: 'ASSIGN_REMAINDER',
+                            visitId: visit.visitId,
+                            sessionVersion: data.sessionVersion,
+                            proposal,
+                            targetBedId: plan.bed,
+                            transferred: false,
+                            operation: moving ? 'RECONCILE' : 'CANCEL',
+                            reason: held.reason
+                          },
+                          'Đã trả chỗ chuyển giường.'
+                        )
+                    })
+                  }
+                >
+                  {moving ? 'Vẫn ở ' + bed(from) : 'Hủy giữ chỗ'}
+                </button>
+              )}
             </>
           )}
         </>

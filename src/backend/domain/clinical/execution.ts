@@ -1,5 +1,5 @@
 import { requireFact as check } from './intake.js'
-import { minute, type Skill } from '../scheduling/model.js'
+import { minute, type Skill, type Placement } from '../scheduling/model.js'
 
 export type SegmentKind = 'DIRECT' | 'MACHINE_RUN' | 'MONITOR' | 'PAUSE' | 'MONITOR_GAP'
 export interface Segment {
@@ -63,6 +63,17 @@ export interface Correction {
 export interface Notices {
   amendment?: { at: number; actor: string; employee: string; source: string; version: number }
   awaitingPlan?: boolean
+  remainderHold?: {
+    proposal: string
+    plan: Placement
+    cleaner: string
+    heldAt: number
+    expiresAt: number
+    startedAt?: number
+    rangeIds: string[]
+    actor: string
+    reason: string
+  }
   replans?: {
     actor: string
     at: number

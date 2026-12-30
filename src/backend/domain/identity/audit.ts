@@ -132,6 +132,7 @@ const fields = new Set([
   'calendar',
   'timezone',
   'cutoffBeforeEndMinutes',
+  'transferHoldMinutes',
   'windows',
   'tieBreakMode',
   'waitAlertBypasses',

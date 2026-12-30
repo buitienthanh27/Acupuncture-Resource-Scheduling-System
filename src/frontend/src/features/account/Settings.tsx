@@ -58,7 +58,7 @@ type Target = { weekday: number } | { date: string }
 export function Settings() {
   const ui = useSystem(readConfig)
   const [tab, select] = useEditorState('settings-tab', 0),
-    [panel, edit] = useEditorState<Target | 'period' | 'records' | undefined>('settings-panel', undefined)
+    [panel, edit] = useEditorState<Target | 'transfer' | 'period' | 'records' | undefined>('settings-panel', undefined)
   const data = ui.data
   const close = () => {
     edit(undefined)
@@ -68,7 +68,9 @@ export function Settings() {
   const drawer =
     data &&
     panel &&
-    (panel === 'records' ? (
+    (panel === 'transfer' ? (
+      <TransferEditor ui={ui} data={data.schedule} close={close} />
+    ) : panel === 'records' ? (
       <RecordDeskEditor ui={ui} close={close} />
     ) : panel === 'period' ? (
       <Period ui={ui} flags={data.flags} close={close} />
@@ -128,6 +130,13 @@ export function Settings() {
                   <p>{data.schedule.calendar.cutoffBeforeEndMinutes} phút</p>
                 </div>
                 <Link to='/resources?tab=calendar'>Chỉnh khung giờ</Link>
+              </div>
+              <div className={s.between}>
+                <div>
+                  <strong>Giữ chỗ chuyển giường</strong>
+                  <p>{holdTime(data.schedule.calendar)}</p>
+                </div>
+                <button onClick={() => edit('transfer')}>Đặt thời hạn</button>
               </div>
               <div className={s.between}>
                 <div>
@@ -397,6 +406,78 @@ function CalendarView({ plan, edit }: { plan: Schedule; edit: (t: Target) => voi
     </>
   )
 }
+const holdTime = (calendar: Calendar) =>
+  calendar.transferHoldMinutes ? calendar.transferHoldMinutes + ' phút để bắt đầu chuyển' : 'Chưa thiết lập'
+
+function TransferEditor({ data, ui, close }: { data: Schedule; ui: UI; close: () => void }) {
+  const [value, set, restored] = useEditorState('transfer-minutes', String(data.calendar.transferHoldMinutes ?? ''))
+  const [version] = useEditorState('transfer-version', data.configVersion)
+  const [reason, note] = useEditorState('transfer-reason', '')
+  const minutes = Number(value)
+  const valid = Number.isInteger(minutes) && minutes > 0 && minutes <= 2147483647
+  const next = { ...data.calendar, transferHoldMinutes: minutes }
+  const commit = () =>
+    ui.confirm.ask({
+      title: 'Lưu thời hạn giữ chỗ?',
+      message: holdTime(data.calendar) + ' → ' + holdTime(next) + '\nChỉ áp dụng cho lần giữ mới.',
+      action: 'Lưu thời hạn',
+      run: () =>
+        void ui.run(() => save(editCalendar(data, next, reason.trim()), ui.user), 'Đã lưu thời hạn giữ chỗ.', close)
+    })
+  return (
+    <Drawer
+      title='Giữ chỗ chuyển giường'
+      restored={restored}
+      close={close}
+      busy={ui.busy}
+      feedback={
+        <Conflict
+          ui={ui}
+          close={close}
+          draft={value + ' phút'}
+          current={({ schedule }) => holdTime(schedule.calendar)}
+        />
+      }
+      footer={
+        <button
+          className={s.primary}
+          disabled={
+            version !== data.configVersion ||
+            !valid ||
+            minutes === data.calendar.transferHoldMinutes ||
+            !reason.trim() ||
+            ui.busy ||
+            ui.uncertain
+          }
+          onClick={commit}
+        >
+          Lưu thời hạn
+        </button>
+      }
+    >
+      <div className={s.form}>
+        <label>
+          Thời hạn giữ chỗ chuyển giường (phút)
+          <input
+            type='number'
+            inputMode='numeric'
+            min='1'
+            step='1'
+            value={value}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        {value && !valid && <small role='alert'>Nhập số phút nguyên dương.</small>}
+        <p>Giữ giường, máy và nhân viên. Nếu đã bắt đầu chuyển, chỉ trả chỗ sau đối chiếu.</p>
+        <label>
+          Lý do thay đổi
+          <textarea maxLength={500} rows={2} value={reason} onChange={(e) => note(e.target.value)} />
+        </label>
+      </div>
+    </Drawer>
+  )
+}
+
 function CalendarEditor({ target, data, ui, close }: { target: Target; data: Schedule; ui: UI; close: () => void }) {
   const c = data.calendar
   const weekday = 'weekday' in target ? target.weekday : 0

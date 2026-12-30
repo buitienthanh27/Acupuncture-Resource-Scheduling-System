@@ -147,6 +147,7 @@ export interface BoardVisit {
   bed: string | null
   sessionStatus: string | null
   reservedContact?: boolean
+  transferState?: 'HELD' | 'MOVING' | null
   hasStarted?: boolean
   awaitingPlan?: boolean
   treatmentOutcome: 'NORMAL' | 'INTERRUPTED_PRESERVED' | 'INTERRUPTED_COUNTED' | null

@@ -1359,6 +1359,7 @@ button.more.more,
     min-width: 56px;
   }
   .extras {
+    flex-wrap: wrap;
     order: 3;
     display: flex;
     flex: 1 0 100%;

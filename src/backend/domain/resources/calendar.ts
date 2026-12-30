@@ -8,6 +8,7 @@ interface Shift {
 }
 export interface Calendar {
   timezone: string
+  transferHoldMinutes?: number | undefined
   cutoffBeforeEndMinutes: number
   windows: readonly Shift[]
   // ISO weekday (1 = Monday, 7 = Sunday). Empty windows explicitly close a day.
@@ -34,6 +35,8 @@ function minute(clock: string) {
 export function validateCalendar(calendar: Calendar) {
   const { timezone, windows, cutoffBeforeEndMinutes: lead } = calendar
   check(timezone === 'Asia/Ho_Chi_Minh' && Number.isInteger(lead) && lead > 0 && windows.length, 'INVALID_CALENDAR')
+  const hold = calendar.transferHoldMinutes
+  check(hold === undefined || (Number.isSafeInteger(hold) && hold > 0), 'INVALID_CALENDAR')
   validateWindows(windows, lead)
   const weekdays = new Set<number>()
   for (const row of calendar.weekly ?? []) {
