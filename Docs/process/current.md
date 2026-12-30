@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · POS-03, POS-05, POS-24 · 30/12/2026
+
+Tại Bàn khám, con trỏ đi theo thao tác trên máy tính, không tự điền căn cứ hoặc tự ký. Khi kết thúc đợt, danh sách người nhận ngắn cho chọn đích danh, danh sách dài giữ tìm kiếm. Người nhận mất quyền thì phải chọn lại, giữ căn cứ. [Kết quả đo và kiểm hai trạm](evidence/oc07-exam-quick-handoff.md).
+
 ## OC07 · W9 · POS-18-S4/S5 · 30/12/2026
 
 Hồ sơ mở Nhập nhanh khi có trường mới được phép xác nhận. Nếu chỉ cần kiểm lại đính chính thì mở Từng bước. Vẫn xác nhận riêng từng trường sau đối chiếu, không đổi quyền và không tự ghi khi chép. [Kiểm sáu vị trí, W9 và ngoại lệ 9.3](evidence/oc07-uat-six-records.md).

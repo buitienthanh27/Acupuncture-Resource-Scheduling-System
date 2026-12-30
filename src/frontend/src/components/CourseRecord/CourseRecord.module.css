@@ -287,3 +287,26 @@ button.checkRow > :is(span, small:last-child) {
     display: inline;
   }
 }
+
+.closeRecipient {
+  container-type: inline-size;
+}
+.closeRecipient > [role='group'][data-layout='situation'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+}
+.closeRecipient [role='group'][data-layout='situation'] button:last-child:nth-child(odd) {
+  grid-column: auto;
+}
+.closeRecipient button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.closeRecipient button[aria-pressed='true']::before {
+  content: '✓ ' / '';
+}
+@container (max-width: 559px) {
+  .closeRecipient > [role='group'][data-layout='situation'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

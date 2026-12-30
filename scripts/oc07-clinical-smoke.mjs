@@ -1480,7 +1480,8 @@ clinicalSmoke: try {
     assert.ok(conflict)
     assert.ok([409, 422].includes(conflict.status()))
     assert.equal((await conflict.json()).error.code, 'STALE_REVISION')
-    await b.page.getByRole('alert').filter({ hasText: 'Dữ liệu đã thay đổi' }).first().waitFor()
+    const changed = b.page.getByRole('alert').filter({ hasText: 'Phương án đã đổi' })
+    await changed.getByRole('button', { name: 'Xem lại', exact: true }).first().waitFor()
     assert.equal((await board()).visits.filter((v) => v.visitId === id && v.bed).length, 1)
     assert.deepEqual(errors, [])
     console.info('OK · Không ký kết hợp thì xếp tuần tự, phương án quá hạn bị từ chối')
@@ -1695,7 +1696,11 @@ clinicalSmoke: try {
       await patient(c).tap()
       await c.page.getByRole('timer').nth(1).waitFor()
       assert.deepEqual(await running(), clocks)
-      await c.page.locator('button[data-open-result]').filter({hasText:'CF7-01'}).filter({hasText:'Đang điều trị'}).waitFor({state:'attached'})
+      await c.page
+        .locator('button[data-open-result]')
+        .filter({ hasText: 'CF7-01' })
+        .filter({ hasText: 'Đang điều trị' })
+        .waitFor({ state: 'attached' })
       await layout(c, 'parallel')
       const techSummary = await inspectSummary(c.page, 'ps-tech')
       assert.equal(techSummary.visitId, id)
@@ -1749,8 +1754,19 @@ clinicalSmoke: try {
         .waitFor()
       const actualClock = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', timeStyle: 'medium' })
       const interval = [setup.actualStart, setup.actualEnd].map((at) => actualClock.format(at)).join(' – ')
-      assert.ok((await b.page.getByText(/Hoàn tất sớm/).first().innerText()).includes(interval))
-      console.info('Setup ms · scheduled / observed', setup.plannedEnd - setup.plannedStart, setup.actualEnd - setup.actualStart)
+      assert.ok(
+        (
+          await b.page
+            .getByText(/Hoàn tất sớm/)
+            .first()
+            .innerText()
+        ).includes(interval)
+      )
+      console.info(
+        'Setup ms · scheduled / observed',
+        setup.plannedEnd - setup.plannedStart,
+        setup.actualEnd - setup.actualStart
+      )
       if (process.env.CLINICFLOW_SHOTS) await capture(b.page, 'parallel-bed', b.page.getByText(/Hoàn tất sớm/).first())
       await click(b, 'Đóng chi tiết')
       console.info('OK · Hai pha thực tế trên cùng giường, chặn kết thúc máy sớm')

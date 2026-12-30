@@ -1,3 +1,4 @@
+import { chooseRecordRecipient } from './choose-record-recipient.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 
@@ -78,6 +79,11 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
     assert.equal(response.status(),200,await response.text())
     return response
   }
+  if (process.argv.includes('--recipient-guard')) {
+    const { checkRecipientGuard } = await import('./choose-record-recipient.mjs')
+    await checkRecipientGuard({doctor, fixture, row, db, button, click, confirm, layout})
+    return
+  }
   const before=await db(dischargePaper)
   assert.equal((await otherRecords.get('courses/closure-work?code='+dischargePaper)).status(),403)
   await row(doctor,'POS15-HOLD').click()
@@ -88,7 +94,7 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
   const form=doctor.page.getByLabel('Hình thức kết thúc')
   await form.selectOption('TRANSFER')
   await doctor.page.getByLabel('Nơi chuyển đến (tùy chọn)').fill('Cơ sở mẫu B')
-  await doctor.page.getByLabel('Người nhận hồ sơ').selectOption({label:'Hồ sơ'})
+  await chooseRecordRecipient(doctor.page, 'Hồ sơ')
   await doctor.page.getByLabel('Căn cứ kết thúc đợt').fill('Quyết định chuyển viện của bác sĩ')
   await layout(doctor,'bac-si-chuyen-vien')
   await sendDialog(doctor,'Kết thúc và giao hồ sơ')
@@ -99,7 +105,7 @@ export async function exercisePaperClosure({doctor,dispatch,records,station,fixt
   assert.equal(moved.discharge_recorded_at,null)
   await row(otherRecords,'POS15-MOVE').waitFor()
   await row(doctor,'POS15-DIRECT').click()
-  await doctor.page.getByLabel('Người nhận hồ sơ').selectOption({label:'Hồ sơ'})
+  await chooseRecordRecipient(doctor.page, 'Hồ sơ')
   await doctor.page.getByLabel('Căn cứ kết thúc đợt').fill('Bác sĩ xác nhận kết thúc sớm')
   assert.ok(await button(doctor,'Kết thúc và giao hồ sơ').isDisabled())
   assert.ok(await form.locator('option[value="COMPLETE"]').isDisabled())

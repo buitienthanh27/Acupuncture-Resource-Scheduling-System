@@ -65,6 +65,11 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
     assert.equal(response.status(),200,await response.text())
     assert.equal((await response.json()).value.visitId,visit)
   }
+  if (process.argv.includes('--draft-switch-race')) {
+    const { checkDraftSwitchRace } = await import('./draft-switch-race.mjs')
+    await checkDraftSwitchRace({a, station, id, fixture, password, read, confirm, duty})
+    return
+  }
   await submitDraft(a,'Gửi yêu cầu')
   await page.getByText(/Chờ nhập · Hồ sơ/).waitFor()
   assert.ok(await button(a,'Ký chỉ định').isDisabled())

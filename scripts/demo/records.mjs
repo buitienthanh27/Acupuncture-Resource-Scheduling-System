@@ -1,3 +1,4 @@
+import { chooseRecordRecipient } from './choose-record-recipient.mjs'
 import assert from 'node:assert/strict'
 import {capture} from './workspace-readiness.mjs'
 import { readFile } from 'node:fs/promises'
@@ -141,9 +142,8 @@ export async function reviewRecords({station,doctor,tech,id,click,button,confirm
   await row(doctor).click()
   const before=await read(doctor)
   assert.equal(before.completed,1)
-  const person=doctor.page.getByLabel('Người nhận hồ sơ')
   await doctor.page.getByLabel('Hình thức kết thúc').selectOption('EARLY_STOP')
-  await person.selectOption({label:'Hồ sơ'})
+  await chooseRecordRecipient(doctor.page, 'Hồ sơ')
   assert.ok(await button(doctor,'Kết thúc và giao hồ sơ').isDisabled())
   await doctor.page.getByLabel('Căn cứ kết thúc đợt').fill(decision)
   await layout(doctor,'course-close')

@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import SearchSelect from '../SearchSelect'
 import RecordDiffViewer, { type DiffField } from '../RecordDiffViewer'
 import type { BookCatalog, BookEntry, Duration } from '../../types/order-draft.type'
@@ -85,8 +86,14 @@ export function SessionCount({
   total,
   packageId,
   fixed,
+  inputRef,
+  onNext,
   onChange
-}: Pick<Props, 'total' | 'fixed' | 'packageId'> & { onChange: (value: string) => void }) {
+}: Pick<Props, 'total' | 'fixed' | 'packageId'> & {
+  inputRef?: Ref<HTMLInputElement>
+  onNext?: () => void
+  onChange: (value: string) => void
+}) {
   const invalid = !Number.isSafeInteger(+total) || +total < 1
   const showError = invalid && !!(total || packageId)
   return (
@@ -94,8 +101,15 @@ export function SessionCount({
       <label>
         Tổng số buổi
         <input
+          ref={inputRef}
           type='number'
           min={1}
+          onKeyDown={(event) => {
+            if (onNext && event.key === 'Enter' && !event.nativeEvent.isComposing && !invalid) {
+              event.preventDefault()
+              onNext()
+            }
+          }}
           inputMode='numeric'
           value={total}
           readOnly={fixed}

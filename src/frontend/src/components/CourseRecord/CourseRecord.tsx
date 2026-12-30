@@ -1,5 +1,7 @@
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { Icon } from '../../features/resources/Art'
+import ChoiceBar from '../ChoiceBar'
+import focusNextField from '../../utils/focusNextField'
 import SearchSelect from '../SearchSelect'
 import { useEffect, useRef, useState } from 'react'
 import { useEditorState } from '../../features/account/EditorMemory'
@@ -34,7 +36,7 @@ export function CourseRecord({ job, data, viewer, control, draft }: Props) {
     discharged
   } = data
   const key = ['course', viewer, data.position, visitId, recordId, recordVersion, courseVersion, query?.id].join('-')
-  const { ask, modal } = useConfirmation(busy, [key, visitVersion, data.closureBlock].join(':'))
+  const { ask, modal } = useConfirmation(busy, JSON.stringify([key, visitVersion, data.closureBlock, data.recipients]))
   const mayFinish = data.total !== null && data.completed >= data.total
   const [form, update] = useEditorState(key, {
     text: '',
@@ -288,22 +290,16 @@ export function CourseRecord({ job, data, viewer, control, draft }: Props) {
                 mayComplete={mayFinish}
                 change={(outcome, destination) => update({ ...form, outcome, destination })}
               />
-              <label>
-                Người nhận hồ sơ
-                <SearchSelect
-                  value={form.recipient}
-                  disabled={busy}
-                  onChange={(e) => update({ ...form, recipient: e.target.value })}
-                >
-                  <option value=''>Chọn người phụ trách</option>
-                  {data.recipients?.map((person) => (
-                    <option value={person.id} key={person.id}>
-                      {person.name}
-                    </option>
-                  ))}
-                </SearchSelect>
-              </label>
-              {!data.recipients?.length && <p role='status'>Chưa có người đủ quyền nhận hồ sơ.</p>}
+              <RecipientField
+                people={data.recipients ?? []}
+                value={recipient?.id ?? ''}
+                busy={busy}
+                choose={(id) => {
+                  update({ ...form, recipient: id })
+                  if (id && form.outcome && !form.text) focusNextField(field)
+                }}
+              />
+              {form.recipient && !recipient && <p role='alert'>Người nhận không còn khả dụng. Chọn lại người nhận.</p>}
             </>
           )}
           {returning && mid && (
@@ -580,6 +576,49 @@ export function CourseRecord({ job, data, viewer, control, draft }: Props) {
       )}
       {modal}
     </>
+  )
+}
+
+function RecipientField({
+  people,
+  value,
+  busy,
+  choose
+}: {
+  people: RecordRecipient[]
+  value: string
+  busy: boolean
+  choose: (id: string) => void
+}) {
+  const label = 'Người nhận hồ sơ'
+  if (!people.length) return <p role='status'>Chưa có người đủ quyền nhận hồ sơ.</p>
+  if (people.length <= 3) {
+    return (
+      <section className={r.closeRecipient}>
+        <strong>{label}</strong>
+        <ChoiceBar
+          label={label}
+          layout='situation'
+          items={people.map(({ id, name }) => ({ id, label: name }))}
+          value={value}
+          choose={choose}
+          busy={busy}
+        />
+      </section>
+    )
+  }
+  return (
+    <label>
+      {label}
+      <SearchSelect value={value} disabled={busy} onChange={(e) => choose(e.target.value)}>
+        <option value=''>Chọn người phụ trách</option>
+        {people.map((person) => (
+          <option value={person.id} key={person.id}>
+            {person.name}
+          </option>
+        ))}
+      </SearchSelect>
+    </label>
   )
 }
 

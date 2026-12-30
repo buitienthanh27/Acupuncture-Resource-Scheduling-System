@@ -233,6 +233,15 @@ async function journey() {
       await click(d, { el: row(d).first(), label: 'Mở lượt khám' }, visible(button(d, 'Bắt đầu khám')))
     const result = d.getByLabel('Nhận định của bác sĩ')
     await click(d, 'Bắt đầu khám', visible(result), 'flow')
+    if (scenario === 'picker') {
+      assert.equal(await result.evaluate((n) => n === document.activeElement), false)
+    } else {
+      await result.and(d.locator(':focus')).waitFor({ timeout: 2500 })
+    }
+    if (process.argv.includes('--exam-only')) {
+      await shot(d, 'Bắt đầu sau khi đo', result)
+      assert.equal(await result.evaluate((n) => n === document.activeElement), true)
+    }
     await fill(d, result, 'Nhận định mẫu tại bàn khám', 'Nhận định')
     if (scenario === 'picker') {
       const field = d.getByLabel('Chọn nhóm và áp dụng mẫu').first()
@@ -273,6 +282,7 @@ async function journey() {
       await shot(d, 'Mã chờ bác sĩ chọn trên điện thoại', suggested)
       await suggested.tap()
       assert.ok(await codes.inputValue())
+      assert.equal(await d.getByLabel('Tổng số buổi').evaluate((n) => n === document.activeElement), false)
       assert.equal(await d.getByLabel('Căn cứ chỉ định').inputValue(), '')
       assert.equal((await sql('SELECT id FROM treatment_orders')).length, 0)
       return { layoutOnly: true }
@@ -295,12 +305,24 @@ async function journey() {
     }
     await button(d, 'Điều chỉnh liệu trình').waitFor()
     assert.equal(await d.getByLabel('Tổng số buổi').isEditable(), true)
+    if (scenario !== 'standard') await d.getByLabel('Tổng số buổi').and(d.locator(':focus')).waitFor({ timeout: 2500 })
     await fill(d, d.getByLabel('Tổng số buổi'), '1', 'Số buổi')
     assert.equal(await d.getByText(/Xếp tuần tự\./).count(), multi ? 1 : 0)
+    if (process.argv.includes('--exam-only')) {
+      await d.getByLabel('Tổng số buổi').press('Enter')
+      assert.equal(await d.getByLabel('Căn cứ chỉ định').evaluate((n) => n === document.activeElement), true)
+    }
     await fill(d, d.getByLabel('Căn cứ chỉ định'), 'Sổ thử nghiệm', 'Căn cứ chỉ định')
     await shot(d, 'Nhận định và chọn một buổi', button(d, 'Ký chỉ định'))
     await click(d, 'Ký chỉ định', visible(dialog(d)))
     await shot(d, 'Đối chiếu nội dung trước khi ký')
+    if (process.argv.includes('--exam-only')) {
+      await d.keyboard.press('Escape')
+      await dialog(d).waitFor({ state: 'hidden' })
+      assert.equal(await result.inputValue(), 'Nhận định mẫu tại bàn khám')
+      assert.equal((await sql('SELECT id FROM treatment_orders')).length, 0)
+      return { layoutOnly: true }
+    }
     await click(d, 'Ký chỉ định', hidden(dialog(d)), 'confirm-order', dialog(d))
     if (templateCase) {
       const signed = await sql(`SELECT g.code AS grp,t.version,d.code,c.total_sessions AS sessions
@@ -402,11 +424,25 @@ async function journey() {
   await row(d).first().waitFor()
   if (!(await closure.isVisible())) await click(d, { el: row(d).first(), label: 'Mở đợt đã đủ buổi' }, visible(closure))
   await choose(d, 'Hình thức kết thúc', 'COMPLETE')
-  await choose(d, 'Người nhận hồ sơ', 'Hồ sơ có quyền ra viện')
+  const recipients = d.getByRole('group', { name: 'Người nhận hồ sơ', exact: true })
+  const handoff = 'Hồ sơ có quyền ra viện'
+  if (await recipients.isVisible()) {
+    assert.equal(await recipients.locator('[aria-pressed=true]').count(), 0)
+    await click(d, { el: button(recipients, handoff), label: 'Chọn ' + handoff })
+    await recipients.locator('button[aria-pressed=true]').filter({ hasText: handoff }).waitFor()
+  } else await choose(d, 'Người nhận hồ sơ', handoff)
+  if (await recipients.isVisible())
+    await d.getByLabel('Căn cứ kết thúc đợt').and(d.locator(':focus')).waitFor({ timeout: 2500 })
+  assert.equal(await d.getByLabel('Căn cứ kết thúc đợt').inputValue(), '')
+  assert.equal(await button(d, 'Kết thúc và giao hồ sơ').isDisabled(), true)
   await fill(d, d.getByLabel('Căn cứ kết thúc đợt'), 'Đã đủ buổi theo quyết định mẫu', 'Căn cứ kết thúc đợt')
   await shot(d, 'Đợt đã đủ buổi và người nhận hồ sơ')
   const close = 'Kết thúc và giao hồ sơ'
   await click(d, close, visible(dialog(d)))
+  await dialog(d)
+    .getByText(/Giao hồ sơ cho Hồ sơ có quyền ra viện/)
+    .waitFor()
+  await shot(d, 'Kiểm đúng người nhận trước khi giao')
   await click(d, close, hidden(dialog(d)), 'close', dialog(d))
   await focus(h, 'Ghi ra viện')
   const combined = 'Hoàn thiện và ghi ra viện'
@@ -530,7 +566,7 @@ try {
       {
         scenario,
         candidateSha256,
-        operatorMeasurements: operatorMeasurements(),
+        operatorMeasurements: check.layoutOnly ? [] : operatorMeasurements(),
         chrome: browser.version(),
         date: new Date(),
         headed,

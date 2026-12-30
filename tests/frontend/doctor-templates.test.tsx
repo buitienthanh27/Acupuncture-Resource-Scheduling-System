@@ -115,3 +115,51 @@ it('POS-25-S2 leaves multiple candidate codes for explicit selection and drops q
   expect(screen.getByText(/Mẫu đã đổi/)).toBeTruthy()
   expect(send).not.toHaveBeenCalled()
 })
+
+it('POS-03-S4 moves from session count to evidence without signing or replacing clinical input', () => {
+  const { rerender } = render(form())
+  fireEvent.click(pick()!)
+  fireEvent.click(code()!)
+  const count = screen.getByLabelText(/Tổng số buổi/)
+  const source = screen.getByLabelText(/Căn cứ chỉ định/)
+  fireEvent.change(source, { target: { value: 'Đã xem sổ thử' } })
+  count.focus()
+  fireEvent.change(count, { target: { value: '0' } })
+  fireEvent.keyDown(count, { key: 'Enter' })
+  expect(document.activeElement).toBe(count)
+  fireEvent.change(count, { target: { value: '4' } })
+  fireEvent.keyDown(count, { key: 'Enter', isComposing: true })
+  expect(document.activeElement).toBe(count)
+  fireEvent.keyDown(count, { key: 'Enter' })
+  expect(document.activeElement).toBe(source)
+  rerender(form())
+  expect(document.activeElement).toBe(source)
+  expect(source).toHaveProperty('value', 'Đã xem sổ thử')
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('POS-03-S4 does not override a later manual focus change or auto-focus on a touch device', () => {
+  let frame: FrameRequestCallback | undefined
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frame = callback
+    return 1
+  })
+  try {
+    for (const fine of [true, false]) {
+      vi.stubGlobal('matchMedia', () => ({ matches: fine }))
+      const { unmount } = render(form())
+      fireEvent.click(pick()!)
+      frame = undefined
+      fireEvent.click(code()!)
+      expect(Boolean(frame)).toBe(fine)
+      const result = screen.getByLabelText(/Nhận định của bác sĩ/)
+      result.focus()
+      const pending = frame as FrameRequestCallback | undefined
+      pending?.(0)
+      expect(document.activeElement).toBe(result)
+      unmount()
+    }
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

@@ -1,3 +1,4 @@
+import focusNextField, { desktopFocusAllowed } from '../../utils/focusNextField'
 import BookTransfer from '../../components/BookTransfer'
 import BookFields, { OrderScope, SessionCount } from '../../components/BookFields'
 import OrderSigningPreview, { signingAction } from '../../components/OrderSigningPreview'
@@ -6,7 +7,7 @@ import SecondaryDiagnoses from '../../components/SecondaryDiagnoses'
 import OrderFollowUp from '../../components/OrderFollowUp'
 import SearchSelect from '../../components/SearchSelect'
 import TemplatePicker from '../../components/TemplatePicker'
-import { useMemo, useState, useRef } from 'react'
+import { useLayoutEffect, useMemo, useState, useRef } from 'react'
 import RecordDiffViewer, { type DiffField } from '../../components/RecordDiffViewer'
 import { Action, Sheet } from './Workspace'
 import w from './Work.module.css'
@@ -203,6 +204,7 @@ function ApproveMachine({ control, data, draft, job }: Props) {
 
 export function Doctor(props: Props) {
   const { data, control } = props
+  const [startedHere, setStartedHere] = useState(false)
   const day = data.dayLimit
   if (
     data.state === 'QUEUED_FOR_BED' &&
@@ -231,16 +233,18 @@ export function Doctor(props: Props) {
               className={b.primary}
               disabled={control.busy}
               onClick={() =>
-                void control.send(
-                  data,
-                  {
-                    action: 'START_EXAM',
-                    visitId: data.visitId,
-                    visitVersion: data.visitVersion,
-                    examVersion: data.examVersion
-                  },
-                  'Đã bắt đầu khám.'
-                )
+                void control
+                  .send(
+                    data,
+                    {
+                      action: 'START_EXAM',
+                      visitId: data.visitId,
+                      visitVersion: data.visitVersion,
+                      examVersion: data.examVersion
+                    },
+                    'Đã bắt đầu khám.'
+                  )
+                  .then(setStartedHere)
               }
             >
               Bắt đầu khám <Icon name='arrow' />
@@ -257,7 +261,7 @@ export function Doctor(props: Props) {
     ) : (
       <p className={s.empty}>Lượt đã chuyển bước. Hãy kiểm tra danh sách mới.</p>
     )
-  return <Prescription key={data.state} {...props} options={data.options} />
+  return <Prescription startedHere={startedHere} key={data.state} {...props} options={data.options} />
 }
 
 function SheetOrFields({
@@ -293,7 +297,7 @@ function SheetOrFields({
   )
 }
 
-function Prescription(props: Props & { options: Options }) {
+function Prescription(props: Props & { options: Options; startedHere: boolean }) {
   const { control, data, options, job, draft } = props
   const { send, busy } = control
   const visitRevision = JSON.stringify([
@@ -357,6 +361,7 @@ function Prescription(props: Props & { options: Options }) {
   const [reviewNote, setReviewNote] = useState('')
   const [editing, edit] = useState(false)
   const noteField = useRef<HTMLTextAreaElement>(null)
+  const sessionField = useRef<HTMLInputElement>(null)
   const codeField = useRef<HTMLLabelElement>(null)
   const sourceField = useRef<HTMLInputElement>(null)
   const treatment = useRef<HTMLElement>(null)
@@ -436,6 +441,20 @@ function Prescription(props: Props & { options: Options }) {
   const synced = data.visitVersion === job.visitVersion && data.examVersion === job.version
   const fresh = revision === data.configVersion && synced && form.visitRevision === visitRevision
   const initial = data.state === 'IN_INITIAL_EXAM'
+  const entered = useRef(false)
+  useLayoutEffect(() => {
+    if (!initial || !props.startedHere || !fresh || entered.current) return
+    entered.current = true
+    if (
+      !restored &&
+      !result &&
+      !data.screeningPending &&
+      desktopFocusAllowed() &&
+      document.activeElement === document.body
+    ) {
+      noteField.current?.focus()
+    }
+  }, [initial, props.startedHere, fresh, restored, result, data.screeningPending])
   const input = { visitId: data.visitId, visitVersion: data.visitVersion, examVersion: data.examVersion }
   const selectedCode = options.diagnoses.find((d) => d.id === diagnosis)
   const secondaryCodes = options.diagnoses.filter((d) => secondaryDiagnosisIds.includes(d.id))
@@ -965,7 +984,8 @@ function Prescription(props: Props & { options: Options }) {
                     className={w.pickCode}
                     onClick={() => {
                       chooseCode(suggestedCode.id)
-                      codeField.current?.control?.focus()
+                      if (data.total == null) focusNextField(sessionField)
+                      else if (!source) focusNextField(sourceField)
                     }}
                   >
                     Chọn mã {suggestedCode.code} · {suggestedCode.name}
@@ -1078,6 +1098,16 @@ function Prescription(props: Props & { options: Options }) {
                   limit={limit ?? null}
                   editing
                   change={(nextPackage, ids, total) => {
+                    if (
+                      initial &&
+                      fresh &&
+                      !editing &&
+                      nextPackage &&
+                      nextPackage !== packageId &&
+                      data.total == null
+                    ) {
+                      focusNextField(sessionField)
+                    }
                     update({
                       packageId: nextPackage,
                       ids,
@@ -1113,6 +1143,8 @@ function Prescription(props: Props & { options: Options }) {
                   </div>
                   {data.total == null && !editing && (
                     <SessionCount
+                      inputRef={sessionField}
+                      onNext={() => sourceField.current?.focus()}
                       total={total}
                       packageId={packageId}
                       fixed={false}
