@@ -100,7 +100,7 @@ export async function reviewRestored({ options, datasetId, epoch, loginPassword,
     assert.ok(first.blocked>0)
     const accounts=first.rows.filter(row=>row.category==='USER')
     const doctor=accounts.find(row=>row.value.startsWith('doctor · '))
-    assert.ok(doctor && ['CF7-D1','DOCTOR','RECORDS'].every(value=>doctor.value.includes(value)))
+    assert.ok(doctor && ['CF7-D1','DOCTOR','RECORDS','ENTRY_TIME_READ','PERIOD_LIST','PERIOD_DOWNLOAD'].every(value=>doctor.value.includes(value)))
     const dispatch = accounts.find((row) => row.value.startsWith('dispatch · '))
     assert.ok(dispatch?.value.includes('RESUME_AUTO'))
     console.info('LAN-05-S3 · Owner sees staff link, both positions and scoped grants in the restored review')
@@ -118,25 +118,34 @@ export async function reviewRestored({ options, datasetId, epoch, loginPassword,
     }
     assert.equal(current.blocked, 0)
     // The owner finished the checklist, then the restored grant changed on the isolated copy.
-    await changeGrant()
-    await write('release', proof(current)).expect(409)
-    const changed = await view()
-    assert.notEqual(changed.version, current.version)
-    assert.equal(changed.blocked, 1)
-    assert.deepEqual(
-      changed.rows.filter((row) => row.match !== true).map((row) => row.key),
-      [dispatch.key]
-    )
-    assert.ok(!changed.rows.find((row) => row.key === dispatch.key).value.includes('RESUME_AUTO'))
-    await write('release', proof(changed)).expect(409)
-    await api.get('/api/v1/ops/status').set(headers).expect(503)
-    const checkGrant = { key: dispatch.key, match: true, evidence: 'Đối chiếu lại quyền trên bản thử đã phục hồi' }
-    await write('reconcile', { ...proof(current), item: checkGrant }).expect(409)
-    await write('reconcile', { ...proof(changed), item: checkGrant }).expect(200)
-    const checked = await view()
-    assert.equal(checked.blocked, 0)
-    await write('release', proof(checked)).expect(200)
-    console.info('8.10 · changed dispatch grant invalidated one check, stale release and confirmation refused')
+    for (const [account, position, username, permission] of [
+      [dispatch, 'DISPATCH', 'dispatch', 'RESUME_AUTO'],
+      [doctor, 'RECORDS', 'doctor', 'PERIOD_DOWNLOAD']
+    ]) {
+      await changeGrant(position, username, permission)
+      await write('release', proof(current)).expect(409)
+      const changed = await view()
+      assert.notEqual(changed.version, current.version)
+      assert.equal(changed.blocked, 1)
+      assert.deepEqual(
+        changed.rows.filter((row) => row.match !== true).map((row) => row.key),
+        [account.key]
+      )
+      const updated = changed.rows.find((row) => row.key === account.key)
+      assert.ok(!updated.value.includes(permission))
+      if (account === doctor) {
+        assert.ok(updated.value.includes('ENTRY_TIME_READ') && updated.value.includes('PERIOD_LIST'))
+      }
+      await write('release', proof(changed)).expect(409)
+      await api.get('/api/v1/ops/status').set(headers).expect(503)
+      const checkGrant = { key: account.key, match: true, evidence: 'Đối chiếu lại quyền trên bản thử đã phục hồi' }
+      await write('reconcile', { ...proof(current), item: checkGrant }).expect(409)
+      await write('reconcile', { ...proof(changed), item: checkGrant }).expect(200)
+      current = await view()
+      assert.equal(current.blocked, 0)
+    }
+    await write('release', proof(current)).expect(200)
+    console.info('8.10 / 8.18 · dispatch and records grants independently revoked, each invalidated one check. W9 read retained, stale release refused')
     await api.get('/api/v1/auth/me').set(headers).expect(401)
     const {
       rows: [state]
@@ -150,7 +159,7 @@ export async function reviewRestored({ options, datasetId, epoch, loginPassword,
         WHERE entity_type='recovery' AND entity_id=o.recovery_epoch::text AND action_code='RECOVERY_RELEASED'
         AND u.username='owner' AND u.id=o.recovery_reviewed_by_user_id AND a.after_state->>'version'=$1) AS approvals
       FROM clinic_operational_state o WHERE id=1`,
-      [checked.version]
+      [current.version]
     )
     assert.deepEqual(state, {
       blocked: false,

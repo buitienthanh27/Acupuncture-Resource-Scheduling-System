@@ -6,6 +6,7 @@ import { mkdir, mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/prom
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Pool } from 'pg'
+import { PgRecordPeriods } from '../../src/backend/infrastructure/repositories/identity/record-periods.js'
 import { afterAll, beforeAll, beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { PgExportLog } from '../../src/backend/infrastructure/repositories/identity/export-log.js'
 import { historyLine, workbook } from '../history-fixture.js'
@@ -4269,13 +4270,40 @@ it('W9 and period delivery enforce active desk, field grants, recipient, immutab
     canIssue: false,
     file: { id: exportId, current: true }
   })
+  const transfer = (recipient: string) =>
+    db.pool.query("UPDATE visit_work_assignments SET recipient_id=$2 WHERE visit_id=$1 AND position='RECORDS'", [
+      target.visitId,
+      recipient
+    ])
+  // A second connection commits the handoff after the snapshot has read the workbook.
+  const original = PgRecordPeriods.prototype.issued
+  const archive = vi.spyOn(PgRecordPeriods.prototype, 'issued').mockImplementationOnce(async function (
+    this: PgRecordPeriods,
+    tx,
+    id
+  ) {
+    const stored = await original.call(this, tx, id)
+    await transfer(owner)
+    return stored
+  })
+  try {
+    const denied = await download()
+    expect(archive).toHaveBeenCalledOnce()
+    expect(denied.status).toBe(403)
+    expect(denied.headers['x-clinicflow-export']).toBeUndefined()
+    expect(denied.headers['x-clinicflow-sha256']).toBeUndefined()
+    expect(denied.text).not.toContain(key.patientId)
+    expect((await submit(items[1])).status).toBe(403)
+    expect((await issue()).status).toBe(403)
+  } finally {
+    archive.mockRestore()
+    await transfer(worker)
+  }
+  expect((await download()).text).toBe(issued.text)
   await grant('PERIOD_DOWNLOAD')
   expect((await row()).file).toBeUndefined()
   expect((await download()).status).toBe(403)
-  await db.pool.query("UPDATE visit_work_assignments SET recipient_id=$2 WHERE visit_id=$1 AND position='RECORDS'", [
-    target.visitId,
-    owner
-  ])
+  await transfer(owner)
   expect((await list()).status).toBe(403)
   expect((await fields()).status).toBe(403)
 })

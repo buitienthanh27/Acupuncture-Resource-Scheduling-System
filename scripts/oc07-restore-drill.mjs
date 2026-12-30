@@ -154,6 +154,13 @@ async function drill(){
   await db.pool.query(await readFile('tests/integration/fixtures/oc07-restore-review.sql','utf8'))
   const schema=(await db.pool.query('SELECT current_schema() AS name')).rows[0].name
   assert.match(schema,/^cf_demo_[0-9a-f]{32}$/)
+  // Only seed a grant on the dual-position doctor's RECORDS desk in this disposable cluster.
+  const grant = await db.pool.query(
+    `UPDATE user_positions SET permissions=permissions || ARRAY['ENTRY_TIME_READ','PERIOD_LIST','PERIOD_DOWNLOAD']
+     WHERE position='RECORDS' AND user_id=(SELECT id FROM users WHERE username='doctor')
+       AND NOT (permissions && ARRAY['ENTRY_TIME_READ','PERIOD_LIST','PERIOD_DOWNLOAD'])`
+  )
+  assert.equal(grant.rowCount, 1)
   const connectCopy=async server=>{
     const client=new Client({host:'127.0.0.1',port:server,user,password,database,options:'-c search_path='+schema+',public'})
     await client.connect()
@@ -568,18 +575,18 @@ async function drill(){
         epoch: cfg.epoch,
         loginPassword,
         point: selected.point,
-        async changeGrant() {
+        async changeGrant(position, account, permission) {
           // Inject drift only in the fenced fixture during OPS-05, never on the source cluster.
           assert.ok(active.size === 1 && active.has(selected.to))
           const copy = await connectCopy(reviewedPort)
           try {
             const result = await copy.query(
-              `UPDATE user_positions SET permissions = array_remove(permissions, 'RESUME_AUTO')
-               WHERE position = 'DISPATCH' AND user_id = (SELECT id FROM users WHERE username = 'dispatch')
-                 AND 'RESUME_AUTO' = ANY(permissions)
+              `UPDATE user_positions SET permissions = array_remove(permissions, $3)
+               WHERE position = $4 AND user_id = (SELECT id FROM users WHERE username = $5)
+                 AND $3 = ANY(permissions)
                  AND EXISTS (SELECT FROM clinic_operational_state
                    WHERE id = 1 AND dataset_id = $1 AND recovery_epoch <> $2 AND recovery_review_required)`,
-              [datasetId, cfg.epoch]
+              [datasetId, cfg.epoch, permission, position, account]
             )
             assert.equal(result.rowCount, 1)
           } finally {

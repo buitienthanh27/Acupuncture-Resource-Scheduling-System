@@ -1,12 +1,16 @@
 // OC-07 · disposable PostgreSQL tables only. Run after compiling the backend.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { settings } from '../dist/backend/config/settings.js'
 import { PgTreatmentExecutionReader } from '../dist/backend/infrastructure/repositories/clinical/reporting.js'
 
 const db = settings(process.env).db
 assert.deepEqual([db.host, db.database, db.user], ['127.0.0.1', 'clinicflow_test', 'clinicflow_dev'])
+const concurrent = process.argv.includes('--concurrent')
+const schema = concurrent ? 'cf_report_' + randomUUID().replaceAll('-', '') : null
+if (schema) assert.equal(process.env.CLINICFLOW_TEST_DB, db.database)
 const c = new Client(db)
 await c.connect()
 const sql = (q, args) => c.query(q, args)
@@ -32,18 +36,18 @@ async function explain(label, q, args) {
       samples: samples.length,
       rows: top['Actual Rows'],
       ms: plan['Execution Time'],
-      hits: top['Local Hit Blocks'],
-      reads: top['Local Read Blocks'],
+      hits: top[concurrent ? 'Shared Hit Blocks' : 'Local Hit Blocks'],
+      reads: top[concurrent ? 'Shared Read Blocks' : 'Local Read Blocks'],
       temp: top['Temp Written Blocks'],
       indexes: [...indexes]
     })
   )
 }
 try {
-  await sql(`BEGIN;
- SET LOCAL statement_timeout='90s';
- SET LOCAL search_path=pg_temp,pg_catalog;
- CREATE TEMP TABLE seed AS SELECT i,md5(i::text)::uuid id,'2026-01-01 00:00+07'::timestamptz+i*interval '5 minutes' finish FROM generate_series(1,101000)i;
+  await sql("BEGIN; SET LOCAL statement_timeout='90s'")
+  if (schema) await sql(`CREATE SCHEMA ${schema}; SET LOCAL search_path=${schema},pg_catalog`)
+  else await sql('SET LOCAL search_path=pg_temp,pg_catalog')
+  const layout = `CREATE TEMP TABLE seed AS SELECT i,md5(i::text)::uuid id,'2026-01-01 00:00+07'::timestamptz+i*interval '5 minutes' finish FROM generate_series(1,101000)i;
  CREATE TEMP TABLE patients AS SELECT id, 'P-'||i internal_code,'Mẫu '||i display_name,1988 birth_year FROM seed;
  ALTER TABLE patients ADD PRIMARY KEY(id);
  CREATE TEMP TABLE users (id uuid primary key,display_name text);
@@ -55,7 +59,8 @@ try {
  CREATE TEMP TABLE treatment_courses(id uuid PRIMARY KEY,patient_id uuid,course_no int,status text,started_at timestamptz,completed_sessions int,total_sessions int,record_completed_at timestamptz,discharge_recorded_at timestamptz,record_completed_by uuid,discharge_recorded_by uuid);
  CREATE TEMP TABLE treatment_sessions(id uuid PRIMARY KEY,visit_id uuid,status text,dispatch_explanation jsonb);
  CREATE TEMP TABLE treatment_session_steps(id uuid PRIMARY KEY,session_id uuid,procedure_execution_id uuid,procedure_id uuid,procedure_version_id uuid,step_kind text,status text,actual_started_at timestamptz,actual_ended_at timestamptz,effective_segments jsonb,historical_participants jsonb);
- CREATE INDEX idx_steps_usage ON treatment_session_steps(session_id,procedure_id,actual_ended_at)`)
+ CREATE INDEX idx_steps_usage ON treatment_session_steps(session_id,procedure_id,actual_ended_at)`
+  await sql(schema ? layout.replaceAll('CREATE TEMP TABLE', 'CREATE UNLOGGED TABLE') : layout)
   const inserts = [
     `INSERT INTO treatment_courses SELECT id,id,1,CASE WHEN i%11=0 THEN 'CANCELLED' ELSE 'COMPLETED' END,finish-interval '9 days',10,10,finish,CASE WHEN i%3>0 THEN finish+interval '5 hours' END FROM seed WHERE i BETWEEN $1 AND $2`,
     `INSERT INTO treatment_sessions SELECT id,id,'COMPLETED',CASE WHEN i%100=0 OR i IN (25344,25343) THEN jsonb_build_object('execution',jsonb_build_object('stepEnds',jsonb_build_object(id::text,extract(epoch FROM (finish+CASE WHEN i=25344 THEN interval '-1 minute' WHEN i=25343 THEN interval '6 minutes' ELSE interval '3 minutes' END))*1000))) END FROM seed WHERE i BETWEEN $1 AND $2`,
@@ -135,11 +140,29 @@ try {
   console.log(
     (
       await sql(
-        "SELECT relname,pg_relation_size(oid)::int bytes FROM pg_class WHERE relnamespace=pg_my_temp_schema() AND relname IN ('records_discharge_timeline','report_steps_ended','report_sessions_corrected') ORDER BY 1"
+        "SELECT relname,pg_relation_size(oid)::int bytes FROM pg_class WHERE relnamespace=coalesce(to_regnamespace($1),pg_my_temp_schema()) AND relname IN ('records_discharge_timeline','report_steps_ended','report_sessions_corrected') ORDER BY 1",
+        [schema]
       )
     ).rows
   )
+  if (schema) {
+    const { runReportReaders } = await import('./demo/report-readers.mjs')
+    const {
+      rows: [owned]
+    } = await sql('SELECT to_regnamespace($1)::oid AS oid', [schema])
+    await sql('COMMIT')
+    try {
+      await runReportReaders({ db, schema, writer: c, range, results })
+    } finally {
+      const check = await sql(
+        'SELECT 1 FROM pg_namespace WHERE oid=$1 AND nspname=$2 AND nspowner=current_user::regrole',
+        [owned.oid, schema]
+      )
+      assert.ok(/^cf_report_[a-f0-9]{32}$/.test(schema) && check.rowCount === 1)
+      await sql('DROP SCHEMA ' + schema + ' CASCADE')
+    }
+  } else await sql('ROLLBACK')
 } finally {
-  await sql('ROLLBACK')
+  // Closing the owner connection also rolls back incomplete setup.
   await c.end()
 }

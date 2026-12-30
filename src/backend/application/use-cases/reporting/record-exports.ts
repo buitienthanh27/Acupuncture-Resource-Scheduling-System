@@ -116,13 +116,15 @@ export class RecordExports {
       const contentId = fingerprint(s.epoch)
       const unchanged = (file: { epoch: string; contentId: string }) =>
         file.contentId === (file.epoch === s.epoch ? contentId : fingerprint(file.epoch))
-      const status: Status = h?.confirmed
-        ? unchanged(h.confirmed)
-          ? 'SAVED'
-          : 'REISSUE'
-        : h && unchanged(h.latest)
-          ? 'AWAITING_CONFIRMATION'
-          : 'READY'
+      // Unacknowledged files may already be in use at the receiving desk.
+      const reference = h?.confirmed ?? h?.latest
+      const status: Status = !reference
+        ? 'READY'
+        : !unchanged(reference)
+          ? 'REISSUE'
+          : h?.confirmed
+            ? 'SAVED'
+            : 'AWAITING_CONFIRMATION'
       // A file always belongs to the session that requested it. Never expose its identifier to another desk.
       const own =
         s.files?.download &&
@@ -244,14 +246,21 @@ export class RecordExports {
   }
 
   // A historical download never writes an acknowledgement, including after a correction.
-  download(actor: string, key: PeriodCourseKey, id: string, signal: AbortSignal) {
-    return this.d.read(async (tx) => {
+  async download(actor: string, key: PeriodCourseKey, id: string, signal: AbortSignal) {
+    const file = await this.d.read(async (tx) => {
       signal.throwIfAborted()
       const s = await this.access(tx, actor, key, 'DOWNLOAD', false)
-      const file = await this.file(tx, s, key, id)
-      signal.throwIfAborted()
-      return output(file)
+      return this.file(tx, s, key, id)
     })
+    signal.throwIfAborted()
+    // The read snapshot can predate a handoff. Recheck in a short, fresh transaction
+    // after reading and hashing the bytes, without holding the desk lock during I/O.
+    await this.d.uow.run(async (tx) => {
+      const current = await this.access(tx, actor, key, 'DOWNLOAD', true)
+      if (!matches(file, current, key)) throw new DomainError('FORBIDDEN')
+    })
+    signal.throwIfAborted()
+    return output(file)
   }
 
   confirm(actor: string, key: PeriodCourseKey, input: SaveAttestation) {

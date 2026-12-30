@@ -2,6 +2,8 @@
 
 Đối chiếu trên bản làm việc sau 0145509, ngày 30/12/2026. [Danh sách 73 mục](oc07-onsite-remaining.md) giữ nguyên. [Kịch bản OpenSpec](../../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md). Toàn bộ kiểm thử dùng dữ liệu giả. Hai trạm trong báo cáo là các phiên riêng trên một máy.
 
+[Đợt kiểm sau d5b8954](oc07-mixed-concurrency.md) cập nhật kết quả cho 17 mã, gồm tệp đang chờ xác nhận, bàn giao giữa lúc tải, kiểm quyền trên bản phục hồi và 20 phiên báo cáo.
+
 ## Kết luận cần lưu ý khi bàn giao
 
 Cập nhật sau rà soát · [W9 và giao tệp kỳ trên web local](oc07-w9-delivery.md). Đã thay cơ chế chỉ có chính sách trong bài thử. Phần dưới ghi nhận thời điểm trước thay đổi.

@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · Giao lại tệp và đính chính · 30/12/2026
+
+[Kiểm 17 mục hỗn hợp và đo báo cáo](evidence/oc07-mixed-concurrency.md). POS-26-S2 áp dụng cả cho tệp đã cấp chưa có xác nhận lưu. Trước khi trả lại tệp, kiểm lại quyền và phân công sau khi đọc. POS-18-S4 vẫn tách xác nhận từng trường W9 khỏi bằng chứng lưu tệp. Không mở thêm quyền hoặc thay điều kiện nghiệm thu.
+
 ## OC07 · Quyền W9 và giao tệp kỳ · bản local
 
 [W9, POS-26-S3 và POS-32](evidence/oc07-w9-delivery.md). Chỉ Hồ sơ được giao. Sáu quyền cho ba trường và ba quyền theo kỳ đều tắt khi nâng cấp. Bác sĩ kiêm nhiệm chuyển vị trí. Excel nội bộ giữ chờ cho đến khi có bằng chứng lưu từ đầu nhận tin cậy. Không tự khai báo đã nhập hoặc đồng bộ. Chưa cấp trên UAT.

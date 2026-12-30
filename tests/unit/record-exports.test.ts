@@ -157,11 +157,7 @@ it('POS-26-S1 reports actual omissions separately from absences and bars incompl
   await expect(f.list()).rejects.toThrow('HISTORY_REVIEW')
 })
 
-it('POS-26-S2 marks both periods after a move, keeps old bytes and clears only the newly confirmed interval', async () => {
-  const f = fixture()
-  const first = await f.save(0),
-    second = await f.save(1)
-  const original = structuredClone(f.files)
+function moveAcrossPeriods(f: ReturnType<typeof fixture>) {
   f.state.revision = '2'
   const moved = f.source.services[6]!
   f.source.services = f.source.services.map((row) =>
@@ -180,6 +176,42 @@ it('POS-26-S2 marks both periods after a move, keeps old bytes and clears only t
       to: date(9)
     }
   ]
+}
+
+it('POS-26-S2 flags both outstanding workbooks even before any receiver attests to saving', async () => {
+  const f = fixture()
+  const first = await f.api.issue(actor, await f.request(0), signal)
+  const second = await f.api.issue(actor, await f.request(1), signal)
+  const statuses = async () => (await f.list()).map((p) => p.delivery)
+  expect(await statuses()).toEqual(['AWAITING_CONFIRMATION', 'AWAITING_CONFIRMATION'])
+  moveAcrossPeriods(f)
+  expect(await statuses()).toEqual(['REISSUE', 'REISSUE'])
+  expect(await f.api.download(actor, key, first.exportId, signal)).toEqual(first)
+  await expect(f.api.confirm(actor, key, proof(second))).rejects.toThrow('STALE_REVISION')
+  expect(await statuses()).toEqual(['REISSUE', 'REISSUE'])
+  await f.api.issue(actor, await f.request(0, 'replace'), signal)
+  expect(await statuses()).toEqual(['AWAITING_CONFIRMATION', 'REISSUE'])
+  expect(f.files.every((file) => !file.saved)).toBe(true)
+})
+
+it('POS-24-S5 withholds bytes if desk access is withdrawn during an archive read', async () => {
+  const f = fixture()
+  const original = await f.api.issue(actor, await f.request(0), signal)
+  vi.spyOn(f.d.archive, 'issued').mockImplementationOnce(async () => {
+    f.auth.blocked = 'DOWNLOAD'
+    return f.files[0]!
+  })
+  await expect(f.api.download(actor, key, original.exportId, signal)).rejects.toThrow('FORBIDDEN')
+  expect(f.audit).toEqual(['RECORD_PERIOD_ISSUED'])
+  expect(f.files[0]?.saved).toBe(false)
+})
+
+it('POS-26-S2 marks both periods after a move, keeps old bytes and clears only the newly confirmed interval', async () => {
+  const f = fixture()
+  const first = await f.save(0),
+    second = await f.save(1)
+  const original = structuredClone(f.files)
+  moveAcrossPeriods(f)
   const changed = await f.list()
   expect(changed.map((p) => p.delivery)).toEqual(['REISSUE', 'REISSUE'])
   expect(changed.map((p) => p.services.length)).toEqual([6, 4])

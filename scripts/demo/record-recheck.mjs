@@ -96,9 +96,9 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   const prior=await load()
   const verified=await facts()
   assert.ok(verified.record_completed_at)
-  if(deliveryGrants)return exerciseDelivery({receiver,load,pool,source})
-  if(periodReview)return periodReview.run({checker,receiver,writer,source,load,pool,verified,facts,
-    move:()=>amend(first,{...first,end:first.end-120000},'Phiếu đối chiếu qua ngày')})
+  const move = () => amend(first, { ...first, end: first.end - 120000 }, 'Phiếu đối chiếu qua ngày')
+  if (deliveryGrants) return exerciseDelivery({ receiver, load, pool, source, move, facts, verified })
+  if (periodReview) return periodReview.run({ checker, receiver, writer, source, load, pool, verified, facts, move })
   // Only this synthetic visit and named recipient receive W9 access in this disposable fixture.
   const fields=['employee','method','time']
   const {periods}=composeRecordReconciliation(uow,async()=>null,()=>{})
@@ -297,7 +297,7 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   console.info('POS-05-S4 · Sau ra viện chỉ mở việc rà lại, giữ người, thời điểm, 2 buổi và quyết định')
 }
 
-async function exerciseDelivery({receiver,load,pool,source}){
+async function exerciseDelivery({ receiver, load, pool, source, move, facts, verified }) {
   const {page}=receiver
   const {showStation}=await import('./browser.mjs')
   await showStation(page)
@@ -333,18 +333,51 @@ async function exerciseDelivery({receiver,load,pool,source}){
   assert.ok(first.equals(await save(copy,'download')))
   await capture(page,'03-download',copy)
   let corrupted=false
-  page.once('download',()=>{corrupted=true})
+  const attempted = () => { corrupted = true }
+  page.once('download', attempted)
   await page.route('**/record-periods/download',async route=>{
     const response=await route.fetch()
     await route.fulfill({response,body:Buffer.from('invalid-test-file')})
   },{times:1})
   await copy.click()
   await sheet.getByText(/Chưa nhận được tệp/).waitFor()
+  page.off('download', attempted)
   assert.equal(corrupted,false)
   await capture(page,'04-retry',copy)
   const {rows:[result]}=await pool.query('SELECT count(*) AS issued,count(s.file_id) AS saved FROM record_period_files f LEFT JOIN record_period_saves s ON f.id=s.file_id WHERE f.course_id=$1',[source.course])
   assert.deepEqual(result,{issued:'1',saved:'0'})
-  console.info('W9 / assigned field access, Excel re-download identical and unconfirmed · passed')
+  const status = (name) => sheet.getByText(name, { exact: true })
+  const toggle = () => sheet.getByRole('button', { expanded: false }).press('Enter')
+  await toggle()
+  const earlier = await save(issue, 'issue')
+  await status('Chờ xác nhận lưu').nth(1).waitFor()
+  await page.keyboard.press('Escape')
+  await sheet.waitFor({ state: 'detached' })
+  await move()
+  await button(page, 'Đối chiếu kỳ').click()
+  await status('2 kỳ cần xuất lại').waitFor()
+  assert.equal(await status('Cần xuất lại').count(), 2)
+  const previous = button(sheet, 'Tải bản trước')
+  await status('23:59').waitFor()
+  await capture(page, '05-corrected', previous)
+  assert.ok(earlier.equals(await save(previous, 'download')))
+  await toggle()
+  assert.ok(first.equals(await save(previous, 'download')))
+  await status('2 kỳ cần xuất lại').waitFor()
+  await toggle()
+  const updated = await save(issue, 'issue')
+  assert.ok(!earlier.equals(updated))
+  await status('Chờ xác nhận lưu').waitFor()
+  assert.equal(await status('Cần xuất lại').count(), 1)
+  assert.ok(updated.equals(await save(copy, 'download')))
+  await capture(page, '06-replaced', copy)
+  assert.deepEqual(await facts(), verified)
+  const count = await pool.query(
+    'SELECT count(*)::int AS issued, count(s.file_id)::int AS saved FROM record_period_files f LEFT JOIN record_period_saves s ON f.id=s.file_id WHERE f.course_id=$1',
+    [source.course]
+  )
+  assert.deepEqual(count.rows, [{ issued: 3, saved: 0 }])
+  console.info('W9 / assigned fields, cross-midnight correction, two original Excel files, one replacement, no receipt · passed')
 }
 
 export async function configureDelivery(browser, demo) {

@@ -52,10 +52,11 @@ export function composeRecordReconciliation<Session = string>(
     invalidate,
     read: (work) => read.run((ctx) => work(read.transaction(ctx))),
     async access(tx, session, target, lock) {
-      const grant = await authorize(tx, session, target, lock)
-      if (!grant) return null
+      // Same lock order as period exports and reassignment: operational state, then desk.
       const { epoch, configVersion, recovery, now } = await catalog.forTransaction(tx).operations(lock)
-      return recovery ? null : { ...grant, epoch, configVersion, now }
+      if (recovery) return null
+      const grant = await authorize(tx, session, target, lock)
+      return grant ? { ...grant, epoch, configVersion, now } : null
     },
     source: (tx, target, lock, access) => entries.source(tx, target, lock, access),
     latest: (tx, target, epoch) => entries.latest(tx, target, epoch),
