@@ -16,7 +16,7 @@
 | Một VPS Linux | Điểm kết thúc HTTPS kiểm máy theo ADR-0004, chuyển tới Express trên giao diện riêng. Một tiến trình sở hữu điều phối và nhắc việc. Trình duyệt đóng không dừng dịch vụ. Linux là đề xuất để chạy cron. |
 | PostgreSQL 18 | Cùng VPS, chỉ kết nối riêng. Quyền ứng dụng, sao lưu, quản trị và khôi phục tách biệt. Không công khai cổng DB hoặc công cụ khôi phục. |
 | Thiết bị mất Internet | Chặn ghi, giữ nháp trong phiên hợp lệ, đối chiếu lệnh cũ trước gửi lại. Dùng phiếu dự phòng và nhập bù có kiểm tra khi nối lại. |
-| Mất cả VPS | Một miền lỗi cho dịch vụ, dữ liệu và bản sao cùng đĩa. Muốn phục hồi khi mất máy cần bản mã hóa độc lập và khóa do Chủ giữ ngoài máy. Cloudinary thật vẫn hoãn. |
+| Mất cả VPS | Một miền lỗi cho dịch vụ, dữ liệu và bản sao cùng đĩa. Muốn phục hồi khi mất máy cần bản mã hóa độc lập và khóa do Chủ giữ ngoài máy. [OneDrive Microsoft 365 của tổ chức](../process/evidence/oc07-onedrive.md) là đích đã chọn. Chưa thử với ổ thật. |
 
 ### Kịch bản dung lượng 5 và 10 năm
 
@@ -46,6 +46,10 @@ Với [tác vụ web hiện tại](../../scripts/web/physical-base.mjs) và cùn
 6. Thử khôi phục từng thế hệ trên môi trường tách biệt, kiểm dữ kiện, lịch, quyền, tệp đính kèm và đối chiếu an toàn theo OPS-05. Thử theo quý và sau thay đổi lớn. [Kiểm manifest](https://www.postgresql.org/docs/18/app-pgverifybackup.html) không thay được thử phục hồi.
 
 **Ví dụ luân phiên**. Đêm 01 và 02 tốt, đêm 03 lỗi thì giữ 01 và 02. Chạy bù thành công ngày 03 thì giữ 02 và 03. Cron gọi lại không sinh bản trùng. Đêm 04 thành công mới chuyển sang 03 và 04.
+
+### Bản sao ngoài máy · 8.8
+
+Tách [tác vụ sao chép](../../scripts/web/onedrive.mjs) khỏi cron tạo bản nền và khỏi tiến trình lưu WAL. Cấp quyền ứng dụng vào thư mục riêng trên OneDrive của tổ chức. Chỉ công bố chỉ mục sau khi đọc kiểm từng khối mã hóa. Lưu mã băm chỉ mục ở một nơi độc lập. Lịch gửi và giới hạn lưu cần đo riêng, mất mạng không chặn sao lưu tại máy. [Cách kiểm và điều kiện mở lịch](../process/evidence/oc07-onedrive.md).
 
 ### WAL và phục hồi tới mốc đã chọn
 

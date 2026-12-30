@@ -16,7 +16,8 @@ export function localChecks(npm) {
         '--test',
         'scripts/web/check-candidate.mjs',
         'scripts/web/check-uat.mjs',
-        'scripts/web/check-delivery.mjs'
+        'scripts/web/check-delivery.mjs',
+        'scripts/web/check-onedrive.mjs'
       ]
     ],
     ['test-pg', run('test:pg')],

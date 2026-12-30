@@ -12,6 +12,7 @@ const evidenceOwners = new Map([
   ['Mạng đích', 'equipment'],
   ['Sáu vị trí', 'equipment'],
   ['VPS đích và hai mạng', 'infrastructure'],
+  ['Quản trị Microsoft 365 và chủ giữ khóa', 'infrastructure'],
   ['Chủ giữ khóa, ổ lưu riêng và máy khôi phục', 'infrastructure']
 ])
 const later = new Set(['Giá, tính công, phân bổ và báo cáo giá trị', 'QR và ảnh căn cước', 'Cloudinary'])

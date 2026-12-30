@@ -60,7 +60,7 @@ jobs:
           npm run db:up
           npm run test:pg
           npm run web:build
-          node --test scripts/web/check-candidate.mjs scripts/web/check-uat.mjs scripts/web/check-delivery.mjs
+          node --test scripts/web/check-candidate.mjs scripts/web/check-uat.mjs scripts/web/check-delivery.mjs scripts/web/check-onedrive.mjs
           CLINICFLOW_BROWSER="$(command -v google-chrome)" node scripts/oc07-station-smoke.mjs --renew --disconnect
       - name: Build the reviewed file set
         id: pack

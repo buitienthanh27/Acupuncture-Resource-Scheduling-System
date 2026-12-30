@@ -14,7 +14,7 @@ const config=z.strictObject({
   datasetId:z.uuid(),epoch:z.uuid(),systemId:z.string().regex(/^[0-9]{1,20}$/),
   data:path,bin:path,target:path,publicKey:path,keyRef:z.string().regex(/^[a-f0-9]{64}$/)
 })
-const walName=z.string().regex(/^(?:[A-F0-9]{24}(?:\.[A-F0-9]{8}\.backup)?|[A-F0-9]{8}\.history)$/)
+export const walName=z.string().regex(/^(?:[A-F0-9]{24}(?:\.[A-F0-9]{8}\.backup)?|[A-F0-9]{8}\.history)$/)
 const format='CLINICFLOW-WAL-1'
 const digest=async file=>{
   const hash=createHash('sha256')
@@ -29,7 +29,7 @@ async function sync(file,directory=false){
 async function exists(path){
   try{await lstat(path);return true}catch(error){if(error.code!=='ENOENT')throw error;return false}
 }
-async function readSegment(dir,cfg,name){
+export async function readSegment(dir,cfg,name){
   await isolatedDirectory(dir)
   const file=join(dir,'receipt.json')
   await regular(file)
@@ -41,7 +41,7 @@ async function readSegment(dir,cfg,name){
   const {m}=await inspectArchive(manifest,cfg.datasetId)
   if(m.format!==format||m.epoch!==cfg.epoch||m.source!==name||m.keyRef!==cfg.keyRef||
     receipt.manifest!==await digest(manifest))throw Error('WAL_MISMATCH')
-  return {manifest,receipt}
+  return {manifest,receipt,m}
 }
 async function storage(cfg){
   const target=await isolatedDirectory(cfg.target)

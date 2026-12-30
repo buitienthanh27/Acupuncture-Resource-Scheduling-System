@@ -1,5 +1,7 @@
 # OC-07 · Phiếu chuẩn bị 9.4 · 28/12/2026
 
+**31/12 · Sau d8ebc0d.** [8.8 OneDrive tổ chức](oc07-onedrive.md) thay đổi bộ tệp bàn giao. Bản sau mốc cần G5 sạch, đối chiếu gói GitHub cùng revision và kiểm ổ thử Microsoft 365 riêng. Chưa quyết định G6.
+
 [30/12 · 10f328b, G5, gói GitHub và phục hồi local](oc07-10f328b-local.md) · [Phạm vi đầu](../oc07-first-release.md). Giữ trống quyết định G6.
 
 [Bổ sung 29/12 · G5 bản sạch 8eaeef3 và gói CI thực tế](oc07-8eaeef3-local.md). Giữ G6 mở.

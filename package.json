@@ -52,6 +52,7 @@
     "test:period-review": "npm run web:build && node --env-file=.env scripts/oc07-clinical-smoke.mjs --record-recheck --midnight --period-review",
     "test:station-load": "npm run test:restore-drill -- --load",
     "test:web-rollback": "npm run web:build && node scripts/oc07-restore-drill.mjs --rollback",
+    "test:web-onedrive": "npm run web:build && node --test scripts/web/check-onedrive.mjs && node scripts/oc07-restore-drill.mjs --pitr --onedrive",
     "test:web-pitr": "npm run web:build && node scripts/oc07-restore-drill.mjs --pitr",
     "test:restore-drill": "npm run web:build && node scripts/oc07-restore-drill.mjs",
     "test:reconnect": "npm run db:init && npm run db:up && npm run web:build && node --env-file=.env scripts/system-reconnect-smoke.mjs",

@@ -5,3 +5,6 @@ SHELL=/bin/sh
 PATH=/usr/local/bin:/usr/bin:/bin
 0 17 * * * umask 077 && /usr/bin/node /opt/clinicflow/scripts/web/backup.mjs /etc/clinicflow/backup.json --daily
 @reboot umask 077 && /usr/bin/node /opt/clinicflow/scripts/web/backup.mjs /etc/clinicflow/backup.json --catch-up
+# Optional, disabled until Microsoft 365 UAT. Run independently after the daily copy.
+# Keep stdout (snapshot digest) in a protected independent receipt log. Alert on failure.
+# 30 17 * * * umask 077 && /usr/bin/flock -n /run/clinicflow/onedrive.lock /usr/bin/node /opt/clinicflow/scripts/web/onedrive.mjs --push /etc/clinicflow/mirror/config.json

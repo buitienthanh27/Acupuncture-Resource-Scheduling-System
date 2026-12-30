@@ -82,7 +82,7 @@ export async function prepareWal({cfg,dir,data,pem,pool}){
   await seen()
   console.info('8.23 · PG18 archive_command active, encrypted WAL outside PGDATA')
   return {
-    async mark(pool,snapshot){
+    async mark(pool,snapshot,includeLatest=false){
       // Create two distinct durable changes in this segment. Only the first may be replayed.
       const change=()=>pool.query(`WITH state AS (
         UPDATE clinic_operational_state SET board_revision=board_revision+1 WHERE id=1 RETURNING board_revision)
@@ -101,13 +101,21 @@ export async function prepareWal({cfg,dir,data,pem,pool}){
       const expected=await snapshot()
       const {rows:[{segment}]}=await pool.query('SELECT pg_walfile_name(pg_create_restore_point($1)) AS segment',[targetName])
       await change()
-      const saved=await seen(segment)
+      // A second named point includes the final committed write. The earlier point stays ineligible.
+      let latest
+      if(includeLatest){
+        const name=targetName+'_final'
+        const {rows:[end]}=await pool.query(
+          'SELECT pg_walfile_name(pg_create_restore_point($1)) AS segment, clock_timestamp() AS at',[name])
+        latest={segment:end.segment,point:end.at.getTime(),name,bytes}
+      }
+      const saved=await seen(latest?.segment??segment)
       const elapsedMs=Math.round(performance.now()-start)
       assert.ok(saved.some(n=>n.endsWith('.backup')))
       console.info('8.10 · archive_timeout 5s, first write to archived target (ms)',elapsedMs)
-      return {segment,bytes,expected}
+      return {segment,bytes,expected,latest}
     },
-    async replay({restorePoint,secret,source,eligible,launch,stop,checkpointAt,run,tar,size,verifyDir}){
+    async replay({received,restorePoint,secret,source,eligible,launch,stop,checkpointAt,run,tar,size,verifyDir}){
       const {expected,segment}=restorePoint
       assert.throws(()=>eligible(source,expected),/UNRECONCILED_SOURCE/)
       const folder=join(dir,'wal-verified')
@@ -141,10 +149,14 @@ export async function prepareWal({cfg,dir,data,pem,pool}){
       const fetch=join(dir,'fetch.cjs')
       await writeFile(fetch,`const fs=require('node:fs'),path=require('node:path')
 const [source,name,dest]=process.argv.slice(2)
-if(!/^replay-[01]-wal$/.test(source)||!/^[A-F0-9]{24}$/.test(name)||path.resolve(dest)!==path.resolve("pg_wal","RECOVERYXLOG"))process.exit(1)
+if(!/^replay-[012]-wal$/.test(source)||!/^[A-F0-9]{24}$/.test(name)||path.resolve(dest)!==path.resolve("pg_wal","RECOVERYXLOG"))process.exit(1)
 try{fs.copyFileSync(path.join(__dirname,source,name),dest,fs.constants.COPYFILE_EXCL)}catch{process.exit(1)}`,{flag:'wx'})
       let verifiedBytes=0
-      for(const index of [0,1]){
+      let selected
+      const {latest}=restorePoint
+      for(const index of latest?[0,1,2]:[0,1]){
+        const final=index===2
+        const baseIndex=final?1:index
         const walDir='replay-'+index+'-wal'
         const staging=join(dir,walDir)
         await mkdir(staging,{mode:0o700})
@@ -152,16 +164,16 @@ try{fs.copyFileSync(path.join(__dirname,source,name),dest,fs.constants.COPYFILE_
         const start=performance.now()
         const to=join(dir,'replay-'+index)
         await mkdir(to,{mode:0o700})
-        await run(tar,['-xf',join(dir,'restored-'+index+'.tar'),'-C',to])
+        await run(tar,['-xf',join(dir,'restored-'+baseIndex+'.tar'),'-C',to])
         await verifyDir(to)
         const manifest=JSON.parse(await readFile(join(to,'backup_manifest'),'utf8'))
-        const needed=required(manifest,restorePoint)
-        for(const name of needed)await restoreWal(settings,name,secret,staging)
+        const needed=required(manifest,final?latest:restorePoint)
+        for(const name of needed)await restoreWal(received?{...settings,target:received}:settings,name,secret,staging)
         verifiedBytes+=await size(staging)
         await appendFile(join(to,'postgresql.auto.conf'),`
 archive_mode=off
 restore_command='${restore}'
-recovery_target_name='${targetName}'
+recovery_target_name='${final?latest.name:targetName}'
 recovery_target_action='promote'
 recovery_target_timeline='current'
 `)
@@ -169,6 +181,13 @@ recovery_target_timeline='current'
         const server=await launch(to,true)
         try{
           const actual=await checkpointAt(server)
+          if(final){
+            eligible(source,actual)
+            assert.equal(actual.summary[0].logs,source.summary[0].logs)
+            selected={to,point:latest.point,started:start}
+            console.info('8.9 · final PITR matches fenced source',{tables:actual.rows.length,segments:needed.length})
+            continue
+          }
           eligible(expected,actual)
           assert.throws(()=>eligible(source,actual),/UNRECONCILED_SOURCE/)
           const logs=actual.summary[0].logs
@@ -176,7 +195,8 @@ recovery_target_timeline='current'
           console.info('8.10/24 · PITR',index+1,{segments:needed.length,tables:actual.rows.length,logs,elapsedMs:Math.round(performance.now()-start)})
         }finally{await stop(to)}
       }
-      console.info('8.10 · both copies reached named target, later write excluded, no release',{walBytes:await size(root),verifiedBytes})
+      console.info('8.10 · both earlier points rejected, later write excluded',{walBytes:await size(root),verifiedBytes})
+      return selected
     }
   }
 }

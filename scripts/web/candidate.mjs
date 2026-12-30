@@ -86,6 +86,8 @@ export async function buildInventory(destination) {
     'scripts/web/backup.mjs',
     'scripts/web/backup-paths.mjs',
     'scripts/web/wal.mjs',
+    'scripts/web/onedrive.mjs',
+    'scripts/web/onedrive-graph.mjs',
     'scripts/web/clinicflow-backup.crontab.example',
     ...backend.map((n) => 'dist/backend/' + n),
     ...web.map((n) => 'dist/web/' + n),

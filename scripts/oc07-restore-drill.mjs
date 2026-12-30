@@ -20,6 +20,8 @@ import {clinicDate} from '../dist/backend/domain/shared/clinic-date.js'
 import {decryptArchiveToFile,verifyArchive} from '../dist/backend/infrastructure/repositories/identity/archive.js'
 
 const pitr=process.argv.includes('--pitr')
+const mirror=process.argv.includes('--onedrive')
+if(mirror&&!pitr)throw Error('PITR_REQUIRED')
 const rollbackOnly=process.argv.includes('--rollback')
 const writesOnly=process.argv.includes('--writes')
 if([pitr,rollbackOnly,writesOnly,process.argv.includes('--load')].filter(Boolean).length>1)throw Error('SEPARATE_DRILLS')
@@ -389,7 +391,7 @@ async function drill(){
   assert.equal(last.insufficient,false)
   assert.deepEqual(last.keep.map(k=>k.id),[...expected.keys()])
   console.info('8.22/23 · 3 bases, 2 retained, duplicate scheduling, low space, failed run and catch-up OK')
-  const restorePoint=chain?await chain.mark(db.pool,()=>checkpointAt(port)):null
+  const restorePoint=chain?await chain.mark(db.pool,()=>checkpointAt(port),mirror):null
   if(process.argv.includes('--load')){
     // The load sample is separate from the two retained restore checkpoints.
     const {stationLoad}=await import('./demo/station-load.mjs')
@@ -512,13 +514,15 @@ async function drill(){
   }finally{await recovered.end();await stop(rollback)}
   await run(tool('pg_verifybackup'),[original])
   console.info('5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 54')
+  const received=mirror?await (await import('./demo/onedrive-fixture.mjs')).exerciseMirror(dir,restorePoint.latest.segment):null
   let prior,selected
   for(const [i,g] of last.keep.entries()){
     const started=performance.now()
     const to=join(dir,'restored-'+i)
     const archive=to+'.tar'
     const manifest=await measureVolume('restore-'+(i+1),async()=>{
-      const proof=await decryptArchiveToFile(g.file,datasetId,secret,archive)
+      const file=received?join(received,'daily-'+cfg.epoch,g.date,g.id+'.json'):g.file
+      const proof=await decryptArchiveToFile(file,datasetId,secret,archive)
       await mkdir(to,{mode:0o700})
       await run(tar,['-xf',archive,'-C',to])
       await run(tool('pg_verifybackup'),[to])
@@ -560,10 +564,12 @@ async function drill(){
   // PITR and load mode both have new writes after the latest base.
   if(chain){
     assert.equal(active.size,0)
-    await measureVolume('pitr-pair',()=>chain.replay({restorePoint,secret,source,eligible,launch,stop,checkpointAt,run,tar,size,
+    selected=await measureVolume(mirror?'pitr-pair-and-final':'pitr-pair',()=>chain.replay({received,restorePoint,secret,source,eligible,launch,stop,checkpointAt,run,tar,size,
       verifyDir:folder=>run(tool('pg_verifybackup'),[folder])}))
     assert.equal(active.size,0)
-  }else if(selected){
+    if(mirror)assert.ok(selected)
+  }
+  if(selected){
     assert.equal(active.size,0)
     const reviewedPort=await launch(selected.to)
     try{
@@ -595,11 +601,11 @@ async function drill(){
         }
       })
       console.info(
-        '8.10 · selected base through automated OPS-05 and station re-enrolment (ms)',
+        mirror?'8.10 · final PITR through OPS-05 and station re-enrolment (ms)':'8.10 · selected base through automated OPS-05 and station re-enrolment (ms)',
         Math.round(performance.now() - selected.started)
       )
     }finally{await stop(selected.to)}
-  }else{
+  }else if(!chain){
     assert.ok(process.argv.includes('--load'))
     console.info('8.5 · workload after backup, no candidate released')
   }

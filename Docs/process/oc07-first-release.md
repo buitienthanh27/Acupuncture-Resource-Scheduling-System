@@ -2,6 +2,8 @@
 
 **Dùng để chuẩn bị G6 (9.4). Chưa có quyết định phát hành.** Mốc đánh giá [db628c4](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/db628c47d0c260461b9755f1587fb5e321447265) ngày 30/12/2026. [Bằng chứng G5 và đo tải](evidence/oc07-db628c4-local.md).
 
+Ngày 31/12/2026 đã chọn [OneDrive của tổ chức](evidence/oc07-onedrive.md) cho 8.8. Mốc ổn định mới là [d8ebc0d](current.md). Phạm vi mới cần kiểm trên bản sạch tiếp theo trước G6.
+
 ## Phần đưa đi nghiệm thu
 
 Dùng dữ liệu giả để diễn lại [hành trình sáu vị trí và các ngoại lệ](evidence/oc07-93-uat.md). Duyệt theo quyền thực tế từng người, không cộng quyền giữa các vị trí. Bảng này xác định chức năng cần thử, không cấp quyền, không thay API hoặc tự bật cấu hình.
@@ -26,13 +28,13 @@ Căn cứ tùy chỉnh [tệp 5, 26:40–28:15, 30:00–32:30 và 56:10–57:30]
 | ---: | --- | --- |
 | 10 | Chốt quy trình, mẫu ẩn danh, hồ sơ tải và người ký | Đại diện cơ sở, chủ hệ thống, người duyệt G2 và G3 |
 | 10 | Thiết bị thật, hai mạng, tải theo ngưỡng đã duyệt và UAT | Sáu vị trí và người phụ trách đo |
-| 13 | Hạ tầng đích tách riêng, chứng thư, sao lưu và phục hồi | Vận hành và chủ giữ khóa |
+| 14 | Hạ tầng đích tách riêng, chứng thư, sao lưu, [OneDrive tổ chức](evidence/oc07-onedrive.md) và phục hồi | Vận hành và chủ giữ khóa |
 | 4 | Phần áp dụng của 1.14, 8.15, 1.20, 8.20 cần mẫu thật đã ẩn danh, luồng W9, kiểm liên kỳ và đầu nhận | Người phụ trách Hồ sơ cùng cơ sở |
 | 13 | Đã kiểm phần áp dụng trên local. Phần còn lại để cùng đợt tính công hoặc căn cước | Chủ dự án mở lại khi đủ điều kiện |
-| 20 | Hoãn toàn mục gồm 17 về giá, tính công, phân bổ và báo cáo giá trị, 2 về QR và lưu ảnh căn cước, 1 về Cloudinary | Chủ dự án duyệt phạm vi mới |
+| 19 | Hoãn toàn mục gồm 17 về giá, tính công, phân bổ và báo cáo giá trị, 2 về QR và lưu ảnh căn cước | Chủ dự án duyệt phạm vi mới |
 | 3 | 9.4 quyết định G6, 9.5 chuyển đổi có phép, 9.6 đánh giá G7 sau vận hành | Người có thẩm quyền từng mốc |
 
-**37 mã còn cần bằng chứng cho phần áp dụng** gồm 33 mã hiện trường và 4 mã hỗn hợp. Trong [17 mục hỗn hợp](evidence/oc07-mixed-audit.md), chỉ phần hoãn của từng mã nằm ngoài đợt này. Không bỏ cả mã, không cộng lại 17 lần và không đóng mục từ kết quả cục bộ. Vật tư y tế cũng để sau, không phát sinh mã mới. Tạm hoãn thử SSD riêng trên VPS dùng chung. Vẫn phải chứng minh khả năng sao lưu và khôi phục ở hạ tầng đích.
+**38 mã còn cần bằng chứng cho phần áp dụng** gồm 34 mã hiện trường và 4 mã hỗn hợp. Trong [17 mục hỗn hợp](evidence/oc07-mixed-audit.md), chỉ phần hoãn của từng mã nằm ngoài đợt này. Không bỏ cả mã, không cộng lại 17 lần và không đóng mục từ kết quả cục bộ. Vật tư y tế cũng để sau, không phát sinh mã mới. Tạm hoãn thử SSD riêng trên VPS dùng chung. Vẫn phải chứng minh khả năng sao lưu và khôi phục ở hạ tầng đích.
 
 ## Kiểm lại trước 9.4
 

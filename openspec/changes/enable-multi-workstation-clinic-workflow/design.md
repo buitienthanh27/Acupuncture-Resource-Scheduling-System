@@ -72,14 +72,14 @@ flowchart LR
     db[("PostgreSQL 18 riêng")]
     job["Cron 00:00 giờ Việt Nam, hai bản tốt và WAL"]
   end
-  cloud["Kho độc lập Cloudinary · thử thật đang hoãn"]
+  cloud["OneDrive Microsoft 365 của tổ chức · kho bản sao ngoài máy"]
   staff -->|Tài khoản cá nhân| app
   app <-->|HTTPS từ xa, xác minh thiết bị| api
   owner -->|Kênh quản trị riêng| local
   local -->|Kênh cục bộ giới hạn| api
   api -->|pg qua loopback| db
   db -->|Bản vật lý và WAL| job
-  job -->|Bản mã hóa, thử lại khi có mạng| cloud
+  job -->|Bản nền và WAL mã hóa, tải lại kiểm SHA-256| cloud
 ```
 
 - [ADR-0001](adr/0001-clinic-server.md) chốt dịch vụ độc lập trình duyệt trên máy chủ ngoài. Một tiến trình giữ khóa theo dataset qua kết nối PostgreSQL riêng cho AutoLoop và ReminderLoop. Mất khóa thì dừng vòng, kiểm lại trước ghi. UI và API cùng origin HTTPS. PostgreSQL chỉ nhận kết nối riêng tại máy chủ. Không công khai cổng DB, bootstrap, công cụ quản trị, sao lưu hoặc phục hồi.
