@@ -1,7 +1,7 @@
 import { management, mounted, usage, type Bed } from '../resources/resources'
 import { hour } from '../intake/desk'
 import { current, cleanedAt, deadline, forBed, pending, usageOf } from './careState'
-import { methods, person, titleOf, who, type Board, type Plan } from './dispatch'
+import { methods, person, who, type Board, type Plan } from './dispatch'
 
 export const symbols = {
   free: 'ready',
@@ -115,7 +115,8 @@ export function stationView(b: Board, bed: Bed, now: number, stale: boolean, pla
     occupied: !!(a || v || offered),
     status,
     tone,
-    name: v ? titleOf(v) : suggested ? titleOf(suggested) : bed.name,
+    name: (v ?? suggested)?.name ?? bed.name,
+    patientCode: (v ?? suggested)?.code,
     detail: cleaning
       ? use?.cleaning
         ? 'Vệ sinh giường'

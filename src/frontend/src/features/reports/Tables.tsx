@@ -172,9 +172,10 @@ export function Daily({
   const [current, apply] = useState({ filter: filters(date, emp, method), page: 1, version: 0 })
   const [row, open] = useState<Row>()
   const { filter, page, version } = current
-  const { data, feedback } = useReport<Preview>(
+  const { data, feedback, refreshing } = useReport<Preview>(
     'daily-executions?' + new URLSearchParams({ ...filter, page: String(page) }),
-    revision + version
+    revision + version,
+    true
   )
   const dirty = date !== filter.date || emp !== (filter.employeeId ?? '') || method !== (filter.procedureId ?? '')
   function preview(filter: Filter, page = 1) {
@@ -191,7 +192,7 @@ export function Daily({
   if (methods.length > 4)
     topMethods.push({ label: 'Khác', count: methods.slice(4).reduce((sum, row) => sum + row.count, 0) })
   function step(offset: -1 | 0 | 1) {
-    if (dirty || !data) return
+    if (dirty || !data || refreshing) return
     const next = offset
       ? dateFormat.format(Date.parse(filter.date + 'T00:00:00Z') + offset * 86400000)
       : dateFormat.format(Date.now())
@@ -204,17 +205,27 @@ export function Daily({
       <header>
         <h1>Báo cáo ngày · {day(filter.date)}</h1>
         <div className={s.daySteps} role='group' aria-label='Chuyển ngày báo cáo'>
-          <button aria-label='Ngày trước' title='Ngày trước' disabled={dirty || !data} onClick={() => step(-1)}>
+          <button
+            aria-label='Ngày trước'
+            title='Ngày trước'
+            disabled={dirty || !data || refreshing}
+            onClick={() => step(-1)}
+          >
             ‹
           </button>
-          <button disabled={dirty || !data} onClick={() => step(0)}>
+          <button disabled={dirty || !data || refreshing} onClick={() => step(0)}>
             Hôm nay
           </button>
-          <button aria-label='Ngày sau' title='Ngày sau' disabled={dirty || !data} onClick={() => step(1)}>
+          <button
+            aria-label='Ngày sau'
+            title='Ngày sau'
+            disabled={dirty || !data || refreshing}
+            onClick={() => step(1)}
+          >
             ›
           </button>
         </div>
-        <button className={base.primary} disabled={!ready} onClick={() => save(filter)}>
+        <button className={base.primary} disabled={!ready || refreshing} onClick={() => save(filter)}>
           Lưu Excel
         </button>
       </header>
@@ -285,7 +296,7 @@ export function Daily({
       )}
       {ready && (
         <>
-          <div className={s.counts} role='group' aria-label='Kết quả theo ngày kết thúc thủ thuật'>
+          <div inert={refreshing} className={s.counts} role='group' aria-label='Kết quả theo ngày kết thúc thủ thuật'>
             <span>
               <b>{ready.completedPatients}</b> Bệnh nhân có thủ thuật hoàn tất
             </span>
@@ -362,7 +373,7 @@ export function Daily({
               />
             </ReportFigures>
           )}
-          <div className={s.table}>
+          <div className={s.table} inert={refreshing} aria-busy={refreshing}>
             {ready.rows.length ? (
               <table>
                 <thead>
@@ -425,7 +436,7 @@ export function Daily({
               </p>
             )}
           </div>
-          <footer>
+          <footer inert={refreshing}>
             <small>
               Dữ liệu lúc {time(ready.generatedAt)} · {emp || method ? 'Theo bộ lọc' : 'Toàn ngày'} · Giờ Việt Nam
             </small>
@@ -441,7 +452,7 @@ export function Daily({
               </div>
             )}
           </footer>
-          {row && <RowDetail row={row} at={ready.generatedAt} close={() => open(undefined)} />}
+          {!refreshing && row && <RowDetail row={row} at={ready.generatedAt} close={() => open(undefined)} />}
         </>
       )}
     </>
@@ -476,9 +487,10 @@ export function Overruns({ revision }: { revision: number }) {
   const after = pages.at(-1)
   const query = new URLSearchParams(filter)
   if (after) query.set('after', after)
-  const { data, feedback } = useReport<{ items: Course[]; next: string | null }>(
+  const { data, feedback, refreshing } = useReport<{ items: Course[]; next: string | null }>(
     'course-overruns?' + query,
-    revision + version
+    revision + version,
+    true
   )
   function search(query: string) {
     expand(false)
@@ -546,7 +558,7 @@ export function Overruns({ revision }: { revision: number }) {
       {feedback}
       {data && (
         <>
-          <div className={s.table}>
+          <div className={s.table} inert={refreshing} aria-busy={refreshing}>
             {data.items.length ? (
               <table>
                 <thead>
@@ -590,7 +602,7 @@ export function Overruns({ revision }: { revision: number }) {
               <p>{filter || after ? 'Không có đợt khớp với điều kiện lọc.' : 'Chưa có liệu trình vượt số buổi.'}</p>
             )}
           </div>
-          <footer>
+          <footer inert={refreshing}>
             <small>{data.items.length} đợt trên trang này</small>
             <div className={s.actions}>
               <button disabled={!after} onClick={() => go(pages.slice(0, -1))}>
@@ -602,7 +614,7 @@ export function Overruns({ revision }: { revision: number }) {
               </button>
             </div>
           </footer>
-          {course && (
+          {!refreshing && course && (
             <Drawer
               title={'Liệu trình · Đợt ' + course.courseNo}
               sub={course.patientName + ' · ' + course.patientCode}

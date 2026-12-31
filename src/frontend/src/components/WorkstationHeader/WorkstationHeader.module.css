@@ -52,6 +52,14 @@
   .bar.bar > .controls {
     gap: 4px;
   }
+  .controls > button > span {
+    white-space: normal;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
   .controls.controls > button {
     font-size: 13px;
     padding-inline: 7px;

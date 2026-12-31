@@ -304,15 +304,17 @@
     min-height: auto;
   }
   .master {
-    max-height: 262px;
+    max-height: none;
     flex: none;
   }
   .list {
+    max-height: max(300px, 35dvh);
+    overscroll-behavior: auto;
     min-height: 78px;
   }
   .list > button[aria-pressed] {
-    min-height: 56px;
-    padding-block: 7px;
+    min-height: 48px;
+    padding-block: 6px;
   }
   .detail {
     flex: 1 0 auto;

@@ -165,6 +165,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.tile .times > span[title] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .tile.tile small {
   font-size: 13px;
 }

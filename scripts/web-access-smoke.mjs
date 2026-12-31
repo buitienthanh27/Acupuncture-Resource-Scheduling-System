@@ -53,6 +53,57 @@ async function checkPatientDirectory(page){
   await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Mở hồ sơ BN-001')
 }
 
+async function checkDirectoryRefresh(page, search) {
+  const table = page.locator('table[aria-label="Danh sách bệnh nhân"]')
+  const held = Promise.withResolvers()
+  const route = async request => {
+    await held.promise
+    await request.continue().catch(() => {})
+  }
+  const url = '**/api/v1/patients/directory'
+  await page.route(url, route, {times:1})
+  const row = await table.locator('tbody tr').first().elementHandle()
+  try {
+    const started = page.waitForRequest(url)
+    await search.fill('BN-0')
+    await started
+    assert.ok(await table.evaluate(e => e.inert && e.getAttribute('aria-busy') === 'true'))
+    assert.equal(await row.evaluate(e => e.isConnected),true)
+    assert.equal(await page.locator('[data-skeleton]:visible').count(),0)
+    await search.press('Enter')
+    assert.equal(await page.getByRole('complementary',{name:'Hồ sơ bệnh nhân'}).count(),0)
+  } finally {
+    held.resolve()
+    await page.unroute(url,route)
+  }
+  await page.getByRole('button',{name:'Mở hồ sơ BN-005'}).waitFor()
+  await search.fill('')
+  await page.getByRole('button',{name:'Mở hồ sơ CF7-01'}).waitFor()
+}
+
+async function checkMobileProfile(page) {
+  const original = page.viewportSize()
+  try {
+    for(const width of [320,390]){
+      await page.setViewportSize({width,height:740})
+      const trigger=page.getByRole('button',{name:'Mở hồ sơ BN-005'})
+      await trigger.evaluate(e=>e.scrollIntoView({block:'center'}))
+      await trigger.tap()
+      const panel=page.getByRole('complementary',{name:'Hồ sơ bệnh nhân'})
+      await panel.getByText('BN-005',{exact:true}).waitFor()
+      await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Hồ sơ bệnh nhân')
+      const close=panel.getByRole('button',{name:'Đóng hồ sơ'})
+      assert.ok(await close.evaluate(e=>{
+        const r=e.getBoundingClientRect()
+        const bar=document.querySelector('header').getBoundingClientRect()
+        return bar.top>=0 && r.top>=bar.bottom && r.bottom<=innerHeight && r.right<=innerWidth
+      }))
+      await close.tap()
+      await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Mở hồ sơ BN-005')
+    }
+  } finally { await page.setViewportSize(original) }
+}
+
 async function checkTodayFilters(page){
   const panel=page.getByRole('tabpanel',{name:'Lượt hôm nay'})
   const filters=panel.getByRole('group',{name:'Lọc lượt hôm nay'})
@@ -259,6 +310,7 @@ try {
   assert.equal(await a.page.evaluate(()=>document.activeElement?.tagName==='BUTTON'),true)
   await a.page.setViewportSize({width:1440,height:900})
   await checkPatientDirectory(a.page)
+  await checkDirectoryRefresh(a.page,queryBox)
   console.info('Bệnh nhân · tra cứu, lịch sử, bộ lọc, bàn phím và 4 kích thước OK')
   await seedPatientDirectory(database)
   await queryBox.fill('Mẫu danh sách dài')
@@ -333,6 +385,7 @@ try {
     await phone.getByRole('button',{name:'Đăng nhập',exact:true}).tap()
     await phone.getByRole('tab',{name:'Danh sách bệnh nhân'}).tap()
     const phoneSearch=phone.getByRole('searchbox',{name:'Tìm bệnh nhân'})
+    await checkMobileProfile(phone)
     await phoneSearch.fill('WEB-LARGE-0026')
     await phone.getByRole('button',{name:'Lịch sử WEB-LARGE-0026 ngày 22/01/2025'}).tap()
     const phoneHistory=phone.getByRole('dialog',{name:'Lịch sử đến và thực hiện'})

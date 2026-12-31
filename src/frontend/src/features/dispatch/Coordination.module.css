@@ -301,6 +301,12 @@
   font-size: 13px;
   color: var(--muted);
 }
+.identity b .code {
+  display: inline-block;
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+}
 .identity > svg {
   width: clamp(42px, 4vw, 68px);
   height: 45px;

@@ -1,7 +1,7 @@
 import { useClock } from '../../hooks/useClock'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useFeatures } from '../../hooks/useFeatures'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router'
 import type { DeskSession } from '../account/Session'
 import { DeskPage } from '../resources/DeskLayout'
@@ -20,6 +20,58 @@ function DeskTime({ server }: { server: number }) {
     </>
   )
 }
+
+const PatientRow = memo(function PatientRow({
+  p,
+  visit,
+  selected,
+  disabled,
+  select
+}: {
+  p: Desk['people'][number]
+  visit: Visit | undefined
+  selected: boolean
+  disabled: boolean
+  select: Controller['select']
+}) {
+  const open = () => {
+    if (!disabled) select({ kind: 'profile', person: p })
+  }
+  const warn = p.historyReviewRequired || (!!p.course?.total && p.course.completed >= p.course.total)
+  return (
+    <tr data-selected={selected} onClick={open}>
+      <td>{p.internalCode}</td>
+      <td>
+        <strong>{p.displayName}</strong>
+      </td>
+      <td data-caption='Năm sinh'>{p.birthYear ?? '—'}</td>
+      <td data-caption='Điện thoại'>{p.phoneTail ? '•••• ' + p.phoneTail : '—'}</td>
+      <td data-caption='Liệu trình'>{progress(p)}</td>
+      <td className={s.optional} data-caption='Buổi gần nhất'>
+        {p.lastAt ? date(p.lastAt) : '—'}
+      </td>
+      <td>
+        <span className={s.badge} data-warn={warn}>
+          <Icon name={warn ? 'alert' : visit ? 'time' : 'book'} />
+          {badge(p, visit)}
+        </span>
+      </td>
+      <td>
+        <button
+          disabled={disabled}
+          aria-label={'Xem ' + p.displayName + ' ' + p.internalCode}
+          onClick={(e) => {
+            e.stopPropagation()
+            open()
+          }}
+        >
+          Xem
+          <Icon name='arrow' />
+        </button>
+      </td>
+    </tr>
+  )
+})
 
 export function Intake() {
   const features = useFeatures()
@@ -211,47 +263,16 @@ export function Intake() {
                       </tr>
                     </thead>
                     <tbody>
-                      {matches.map((p) => {
-                        const visit = held.get(p.id)
-                        const open = () => {
-                          if (!busy && !blocked) select({ kind: 'profile', person: p })
-                        }
-                        const warn =
-                          p.historyReviewRequired || (!!p.course?.total && p.course.completed >= p.course.total)
-                        return (
-                          <tr key={p.id} data-selected={chosen === p.id} onClick={open}>
-                            <td>{p.internalCode}</td>
-                            <td>
-                              <strong>{p.displayName}</strong>
-                            </td>
-                            <td data-caption='Năm sinh'>{p.birthYear ?? '—'}</td>
-                            <td data-caption='Điện thoại'>{p.phoneTail ? '•••• ' + p.phoneTail : '—'}</td>
-                            <td data-caption='Liệu trình'>{progress(p)}</td>
-                            <td className={s.optional} data-caption='Buổi gần nhất'>
-                              {p.lastAt ? date(p.lastAt) : '—'}
-                            </td>
-                            <td>
-                              <span className={s.badge} data-warn={warn}>
-                                <Icon name={warn ? 'alert' : visit ? 'time' : 'book'} />
-                                {badge(p, visit)}
-                              </span>
-                            </td>
-                            <td>
-                              <button
-                                disabled={busy || blocked}
-                                aria-label={'Xem ' + p.displayName + ' ' + p.internalCode}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  open()
-                                }}
-                              >
-                                Xem
-                                <Icon name='arrow' />
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                      })}
+                      {matches.map((p) => (
+                        <PatientRow
+                          key={p.id}
+                          p={p}
+                          visit={held.get(p.id)}
+                          selected={chosen === p.id}
+                          disabled={busy || blocked}
+                          select={select}
+                        />
+                      ))}
                     </tbody>
                   </table>
                   {!matches.length && (

@@ -11,6 +11,7 @@ type CardProps = {
   status: string
   tone: keyof typeof symbols
   name: string
+  patientCode: string | undefined
   detail: string
   staff: string
   time: string
@@ -36,7 +37,7 @@ export const BedCard = memo(function BedCard(p: CardProps) {
       data-highlight={p.highlight}
       aria-disabled={p.disabled}
       onClick={p.disabled ? undefined : () => p.onOpen(p.id)}
-      title={[p.code, p.zone, p.status, p.name, p.detail, p.staff, p.time].filter(Boolean).join(' · ')}
+      title={[p.code, p.zone, p.status, p.name, p.patientCode, p.detail, p.staff, p.time].filter(Boolean).join(' · ')}
     >
       <span className={s.line}>
         <strong>{p.code}</strong>
@@ -51,7 +52,15 @@ export const BedCard = memo(function BedCard(p: CardProps) {
           <Equipment bed={{ kind: p.exam ? 'EXAM_DESK' : 'TREATMENT_BED', state: p.state }} machine={p.machine} />
         )}
         <span>
-          <b>{p.name}</b>
+          <b>
+            {p.name}
+            {p.patientCode && (
+              <>
+                {' '}
+                · <span className={s.code}>{p.patientCode}</span>
+              </>
+            )}
+          </b>
           {p.detail && <span>{p.detail}</span>}
         </span>
       </span>

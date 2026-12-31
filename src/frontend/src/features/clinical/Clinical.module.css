@@ -1,5 +1,6 @@
 .shell.shell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   height: 100dvh;
   min-width: 0;
@@ -59,6 +60,10 @@
   .shell .main button,
   .shell.shell > header button {
     min-height: 44px;
+  }
+  .shell .main button[aria-label='Cập nhật danh sách'] {
+    min-height: 44px;
+    min-width: 44px;
   }
   .shell .toolbar button,
   .shell .line button[aria-label] {

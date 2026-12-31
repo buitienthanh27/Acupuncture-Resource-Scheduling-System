@@ -20,10 +20,13 @@ const messages: Record<string, string> = {
   INVALID_WINDOW: 'Kiểm tra giờ bắt đầu, kết thúc và khoảng ngừng nhận.',
   WINDOW_ALREADY_STARTED: 'Không thể sửa ca đã bắt đầu.'
 }
-export function useSystem<T>(load: (user: Session) => Promise<T>) {
+export function useSystem<T>(load: (user: Session, signal: AbortSignal) => Promise<T>, retainOnRefresh = false) {
   const user = useOutletContext<Session>()
-  const [data, put] = useState<T>()
+  const [snapshot, put] = useState<{ user: Session; data: T; revision: number }>()
+  const data = snapshot?.user === user ? snapshot.data : undefined
+
   const [revision, bump] = useState(0)
+  const refreshing = !!data && snapshot?.revision !== revision
   const [busy, pending] = useState(false)
   const [failure, fail] = useState('')
   const [unknown, block] = useEditorState('unconfirmed', false)
@@ -37,24 +40,26 @@ export function useSystem<T>(load: (user: Session) => Promise<T>) {
   }
   const refresh = () => {
     reset()
-    put(undefined)
+    if (!retainOnRefresh) put(undefined)
     bump((n) => n + 1)
   }
   useEffect(() => {
-    let live = true
-    void load(user)
+    const controller = new AbortController()
+    void load(user, controller.signal)
       .then((value) => {
-        if (live) put(value)
+        if (!controller.signal.aborted) put({ user, data: value, revision })
       })
       .catch(() => {
-        if (live) fail('Chưa tải được dữ liệu. Kiểm tra kết nối và quyền truy cập.')
+        if (controller.signal.aborted) return
+        put(undefined)
+        fail('Chưa tải được dữ liệu. Kiểm tra kết nối và quyền truy cập.')
       })
     return () => {
-      live = false
+      controller.abort()
     }
   }, [revision, load, user])
   async function run<R>(execute: () => Promise<R>, success: string, done: (value: R) => void) {
-    if (uncertain || lock.current) return
+    if (refreshing || uncertain || lock.current) return
     lock.current = true
     pending(true)
     block(true)
@@ -84,6 +89,7 @@ export function useSystem<T>(load: (user: Session) => Promise<T>) {
   return {
     user,
     data,
+    refreshing,
     busy,
     failure,
     uncertain,

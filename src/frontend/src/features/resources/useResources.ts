@@ -1,3 +1,4 @@
+import { workspaceActivity } from '../../apis/session.api'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSaveNotice } from '../../hooks/useNotify'
 import * as api from './api'
@@ -92,8 +93,7 @@ export function useResources() {
     function activity() {
       if (!user || Date.now() - lastActivity.current < 30000) return
       lastActivity.current = Date.now()
-      void api
-        .session(user)
+      void workspaceActivity(user)
         .then((next) => {
           if (!active) return
           if (user.id !== next.id || user.csrfToken !== next.csrfToken || canManage(user) !== canManage(next))

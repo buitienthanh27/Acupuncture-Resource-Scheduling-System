@@ -1,3 +1,4 @@
+import { workspaceActivity } from '../../apis/session.api'
 import { clientHeaders } from '../account/client'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ApiError, readWorkspace, session, writeIntent, save } from '../resources/api'
@@ -97,7 +98,7 @@ export function useDesk(initial = '', queueVisible = false) {
     const activity = () => {
       if (Date.now() - last.current < 30000) return
       last.current = Date.now()
-      void session(user)
+      void workspaceActivity(user)
         .then((next) => {
           if (!live) return
           if (!same(user, next)) return expire()

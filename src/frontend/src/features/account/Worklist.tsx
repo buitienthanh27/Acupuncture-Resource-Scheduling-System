@@ -46,55 +46,86 @@ export function Worklist() {
   const [failed, fail] = useState(false)
   const [switching, change] = useState(false)
   const [attempt, retry] = useState(0)
+  const print = location.search === '?paper=print'
+  const paper =
+    (print || location.search === '?paper=backfill') && user.paper?.includes(print ? 'PAPER_PRINT' : 'PAPER_PREVIEW')
+  const history = location.search === '?history=1' && historyRights(user).visible
+  const standalone = !!paper || history
+  const [reading, setReading] = useState(false)
+  const [manualRevision, advance] = useState(0)
   const refreshJobs = useRef<() => Promise<void>>(undefined)
   useEffect(() => {
     if (choosing) return
     let live = true,
       seq = 0
+    let controller: AbortController | undefined
+    let manual = false
+    setReading(false)
+    if (standalone) set(undefined)
+    const invalidate = () => {
+      ++seq
+      controller?.abort()
+      manual = false
+      setReading(false)
+      set(undefined)
+      fail(true)
+    }
     const read = async () => {
+      if (!live || standalone) return
       const current = ++seq
+      controller?.abort()
+      controller = new AbortController()
       try {
         const data = await request<{ position: string; items: Job[] }>('worklist', {
-          headers: { 'X-ClinicFlow-Viewer': user.id }
+          headers: { 'X-ClinicFlow-Viewer': user.id },
+          signal: controller.signal
         })
         if (!live || seq !== current) return
         if (data.position !== user.position) throw new Error()
+        if (manual) {
+          manual = false
+          advance((n) => n + 1)
+          setReading(false)
+        }
         set(data.items)
         fail(false)
       } catch {
-        if (live && seq === current) {
-          set(undefined)
-          fail(true)
-        }
+        if (live && seq === current) invalidate()
       }
     }
-    refreshJobs.current = read
+    refreshJobs.current = async () => {
+      if (manual || standalone) return
+      manual = true
+      setReading(true)
+      await read()
+    }
     const events = worklistEvents()
     events.onmessage = (event) => {
       try {
         const signal = JSON.parse(event.data)
         if (['ready', 'invalidate', 'resync_required'].includes(signal.type)) void read()
       } catch {
-        ++seq
-        set(undefined)
-        fail(true)
+        if (live) invalidate()
       }
     }
     events.onerror = () => {
       if (live) {
-        ++seq
-        set(undefined)
-        fail(true)
+        invalidate()
         window.dispatchEvent(new Event('focus'))
       }
     }
     // The ready event also arrives on reconnect, so there is no gap before subscribing.
     return () => {
       live = false
+      controller?.abort()
       refreshJobs.current = undefined
       events.close()
     }
-  }, [user, attempt, choosing])
+  }, [user, attempt, choosing, standalone])
+  function refresh() {
+    if (failed || !refreshJobs.current) retry((n) => n + 1)
+    else void refreshJobs.current()
+  }
   async function switchTo(position: string) {
     if (position === user.position) {
       navigate('/worklist', { replace: true })
@@ -139,11 +170,7 @@ export function Worklist() {
         {modal}
       </Frame>
     )
-  const print = location.search === '?paper=print'
-  if (
-    (print || location.search === '?paper=backfill') &&
-    user.paper?.includes(print ? 'PAPER_PRINT' : 'PAPER_PREVIEW')
-  ) {
+  if (paper && user.paper) {
     return (
       <Feedback>
         <PaperDesk
@@ -155,7 +182,7 @@ export function Worklist() {
       </Feedback>
     )
   }
-  if (location.search === '?history=1' && historyRights(user).visible)
+  if (history)
     return (
       <Feedback>
         <HistoryImport user={user} title={names[user.position!]!} />
@@ -169,8 +196,9 @@ export function Worklist() {
             user={user}
             items={items}
             failed={failed}
-            refresh={() => retry((n) => n + 1)}
-            locking={busy || switching}
+            refresh={refresh}
+            tick={manualRevision}
+            locking={busy || switching || reading}
             logout={logout}
             endSession={endSession}
             account={modal}
@@ -183,10 +211,7 @@ export function Worklist() {
             user={user}
             items={items}
             failed={failed}
-            refresh={() => {
-              if (failed || !refreshJobs.current) retry((n) => n + 1)
-              else void refreshJobs.current()
-            }}
+            refresh={refresh}
             locking={busy || switching}
             logout={logout}
             endSession={endSession}

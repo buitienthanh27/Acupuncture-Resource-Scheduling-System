@@ -1,3 +1,4 @@
+import type { Session } from '../../types/session.type'
 import { useState } from 'react'
 import { request } from '../resources/api'
 import { Accounts } from './Accounts'
@@ -34,11 +35,12 @@ interface Active {
   lastSeen: string
   expires: string
 }
-const sessions = () => request<{ sessions: Active[] }>('system/sessions')
+const sessions = (user: Session, signal: AbortSignal) =>
+  request<{ sessions: Active[] }>('system/sessions', { headers: { 'X-ClinicFlow-Viewer': user.id }, signal })
 const time = (v: string) =>
   new Date(v).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', timeStyle: 'short', dateStyle: 'short' })
 function Sessions() {
-  const ui = useSystem(sessions)
+  const ui = useSystem(sessions, true)
   const [query, search] = useState('')
   function revoke(a: Active) {
     ui.confirm.ask({
@@ -65,8 +67,14 @@ function Sessions() {
       ui={ui}
       title='Phiên đăng nhập'
       actions={
-        <button disabled={ui.busy} onClick={ui.refresh}>
-          Cập nhật
+        <button
+          aria-label='Cập nhật'
+          aria-busy={ui.refreshing}
+          aria-disabled={ui.refreshing}
+          disabled={ui.busy}
+          onClick={ui.refreshing ? undefined : ui.refresh}
+        >
+          {ui.refreshing ? 'Đang tải…' : 'Cập nhật'}
         </button>
       }
     >
@@ -90,7 +98,11 @@ function Sessions() {
               {a.current ? (
                 'Phiên này'
               ) : (
-                <button className={s.danger} onClick={() => revoke(a)} disabled={ui.busy || ui.uncertain}>
+                <button
+                  className={s.danger}
+                  onClick={() => revoke(a)}
+                  disabled={ui.busy || ui.refreshing || ui.uncertain}
+                >
                   Thu hồi
                 </button>
               )}

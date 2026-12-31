@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Equipment, Icon, Status, StatusBadge } from '../../features/resources/Art'
 import { duration, useClock, useDeadline } from '../../hooks/useClock'
 import { time, type Bed, type BoardVisit, type Placement } from '../../features/clinical/types'
@@ -20,7 +21,7 @@ type Props = {
   reminder: boolean
   showRoom: boolean
   machine: { code: string; admin: string } | undefined
-  inspect: () => void
+  inspect: (visitId: string) => void
 }
 
 function PhaseTime({ server, end }: { server: number; end: number }) {
@@ -28,7 +29,9 @@ function PhaseTime({ server, end }: { server: number; end: number }) {
   return <b data-due={end <= now}>{end <= now ? 'Quá ' + duration(now - end) : 'Còn ' + duration(end - now)}</b>
 }
 
-export default function DispatchBed({
+export default memo(DispatchBed)
+
+function DispatchBed({
   bed,
   visit,
   proposal,
@@ -88,7 +91,7 @@ export default function DispatchBed({
       disabled={!assigned}
       data-tone={tone}
       data-state={attention ? 'alert' : visit ? 'live' : proposal ? 'plan' : 'empty'}
-      onClick={inspect}
+      onClick={() => inspect(visit?.visitId ?? proposal?.visit ?? '')}
     >
       <span className={s.top}>
         {assigned && art}

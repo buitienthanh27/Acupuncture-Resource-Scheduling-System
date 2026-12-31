@@ -72,7 +72,7 @@ export function PersonPanel({
     })
   }
   return (
-    <aside className={s.panel} aria-label='Hồ sơ bệnh nhân'>
+    <aside tabIndex={-1} className={s.panel} aria-label='Hồ sơ bệnh nhân'>
       <div className={s.panelHeader}>
         <p className={s.context}>Đang xem hồ sơ{outsideResults && ' · Không có trong trang kết quả này'}</p>
         <PatientHeading code={person.internalCode} name={person.displayName}>
@@ -611,7 +611,7 @@ export function VisitPanel({
     }
   }
   return (
-    <aside className={s.panel} aria-label='Chi tiết lượt'>
+    <aside tabIndex={-1} className={s.panel} aria-label='Chi tiết lượt'>
       <div className={s.panelHeader}>
         <PatientHeading code={visit.internalCode} name={visit.displayName}>
           <button disabled={sending} onClick={close} aria-label='Đóng lượt'>

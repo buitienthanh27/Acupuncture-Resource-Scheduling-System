@@ -655,8 +655,13 @@ button.alerts.alerts.alerts,
   font-size: 12px;
   animation: enter var(--motion-base) ease-out;
 }
-.lane button span {
+.lane button > span {
   padding-left: 5px;
+}
+@media (max-width: 760px) {
+  .lane .method {
+    display: none;
+  }
 }
 .lane button[data-plan='true'] {
   background: #daf6e9;
@@ -973,8 +978,13 @@ button.alerts.alerts.alerts,
   height: 32px;
   container-type: inline-size;
   display: block;
+  overflow: clip;
 }
-.dispatch .lane button span {
+.dispatch .lane button > span {
+  position: sticky;
+  left: 110px;
+  width: fit-content;
+  max-width: min(100%, clamp(110px, 100vw - 187px, 340px));
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -983,6 +993,10 @@ button.alerts.alerts.alerts,
 }
 .dispatch .lane button b {
   display: none;
+  position: static;
+  padding: 0;
+  background: transparent;
+  border: none;
   font-size: 11px;
 }
 .dispatch .lane {
@@ -991,8 +1005,17 @@ button.alerts.alerts.alerts,
 .resource {
   min-height: 40px;
 }
+@container (max-width:118px) {
+  .dispatch .lane button[data-late='true'] > span {
+    display: none;
+  }
+  .dispatch .lane button[data-late='true'] b {
+    display: block;
+    text-align: center;
+  }
+}
 @container (max-width:65px) {
-  .dispatch .lane button span {
+  .dispatch .lane button > span {
     display: none;
   }
   .dispatch .lane button b {
@@ -1000,8 +1023,18 @@ button.alerts.alerts.alerts,
     text-align: center;
   }
 }
+@container (max-width:45px) {
+  .dispatch .lane button[data-late='true'] b {
+    font-size: 0;
+  }
+  .dispatch .lane button[data-late='true'] b::after {
+    content: '!';
+    font-size: 12px;
+  }
+}
 @container (max-width:26px) {
-  .dispatch .lane button b {
+  .dispatch .lane button b,
+  .dispatch .lane button[data-late='true'] b {
     display: none;
   }
 }

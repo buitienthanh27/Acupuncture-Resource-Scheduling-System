@@ -2,7 +2,7 @@ import LoadingSkeleton from '../../components/LoadingSkeleton'
 import RecordDiffViewer from '../../components/RecordDiffViewer'
 import SearchSelect from '../../components/SearchSelect'
 import LocalDateField from '../../components/LocalDateField'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { SystemNav } from '../account/SystemLayout'
 import { labels, positions, type Grant } from '../account/system'
@@ -203,6 +203,8 @@ export function Audit() {
   const user = useOutletContext<Session>()
   const [draft, edit] = useState(filters),
     [query, set] = useState(draft)
+  const cache = useRef<{ user: Session; accounts: Account[] } | undefined>(undefined)
+  const [refreshing, pending] = useState(false)
   const [accounts, people] = useState<Account[]>([])
   const [page, update] = useState<Page>()
   const [stack, move] = useState<string[]>([])
@@ -213,7 +215,7 @@ export function Audit() {
   const [selection, select] = useState<Entry>()
   const allowed = canManage(user)
   function clear() {
-    update(undefined)
+    pending(true)
     select(undefined)
     fail('')
   }
@@ -223,22 +225,32 @@ export function Audit() {
     bump((v) => v + 1)
   }
   useEffect(() => {
-    if (!allowed) return
+    if (!allowed) {
+      cache.current = undefined
+      return
+    }
     const control = new AbortController()
     const signal = AbortSignal.any([control.signal, AbortSignal.timeout(15000)])
     const params = new URLSearchParams({ from: query.start + 'T00:00:00+07:00', to: afterDay(query.end), limit: '25' })
     for (const key of ['actorId', 'action', 'entityType'] as const) if (query[key]) params.set(key, query[key])
     const after = stack.at(-1)
     if (after) params.set('after', after)
-    void Promise.all([request<Page>('audit-logs?' + params, { signal }), request<Account[]>('users', { signal })])
+    const headers = { 'X-ClinicFlow-Viewer': user.id }
+    const users =
+      cache.current?.user === user ? cache.current.accounts : request<Account[]>('users', { signal, headers })
+    void Promise.all([request<Page>('audit-logs?' + params, { signal, headers }), users])
       .then(([result, users]) => {
         if (!control.signal.aborted) {
+          cache.current = { user, accounts: users }
+          pending(false)
           update(result)
           people(users)
         }
       })
       .catch((e) => {
         if (control.signal.aborted) return
+        cache.current = undefined
+        pending(false)
         update(undefined)
         select(undefined)
         people([])
@@ -249,7 +261,7 @@ export function Audit() {
         )
       })
     return () => control.abort()
-  }, [allowed, query, stack, revision])
+  }, [allowed, query, stack, revision, user])
   function apply(e: FormEvent) {
     e.preventDefault()
     if (draft.start > draft.end) {
@@ -268,7 +280,16 @@ export function Audit() {
   }
   const selected = selection && page?.items.find((e) => e.id === selection.id)
   return (
-    <DeskPage section='audit' user={user} readOnly={false} busy={false} refresh={refresh}>
+    <DeskPage
+      section='audit'
+      user={user}
+      readOnly={false}
+      busy={false}
+      refresh={() => {
+        cache.current = undefined
+        refresh()
+      }}
+    >
       {!allowed || error === 'denied' ? (
         <main className={s.center}>
           <Denied />
@@ -353,7 +374,9 @@ export function Audit() {
                 ))}
               </SearchSelect>
             </label>
-            <button className={base.primary}>Lọc</button>
+            <button className={base.primary} aria-busy={refreshing} aria-label='Lọc'>
+              {refreshing ? 'Đang lọc…' : 'Lọc'}
+            </button>
             <button
               type='button'
               onClick={() => {
@@ -381,7 +404,14 @@ export function Audit() {
             <LoadingSkeleton variant='list' label='Đang đọc nhật ký…' />
           ) : (
             <>
-              <div className={s.table} role='region' aria-label='Lịch sử thao tác' tabIndex={0}>
+              <div
+                className={s.table}
+                inert={refreshing}
+                aria-busy={refreshing}
+                role='region'
+                aria-label='Lịch sử thao tác'
+                tabIndex={0}
+              >
                 {page.items.length ? (
                   <table>
                     <thead>
@@ -423,11 +453,17 @@ export function Audit() {
               </div>
               <footer>
                 <small>
-                  Trang {stack.length + 1} · {page.items.length} sự kiện
+                  {refreshing ? (
+                    'Đang cập nhật · Kết quả lần trước'
+                  ) : (
+                    <>
+                      Trang {stack.length + 1} · {page.items.length} sự kiện
+                    </>
+                  )}
                 </small>
                 <div className={s.actions}>
                   <button
-                    disabled={!stack.length}
+                    disabled={refreshing || !stack.length}
                     onClick={() => {
                       clear()
                       move(stack.slice(0, -1))
@@ -436,7 +472,7 @@ export function Audit() {
                     Trang trước
                   </button>
                   <button
-                    disabled={!page.next}
+                    disabled={refreshing || !page.next}
                     onClick={() => {
                       if (page.next) {
                         clear()

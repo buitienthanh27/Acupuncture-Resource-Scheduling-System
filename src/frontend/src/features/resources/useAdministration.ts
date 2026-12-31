@@ -1,3 +1,4 @@
+import { workspaceActivity } from '../../apis/session.api'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSaveNotice } from '../../hooks/useNotify'
 import { ApiError, readWorkspace, session, save, type writeIntent, type Version } from './api'
@@ -125,7 +126,7 @@ export function useAdministration(source: Source) {
     const active = () => {
       if (Date.now() - last.current < 30000) return
       last.current = Date.now()
-      void session(user)
+      void workspaceActivity(user)
         .then((next) => {
           if (!live) return
           if (changedUser(next, user)) return expire()

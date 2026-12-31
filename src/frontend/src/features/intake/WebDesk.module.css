@@ -772,6 +772,25 @@ dialog[open]:has(> .activity) > :not(.activity) {
   color: var(--cf-secondary);
   padding-bottom: 6px;
 }
+.selectedContext {
+  display: none;
+}
+.directory[aria-busy='true'] {
+  color: var(--cf-secondary);
+}
+.panel {
+  scroll-margin-top: var(--cf-space);
+}
+@media (max-width: 900px) {
+  .selectedContext {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .searchBar small {
+    min-height: 2lh;
+  }
+}
 .directory {
   width: 100%;
   table-layout: fixed;

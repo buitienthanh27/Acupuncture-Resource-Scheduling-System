@@ -337,7 +337,8 @@ export function useBoard(user: Session, expire: () => void) {
   )
   function reload() {
     open()
-    void refresh()
+    tell('')
+    void refresh('', true)
   }
   async function send(intent: Intent) {
     if (!board || writing.current || loading || stale || offline || !access.lead || !intent.reason.trim()) return

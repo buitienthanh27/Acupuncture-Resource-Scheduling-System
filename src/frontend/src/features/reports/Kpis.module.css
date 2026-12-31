@@ -542,15 +542,26 @@ header.top {
     font-size: 13px;
     color: var(--cf-secondary);
   }
-  .metrics td:first-child,
-  .metrics th:first-child {
-    position: sticky;
-    left: 0;
-    background: var(--cf-surface);
-    box-shadow: 1px 0 var(--cf-rule);
+  main[data-report='kpis'] .metrics {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
   }
-  .metrics th:first-child {
-    z-index: 2;
-    background: var(--cf-selection-surface);
+  .metrics :is(th, td):nth-child(3),
+  .metrics :is(th, td):nth-child(4) {
+    display: none;
   }
+  .metrics :is(th, td):last-child {
+    width: 28%;
+  }
+  .metrics :is(th, td) {
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
+  }
+  .metrics meter {
+    max-width: 100%;
+  }
+}
+.results {
+  display: contents;
 }

@@ -5,10 +5,11 @@ import type { Session } from '../../types/session.type'
 import { ApiError, request } from '../resources/api'
 import s from '../account/Desk.module.css'
 
-export function useReport<T>(path: string, revision: number) {
-  const [response, set] = useState<{ key: string; data?: T; error?: string }>()
-  const viewer = useOutletContext<Session>().id
-  const key = viewer + '|' + revision + '|' + path
+export function useReport<T>(path: string, revision: number, keepList = false) {
+  const [response, set] = useState<{ scope: string; key: string; data?: T; error?: string }>()
+  const { id: viewer, position, roles } = useOutletContext<Session>()
+  const scope = JSON.stringify([viewer, position, roles, path.split('?')[0]])
+  const key = scope + '|' + revision + '|' + path
   useEffect(() => {
     const cancel = new AbortController()
     void request<T>('reports/' + path, {
@@ -16,12 +17,13 @@ export function useReport<T>(path: string, revision: number) {
       signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(15000)])
     })
       .then((data) => {
-        if (!cancel.signal.aborted) set({ key, data })
+        if (!cancel.signal.aborted) set({ scope, key, data })
       })
       .catch((e) => {
         if (cancel.signal.aborted) return
         const status = e instanceof ApiError ? e.status : 0
         set({
+          scope,
           key,
           error:
             status === 403
@@ -32,13 +34,20 @@ export function useReport<T>(path: string, revision: number) {
         })
       })
     return () => cancel.abort()
-  }, [path, key, viewer])
+  }, [path, key, viewer, scope])
   const current = response?.key === key ? response : null
+  // Only lists can retain a read-only snapshot. Detail requests must never show a different person.
+  const previous = keepList && !current && response?.scope === scope ? response.data : undefined
   return {
-    data: current?.data,
+    refreshing: previous !== undefined,
+    data: current?.data ?? previous,
     feedback: current?.error ? (
       <p role='alert' className={s.alert}>
         {current.error}
+      </p>
+    ) : previous !== undefined ? (
+      <p role='status' className={s.note}>
+        Đang cập nhật. Bên dưới là kết quả lần trước.
       </p>
     ) : !current ? (
       <LoadingSkeleton layout='reports' variant='list' label='Đang đọc báo cáo…' />

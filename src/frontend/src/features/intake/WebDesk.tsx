@@ -84,7 +84,7 @@ export function WebDesk({
     [stationError, failStation] = useState('')
   const [tab, setTab] = useEditorState<Tab>('patients-tab', 'desk')
   const [term, search] = useState('')
-  const [directory, listed] = useState<Directory>(),
+  const [directory, listed] = useState<Directory & { term: string; afterCode: string | undefined; canRead: boolean }>(),
     [cursor, setCursor] = useState<string[]>([])
   const [fetchError, failFetch] = useState(''),
     [refreshCount, reload] = useState(0)
@@ -157,8 +157,13 @@ export function WebDesk({
   const canTrack = !!(state?.actions?.includes('TRACK_OPEN_COURSES') && items)
   const afterCode = cursor.at(-1)
   const showDirectory = canLookup && (tab === 'people' || (tab === 'desk' && !!term.trim()))
+  const searching = showDirectory && (!directory || directory.term !== term || directory.afterCode !== afterCode)
   const target = comparison?.person
-  const latest = comparison?.fromList ? directory?.items.find((row) => row.id === target?.id) : person
+  const latest = comparison?.fromList
+    ? searching
+      ? undefined
+      : directory?.items.find((row) => row.id === target?.id)
+    : person
   // A refresh must never substitute another identity, course or shift in an open confirmation.
   const valid = !!(
     target &&
@@ -192,7 +197,7 @@ export function WebDesk({
         void deskPost<Directory>(user, 'patients/directory', { term, afterCode }, undefined, controller.signal)
           .then((value) => {
             if (!controller.signal.aborted) {
-              listed(value)
+              listed({ ...value, term, afterCode, canRead })
               failFetch('')
               pick((current) =>
                 current ? (value.items.find((candidate) => candidate.id === current.id) ?? current) : current
@@ -250,7 +255,6 @@ export function WebDesk({
   function searchFor(value: string) {
     search(value)
     setCursor([])
-    listed(undefined)
     failFetch('')
   }
   function closePerson() {
@@ -265,7 +269,19 @@ export function WebDesk({
         )?.focus()
     })
   }
+  // Move focus only on a deliberate selection, never on a background refresh.
+  function revealPanel() {
+    if (!window.matchMedia('(max-width: 900px)').matches) return
+    requestAnimationFrame(() => {
+      const panel = resultsRef.current?.parentElement?.querySelector('aside')
+      if (!panel || panel.closest('[inert]')) return
+      panel.focus({ preventScroll: true })
+      const main = panel.closest('main')
+      if (main) main.scrollTop += panel.getBoundingClientRect().top - main.getBoundingClientRect().top - 12
+    })
+  }
   function select(p: Person) {
+    revealPanel()
     pick(p)
     openVisit(undefined)
     report('')
@@ -276,6 +292,7 @@ export function WebDesk({
     failFetch('')
   }
   function viewVisit(row: { visitId: string; displayName: string; internalCode: string }) {
+    revealPanel()
     openVisit(row)
     pick(undefined)
   }
@@ -480,13 +497,15 @@ export function WebDesk({
         <EmptyState title='Chưa có quyền tra cứu hồ sơ' />
       ) : fetchError ? (
         <p role='alert'>{fetchError}</p>
-      ) : !directory ? (
-        <LoadingSkeleton label='Đang tìm hồ sơ…' />
-      ) : !directory.items.length ? (
+      ) : !directory || directory.canRead !== canRead ? (
+        tab === 'people' && !term ? (
+          <LoadingSkeleton label='Đang tìm hồ sơ…' />
+        ) : null
+      ) : !directory.items.length && !searching ? (
         <EmptyState title='Chưa tìm thấy hồ sơ' />
       ) : (
         <>
-          <table className={s.directory} aria-label='Danh sách bệnh nhân'>
+          <table inert={searching} aria-busy={searching} className={s.directory} aria-label='Danh sách bệnh nhân'>
             <thead>
               <tr>
                 <th scope='col'>Bệnh nhân</th>
@@ -600,16 +619,11 @@ export function WebDesk({
             </tbody>
           </table>
           {pager(
-            () => {
-              listed(undefined)
-              setCursor(cursor.slice(0, -1))
-            },
-            () => {
-              listed(undefined)
-              setCursor([...cursor, directory.nextCode!])
-            },
+            () => setCursor(cursor.slice(0, -1)),
+            () => setCursor([...cursor, directory.nextCode!]),
             !!cursor.length,
-            !!directory.nextCode
+            !!directory.nextCode,
+            searching
           )}
         </>
       )}
@@ -626,11 +640,16 @@ export function WebDesk({
           maxLength={120}
           value={term}
           placeholder='Tìm theo mã hoặc họ tên'
+          aria-busy={searching && !fetchError}
           aria-describedby='patient-search-help'
           autoComplete='off'
           onChange={(e) => searchFor(e.target.value)}
         />
-        <small id='patient-search-help'>Cũng có thể tìm theo điện thoại, ngày sinh hoặc căn cước.</small>
+        <small id='patient-search-help' role='status'>
+          {searching && !fetchError && (directory || term)
+            ? 'Đang tìm hồ sơ…'
+            : 'Cũng có thể tìm theo điện thoại, ngày sinh hoặc căn cước.'}
+        </small>
       </label>
       {can('CREATE_PATIENT') && (
         <button
@@ -649,6 +668,13 @@ export function WebDesk({
   const appliedFilter = today?.filter ?? filter
   const changingPage = !!today && (today.filter !== filter || today.offset !== offset)
   const total = today && (appliedFilter === 'ALL' ? allVisits : (today.counts[appliedFilter] ?? 0))
+  const outsideResults =
+    !!person &&
+    tab === 'today' &&
+    !!today &&
+    !fetchError &&
+    !changingPage &&
+    !today.items.some((row) => row.patientId === person.id)
   function leave(action: () => void) {
     if (writing) return
     if (pending)
@@ -724,7 +750,7 @@ export function WebDesk({
             ref={resultsRef}
             className={s.results}
             onKeyDown={(event) => {
-              if (showDirectory && !writing && !pending && !fetchError && directory)
+              if (showDirectory && !searching && !writing && !pending && !fetchError && directory)
                 navigateResults(event, !afterCode && !directory.nextCode)
             }}
           >
@@ -804,6 +830,11 @@ export function WebDesk({
                             lượt đang có mặt
                           </p>
                         )}
+                        {outsideResults && person && (
+                          <p className={s.selectedContext} role='status'>
+                            Hồ sơ đang mở · {person.displayName} ({person.internalCode}) ngoài kết quả này
+                          </p>
+                        )}
                         <div className={s.filters} role='group' aria-label='Lọc lượt hôm nay'>
                           {(Object.keys(filters) as TodayFilter[]).map((key) => (
                             <button
@@ -873,13 +904,7 @@ export function WebDesk({
             <PersonPanel
               key={person.id + ':' + person.version}
               person={person}
-              outsideResults={
-                tab === 'today' &&
-                !!today &&
-                !fetchError &&
-                !changingPage &&
-                !today.items.some((row) => row.patientId === person.id)
-              }
+              outsideResults={outsideResults}
               user={user}
               state={state}
               compare={() => compare({ person, state, fromList: false })}

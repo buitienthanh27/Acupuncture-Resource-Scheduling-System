@@ -586,7 +586,11 @@ export function Kpis({ revision, reload }: { revision: number; reload(): void })
   const [dirty, edit] = useState(false)
   const [notice, notify] = useState('')
   const { from, to } = criteria(range)
-  const { data: d, feedback } = useReport<Metrics>('kpis?' + new URLSearchParams({ from, to }), revision)
+  const {
+    data: d,
+    feedback,
+    refreshing
+  } = useReport<Metrics>('kpis?' + new URLSearchParams({ from, to }), revision, true)
   return (
     <>
       <header className={k.top}>
@@ -605,7 +609,7 @@ export function Kpis({ revision, reload }: { revision: number; reload(): void })
             reload()
           }}
         />
-        <button className={base.primary} disabled={!d || dirty} onClick={() => save(true)}>
+        <button className={base.primary} disabled={!d || dirty || refreshing} onClick={() => save(true)}>
           Xuất tổng hợp
         </button>
       </header>
@@ -617,7 +621,7 @@ export function Kpis({ revision, reload }: { revision: number; reload(): void })
         </p>
       )}
       {d && !dirty && (
-        <>
+        <div className={k.results} inert={refreshing} aria-busy={refreshing}>
           <div className={k.views} role='group' aria-label='Nội dung KPI'>
             <button aria-pressed={view === 'summary'} onClick={() => switchView('summary')}>
               Tổng quan
@@ -666,7 +670,7 @@ export function Kpis({ revision, reload }: { revision: number; reload(): void })
                   {d.missing.exits > 0 && (
                     <p className={s.note}>{d.missing.exits} lượt rời hàng chưa có đủ mốc để thống kê.</p>
                   )}
-                  <p className={k.scrollHint}>Cuộn ngang để xem căn cứ, nguồn và cách tính.</p>
+                  <p className={k.scrollHint}>Chọn Cách tính để xem căn cứ và nguồn của từng chỉ số.</p>
                   <div className={s.table} tabIndex={0} role='region' aria-label='Bảng chỉ số'>
                     <table className={k.metrics}>
                       <thead>
@@ -704,7 +708,7 @@ export function Kpis({ revision, reload }: { revision: number; reload(): void })
               )}
             </>
           )}
-          {show && (
+          {!refreshing && show && (
             <Drawer title={show[0]} sub={stamp(range)} close={() => expand(undefined)}>
               <dl className={s.detail}>
                 <dt>Giá trị</dt>
@@ -717,7 +721,7 @@ export function Kpis({ revision, reload }: { revision: number; reload(): void })
               <p>{show[5]}</p>
             </Drawer>
           )}
-          {saving && (
+          {!refreshing && saving && (
             <Export
               data={d}
               close={(message) => {
@@ -726,7 +730,7 @@ export function Kpis({ revision, reload }: { revision: number; reload(): void })
               }}
             />
           )}
-        </>
+        </div>
       )}
     </>
   )

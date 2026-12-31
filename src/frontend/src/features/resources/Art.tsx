@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import sprite from './equipment.svg'
 import { usage, type Bed } from './resources'
 import s from './Resources.module.css'
@@ -39,7 +39,7 @@ const paths = {
   book: 'M6 3h13v18H6a3 3 0 0 1-2-3V6q0-3 2-3ZM5 17h14M9 8h6'
 }
 
-export function Icon({ name }: { name: keyof typeof paths }) {
+export const Icon = memo(function Icon({ name }: { name: keyof typeof paths }) {
   return (
     <svg
       width='19'
@@ -55,7 +55,7 @@ export function Icon({ name }: { name: keyof typeof paths }) {
       <path d={paths[name]} />
     </svg>
   )
-}
+})
 
 const symbols = { READY: 'ready', RESERVED: 'time', CLEANING: 'clean', IN_TREATMENT: 'work' } as const
 export function StatusBadge({ state, children }: { state: string; children: ReactNode }) {

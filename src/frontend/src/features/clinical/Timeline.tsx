@@ -81,7 +81,24 @@ export function Timeline({ data, beds, all, plans, caption, axis, select, select
       e.scrollLeft = point * (range - 110) - timeAnchor(width)
     })
     watcher.observe(e)
-    return () => watcher.disconnect()
+    // Leave partially obscured tick labels out of the pinned gutter, even during manual scrolling.
+    const labels =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                const tick = entry.target as HTMLElement
+                tick.style.visibility = entry.intersectionRatio < 0.99 ? 'hidden' : ''
+              }
+            },
+            { root: e, rootMargin: '0px 0px 0px -110px', threshold: 0.99 }
+          )
+    e.querySelectorAll('[data-time-axis] small').forEach((label) => labels?.observe(label))
+    return () => {
+      labels?.disconnect()
+      watcher.disconnect()
+    }
   }, [scale, start, end])
   if (!start || !end || end <= start) return <p>Chưa có ca làm việc.</p>
   const visible = new Set(beds.map((b) => b.id))
@@ -201,7 +218,7 @@ export function Timeline({ data, beds, all, plans, caption, axis, select, select
       {detail && <div className={w.timelineDetail}>{describe(detail)}</div>}
       <div className={w.schedule} role='region' aria-label='Lịch trong ca' ref={grid} tabIndex={0}>
         <div className={w.graph} style={{ minWidth: 110 + Math.max(1, (end - start) / (scale * minute)) * 80 }}>
-          <div className={w.axis}>
+          <div className={w.axis} data-time-axis>
             <b>{axis === 'bed' ? 'Giường' : axis === 'staff' ? 'Nhân viên' : 'Máy'}</b>
             <div>
               {ticks
@@ -256,11 +273,16 @@ export function Timeline({ data, beds, all, plans, caption, axis, select, select
                         >
                           <span>
                             {p.late ? 'Quá giờ · ' : p.live ? 'Đang làm · ' : ''}
-                            {overview
-                              ? caption(p.visit).split(' · ')[0] + ' · ' + p.method
-                              : (p.kind === 'DIRECT' ? p.method : names[p.kind]) + ' · ' + caption(p.visit)}
+                            {overview ? (
+                              <>
+                                {caption(p.visit).split(' · ')[0]}
+                                <span className={w.method}> · {p.method}</span>
+                              </>
+                            ) : (
+                              (p.kind === 'DIRECT' ? p.method : names[p.kind]) + ' · ' + caption(p.visit)
+                            )}
                           </span>
-                          <b>{p.late ? '!' : overview ? 'Lượt' : compact[p.kind]}</b>
+                          <b>{p.late ? 'Quá giờ' : overview ? 'Lượt' : compact[p.kind]}</b>
                         </button>
                       )
                     })}

@@ -7,7 +7,7 @@ import DispatchGaps, { TimeBudget } from '../../components/DispatchGaps'
 import useDispatchGaps from '../../hooks/useDispatchGaps'
 import WorkPreferences from '../../components/WorkPreferences'
 import StaffingReason from '../../components/StaffingReason'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useEditorState } from '../account/EditorMemory'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import { navigateResults } from '../../utils/navigateResults'
@@ -232,10 +232,10 @@ export function Dispatch({
   const [drawer, open] = useState<'visit' | 'guide' | 'gaps' | 'alerts' | 'absent' | 'due' | 'tasks' | null>(null)
   const manageTasks = can(data, 'WORK_PREFERENCES') && !!data.tasks
   const [proxyStep, chooseProxy] = useState<string | null>(null)
-  function inspect(id: string) {
+  const inspect = useCallback((id: string) => {
     choose(id)
     open('visit')
-  }
+  }, [])
   useEffect(() => {
     if (map && screen === 0 && pendingFocus.current) {
       pendingFocus.current = false
@@ -270,7 +270,7 @@ export function Dispatch({
   const plans = [...(plan?.immediate ?? []), ...(plan?.future ?? [])]
   const proposal = (v: BoardVisit) => plans.find((p) => p.visit === v.visitId)
   const bed = (id: string | null) => data.beds.find((x) => x.id === id)
-  const name = (id: string) => data.staff.find((x) => x.id === id)?.name ?? 'Chưa giao'
+  const name = useCallback((id: string) => data.staff.find((x) => x.id === id)?.name ?? 'Chưa giao', [data.staff])
   const caption = (id: string) => {
     const j = byId.get(id)
     return j ? j.patientCode + ' · ' + j.patientName : 'Đang cập nhật'
@@ -647,7 +647,7 @@ export function Dispatch({
                       reminder={reminders.has(id)}
                       showRoom={screen === 2}
                       machine={data.machines.find((m) => m.location === x.id)}
-                      inspect={() => inspect(id)}
+                      inspect={inspect}
                     />
                   )
                 })}

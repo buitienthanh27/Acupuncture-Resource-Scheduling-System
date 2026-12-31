@@ -91,7 +91,8 @@ export function CourseTracking({
     collapse()
     setCursors([])
   }
-  const page = current?.page
+  const refreshing = !!result?.page && !current
+  const page = result?.page
   const next = page?.next
   const pending = dates.from !== range.from || dates.to !== range.to
   const applied =
@@ -183,9 +184,13 @@ export function CourseTracking({
         ))}
       </div>
       <div className={s.rangeInfo} role='status'>
-        {page && <span>{page.items.length} đợt trên trang</span>}
+        {refreshing ? (
+          <strong>Đang cập nhật · Kết quả lần trước</strong>
+        ) : (
+          page && <span>{page.items.length} đợt trên trang</span>
+        )}
         {pending && <strong>Chưa áp dụng ngày mới</strong>}
-        {page && <span>Tính đến {displayDay(page.asOf)}</span>}
+        {page && !refreshing && <span>Tính đến {displayDay(page.asOf)}</span>}
       </div>
       {current?.error ? (
         <div role='alert'>
@@ -208,7 +213,7 @@ export function CourseTracking({
             <span>Mốc đối chiếu</span>
             <span>Tình trạng</span>
           </div>
-          <ul className={s.followList} aria-label='Danh sách đợt mở'>
+          <ul inert={refreshing} aria-busy={refreshing} className={s.followList} aria-label='Danh sách đợt mở'>
             {page.items.map((item) => (
               <li key={item.courseId}>
                 <div>
@@ -231,11 +236,11 @@ export function CourseTracking({
       )}
       {(after || next) && (
         <nav className={s.pagination} aria-label='Trang theo dõi'>
-          <button disabled={!after || !page} onClick={() => setCursors(cursors.slice(0, -1))}>
+          <button disabled={refreshing || !after || !page} onClick={() => setCursors(cursors.slice(0, -1))}>
             Trang trước
           </button>
           <button
-            disabled={!next}
+            disabled={refreshing || !next}
             onClick={() => {
               if (next) setCursors([...cursors, next])
             }}

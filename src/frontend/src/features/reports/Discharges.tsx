@@ -115,11 +115,11 @@ export function Discharges({ revision, save }: { revision: number; save: (filter
   const [expanded, expand] = useState(false)
   const [selected, open] = useState<string>()
   const path = 'discharges?' + new URLSearchParams(filter)
-  const { data, feedback } = useReport<{
+  const { data, feedback, refreshing } = useReport<{
     rows: Course[]
     more: boolean
     summary: { waiting: number; discharged: number; trend: ActivitySeries }
-  }>(path + '&page=' + page, revision + version)
+  }>(path + '&page=' + page, revision + version, true)
   const invalid = !draft.from || !draft.to || draft.from > draft.to
   const datesChanged = draft.from !== filter.from || draft.to !== filter.to
   const dirty = datesChanged || draft.status !== filter.status
@@ -142,7 +142,7 @@ export function Discharges({ revision, save }: { revision: number; save: (filter
           <h1>Bệnh nhân ra viện</h1>
           <small>Hồ sơ đang chờ được lọc theo ngày hoàn thiện.</small>
         </div>
-        <button className={base.primary} disabled={!ready} onClick={() => save(filter)}>
+        <button className={base.primary} disabled={!ready || refreshing} onClick={() => save(filter)}>
           Lưu Excel
         </button>
       </header>
@@ -241,7 +241,7 @@ export function Discharges({ revision, save }: { revision: number; save: (filter
           />
         </ReportFigures>
       )}
-      <div className={s.table}>
+      <div className={s.table} inert={refreshing} aria-busy={refreshing}>
         {ready &&
           data &&
           (!data.rows.length ? (
@@ -294,7 +294,7 @@ export function Discharges({ revision, save }: { revision: number; save: (filter
           ))}
       </div>
       {ready && data && (page > 1 || data.more) && (
-        <footer>
+        <footer inert={refreshing}>
           <button disabled={page === 1} onClick={() => show(page - 1)}>
             Trước
           </button>

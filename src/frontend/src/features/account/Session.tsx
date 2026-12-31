@@ -9,7 +9,7 @@ import sign from './SignIn.module.css'
 import mark from '../../app/mark.svg'
 import base from '../resources/Resources.module.css'
 import s from './Desk.module.css'
-import { write } from '../../apis/session.api'
+import { reportActivity } from '../../apis/session.api'
 import { useLogout } from '../../hooks/useLogout'
 
 export function Frame({ children, note, wide = false }: { children: ReactNode; note: string; wide?: boolean }) {
@@ -192,8 +192,7 @@ export function Guard() {
     }
     async function check(active: boolean) {
       try {
-        const next =
-          active && current ? await write<Session>('auth/activity', {}, current) : await request<Session>('auth/me')
+        const next = active && current ? await reportActivity(current) : await request<Session>('auth/me')
         if (!live) return false
         const delay = Math.min(next.expires, next.idleUntil) - Date.now()
         const old = prior.current

@@ -93,6 +93,7 @@ export function Clinical({
   items,
   failed,
   refresh,
+  tick,
   locking,
   logout,
   endSession,
@@ -105,6 +106,7 @@ export function Clinical({
   items: Job[] | undefined
   failed: boolean
   refresh: () => void
+  tick: number
   locking: boolean
   logout: () => void
   endSession: () => void
@@ -116,8 +118,7 @@ export function Clinical({
   const position = user.position!
   const [selection, select] = useEditorState('clinical-visit-' + position, '')
   const [draft, edit] = useEditorState('clinical-dirty-' + position, false)
-  const [pending, writing] = useState(false),
-    [tick, reload] = useState(0)
+  const [pending, writing] = useState(false)
   const busy = locking || pending
   const inFlight = useRef(false)
   const [notice, report] = useSaveNotice()
@@ -224,10 +225,8 @@ export function Clinical({
       }),
     [user.csrfToken, user.id]
   )
-  const refreshAll = () => {
-    reload((n) => n + 1)
-    refresh()
-  }
+  // The new roster and manual revision arrive together, triggering one read per active view.
+  const refreshAll = refresh
   const send: Send = async (source, command, message) => {
     if (busy || inFlight.current) return false
     inFlight.current = true
