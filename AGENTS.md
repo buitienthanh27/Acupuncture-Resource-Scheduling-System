@@ -5,7 +5,7 @@
 ## Cách ra quyết định
 
 - Xác minh câu hỏi bằng mã, spec hoặc kiểm thử. Nêu giới hạn và phản biện có căn cứ, đề xuất 2–3 lựa chọn khi cần quyết định. Câu hỏi không tự cho phép sửa. Tiếp tục phần đã giao và không hỏi lại việc đã chốt.
-- Ưu tiên Hệ thống. Một website, một đăng nhập, JWT Access Token, Refresh Token và RBAC theo hành động, vị trí đang dùng và đối tượng được giao. Không cộng quyền, tự cấp quyền mới, suy ra đi làm từ đăng nhập hoặc nhầm người ghi với người thực hiện. Tạm hoãn tính công và vật tư y tế.
+- Ưu tiên Hệ thống. Một website, một đăng nhập, JWT Access Token, Refresh Token và RBAC theo hành động, vị trí đang dùng và đối tượng được giao. Không cộng quyền, tự cấp quyền mới, suy ra đi làm từ đăng nhập hoặc nhầm người ghi với người thực hiện. Sau 1.6A mở lại các phần đã hoãn trên local, ưu tiên giá dịch vụ và phân bổ nội bộ theo W8 và POS-20–22. Chưa tự cấp quyền kho, lưu ảnh hay suy ra lương, thu tiền hoặc thanh toán bảo hiểm.
 - Giữ 5 tầng chung trong `src/backend`, hợp đồng công khai giữa các miền, chỉ chủ bảng ghi. Giao dịch dùng `PgUnitOfWork`, khóa và kiểm lại quyền, chống lặp và ghi nhật ký trong giao dịch, phát SSE sau commit. Xem [kiến trúc](Docs/architecture/03-backend-lld.md) đúng phần cần sửa.
 - Theo [quy trình](Docs/process/handbook.md) và `karpathy-guidelines`. OpenSpec dùng explore → update/propose → apply → verify theo giai đoạn. Kiểm phạm vi, Git và phụ thuộc trước apply. Không tự commit, push, archive change hay phát hành. Giữ thay đổi khác của người dùng.
 - Đọc [G1–G4](Docs/process/oc07-gates-local.md) khi rà chuyển tiếp, thử chứng thư, đo tải hoặc chuẩn bị phát hành. Phê duyệt A chỉ mở kiểm local theo nhóm. Tách phép đo thăm dò khỏi nghiệm thu theo ngưỡng đã duyệt.

@@ -253,6 +253,26 @@ export interface PriceVersionPort<Tx> {
   ): Promise<readonly (MachinePriceRequest & { amountVnd: string })[]>
 }
 
+export type ServiceKey = { kind: 'EXAM' } | { kind: 'PROCEDURE'; procedureId: string }
+export type ServicePrice = ServiceKey & {
+  readonly id: string
+  readonly version: number
+  readonly amountVnd: string
+  readonly from: number
+  readonly until: number | null
+}
+export interface ServiceRatePort<Tx> {
+  // The catalogue serializes writes for the same service and pins the versions at actual start.
+  rates(
+    tx: Tx,
+    key: ServiceKey,
+    start: number
+  ): Promise<{
+    prices: readonly ServicePrice[]
+    policies: readonly { mode: 'A' | 'C'; version: number; changedAt: number }[]
+  }>
+}
+
 export interface DispatchCatalog<Tx> {
   scheduling(tx: Tx): Promise<{
     mode: 'AUTO_ASSIGN' | 'RECOMMEND_ONLY'

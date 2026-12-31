@@ -81,6 +81,35 @@ export interface MachineUseFact extends ServiceSnapshot {
 export interface ServiceFactsPort<Tx> {
   machineUses(tx: Tx, snapshot: ServiceSnapshot): Promise<readonly MachineUseFact[]>
 }
+
+// Clinical supplies the actual execution, never a package, a plan or the login of the recorder.
+export interface ServiceWork {
+  readonly phaseId: string
+  readonly employeeId: string
+  readonly role: 'DIRECT' | 'SUPERVISION' | 'RECORDER' | 'TRANSPORT' | 'CLEANUP' | 'ASSIGNED'
+  readonly start: number
+  readonly end: number
+}
+export type ServiceEvent = {
+  readonly id: string
+  readonly visitId: string
+  readonly actualStart: number | null
+  readonly completedAt: number | null
+  readonly work: readonly ServiceWork[]
+  readonly gaps: readonly { phaseId: string; start: number; end: number }[]
+} & (
+  | { kind: 'EXAM'; status: 'WAITING' | 'DRAFT' | 'RESULT_SAVED' | 'SUPPLEMENT'; finishedBy: string | null }
+  | {
+      kind: 'PROCEDURE'
+      procedureId: string
+      status: 'PLANNED' | 'RUNNING' | 'INTERRUPTED' | 'COMPLETED'
+      primary: { phaseId: string; finishedBy: string | null } | null
+    }
+)
+export interface ServiceValuePort<Tx> {
+  // Only for the clinical writer, within the transaction that saves the result.
+  completed(tx: Tx, source: ServiceEvent): Promise<void>
+}
 export interface DailyFilter {
   date: string
   employeeId?: string | undefined

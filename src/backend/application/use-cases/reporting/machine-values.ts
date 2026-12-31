@@ -80,6 +80,7 @@ export async function machineValueLines(d: Sources, tx: Tx, actor: string, snaps
       useId: u.useId,
       executionId: u.executionId,
       machineId: u.machineId,
+      completedAt: u.completedAt!,
       pricing: u.pricing,
       amountVnd: amounts.get(u.useId) ?? null
     }))

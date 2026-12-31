@@ -1,6 +1,8 @@
-# OC-07 · 17 mục vừa có phần đang dùng vừa có phần hoãn
+# OC-07 · 15 mục có phần mở lại
 
-Đối chiếu trên bản làm việc sau 0145509, ngày 30/12/2026. [Danh sách 73 mục](oc07-onsite-remaining.md) giữ nguyên. [Kịch bản OpenSpec](../../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md). Toàn bộ kiểm thử dùng dữ liệu giả. Hai trạm trong báo cáo là các phiên riêng trên một máy.
+31/12/2026 · Đã kiểm [4.35 về quyền giao tệp và 4.42 về giá máy](oc07-service-values.md), nối tiếp [phần vận hành](oc07-442-reporting.md). Bảng dưới chỉ còn mã mở. Các nhận xét về phần hoãn ghi nhận phạm vi tại ngày kiểm cũ.
+
+Đối chiếu trên bản làm việc sau 0145509, ngày 30/12/2026. [Danh sách hiện hành](oc07-onsite-remaining.md) được cập nhật riêng. [Kịch bản OpenSpec](../../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md). Toàn bộ kiểm thử dùng dữ liệu giả. Hai trạm trong báo cáo là các phiên riêng trên một máy.
 
 [Đợt kiểm sau d5b8954](oc07-mixed-concurrency.md) cập nhật kết quả cho 17 mã, gồm tệp đang chờ xác nhận, bàn giao giữa lúc tải, kiểm quyền trên bản phục hồi và 20 phiên báo cáo.
 
@@ -26,13 +28,11 @@ Bổ sung sau c7164ce cho 5.24, 6.21, 7.46 và 8.15 · [Tải bản trước, xu
 | 5.14 | POS-17 kiểm bổ sung và đính chính định danh theo phiên bản, chứng cứ, quyền riêng | Chính sách ảnh và thời hạn lưu |
 | 6.15 | Quyền theo dõi đợt, [quyền Excel](oc07-workbook-access.md), từ chối sai trạm, sai người, sai đợt và phiên đã thu hồi. Phản hồi W9 hạn chế lưu đệm | Ảnh thu nhỏ và vòng đời ảnh |
 | 1.17 | [Ưu tiên nhân viên](../../../tests/unit/oc07-staff-priority.test.ts) so một và hai lần đổi khi cùng điều kiện | ADR-0005 và phiên bản phân bổ tiền |
-| 4.35 | POS-24 kiểm lại khi ghi và trước giao tệp, không coi tệp bị từ chối là đã lưu | Tổ hợp công tắc tính tiền |
 | 6.18 | Chặn yêu cầu cũ trước SSE, trường hợp quyền đổi trên trạm B, không mất dữ liệu hợp lệ của A | Sửa giá liên trạm |
 | 7.40 | Quản lý kiểm số việc trước khi tắt. Hủy giữ nguyên. Hai bác sĩ xử lý hết 2 → 1 → 0 nháp cũ, chặn giao mới | Nhóm cấu hình đã hoãn |
 | 5.24 | [Tranh chấp đính chính khi cấp tệp](../../../tests/integration/period-reconciliation.ts), chặn bản cũ, giữ tệp ban đầu, không nhân đôi lần lưu | Đối soát giá máy |
 | 6.21 | POS-30 chuyển trách nhiệm đồng thời, giữ yêu cầu bổ sung, từ chối khi thiếu người nhận. POS-26 chặn tải sau thu hồi | Giá máy |
 | 8.18 | Chạy lại kiểm kỳ và nhắc xuất sau phục hồi trong PostgreSQL. Kết quả [phục hồi trọn cụm](oc07-restored-periods.md) là bằng chứng trước, chưa chạy lại trọn cụm đợt này | Ảnh đã xóa và căn cứ phân bổ lúc tắt |
-| 4.42 | Một người bệnh, 2 lần hoàn tất, 3 lượt tham gia. Một việc dở không tính hoàn tất | Giá máy |
 | 7.42 | Rà giao diện kỳ, bộ lọc và đơn vị đếm. Khoảng trống điều phối kế thừa bằng chứng trước, không đo lại tải lần này | Giá trị dịch vụ |
 | 7.46 | Chrome thử hai kỳ, nhắc xuất ngày, kỳ cũ rỗng, mất mạng, kết nối lại và mất quyền tải | Tách giá máy |
 | 8.17 | Hai phiên so KPI, báo cáo ngày và ra viện, bộ lọc và quyền qua ba lần đổi phiên bản | Báo cáo giá trị bảy trang |

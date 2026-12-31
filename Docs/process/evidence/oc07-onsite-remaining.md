@@ -1,8 +1,8 @@
 # OC-07 · Danh sách chờ hiện trường và phạm vi còn lại
 
-Cập nhật ngày 31/12/2026. Chuyển [8.8](oc07-onedrive.md) từ phần hoãn sang nhóm hạ tầng chờ kiểm OneDrive của tổ chức. Tổng số mục đang mở giữ nguyên.
+Cập nhật ngày 31/12/2026. Chuyển [8.8](oc07-onedrive.md) từ phần hoãn sang nhóm hạ tầng chờ kiểm OneDrive của tổ chức. Sau 1.6A, [mở lại nhóm giá dịch vụ và các phần từng hoãn](oc07-service-values.md).
 
-Đối chiếu 30/12/2026 từ [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005). OpenSpec còn 73 mục trên 260. Mỗi mã chỉ xuất hiện ở một dòng theo điều kiện chính. [Sổ đối chiếu và liên kết kiểm thử](oc07-local-queue.md) giữ nguyên từng mã. Dùng dữ liệu giả, không lấy kết quả mô phỏng thay cho chữ ký của cơ sở.
+Đối chiếu 30/12/2026 từ [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005). Sau cập nhật còn 60 mục trên 260. Mỗi mã chỉ xuất hiện ở một dòng theo điều kiện chính. [Sổ đối chiếu và liên kết kiểm thử](oc07-local-queue.md) giữ nguyên từng mã. Dùng dữ liệu giả, không lấy kết quả mô phỏng thay cho chữ ký của cơ sở.
 
 ## Chờ điều kiện thực tế · 34 mục
 
@@ -31,26 +31,26 @@ Cập nhật ngày 31/12/2026. Chuyển [8.8](oc07-onedrive.md) từ phần hoã
 | Quản trị Microsoft 365 và chủ giữ khóa | 8.8 | Kho thử riêng, quyền ứng dụng, tải lại và khôi phục với [bằng chứng OneDrive](oc07-onedrive.md). |
 | Chủ giữ khóa, ổ lưu riêng và máy khôi phục | 8.9, 8.10, 8.22, 8.23, 8.24 | Thử cron nửa đêm, chạy bù, hai bản tốt, lỗi ổ và [phục hồi](oc07-web-pitr.md). Đo đến khi đối chiếu xong. SSD riêng để sau. |
 
-## Đã tách phần làm được trên máy · 17 mục
+## Đã tách phần làm được trên máy · 15 mục
 
 | Cụm | Mã | Phần đang áp dụng và điều kiện còn thiếu |
 | --- | --- | --- |
-| Cần mẫu hoặc đầu nhận tại cơ sở | 1.14, 8.15, 1.20, 8.20 | Kiểm sao chép thủ công và đợt qua ba kỳ trên dữ liệu giả. Khi đến cơ sở cần đối chiếu mẫu và phần mềm cũ. Phần QR, ảnh hoặc giá vẫn hoãn. |
+| Cần mẫu hoặc đầu nhận tại cơ sở | 1.14, 8.15, 1.20, 8.20 | Kiểm sao chép thủ công và đợt qua ba kỳ trên dữ liệu giả. Khi đến cơ sở cần đối chiếu mẫu và phần mềm cũ. QR, ảnh hoặc giá còn phải kiểm. |
 | Định danh | 5.14, 6.15 | Định danh nhập tay và quyền xem độc lập với lưu ảnh. |
-| Điều phối và cấu hình | 1.17, 4.35, 6.18, 7.40 | Giữ kiểm đổi người, cấu hình và quyền khi chưa nhận SSE. Còn phân bổ, sửa giá hoặc công tắc của phần hoãn. |
+| Điều phối và cấu hình | 1.17, 6.18, 7.40 | Giữ kiểm đổi người, cấu hình và quyền khi chưa nhận SSE. Còn phân bổ, sửa giá hoặc công tắc theo phạm vi mở lại. |
 | Đợt và khôi phục | 5.24, 6.21, 8.18 | Đối chiếu sửa khi xuất, quyền tải lại, đợt mở và nhắc kỳ. Còn ảnh hoặc giá. |
-| Báo cáo ngày và KPI | 4.42, 7.42, 7.46, 8.17 | [Đã bổ sung thống kê vận hành](oc07-442-reporting.md). Chưa mở giá máy và báo cáo giá trị bảy trang. |
+| Báo cáo ngày và KPI | 7.42, 7.46, 8.17 | [Đã bổ sung thống kê vận hành](oc07-442-reporting.md). Đã kiểm giá máy và tệp bảy trang tại tầng tính toán, còn tích hợp. |
 
 [Đối chiếu từng mã và bài thử liên trạm](oc07-mixed-audit.md). Tách quyền thử khỏi cấu hình UAT thực tế.
 
 Bốn mục cần thêm mẫu hoặc đầu nhận trong bảng này là việc có thể gộp vào chuyến kiểm tại cơ sở. Không cộng lại chúng vào 34 mã trên.
 
-## Hoãn toàn phần · 19 mục
+## Mở lại toàn phần · 8 mục
 
-| Phạm vi | Mã | Khi nào mở lại |
+| Phạm vi | Mã | Phần còn cần kiểm |
 | --- | --- | --- |
-| Giá, tính công, phân bổ và báo cáo giá trị | 1.15, 2.19, 2.20, 2.21, 3.7, 3.8, 4.30, 4.31, 4.32, 4.33, 5.19, 5.20, 5.21, 6.17, 7.27, 7.37, 7.38 | Sau khi chủ dự án mở lại phần tiền. |
-| QR và ảnh căn cước | 4.27, 7.36 | Cần mẫu giả, đầu đọc và chính sách quyền cùng thời hạn lưu. |
+| Giá, tính công, phân bổ và báo cáo giá trị | 1.15, 5.19, 5.20, 6.17, 7.27, 7.37, 7.38 | [Đã mở lại sau 1.6A](oc07-service-values.md), cần G2, PG và kiểm API, UI. |
+| QR và ảnh căn cước | 7.36 | Cần mẫu giả, đầu đọc và chính sách quyền cùng thời hạn lưu. |
 
 ## Cổng phát hành · 3 mục
 

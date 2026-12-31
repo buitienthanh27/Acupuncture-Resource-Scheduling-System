@@ -14,7 +14,7 @@
 | [ADR-0002](adr/0002-position-scope.md) | Accepted | Mẫu quyền tùy chỉnh trong một vị trí (POS-01-S5–S6). D10–11, ĐP03A và ĐP04B giới hạn quyền Đo, Hướng dẫn và đổi chế độ. POS-25/29 tách cấu hình cặp theo loại chính khỏi ký cho lượt và điều kiện kiêm nhiệm. POS-19-S5 giới hạn bước trực tiếp của bác sĩ |
 | [ADR-0003](adr/0003-record-completion.md) | Accepted | D07 giao đích danh và tách quyền ra viện, kỳ xuất độc lập với rà loại |
 | [ADR-0004](adr/0004-workstation-trust.md) | Proposed | Chỉ duyệt thử chứng thư từng trạm. Chờ xác minh trên thiết bị và hai mạng đích. |
-| [ADR-0005](adr/0005-service-valuation.md) | Proposed | Căn cứ tính giá cho từng lần thực hiện. Tạm hoãn tính công |
+| [ADR-0005](adr/0005-service-valuation.md) | Proposed | Căn cứ tính giá cho từng lần thực hiện. Đang kiểm giá và phân bổ trên local, chờ G3 |
 | [ADR-0006](adr/0006-catalog-drizzle.md) | Accepted | 24/12/2026 · Phương án B, POS-25-S9. Chỉ thử Drizzle cho ba danh mục trong giao dịch pg hiện có. |
 
 Mã ADR có phạm vi trong OC-07. Chưa thay đổi trạng thái ADR của OC-01–06. [Chủ dự án duyệt 1.11A ngày 28/12](../../../Docs/process/oc07-gates-local.md) cho 0001–0003, thử có điều kiện 0004, hoãn 0005 và giữ 0006. Chỉ duyệt theo phạm vi, không phát hành.

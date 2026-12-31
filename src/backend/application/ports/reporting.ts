@@ -1,4 +1,6 @@
 import type { Assignment } from '../contracts/referrals.js'
+import type { ServiceEvent } from '../contracts/reporting.js'
+import type { ServiceKey, ServicePrice } from '../contracts/resources.js'
 import type { TransactionContext as Tx } from '../../domain/shared/transaction-context.js'
 import type { UnitOfWork } from '../../domain/shared/unit-of-work.js'
 import type { DailyRow } from '../../domain/reporting/daily.js'
@@ -23,6 +25,24 @@ import type {
 } from '../contracts/reporting.js'
 
 export type PeriodOperation = 'LIST' | 'ISSUE' | 'DOWNLOAD' | 'CONFIRM'
+export interface ServiceRecord {
+  readonly source: ServiceEvent
+  readonly key: ServiceKey
+  readonly day: string
+  readonly recipients: readonly string[]
+  readonly policy: { mode: 'A' | 'C'; version: number; from: number | null } | null
+  readonly price: ServicePrice | null
+  readonly version: number
+}
+export interface ServiceJournal {
+  // A conflict is a replay only if the clinical evidence matches the immutable original.
+  insert(
+    tx: Tx,
+    entry: ServiceRecord,
+    allocation: { shares: readonly { employeeId: string; amountVnd: string }[]; unassignedVnd: string | null }
+  ): Promise<'CREATED' | 'REPLAY' | 'CONFLICT'>
+  logCreation(tx: Tx, entry: ServiceRecord): Promise<void>
+}
 export interface PeriodVersion extends RecordPeriodSnapshot, PeriodWindow {
   readonly actor?: string
   readonly sessionId?: string

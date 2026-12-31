@@ -1,4 +1,6 @@
 import { setImmediate } from 'node:timers/promises'
+import { DomainError } from '../../domain/shared/domain-error.js'
+import type { ValueReport } from '../../application/use-cases/reporting/service-report.js'
 import { strToU8, zip, type Zippable } from 'fflate'
 import type { AggregateTable, DailySnapshot, KpiWriterPort, XlsxWriterPort } from '../../application/ports/reporting.js'
 import type { DailyRow } from '../../domain/reporting/daily.js'
@@ -335,11 +337,25 @@ function workbook(
   signal: AbortSignal,
   detail?: string
 ) {
+  return packageSheets(
+    [
+      { name, xml: lines.join('') },
+      {
+        name: detail ? 'Chi tiết thủ thuật' : 'Metadata',
+        xml:
+          detail ?? sheet([36, 116]) + meta.map((values, i) => row(i + 1, values)).join('') + '</sheetData></worksheet>'
+      }
+    ],
+    signal
+  )
+}
+
+function packageSheets(sheets: { name: string; xml: string }[], signal: AbortSignal) {
+  const files = sheets.map((_, i) => 'worksheets/sheet' + (i + 1) + '.xml')
   const overrides = [
     ['workbook.xml', 'sheet.main'],
     ['styles.xml', 'styles'],
-    ['worksheets/sheet1.xml', 'worksheet'],
-    ['worksheets/sheet2.xml', 'worksheet']
+    ...files.map((path) => [path, 'worksheet'])
   ]
   return archive(
     {
@@ -359,25 +375,93 @@ function workbook(
           '" xmlns:r="' +
           rel +
           '"><sheets>' +
-          '<sheet name="' +
-          name +
-          '" sheetId="1" r:id="rId1"/><sheet name="' +
-          (detail ? 'Chi tiết thủ thuật' : 'Metadata') +
-          '" sheetId="2" r:id="rId2"/></sheets></workbook>'
+          sheets
+            .map(
+              ({ name }, i) => '<sheet name="' + text(name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'
+            )
+            .join('') +
+          '</sheets></workbook>'
       ),
       'xl/_rels/workbook.xml.rels': strToU8(
-        relationships([
-          ['worksheet', 'worksheets/sheet1.xml'],
-          ['worksheet', 'worksheets/sheet2.xml'],
-          ['styles', 'styles.xml']
-        ])
+        relationships([...files.map((path) => ['worksheet', path]), ['styles', 'styles.xml']])
       ),
       'xl/styles.xml': strToU8(styles),
-      'xl/worksheets/sheet1.xml': strToU8(lines.join('')),
-      'xl/worksheets/sheet2.xml': strToU8(
-        detail ?? sheet([36, 116]) + meta.map((values, i) => row(i + 1, values)).join('') + '</sheetData></worksheet>'
-      )
+      ...Object.fromEntries(sheets.map((s, i) => ['xl/' + files[i], strToU8(s.xml)]))
     },
     signal
   )
+}
+
+// Excel rounds numbers past 15 significant digits. Preserve larger đồng amounts as inline text.
+function money(value: string | null) {
+  if (value === null) return null
+  return value.length <= 15 ? Number(value) : value
+}
+
+export function serviceWorkbook(report: ValueReport, signal: AbortSignal) {
+  type Cell = string | number | null
+  const sheets: { name: string; xml: string }[] = []
+  function add(name: string, header: string[], rows: Cell[][]) {
+    signal.throwIfAborted()
+    if (rows.length > 1048575) throw new DomainError('EXPORT_LIMIT_EXCEEDED')
+    const lines = [sheet(header.map((s, i) => (i === 0 ? 26 : Math.max(21, s.length + 4)))), row(1, header)]
+    for (const [i, cells] of rows.entries()) {
+      if (cells.some((cell) => typeof cell === 'string' && cell.length > 32767))
+        throw new DomainError('EXPORT_LIMIT_EXCEEDED')
+      lines.push(row(i + 2, cells))
+    }
+    sheets.push({ name, xml: lines.join('') + '</sheetData></worksheet>' })
+  }
+  const labels = ['Số lần', 'Có giá', 'Thiếu giá', 'Giá trị đã biết (đ)']
+  const values = (t: ValueReport['totals']) => [t.count, t.priced, t.missing, money(t.knownVnd)]
+  const show = report.people !== undefined
+  add(
+    'Tổng quan',
+    ['Phạm vi', 'Từ ngày', 'Đến ngày', ...labels, ...(show ? ['Chưa phân bổ (đ)'] : [])],
+    [
+      ['Tất cả', report.from, report.to, ...values(report.totals), ...(show ? [money(report.unassignedVnd!)] : [])],
+      ['Công khám', report.from, report.to, ...values(report.byKind.EXAM)],
+      ['Thủ thuật', report.from, report.to, ...values(report.byKind.PROCEDURE)],
+      ['Máy tính riêng', report.from, report.to, ...values(report.byKind.MACHINE)]
+    ]
+  )
+  add(
+    'Theo ngày',
+    ['Ngày hoàn thành', ...labels],
+    report.days.map((x) => [x.day, ...values(x.totals)])
+  )
+  add(
+    'Theo thủ thuật',
+    ['Mã thủ thuật', ...labels],
+    report.methods.map((x) => [x.service, ...values(x.totals)])
+  )
+  if (report.people)
+    add(
+      'Theo nhân viên',
+      ['Mã nhân viên', 'Công khám (đ)', 'Thủ thuật (đ)', 'Tổng giá trị (đ)'],
+      report.people.map((x) => [x.employeeId, money(x.examVnd), money(x.procedureVnd), money(x.totalVnd)])
+    )
+  const identity = ['Ngày hoàn thành', 'Dịch vụ', 'Mã lần thực hiện']
+  add(
+    'Chi tiết thực hiện',
+    [...identity, 'Giá trị (đ)', ...(show ? ['Người tham gia', 'Người được phân bổ'] : [])],
+    report.details.map((x) => [
+      x.day,
+      x.service,
+      x.id,
+      money(x.amountVnd),
+      ...(show ? [x.people!.join(', '), x.recipients!.join(', ')] : [])
+    ])
+  )
+  add(
+    'Thiếu đơn giá',
+    identity,
+    report.details.filter((x) => x.amountVnd === null).map((x) => [x.day, x.service, x.id])
+  )
+  add(
+    'Lịch sử điều chỉnh',
+    ['Ngày', 'Dịch vụ', 'Trước (đ)', 'Sau (đ)', 'Người ghi', 'Lý do'],
+    report.changes.map((x) => [x.day, x.service, money(x.beforeVnd), money(x.afterVnd), x.actor, x.reason])
+  )
+  return packageSheets(sheets, signal)
 }

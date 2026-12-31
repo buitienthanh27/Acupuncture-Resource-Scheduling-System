@@ -32,6 +32,7 @@ export function releaseScope(tasks, queue, fieldNotes, evidence) {
     checked.add(id)
   }
   const required = { clinic: [], equipment: [], infrastructure: [] }
+  const reopened = { entire: [], partial: [] }
   const mixedField = [],
     mixedLocal = [],
     deferred = [],
@@ -39,16 +40,20 @@ export function releaseScope(tasks, queue, fieldNotes, evidence) {
   for (const { group, ids } of master.groups) {
     for (const id of ids) {
       const condition = byId.get(id)
-      const mixed = group === 'Ghép phần hoãn'
+      // Older release candidates still use the deferred labels.
+      const mixed = group === 'Ghép phần hoãn' || group === 'Mở lại một phần'
+      const whole = group === 'Đã hoãn' || group === 'Mở lại'
       if (mixed !== (local.has(condition) || condition === outside) || mixed !== checked.has(id))
         throw Error('REVIEW_MIXED_SCOPE ' + id)
-      if ((group === 'Đã hoãn') !== later.has(condition) || (group === 'Phát hành') !== (condition === 'G6 và G7'))
+      if (whole !== later.has(condition) || (group === 'Phát hành') !== (condition === 'G6 và G7'))
         throw Error('REVIEW_RELEASE_BOUNDARY ' + id)
       if (mixed) {
         checked.delete(id)
+        if (group === 'Mở lại một phần') reopened.partial.push(id)
         if (condition === outside) mixedField.push(id)
         else mixedLocal.push(id)
-      } else if (group === 'Đã hoãn') deferred.push(id)
+      } else if (group === 'Mở lại') reopened.entire.push(id)
+      else if (group === 'Đã hoãn') deferred.push(id)
       else if (group === 'Phát hành') gates.push(id)
       else if (onsite.has(group) && evidenceOwners.has(condition)) required[evidenceOwners.get(condition)].push(id)
       else throw Error('UNCLASSIFIED ' + group)
@@ -65,7 +70,11 @@ export function releaseScope(tasks, queue, fieldNotes, evidence) {
       mixedLocal,
       gates
     },
-    deferred: { entire: deferred, partial: [...mixedField, ...mixedLocal] },
+    reopened,
+    deferred: {
+      entire: deferred,
+      partial: [...mixedField, ...mixedLocal].filter((id) => !reopened.partial.includes(id))
+    },
     releaseDecision: null
   }
 }

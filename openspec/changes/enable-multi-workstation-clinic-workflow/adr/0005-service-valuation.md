@@ -6,6 +6,8 @@ Proposed
 
 28/12/2026 · [Chủ dự án chọn 1.11A](../../../../Docs/process/oc07-gates-local.md). Tạm hoãn cả tính công, phân bổ và báo cáo giá trị. Bảo toàn căn cứ hiện có khi nâng cấp. Không tự mở quyền.
 
+31/12/2026 · Sau 1.6A, mở lại [kiểm local theo hợp đồng](../../../../Docs/process/evidence/oc07-service-values.md) cho công khám, giá dịch vụ và phân bổ. Giữ Proposed đến khi G3 rà phiên bản, dữ kiện nguồn, khóa và mức tải theo 1.17.
+
 OC-07 · 22/12/2026 · [Nguồn quyết định](../../../../Docs/requirements/oc07-decisions.md) · [Hợp đồng](../design.md)
 
 ## Context and Problem Statement

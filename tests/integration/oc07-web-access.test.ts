@@ -17,6 +17,9 @@ import { call, certificates, hostConfig } from '../web-certificates.js'
 import { composeWebAccess } from '../../src/backend/bootstrap/web-access.js'
 import { PgConditions } from '../../src/backend/infrastructure/repositories/resources/pg-conditions.js'
 import { PgMachinePrices } from '../../src/backend/infrastructure/repositories/resources/machine-prices.js'
+import { PgServiceRates } from '../../src/backend/infrastructure/repositories/resources/service-rates.js'
+import { priceAt } from '../../src/backend/domain/reporting/valuation.js'
+import { serviceCompletion } from '../../src/backend/application/use-cases/reporting/service-completion.js'
 import { PgSettings } from '../../src/backend/infrastructure/repositories/resources/web-settings.js'
 import { PgCatalogScope } from '../../src/backend/infrastructure/repositories/resources/pg-catalog.js'
 import { ClinicalRecordPeriods } from '../../src/backend/application/use-cases/treatments/record-periods.js'
@@ -831,6 +834,79 @@ it('POS-20-S2/S3 adjacent prices allow zero, reject overlaps, negatives and mism
     (await runtime.query('SELECT amount_vnd::int AS price FROM service_prices WHERE effective @> $1::timestamptz', [b]))
       .rows
   ).toEqual([{ price: 80000 }])
+})
+
+it('POS-20-S2 reads examination and logical procedure prices on the writer connection down to a sub-ms boundary', async () => {
+  const rollback = new Error('rollback service price fixture')
+  const instant = Date.parse('2030-01-02T00:00:00+07:00')
+  const a = randomUUID(),
+    b = randomUUID(),
+    exam = randomUUID()
+  await expect(
+    uow.run(async (tx) => {
+      const client = uow.resolve(tx)
+      const procedureId: string = (await client.query('SELECT id FROM procedures ORDER BY id LIMIT 1')).rows[0].id
+      const key = { kind: 'PROCEDURE', procedureId } as const
+      await client.query(
+        `INSERT INTO service_prices(id,kind,procedure_id,version,effective,amount_vnd,created_by)
+      VALUES ($1,'PROCEDURE',$3,11,tstzrange($4,$5,'[)'),0,$6),
+             ($2,'PROCEDURE',$3,12,tstzrange($5,NULL,'[)'),9007199254740993,$6),
+             ($7,'EXAM',NULL,9,tstzrange($4,NULL,'[)'),70000,$6)`,
+        [a, b, procedureId, new Date(instant - 10000), '2030-01-02T00:00:00.0005+07:00', owner, exam]
+      )
+      const adapter = new PgServiceRates(uow.resolve, async (t, start) => {
+        expect(t).toBe(tx)
+        return [{ changedAt: start - 86400000, mode: 'C', version: 1 }]
+      })
+      const at = await adapter.rates(tx, key, instant)
+      const after = await adapter.rates(tx, key, instant + 1)
+      expect(priceAt(key, instant, at.prices)).toMatchObject({ id: a, version: 11, amountVnd: '0', until: instant + 1 })
+      expect(priceAt(key, instant + 1, after.prices)).toMatchObject({
+        id: b,
+        version: 12,
+        amountVnd: '9007199254740993',
+        from: instant + 1,
+        until: null
+      })
+      expect(await adapter.rates(tx, { kind: 'EXAM' }, instant)).toMatchObject({
+        prices: [{ id: exam, amountVnd: '70000' }],
+        policies: []
+      })
+      expect((await adapter.rates(tx, { kind: 'PROCEDURE', procedureId: randomUUID() }, instant)).prices).toEqual([])
+      const writer = serviceCompletion(adapter, {
+        async insert(t, entry, allocation) {
+          expect(uow.resolve(t)).toBe(client)
+          expect(entry).toMatchObject({ price: { id: b, version: 12 }, policy: { mode: 'C', version: 1 } })
+          expect(allocation).toEqual({
+            shares: [{ employeeId: 'NV01', amountVnd: '9007199254740993' }],
+            unassignedVnd: '0'
+          })
+          return 'CREATED'
+        },
+        async logCreation(t) {
+          expect(uow.resolve(t)).toBe(client)
+          throw rollback
+        }
+      })
+      await writer.completed(tx, {
+        ...key,
+        id: randomUUID(),
+        visitId: randomUUID(),
+        status: 'COMPLETED',
+        actualStart: instant + 1,
+        completedAt: instant + 10001,
+        gaps: [],
+        primary: { phaseId: 'main', finishedBy: 'NV02' },
+        work: [
+          { role: 'DIRECT', employeeId: 'NV01', phaseId: 'main', start: instant + 1, end: instant + 8001 },
+          { role: 'DIRECT', employeeId: 'NV02', phaseId: 'main', start: instant + 8001, end: instant + 10001 }
+        ]
+      })
+    })
+  ).rejects.toBe(rollback)
+  expect((await runtime.query('SELECT id FROM service_prices WHERE id=ANY($1::uuid[])', [[a, b, exam]])).rowCount).toBe(
+    0
+  )
 })
 
 it('POS-31-S2 reads exact machine price pins at actual start in the caller transaction', async () => {

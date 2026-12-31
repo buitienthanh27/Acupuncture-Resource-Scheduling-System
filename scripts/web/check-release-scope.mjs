@@ -29,6 +29,16 @@ test('partial scope counts once, carries both obligations and never decides G6',
   assert.deepEqual(review.deferred, { entire: ['7.36'], partial: ['1.14', '5.24'] })
   assert.equal(review.releaseDecision, null)
 })
+test('reopened work stays open without inflating deferred or clearing clinic obligations', () => {
+  const updated = queue.replace('Ghép phần hoãn', 'Mở lại một phần').replace('Đã hoãn', 'Mở lại')
+  const before = releaseScope(tasks, queue, field, evidence)
+  const after = releaseScope(tasks, updated, field, evidence)
+  assert.deepEqual(after.reopened, before.deferred)
+  assert.deepEqual(after.deferred, { entire: [], partial: [] })
+  assert.deepEqual(after.firstRelease, before.firstRelease)
+  assert.deepEqual(after.openSpec, before.openSpec)
+  assert.equal(after.releaseDecision, null)
+})
 test('missing, stale and duplicated evidence cannot clear a mixed item', () => {
   for (const input of [
     '',

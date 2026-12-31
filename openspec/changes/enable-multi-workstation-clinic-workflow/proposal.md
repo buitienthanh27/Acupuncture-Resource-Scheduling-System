@@ -18,7 +18,7 @@
 
 **Ưu tiên Hệ thống** · [Quyết định hiện hành](../../../Docs/process/current.md#oc07-system). Một lệnh `npm run web`, một địa chỉ `http://localhost:5173` và cùng trang đăng nhập cho mọi vị trí. Thay các cổng thử riêng, giữ kiểm thử nhiều trình duyệt độc lập. Chọn `jsonwebtoken`, hai cookie HttpOnly, PostgreSQL thu hồi phiên và mẫu vai trò tùy chỉnh. Tách gỡ ứng dụng Windows khỏi xóa dữ liệu.
 
-**Ưu tiên triển khai theo [đối chiếu BRD](../../../Docs/requirements/oc07-brd-review.md) và 10 xác nhận của chủ dự án.** Chốt luồng vận hành trước. Tạm hoãn tính công, phân bổ tiền công và vật tư y tế. Giữ lịch sử người thực hiện, lượt khám và chống đếm trùng. Phần giá nền đã kiểm giữ nguyên, chưa mở tính công hay quyền kho. Các yêu cầu liên quan tiếp tục lưu để làm sau.
+**Ưu tiên sau khi chốt 1.6A trên máy thử ngày 31/12/2026.** Mở lại các nhóm từng hoãn trong [đối chiếu BRD](../../../Docs/requirements/oc07-brd-review.md). Làm trước giá dịch vụ và phân bổ giá trị nội bộ theo POS-20–22, POS-24, POS-31 và W8. Giữ tách quyền, báo cáo hoạt động và căn cứ gốc. QR, ảnh căn cước và vật tư cần kiểm riêng đầu vào, phạm vi và quyền. Chỉ triển khai local bằng dữ liệu giả. [Tiến độ và giới hạn](../../../Docs/process/evidence/oc07-service-values.md).
 
 D01 giữ trọn điều trị trong một buổi. Nhân viên tự đặt ca của mình, Điều phối chỉnh tăng ca. D10 giới hạn xác nhận đo ở lượt chờ hiện hành hoặc đúng việc được giao. D11 giao hướng dẫn đích danh. D07 giới hạn hồ sơ theo người nhận và tách quyền ghi ra viện khỏi quyền hoàn thiện. Không tự cấp thêm quyền từ vai trò cũ.
 
