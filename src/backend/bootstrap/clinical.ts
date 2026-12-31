@@ -1,3 +1,4 @@
+import { composeServiceCapture } from './service-capture.js'
 import type { InvalidateDaily } from '../application/ports/clinical/execution.js'
 import type { TransactionContext } from '../domain/shared/transaction-context.js'
 import type { ResourceActions } from '../application/contracts/resources.js'
@@ -51,7 +52,7 @@ export function composeClinical(
     uow,
     uid: randomUUID,
     orders: new PgOrders(uow.resolve),
-    desk: new PgDeskScope(uow.resolve),
+    desk: new PgDeskScope(uow.resolve, composeServiceCapture(uow.resolve)),
     visits: new PgVisitScope(uow.resolve),
     patients: new PgPatientScope(uow.resolve)
   }

@@ -1,3 +1,8 @@
+export type PriceAction = { version: number } & (
+  | { type: 'RATE'; kind: 'EXAM' | 'PROCEDURE' | 'MACHINE'; target: string | null; amountVnd: string; from: number }
+  | { type: 'POLICY'; mode: 'A' | 'C'; phases: Record<string, string> }
+)
+
 // Consumers supply their opaque transaction type. No repository crosses this boundary.
 export interface ResourceKeys {
   employees: string[]

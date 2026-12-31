@@ -30,7 +30,9 @@
 - `npm run review:scope` đạt 12/12. [Hàng việc](oc07-local-queue.md) và [sổ hiện trường](oc07-onsite-remaining.md) khớp 200/260 đã kiểm gồm [quyền ảnh](oc07-427-identity-image.md), 60 còn mở gồm 34 mục hiện trường, 3 cổng phát hành, 8 mục mở lại toàn phần và 15 mục còn một phần. Bốn trong 15 mục còn cần đầu nhận hoặc mẫu ở cơ sở.
 - Tệp thử ngày 20–21/12/2026 được xuất từ hàm báo cáo trên nguồn giả. Đọc độc lập ZIP và XML, đối chiếu 7 trang, không có công thức. Công khám 60.000, X giá 100.001 chia A, Y giá 80.000 theo C, Z giá 0, T thiếu giá, máy riêng 12.000. Tổng đã biết 252.001 = BS02 60.000 + NV01 130.001 + NV02 50.000 + máy 12.000. Chưa kiểm bằng ứng dụng Microsoft Excel.
 
-## Còn mở
+## Còn mở tại mốc dbb3844
+
+Cập nhật sau mốc này nằm trong [nghiệm thu báo cáo giá trị](oc07-service-prices-web.md).
 
 1. 1.15 cần chốt hai ca G2. Sửa giờ từ trước sang sau mốc 80.000 → 90.000 có tự thay giá sau khi đối chiếu hay giữ 80.000 chờ đính chính riêng. Nếu A và B cùng 10 phút, C chỉ 2 phút nhưng kết thúc pha, cần chốt cách phân xử. Hiện chưa tự định giá lại, trường hợp hòa thiếu người kết thúc trong nhóm dẫn đầu nằm ở chưa phân bổ.
 2. 1.17 và [ADR-0005](../../../openspec/changes/enable-multi-workstation-clinic-workflow/adr/0005-service-valuation.md) còn Proposed. Rà nguồn giá công khám, lịch sử chính sách, đoạn bàn giao thật, khóa và đo tải trước khi chốt lưu trữ. 5.19 và 5.20 cần đối soát PG, hai lệnh sửa đồng thời và nhắc đúng phiên bản. Chưa gắn các cổng vào đường ghi thật.

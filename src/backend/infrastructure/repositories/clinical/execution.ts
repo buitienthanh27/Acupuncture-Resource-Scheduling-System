@@ -1,4 +1,5 @@
 import { queueReview } from './record-reviews.js'
+import type { ServiceCapture } from '../../../application/contracts/reporting.js'
 import type { PoolClient } from 'pg'
 import type { ClosedPart, ExecutionStore, RecordOfCare, Range } from '../../../application/ports/clinical/execution.js'
 import type { BedSegment, Step } from '../../../domain/clinical/execution.js'
@@ -11,7 +12,10 @@ const time = (n: number | null) => (n === null ? null : new Date(n))
 const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
 
 export class PgExecution implements ExecutionStore {
-  constructor(private readonly resolve: (tx: Tx) => PoolClient) {}
+  constructor(
+    private readonly resolve: (tx: Tx) => PoolClient,
+    private readonly capture?: ServiceCapture<Tx>
+  ) {}
   queueRecordReview(tx: Tx, change: Parameters<ExecutionStore['queueRecordReview']>[1]) {
     return queueReview(this.resolve(tx), change)
   }
@@ -278,6 +282,20 @@ export class PgExecution implements ExecutionStore {
       ]
     )
     check(saved.rowCount === 1, 'STALE_REVISION')
+    const newlyDone = t.steps
+      .filter((s) => s.status === 'COMPLETED' && before.steps.find((old) => old.id === s.id)?.status !== 'COMPLETED')
+      .map((s) => s.execution)
+    if (newlyDone.length) await this.capture?.(tx, { kind: 'PROCEDURE', sessionId: t.id, ids: newlyDone })
+    const revised = t.steps
+      .filter(
+        (s) =>
+          s.status === 'COMPLETED' &&
+          s.segments.some(
+            (seg) => JSON.stringify(t.notes.effective?.[seg.id]) !== JSON.stringify(before.notes.effective?.[seg.id])
+          )
+      )
+      .map((s) => s.execution)
+    if (revised.length) await this.capture?.(tx, { kind: 'REVISE', sessionId: t.id, ids: revised })
     if (before.status !== t.status) {
       const visit = await db.query(
         `UPDATE visits SET version=version+1,updated_at=$3,status=$2,

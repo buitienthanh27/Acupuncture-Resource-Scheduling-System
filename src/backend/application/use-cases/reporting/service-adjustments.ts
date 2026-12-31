@@ -6,7 +6,8 @@ import { dayNumber } from '../../../domain/shared/clinic-date.js'
 import { distribute, priceAt, vnd } from '../../../domain/reporting/valuation.js'
 import { checkRecord } from './service-basis.js'
 
-type Adjustment = {
+export type Adjustment = {
+  sourceId?: string | undefined
   type: 'FILL' | 'CORRECT'
   priceId: string
   version: number
@@ -21,6 +22,7 @@ export type ValuePeriod = {
   revision: string
 }
 interface ValueReceipt {
+  allocation?: boolean
   actor: string
   sessionId: string
   epoch: string
@@ -72,21 +74,23 @@ type Dependencies = Pick<ReportDependencies, 'access' | 'state' | 'read' | 'uow'
   values: ValueAdjustmentStore
   // Check the catalog owner's management right on both preview and commit.
   canManagePrices(tx: Tx, actor: string, lock: boolean): Promise<boolean>
-  enabled(tx: Tx, lock: boolean): Promise<boolean>
+  enabled(tx: Tx, lock: boolean): Promise<boolean | { revision: string; allocation: boolean }>
 }
 
 function stale(): never {
   throw new DomainError('STALE_REVISION')
 }
 async function authorize(d: Dependencies, tx: Tx, actor: string, lock: boolean) {
+  const state = await d.state(tx, lock)
   const { sessionId } = await d.access(tx, actor, 'reports:service-values:read', lock)
-  if (!(await d.enabled(tx, lock))) throw new DomainError('FORBIDDEN')
-  const { epoch, now } = await d.state(tx, lock)
-  return { sessionId, epoch, now }
+  const settings = await d.enabled(tx, lock)
+  if (!settings) throw new DomainError('FORBIDDEN')
+  const { epoch, now } = state
+  return { sessionId, epoch, now, settings: settings === true ? undefined : settings }
 }
 
 async function prepare(d: Dependencies, tx: Tx, actor: string, query: Adjustment, lock: boolean) {
-  const { sessionId, epoch, now } = await authorize(d, tx, actor, lock)
+  const { sessionId, epoch, now, settings } = await authorize(d, tx, actor, lock)
   if (!(await d.canManagePrices(tx, actor, lock))) throw new DomainError('FORBIDDEN')
   const { priceId, version, from, until, amountVnd, type } = query
   if (
@@ -106,6 +110,11 @@ async function prepare(d: Dependencies, tx: Tx, actor: string, query: Adjustment
   )
     stale()
   if (type === 'FILL' && amountVnd !== price.amountVnd) stale()
+  if (
+    query.sourceId &&
+    (type !== 'CORRECT' || amountVnd !== price.amountVnd || until !== from + 1 || rows.length !== 1)
+  )
+    stale()
   let before = 0n,
     after = 0n
   const changes: Change[] = []
@@ -116,8 +125,12 @@ async function prepare(d: Dependencies, tx: Tx, actor: string, query: Adjustment
     const { source, key } = row
     const start = source.actualStart
     if (start === null || start < from || start >= until || !priceAt(key, start, [price])) continue
-    if (type === 'FILL' ? row.price !== null : row.price?.id !== priceId || row.price.version !== version) continue
-    if (row.price?.amountVnd === amountVnd) continue
+    if (query.sourceId) {
+      if (row.heldPriceStart === undefined || source.id !== query.sourceId || source.kind !== 'PROCEDURE' || !row.price)
+        stale()
+    } else if (type === 'FILL' ? row.price !== null : row.price?.id !== priceId || row.price.version !== version)
+      continue
+    if (!query.sourceId && row.price?.amountVnd === amountVnd) continue
     const token = key.kind + '/' + source.id
     if (seen.has(token)) stale()
     seen.add(token)
@@ -159,7 +172,21 @@ async function prepare(d: Dependencies, tx: Tx, actor: string, query: Adjustment
   affected.sort((a, b) => a.id.localeCompare(b.id))
   const token = d.sha256(
     Buffer.from(
-      JSON.stringify([actor, sessionId, epoch, type, priceId, version, from, until, amountVnd, changes, affected])
+      JSON.stringify([
+        actor,
+        sessionId,
+        epoch,
+        settings?.revision,
+        type,
+        query.sourceId,
+        priceId,
+        version,
+        from,
+        until,
+        amountVnd,
+        changes,
+        affected
+      ])
     )
   )
   const preview = {
@@ -191,11 +218,12 @@ export function serviceAdjustments(d: Dependencies) {
     },
     confirmSave(actor: string, attestation: SaveAttestation) {
       return d.uow.run(async (tx) => {
-        const { sessionId, epoch } = await authorize(d, tx, actor, true)
+        const { sessionId, epoch, settings } = await authorize(d, tx, actor, true)
         const issued = await d.values.receipt(tx, attestation.exportId)
         if (
           !issued ||
           issued.actor !== actor ||
+          (settings && issued.allocation !== settings.allocation) ||
           issued.epoch !== epoch ||
           issued.sessionId !== sessionId ||
           issued.sha256 !== attestation.sha256 ||

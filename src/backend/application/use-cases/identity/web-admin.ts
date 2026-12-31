@@ -164,6 +164,8 @@ export class ActiveSessions {
 }
 
 type Selection = Omit<Settings, 'dedicated' | 'periodVersion' | 'services' | 'allocation'> & {
+  services?: boolean | undefined
+  allocation?: boolean | undefined
   pendingDrafts?: number | undefined
 }
 export class WorkflowSettings {
@@ -174,7 +176,12 @@ export class WorkflowSettings {
   ) {}
   async features(hash: string, permission: 'history:preview' | 'simulations:run' | 'events:board') {
     const gates = workflowAccess(await this.execute(hash, undefined, permission))
-    return { history: gates.history, simulation: gates.simulation }
+    return {
+      history: gates.history,
+      simulation: gates.simulation,
+      services: gates.viewServices,
+      allocation: gates.viewAllocation
+    }
   }
   execute(hash: string, next?: Selection, checkFeature?: 'history:preview' | 'simulations:run' | 'events:board') {
     return this.d.uow.run(async (tx) => {
@@ -190,7 +197,12 @@ export class WorkflowSettings {
       const { pendingDrafts, ...selection } = next
       if (prior.drafts && !next.drafts && (pendingDrafts ?? 0) !== (await this.drafts.pendingCount(tx)))
         throw new DomainError('STALE_REVISION')
-      const result = await this.repo.save(tx, { ...prior, ...selection })
+      const result = await this.repo.save(tx, {
+        ...prior,
+        ...selection,
+        services: selection.services ?? prior.services,
+        allocation: selection.allocation ?? prior.allocation
+      })
       await store.audit(
         {
           actor: actor.id,

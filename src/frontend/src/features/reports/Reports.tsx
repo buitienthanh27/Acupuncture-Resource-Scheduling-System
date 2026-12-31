@@ -1,3 +1,6 @@
+import { useFeatures } from '../../hooks/useFeatures'
+import ServiceValues from '../../pages/ServiceValues'
+import { canManage } from '../resources/resources'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate, useOutletContext, useSearchParams } from 'react-router'
@@ -15,7 +18,7 @@ import { Kpis, type KpiFilter } from './Kpis'
 import { Discharges } from './Discharges'
 import type { DischargeFilter } from '../../types/discharge.type'
 
-type Tab = 'daily' | 'pending' | 'overruns' | 'kpis' | 'discharges'
+type Tab = 'services' | 'daily' | 'pending' | 'overruns' | 'kpis' | 'discharges'
 type Pending = { items: { date: string; at: number }[] }
 declare global {
   interface Window {
@@ -119,6 +122,7 @@ export function Reports({ tab }: { tab: Tab }) {
   const user = useOutletContext<Session>()
   const notify = useNotify()
   const [params] = useSearchParams()
+  const features = useFeatures()
   const [revision, reload] = useState(0)
   const [pending, set] = useState<Pending>()
   const [failed, fail] = useState(false)
@@ -128,12 +132,17 @@ export function Reports({ tab }: { tab: Tab }) {
   const navigate = useNavigate()
   const tabs: Record<Tab, string> = {
     kpis: 'KPI vận hành',
+    services: 'Giá trị dịch vụ',
     daily: 'Báo cáo ngày',
     discharges: 'Bệnh nhân ra viện',
     pending: 'Ngày cần xuất lại' + (pending?.items.length ? ' · ' + pending.items.length : ''),
     overruns: 'Liệu trình vượt số buổi'
   }
-  const links = Object.entries(tabs).filter(([id]) => id !== 'discharges' || import.meta.env.MODE === 'web')
+  const links = Object.entries(tabs).filter(
+    ([id]) =>
+      (id !== 'services' || (canManage(user) && features.services !== false && import.meta.env.MODE === 'web')) &&
+      (id !== 'discharges' || import.meta.env.MODE === 'web')
+  )
   if (previousTab !== tab) {
     setTab(tab)
     choose(undefined)
@@ -199,7 +208,19 @@ export function Reports({ tab }: { tab: Tab }) {
             Chưa tải được danh sách ngày cần xuất lại. Hãy tải lại để kiểm tra.
           </p>
         )}
-        {tab === 'kpis' ? (
+        {tab === 'services' ? (
+          !canManage(user) || features.services === false ? (
+            <p role='alert'>Chức năng đang tắt hoặc tài khoản không có quyền xem giá trị.</p>
+          ) : features.services === undefined ? (
+            features.failed ? (
+              <p role='alert'>Chưa tải được cấu hình.</p>
+            ) : (
+              <LoadingSkeleton variant='compact' label='Đang kiểm tra quyền…' />
+            )
+          ) : (
+            <ServiceValues key={user.id + revision + String(features.allocation)} user={user} />
+          )
+        ) : tab === 'kpis' ? (
           <Kpis revision={revision} reload={refresh} />
         ) : tab === 'daily' ? (
           <Daily revision={revision} initial={params.get('date')} save={choose} />

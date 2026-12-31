@@ -72,8 +72,8 @@ export class PgSettings implements SettingsStore<Tx>, PeriodPolicyReader<Tx> {
           ELSE config_version END,config_version+1,'[]') ELSE 'empty'::int4range END,
       qr_enabled=$1, record_drafts_enabled=$2,history_import_enabled=$3,simulation_enabled=$4,
       record_period_version=record_period_version+((record_period_days,record_period_basis) IS DISTINCT FROM ($5::int,$6::text))::int,
-      record_period_days=$5,record_period_basis=$6,config_version=config_version+1,board_revision=board_revision+1 WHERE id=1`,
-      [s.qr, s.drafts, s.history, s.simulation, s.days, s.basis]
+      service_values_enabled=$7, allocation_enabled=$8,record_period_days=$5,record_period_basis=$6,config_version=config_version+1,board_revision=board_revision+1 WHERE id=1`,
+      [s.qr, s.drafts, s.history, s.simulation, s.days, s.basis, s.services, s.allocation]
     )
     return this.read(tx, false)
   }

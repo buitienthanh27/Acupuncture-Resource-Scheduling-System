@@ -43,6 +43,7 @@ type Migration =
   | '093_paper_permissions'
   | '094_record_delivery'
   | '095_report_windows'
+  | '096_service_values'
 
 export function readMigration(name: Migration) {
   return readFile(`src/backend/infrastructure/database/migrations/${name}.sql`, 'utf8')

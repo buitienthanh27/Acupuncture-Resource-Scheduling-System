@@ -65,7 +65,7 @@ export async function rollbackBeforeWrites({original,dir,binding,before,pool,opt
     await writer.query(`INSERT INTO audit_logs(id,actor_kind,action_code,entity_type,entity_id)
       VALUES(uuidv4(),'SYSTEM','ROLLBACK_PROBE','DRILL','TEST')`)
     assert.equal((await writer.query("SELECT id FROM audit_logs WHERE action_code='ROLLBACK_PROBE'")).rowCount,1)
-    console.info('8.4 · 26 -> 54 -> 26, changed revision blocked, restored columns verified',
+    console.info('8.4 · 26 -> 60 -> 26, changed revision blocked, restored columns verified',
       {revoked:before.active.length,isolatedWriters:active.size,elapsedMs:Math.round(performance.now()-start)})
   }finally{await writer.end();await stop(fallback)}
   assert.equal(active.size,0)

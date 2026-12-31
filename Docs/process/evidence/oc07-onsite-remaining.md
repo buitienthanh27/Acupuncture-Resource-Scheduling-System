@@ -2,7 +2,7 @@
 
 Cập nhật ngày 31/12/2026. Chuyển [8.8](oc07-onedrive.md) từ phần hoãn sang nhóm hạ tầng chờ kiểm OneDrive của tổ chức. Sau 1.6A, [mở lại nhóm giá dịch vụ và các phần từng hoãn](oc07-service-values.md).
 
-Đối chiếu 30/12/2026 từ [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005). Sau cập nhật còn 60 mục trên 260. Mỗi mã chỉ xuất hiện ở một dòng theo điều kiện chính. [Sổ đối chiếu và liên kết kiểm thử](oc07-local-queue.md) giữ nguyên từng mã. Dùng dữ liệu giả, không lấy kết quả mô phỏng thay cho chữ ký của cơ sở.
+Đối chiếu 30/12/2026 từ [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005). Sau cập nhật còn 53 mục trên 260. Mỗi mã chỉ xuất hiện ở một dòng theo điều kiện chính. [Sổ đối chiếu và liên kết kiểm thử](oc07-local-queue.md) giữ nguyên từng mã. Dùng dữ liệu giả, không lấy kết quả mô phỏng thay cho chữ ký của cơ sở.
 
 ## Chờ điều kiện thực tế · 34 mục
 
@@ -45,11 +45,10 @@ Cập nhật ngày 31/12/2026. Chuyển [8.8](oc07-onedrive.md) từ phần hoã
 
 Bốn mục cần thêm mẫu hoặc đầu nhận trong bảng này là việc có thể gộp vào chuyến kiểm tại cơ sở. Không cộng lại chúng vào 34 mã trên.
 
-## Mở lại toàn phần · 8 mục
+## Mở lại toàn phần · 1 mục
 
 | Phạm vi | Mã | Phần còn cần kiểm |
 | --- | --- | --- |
-| Giá, tính công, phân bổ và báo cáo giá trị | 1.15, 5.19, 5.20, 6.17, 7.27, 7.37, 7.38 | [Đã mở lại sau 1.6A](oc07-service-values.md), cần G2, PG và kiểm API, UI. |
 | QR và ảnh căn cước | 7.36 | Cần mẫu giả, đầu đọc và chính sách quyền cùng thời hạn lưu. |
 
 ## Cổng phát hành · 3 mục

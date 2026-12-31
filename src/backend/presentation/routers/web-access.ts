@@ -155,7 +155,7 @@ export function webAccessRouter(
       })
     })
   // Bind requests from a still-open tab to its viewer, even after another tab replaces the cookies.
-  router.use(['/legacy-entry', '/record-periods', '/intake/history', '/reports'], (req, res, next) => {
+  router.use(['/legacy-entry', '/record-periods', '/intake/history', '/reports', '/prices'], (req, res, next) => {
     const viewer = req.get('X-ClinicFlow-Viewer')
     if (viewer && viewer !== res.locals.credential.subject) throw new DomainError('UNAUTHENTICATED')
     next()

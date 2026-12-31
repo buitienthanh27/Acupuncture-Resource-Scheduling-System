@@ -46,6 +46,7 @@ export interface Audit {
   entityType?:
     | 'DISCHARGE_EXPORT'
     | 'KPI_EXPORT'
+    | 'SERVICE_VALUE'
     | 'DAILY_EXPORT'
     | 'session'
     | 'dispatch'

@@ -26,6 +26,8 @@ type Flags = {
   qr: boolean
   history: boolean
   simulation: boolean
+  services: boolean
+  allocation: boolean
   drafts: boolean
   days: number
   basis: 'CALENDAR' | 'TREATMENT'

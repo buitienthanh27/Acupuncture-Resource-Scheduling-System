@@ -1,3 +1,4 @@
+import type { ServiceCapture } from '../../../application/contracts/reporting.js'
 import type { PoolClient } from 'pg'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { DomainError } from '../../../domain/shared/domain-error.js'
@@ -13,8 +14,12 @@ function changed(count: number | null, expected = 1) {
   if (count !== expected) throw new DomainError('STALE_REVISION')
 }
 export class PgDeskScope implements RepositoryScope<DeskStore> {
-  constructor(private readonly resolve: (tx: Tx) => PoolClient) {}
+  constructor(
+    private readonly resolve: (tx: Tx) => PoolClient,
+    private readonly capture?: ServiceCapture<Tx>
+  ) {}
   forTransaction(tx: Tx): DeskStore {
+    const capture = this.capture
     const db = () => this.resolve(tx)
     const move = async (v: Visit) => {
       const updated = await db().query(
@@ -128,6 +133,7 @@ export class PgDeskScope implements RepositoryScope<DeskStore> {
           [now, actor, { ...e, result }, e.id]
         )
         changed(done.rowCount)
+        await capture?.(tx, { kind: 'EXAM', id: e.id })
         await db().query('UPDATE treatment_courses SET initial_exam_done=true,version=version+1 WHERE id=$1', [
           v.courseId
         ])

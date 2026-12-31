@@ -42,6 +42,7 @@ export interface ValueReport {
     id: string
     amountVnd: string | null
     people?: string[]
+    held?: { priceStart: number; start: number; procedureId: string }
     recipients?: string[]
   }[]
   changes: PriceChangeRow[]
@@ -56,6 +57,7 @@ type Source = Pick<ReportDependencies, 'access' | 'limit'> & {
     limit: number
   ): Promise<{
     records: readonly ServiceRecord[]
+    names?: Record<string, string>
     machines: Readonly<Awaited<ReturnType<typeof machineValueLines>>>
     changes: readonly PriceChangeRow[]
   }>
@@ -143,7 +145,7 @@ export async function issueServiceReport(
       from,
       to,
       allocation: current.allocation,
-      complete: snapshot.report.totals.missing === 0
+      complete: snapshot.report.totals.missing === 0 && !snapshot.report.details.some((d) => d.held)
     })
     signal.throwIfAborted()
   })
@@ -153,7 +155,7 @@ export async function issueServiceReport(
 
 async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation: boolean): Promise<ValueReport> {
   if (dayNumber(from) > dayNumber(to)) throw new DomainError('INVALID_DATE')
-  const { records, changes, machines } = await d.load(tx, from, to, d.limit + 1)
+  const { records, changes, machines, names = {} } = await d.load(tx, from, to, d.limit + 1)
   if (records.length + machines.length > d.limit || changes.length > d.limit)
     throw new DomainError('EXPORT_LIMIT_EXCEEDED')
   const days = new Map<string, Totals>()
@@ -182,7 +184,15 @@ async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation
       add(group, amountVnd)
       methods.set(service, group)
     }
-    const entry = { day, service, id: source.id, amountVnd }
+    const entry = {
+      day,
+      service,
+      id: source.id,
+      amountVnd,
+      ...(record.heldPriceStart !== undefined && source.kind === 'PROCEDURE'
+        ? { held: { priceStart: record.heldPriceStart, start: source.actualStart!, procedureId: source.procedureId } }
+        : {})
+    }
     if (!allocation) {
       details.push(entry)
       continue
@@ -221,7 +231,7 @@ async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation
     details.push({
       day,
       id: machine.useId,
-      service: 'Máy · ' + machine.machineId,
+      service: 'Máy · ' + (names[machine.machineId] ?? machine.machineId),
       amountVnd: machine.amountVnd,
       ...(allocation ? { people: [], recipients: [] } : {})
     })
@@ -234,10 +244,28 @@ async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation
     to,
     totals,
     byKind,
-    details: details.sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id)),
+    details: details
+      .map((row) => ({
+        ...row,
+        service: names[row.service] ?? row.service,
+        ...(row.people
+          ? {
+              people: row.people.map((id) => names[id] ?? id),
+              recipients: row.recipients!.map((id) => names[id] ?? id)
+            }
+          : {})
+      }))
+      .sort((a, b) => a.day.localeCompare(b.day) || a.id.localeCompare(b.id)),
     days: [...days.keys()].sort().map((day) => ({ day, totals: days.get(day)! })),
-    methods: [...methods.keys()].sort().map((service) => ({ service, totals: methods.get(service)! })),
-    ...(allocation ? { people, unassignedVnd: String(unassigned) } : {}),
+    methods: [...methods.keys()]
+      .sort()
+      .map((service) => ({ service: names[service] ?? service, totals: methods.get(service)! })),
+    ...(allocation
+      ? {
+          people: people.map((p) => ({ ...p, employeeId: names[p.employeeId] ?? p.employeeId })),
+          unassignedVnd: String(unassigned)
+        }
+      : {}),
     changes: changes.map(({ day, service, beforeVnd, afterVnd, actor, reason }) => {
       if (day < from || day > to) throw new DomainError('INVALID_REPORT_SOURCE')
       if (beforeVnd !== null) vnd(beforeVnd)

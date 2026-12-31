@@ -1,3 +1,8 @@
+import { PgSettings } from '../infrastructure/repositories/resources/web-settings.js'
+import { PgServiceValues } from '../infrastructure/repositories/reporting/service-values.js'
+import { PgPriceBook } from '../infrastructure/repositories/resources/service-price-book.js'
+import { priceManagement } from '../application/use-cases/reporting/price-management.js'
+import { serviceWorkbook } from '../infrastructure/excel/daily-workbook.js'
 import { Discharges } from '../application/use-cases/reporting/discharges.js'
 import { ConfirmDailySave } from '../application/use-cases/reporting/confirm-save.js'
 import { createHash, createHmac, timingSafeEqual, randomUUID } from 'node:crypto'
@@ -64,8 +69,46 @@ export function composeReports(
     capacity: new PgCapacityHistory(uow.resolve),
     timeline: new PgReportTimeline(uow.resolve)
   })
+  const values = new PgServiceValues(uow.resolve, limit)
+  const services = priceManagement({
+    ...deps,
+    values,
+    book: new PgPriceBook(uow.resolve),
+    async settings(tx, lock) {
+      const s = await new PgSettings(uow.resolve).read(tx, lock)
+      return { ...s, revision: String(s.version) }
+    },
+    load: values.load.bind(values),
+    pending: values.pending.bind(values),
+    write: serviceWorkbook,
+    async canManagePrices(tx, actor, lock) {
+      await security.reportAccess(tx, actor, 'resources:manage', lock)
+      return true
+    },
+    async issue(tx, entry) {
+      await values.issue(tx, entry)
+      await deps.record(tx, {
+        actor: entry.actor,
+        at: entry.at,
+        entityType: 'SERVICE_VALUE',
+        entity: entry.exportId,
+        event: 'SERVICE_VALUE_EXPORT_ISSUED',
+        reason: 'Xuất giá trị dịch vụ',
+        before: null,
+        after: { from: entry.from, to: entry.to, complete: entry.complete, sha256: entry.sha256 }
+      })
+    },
+    trusted({ exportId, sha256, proof }) {
+      if (!launchKey || !/^[a-f0-9]{64}$/.test(proof)) return false
+      const expected = createHmac('sha256', launchKey)
+        .update('services-save:' + exportId + ':' + sha256)
+        .digest()
+      return timingSafeEqual(expected, Buffer.from(proof, 'hex'))
+    }
+  })
   return reportsRouter(
     {
+      services,
       metrics,
       kpiFile: new ExportOperationalKpis(deps, metrics, new KpiWorkbook()),
       audit: new GetAuditLog(deps, new PgAuditReader(uow.resolve)),

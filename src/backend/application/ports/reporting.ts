@@ -26,6 +26,7 @@ import type {
 
 export type PeriodOperation = 'LIST' | 'ISSUE' | 'DOWNLOAD' | 'CONFIRM'
 export interface ServiceRecord {
+  readonly heldPriceStart?: number
   readonly source: ServiceEvent
   readonly key: ServiceKey
   readonly day: string

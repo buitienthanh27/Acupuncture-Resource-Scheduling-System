@@ -446,7 +446,7 @@ async function drill(){
           await stop(to)
         }
       })
-      console.info('8.12 · committed writer schema restored, all 54 table counts and digests match')
+      console.info('8.12 · committed writer schema restored, all 60 table counts and digests match')
     }
     for (const [name, exercise] of [
       ['station', (run) => stationLoad(db, loginPassword, run, record)],
@@ -517,7 +517,7 @@ async function drill(){
     await reconcile(recovered,before,true)
   }finally{await recovered.end();await stop(rollback)}
   await run(tool('pg_verifybackup'),[original])
-  console.info('5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 54')
+  console.info('5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 60')
   const received=recoverLatest?await recoverLatest(restorePoint.segment,restorePoint.latest.segment):null
   let prior,selected
   for(const [i,g] of last.keep.entries()){

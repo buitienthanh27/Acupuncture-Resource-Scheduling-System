@@ -1,6 +1,6 @@
 # ClinicFlow web · Phạm vi phát hành đầu của OC-07
 
-**Cập nhật sau 1.6A · 31/12/2026.** [Mở lại cho phát triển local](evidence/oc07-service-values.md) không tự đưa chức năng vào gói G6. Giữ giới hạn sử dụng của gói trước khi mở lại. Theo dõi 60 mã đang mở trong [hàng việc](evidence/oc07-local-queue.md) và trường `reopened` của `npm run review:scope`.
+**Cập nhật sau 1.6A · 31/12/2026.** [Mở lại cho phát triển local](evidence/oc07-service-values.md) không tự đưa chức năng vào gói G6. Giữ giới hạn sử dụng của gói trước khi mở lại. Theo dõi 53 mã đang mở trong [hàng việc](evidence/oc07-local-queue.md) và trường `reopened` của `npm run review:scope`.
 
 **Dùng để chuẩn bị G6 (9.4). Chưa có quyết định phát hành.** Mốc ổn định [fff666d](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/fff666dd1608f869563e45c3658a2b2d319db0b3) ngày 31/12/2026. [Đối chiếu G5 và gói GitHub](evidence/oc07-fff666d-local.md) · [Đo tải tại db628c4](evidence/oc07-db628c4-local.md).
 
@@ -24,7 +24,7 @@ Căn cứ tùy chỉnh [tệp 5, 26:40–28:15, 30:00–32:30 và 56:10–57:30]
 
 ## Phần để sau và phần chờ kiểm
 
-[OpenSpec](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) có 200 mục đã đánh dấu trong 260 mục. **60 mã còn mở** được phân một lần theo công việc cần làm tiếp.
+[OpenSpec](../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) có 207 mục đã đánh dấu trong 260 mục. **53 mã còn mở** được phân một lần theo công việc cần làm tiếp.
 
 | Số mã | Xử lý | Người thực hiện tiếp |
 | ---: | --- | --- |
@@ -33,7 +33,7 @@ Căn cứ tùy chỉnh [tệp 5, 26:40–28:15, 30:00–32:30 và 56:10–57:30]
 | 14 | Hạ tầng đích tách riêng, chứng thư, sao lưu, [OneDrive tổ chức](evidence/oc07-onedrive.md) và phục hồi | Vận hành và chủ giữ khóa |
 | 4 | Phần áp dụng của 1.14, 8.15, 1.20, 8.20 cần mẫu thật đã ẩn danh, luồng W9, kiểm liên kỳ và đầu nhận | Người phụ trách Hồ sơ cùng cơ sở |
 | 11 | Tích hợp phần còn lại của báo cáo giá trị, công tắc và căn cước | Nhóm phát triển và người duyệt từng luồng |
-| 8 | Mở lại 7 mục về giá, tính công và 1 mục QR, ảnh căn cước | Nhóm phát triển, G2 và G3 |
+| 1 | QR, ảnh căn cước sau khi [kiểm giá trị dịch vụ](evidence/oc07-service-prices-web.md) | Nhóm phát triển, G2 và G3 |
 | 3 | 9.4 quyết định G6, 9.5 chuyển đổi có phép, 9.6 đánh giá G7 sau vận hành | Người có thẩm quyền từng mốc |
 
 **38 mã còn cần bằng chứng cho phần áp dụng** gồm 34 mã hiện trường và 4 trong [15 mục hỗn hợp](evidence/oc07-mixed-audit.md). Các mã này chỉ tính một lần. Mở lại cho phát triển không làm thay đổi gói G6. Vật tư y tế chưa có đầu việc riêng được đặc tả trong 260 mục.

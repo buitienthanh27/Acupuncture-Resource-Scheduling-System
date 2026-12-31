@@ -576,7 +576,7 @@ OWNER/ADMIN SHALL chọn A chia đều mặc định hoặc C theo người chí
 #### Scenario: POS-21-S3 Đồng hạng
 - **GIVEN** ở C hai người có cùng thời lượng cao nhất trong pha chính và Bình hoàn tất pha đó
 - **WHEN** phân bổ
-- **THEN** Bình được 100%, nếu chỉ một người làm pha chính thì người đó được toàn bộ
+- **THEN** Bình được 100%, nếu chỉ một người làm pha chính thì người đó được toàn bộ. Khi An và Bình mỗi người 10 phút, Chi hoàn tất nhưng chỉ có 2 phút thì chưa phân bổ, chờ đối chiếu.
 
 #### Scenario: POS-21-S4 Lịch sử không đủ
 - **GIVEN** ở C lần hoàn thành giá 100.000 đồng không xác định được người chính từ lịch sử hợp lệ
@@ -605,6 +605,12 @@ Chỉ OWNER/ADMIN SHALL được xem tiền và xuất báo cáo giá trị theo
 - **GIVEN** ADMIN từng nhập sai 10 lần 80.000 thay vì 70.000 đồng cho một phiên bản
 - **WHEN** xem trước phạm vi, số lần, tổng trước sau và giảm 100.000, ghi lý do và xác nhận
 - **THEN** ghi một lần có lịch sử, không đòi duyệt chéo, hủy hoặc dữ liệu đổi giữ nguyên và cần xem lại
+
+#### Scenario: POS-22-S6 Đính chính giờ qua mốc giá
+- **GIVEN** lần hoàn thành chốt 80.000 đồng và giờ bắt đầu được đính chính sang khoảng áp dụng giá 90.000 đồng
+- **WHEN** đối chiếu lại báo cáo khi chưa xác nhận thay đổi giá
+- **THEN** giữ 80.000 đồng, đánh dấu lần và các kỳ bị ảnh hưởng, bảo toàn dữ kiện gốc, không gộp lần này vào điều chỉnh hàng loạt
+- **AND** chỉ sau khi người có quyền xem lại chênh 10.000 đồng, nhập lý do và xác nhận đúng lần, đúng phiên bản mới ghi 90.000 đồng
 
 #### Scenario: POS-22-S3 Bảy trang tính
 - **GIVEN** bật cả hai công tắc tiền, X giá 80.000 do hai người làm, Y giá 70.000 do một người làm

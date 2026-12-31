@@ -16,7 +16,14 @@ export function FeatureGate({ children, watch }: { children: ReactNode; watch: b
       void request<Features>('system/features')
         .then((next) => {
           if (live && id === seq) {
-            change((prior) => (prior?.simulation === next.simulation && prior?.history === next.history ? prior : next))
+            change((prior) =>
+              prior?.simulation === next.simulation &&
+              prior?.history === next.history &&
+              prior?.services === next.services &&
+              prior?.allocation === next.allocation
+                ? prior
+                : next
+            )
             fail(false)
           }
         })

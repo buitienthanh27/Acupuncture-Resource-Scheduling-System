@@ -22,6 +22,7 @@ for (const [owner, groups] of Object.entries({
   ],
   'identity-audit-reporting': [
     'domain/reporting/', 'application/ports/reporting.ts', 'application/use-cases/reporting/',
+    'infrastructure/repositories/reporting/', 'presentation/routers/service-values.ts',
     'infrastructure/excel/daily-workbook.ts', 'presentation/routers/reports.ts', 'presentation/routers/record-periods.ts',
     'domain/identity/', 'application/ports/identity.ts', 'application/ports/browser.ts', 'application/ports/workstations.ts', 'application/ports/recovery.ts', 'application/use-cases/identity/',
     'infrastructure/repositories/identity/', 'infrastructure/security/argon.ts', 'infrastructure/security/jwt.ts', 'presentation/routers/browser.ts', 'presentation/routers/templates.ts', 'presentation/routers/web-admin.ts', 'presentation/routers/identity.ts', 'presentation/routers/web-access.ts', 'presentation/routers/station-web.ts', 'presentation/routers/clinical-flow.ts', 'presentation/routers/operations.ts', 'presentation/routers/board-events.ts',

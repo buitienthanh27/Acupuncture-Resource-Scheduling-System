@@ -1,3 +1,4 @@
+import { serviceValuesRouter } from './service-values.js'
 import express, { type ErrorRequestHandler } from 'express'
 import { z } from 'zod'
 import { DomainError } from '../../domain/shared/domain-error.js'
@@ -49,6 +50,7 @@ const courses = z.strictObject({
 
 export function reportsRouter(
   api: {
+    services?: Parameters<typeof serviceValuesRouter>[0]
     discharges: Discharges
     metrics: GetOperationalKpis
     kpiFile: ExportOperationalKpis
@@ -63,13 +65,14 @@ export function reportsRouter(
   denied: (id: string) => Promise<void>
 ) {
   const router = express.Router()
-  router.use(['/reports', '/audit-logs'], async (_req, res, next) => {
+  router.use(['/reports', '/audit-logs', '/prices'], async (_req, res, next) => {
     res.setHeader('Cache-Control', 'private, no-store')
     const actor = await authenticate()
     if (!actor) throw new DomainError('UNAUTHENTICATED')
     res.locals.actor = actor
     next()
   })
+  if (api.services) router.use(serviceValuesRouter(api.services))
   router.get('/reports/kpis', async (req, res) => {
     const abort = new AbortController()
     res.once('close', () => abort.abort())
@@ -172,6 +175,6 @@ export function reportsRouter(
       .status(status[code] ?? 422)
       .json({ error: { code, message: 'Chưa thể tạo báo cáo.', details: [] }, requestId: res.locals.requestId })
   }
-  router.use(['/reports', '/audit-logs'], errors)
+  router.use(['/reports', '/audit-logs', '/prices'], errors)
   return router
 }

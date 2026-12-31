@@ -53,6 +53,8 @@ const settings = z.strictObject({
   qr: z.boolean(),
   drafts: z.boolean(),
   simulation: z.boolean(),
+  services: z.boolean().optional(),
+  allocation: z.boolean().optional(),
   history: z.boolean(),
   days: version,
   basis: z.enum(['CALENDAR', 'TREATMENT'])

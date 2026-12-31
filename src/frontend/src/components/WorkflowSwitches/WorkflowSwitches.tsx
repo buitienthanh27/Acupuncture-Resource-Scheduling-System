@@ -5,6 +5,8 @@ import s from '../../features/account/System.module.css'
 const switches = [
   ['history', 'Nhập lịch sử Excel', 'Vẫn tra được lịch sử đã nhập.'],
   ['simulation', 'Mô phỏng công suất', 'Dự báo ca thực tế vẫn hoạt động.'],
+  ['services', 'Báo cáo giá trị dịch vụ', 'Tắt xem và xuất tệp, vẫn lưu căn cứ.'],
+  ['allocation', 'Phân bổ theo nhân viên', 'Ẩn phần theo người, giữ lịch sử thực hiện.'],
   ['drafts', 'Nháp qua Hồ sơ', 'Bác sĩ vẫn có thể tự nhập.']
 ] as const
 type Key = (typeof switches)[number][0]

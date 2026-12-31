@@ -90,7 +90,19 @@ export interface ServiceWork {
   readonly start: number
   readonly end: number
 }
+export type ServiceCapture<Tx> = (
+  tx: Tx,
+  event: { kind: 'EXAM'; id: string } | { kind: 'PROCEDURE' | 'REVISE'; sessionId: string; ids: string[] }
+) => Promise<void>
 export type ServiceEvent = {
+  readonly machines?: readonly {
+    stepId: string
+    machineId: string
+    actualStart: number
+    priceId: string
+    version: number
+    amountVnd: string
+  }[]
   readonly id: string
   readonly visitId: string
   readonly actualStart: number | null

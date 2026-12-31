@@ -18,7 +18,7 @@ export function evidence(source: ServiceEvent) {
 }
 
 // Validate stored facts. Do not use the current policy to redistribute a past service.
-export function checkRecord({ source, day, key, price, recipients, version, policy }: ServiceRecord) {
+export function checkRecord({ heldPriceStart, source, day, key, price, recipients, version, policy }: ServiceRecord) {
   if (
     !Number.isSafeInteger(version) ||
     version < 1 ||
@@ -39,7 +39,7 @@ export function checkRecord({ source, day, key, price, recipients, version, poli
         !source.procedureId.trim() ||
         source.procedureId !== key.procedureId ||
         policy === null) ||
-    (price && !priceAt(key, source.actualStart, [price]))
+    (price && !priceAt(key, heldPriceStart ?? source.actualStart, [price]))
   )
     throw new DomainError('INVALID_REPORT_SOURCE')
   const employees = participants(evidence(source), source.actualStart, source.completedAt).map((p) => p.employeeId)

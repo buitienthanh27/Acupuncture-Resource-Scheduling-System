@@ -86,7 +86,10 @@ const router = createBrowserRouter(
           )}
           <Route path='/reports/daily' element={<Reports tab='daily' />} />
           {import.meta.env.MODE === 'web' && (
-            <Route path='/reports/discharges' element={<Reports tab='discharges' />} />
+            <>
+              <Route path='/reports/discharges' element={<Reports tab='discharges' />} />
+              <Route path='/reports/services' element={<Reports tab='services' />} />
+            </>
           )}
           <Route path='/reports/pending' element={<Reports tab='pending' />} />
           <Route path='/reports/overruns' element={<Reports tab='overruns' />} />

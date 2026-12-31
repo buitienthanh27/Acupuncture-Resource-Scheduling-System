@@ -53,6 +53,7 @@ export function createApp(
         '/reports/pending',
         '/reports/overruns',
         '/reports/kpis',
+        '/reports/services',
         '/audit',
         '/ops/status',
         '/ops/backups',

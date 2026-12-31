@@ -158,6 +158,7 @@ beforeAll(async () => {
     await client.query(await readMigration('093_paper_permissions'))
     await client.query(await readMigration('094_record_delivery'))
     await client.query(await readMigration('095_report_windows'))
+    await client.query(await readMigration('096_service_values'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(
       0
@@ -3575,6 +3576,16 @@ it('POS-13/29 machine phases, pause approval, monitor handoff and day guard afte
     [visitId]
   )
   expect(counts.rows[0]).toEqual({ executions: 1, phases: 3 })
+  // POS-20/21. Inspect committed workstation evidence, independently of the report reader.
+  const ledger = await db.pool.query(
+    `SELECT kind, basis->'source'->'work' AS work, basis->'recipients' AS recipients
+     FROM service_value_entries WHERE visit_id=$1 ORDER BY kind`,
+    [visitId]
+  )
+  expect(ledger.rows.map((r) => r.kind)).toEqual(['EXAM', 'PROCEDURE'])
+  expect(ledger.rows[0].recipients).toHaveLength(1)
+  expect(ledger.rows[1].work).toContainEqual(expect.objectContaining({ role: 'SUPERVISION' }))
+  expect(new Set(ledger.rows[1].recipients).size).toBeGreaterThanOrEqual(2)
   expect(cleanAfter).toBeGreaterThan(Date.now())
   const front = await asUser('reception', 'RECEPTION')
   const profile = async (h: object) =>

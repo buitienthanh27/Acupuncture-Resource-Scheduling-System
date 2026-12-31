@@ -1,3 +1,4 @@
+import { composeServiceCapture } from './service-capture.js'
 import type { InvalidateDaily } from '../application/ports/clinical/execution.js'
 import { PgExecution } from '../infrastructure/repositories/clinical/execution.js'
 import { ExecuteTreatment } from '../application/use-cases/treatments/execution.js'
@@ -64,7 +65,7 @@ export function composeScheduling(
     audit: (tx, key, value, action) => audit.record(tx, key, value, action),
     advance: (tx) => data.catalog.advanceSystem(tx)
   })
-  const store = new PgExecution(uow.resolve)
+  const store = new PgExecution(uow.resolve, composeServiceCapture(uow.resolve))
   const router = dispatchRouter(
     {
       execution: new ExecuteTreatment({ ...data, store, actions, invalidateDaily }),

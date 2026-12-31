@@ -1,5 +1,7 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**31/12/2026 · G2 sau dbb3844.** [Giá dịch vụ, phân bổ và xuất kỳ](evidence/oc07-service-prices-web.md) đã kiểm local. Đổi giờ qua mốc giữ nguyên tiền đến khi đối chiếu và xác nhận riêng. Chế độ C để chưa phân bổ khi có nhiều người cùng dẫn đầu mà người hoàn tất không thuộc nhóm đó. Giữ ADR-0005 chờ G3 và tách phát hành thật.
+
 **31/12/2026 · Sau 1.6A tại fc2c93f.** Chủ dự án mở lại các nhóm từng hoãn cho phát triển local. Ưu tiên [công khám, giá dịch vụ và phân bổ](evidence/oc07-service-values.md). Quyết định này thay các ghi chú hoãn tương ứng bên dưới. Phát hành, điều kiện lưu ảnh, quản lý vật tư và phê duyệt G3 vẫn tách riêng. Dùng OneDrive Microsoft 365 của tổ chức cho bản sao ngoài máy.
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.

@@ -29,4 +29,6 @@ W8A đã chọn tính từng lần khám thật. Theo POS-31, nếu tiền máy 
 ### Consequences
 
 - Đối soát Dashboard với bảy trang tính và lịch sử chỉnh. Không phụ thuộc file đã giao hoặc ngày xuất.
-- Tăng dữ kiện cần bảo vệ và đối chiếu khi sửa hồi tố. Trước G3 phải quyết định cách xử lý sửa giờ qua mốc giá, đồng hạng chưa phân xử được và nguồn giá công khám. Đo truy vấn theo kỳ, thử mất phản hồi, giao dịch hỏng và phục hồi theo LAN-04/05.
+- Tăng dữ kiện cần bảo vệ và đối chiếu khi sửa hồi tố. G3 cần rà nguồn giá công khám, quyền và khả năng nâng cấp trên quy mô đích. Đo truy vấn theo kỳ, thử mất phản hồi, giao dịch hỏng và phục hồi theo LAN-04/05.
+
+31/12/2026 · G2 đã chốt riêng hai trường hợp. Khi sửa giờ sang mốc giá khác, giữ giá cũ cho đến khi đối chiếu và xác nhận riêng. Khi đồng hạng mà người hoàn tất không thuộc nhóm dẫn đầu thì giữ chưa phân bổ. [Bản thử PostgreSQL và Chrome](../../../../Docs/process/evidence/oc07-service-prices-web.md) lưu nguồn ban đầu, dữ liệu đã đính chính, thay đổi giá và phiên bản kỳ xuất. Trạng thái ADR vẫn là Proposed.

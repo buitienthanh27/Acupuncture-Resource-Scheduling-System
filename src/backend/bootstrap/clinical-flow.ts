@@ -1,3 +1,4 @@
+import { composeServiceCapture } from './service-capture.js'
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { PgPatientIdentities } from '../infrastructure/repositories/clinical/patient-identity.js'
 import type { TransactionContext as Tx } from '../domain/shared/transaction-context.js'
@@ -145,12 +146,12 @@ export function clinicalFlow(
       orders: new PgOrders(db),
       visits: new PgVisitScope(db),
       patients: new PgPatientScope(db),
-      desk: new PgDeskScope(db)
+      desk: new PgDeskScope(db, composeServiceCapture(db))
     }
     const deps = { orders, clinical, catalog: dispatch, controls: dispatch, allocations: new PgAllocation(db) }
     return {
       plan: new WebPlan(deps, web),
-      flow: new VisitWorkflow(deps, web, new PgExecution(db), resources),
+      flow: new VisitWorkflow(deps, web, new PgExecution(db, composeServiceCapture(db)), resources),
       store,
       resources,
       drafts: new OrderDrafts(

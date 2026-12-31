@@ -11,8 +11,20 @@ export function checkWorkbookSession(user: Session, active: Session) {
   }
 }
 
-export async function readWorkbook(path: string, user: Session, signal: AbortSignal) {
-  const response = await requestResponse(path, { headers: { 'X-ClinicFlow-Viewer': user.id }, signal })
+export async function readWorkbook(
+  path: string,
+  user: Session,
+  signal: AbortSignal,
+  post?: { body: string; csrf: string }
+) {
+  const response = await requestResponse(path, {
+    ...(post && { method: 'POST', body: post.body }),
+    headers: {
+      'X-ClinicFlow-Viewer': user.id,
+      ...(post && { 'Content-Type': 'application/json', 'X-CSRF-Token': post.csrf })
+    },
+    signal
+  })
   if (response.redirected || response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0] !== xlsx)
     throw new Error('Unexpected workbook response')
   const file = await response.blob()

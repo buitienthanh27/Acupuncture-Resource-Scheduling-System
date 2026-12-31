@@ -1,3 +1,4 @@
+import { composeServiceCapture } from './service-capture.js'
 import { BeginRecovery, GetRecoveryReview, ReconcileRecovery } from '../application/use-cases/identity/recovery.js'
 import { PgRecoveryState } from '../infrastructure/repositories/resources/recovery.js'
 import { ClinicalRecoveryReader } from '../infrastructure/repositories/clinical/recovery.js'
@@ -136,7 +137,7 @@ export function protectedApi(
     enableAutoEvaluation: () => installation.enableAutoEvaluation()
   }
   const loop = new AutoLoop(clinical.auto, startup, local.notifyFailure)
-  const store = new PgExecution(uow.resolve)
+  const store = new PgExecution(uow.resolve, composeServiceCapture(uow.resolve))
   const reminders = new ReminderLoop(
     () =>
       uow.run(async (tx) => {
