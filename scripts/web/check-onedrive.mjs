@@ -10,7 +10,7 @@ import { clinicDate } from '../../dist/backend/domain/shared/clinic-date.js'
 import { sealArchive, verifyArchive } from '../../dist/backend/infrastructure/repositories/identity/archive.js'
 import { fakeOneDrive, organization } from '../demo/onedrive-fixture.mjs'
 import { oneDrive } from './onedrive-graph.mjs'
-import { appendWal, checkSpace, recoverySpace, fetchSnapshot, pushSnapshot } from './onedrive.mjs'
+import { appendWal, checkSpace, recoverySpace, fetchSnapshot, pushSnapshot, verifyRange } from './onedrive.mjs'
 
 const hash = (data) => createHash('sha256').update(data).digest('hex')
 const data = Buffer.from('sample ciphertext')
@@ -197,6 +197,47 @@ test('8.8 · encrypted pair, continuous WAL, integrity, isolated restore after l
   const catalogue = join(store, 'cf-snapshot-' + receipt.snapshot + '.json')
   const raw = await readFile(catalogue)
   const index = JSON.parse(raw)
+  const required = { first: segment(1), last: segment(3) }
+  const verify = (window, source = remote) => verifyRange(cfg, source, receipt.snapshot, window)
+  await t.test('8.10 · refuse bad bounds before contacting storage', async () => {
+    const attempts = stats.attempts
+    for (const bad of [
+      null,
+      undefined,
+      { first: segment(3), last: segment(2) },
+      { first: segment(1), last: '000000020000000000000003' },
+      { first: segment(1) + '.00000010.backup', last: segment(3) },
+      { first: segment(1), last: 'not-a-segment' }
+    ]) {
+      await assert.rejects(verify(bad), /INVALID_WAL_RANGE/)
+    }
+    assert.equal(stats.attempts, attempts)
+  })
+  await t.test('8.10 · a valid snapshot can start too late or end before the requested transaction', async () => {
+    const reads = stats.reads
+    const writes = stats.writes
+    for (const missing of [
+      { ...required, first: segment(0) },
+      { ...required, last: segment(4) }
+    ]) {
+      await assert.rejects(verify(missing), /WAL_RANGE_MISSING/)
+      await assert.rejects(checkSpace(cfg, remote, receipt.snapshot, sink, missing), /WAL_RANGE_MISSING/)
+      await assert.rejects(fetchSnapshot(cfg, remote, receipt.snapshot, sink, undefined, missing), /WAL_RANGE_MISSING/)
+    }
+    assert.equal(stats.reads, reads + 6)
+    assert.equal(stats.writes, writes)
+    assert.deepEqual(await readdir(sink), [])
+  })
+  await t.test('8.8 · a valid block from another base cannot satisfy the file checksum', async () => {
+    const wrong = structuredClone(index)
+    wrong.bases[0].blocks = wrong.bases[1].blocks
+    const bytes = Buffer.from(JSON.stringify(wrong))
+    const source = { get: (key, max) => (key.includes('snapshot-') ? bytes : remote.get(key, max)) }
+    await assert.rejects(verifyRange(cfg, source, hash(bytes), required), /REMOTE_MISMATCH/)
+    wrong.wal[1].name = segment(5)
+    const gap = Buffer.from(JSON.stringify(wrong))
+    await assert.rejects(verifyRange(cfg, { get: () => gap }, hash(gap), required), /WAL_GAP/)
+  })
   for (const f of await readdir(store)) {
     const bytes = await readFile(join(store, f))
     assert.ok(!bytes.includes(plaintext) && !bytes.includes('PRIVATE KEY') && !bytes.includes(dir))
@@ -296,6 +337,14 @@ test('8.8 · encrypted pair, continuous WAL, integrity, isolated restore after l
     assert.deepEqual(await readFile(catalogue), raw)
     const after = stats.writes
     assert.deepEqual(await append(), next)
+    const throughFive = { first: segment(2), last: segment(5) }
+    await assert.rejects(verify(throughFive), /WAL_RANGE_MISSING/)
+    const priorBlock = 'cf-block-' + index.wal[0].blocks[0] + '.bin'
+    const missingOld = { get: (name, max) => (name === priorBlock ? null : remote.get(name, max)) }
+    await assert.rejects(verifyRange(cfg, missingOld, next.snapshot, throughFive), /REMOTE_MISMATCH/)
+    const checked = await verifyRange(cfg, remote, next.snapshot, throughFive)
+    assert.deepEqual(checked.required, throughFive)
+    assert.equal(checked.segments, 5)
     assert.equal((await pushSnapshot(cfg, remote)).snapshot, next.snapshot)
     assert.equal(stats.writes, after)
     const downloadDir = join(dir, 'full-recovery')
@@ -319,11 +368,25 @@ test('8.8 · encrypted pair, continuous WAL, integrity, isolated restore after l
     assert.deepEqual(await readFile(catalogue), raw)
   })
   await rename(target, join(dir, 'offline'))
+  await t.test('8.8 · after source loss the independently pinned snapshot is verifiable without writing', async () => {
+    const writes = stats.writes
+    const point = { first: segment(2), last: segment(2) }
+    const checked = await verify(point)
+    assert.deepEqual(checked, {
+      ...receipt,
+      status: 'CIPHERTEXT_RANGE_VERIFIED',
+      required: point,
+      verifiedBytes: String(3 * 1024 * 1024 + 2 * Buffer.byteLength(plaintext + '0'))
+    })
+    assert.equal(stats.writes, writes)
+    assert.deepEqual(await readdir(sink), [])
+  })
   const fetchCopy = () => fetchSnapshot(cfg, remote, receipt.snapshot, sink)
   const block = join(store, 'cf-block-' + index.wal[1].blocks[0] + '.bin')
   for (const f of [catalogue, block]) {
     const good = await readFile(f)
     await writeFile(f, Buffer.alloc(good.length))
+    await assert.rejects(verify(required), /REMOTE_MISMATCH/)
     await assert.rejects(fetchCopy(), /REMOTE_MISMATCH/)
     await writeFile(f, good)
   }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdir, mkdtempDisposable, readdir, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
@@ -12,6 +14,50 @@ import { fingerprint, requiredChecks, verifyLocalHandoff } from './local-handoff
 import { localChecks } from './local-checks.mjs'
 import { cleanHandoff, reconcileQueue, reviewLocal } from './review-local.mjs'
 import { batchSha256, localProfiles } from '../web-migrations.mjs'
+import { sampleWal } from './wal-status.mjs'
+
+test('8.23 · read-only WAL status distinguishes queued work, old partials and pressure on a shared volume', async (t) => {
+  const { path, remove } = await mkdtempDisposable(join(tmpdir(), 'cf-wal-observe-'))
+  t.after(remove)
+  const data = join(path, 'data')
+  const root = join(path, 'archive')
+  const status = join(data, 'pg_wal', 'archive_status')
+  const segment = '000000010000000000000007'
+  const pending = join(root, '.pending-abc123')
+  const ready = join(status, segment + '.ready')
+  await mkdir(status, { recursive: true, mode: 0o700 })
+  await mkdir(root, { mode: 0o700 })
+  const sample = (limit, blocks = 2000n) =>
+    sampleWal({ data, root, segmentBytes: 2 ** 20 }, limit, async () => ({ bsize: 4096n, bavail: blocks }))
+  assert.deepEqual((await sample(60)).alerts, ['NO_SEGMENTS'])
+  await mkdir(join(root, '000000010000000000000006'))
+  await writeFile(join(status, '000000010000000000000006.done'), '')
+  await writeFile(ready, '')
+  await mkdir(pending)
+  const current = await sample(60)
+  assert.equal(current.published, 1)
+  assert.equal(current.status, 'OBSERVED')
+  assert.equal(current.waiting.count, 1)
+  assert.equal(current.pending.count, 1)
+  assert.equal(current.disk.shared, true)
+  assert.deepEqual((await sample(60, 400n)).alerts, ['SHARED_SPACE'])
+  assert.deepEqual((await sample(60, 2n)).alerts, ['PGDATA_SPACE', 'ARCHIVE_SPACE', 'SHARED_SPACE'])
+  const then = new Date(Date.now() - 120000)
+  await utimes(ready, then, then)
+  await utimes(pending, then, then)
+  const before = await readdir(path, { recursive: true })
+  const delayed = await sample(60)
+  assert.deepEqual(delayed.alerts, ['ARCHIVE_DELAY', 'UNPUBLISHED'])
+  assert.ok(delayed.waiting.oldestSeconds >= 120)
+  assert.equal(delayed.status, 'ATTENTION')
+  assert.ok(!JSON.stringify(delayed).includes(segment))
+  assert.deepEqual(await readdir(path, { recursive: true }), before)
+  await assert.rejects(sample(0), /INVALID_AGE/)
+  await assert.rejects(sample('1.5'), /INVALID_AGE/)
+  const future = new Date(Date.now() + 60000)
+  await utimes(ready, future, future)
+  await assert.rejects(sample(60), /CLOCK_ROLLBACK/)
+})
 
 test('G5 keeps distinct clinical scenarios and never benchmarks the server during the browser suite', () => {
   const plan = new Map(localChecks('npm'))
@@ -240,10 +286,13 @@ async function exercise(root) {
   const wal = await import(pathToFileURL(join(root, 'scripts/web/wal.mjs')))
   assert.equal(typeof wal.archiveWal, 'function')
   assert.equal(typeof wal.restoreWal, 'function')
+  const health = await import(pathToFileURL(join(root, 'scripts/web/wal-status.mjs')))
+  assert.equal(typeof health.sampleWal, 'function')
   const mirror = await import(pathToFileURL(join(root, 'scripts/web/onedrive.mjs')))
   assert.equal(typeof mirror.pushSnapshot, 'function')
   assert.equal(typeof mirror.appendWal, 'function')
   assert.equal(typeof mirror.checkSpace, 'function')
+  assert.equal(typeof mirror.verifyRange, 'function')
   assert.equal(typeof mirror.fetchSnapshot, 'function')
   assert.equal((await buildInventory()).sha256, sha256)
   assert.throws(() => verifyCandidate(root, ''), /EXPECTED_SHA256/)

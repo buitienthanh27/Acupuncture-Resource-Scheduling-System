@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { oneDrive } from '../web/onedrive-graph.mjs'
-import { appendWal, checkSpace, fetchSnapshot, pushSnapshot } from '../web/onedrive.mjs'
+import { appendWal, checkSpace, fetchSnapshot, pushSnapshot, verifyRange } from '../web/onedrive.mjs'
 
 export const organization = {
   tenantId: randomUUID(),
@@ -86,7 +86,9 @@ export async function startMirror(dir) {
   const cfg = JSON.parse(await readFile(join(dir, 'wal-config.json'), 'utf8'))
   const { remote, stats } = await fakeOneDrive(dir, { lost: true })
   const initial = await pushSnapshot(cfg, remote)
-  return async function recoverLatest(segment) {
+  return async function recoverLatest(first, segment) {
+    const required = { first, last: segment }
+    await assert.rejects(verifyRange(cfg, remote, initial.snapshot, required), /WAL_RANGE_MISSING/)
     const before = stats.downloaded
     const receipt = await appendWal(cfg, remote, initial.snapshot)
     assert.equal(receipt.status, 'WAL_APPENDED')
@@ -99,14 +101,19 @@ export async function startMirror(dir) {
     assert.equal(stats.writes, writes)
     const fullBytes = stats.downloaded - beforeFull
     assert.ok(incrementalBytes < fullBytes)
+    const verified = await verifyRange(cfg, remote, receipt.snapshot, required)
+    assert.equal(verified.status, 'CIPHERTEXT_RANGE_VERIFIED')
+    assert.deepEqual(verified.required, required)
+    assert.equal(stats.writes, writes)
     const sink = join(dir, 'recovery')
     await mkdir(sink, { mode: 0o700 })
-    const space = await checkSpace(cfg, remote, receipt.snapshot, sink)
+    const space = await checkSpace(cfg, remote, receipt.snapshot, sink, required)
     assert.equal(space.status, 'CIPHERTEXT_SPACE_OK')
-    const { output, status } = await fetchSnapshot(cfg, remote, receipt.snapshot, sink)
+    const { output, status } = await fetchSnapshot(cfg, remote, receipt.snapshot, sink, undefined, required)
     assert.equal(status, 'CIPHERTEXT_VERIFIED')
     console.info('8.8 · Graph mock · encrypted pair and WAL', {
       segments: receipt.segments,
+      verifiedBytes: verified.verifiedBytes,
       added: receipt.added,
       incrementalBytes,
       fullBytes,

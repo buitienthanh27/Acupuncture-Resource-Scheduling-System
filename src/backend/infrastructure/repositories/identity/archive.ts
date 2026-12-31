@@ -59,18 +59,25 @@ const aad = (h: z.infer<typeof header>) =>
       ...(h.sourceAt ? [h.sourceAt] : [])
     ])
   )
-export async function inspectArchive(file: string, datasetId: string) {
-  if ((await stat(file)).size > 16384) throw new Error('MANIFEST_INVALID')
-  const m = manifest.parse(JSON.parse(await readFile(file, 'utf8')))
+// Share the same header checks for a local archive and a digest-pinned remote catalogue.
+export function parseArchiveManifest(raw: string, datasetId: string, filename: string) {
+  if (Buffer.byteLength(raw) > 16384) throw new Error('MANIFEST_INVALID')
+  const m = manifest.parse(JSON.parse(raw))
   if (
     m.datasetId !== datasetId ||
-    basename(file) !== m.id + '.json' ||
+    filename !== m.id + '.json' ||
     m.at > Date.now() ||
     (m.sourceAt !== undefined && (!m.source || m.sourceAt > m.at)) ||
     Buffer.from(m.tag, 'base64').length !== 16 ||
     Buffer.from(m.iv, 'base64').length !== 12
   )
     throw new Error('SOURCE_MISMATCH')
+  return m
+}
+
+export async function inspectArchive(file: string, datasetId: string) {
+  if ((await stat(file)).size > 16384) throw new Error('MANIFEST_INVALID')
+  const m = parseArchiveManifest(await readFile(file, 'utf8'), datasetId, basename(file))
   const path = join(dirname(file), m.id + '.enc')
   if ((await stat(path)).size !== m.size || (await checksum(path)) !== m.sha256) throw new Error('ARCHIVE_DAMAGED')
   return { m, path }

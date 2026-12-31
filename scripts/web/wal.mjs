@@ -51,26 +51,35 @@ async function storage(cfg){
   return join(target,'wal-'+cfg.systemId+'-'+cfg.epoch)
 }
 
-export async function archiveWal(settings,input,segment){
-  const name=walName.parse(segment)
+export const walOverhead=65536n
+
+export async function walSource(settings,validateInput){
   await regular(path.parse(settings))
   const cfg=config.parse(JSON.parse(await readFile(settings,'utf8')))
   const root=await storage(cfg)
   const data=await realpath(cfg.data)
-  await regular(input)
   await regular(cfg.publicKey)
   const target=await realpath(cfg.target)
   for(const file of [settings,cfg.publicKey]){
     const resolved=await realpath(file)
     if(within(target,resolved)||within(data,resolved))throw Error('UNSAFE_DIRECTORY')
   }
-  if(await realpath('.')!==data||await realpath(input)!==join(data,'pg_wal',name))throw Error('SOURCE_MISMATCH')
+  await validateInput?.(data)
   const control=join(cfg.bin,process.platform==='win32'?'pg_controldata.exe':'pg_controldata')
   const {stdout}=await promisify(execFile)(control,[data],{windowsHide:true,timeout:10000,env:{...process.env,LC_ALL:'C',LANGUAGE:'C'}})
   if(/^Database system identifier:\s+([0-9]+)\s*$/m.exec(stdout)?.[1]!==cfg.systemId)throw Error('CLUSTER_MISMATCH')
   const key=await readFile(cfg.publicKey,'utf8')
   const publicDer=createPublicKey(key).export({format:'der',type:'spki'})
   if(createHash('sha256').update(publicDer).digest('hex')!==cfg.keyRef)throw Error('KEY_MISMATCH')
+  return {cfg,root,data,key,control:stdout}
+}
+
+export async function archiveWal(settings,input,segment){
+  const name=walName.parse(segment)
+  const {cfg,root,key}=await walSource(settings,async data=>{
+    await regular(input)
+    if(await realpath('.')!==data||await realpath(input)!==join(data,'pg_wal',name))throw Error('SOURCE_MISMATCH')
+  })
   if(!await exists(root))await mkdir(root,{mode:0o700})
   await isolatedDirectory(root)
   const final=join(root,name)
@@ -82,7 +91,7 @@ export async function archiveWal(settings,input,segment){
   }else{
     const info=await lstat(input,{bigint:true})
     const space=await statfs(root,{bigint:true})
-    if(space.bavail*space.bsize<info.size+65536n)throw Error('SPACE')
+    if(space.bavail*space.bsize<info.size+walOverhead)throw Error('SPACE')
     // A failed write stays unpublished for inspection. Never replace a prior segment.
     const stage=await mkdtemp(join(root,'.pending-'))
     const manifest=await sealArchive(createReadStream(input),Promise.resolve(),stage,key,cfg.datasetId,cfg.epoch,format,name)

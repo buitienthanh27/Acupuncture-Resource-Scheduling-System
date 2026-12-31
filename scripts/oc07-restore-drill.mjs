@@ -515,7 +515,7 @@ async function drill(){
   }finally{await recovered.end();await stop(rollback)}
   await run(tool('pg_verifybackup'),[original])
   console.info('5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 54')
-  const received=recoverLatest?await recoverLatest(restorePoint.latest.segment):null
+  const received=recoverLatest?await recoverLatest(restorePoint.segment,restorePoint.latest.segment):null
   let prior,selected
   for(const [i,g] of last.keep.entries()){
     const started=performance.now()

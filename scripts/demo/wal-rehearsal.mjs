@@ -80,6 +80,15 @@ export async function prepareWal({cfg,dir,data,pem,pool}){
   }
   await pool.query('SELECT pg_switch_wal()')
   await seen()
+  const {stdout}=await promisify(execFile)(process.execPath,[resolve('scripts/web/wal-status.mjs'),file,'60'],
+    {windowsHide:true,timeout:30000})
+  const observed=JSON.parse(stdout)
+  assert.equal(observed.status,'OBSERVED')
+  assert.equal(observed.disk.segmentBytes,bytes)
+  assert.ok(observed.published>0)
+  assert.ok(!stdout.includes(data)&&!stdout.includes(datasetId)&&!stdout.includes(keyRef))
+  console.info('8.23 · WAL status on PG18', {published:observed.published,waiting:observed.waiting.count,
+    pending:observed.pending.count,shared:observed.disk.shared,bytes})
   console.info('8.23 · PG18 archive_command active, encrypted WAL outside PGDATA')
   return {
     async mark(pool,snapshot,includeLatest=false){

@@ -1,6 +1,6 @@
 # OC-07 · Phiếu chuẩn bị 9.4 · 28/12/2026
 
-**31/12 · [Mốc 60a7d85](oc07-60a7d85-local.md).** G5 sạch đạt 28/28, gói GitHub khớp 392/392 tệp. Tách kết quả này khỏi thay đổi sau mốc và [kiểm OneDrive thật](oc07-onedrive.md). Chưa quyết định G6.
+**31/12 · [Mốc fff666d](oc07-fff666d-local.md).** G5 sạch đạt 28/28, gói GitHub khớp 392/392 tệp. Kết quả chỉ thuộc bản đã chốt. Chưa kiểm OneDrive thật, chưa quyết định G6.
 
 [30/12 · 10f328b, G5, gói GitHub và phục hồi local](oc07-10f328b-local.md) · [Phạm vi đầu](../oc07-first-release.md). Giữ trống quyết định G6.
 

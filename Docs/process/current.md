@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · Mốc ổn định fff666d · 31/12/2026
+
+Chủ dự án chốt [fff666d](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/fff666dd1608f869563e45c3658a2b2d319db0b3) trên main. G5 sạch đạt 28/28, gói [GitHub Actions 52874715070](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/actions/runs/52874715070) khớp 392/392 tệp. [Rà 73 mục sau mốc](evidence/oc07-fff666d-local.md), bổ sung kiểm khoảng WAL và giám sát hàng đợi tại máy. Chưa duyệt G6.
+
 ## OC07 · Mốc ổn định 60a7d85 · 31/12/2026
 
 Chủ dự án chốt [60a7d85](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/60a7d850da1ea2b566ca35966a8405eeb2969f86) gồm OneDrive bản local. G5 đạt 28/28 trên commit sạch, gói [GitHub Actions](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/actions/runs/52865944711) khớp 392/392 tệp. [Rà 73 mục và bổ sung kiểm WAL, ổ phục hồi](evidence/oc07-60a7d85-local.md) sau mốc. Chưa nghiệm thu OneDrive thật hoặc quyết định G6.

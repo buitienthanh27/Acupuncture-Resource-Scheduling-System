@@ -61,6 +61,25 @@ node scripts/web/onedrive.mjs --check-space /etc/clinicflow/mirror/config.json "
 
 `CIPHERTEXT_SPACE_OK` trả số byte ước tính `requiredBytes` và đang trống `availableBytes` dạng chuỗi. Phép tính làm tròn theo khối cho tệp mã hóa, thông tin kèm theo và thư mục. Chưa tính vùng giải mã, PostgreSQL và dung lượng phát sinh khi phát lại WAL. Lệnh không giữ chỗ. `--fetch` kiểm lại trước khi tải khối dữ liệu và xác minh toàn bộ khi tải. Nếu thiếu chỗ, kiểm mã `SPACE`, cấp đủ dung lượng rồi thử lại. [Bằng chứng diễn tập](oc07-60a7d85-local.md).
 
+## Kiểm khoảng WAL cần phục hồi
+
+Khi đã được cấp môi trường thử, lấy `SNAPSHOT_SHA256` từ biên nhận độc lập. Xác định `FIRST_WAL` và `LAST_WAL` từ bản nền cần dùng và mốc đã ghi nhận riêng tại nguồn. Mỗi tên đoạn có 24 ký tự hex viết hoa, thuộc cùng một dòng thời gian. Có thể dùng cùng một đoạn cho hai đầu nếu chỉ kiểm sự hiện diện của một điểm. Không lấy đầu và cuối từ chính chỉ mục đang cần kiểm.
+
+```sh
+node scripts/web/onedrive.mjs --verify-range /etc/clinicflow/mirror/config.json "$SNAPSHOT_SHA256" "$FIRST_WAL" "$LAST_WAL"
+```
+
+- Lệnh chạy được khi mất máy nguồn. Kiểm biên nhận, hai bản nền, thông tin nguồn, khóa và thứ tự các đoạn. Khoảng không hợp lệ trả `INVALID_WAL_RANGE`. Thiếu một đầu trả `WAL_RANGE_MISSING`, gián đoạn ở giữa trả `WAL_GAP`.
+- Khi đủ dải, lệnh đọc toàn bộ dữ liệu mã hóa theo khối tối đa 8 MiB, kiểm từng khối và SHA-256 của từng tệp. Kết quả `CIPHERTEXT_RANGE_VERIFIED` kèm số byte tệp đã kiểm. Không ghi ra ổ, không cần khóa riêng, không tải lên. Có chi phí tải xuống toàn bộ.
+- Khi đã định phục hồi ngay, có thể dùng thẳng `--fetch` với hai mốc, tránh tải toàn bộ hai lần. `--check-space` cũng nhận hai mốc và chỉ đọc chỉ mục. Hai lệnh cũ bỏ qua cặp tham số cuối vẫn hoạt động, không kết luận đủ WAL cho một mốc cụ thể.
+
+```sh
+node scripts/web/onedrive.mjs --check-space /etc/clinicflow/mirror/config.json "$SNAPSHOT_SHA256" /srv/clinicflow/restore-test "$FIRST_WAL" "$LAST_WAL"
+node scripts/web/onedrive.mjs --fetch /etc/clinicflow/mirror/config.json "$SNAPSHOT_SHA256" /srv/clinicflow/restore-test "$FIRST_WAL" "$LAST_WAL"
+```
+
+Có đủ tên đoạn và đúng mã băm vẫn cần đối chiếu [WAL-Ranges trong manifest PostgreSQL](https://www.postgresql.org/docs/18/backup-manifest-wal-ranges.html), giải mã, phát lại thực tế và kiểm OPS-05. [Bằng chứng sau fff666d](oc07-fff666d-local.md).
+
 ## Kiểm thử hồi quy
 
 Chạy `npm run test:web-onedrive` với PostgreSQL 18 thử. [Bộ kiểm Graph](../../../scripts/web/check-onedrive.mjs) và [diễn tập phục hồi](../../../scripts/oc07-restore-drill.mjs) dùng [đầu nhận giả](../../../scripts/demo/onedrive-fixture.mjs) trên đĩa. Không cần tài khoản Microsoft.
@@ -78,7 +97,7 @@ Chạy `npm run test:web-onedrive` với PostgreSQL 18 thử. [Bộ kiểm Graph
 | 8.10, 8.24 · Đo thăm dò | 10,631 giây từ khi bắt đầu dựng lại lần cuối từ tệp tar đã giải mã đến khi xong OPS-05 và đăng ký trạm thử. Không gồm tải qua Internet, mở khóa hoặc thời gian chờ người đối chiếu. Dung lượng tăng lớn nhất quan sát được trong 247 lần lấy mẫu khi phát lại ba lượt là 607.907.840 byte. Đây chưa phải đỉnh toàn quy trình hay số cam kết RTO. |
 | 9.4 · Kiểm gói cục bộ | 29/29 ca đóng gói, UAT loopback, bàn giao, phạm vi và Graph, đã gồm 7 ca OneDrive. Gói thử có cả hai mô-đun vận hành. CI và bước kiểm gói G5 đã bổ sung bộ kiểm Graph. Chưa có G5 trên commit mới hoặc gói GitHub tương ứng. |
 
-Bản vá phụ thuộc phát triển đi cùng đợt này cập nhật `minimatch` 11.0.13 → 11.0.31 và hai phụ thuộc gián tiếp. Lint, kiểm kiểu, dựng web, 626/626 kiểm thử ứng dụng đạt. `npm audit --package-lock-only --ignore-scripts` trả 0 cảnh báo khi kiểm. G5 28/28 đã có chỉ thuộc mốc d8ebc0d.
+Bản vá phụ thuộc phát triển đi cùng đợt này cập nhật `minimatch` 11.0.13 → 11.0.31 và hai phụ thuộc gián tiếp. Lint, kiểm kiểu, dựng web, 626/626 kiểm thử ứng dụng đạt. `npm audit --package-lock-only --ignore-scripts` trả 0 cảnh báo khi kiểm. G5 28/28 gần nhất thuộc mốc [fff666d](oc07-fff666d-local.md).
 
 ## Giới hạn trước nghiệm thu 8.8, 8.9, 8.10 và 8.24
 

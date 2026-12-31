@@ -16,7 +16,10 @@ import {
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import { clinicDate } from '../../dist/backend/domain/shared/clinic-date.js'
-import { inspectArchive } from '../../dist/backend/infrastructure/repositories/identity/archive.js'
+import {
+  inspectArchive,
+  parseArchiveManifest
+} from '../../dist/backend/infrastructure/repositories/identity/archive.js'
 import { isolatedDirectory, regular, within } from './backup-paths.mjs'
 import { readSegment, walName } from './wal.mjs'
 import { oneDrive, account } from './onedrive-graph.mjs'
@@ -204,7 +207,22 @@ export async function pushSnapshot(cfg, remote) {
   return { status: 'COPY_VERIFIED', ...(await publish(cfg, remote, bases, wal)) }
 }
 
-async function readSnapshot(cfg, remote, id) {
+function requiredWindow(first, last) {
+  const segment = /^(?!00000000)[0-9A-F]{24}$/
+  check(
+    typeof first === 'string' &&
+      typeof last === 'string' &&
+      segment.test(first) &&
+      segment.test(last) &&
+      first.slice(0, 8) === last.slice(0, 8) &&
+      first <= last,
+    'INVALID_WAL_RANGE'
+  )
+  return { first, last }
+}
+
+async function readSnapshot(cfg, remote, id, window) {
+  const required = window === undefined ? undefined : requiredWindow(window?.first, window?.last)
   const raw = await download(remote, snapshotName(id), id, maxIndex)
   const data = index.parse(JSON.parse(raw.toString()))
   check(JSON.stringify(data.binding) === JSON.stringify(scope(cfg)), 'SOURCE_MISMATCH')
@@ -213,7 +231,14 @@ async function readSnapshot(cfg, remote, id) {
     data.wal.every(({ name }, i) => !i || name > data.wal[i - 1].name),
     'WAL_GAP'
   )
-  return { data, range: walRange(data.wal) }
+  const range = walRange(data.wal)
+  if (required) {
+    // A continuous archive can still be too old or start too late for the requested point.
+    const names = new Set(data.wal.map((entry) => entry.name))
+    check(names.has(required.first) && names.has(required.last), 'WAL_RANGE_MISSING')
+    range.required = required
+  }
+  return { data, range }
 }
 
 // Reuse only a digest-pinned catalogue. Check the boundary and new objects.
@@ -284,18 +309,49 @@ export function recoverySpace(data, { bsize, bavail }) {
   return { requiredBytes: required.toString(), availableBytes: available.toString() }
 }
 
+async function readPayload(entry, remote, consume) {
+  let remaining = payloadSize(entry)
+  for (const hash of entry.blocks) {
+    const size = Math.min(remaining, blockBytes)
+    const bytes = await download(remote, blockName(hash), hash, size)
+    check(bytes.length === size, 'REMOTE_SIZE')
+    await consume(bytes)
+    remaining -= size
+  }
+}
+
+// An independent check after loss of the source. No upload, staging, private key or PostgreSQL required.
+export async function verifyRange(cfg, remote, id, required) {
+  check(required !== undefined, 'INVALID_WAL_RANGE')
+  const { data, range } = await readSnapshot(cfg, remote, id, required)
+  let verified = 0n
+  for (const entry of [...data.bases, ...data.wal]) {
+    const m = parseArchiveManifest(entry.manifest, cfg.datasetId, entry.id + '.json')
+    check(m.epoch === cfg.epoch && m.keyRef === cfg.keyRef, 'SOURCE_MISMATCH')
+    if ('date' in entry) {
+      check(m.format === 'CLINICFLOW-BASE-1' && !m.source && clinicDate(m.at) === entry.date, 'WRONG_GENERATION')
+    } else {
+      check(m.format === 'CLINICFLOW-WAL-1' && m.source === entry.name, 'WAL_MISMATCH')
+    }
+    const full = createHash('sha256')
+    await readPayload(entry, remote, (bytes) => full.update(bytes))
+    check(full.digest('hex') === m.sha256, 'REMOTE_MISMATCH')
+    verified += BigInt(m.size)
+  }
+  return {
+    status: 'CIPHERTEXT_RANGE_VERIFIED',
+    snapshot: id,
+    dates: data.bases.map((entry) => entry.date),
+    ...range,
+    verifiedBytes: verified.toString()
+  }
+}
+
 async function recover(folder, entry, remote) {
   await mkdir(folder, { mode: 0o700 })
   const fd = await open(join(folder, entry.id + '.enc'), 'wx', 0o600)
   try {
-    let remaining = payloadSize(entry)
-    for (const hash of entry.blocks) {
-      const size = Math.min(remaining, blockBytes)
-      const bytes = await download(remote, blockName(hash), hash, size)
-      check(bytes.length === size, 'REMOTE_SIZE')
-      await fd.writeFile(bytes)
-      remaining -= size
-    }
+    await readPayload(entry, remote, (bytes) => fd.writeFile(bytes))
     await fd.sync()
   } finally {
     await fd.close()
@@ -305,7 +361,7 @@ async function recover(folder, entry, remote) {
 }
 
 // The fingerprint must come from the operator's independent receipt. Fetch never decrypts or starts PostgreSQL.
-async function prepareRecovery(cfg, remote, id, destination, capacity) {
+async function prepareRecovery(cfg, remote, id, destination, capacity, required) {
   const sink = await isolatedDirectory(path.parse(destination))
   if (cfg.target) {
     const origin = await realpath(cfg.target).catch((e) => {
@@ -313,18 +369,18 @@ async function prepareRecovery(cfg, remote, id, destination, capacity) {
     })
     if (origin) check(!within(origin, sink) && !within(sink, origin), 'UNSAFE_DIRECTORY')
   }
-  const { data, range } = await readSnapshot(cfg, remote, id)
+  const { data, range } = await readSnapshot(cfg, remote, id, required)
   const space = recoverySpace(data, await capacity(sink, { bigint: true }))
   return { data, range, sink, space }
 }
 
-export async function checkSpace(cfg, remote, id, destination) {
-  const { space, range } = await prepareRecovery(cfg, remote, id, destination, statfs)
+export async function checkSpace(cfg, remote, id, destination, required) {
+  const { space, range } = await prepareRecovery(cfg, remote, id, destination, statfs, required)
   return { status: 'CIPHERTEXT_SPACE_OK', snapshot: id, ...range, ...space }
 }
 
-export async function fetchSnapshot(cfg, remote, id, destination, capacity = statfs) {
-  const { data, range, sink } = await prepareRecovery(cfg, remote, id, destination, capacity)
+export async function fetchSnapshot(cfg, remote, id, destination, capacity = statfs, required) {
+  const { data, range, sink } = await prepareRecovery(cfg, remote, id, destination, capacity, required)
   const stage = await mkdtemp(join(sink, 'received-'))
   const owner = await lstat(stage, { bigint: true })
   const root = join(stage, '.partial')
@@ -360,14 +416,17 @@ export async function fetchSnapshot(cfg, remote, id, destination, capacity = sta
   }
 }
 
-async function main([mode, config, id, destination, ...extra]) {
+async function main([mode, config, id, ...args]) {
+  const receiving = ['--fetch', '--check-space'].includes(mode)
+  const destination = receiving ? args.shift() : undefined
   check(
-    !extra.length &&
-      ((mode === '--push' && !id && !destination) ||
-        (mode === '--append-wal' && id && !destination) ||
-        (['--fetch', '--check-space'].includes(mode) && id && destination)),
+    (mode === '--push' && id === undefined && !args.length) ||
+      (mode === '--append-wal' && id && !args.length) ||
+      (mode === '--verify-range' && id && args.length === 2) ||
+      (receiving && id && destination && [0, 2].includes(args.length)),
     'CONFIG_REQUIRED'
   )
+  const required = args.length ? { first: args[0], last: args[1] } : undefined
   await regular(path.parse(config), true)
   const cfg = settings.parse(JSON.parse(await readFile(config, 'utf8')))
   await regular(cfg.secretFile, true)
@@ -385,8 +444,9 @@ async function main([mode, config, id, destination, ...extra]) {
   const remote = oneDrive({ tenantId, clientId, driveId, downloadHost }, () => readFile(cfg.secretFile, 'utf8'))
   if (mode === '--push') return pushSnapshot(cfg, remote)
   if (mode === '--append-wal') return appendWal(cfg, remote, id)
-  if (mode === '--check-space') return checkSpace(cfg, remote, id, destination)
-  return fetchSnapshot(cfg, remote, id, destination)
+  if (mode === '--verify-range') return verifyRange(cfg, remote, id, required)
+  if (mode === '--check-space') return checkSpace(cfg, remote, id, destination, required)
+  return fetchSnapshot(cfg, remote, id, destination, statfs, required)
 }
 
 if (import.meta.main) {
@@ -411,6 +471,8 @@ if (import.meta.main) {
         'WAL_REQUIRED',
         'WAL_SIZE',
         'WAL_GAP',
+        'INVALID_WAL_RANGE',
+        'WAL_RANGE_MISSING',
         'WAL_MISMATCH',
         'WRONG_GENERATION',
         'TWO_BASES_REQUIRED',

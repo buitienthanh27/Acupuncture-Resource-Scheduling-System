@@ -1,8 +1,8 @@
 # ClinicFlow web · Phạm vi phát hành đầu của OC-07
 
-**Dùng để chuẩn bị G6 (9.4). Chưa có quyết định phát hành.** Mốc ổn định [60a7d85](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/60a7d850da1ea2b566ca35966a8405eeb2969f86) ngày 31/12/2026. [Đối chiếu G5 và gói GitHub](evidence/oc07-60a7d85-local.md) · [Đo tải tại db628c4](evidence/oc07-db628c4-local.md).
+**Dùng để chuẩn bị G6 (9.4). Chưa có quyết định phát hành.** Mốc ổn định [fff666d](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/fff666dd1608f869563e45c3658a2b2d319db0b3) ngày 31/12/2026. [Đối chiếu G5 và gói GitHub](evidence/oc07-fff666d-local.md) · [Đo tải tại db628c4](evidence/oc07-db628c4-local.md).
 
-Ngày 31/12/2026 đã chọn [OneDrive của tổ chức](evidence/oc07-onedrive.md) cho 8.8. Gửi bổ sung WAL và kiểm dung lượng ổ nhận được triển khai sau mốc. Cần kiểm bản sạch mới nếu đưa hai thay đổi này vào gói G6.
+Ngày 31/12/2026 đã chọn [OneDrive của tổ chức](evidence/oc07-onedrive.md) cho 8.8. Mốc fff666d đã có gửi bổ sung WAL và kiểm dung lượng ổ nhận. Kiểm khoảng WAL theo yêu cầu và giám sát hàng đợi cần đối chiếu trên mốc sạch tiếp theo nếu đưa vào gói G6.
 
 ## Phần đưa đi nghiệm thu
 
