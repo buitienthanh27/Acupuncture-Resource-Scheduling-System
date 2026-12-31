@@ -134,6 +134,8 @@ async function testReports({pool,page,shot,desk,demo}){
     await page.getByRole('link',{name:label,exact:true}).click()
     // A router transition may leave the previous table visible after the URL changes.
     const report = page.locator('main[data-report="' + tab + '"]')
+    // The filter label changes immediately. Wait for the refreshed table, never its inert snapshot.
+    const currentRows = report.locator('[aria-busy="false"]:not([inert]) > table tbody tr')
     const patient = (tab === 'daily' ? report.getByRole('row').filter({ hasText: '+1' }) : report)
       .getByRole('button', { name: 'Người bệnh mẫu 12', exact: true })
     await patient.waitFor()
@@ -198,8 +200,8 @@ async function testReports({pool,page,shot,desk,demo}){
       await page.getByRole('button',{name:/Lọc theo .*CF7-T2/}).tap()
       const reset = page.getByRole('button',{name:'Bỏ lọc nhân viên'})
       assert.match(await reset.innerText(),/CF7-T2/)
-      await reset.waitFor()
-      assert.equal(await page.locator('tbody tr').count(),1)
+      await currentRows.first().waitFor()
+      assert.equal(await currentRows.count(),1)
       await page.locator('main').evaluate(el=>el.scrollTop=0)
       await page.getByRole('button',{name:/Bộ lọc/}).getByText('1 nhân viên',{exact:true}).waitFor()
       await shot({page},'staff-filter390')
@@ -216,7 +218,8 @@ async function testReports({pool,page,shot,desk,demo}){
       assert.equal(await staff.evaluate(el=>el.open),false)
       await reset.tap()
       await page.getByRole('button',{name:'Theo nhân viên',exact:true}).waitFor()
-      assert.equal(await page.locator('tbody tr').count(),2)
+      await currentRows.first().waitFor()
+      assert.equal(await currentRows.count(),2)
       console.info('OK · POS-31 · 2 executions, 3 contributions, 5 sizes, keyboard, touch, handoff filter')
     }
     await patient.tap()
@@ -261,6 +264,7 @@ async function testReports({pool,page,shot,desk,demo}){
       assert.equal(await patient.count(),0)
       await capture(page,'report-invalid',from)
       await page.getByRole('button',{name:'Hôm nay',exact:true}).tap()
+      await currentRows.first().waitFor()
       await patient.waitFor()
       assert.ok(await exportButton.isEnabled())
       assert.equal(await range.getAttribute('aria-expanded'),'false')

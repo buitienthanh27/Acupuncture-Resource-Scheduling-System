@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · G2 trên f647620 · 31/12/2026
+
+[Kiểm 1.16A tự động tại máy](evidence/oc07-g2-116a-f647620.md) đạt chặn tệp khi tắt hoặc mất quyền, giữ nhắc và không chặn báo cáo độc lập. Giữ mở 1.16 cho hai trạm thật và mẫu đã ẩn danh.
+
 ## OC07 · G2 trên 114c04d · 31/12/2026
 
 [Kiểm 1.19A cùng chủ dự án](evidence/oc07-g2-119-114c04d.md) đạt 5 tình huống W2–W5 với dữ liệu giả. Giữ mở 1.19 đến khi đối chiếu lịch nghỉ, ngày vắng, sổ và người chịu trách nhiệm tại cơ sở.
