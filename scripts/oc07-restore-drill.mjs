@@ -391,6 +391,7 @@ async function drill(){
   assert.equal(last.insufficient,false)
   assert.deepEqual(last.keep.map(k=>k.id),[...expected.keys()])
   console.info('8.22/23 · 3 bases, 2 retained, duplicate scheduling, low space, failed run and catch-up OK')
+  const recoverLatest=mirror?await (await import('./demo/onedrive-fixture.mjs')).startMirror(dir):null
   const restorePoint=chain?await chain.mark(db.pool,()=>checkpointAt(port),mirror):null
   if(process.argv.includes('--load')){
     // The load sample is separate from the two retained restore checkpoints.
@@ -514,7 +515,7 @@ async function drill(){
   }finally{await recovered.end();await stop(rollback)}
   await run(tool('pg_verifybackup'),[original])
   console.info('5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 54')
-  const received=mirror?await (await import('./demo/onedrive-fixture.mjs')).exerciseMirror(dir,restorePoint.latest.segment):null
+  const received=recoverLatest?await recoverLatest(restorePoint.latest.segment):null
   let prior,selected
   for(const [i,g] of last.keep.entries()){
     const started=performance.now()

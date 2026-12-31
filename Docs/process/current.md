@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · Mốc ổn định 60a7d85 · 31/12/2026
+
+Chủ dự án chốt [60a7d85](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/60a7d850da1ea2b566ca35966a8405eeb2969f86) gồm OneDrive bản local. G5 đạt 28/28 trên commit sạch, gói [GitHub Actions](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/actions/runs/52865944711) khớp 392/392 tệp. [Rà 73 mục và bổ sung kiểm WAL, ổ phục hồi](evidence/oc07-60a7d85-local.md) sau mốc. Chưa nghiệm thu OneDrive thật hoặc quyết định G6.
+
 ## OC07 · Mốc d8ebc0d và đích ngoài máy · 31/12/2026
 
 Chủ dự án chốt [d8ebc0d](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/d8ebc0d989a9a9d133404ac4328093925f5b70c7). G5 đạt 28/28 trên mốc sạch đó. Bản vá công cụ phát triển và [8.8 OneDrive Microsoft 365 của tổ chức](evidence/oc07-onedrive.md) thực hiện sau mốc. OneDrive thay Cloudinary. Chỉ kiểm local bằng dữ liệu giả, chưa cấp quyền lên kho thật.

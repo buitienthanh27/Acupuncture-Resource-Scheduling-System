@@ -49,7 +49,7 @@ Với [tác vụ web hiện tại](../../scripts/web/physical-base.mjs) và cùn
 
 ### Bản sao ngoài máy · 8.8
 
-Tách [tác vụ sao chép](../../scripts/web/onedrive.mjs) khỏi cron tạo bản nền và khỏi tiến trình lưu WAL. Cấp quyền ứng dụng vào thư mục riêng trên OneDrive của tổ chức. Chỉ công bố chỉ mục sau khi đọc kiểm từng khối mã hóa. Lưu mã băm chỉ mục ở một nơi độc lập. Lịch gửi và giới hạn lưu cần đo riêng, mất mạng không chặn sao lưu tại máy. [Cách kiểm và điều kiện mở lịch](../process/evidence/oc07-onedrive.md).
+Tách [tác vụ sao chép](../../scripts/web/onedrive.mjs) khỏi cron tạo bản nền và khỏi tiến trình lưu WAL. Cấp quyền ứng dụng vào thư mục riêng trên OneDrive của tổ chức. Lần gửi đủ đọc kiểm từng khối mã hóa. Giữa hai lần đổi bản nền, có thể nối tiếp WAL từ biên nhận đã lưu riêng, kiểm đoạn nối và đọc lại các khối mới trước khi công bố chỉ mục độc lập. Khi phục hồi, kiểm chỗ trống trước khi tải và đối chiếu lại toàn bộ khối. Lưu mã băm chỉ mục ở một nơi độc lập. Lịch gửi và giới hạn lưu cần đo riêng, mất mạng không chặn sao lưu tại máy. [Cách kiểm và điều kiện mở lịch](../process/evidence/oc07-onedrive.md).
 
 ### WAL và phục hồi tới mốc đã chọn
 

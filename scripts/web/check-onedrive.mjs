@@ -10,7 +10,7 @@ import { clinicDate } from '../../dist/backend/domain/shared/clinic-date.js'
 import { sealArchive, verifyArchive } from '../../dist/backend/infrastructure/repositories/identity/archive.js'
 import { fakeOneDrive, organization } from '../demo/onedrive-fixture.mjs'
 import { oneDrive } from './onedrive-graph.mjs'
-import { fetchSnapshot, pushSnapshot } from './onedrive.mjs'
+import { appendWal, checkSpace, recoverySpace, fetchSnapshot, pushSnapshot } from './onedrive.mjs'
 
 const hash = (data) => createHash('sha256').update(data).digest('hex')
 const data = Buffer.from('sample ciphertext')
@@ -206,6 +206,118 @@ test('8.8 · encrypted pair, continuous WAL, integrity, isolated restore after l
     fetchSnapshot({ ...cfg, epoch: randomUUID() }, remote, receipt.snapshot, sink),
     /SOURCE_MISMATCH/
   )
+  await t.test(
+    '8.24 · capacity accounts for allocation, rejects short space before reading payload and creating output',
+    async () => {
+      const before = stats.reads
+      const room = recoverySpace(index, { bsize: 4096n, bavail: 2n ** 53n })
+      assert.equal(room.availableBytes, (4096n * 2n ** 53n).toString())
+      const blocks = BigInt(room.requiredBytes) / 4096n
+      assert.ok(blocks * 4096n > 3n * 1024n ** 2n)
+      assert.equal(recoverySpace(index, { bsize: 4096n, bavail: blocks }).requiredBytes, room.requiredBytes)
+      await assert.rejects(
+        fetchSnapshot(cfg, remote, receipt.snapshot, sink, async () => ({ bsize: 4096n, bavail: blocks - 1n })),
+        /SPACE/
+      )
+      assert.equal(stats.reads, before + 1)
+      const estimate = await checkSpace(cfg, remote, receipt.snapshot, sink)
+      assert.equal(estimate.status, 'CIPHERTEXT_SPACE_OK')
+      assert.ok(BigInt(estimate.availableBytes) >= BigInt(estimate.requiredBytes))
+      assert.equal(stats.reads, before + 2)
+      assert.deepEqual(await readdir(sink), [])
+      const malformed = structuredClone(index)
+      malformed.bases[0].blocks.push('0'.repeat(64))
+      assert.throws(() => recoverySpace(malformed, { bsize: 4096n, bavail: blocks }), /INVALID_SNAPSHOT/)
+    }
+  )
+
+  await t.test(
+    '8.24 · estimate two encrypted bases after five and ten years without allocating multi-GB buffers',
+    () => {
+      // The approved planning assumptions in Docs/architecture/08-web-vps.md. No plaintext or live server volumes.
+      const scenarios = [
+        [5, 50000, 18],
+        [5, 100000, 36],
+        [10, 50000, 36],
+        [10, 100000, 72]
+      ]
+      for (const [years, bytesPerVisit, pairGB] of scenarios) {
+        const size = years * 120 * 300 * bytesPerVisit
+        const model = structuredClone(index)
+        for (const entry of model.bases) {
+          entry.manifest = JSON.stringify({ ...JSON.parse(entry.manifest), size })
+          entry.blocks = Array(Math.ceil(size / (8 * 1024 * 1024))).fill('0'.repeat(64))
+        }
+        const disk = (gb) => ({ bsize: 4096n, bavail: (BigInt(gb) * 1000000000n) / 4096n })
+        const { requiredBytes } = recoverySpace(model, disk(100))
+        const lower = BigInt(pairGB) * 1000000000n + 3n * 1024n * 1024n
+        assert.ok(BigInt(requiredBytes) > lower && BigInt(requiredBytes) < lower + 1024n * 1024n)
+        if (pairGB > 50) assert.throws(() => recoverySpace(model, disk(50)), /SPACE/)
+        else assert.equal(recoverySpace(model, disk(50)).requiredBytes, requiredBytes)
+      }
+    }
+  )
+
+  await t.test('8.8 · appending checks the trusted receipt, dates, old WAL boundary and missing segment', async () => {
+    const append = () => appendWal(cfg, remote, receipt.snapshot)
+    const writes = stats.writes
+    const idle = await append()
+    assert.equal(idle.status, 'WAL_UNCHANGED')
+    assert.equal(idle.snapshot, receipt.snapshot)
+    assert.equal(stats.writes, writes)
+    await assert.rejects(appendWal(cfg, remote, '0'.repeat(64)), /REMOTE_MISMATCH/)
+    await assert.rejects(appendWal({ ...cfg, systemId: '54321' }, remote, receipt.snapshot), /SOURCE_MISMATCH/)
+    await rename(old, moved)
+    await assert.rejects(append(), /GENERATION_CHANGED/)
+    await rename(moved, old)
+    const anchor = join(wal, segment(3), 'receipt.json')
+    const saved = await readFile(anchor)
+    await writeFile(anchor, JSON.stringify({ ...JSON.parse(saved), input: 'a'.repeat(64) }))
+    await assert.rejects(append(), /WAL_MISMATCH/)
+    await writeFile(anchor, saved)
+    await rename(join(wal, segment(2)), join(dir, 'missing'))
+    await assert.rejects(append(), /WAL_GAP/)
+    await rename(join(dir, 'missing'), join(wal, segment(2)))
+    assert.equal(stats.writes, writes)
+    await addSegment(5)
+    await assert.rejects(append(), /WAL_GAP/)
+    assert.equal(stats.writes, writes)
+    assert.deepEqual(
+      (await readdir(store)).filter((f) => f.endsWith('.json')),
+      ['cf-snapshot-' + receipt.snapshot + '.json']
+    )
+    await addSegment(4)
+    const reads = stats.reads
+    const next = await append()
+    assert.equal(next.status, 'WAL_APPENDED')
+    assert.equal(next.added, 2)
+    assert.equal(next.segments, 5)
+    assert.equal(stats.reads - reads, 4)
+    assert.deepEqual(await readFile(catalogue), raw)
+    const after = stats.writes
+    assert.deepEqual(await append(), next)
+    assert.equal((await pushSnapshot(cfg, remote)).snapshot, next.snapshot)
+    assert.equal(stats.writes, after)
+    const downloadDir = join(dir, 'full-recovery')
+    await mkdir(downloadDir, secure)
+    const { output } = await fetchSnapshot(cfg, remote, next.snapshot, downloadDir)
+    assert.deepEqual(await readdir(join(output, 'wal-' + systemId + '-' + epoch)), [1, 2, 3, 4, 5].map(segment))
+  })
+
+  await t.test('8.8 · interrupted downloads preserve existing directories and all prior receipts', async () => {
+    const unrelated = join(sink, 'received-ABC123')
+    await mkdir(unrelated, secure)
+    const unreliable = {
+      get: async (key, max) => {
+        if (key.includes('block-')) throw Object.assign(Error('disk full'), { code: 'ENOSPC' })
+        return remote.get(key, max)
+      }
+    }
+    await assert.rejects(fetchSnapshot(cfg, unreliable, receipt.snapshot, sink), { code: 'ENOSPC' })
+    assert.deepEqual(await readdir(sink), ['received-ABC123'])
+    await rename(unrelated, join(dir, 'unchanged'))
+    assert.deepEqual(await readFile(catalogue), raw)
+  })
   await rename(target, join(dir, 'offline'))
   const fetchCopy = () => fetchSnapshot(cfg, remote, receipt.snapshot, sink)
   const block = join(store, 'cf-block-' + index.wal[1].blocks[0] + '.bin')

@@ -41,6 +41,26 @@ node scripts/web/onedrive.mjs --fetch /etc/clinicflow/mirror/config.json "$SNAPS
 
 `CIPHERTEXT_VERIFIED` xác nhận đã dựng đủ tệp mã hóa vào thư mục mới. Công cụ không tự đổi nguồn, giải mã hay khởi động PostgreSQL. Trên máy tách biệt, Chủ mở khóa, xác thực dữ liệu, chạy `pg_verifybackup`, [phát lại WAL đến mốc đã chọn](oc07-web-pitr.md), đối chiếu OPS-05 và cấp lại trạm an toàn. Nếu còn sai lệch, giữ chặn ghi. Chưa coi kết quả tải tệp là đủ để mở vận hành.
 
+## Gửi bổ sung và kiểm ổ nhận sau mốc 60a7d85
+
+Chỉ chạy khi có biên nhận độc lập của lần gửi thành công gần nhất. Không chọn biên nhận bằng cách liệt kê tệp trên OneDrive. Chạy tuần tự và giữ biên nhận cũ để còn phục hồi về mốc trước.
+
+```sh
+node scripts/web/onedrive.mjs --append-wal /etc/clinicflow/mirror/config.json "$SNAPSHOT_SHA256"
+```
+
+- `WAL_APPENDED` trả mã `snapshot` mới, số tệp bổ sung `added`, hai ngày và dải WAL. Lưu biên nhận mới riêng rồi cập nhật biến `SNAPSHOT_SHA256` từ sổ trước lần dùng tiếp theo. `WAL_UNCHANGED` giữ mốc cũ, không gửi tệp.
+- Chỉ mục mới chứa đủ tham chiếu. Công cụ kiểm nguồn, hai bản nền, sự hiện diện của các tên WAL cũ, nội dung đoạn nối tại máy và thứ tự trên cùng dòng thời gian. Chỉ đọc lại khối mới trên kho cùng chỉ mục. Vẫn cần `--push` định kỳ để phát hiện hỏng khối cũ và sau khi đổi bản nền (`GENERATION_CHANGED`). Khi có `WAL_GAP` hoặc `WAL_MISMATCH`, giữ biên nhận cũ và đối chiếu nguồn, không tự nhảy qua đoạn lỗi.
+- Chưa bật lịch gửi. Tốc độ tăng WAL, độ trễ, hạn mức và khôi phục trên ổ thử của tổ chức cần đo riêng.
+
+Trước khi tải, kiểm dung lượng trống trên đúng ổ nhận bằng biên nhận đã chọn.
+
+```sh
+node scripts/web/onedrive.mjs --check-space /etc/clinicflow/mirror/config.json "$SNAPSHOT_SHA256" /srv/clinicflow/restore-test
+```
+
+`CIPHERTEXT_SPACE_OK` trả số byte ước tính `requiredBytes` và đang trống `availableBytes` dạng chuỗi. Phép tính làm tròn theo khối cho tệp mã hóa, thông tin kèm theo và thư mục. Chưa tính vùng giải mã, PostgreSQL và dung lượng phát sinh khi phát lại WAL. Lệnh không giữ chỗ. `--fetch` kiểm lại trước khi tải khối dữ liệu và xác minh toàn bộ khi tải. Nếu thiếu chỗ, kiểm mã `SPACE`, cấp đủ dung lượng rồi thử lại. [Bằng chứng diễn tập](oc07-60a7d85-local.md).
+
 ## Kiểm thử hồi quy
 
 Chạy `npm run test:web-onedrive` với PostgreSQL 18 thử. [Bộ kiểm Graph](../../../scripts/web/check-onedrive.mjs) và [diễn tập phục hồi](../../../scripts/oc07-restore-drill.mjs) dùng [đầu nhận giả](../../../scripts/demo/onedrive-fixture.mjs) trên đĩa. Không cần tài khoản Microsoft.
@@ -62,6 +82,6 @@ Bản vá phụ thuộc phát triển đi cùng đợt này cập nhật `minima
 
 ## Giới hạn trước nghiệm thu 8.8, 8.9, 8.10 và 8.24
 
-- Chỉ mục tối đa 16 MiB. Lần gửi mới vẫn đọc kiểm toàn bộ cửa sổ WAL hiện có. Có thể tốn băng thông khi lịch sử dài. Kiểm một dòng thời gian liên tục, chưa tự nối các nhánh WAL. Chỉ diễn tập phát lại mới chứng minh đủ WAL từ từng bản tới mốc yêu cầu.
+- Chỉ mục tối đa 16 MiB. Mỗi lần `--push` đọc kiểm toàn bộ cửa sổ WAL hiện có. Có thể tốn băng thông khi lịch sử dài. Kiểm một dòng thời gian liên tục, chưa tự nối các nhánh WAL. Chỉ diễn tập phát lại mới chứng minh đủ WAL từ từng bản tới mốc yêu cầu.
 - Lệnh cron gửi riêng chỉ là ví dụ đang tắt. Lỗi quyền, quota hoặc bản hỏng cần báo vận hành, giữ bản tốt cùng biên nhận trước đó. Đối chiếu ngày mới nhất với lịch mong đợi sau mỗi lần chạy. Thử mất Internet, hết dung lượng, thu hồi quyền, chạy bù và phục hồi bằng dữ liệu giả trên hạ tầng đích. Đo băng thông, dung lượng, độ trễ lưu ngoài máy và thời gian tới khi đối chiếu xong. Lịch gửi một lần mỗi ngày chưa chứng minh đạt RPO ngắn khi mất máy.
 - Kho ngoài có thể tăng qua nhiều lần gửi. Cần thống nhất hạn lưu, kiểm soát xóa và quy trình cứu dữ liệu với quản trị trước khi bật lịch. Chưa có xác nhận lưu bất biến. Không đưa dữ liệu bệnh nhân lên dịch vụ thật trong đợt thử này. Áp dụng [giới hạn bảo mật hồ sơ](../yhct-vietnam.md) và quy trình phê duyệt riêng trước triển khai.

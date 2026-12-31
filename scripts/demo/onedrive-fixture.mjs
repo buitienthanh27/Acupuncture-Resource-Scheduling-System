@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { oneDrive } from '../web/onedrive-graph.mjs'
-import { fetchSnapshot, pushSnapshot } from '../web/onedrive.mjs'
+import { appendWal, checkSpace, fetchSnapshot, pushSnapshot } from '../web/onedrive.mjs'
 
 export const organization = {
   tenantId: randomUUID(),
@@ -16,7 +16,7 @@ export const organization = {
 export async function fakeOneDrive(dir, options = {}) {
   const store = join(dir, 'fake-graph')
   await mkdir(store, { mode: 0o700 })
-  const stats = { writes: 0, reads: 0, attempts: 0, waits: [] }
+  const stats = { writes: 0, reads: 0, downloaded: 0, attempts: 0, waits: [] }
   const { tenantId, clientId, driveId, downloadHost } = organization
   const request = async (url, init) => {
     const { origin, pathname, searchParams } = new URL(url)
@@ -66,7 +66,9 @@ export async function fakeOneDrive(dir, options = {}) {
     }
     if (isDownload) {
       stats.reads++
-      return new Response(await readFile(path))
+      const contents = await readFile(path)
+      stats.downloaded += contents.length
+      return new Response(contents)
     }
     const exists = existsSync(path)
     if (!exists) return new Response(null, { status: 404 })
@@ -79,26 +81,37 @@ export async function fakeOneDrive(dir, options = {}) {
   return { remote, store, stats }
 }
 
-export async function exerciseMirror(dir, segment) {
+// Take the full snapshot while PostgreSQL is still running, before the two test writes.
+export async function startMirror(dir) {
   const cfg = JSON.parse(await readFile(join(dir, 'wal-config.json'), 'utf8'))
   const { remote, stats } = await fakeOneDrive(dir, { lost: true })
-  const receipt = await pushSnapshot(cfg, remote)
-  assert.ok(receipt.first <= segment && receipt.last >= segment)
-  const writes = stats.writes
-  assert.deepEqual(await pushSnapshot(cfg, remote), receipt)
-  assert.equal(stats.writes, writes)
-  const sink = join(dir, 'recovery')
-  await mkdir(sink, { mode: 0o700 })
-  const { output, status } = await fetchSnapshot(cfg, remote, receipt.snapshot, sink)
-  assert.equal(status, 'CIPHERTEXT_VERIFIED')
-  assert.equal(stats.reads, 3 * writes)
-  console.info(
-    '8.8 · Microsoft Graph mock · verified 2 bases, WAL segments',
-    receipt.segments,
-    'objects',
-    writes,
-    'readbacks',
-    stats.reads
-  )
-  return output
+  const initial = await pushSnapshot(cfg, remote)
+  return async function recoverLatest(segment) {
+    const before = stats.downloaded
+    const receipt = await appendWal(cfg, remote, initial.snapshot)
+    assert.equal(receipt.status, 'WAL_APPENDED')
+    assert.ok(initial.last < segment && receipt.last >= segment)
+    const incrementalBytes = stats.downloaded - before
+    const writes = stats.writes
+    const beforeFull = stats.downloaded
+    const full = await pushSnapshot(cfg, remote)
+    assert.equal(receipt.snapshot, full.snapshot)
+    assert.equal(stats.writes, writes)
+    const fullBytes = stats.downloaded - beforeFull
+    assert.ok(incrementalBytes < fullBytes)
+    const sink = join(dir, 'recovery')
+    await mkdir(sink, { mode: 0o700 })
+    const space = await checkSpace(cfg, remote, receipt.snapshot, sink)
+    assert.equal(space.status, 'CIPHERTEXT_SPACE_OK')
+    const { output, status } = await fetchSnapshot(cfg, remote, receipt.snapshot, sink)
+    assert.equal(status, 'CIPHERTEXT_VERIFIED')
+    console.info('8.8 · Graph mock · encrypted pair and WAL', {
+      segments: receipt.segments,
+      added: receipt.added,
+      incrementalBytes,
+      fullBytes,
+      requiredBytes: space.requiredBytes
+    })
+    return output
+  }
 }

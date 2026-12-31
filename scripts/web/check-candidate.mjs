@@ -242,6 +242,8 @@ async function exercise(root) {
   assert.equal(typeof wal.restoreWal, 'function')
   const mirror = await import(pathToFileURL(join(root, 'scripts/web/onedrive.mjs')))
   assert.equal(typeof mirror.pushSnapshot, 'function')
+  assert.equal(typeof mirror.appendWal, 'function')
+  assert.equal(typeof mirror.checkSpace, 'function')
   assert.equal(typeof mirror.fetchSnapshot, 'function')
   assert.equal((await buildInventory()).sha256, sha256)
   assert.throws(() => verifyCandidate(root, ''), /EXPECTED_SHA256/)

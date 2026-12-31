@@ -1,6 +1,6 @@
 # OC-07 · 73 mục còn mở trước khi xét phát hành
 
-Cập nhật ngày 31/12/2026. Chuyển [8.8](oc07-onedrive.md) từ phần hoãn sang nhóm hạ tầng chờ kiểm OneDrive của tổ chức. Tổng số mục đang mở giữ nguyên.
+Cập nhật ngày 31/12/2026. [Rà đủ 73 mã tại 60a7d85, kiểm thêm 8.8, 8.10 và 8.24](oc07-60a7d85-local.md). Chuyển [8.8](oc07-onedrive.md) từ phần hoãn sang nhóm hạ tầng chờ kiểm OneDrive của tổ chức. Tổng số mục đang mở giữ nguyên.
 
 [Phạm vi đợt đầu](../oc07-first-release.md) · `npm run review:scope` đối chiếu các mã còn mở với [sổ hiện trường](oc07-onsite-remaining.md) và [17 mã hỗn hợp](oc07-mixed-audit.md). [Bằng chứng db628c4](oc07-db628c4-local.md).
 
