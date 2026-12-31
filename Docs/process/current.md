@@ -2,6 +2,10 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · G2 trên bb6da9a · 31/12/2026
+
+[Kiểm 1.4, 1.5 và 1.13 cùng chủ dự án](evidence/oc07-g2-bb6da9a.md) trên PC và điện thoại giả lập. Giữ mở ba mục chờ đối chiếu giấy, nguồn ngày và người xác nhận tại cơ sở. Chưa thay đổi quy trình chuyên môn.
+
 ## OC07 · Lượt hôm nay · 31/12/2026
 
 Sửa local theo BN08A, POS-27-S7 và 7.52. Chọn lại cùng bộ lọc giữ nguyên trang. Khi đổi nhóm, giữ số đếm và chỉ thay nhóm đang hiển thị cùng kết quả tương ứng. Chủ dự án giao triển khai [19 nhóm cải tiến giao diện](evidence/oc07-ux-web-2026-12-31.md). Danh sách dùng các cột Bệnh nhân, Ngày đến gần đây, Lượt hiện tại và Thao tác theo quyền. [Kết quả kiểm tra và giới hạn](evidence/oc07-ux-web-fixes-2026-12-31.md). Chưa phát hành.
