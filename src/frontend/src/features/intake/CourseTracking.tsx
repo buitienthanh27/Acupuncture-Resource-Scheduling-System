@@ -202,23 +202,30 @@ export function CourseTracking({
       ) : !page ? (
         <LoadingSkeleton label='Đang tải đợt mở…' />
       ) : page.items.length ? (
-        <ul className={s.followList} aria-label='Danh sách đợt mở'>
-          {page.items.map((item) => (
-            <li key={item.courseId}>
-              <div>
-                <strong>{item.patientName}</strong>
-                <small>{item.patientCode}</small>
-              </div>
-              <div>
-                <small>{item.kind === 'STARTED' ? 'Lần điều trị gần nhất' : 'Xác nhận chỉ định'}</small>
-                <time dateTime={item.day}>{displayDay(item.day)}</time>
-              </div>
-              <span data-kind={item.kind}>
-                <strong>{item.days} ngày</strong> {item.kind === 'STARTED' ? 'chưa điều trị lại' : 'chưa bắt đầu'}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className={s.followHead} aria-hidden='true'>
+            <span>Bệnh nhân</span>
+            <span>Mốc đối chiếu</span>
+            <span>Tình trạng</span>
+          </div>
+          <ul className={s.followList} aria-label='Danh sách đợt mở'>
+            {page.items.map((item) => (
+              <li key={item.courseId}>
+                <div>
+                  <strong>{item.patientName}</strong>
+                  <small>{item.patientCode}</small>
+                </div>
+                <div>
+                  <small>{item.kind === 'STARTED' ? 'Lần điều trị gần nhất' : 'Xác nhận chỉ định'}</small>
+                  <time dateTime={item.day}>{displayDay(item.day)}</time>
+                </div>
+                <span data-kind={item.kind}>
+                  <strong>{item.days} ngày</strong> {item.kind === 'STARTED' ? 'chưa điều trị lại' : 'chưa bắt đầu'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         <EmptyState title='Không tìm thấy đợt mở theo bộ lọc.' />
       )}

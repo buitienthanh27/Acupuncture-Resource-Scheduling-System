@@ -14,6 +14,7 @@ const min = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3))
 const span = (w: Shift) => w.start + ' – ' + w.end
 const cutoff = (w: Shift, lead: number) => cutoffPreview(w, lead) ?? '—'
 const clock = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })
+const shiftCode = (key?: string) => key?.split('/')[1] || undefined
 const current = (d: Schedule) => (d.snapshot && d.now >= d.snapshot.start && d.now < d.snapshot.end ? d.snapshot : null)
 
 export function Preferences({ data, ui }: Props) {
@@ -131,7 +132,7 @@ function ShiftPanel({ ui, data, edit, close }: Props & { edit: Edit; close(): vo
   const error =
     original && !old
       ? 'Ca đã bị xóa. Hãy chọn lại.'
-      : original && current(data)?.key.split('/')[1] === original.code
+      : original && shiftCode(current(data)?.key) === original.code
         ? 'Ca đang vận hành đã khóa.'
         : !windows.length
           ? 'Cần giữ ít nhất một ca.'
@@ -245,7 +246,7 @@ export function Calendar({ ui, data }: Props) {
             <h2>
               {snapshot
                 ? 'Ca ' +
-                  snapshot.key.split('/')[1] +
+                  (shiftCode(snapshot.key) ?? 'đang vận hành') +
                   ' · ' +
                   clock.format(snapshot.start) +
                   ' – ' +
@@ -289,7 +290,7 @@ export function Calendar({ ui, data }: Props) {
             <span>Nghỉ giữa ca</span>
           </div>
         </div>
-        <div className={s.sheet}>
+        <div className={s.sheet} role='region' aria-label='Khung giờ làm việc'>
           <table>
             <thead>
               <tr>
@@ -306,14 +307,14 @@ export function Calendar({ ui, data }: Props) {
                   <td>
                     <strong>{w.code}</strong>
                   </td>
-                  <td>{w.start}</td>
-                  <td>
+                  <td data-caption='Bắt đầu'>{w.start}</td>
+                  <td data-caption='Ngừng nhận'>
                     <strong>{cutoff(w, lead)}</strong>
                   </td>
-                  <td>{w.end}</td>
+                  <td data-caption='Kết thúc'>{w.end}</td>
                   {allowed && (
-                    <td>
-                      {snapshot?.key.split('/')[1] === w.code ? (
+                    <td className={s.shiftActions}>
+                      {shiftCode(snapshot?.key) === w.code ? (
                         'Đang vận hành · Khóa'
                       ) : (
                         <div className={s.inline}>

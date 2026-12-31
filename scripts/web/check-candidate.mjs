@@ -276,6 +276,14 @@ async function exercise(root) {
   const { items, sha256, files, bytes } = await buildInventory(root)
   const verify = () => verifyCandidate(root, sha256)
   assert.deepEqual(verify(), { sha256, files, bytes })
+  // A clean Windows clone must package the same runtime bytes as GitHub on Linux.
+  const scripts = items.map((item) => item.path).filter((path) => path.startsWith('scripts/'))
+  const attributes = execFileSync('git', ['check-attr', 'eol', '--', ...scripts], { encoding: 'utf8' })
+  assert.deepEqual(
+    attributes.trim().split(/\r?\n/),
+    scripts.map((path) => path + ': eol: lf')
+  )
+  for (const path of scripts) assert.ok(!readFileSync(join(root, path)).includes('\r\n'), path + ' must use LF')
   // The backend resolves the blank workbook relative to the compiled module.
   // A test against the repository alone will miss an incomplete handoff.
   const workbook = await import(pathToFileURL(join(root, 'dist/backend/infrastructure/excel/history-workbook.js')))

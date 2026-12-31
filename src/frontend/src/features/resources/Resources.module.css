@@ -1128,6 +1128,7 @@
   white-space: nowrap;
 }
 .office .sheet .rowActions button {
+  min-width: 44px;
   width: auto;
   min-width: 48px;
   min-height: 48px;
@@ -1404,7 +1405,6 @@
 }
 .office .sheet tbody tr[data-picked='true'] td:first-child {
   border: 0;
-  box-shadow: inset 3px 0 var(--teal);
 }
 .office .sheet td:first-child button:hover strong {
   text-decoration: underline;
@@ -1535,6 +1535,7 @@
   .office .filters :is(input, select),
   .office .field :is(input, select):not([type='checkbox'], [type='radio']),
   .office .sheet .rowActions button,
+  .office .sheet .machineActions button,
   .office .sheet .duty button,
   .office .drawer button {
     min-height: 44px;
@@ -1673,12 +1674,6 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .office .sheet[role='region'] tr[data-picked='true'] {
-    box-shadow: inset 3px 0 var(--teal);
-  }
-  .office .sheet[role='region'] tr[data-picked='true'] td:first-child {
-    box-shadow: none;
-  }
   .office .sheet[role='region'] .duty {
     width: 100%;
   }
@@ -1728,5 +1723,48 @@
     text-align: center;
     font-size: 13px;
     line-height: 1.35;
+  }
+}
+
+@media (max-width: 750px) {
+  .office .sheet .shiftActions {
+    grid-column: 1/-1;
+  }
+  .office .shiftActions .inline {
+    flex-wrap: wrap;
+  }
+  .office .live {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .desks button {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    text-align: left;
+    padding: 12px;
+  }
+  .desks button strong {
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
+  .desks button .badge {
+    grid-row: 1;
+    grid-column: 3;
+    white-space: nowrap;
+  }
+  .desks button > svg:first-child {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .desks button strong + span {
+    grid-column: 2/-1;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 370px) {
+  .office .stations .filters select {
+    flex-basis: 100%;
+    width: 100%;
   }
 }

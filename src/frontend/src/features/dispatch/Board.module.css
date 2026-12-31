@@ -156,7 +156,6 @@
   padding: 13px 15px;
   border-radius: 0;
   border: 0;
-  border-left: 4px solid transparent;
   box-shadow: inset 0 1px 0 var(--line);
   width: 100%;
   text-align: left;
@@ -187,8 +186,7 @@
   font-size: 13px;
 }
 .queue .entry[aria-pressed='true'] {
-  background: #eaf4ee;
-  border-left-color: var(--teal);
+  background: var(--cf-selection-surface);
 }
 .entry[aria-pressed='true'] > span {
   background: var(--teal);
@@ -672,8 +670,10 @@
   padding: 4px 10px;
 }
 @media (pointer: coarse) {
+  .report summary,
+  .queue .qfoot a,
   .queue .qfoot button,
-  .queue [role='tab'],
+  .queue [role='tablist'] button[role='tab'],
   .page > .note button,
   .queue .search input {
     min-height: 44px;
@@ -725,5 +725,81 @@
   .page .drawer > footer button {
     font-size: 13px;
     padding-inline: 10px;
+  }
+}
+
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.comparison {
+  overflow: auto;
+}
+.comparison table {
+  width: 100%;
+  table-layout: fixed;
+}
+.comparison th:first-child {
+  width: 39%;
+}
+@media (max-width: 540px) {
+  .simulator .comparison :is(th, td) {
+    padding: 9px 4px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+@media (max-width: 900px) {
+  .report {
+    min-width: 0;
+    padding: 14px 12px 22px;
+  }
+  .report .title {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .report .title > div:first-child {
+    padding: 0;
+    border: 0;
+  }
+  .report h1 {
+    font-size: 22px;
+  }
+  .simulator {
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+  }
+  .simulator section {
+    min-height: 0;
+    scroll-margin-top: 12px;
+  }
+  .simulator .empty {
+    min-height: 160px;
+  }
+  .simulator .tabs,
+  .simulator .kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .simulator .tabs button {
+    height: 100%;
+    padding: 6px;
+    min-height: 44px;
+  }
+  .simulator :is(.row, .between) {
+    flex-wrap: wrap;
+  }
+  .simulator summary {
+    min-height: 44px;
+  }
+  .simulator :is(input, select, label) {
+    min-width: 0;
+    max-width: 100%;
   }
 }

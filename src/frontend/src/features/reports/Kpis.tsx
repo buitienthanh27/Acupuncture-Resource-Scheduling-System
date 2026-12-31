@@ -501,7 +501,9 @@ function Mix({ data: d, simulation }: { data: Metrics; simulation: boolean }) {
               </small>
             )}
           </div>
-          <Link to='/simulation'>Mở mô phỏng</Link>
+          <Link className={k.simulationLink} to='/simulation'>
+            Mở mô phỏng
+          </Link>
         </section>
       )}
     </>
@@ -664,6 +666,7 @@ export function Kpis({ revision, reload }: { revision: number; reload(): void })
                   {d.missing.exits > 0 && (
                     <p className={s.note}>{d.missing.exits} lượt rời hàng chưa có đủ mốc để thống kê.</p>
                   )}
+                  <p className={k.scrollHint}>Cuộn ngang để xem căn cứ, nguồn và cách tính.</p>
                   <div className={s.table} tabIndex={0} role='region' aria-label='Bảng chỉ số'>
                     <table className={k.metrics}>
                       <thead>

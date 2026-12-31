@@ -1,3 +1,4 @@
+import { useClock } from '../../hooks/useClock'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useFeatures } from '../../hooks/useFeatures'
 import { useEffect, useRef, useState } from 'react'
@@ -11,15 +12,26 @@ import { useDesk, type Controller } from './useDesk'
 import { IntakePanel } from './IntakePanel'
 import s from './Intake.module.css'
 
+function DeskTime({ server }: { server: number }) {
+  const now = useClock(server)
+  return (
+    <>
+      {date(now)} <span>·</span> {clock(now)}
+    </>
+  )
+}
+
 export function Intake() {
   const features = useFeatures()
   const session = useOutletContext<DeskSession | undefined>()
   const [target] = useState(() => session?.profile?.current)
-  const ui = useDesk(target?.code)
-  const { space, choice, query, setQuery, select, busy, blocked } = ui
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'queue' ? 'queue' : 'people'
-  const changeTab = (next: string) => setParams(next === 'queue' ? { tab: 'queue' } : {})
+  const ui = useDesk(target?.code, tab === 'queue')
+  const { space, choice, query, setQuery, select, busy, blocked } = ui
+  const changeTab = (next: string) => {
+    if (tab !== next) setParams(next === 'queue' ? { tab: 'queue' } : {})
+  }
   const [filter, setFilter] = useState('')
   const field = useRef<HTMLInputElement>(null)
   const data = space?.data
@@ -122,7 +134,7 @@ export function Intake() {
               <div>
                 <h1>{tab === 'people' ? 'Tiếp nhận bệnh nhân' : 'Lượt đang hoạt động'}</h1>
                 <p>
-                  {date(ui.now)} <span>·</span> {clock(ui.now)}
+                  <DeskTime server={data.now} />
                   {window && gate?.cutoff && (
                     <>
                       {' '}
@@ -171,7 +183,7 @@ export function Intake() {
                       value={query}
                       maxLength={120}
                       onChange={(e) => setQuery(e.target.value)}
-                      placeholder='Tìm theo mã bệnh nhân, họ tên hoặc 4 số cuối điện thoại'
+                      placeholder='Mã, họ tên hoặc điện thoại'
                     />
                   </label>
                   <select value={filter} aria-label='Lọc trạng thái' onChange={(e) => setFilter(e.target.value)}>
@@ -183,7 +195,7 @@ export function Intake() {
                   </select>
                 </div>
                 <div className={s.table} aria-busy={busy}>
-                  <table>
+                  <table className={s.people}>
                     <thead>
                       <tr>
                         <th>Mã bệnh nhân</th>
@@ -212,10 +224,12 @@ export function Intake() {
                             <td>
                               <strong>{p.displayName}</strong>
                             </td>
-                            <td>{p.birthYear ?? '—'}</td>
-                            <td>{p.phoneTail ? '•••• ' + p.phoneTail : '—'}</td>
-                            <td>{progress(p)}</td>
-                            <td className={s.optional}>{p.lastAt ? date(p.lastAt) : '—'}</td>
+                            <td data-caption='Năm sinh'>{p.birthYear ?? '—'}</td>
+                            <td data-caption='Điện thoại'>{p.phoneTail ? '•••• ' + p.phoneTail : '—'}</td>
+                            <td data-caption='Liệu trình'>{progress(p)}</td>
+                            <td className={s.optional} data-caption='Buổi gần nhất'>
+                              {p.lastAt ? date(p.lastAt) : '—'}
+                            </td>
                             <td>
                               <span className={s.badge} data-warn={warn}>
                                 <Icon name={warn ? 'alert' : visit ? 'time' : 'book'} />
@@ -314,7 +328,7 @@ function Queue({ data, ui }: { data: Desk; ui: Controller }) {
         </select>
       </div>
       <div className={s.table}>
-        <table>
+        <table className={s.queue}>
           <thead>
             <tr>
               <th>Bệnh nhân</th>
@@ -335,8 +349,8 @@ function Queue({ data, ui }: { data: Desk; ui: Controller }) {
                     <strong>{v.displayName}</strong>
                     <small>{v.internalCode}</small>
                   </td>
-                  <td>{v.birthYear ?? '—'}</td>
-                  <td>
+                  <td data-caption='Năm sinh'>{v.birthYear ?? '—'}</td>
+                  <td data-caption='Có mặt'>
                     {hour(v.arrivedAt)}
                     <small>{old ? v.windowKey : date(v.arrivedAt)}</small>
                   </td>
@@ -346,7 +360,7 @@ function Queue({ data, ui }: { data: Desk; ui: Controller }) {
                       {states[v.state]}
                     </span>
                   </td>
-                  <td>
+                  <td data-caption='Thời gian'>
                     {overdue
                       ? 'Quá dự kiến ' + waiting(v.due!, ui.now)
                       : v.state === 'IN_INITIAL_EXAM' && v.due

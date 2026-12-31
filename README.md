@@ -161,6 +161,8 @@ Sau khi đã khởi động PostgreSQL thử và build web, chạy `node --env-f
 
 ### Đối chiếu ZIP GitHub cho 9.4
 
+Trước khi chạy G5 trên Windows, dùng bản sao sạch của đúng commit và thư mục dựng riêng nếu đang phát triển song song. Kiểm nhanh bằng `git ls-files --eol scripts/web-migrations.mjs scripts/web/*.mjs scripts/web/clinicflow-backup.crontab.example`. Các tệp đưa vào gói cần có `w/lf`. Với commit cũ chưa chỉ định LF, tạo bản sao mới bằng `git clone --config core.autocrlf=input --branch main <nguồn> <thư-mục-mới>` rồi kiểm lại mã commit. Giữ nguyên dấu, gói và biên nhận đã sinh khi điều tra sai lệch.
+
 Dùng mã nguồn tin cậy ở thư mục gốc có lịch sử Git của commit được thử. Giữ riêng mã SHA-256 in cuối lượt G5. Tải ZIP gốc của workflow **ClinicFlow web** trên nhánh `main` về `tmp/`. Không đổi tên nội dung, không giải nén rồi nén lại. Lấy mã số lần chạy từ liên kết GitHub Actions. Lệnh đọc metadata công khai từ GitHub bằng mã lần chạy, đọc bản G5 và ZIP trên máy, trả JSON ra màn hình.
 
 ```text

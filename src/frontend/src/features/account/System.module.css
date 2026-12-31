@@ -966,3 +966,14 @@
     grid-column: 1/-1;
   }
 }
+
+@media (pointer: coarse), (max-width: 1024px) {
+  .page :is(button, select, input:not([type='checkbox'], [type='radio']), textarea),
+  .page .group .between > a,
+  .page dialog > footer button {
+    min-height: 44px;
+  }
+  .page button {
+    min-width: 44px;
+  }
+}

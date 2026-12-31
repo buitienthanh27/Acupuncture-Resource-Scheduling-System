@@ -34,7 +34,9 @@ export function CapacityStrip({ ui }: { ui: BoardUI }) {
       <div>
         <strong>Dự báo đến {hour(b.shiftEnd)}</strong>
         <small>
-          {forecasting ? (
+          {forecasting && f ? (
+            'Đang cập nhật…'
+          ) : forecasting ? (
             <LoadingSkeleton variant='compact' label='Đang tính…' />
           ) : forecastError ? (
             'Chưa có kết quả'

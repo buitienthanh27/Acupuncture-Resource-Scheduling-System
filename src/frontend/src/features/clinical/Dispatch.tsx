@@ -480,6 +480,7 @@ export function Dispatch({
               key={t}
               aria-pressed={filter === i}
               onClick={() => {
+                if (i === filter) return
                 group(i)
                 search('')
                 choose('')

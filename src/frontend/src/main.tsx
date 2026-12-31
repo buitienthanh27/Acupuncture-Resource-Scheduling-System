@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, createRoutesFromElements, Navigate, Route, RouterProvider } from 'react-router'
 import { DraftGuard } from './features/DraftGuard'
 import { Suspense } from 'react'
-import { Guard } from './features/account/Session'
+import { Guard, RetiredPaperLink } from './features/account/Session'
 import { Auth } from './features/account/Auth'
 import { App } from './app/App'
 import { DeskLayout } from './features/resources/DeskLayout'
@@ -68,6 +68,12 @@ const router = createBrowserRouter(
               </main>
             }
           />
+        )}
+        {web && (
+          <>
+            <Route path='/intake/print-sheet' element={<RetiredPaperLink print />} />
+            <Route path='/intake/backfill' element={<RetiredPaperLink print={false} />} />
+          </>
         )}
         <Route element={<DeskLayout />}>
           <Route path='/users' element={web ? <WebSystem tab='accounts' /> : <Users />} />

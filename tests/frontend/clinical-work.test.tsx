@@ -675,6 +675,32 @@ it('Hàng chờ xét toàn ca, trạng thái giường chỉ đếm phòng đang
   expect(queue.queryByText(/Dự kiến/)).toBeNull()
 })
 
+it('closes the intake confirmation at the server cutoff without submitting', () => {
+  vi.useFakeTimers()
+  const { board } = dispatchFixture()
+  const send = vi.fn()
+  render(
+    <IntakeGate
+      control={{ busy: false, send, refresh: vi.fn() }}
+      data={{
+        ...board,
+        windowKey: 'A',
+        gate: 'OPEN',
+        intakeInHours: true,
+        intakeUntil: board.now + 1700,
+        actions: ['INTAKE_GATE']
+      }}
+    />
+  )
+  fireEvent.click(screen.getByText('Tạm ngừng nhận'))
+  act(() => vi.advanceTimersByTime(1699))
+  expect(screen.getByRole('alertdialog')).toBeTruthy()
+  act(() => vi.advanceTimersByTime(1))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true)
+  expect(send).not.toHaveBeenCalled()
+})
+
 it('P1 · gate checks permission, window and config while confirmation is open', () => {
   const { board } = dispatchFixture()
   const send = vi.fn()

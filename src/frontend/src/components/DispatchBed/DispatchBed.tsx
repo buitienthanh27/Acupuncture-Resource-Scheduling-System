@@ -1,5 +1,5 @@
 import { Equipment, Icon, Status, StatusBadge } from '../../features/resources/Art'
-import { duration, useClock } from '../../hooks/useClock'
+import { duration, useClock, useDeadline } from '../../hooks/useClock'
 import { time, type Bed, type BoardVisit, type Placement } from '../../features/clinical/types'
 import s from './DispatchBed.module.css'
 import { treatmentEnd } from './treatmentEnd'
@@ -23,16 +23,12 @@ type Props = {
   inspect: () => void
 }
 
-export default function DispatchBed(props: Props) {
-  const running = props.visit?.phases.some((p) => p.status === 'IN_PROGRESS')
-  return running ? <RunningBed {...props} /> : <Tile {...props} now={props.server} />
+function PhaseTime({ server, end }: { server: number; end: number }) {
+  const now = useClock(server)
+  return <b data-due={end <= now}>{end <= now ? 'Quá ' + duration(now - end) : 'Còn ' + duration(end - now)}</b>
 }
 
-function RunningBed(props: Props) {
-  return <Tile {...props} now={useClock(props.server)} />
-}
-
-function Tile({
+export default function DispatchBed({
   bed,
   visit,
   proposal,
@@ -43,16 +39,19 @@ function Tile({
   methods,
   staff,
   employeeName,
-  now,
+  server,
   stage,
   reminder,
   showRoom,
   machine,
   inspect
-}: Props & { now: number }) {
+}: Props) {
   const live = visit?.phases.filter((p) => p.status === 'IN_PROGRESS' || p.status === 'PAUSED') ?? []
   const incident = visit?.issues.some((i) => !i.ackAt)
-  const due = reminder || live.some((p) => p.status === 'IN_PROGRESS' && p.end <= now)
+  const running = live.filter((p) => p.status === 'IN_PROGRESS')
+  const deadline = running.length ? Math.min(...running.map((p) => p.end)) : null
+  const overdue = useDeadline(server, deadline)
+  const due = reminder || overdue
   const attention = incident || due
   const reserved = visit?.state === 'ALLOCATED'
   const assigned = !!visit || !!proposal
@@ -167,13 +166,7 @@ function Tile({
                 {p.method}
                 {showRoom || live.length > 1 ? ' · ' + employeeName(p.employee) : ''}
               </span>
-              {p.status === 'PAUSED' ? (
-                <b>Đã dừng</b>
-              ) : (
-                <b data-due={p.end <= now}>
-                  {p.end <= now ? 'Quá ' + duration(now - p.end) : 'Còn ' + duration(p.end - now)}
-                </b>
-              )}
+              {p.status === 'PAUSED' ? <b>Đã dừng</b> : <PhaseTime server={server} end={p.end} />}
             </span>
           ))}
           {live.length === 1 && !showRoom && !off && (

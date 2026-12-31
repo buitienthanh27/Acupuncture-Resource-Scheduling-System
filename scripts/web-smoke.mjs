@@ -134,7 +134,7 @@ try {
       await page.goto('/reports')
       await page.waitForURL('/reports/kpis')
       await heading('KPI vận hành')
-      await page.getByRole('region',{name:'Trong kỳ'}).waitFor()
+      await page.getByRole('region',{name:'Trong kỳ',exact:true}).waitFor()
       await page.getByRole('link',{name:'Báo cáo ngày',exact:true}).click()
       await heading('Báo cáo ngày')
       async function download(action, file) {
@@ -158,6 +158,23 @@ try {
         assert.equal(response.status(),200,path)
         assert.match(response.headers()['cache-control'],/no-store/)
         await heading(title)
+        if (path==='/intake'||path==='/intake?tab=queue') {
+          const tab=page.getByRole('button',{name:path==='/intake'?/^Hồ sơ bệnh nhân$/:/^Lượt đang hoạt động/})
+          const length=await page.evaluate(()=>history.length)
+          await tab.click()
+          await tab.press('Enter')
+          assert.equal(await page.evaluate(()=>history.length),length)
+        }
+        if (path==='/resources?tab=calendar') {
+          const shift=page.getByRole('heading',{name:/^(Ca |Chưa có ca)/})
+          await shift.waitFor()
+          assert.doesNotMatch(await shift.innerText(),/undefined|null/)
+        }
+        if (path==='/intake/print-sheet'||path==='/intake/backfill') {
+          await page.getByText(/Liên kết cũ không còn/).waitFor()
+          assert.equal(await page.locator('a[href*="paper="]').count(),0)
+          assert.equal(await page.getByRole('link',{name:'Về điều phối'}).getAttribute('href'),'/board')
+        }
       }
       for (const alias of ['/intake/queue','/resources/calendar','/catalog/procedures','/catalog/packages',
         '/catalog/policies','/catalog/preferences','/catalog/diagnosis-codes']) {

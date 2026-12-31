@@ -1,3 +1,4 @@
+import { BoardTime, BoardClock } from './BoardTime'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
@@ -60,6 +61,13 @@ function Board({ user, expire }: { user: Session; expire: () => void }) {
 }
 const tabNames = ['Chờ giường', 'Chờ khám', 'Tạm vắng']
 export function BoardBody({ ui }: { ui: BoardUI }) {
+  return (
+    <BoardTime server={ui.board.asOf}>
+      <BoardContent ui={ui} />
+    </BoardTime>
+  )
+}
+function BoardContent({ ui }: { ui: BoardUI }) {
   const { board: b, access, now, open, selectBed, evalResult: r } = ui
   const [list, toggle] = useState(false)
   const [query, search] = useState('')
@@ -137,7 +145,7 @@ export function BoardBody({ ui }: { ui: BoardUI }) {
           </p>
         </div>
         <div className={w.clock}>
-          <strong>{clock(now)}</strong>
+          <BoardClock />
           <small data-warn={!accepting || ui.stale}>
             {ui.stale
               ? 'Chưa đồng bộ'
@@ -222,6 +230,7 @@ export function BoardBody({ ui }: { ui: BoardUI }) {
             value={String(tab)}
             onChange={(id) => {
               const index = Number(id)
+              if (index === tab) return
               change(index)
               search('')
               ui.pick(groups[index]?.[0]?.id ?? '')

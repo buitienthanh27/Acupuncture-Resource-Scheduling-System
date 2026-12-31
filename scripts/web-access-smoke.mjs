@@ -33,6 +33,73 @@ async function checkIntakeColumns(page,panel,longList=false){
   }finally{await page.setViewportSize(previous)}
 }
 
+async function checkPatientDirectory(page){
+  const table=page.getByRole('table',{name:'Danh sách bệnh nhân'})
+  const open=table.getByRole('button',{name:'Mở hồ sơ BN-001',exact:true})
+  await open.waitFor()
+  assert.deepEqual(await table.getByRole('columnheader').allTextContents(),
+    ['Bệnh nhân','Ngày đến gần đây','Lượt hiện tại','Thao tác'])
+  for(const detail of [false,true]){
+    if(detail)await open.press('Enter')
+    if(detail)await page.getByRole('button',{name:'Đóng hồ sơ'}).waitFor()
+    for(const selector of ['[aria-label^="Lịch sử "]','[data-open-result]']){
+      const xs=await table.locator('tbody tr').evaluateAll((rows,selector)=>rows
+        .map(row=>row.querySelector(selector)?.getBoundingClientRect().left)
+        .filter(x=>x!=null),selector)
+      assert.ok(xs.length>=2&&Math.max(...xs)-Math.min(...xs)<=1,selector+' lệch cột '+xs)
+    }
+  }
+  await page.getByRole('button',{name:'Đóng hồ sơ'}).press('Enter')
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Mở hồ sơ BN-001')
+}
+
+async function checkTodayFilters(page){
+  const panel=page.getByRole('tabpanel',{name:'Lượt hôm nay'})
+  const filters=panel.getByRole('group',{name:'Lọc lượt hôm nay'})
+  const open=filters.getByRole('button',{name:/^Chưa xong/})
+  const returning=filters.getByRole('button',{name:/^Hẹn quay lại/})
+  const snapshot=()=>panel.evaluate(el=>({
+    summary:el.querySelector('p[role=status]')?.textContent,
+    buttons:[...el.querySelectorAll('[aria-pressed]')].map(b=>[b.textContent,b.offsetLeft,b.offsetTop]),
+    skeleton:!!el.querySelector('[data-skeleton]')
+  }))
+  const initial=await snapshot()
+  const url='**/api/v1/patients/today'
+  const release=Promise.withResolvers()
+  await page.route(url,async route=>{
+    await release.promise
+    await route.continue()
+  },{times:1})
+  const request=page.waitForRequest(url)
+  await open.click()
+  const repeated=await snapshot()
+  await returning.click()
+  try{
+    assert.equal((await request).postDataJSON().filter,'RETURNING')
+    assert.deepEqual(repeated,initial)
+    assert.deepEqual(await snapshot(),initial)
+    assert.equal(await open.getAttribute('aria-pressed'),'true')
+    assert.equal(await returning.getAttribute('aria-busy'),'true')
+    assert.equal(await panel.locator('ul[inert]').count(),1)
+    assert.equal(await returning.evaluate(b=>b===document.activeElement),true)
+  }finally{release.resolve()}
+  await panel.getByRole('button',{name:'Tra hồ sơ',exact:true}).waitFor()
+  await returning.press('Enter')
+  assert.equal(await returning.getAttribute('aria-pressed'),'true')
+  assert.deepEqual(await snapshot(),initial)
+  const reads=[]
+  const observe=request=>{
+    if(new URL(request.url()).pathname.endsWith('/patients/today'))reads.push(request.postDataJSON().filter)
+  }
+  page.on('request',observe)
+  try{
+    const done=page.waitForResponse(url)
+    await page.getByRole('button',{name:'Cập nhật',exact:true}).click()
+    await (await done).finished()
+    assert.deepEqual(reads,['RETURNING'])
+  }finally{page.off('request',observe)}
+}
+
 let database
 const demo = await startLocalWeb({port:Number(process.env.CLINICFLOW_SMOKE_PORT??0),
   createDb:async()=>database=await sandbox()})
@@ -191,6 +258,7 @@ try {
   await a.page.keyboard.press('Tab')
   assert.equal(await a.page.evaluate(()=>document.activeElement?.tagName==='BUTTON'),true)
   await a.page.setViewportSize({width:1440,height:900})
+  await checkPatientDirectory(a.page)
   console.info('Bệnh nhân · tra cứu, lịch sử, bộ lọc, bàn phím và 4 kích thước OK')
   await seedPatientDirectory(database)
   await queryBox.fill('Mẫu danh sách dài')
@@ -296,8 +364,7 @@ try {
   assert.ok(opened.present<opened.counts.OPEN)
   await a.page.getByRole('status').filter({hasText:`${totalVisits} lượt · ${opened.patients} bệnh nhân · ${opened.present} lượt đang có mặt`}).waitFor()
   await a.page.getByText('Tạm vắng',{exact:true}).waitFor()
-  await a.page.getByRole('button',{name:/^Hẹn quay lại /}).click()
-  await a.page.getByRole('button',{name:'Tra hồ sơ',exact:true}).waitFor()
+  await checkTodayFilters(a.page)
   assert.equal(await a.page.getByText(/WEB-LARGE-0028/).count(),0)
   await a.page.getByRole('button',{name:/^Tất cả /}).click()
   await a.page.getByText(/WEB-LARGE-0027/).first().waitFor()

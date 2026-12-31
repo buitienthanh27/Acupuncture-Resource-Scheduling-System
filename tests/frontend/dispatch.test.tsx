@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { BoardBody } from '../../src/frontend/src/features/dispatch/Board'
-import { rights } from '../../src/frontend/src/features/intake/desk'
+import { clock, rights } from '../../src/frontend/src/features/intake/desk'
 import { BoardPanels } from '../../src/frontend/src/features/dispatch/Panels'
 import { CapacityStrip } from '../../src/frontend/src/features/dispatch/Capacity'
 import { useBoard, type BoardUI } from '../../src/frontend/src/features/dispatch/useBoard'
@@ -627,18 +627,25 @@ it('keeps the scheduled board refresh across clock ticks and cancels it on unmou
   vi.stubGlobal('EventSource', Stream)
   const read = vi.fn(() => Response.json({ value: board }))
   vi.stubGlobal('fetch', async (path: string) =>
-    path.endsWith('/dispatch/board') ? read() : Response.json({ value: version })
+    path.endsWith('/dispatch/board')
+      ? read()
+      : Response.json({ value: path.endsWith('/dispatch/evaluate') ? evalResult : forecast })
   )
   const expire = vi.fn()
   const { result, unmount } = renderHook(() => useBoard(session, expire))
   await act(async () => ready())
+  const initial = result.current
+  const liveClock = render(renderBoard({ ...initial, board }))
   for (let i = 1; i <= 4; i++) {
     await act(() => vi.advanceTimersByTimeAsync(1000))
-    expect(result.current.now).toBe(board.asOf + i * 1000)
+    expect(liveClock.getByText(clock(board.asOf + i * 1000))).toBeTruthy()
+    if (i < 4) expect(result.current).toBe(initial)
+    if (i === 4) expect(result.current.now).toBe(board.asOf + 4000)
     expect(read).toHaveBeenCalledOnce()
   }
   await act(() => vi.advanceTimersByTimeAsync(100))
   expect(read).toHaveBeenCalledTimes(2)
+  liveClock.unmount()
   unmount()
   await vi.advanceTimersByTimeAsync(20000)
   expect(read).toHaveBeenCalledTimes(2)

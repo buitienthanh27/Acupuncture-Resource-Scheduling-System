@@ -1,6 +1,6 @@
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, Navigate, Outlet, useInRouterContext, useLocation } from 'react-router'
+import { Link, Navigate, Outlet, useInRouterContext, useLocation, useOutletContext } from 'react-router'
 import { EditorMemory, type DraftScope } from './EditorMemory'
 import { ApiError, request } from '../resources/api'
 import { roles, type Session } from '../resources/resources'
@@ -338,6 +338,7 @@ export function Guard() {
     if (
       import.meta.env.MODE === 'web' &&
       location.pathname !== '/change-password' &&
+      !['/intake/print-sheet', '/intake/backfill'].includes(location.pathname) &&
       !!who.position !== (location.pathname === '/worklist')
     )
       return <Navigate replace to={who.position ? '/worklist' : '/board'} />
@@ -379,6 +380,25 @@ export function Guard() {
           </Link>
         </>
       )}
+    </Frame>
+  )
+}
+
+export function RetiredPaperLink({ print }: { print: boolean }) {
+  const user = useOutletContext<DeskSession>()
+  const allowed = user.position && user.paper?.includes(print ? 'PAPER_PRINT' : 'PAPER_PREVIEW')
+  return (
+    <Frame note='Phiếu giấy'>
+      <h1>{print ? 'Phiếu dự phòng' : 'Nhập bù từ phiếu giấy'}</h1>
+      <p>Liên kết cũ không còn được sử dụng. Mở chức năng từ vị trí làm việc có quyền xử lý phiếu giấy.</p>
+      {allowed && (
+        <Link replace className={s.action} to={print ? '/worklist?paper=print' : '/worklist?paper=backfill'}>
+          {print ? 'Mở phiếu dự phòng' : 'Mở nhập bù'}
+        </Link>
+      )}
+      <Link replace className={s.action} to={user.position ? '/worklist' : '/board'}>
+        {user.position ? 'Về công việc' : 'Về điều phối'}
+      </Link>
     </Frame>
   )
 }

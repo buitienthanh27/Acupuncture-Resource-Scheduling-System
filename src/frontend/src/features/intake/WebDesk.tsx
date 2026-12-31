@@ -88,7 +88,7 @@ export function WebDesk({
     [cursor, setCursor] = useState<string[]>([])
   const [fetchError, failFetch] = useState(''),
     [refreshCount, reload] = useState(0)
-  const [today, setToday] = useState<Today>()
+  const [todayPage, setToday] = useState<Today & { filter: TodayFilter; offset: number }>()
   const [filter, setFilter] = useEditorState<TodayFilter>('patients-today-filter', 'OPEN')
   const [offset, setOffset] = useState(0)
   const [history, openHistory] = useState<HistorySelection>()
@@ -102,6 +102,8 @@ export function WebDesk({
   const [message, report] = useSaveNotice(),
     [saved, showSaved] = useState<{ visitId: string; label: string; internalCode: string }>()
   const [focusSearch, returnFocus] = useState(0)
+  const resultsRef = useRef<HTMLElement>(null)
+  const openedBy = useRef<HTMLButtonElement | null>(null)
   const searchRef = useRef<HTMLInputElement>(null),
     writeLock = useRef(false)
   const { ask, modal } = useConfirmation(writing || locking)
@@ -116,6 +118,16 @@ export function WebDesk({
       .then((value) => {
         if (!controller.signal.aborted) {
           station(value)
+          if (value.actions && !value.actions.includes('READ_DETAIL')) {
+            setToday(undefined)
+            openVisit(undefined)
+            openHistory(undefined)
+          }
+          if (value.actions && !value.actions.includes('LOOKUP')) {
+            listed(undefined)
+            pick(undefined)
+            openHistory(undefined)
+          }
           failStation('')
         }
       })
@@ -201,14 +213,14 @@ export function WebDesk({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [user, term, showDirectory, afterCode, items, refreshCount])
+  }, [user, term, showDirectory, canRead, afterCode, items, refreshCount])
   useEffect(() => {
     if (!canRead || tab !== 'today') return
     const controller = new AbortController()
     void deskPost<Today>(user, 'patients/today', { filter, offset }, undefined, controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) {
-          setToday(value)
+          setToday({ ...value, filter, offset })
           failFetch('')
         }
       })
@@ -231,7 +243,8 @@ export function WebDesk({
       searchRef.current?.focus()
   }, [canLookup])
   function refreshAll() {
-    reload((n) => n + 1)
+    // A fresh job snapshot already invalidates the desk and its active list.
+    if (!items) reload((n) => n + 1)
     refresh()
   }
   function searchFor(value: string) {
@@ -239,6 +252,18 @@ export function WebDesk({
     setCursor([])
     listed(undefined)
     failFetch('')
+  }
+  function closePerson() {
+    pick(undefined)
+    const trigger = openedBy.current
+    openedBy.current = null
+    requestAnimationFrame(() => {
+      if (trigger?.isConnected && !trigger.disabled) trigger.focus()
+      else
+        (
+          searchRef.current ?? resultsRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        )?.focus()
+    })
   }
   function select(p: Person) {
     pick(p)
@@ -385,6 +410,13 @@ export function WebDesk({
       )
     )
   }
+  const visitHead = (
+    <div className={s.visitHead} aria-hidden='true'>
+      <span>Bệnh nhân</span>
+      <span>Trạng thái</span>
+      <span>Thao tác</span>
+    </div>
+  )
   const visibleRows = (rows: Arrival[]) =>
     rows.map((row) => (
       <li key={row.visitId}>
@@ -431,13 +463,13 @@ export function WebDesk({
         )}
       </li>
     ))
-  const pager = (back: () => void, next: () => void, hasBack: boolean, hasNext: boolean) =>
+  const pager = (back: () => void, next: () => void, hasBack: boolean, hasNext: boolean, busy = false) =>
     (hasBack || hasNext) && (
       <div className={s.pagination}>
-        <button disabled={!hasBack} onClick={back}>
+        <button disabled={!hasBack} aria-disabled={busy || !hasBack} onClick={busy ? undefined : back}>
           Trang trước
         </button>
-        <button disabled={!hasNext} onClick={next}>
+        <button disabled={!hasNext} aria-disabled={busy || !hasNext} onClick={busy ? undefined : next}>
           Trang sau
         </button>
       </div>
@@ -454,69 +486,119 @@ export function WebDesk({
         <EmptyState title='Chưa tìm thấy hồ sơ' />
       ) : (
         <>
-          <ul className={s.rows}>
-            {directory.items.map((p) => (
-              <li key={p.id} data-selected={p.id === person?.id}>
-                <div>
-                  <strong>{p.displayName}</strong>
-                  <small>
-                    {p.internalCode} · {p.birthDate ? displayDay(p.birthDate) : (p.birthYear ?? 'Chưa rõ năm sinh')}
-                    {p.phoneTail && ` · •••• ${p.phoneTail}`}
-                  </small>
-                </div>
-                <span className={s.dates}>
-                  {canRead &&
-                    p.days?.map((d) => (
-                      <button
-                        key={d}
-                        aria-label={`Lịch sử ${p.internalCode} ngày ${displayDay(d)}`}
-                        onClick={() =>
-                          openHistory({
-                            id: p.id,
-                            internalCode: p.internalCode,
-                            displayName: p.displayName,
-                            day: d,
-                            days: p.days ?? []
-                          })
-                        }
-                      >
-                        {displayDay(d)}
-                      </button>
-                    ))}
-                </span>
-                <div className={s.shortcuts}>
-                  <button data-open-result onClick={() => select(p)} aria-label={'Mở hồ sơ ' + p.internalCode}>
-                    Mở hồ sơ
-                  </button>
-                  {tab === 'desk' && state && canCompareBook(p, state, can) && (
-                    <button
-                      className={s.compare}
-                      disabled={writing || !!pending || locking || !!stationError || failed}
-                      aria-label={'Đối chiếu sổ ' + p.internalCode}
-                      onClick={() => compare({ person: p, state, fromList: true })}
-                    >
-                      Đối chiếu sổ
-                    </button>
-                  )}
-                  {canRead && p.currentVisit && (
-                    <button
-                      disabled={writing || !!pending}
-                      aria-label={'Mở lượt ' + p.internalCode}
-                      onClick={() =>
-                        viewVisit({
-                          visitId: p.currentVisit!.id,
-                          displayName: p.displayName,
-                          internalCode: p.internalCode
-                        })
-                      }
-                    >
-                      Mở lượt
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <table className={s.directory} aria-label='Danh sách bệnh nhân'>
+            <thead>
+              <tr>
+                <th scope='col'>Bệnh nhân</th>
+                {canRead && (
+                  <th scope='col' className={s.dayColumn}>
+                    Ngày đến gần đây
+                  </th>
+                )}
+                {canRead && (
+                  <th scope='col' className={s.visitColumn}>
+                    Lượt hiện tại
+                  </th>
+                )}
+                <th scope='col' className={s.actionColumn}>
+                  Thao tác
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {directory.items.map((p) => {
+                const status = p.currentVisit
+                  ? (states[p.currentVisit.status] ?? p.currentVisit.status)
+                  : 'Không có lượt mở'
+                return (
+                  <tr key={p.id} data-selected={p.id === person?.id}>
+                    <td>
+                      <strong>{p.displayName}</strong>
+                      <small>
+                        {p.internalCode} · {p.birthDate ? displayDay(p.birthDate) : (p.birthYear ?? 'Chưa rõ năm sinh')}
+                        {p.phoneTail && ` · •••• ${p.phoneTail}`}
+                      </small>
+                      {canRead && (
+                        <span className={s.inlineVisit}>
+                          Lượt hiện tại · <strong>{status}</strong>
+                        </span>
+                      )}
+                    </td>
+                    {canRead && (
+                      <td>
+                        <span className={s.mobileLabel}>Ngày đến gần đây</span>
+                        <span className={s.dates}>
+                          {p.days?.length === 0 && <small>Chưa có lần đến</small>}
+                          {!p.days && '—'}
+                          {p.days?.map((d) => (
+                            <button
+                              key={d}
+                              aria-label={`Lịch sử ${p.internalCode} ngày ${displayDay(d)}`}
+                              onClick={() =>
+                                openHistory({
+                                  id: p.id,
+                                  internalCode: p.internalCode,
+                                  displayName: p.displayName,
+                                  day: d,
+                                  days: p.days ?? []
+                                })
+                              }
+                            >
+                              {displayDay(d)}
+                            </button>
+                          ))}
+                        </span>
+                      </td>
+                    )}
+                    {canRead && (
+                      <td className={s.visitColumn}>
+                        {p.currentVisit ? <strong>{status}</strong> : <small>{status}</small>}
+                      </td>
+                    )}
+                    <td>
+                      <div className={s.shortcuts}>
+                        <button
+                          data-open-result
+                          onClick={(event) => {
+                            openedBy.current = event.currentTarget
+                            select(p)
+                          }}
+                          aria-label={'Mở hồ sơ ' + p.internalCode}
+                        >
+                          Mở hồ sơ
+                        </button>
+                        {tab === 'desk' && state && canCompareBook(p, state, can) && (
+                          <button
+                            className={s.compare}
+                            disabled={writing || !!pending || locking || !!stationError || failed}
+                            aria-label={'Đối chiếu sổ ' + p.internalCode}
+                            onClick={() => compare({ person: p, state, fromList: true })}
+                          >
+                            Đối chiếu sổ
+                          </button>
+                        )}
+                        {canRead && p.currentVisit && (
+                          <button
+                            disabled={writing || !!pending}
+                            aria-label={'Mở lượt ' + p.internalCode}
+                            onClick={() =>
+                              viewVisit({
+                                visitId: p.currentVisit!.id,
+                                displayName: p.displayName,
+                                internalCode: p.internalCode
+                              })
+                            }
+                          >
+                            Mở lượt
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
           {pager(
             () => {
               listed(undefined)
@@ -543,10 +625,12 @@ export function WebDesk({
           type='search'
           maxLength={120}
           value={term}
-          placeholder='Mã, họ tên, điện thoại, ngày sinh hoặc căn cước'
+          placeholder='Tìm theo mã hoặc họ tên'
+          aria-describedby='patient-search-help'
           autoComplete='off'
           onChange={(e) => searchFor(e.target.value)}
         />
+        <small id='patient-search-help'>Cũng có thể tìm theo điện thoại, ngày sinh hoặc căn cước.</small>
       </label>
       {can('CREATE_PATIENT') && (
         <button
@@ -559,8 +643,12 @@ export function WebDesk({
       )}
     </div>
   )
+  // Keep the applied filter and its rows together until the requested page arrives.
+  const today = canRead ? todayPage : undefined
   const allVisits = today ? Object.values(today.counts).reduce((n, v) => n + v, 0) : 0
-  const total = today && (filter === 'ALL' ? allVisits : (today.counts[filter] ?? 0))
+  const appliedFilter = today?.filter ?? filter
+  const changingPage = !!today && (today.filter !== filter || today.offset !== offset)
+  const total = today && (appliedFilter === 'ALL' ? allVisits : (today.counts[appliedFilter] ?? 0))
   function leave(action: () => void) {
     if (writing) return
     if (pending)
@@ -633,6 +721,7 @@ export function WebDesk({
         )}
         <div className={s.layout}>
           <section
+            ref={resultsRef}
             className={s.results}
             onKeyDown={(event) => {
               if (showDirectory && !writing && !pending && !fetchError && directory)
@@ -661,28 +750,31 @@ export function WebDesk({
                             {!items ? (
                               !failed && <LoadingSkeleton label='Đang tải lượt tại quầy…' />
                             ) : items.length ? (
-                              <ul className={s.rows}>
-                                {items.map((j) => (
-                                  <li key={j.id}>
-                                    <div>
-                                      <strong>{j.patientName}</strong>
-                                      <small>{j.patientCode}</small>
-                                    </div>
-                                    <span className={s.status}>{states[j.status] ?? j.next}</span>
-                                    <button
-                                      onClick={() =>
-                                        viewVisit({
-                                          visitId: j.visitId,
-                                          displayName: j.patientName,
-                                          internalCode: j.patientCode
-                                        })
-                                      }
-                                    >
-                                      Mở lượt
-                                    </button>
-                                  </li>
-                                ))}
-                              </ul>
+                              <>
+                                {visitHead}
+                                <ul className={s.rows}>
+                                  {items.map((j) => (
+                                    <li key={j.id}>
+                                      <div>
+                                        <strong>{j.patientName}</strong>
+                                        <small>{j.patientCode}</small>
+                                      </div>
+                                      <span className={s.status}>{states[j.status] ?? j.next}</span>
+                                      <button
+                                        onClick={() =>
+                                          viewVisit({
+                                            visitId: j.visitId,
+                                            displayName: j.patientName,
+                                            internalCode: j.patientCode
+                                          })
+                                        }
+                                      >
+                                        Mở lượt
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </>
                             ) : (
                               <EmptyState title='Chưa có lượt cần xử lý' />
                             )}
@@ -712,15 +804,16 @@ export function WebDesk({
                             lượt đang có mặt
                           </p>
                         )}
-                        <div className={s.filters} aria-label='Lọc lượt hôm nay'>
+                        <div className={s.filters} role='group' aria-label='Lọc lượt hôm nay'>
                           {(Object.keys(filters) as TodayFilter[]).map((key) => (
                             <button
                               key={key}
-                              aria-pressed={key === filter}
+                              aria-pressed={key === appliedFilter}
+                              aria-busy={key === filter && changingPage}
                               onClick={() => {
+                                if (key === filter) return
                                 setFilter(key)
                                 setOffset(0)
-                                setToday(undefined)
                                 failFetch('')
                               }}
                             >
@@ -736,22 +829,22 @@ export function WebDesk({
                         ) : !today ? (
                           <LoadingSkeleton variant='detail' label='Đang tải lượt…' />
                         ) : today.items.length ? (
-                          <ul className={s.rows}>{visibleRows(today.items)}</ul>
+                          <>
+                            {visitHead}
+                            <ul className={s.rows} inert={changingPage}>
+                              {visibleRows(today.items)}
+                            </ul>
+                          </>
                         ) : (
                           <EmptyState title='Chưa có lượt trong bộ lọc này' />
                         )}
                         {today &&
                           pager(
-                            () => {
-                              setOffset(Math.max(0, offset - 50))
-                              setToday(undefined)
-                            },
-                            () => {
-                              setOffset(offset + 50)
-                              setToday(undefined)
-                            },
-                            offset > 0,
-                            offset + 50 < (total ?? 0)
+                            () => setOffset(Math.max(0, today.offset - 50)),
+                            () => setOffset(today.offset + 50),
+                            today.offset > 0,
+                            today.offset + 50 < (total ?? 0),
+                            changingPage
                           )}
                       </>
                     )
@@ -780,12 +873,19 @@ export function WebDesk({
             <PersonPanel
               key={person.id + ':' + person.version}
               person={person}
+              outsideResults={
+                tab === 'today' &&
+                !!today &&
+                !fetchError &&
+                !changingPage &&
+                !today.items.some((row) => row.patientId === person.id)
+              }
               user={user}
               state={state}
               compare={() => compare({ person, state, fromList: false })}
               busy={writing || !!pending}
               can={can}
-              close={() => pick(undefined)}
+              close={closePerson}
               onVisit={(id) =>
                 viewVisit({ visitId: id, displayName: person.displayName, internalCode: person.internalCode })
               }
@@ -829,6 +929,7 @@ export function WebDesk({
           }}
           review={() => {
             compare(undefined)
+            openedBy.current = null
             select(target)
           }}
           accept={(book) => {

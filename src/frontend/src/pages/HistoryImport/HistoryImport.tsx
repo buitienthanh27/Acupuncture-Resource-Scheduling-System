@@ -1,6 +1,6 @@
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useLayoutEffect, useRef } from 'react'
-import { Link } from 'react-router'
+import { Link, useOutletContext } from 'react-router'
 import HistoryDetail from '../../components/HistoryDetail'
 import SearchSelect from '../../components/SearchSelect'
 import { useConfirmation } from '../../hooks/useConfirmation'
@@ -454,20 +454,29 @@ export default function HistoryImport({ user, title }: { user?: Session; title?:
         />
       </div>
     )
-  return <DeskHistory />
+  return import.meta.env.MODE === 'web' ? <HistoryGuide /> : <DeskHistory />
+}
+
+function HistoryGuide() {
+  const user = useOutletContext<Session>()
+  return (
+    <DeskPage section='intake' user={user} busy={false} readOnly refresh={() => window.location.reload()}>
+      <main className={s.page}>
+        <h1>Nhập lịch sử điều trị</h1>
+        <p>Hãy chuyển sang Tiếp nhận, Hồ sơ hoặc Bàn khám có quyền nhập lịch sử.</p>
+        <Link className={s.back} to='/intake'>
+          Trở về quầy
+        </Link>
+      </main>
+    </DeskPage>
+  )
 }
 function DeskHistory() {
   const ui = useDesk()
   const user = ui.space?.user
   return (
     <DeskPage section='intake' user={user} busy={ui.busy} readOnly={false} refresh={ui.reload}>
-      {import.meta.env.MODE === 'web' ? (
-        <main className={s.page}>
-          <h1>Nhập lịch sử điều trị</h1>
-          <p>Hãy chuyển sang Tiếp nhận, Hồ sơ hoặc Bàn khám có quyền nhập lịch sử.</p>
-          <Link to='/intake'>Trở về quầy</Link>
-        </main>
-      ) : user ? (
+      {user ? (
         <ImportForm key={user.id} user={user} expire={ui.expire} />
       ) : (
         <main className={s.page}>

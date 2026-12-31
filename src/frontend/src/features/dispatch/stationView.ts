@@ -1,6 +1,6 @@
 import { management, mounted, usage, type Bed } from '../resources/resources'
 import { hour } from '../intake/desk'
-import { current, cleanedAt, deadline, forBed, pending, timer, usageOf } from './careState'
+import { current, cleanedAt, deadline, forBed, pending, usageOf } from './careState'
 import { methods, person, titleOf, who, type Board, type Plan } from './dispatch'
 
 export const symbols = {
@@ -90,21 +90,19 @@ export function stationView(b: Board, bed: Bed, now: number, stale: boolean, pla
     : step
       ? step.employee
       : (next?.employee ?? a?.primary ?? v?.examiner ?? direct?.employee)
-  const time = stale
-    ? ''
-    : due
-      ? timer(due, now)
-      : cleanDue && !cleanReady
-        ? timer(cleanDue, now)
-        : offered
-          ? 'Dự kiến ' + hour(offered.start)
-          : use?.cleaning
-            ? 'Từ ' + hour(use.cleaning)
-            : step?.start
-              ? 'Từ ' + hour(step.start)
-              : a && !cleaning
-                ? 'Dự kiến ' + hour(a.start)
-                : ''
+  const countdown = stale ? null : (due ?? (cleanReady ? null : cleanDue))
+  const time =
+    stale || countdown
+      ? ''
+      : offered
+        ? 'Dự kiến ' + hour(offered.start)
+        : use?.cleaning
+          ? 'Từ ' + hour(use.cleaning)
+          : step?.start
+            ? 'Từ ' + hour(step.start)
+            : a && !cleaning
+              ? 'Dự kiến ' + hour(a.start)
+              : ''
   const info = machine
     ? machine.code + (machine.admin !== 'ACTIVE' ? ' · ' + management[machine.admin] : '')
     : 'Không gắn máy'
@@ -124,6 +122,7 @@ export function stationView(b: Board, bed: Bed, now: number, stale: boolean, pla
         : 'Chờ vệ sinh'
       : (step?.name ?? next?.name ?? (exam ? 'Khám đầu' : v ? methods(v) : suggested ? methods(suggested) : info)),
     staff: staff ? who(b, staff) : '',
+    countdown,
     time
   }
 }

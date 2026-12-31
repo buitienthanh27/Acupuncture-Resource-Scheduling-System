@@ -31,6 +31,7 @@ import s from './WebDesk.module.css'
 
 export function PersonPanel({
   person,
+  outsideResults,
   user,
   state,
   can,
@@ -42,6 +43,7 @@ export function PersonPanel({
   identityUpdated
 }: {
   person: Person
+  outsideResults?: boolean
   user: Session
   state: DeskState
   can: (action: string) => boolean
@@ -72,6 +74,7 @@ export function PersonPanel({
   return (
     <aside className={s.panel} aria-label='Hồ sơ bệnh nhân'>
       <div className={s.panelHeader}>
+        <p className={s.context}>Đang xem hồ sơ{outsideResults && ' · Không có trong trang kết quả này'}</p>
         <PatientHeading code={person.internalCode} name={person.displayName}>
           <button disabled={busy} onClick={close} aria-label='Đóng hồ sơ'>
             <Icon name='close' />

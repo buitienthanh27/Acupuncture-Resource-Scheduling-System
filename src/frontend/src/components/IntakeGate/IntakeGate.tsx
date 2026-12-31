@@ -1,12 +1,12 @@
 import { can, time, type Board, type Control } from '../../features/clinical/types'
-import { useClock } from '../../hooks/useClock'
+import { useDeadline } from '../../hooks/useClock'
 import { useConfirmation } from '../../hooks/useConfirmation'
 
 export default function IntakeGate({ data, control }: { data: Board; control: Control }) {
   const { gate, windowKey, configVersion, epoch, cutoff } = data
-  const now = useClock(data.now)
   const until = data.intakeUntil ?? cutoff
-  const intakeInHours = data.intakeInHours && until != null && now < until
+  const closed = useDeadline(data.now, until)
+  const intakeInHours = data.intakeInHours && until != null && !closed
   const { ask, modal } = useConfirmation(
     control.busy,
     [epoch, windowKey, configVersion, gate, intakeInHours, can(data, 'INTAKE_GATE')].join('/')

@@ -137,7 +137,7 @@
 }
 .workspace .bar button[aria-pressed] {
   padding: 6px 9px;
-  min-width: 40px;
+  min-width: 44px;
 }
 .bar > div button:first-child {
   border-radius: 8px 0 0 8px;
@@ -164,7 +164,7 @@
   scrollbar-width: thin;
 }
 .map:where(:not([data-extra='true']):not([data-list='true'])) {
-  grid-template-rows: repeat(3, minmax(118px, 1fr));
+  grid-template-rows: repeat(3, minmax(max-content, 1fr));
 }
 .none {
   grid-column: 1/-1;
@@ -179,7 +179,7 @@
   align-items: stretch;
   justify-content: space-between;
   min-width: 0;
-  min-height: 0;
+  min-height: 118px;
   padding: clamp(9px, 1.05vw, 18px);
   gap: 5px;
   border: 1px solid var(--line);
@@ -252,7 +252,6 @@
 }
 .line > :first-child,
 .zone,
-.identity b,
 .identity span span {
   overflow: hidden;
   white-space: nowrap;
@@ -293,6 +292,8 @@
   gap: 2px;
 }
 .identity b {
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-weight: 600;
   font-size: 15px;
 }

@@ -525,3 +525,32 @@ header.top {
     max-width: none;
   }
 }
+
+.scrollHint {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .simulationLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+@media (max-width: 760px) {
+  .scrollHint {
+    display: block;
+    font-size: 13px;
+    color: var(--cf-secondary);
+  }
+  .metrics td:first-child,
+  .metrics th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--cf-surface);
+    box-shadow: 1px 0 var(--cf-rule);
+  }
+  .metrics th:first-child {
+    z-index: 2;
+    background: var(--cf-selection-surface);
+  }
+}

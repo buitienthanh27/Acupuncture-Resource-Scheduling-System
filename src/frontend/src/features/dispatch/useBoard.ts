@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { cleanedAt, current, deadline } from './careState'
 import { ApiError, readWorkspace, save, session, writeIntent } from '../resources/api'
 import type { Session } from '../resources/resources'
 import { useNotify } from '../../hooks/useNotify'
@@ -20,6 +21,7 @@ export function useBoard(user: Session, expire: () => void) {
   const notify = useNotify()
   const [board, store] = useState<Board>()
   const [now, tick] = useState(0)
+  const anchor = useRef(0)
   const [evalResult, setResult] = useState<Evaluation>()
   const [forecast, setForecast] = useState<Forecast>()
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -128,6 +130,7 @@ export function useBoard(user: Session, expire: () => void) {
         }
         currentEpoch.current = data.recoveryEpoch
         store(data)
+        anchor.current = performance.now()
         tick(data.asOf)
         tell(message)
         pick((id) =>
@@ -250,13 +253,33 @@ export function useBoard(user: Session, expire: () => void) {
     },
     []
   )
+  // Only cross a page-level boundary when a label, action or alert may change.
+  // Open forms still need second-accurate validation of entered times.
+  const advance = useEffectEvent((b: Board, t: number) => {
+    const crossed = (value: number | null | undefined) => value != null && now < value && t >= value
+    if (
+      panel ||
+      crossed(b.cutoff) ||
+      crossed(b.shiftEnd) ||
+      b.visits.some(
+        (v) =>
+          crossed(v.waitUntil) ||
+          crossed(v.due) ||
+          Math.floor((now - v.queued) / 60000) !== Math.floor((t - v.queued) / 60000)
+      ) ||
+      b.active.some(
+        (a) => crossed(deadline(current(a))) || crossed(a.finish) || a.beds?.some((use) => crossed(cleanedAt(use)))
+      )
+    )
+      tick(t)
+  })
   useEffect(() => {
     if (!board) return
-    const baseline = performance.now(),
+    const baseline = anchor.current,
       origin = board.asOf
     const timer = setInterval(() => {
       const t = origin + performance.now() - baseline
-      tick(t)
+      advance(board, t)
       if (t >= board.shiftEnd) {
         setForecast(undefined)
         setResult(undefined)
@@ -266,6 +289,7 @@ export function useBoard(user: Session, expire: () => void) {
   }, [board])
   // Sample the clock when scheduling. A one-second tick must not reset the interval.
   const pollingDelay = useEffectEvent((visits: Board['visits']) => {
+    const now = (board?.asOf ?? 0) + performance.now() - anchor.current
     const upcoming = visits.map((v) => v.waitUntil ?? 0).filter((t) => t > now)
     return Math.min(20000, ...upcoming.map((t) => Math.max(1000, t - now + 100)))
   })
@@ -306,9 +330,10 @@ export function useBoard(user: Session, expire: () => void) {
     (p?: Panel) => {
       if (writing.current || (loading && p)) return
       if (!stale) fail('')
+      if (p && board) tick(board.asOf + performance.now() - anchor.current)
       show(p)
     },
-    [loading, stale]
+    [loading, stale, board]
   )
   function reload() {
     open()

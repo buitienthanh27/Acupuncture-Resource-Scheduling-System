@@ -137,7 +137,8 @@ header.stationBar {
 }
 .groups button[aria-pressed='true'] {
   background: var(--cf-tint);
-  box-shadow: inset 3px 0 var(--teal);
+  outline: 1px solid var(--teal);
+  outline-offset: -1px;
 }
 .groups button span {
   color: var(--muted);
@@ -302,4 +303,10 @@ header.stationBar {
 .page .drop {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }

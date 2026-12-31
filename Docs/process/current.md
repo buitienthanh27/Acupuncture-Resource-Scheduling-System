@@ -2,6 +2,14 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · Lượt hôm nay · 31/12/2026
+
+Sửa local theo BN08A, POS-27-S7 và 7.52. Chọn lại cùng bộ lọc giữ nguyên trang. Khi đổi nhóm, giữ số đếm và chỉ thay nhóm đang hiển thị cùng kết quả tương ứng. Chủ dự án giao triển khai [19 nhóm cải tiến giao diện](evidence/oc07-ux-web-2026-12-31.md). Danh sách dùng các cột Bệnh nhân, Ngày đến gần đây, Lượt hiện tại và Thao tác theo quyền. [Kết quả kiểm tra và giới hạn](evidence/oc07-ux-web-fixes-2026-12-31.md). Chưa phát hành.
+
+## OC07 · Nghiệm thu thử trên PC · 31/12/2026
+
+Chủ dự án [xác nhận năm tình huống trên PC và điện thoại giả lập, thử thêm W9](evidence/oc07-b85c6b7-uat.md) với dữ liệu giả. Đủ ba biên nhận W9 chưa chứng minh hệ thống đích đã lưu. Giữ OneDrive Microsoft 365 của tổ chức, không đồng bộ vào thư mục cá nhân. Hoãn tính công, vật tư, QR và ảnh căn cước. Chưa thay thế nghiệm thu tại cơ sở hoặc quyết định triển khai.
+
 ## OC07 · Mốc ổn định fff666d · 31/12/2026
 
 Chủ dự án chốt [fff666d](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/fff666dd1608f869563e45c3658a2b2d319db0b3) trên main. G5 sạch đạt 28/28, gói [GitHub Actions 52874715070](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/actions/runs/52874715070) khớp 392/392 tệp. [Rà 73 mục sau mốc](evidence/oc07-fff666d-local.md), bổ sung kiểm khoảng WAL và giám sát hàng đợi tại máy. Chưa duyệt G6.

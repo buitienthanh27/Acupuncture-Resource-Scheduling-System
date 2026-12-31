@@ -22,3 +22,14 @@ export function duration(ms: number) {
   const seconds = Math.max(0, Math.ceil(ms / 1000))
   return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
+
+// For controls that only change when a server deadline passes.
+export function useDeadline(server: number, until: number | null | undefined) {
+  const [passed, setPassed] = useState<{ server: number; until: number }>()
+  useEffect(() => {
+    if (until == null || until <= server) return
+    const timer = window.setTimeout(() => setPassed({ server, until }), Math.ceil(until - server))
+    return () => window.clearTimeout(timer)
+  }, [server, until])
+  return until != null && (server >= until || (passed?.server === server && passed.until === until))
+}

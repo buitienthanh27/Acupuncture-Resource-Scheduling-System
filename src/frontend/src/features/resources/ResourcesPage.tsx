@@ -217,7 +217,9 @@ function Board({ data, beds, selected, table, pick }: BoardProps) {
               <>
                 <Icon name='book' />
                 <strong>{b.code}</strong>
-                {b.name} · {roomName(b.zone)}
+                <span>
+                  {b.name} · {roomName(b.zone)}
+                </span>
                 {b.admin !== 'ACTIVE' && <span className={s.flag}>{management[b.admin]}</span>}
                 <Status bed={b} />
               </>

@@ -72,6 +72,7 @@
 }
 .results {
   align-self: stretch;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -99,6 +100,15 @@
 .searchBar {
   margin-bottom: var(--cf-space);
   align-items: end;
+}
+.searchBar:has(small) {
+  align-items: start;
+}
+.searchBar small {
+  font-weight: 400;
+}
+.searchBar:has(small) > button {
+  margin-top: 26px;
 }
 .searchBar label {
   flex: 1 1 270px;
@@ -135,10 +145,11 @@
   margin: 0;
   padding: 0;
 }
+.visitHead,
 .rows li,
 .reviewList li {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 158px;
   align-items: center;
   gap: 10px;
   padding: 10px 4px;
@@ -154,7 +165,7 @@
   display: block;
   overflow-wrap: anywhere;
 }
-.rows li[data-selected='true'] {
+.directory tr[data-selected='true'] {
   background: var(--cf-tint);
 }
 .dates {
@@ -187,6 +198,12 @@
   background: var(--cf-tint);
   color: var(--cf-green);
   border-color: var(--cf-green);
+}
+.filters button[aria-busy='true'] {
+  cursor: progress;
+  border-color: var(--cf-green);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
 }
 .pagination {
   margin-top: 12px;
@@ -480,9 +497,6 @@ dialog[open]:has(> .activity) > :not(.activity) {
   .historyLinks button {
     font-size: 14px;
   }
-  .shortcuts {
-    flex-wrap: wrap;
-  }
 }
 @media (min-width: 1200px) and (min-height: 840px) {
   .panelHeader,
@@ -631,6 +645,7 @@ dialog[open]:has(> .activity) > :not(.activity) {
   margin: 0;
   padding: 0;
 }
+.followHead,
 .followList li {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(190px, 0.75fr);
@@ -744,9 +759,148 @@ dialog[open]:has(> .activity) > :not(.activity) {
 }
 
 .shortcuts {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
-  flex-wrap: wrap;
+}
+.shortcuts button {
+  padding-inline: 6px;
+  font-size: 14px;
+}
+.context {
+  font-size: 13px;
+  color: var(--cf-secondary);
+  padding-bottom: 6px;
+}
+.directory {
+  width: 100%;
+  table-layout: fixed;
+  text-align: left;
+  border-spacing: 0;
+}
+.directory :is(td, th) {
+  padding: 10px;
+  border-bottom: 1px solid var(--cf-rule);
+  overflow-wrap: anywhere;
+}
+.directory :is(strong, small) {
+  display: block;
+}
+.directory small {
+  font-size: 13px;
+}
+.directory .visitColumn {
+  width: 20%;
+  color: var(--cf-green);
+}
+.dayColumn {
+  width: 33%;
+}
+.actionColumn {
+  width: 236px;
+}
+.directory .inlineVisit,
+.mobileLabel {
+  display: none;
+}
+.directory th,
+.visitHead,
+.followHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--cf-selection-surface);
+  color: var(--cf-text);
+  font-weight: 600;
+  font-size: 14px;
+}
+.visitHead {
+  margin-top: 8px;
+}
+.rows li > button {
+  justify-self: start;
+}
+.directory button,
+.rows button {
+  scroll-margin-top: 56px;
+}
+.dates button {
+  white-space: nowrap;
+  font-size: 13px;
+}
+@container (max-width: 980px) {
+  .directory .visitColumn {
+    display: none;
+  }
+  .directory .inlineVisit {
+    display: block;
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  .inlineVisit strong {
+    display: inline;
+    color: var(--cf-green);
+  }
+  .directory :is(td, th) {
+    padding-inline: 6px;
+  }
+  .actionColumn {
+    width: 215px;
+  }
+  .dayColumn {
+    width: 30%;
+  }
+}
+@container (max-width: 530px) {
+  .directory,
+  .directory tbody,
+  .directory td {
+    display: block;
+  }
+  .directory thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .directory tr {
+    display: grid;
+    gap: 9px;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--cf-rule);
+  }
+  .directory td {
+    border: 0;
+    padding: 0;
+  }
+  .mobileLabel {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .visitHead {
+    display: none;
+  }
+  .rows li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .rows li > .status {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .searchBar:has(small) > button {
+    margin-top: 0;
+  }
+  .searchBar label {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 720px) {
+  .followHead {
+    display: none;
+  }
 }
 .main .measure .fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -778,24 +932,4 @@ dialog[open]:has(> .activity) > :not(.activity) {
 .shortcuts button.compare:enabled:hover {
   background: var(--cf-green);
   color: white;
-}
-@media (max-width: 680px) {
-  .shortcuts {
-    flex-direction: column;
-  }
-}
-@media (max-width: 520px) {
-  .rows li:has(.shortcuts) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .rows li > .dates:empty {
-    display: none;
-  }
-  .rows li > .shortcuts {
-    flex-direction: row;
-  }
-  .shortcuts button {
-    flex: 1 1 auto;
-    padding-inline: 6px;
-  }
 }

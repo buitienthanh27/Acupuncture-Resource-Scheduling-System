@@ -1,6 +1,6 @@
 import { worklistEvents } from './client'
 import { historyRights } from '../../utils/historyRights'
-import { lazy, useEffect, useMemo, useState } from 'react'
+import { lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { SummaryScope } from '../../hooks/usePatientSummary'
 import type { Job } from '../clinical/types'
 import { Feedback } from '../../shared/ui/Feedback'
@@ -46,6 +46,7 @@ export function Worklist() {
   const [failed, fail] = useState(false)
   const [switching, change] = useState(false)
   const [attempt, retry] = useState(0)
+  const refreshJobs = useRef<() => Promise<void>>(undefined)
   useEffect(() => {
     if (choosing) return
     let live = true,
@@ -67,6 +68,7 @@ export function Worklist() {
         }
       }
     }
+    refreshJobs.current = read
     const events = worklistEvents()
     events.onmessage = (event) => {
       try {
@@ -89,6 +91,7 @@ export function Worklist() {
     // The ready event also arrives on reconnect, so there is no gap before subscribing.
     return () => {
       live = false
+      refreshJobs.current = undefined
       events.close()
     }
   }, [user, attempt, choosing])
@@ -180,7 +183,10 @@ export function Worklist() {
             user={user}
             items={items}
             failed={failed}
-            refresh={() => retry((n) => n + 1)}
+            refresh={() => {
+              if (failed || !refreshJobs.current) retry((n) => n + 1)
+              else void refreshJobs.current()
+            }}
             locking={busy || switching}
             logout={logout}
             endSession={endSession}

@@ -36,6 +36,12 @@ function Simulator({ user, expire }: { user: Session; expire(): void }) {
   const [busy, working] = useState(false),
     [error, fail] = useState('')
   useDraft(!result && (setup !== defaults || extra !== 'staff'), busy)
+  const output = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if ((result || error) && !busy && window.innerWidth <= 900) {
+      output.current?.scrollIntoView?.({ block: 'start', container: 'nearest' } as ScrollIntoViewOptions)
+    }
+  }, [result, error, busy])
   const advanced = useRef<HTMLDetailsElement>(null)
   const ref = useRef<AbortController | undefined>(undefined)
   useEffect(() => () => ref.current?.abort(), [])
@@ -183,7 +189,12 @@ function Simulator({ user, expire }: { user: Session; expire(): void }) {
               </button>
             )}
           </form>
-          <section className={s.box} aria-busy={busy}>
+          <section ref={output} className={s.box} aria-label='Kết quả mô phỏng' aria-busy={busy}>
+            {result && (
+              <span className={s.announcement} role='status'>
+                Đã có kết quả mô phỏng.
+              </span>
+            )}
             {!result || !selected ? (
               <div className={s.empty}>
                 {error ? (
@@ -363,24 +374,26 @@ function Compare({ result, title }: { result: Comparison; title: string }) {
       <Note>
         {delta(c.completedDelta)} lượt hoàn tất · {delta(c.waitingDelta / 60000)} phút chờ
       </Note>
-      <table>
-        <thead>
-          <tr>
-            <th>Chỉ số</th>
-            <th>A · Ban đầu</th>
-            <th>B · {title}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([key, x, y]) => (
-            <tr key={key}>
-              <th>{key}</th>
-              <td>{x}</td>
-              <td>{y}</td>
+      <div className={s.comparison} tabIndex={0} role='region' aria-label='So sánh hai phương án'>
+        <table>
+          <thead>
+            <tr>
+              <th>Chỉ số</th>
+              <th>A · Ban đầu</th>
+              <th>B · {title}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(([key, x, y]) => (
+              <tr key={key}>
+                <th>{key}</th>
+                <td>{x}</td>
+                <td>{y}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p>Thời gian chờ tính cả các lượt chưa xếp đến cuối kỳ. Trần theo giường chỉ là giới hạn lý thuyết.</p>
     </>
   )

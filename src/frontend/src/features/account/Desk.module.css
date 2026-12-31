@@ -820,6 +820,9 @@
     font-size: 14px;
     width: 100%;
   }
+  .page[data-system='true'] .filterToggle:not(:has(svg)) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
   .filterToggle svg {
     color: var(--cf-green);
   }
@@ -1007,5 +1010,14 @@
   }
   .page[data-report='kpis'] > header .filters:has(label:nth-of-type(3)) {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse), (max-width: 920px) {
+  .page[data-system='true'] :is(button, select, input:not([type='checkbox'], [type='radio'])),
+  .page[data-system='true'] > header a,
+  .page[data-report] .filters button {
+    min-height: 44px;
+    align-content: center;
   }
 }

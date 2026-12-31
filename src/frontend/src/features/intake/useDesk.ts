@@ -1,5 +1,5 @@
 import { clientHeaders } from '../account/client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ApiError, readWorkspace, session, writeIntent, save } from '../resources/api'
 import type { Session } from '../resources/resources'
 import { messages, type Choice, type Desk, type Mutation, type Preview } from './desk'
@@ -13,7 +13,7 @@ function denied(error: unknown) {
 function same(a: Session, b: Session) {
   return a.id === b.id && a.csrfToken === b.csrfToken && a.roles.join() === b.roles.join()
 }
-export function useDesk(initial = '') {
+export function useDesk(initial = '', queueVisible = false) {
   const [space, setSpace] = useState<{ user: Session; data: Desk; at: number; term: string }>()
   const [choice, select] = useState<Choice>()
   const [query, setQuery] = useState(initial)
@@ -130,16 +130,37 @@ export function useDesk(initial = '') {
       window.removeEventListener('focus', verify)
     }
   }, [user, expire])
-  useEffect(() => {
+  const advance = useEffectEvent(() => {
     if (!space) return
     const { data, at, term } = space
-    const timer = setInterval(() => {
-      const t = data.now + performance.now() - at
+    const t = data.now + performance.now() - at
+    // The heading owns its seconds. Recompute the desk only when a displayed value changes.
+    const crossed = (value: number | null | undefined) => value != null && now < value && t >= value
+    const shift = data.window
+    if (
+      choice ||
+      crossed(shift?.end) ||
+      crossed(shift?.until ?? shift?.cutoff) ||
+      (queueVisible &&
+        (data.holds.some((h) => crossed(h.start) || crossed(h.end)) ||
+          data.queue.some((v) => {
+            if (v.state === 'IN_INITIAL_EXAM' && v.due) {
+              if (crossed(v.due)) return true
+              if (t < v.due) return false
+            }
+            const since = v.state === 'IN_INITIAL_EXAM' && v.due ? v.due : (v.queuedAt ?? v.arrivedAt)
+            return Math.floor((t - since) / 60000) !== Math.floor((now - since) / 60000)
+          })))
+    )
       tick(t)
-      if (!choice && !busy && !blocked && term === query && t - data.now >= 30000) void refresh(term)
-    }, 1000)
+    if (!choice && !busy && !blocked && term === query && t - data.now >= 30000) void refresh(term)
+  })
+  useEffect(() => {
+    if (!space) return
+    if (queueVisible || choice) advance()
+    const timer = setInterval(advance, 1000)
     return () => clearInterval(timer)
-  }, [space, choice, busy, blocked, refresh, query])
+  }, [space, queueVisible, choice])
   const close = () => {
     select(undefined)
     report('')

@@ -236,8 +236,9 @@
   min-height: 36px;
   padding: 6px 10px;
 }
-.quick button[aria-pressed='true'],
-.legend button[aria-pressed='true'] {
+.dispatch .quick button[aria-pressed='true'],
+.dispatch .legend button[aria-pressed='true'],
+.dispatch .legend button[aria-pressed='true']:enabled:hover {
   background: var(--teal);
   color: white;
 }
@@ -1018,13 +1019,6 @@ button.toggle.toggle {
   section.fold.fold {
     display: none;
   }
-  .dispatch .lane button {
-    min-height: 42px;
-    height: 42px;
-  }
-  .dispatch .lane {
-    height: 44px;
-  }
   .dispatch > section:last-child {
     height: 75dvh;
   }
@@ -1576,4 +1570,43 @@ button.more.more,
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
   pointer-events: none;
+}
+
+.schedule {
+  scroll-padding-left: 110px;
+  scroll-padding-top: 40px;
+}
+.timelineDetail {
+  padding: 8px 12px;
+  background: var(--cf-selection-surface);
+  color: var(--cf-text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .dispatch .lane button {
+    min-height: 44px;
+    height: 44px;
+  }
+  .dispatch .lane {
+    height: 46px;
+  }
+  .dispatch .legend button,
+  .dispatch select,
+  .dispatch input[type='search'] {
+    min-height: 44px;
+  }
+}
+
+.resource > b {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.resource > b small {
+  font-size: 12px;
+  color: var(--cf-text);
+}
+.resource > b small[data-late='true'] {
+  color: #8c3909;
 }

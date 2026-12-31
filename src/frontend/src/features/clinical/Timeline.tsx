@@ -28,6 +28,11 @@ type Props = {
   selection: string
 }
 const minute = 60000
+// Keep a little more of the current bar in view beside the pinned resource column.
+function timeAnchor(width: number) {
+  const available = width - 110
+  return Math.max(available / 2, Math.min(145, available - 30))
+}
 function Now({ stamp, start, end }: { stamp: number; start: number; end: number }) {
   const now = useClock(stamp, 10000)
   if (now < start || now > end) return null
@@ -51,6 +56,7 @@ function tracks(items: Segment[]) {
 }
 
 export function Timeline({ data, beds, all, plans, caption, axis, select, selection }: Props) {
+  const [focused, focus] = useState<{ group: string; key: string }>()
   const [overview, overviewMode] = useState(true)
   const now = useClock(data.now, 10000)
   const [scale, zoom] = useState(15)
@@ -63,16 +69,16 @@ export function Timeline({ data, beds, all, plans, caption, axis, select, select
     const e = grid.current
     if (!e || !start || !end || end <= start) return
     const at = center.current ?? (serverTime() - start) / (end - start)
-    e.scrollLeft = at * (e.scrollWidth - 110) - (e.clientWidth - 110) / 2
+    e.scrollLeft = at * (e.scrollWidth - 110) - timeAnchor(e.clientWidth)
     center.current = null
     let width = e.clientWidth,
       range = e.scrollWidth
     const watcher = new ResizeObserver(() => {
       if (width === e.clientWidth) return
-      const point = (e.scrollLeft + (width - 110) / 2) / Math.max(1, range - 110)
+      const point = (e.scrollLeft + timeAnchor(width)) / Math.max(1, range - 110)
       width = e.clientWidth
       range = e.scrollWidth
-      e.scrollLeft = point * (range - 110) - (width - 110) / 2
+      e.scrollLeft = point * (range - 110) - timeAnchor(width)
     })
     watcher.observe(e)
     return () => watcher.disconnect()
@@ -147,6 +153,25 @@ export function Timeline({ data, beds, all, plans, caption, axis, select, select
     CLOSEOUT: 'Thu',
     MOVE: 'Di'
   }
+  const keyOf = (p: Segment) => [p.visit, p.kind, p.start, p.proposed].join('/')
+  const detail = focused && lanes.get(focused.group)?.find((p) => keyOf(p) === focused.key)
+  function describe(p: Segment) {
+    const state = p.proposed
+      ? 'Đề xuất'
+      : p.late
+        ? 'Quá dự kiến · Chưa kết thúc'
+        : p.live
+          ? 'Đang thực hiện'
+          : p.actual
+            ? 'Có thực hiện'
+            : 'Lịch đã phân'
+    return [
+      caption(p.visit),
+      (overview ? '' : names[p.kind] + ' ') + p.method,
+      state,
+      time(p.start) + ' – ' + time(p.end)
+    ].join(' · ')
+  }
   return (
     <>
       <div className={w.legend}>
@@ -164,7 +189,7 @@ export function Timeline({ data, beds, all, plans, caption, axis, select, select
               onClick={() => {
                 const e = grid.current
                 if (e && scale !== n)
-                  center.current = (e.scrollLeft + (e.clientWidth - 110) / 2) / (e.scrollWidth - 110)
+                  center.current = (e.scrollLeft + timeAnchor(e.clientWidth)) / (e.scrollWidth - 110)
                 zoom(n)
               }}
             >
@@ -173,6 +198,7 @@ export function Timeline({ data, beds, all, plans, caption, axis, select, select
           ))}
         </div>
       </div>
+      {detail && <div className={w.timelineDetail}>{describe(detail)}</div>}
       <div className={w.schedule} role='region' aria-label='Lịch trong ca' ref={grid} tabIndex={0}>
         <div className={w.graph} style={{ minWidth: 110 + Math.max(1, (end - start) / (scale * minute)) * 80 }}>
           <div className={w.axis}>
@@ -196,38 +222,33 @@ export function Timeline({ data, beds, all, plans, caption, axis, select, select
           </div>
           {groups.map((g) => (
             <div className={w.resource} key={g.id}>
-              <b>{g.name}</b>
+              <b>
+                {g.name}
+                {lanes
+                  .get(g.id)
+                  ?.filter((p) => p.live)
+                  .map((p) => (
+                    <small key={keyOf(p)} data-late={p.late}>
+                      {p.late ? 'Quá giờ' : 'Đang làm'}
+                      <br />
+                      {caption(p.visit).split(' · ')[0]}
+                    </small>
+                  ))}
+              </b>
               <div>
                 {tracks(lanes.get(g.id) ?? []).map((lane, i) => (
                   <div className={w.lane} key={i}>
                     {lane.map((p) => {
-                      const state = p.proposed
-                        ? 'Đề xuất'
-                        : p.late
-                          ? 'Quá dự kiến · Chưa kết thúc'
-                          : p.live
-                            ? 'Đang thực hiện'
-                            : p.actual
-                              ? 'Có thực hiện'
-                              : 'Lịch đã phân'
-                      const name =
-                        caption(p.visit) +
-                        ' · ' +
-                        (overview ? '' : names[p.kind] + ' ') +
-                        p.method +
-                        ' · ' +
-                        state +
-                        ' · ' +
-                        time(p.start) +
-                        ' – ' +
-                        time(p.end)
+                      const name = describe(p)
                       return (
                         <button
-                          key={[p.visit, p.kind, p.start].join('/')}
+                          key={keyOf(p)}
                           aria-current={selection === p.visit}
                           data-plan={p.proposed}
                           aria-label={name}
                           title={name}
+                          onFocus={() => focus({ group: g.id, key: keyOf(p) })}
+                          onBlur={() => focus(undefined)}
                           data-live={p.live}
                           data-late={p.late}
                           style={{ left: offset(p.start) + '%', width: offset(p.end) - offset(p.start) + '%' }}

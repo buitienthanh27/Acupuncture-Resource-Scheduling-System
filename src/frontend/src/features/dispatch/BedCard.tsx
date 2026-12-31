@@ -1,3 +1,4 @@
+import { BoardClock } from './BoardTime'
 import { memo } from 'react'
 import { Equipment, Icon } from '../resources/Art'
 import type { Bed } from '../resources/resources'
@@ -13,6 +14,7 @@ type CardProps = {
   detail: string
   staff: string
   time: string
+  countdown: number | null
   exam: boolean
   machine: boolean
   state: Bed['state']
@@ -53,10 +55,10 @@ export const BedCard = memo(function BedCard(p: CardProps) {
           {p.detail && <span>{p.detail}</span>}
         </span>
       </span>
-      {(p.staff || p.time) && (
+      {(p.staff || p.time || p.countdown != null) && (
         <span className={s.line}>
           <span>{p.staff}</span>
-          <strong>{p.time}</strong>
+          {p.countdown != null ? <BoardClock until={p.countdown} /> : <strong>{p.time}</strong>}
         </span>
       )}
     </button>
