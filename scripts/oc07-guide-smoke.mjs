@@ -19,14 +19,17 @@ export async function testGuidance({desk,first,second,get,shot,button,jobs}){
     await showStation(desk.page)
     await button(desk,measured?/^Chờ phân giường/:/^Chờ đo/).click()
     const queue=desk.page.getByRole('region',{name:'Hàng chờ'})
-    await queue.getByRole('button',{name:new RegExp(code)}).click()
+    const row=queue.getByRole('button',{name:new RegExp(code)})
+    // A second click on the current row opens its detail sheet directly.
+    const current=await row.getAttribute('aria-current')==='true'
+    if(!current)await row.click()
     if(measured&&code===a&&process.env.CLINICFLOW_SHOTS){
       const footer=desk.page.locator('footer[data-revision]').filter({hasText:code})
       await footer.getByRole('button',{name:'Giao hướng dẫn',exact:true}).waitFor()
-      await capture(desk.page,'fig-placement',footer)
+      await capture(desk.page,'fig-placement',footer,/^Sơ đồ ·/)
     }
     if(quick){
-      if(process.env.CLINICFLOW_SHOTS)await capture(desk.page,'fig-selected',button(desk,'Giao hướng dẫn'))
+      if(process.env.CLINICFLOW_SHOTS)await capture(desk.page,'fig-selected',button(desk,'Giao hướng dẫn'),/^Sơ đồ ·/)
       await desk.page.evaluate(()=>{
         window.guideClicks=[]
         document.addEventListener('click',e=>window.guideClicks.push(e.target.closest('button')?.innerText??e.target.type),true)

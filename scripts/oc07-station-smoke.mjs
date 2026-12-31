@@ -22,6 +22,7 @@ const db = await sandbox()
 const runtime = new Pool(db.restricted.db)
 const output = process.env.CLINICFLOW_SHOTS
 const interrupt = process.argv.includes('--disconnect')
+const measureStation = process.argv.includes('--measure-station')
 let withheldStatus
 let web, host, browser, management
 try {
@@ -131,6 +132,15 @@ try {
     await page.setViewportSize(previous)
   }
   await start.waitFor()
+  if (measureStation) {
+    // Make completion observable on the dispatch row, separate from the measurement gate.
+    await phone.getByRole('button', { name: 'Xác nhận đã đo', exact: true }).tap()
+    const [measurement] = await Promise.all([
+      phone.waitForResponse((r) => r.url().endsWith('/measurement') && r.request().method() === 'POST'),
+      phone.getByRole('button', { name: 'Đã đo', exact: true }).tap()
+    ])
+    assert.equal(measurement.status(), 200)
+  }
   await capture('nhan-')
   await start.tap()
   await finish.waitFor()
@@ -216,12 +226,26 @@ try {
   await finish.tap()
   await confirm.waitFor()
   let returned = false
+  const row = desk.locator('button[data-open-result]').filter({ hasText: 'CF7-03' })
+  let sentAt
+  if (measureStation) {
+    await row.filter({ hasText: 'Chờ hướng dẫn xong' }).waitFor()
+    phone.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().endsWith('/referrals')) sentAt ??= performance.now()
+    })
+  }
   phone.on('response', (r) => {
     if (!r.url().endsWith('/referrals') || !r.ok()) return
     if (r.request().method() === 'POST') returned = true
   })
-  const [refresh] = await Promise.all([
+  const [refresh, observedAt] = await Promise.all([
     desk.waitForResponse((r) => r.url() === origin + '/api/v1/worklist'),
+    measureStation
+      ? row
+          .filter({ hasText: 'Thiếu dữ kiện' })
+          .waitFor()
+          .then(() => performance.now())
+      : undefined,
     confirm.tap(),
     interrupt
       ? phone.waitForEvent('requestfailed', (r) => r.method() === 'POST' && r.url().endsWith('/referrals'))
@@ -262,6 +286,14 @@ try {
   assert.equal(submitted, 2)
   // Revoke the dispatch station while it is connected. Never send its session to A.
   const blocked = desk.getByRole('alert').filter({ hasText: 'Thiết bị chưa được cấp quyền' })
+  if (measureStation) {
+    assert.ok(observedAt > sentAt)
+    await desk.bringToFront()
+    await desk.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    assert.ok(await row.filter({ hasText: 'Thiếu dữ kiện' }).isVisible())
+    console.info('1.6A · guide POST observed to dispatch row visible (ms)', Math.round(observedAt - sentAt))
+    await capture('stable-', desk)
+  }
   const began = performance.now()
   await web.administration.revoke.execute(adminDigest, tls.b.fingerprint)
   await blocked.waitFor()

@@ -31,6 +31,12 @@ const dischargeDesk = process.argv.includes('--discharge-desk')
 const sharedExit = process.argv.includes('--shared-exit')
 const proxyCompletion = process.argv.includes('--proxy-completion')
 const recordRecheck = process.argv.includes('--record-recheck')
+if (
+  (process.argv.includes('--delivery-grants') || process.argv.includes('--period-review')) &&
+  (!recordRecheck || !process.argv.includes('--midnight'))
+) {
+  throw Error('Kiểm giao nhận theo kỳ cần cả --record-recheck và --midnight')
+}
 const deliveryGrants = recordRecheck && process.argv.includes('--delivery-grants')
 const periodReview =
   recordRecheck && (deliveryGrants || process.argv.includes('--period-review'))

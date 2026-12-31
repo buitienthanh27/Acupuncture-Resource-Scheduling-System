@@ -29,6 +29,16 @@
 
 Sai người, sai đợt, ghi lặp, lộ nội dung, còn quyền sau thu hồi, trùng giường hoặc lệch tổng là lý do dừng và giữ bằng chứng. Đo RPO, RTO trong lần phục hồi riêng với chủ giữ khóa. Tính RTO đến khi rà xong và mở an toàn.
 
+### Ghi và đối chiếu số đo
+
+Trên máy phát triển, sau khi dựng web và chuẩn bị PostgreSQL 18 thử, chạy `node scripts/oc07-restore-drill.mjs --load --samples`. Lệnh dùng cụm tạm và in đường dẫn JSON trong `tmp` sau khi kiểm toàn vẹn, khôi phục và dọn cụm thành công. Chỉ dùng tệp này để kiểm công cụ. Các phản hồi 409 dự kiến khi tranh một giường được đo riêng, không tính là phân giường thành công. Nếu bài thử dừng giữa chừng, giữ nhật ký lỗi và không dùng các mẫu dở dang.
+
+1. Lưu riêng bản mô tả điều kiện đã đo ở trên, băm chính xác tệp này làm `profile` và giữ dấu gói dựng `build` (SHA-256, hex thường). Mỗi lượt có `environment` bằng `target` cho máy đích hoặc `local` cho máy thử, `id` riêng, hai dấu trên, `started`, `ended`, `integrity` và `samples`. Dùng giờ ISO UTC có mili giây. Chỉ đặt `integrity` bằng true sau kiểm toàn vẹn. Trong `samples`, mỗi mã luồng có mảng thời gian thành công tính bằng ms, hoặc chuỗi `error`, `timeout` cho từng lần lỗi. Không đưa nội dung hồ sơ vào tệp. Mã dùng chữ hoặc số ASCII ở đầu, có thể kèm `.`, `_`, `/`, `-`, tối đa 120 ký tự.
+2. Chạy `npm run review:nfr -- A.json` để lấy dấu `baseline` và số đo từng luồng. Lượt A không có trường `approval`. Sau lượt A và trước khi đo B, lưu tệp duyệt gồm `baseline`, mã `reviewer`, `approvedAt` và `limits` cho đúng các mã luồng. Mỗi luồng cần `minSuccess` nguyên dương, `maxErrorRate` từ 0 đến 1 và `p95Ms` dương. Giữ riêng SHA-256 của tệp duyệt cùng biên bản của người duyệt trước lượt B.
+3. Đo B độc lập trên cùng gói và điều kiện. Gắn dấu tệp duyệt vào trường `approval` của B. Chạy `npm run review:nfr -- A.json duyet.json SHA256_DA_LUU B.json`. Công cụ chặn so sánh dữ liệu local, khác gói, thiếu luồng, sai thứ tự thời gian hoặc thay đổi tệp đã duyệt. Kiểm từng ngưỡng trên B, dùng phân vị theo hạng làm tròn lên của mẫu thành công trước khi làm tròn số hiển thị. Tỷ lệ lỗi tính cả hết giờ chia cho tổng số lần thử. Vượt ngưỡng hoặc thiếu mẫu thành công trả mã thoát khác 0.
+
+Dấu tệp giúp đối chiếu nội dung. Người phụ trách vẫn phải kiểm nguồn dữ liệu, người duyệt, điều kiện đo và tính độc lập của hai lần chạy. Công cụ luôn để trống quyết định phát hành.
+
 ## Chạy hai ca và ghi ngoại lệ
 
 | Mã | Tình huống đối chiếu | Dấu cần thấy | Kết quả, người xác nhận và mã bằng chứng |

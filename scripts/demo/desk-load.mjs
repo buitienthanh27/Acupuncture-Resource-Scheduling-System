@@ -5,7 +5,7 @@ import {sandbox} from './database.mjs'
 import {seedReportSample,reportReference,verifyReportRows} from './report-sample.mjs'
 import {startLocalWeb} from '../web.mjs'
 
-export async function deskLoad(backup,{reports=false}={}){
+export async function deskLoad(backup,{reports=false,record}={}){
   let db
   const site=await startLocalWeb({port:0,dispatch:reports,createDb:async()=>{db=await sandbox();return db}})
   const sessions=new Set()
@@ -111,6 +111,7 @@ export async function deskLoad(backup,{reports=false}={}){
       }while(true)
       const values=Object.entries(metrics).map(([k,v])=>{
         assert.ok(v.length>0,k)
+        record?.((reports?'reports':'portal')+'/'+label+'/'+k,v)
         v.sort((a,b)=>a-b)
         return [k,{ok:v.length,p50:Math.round(v[Math.ceil(v.length/2)-1]),p95:Math.round(v[Math.ceil(.95*v.length)-1])}]
       })

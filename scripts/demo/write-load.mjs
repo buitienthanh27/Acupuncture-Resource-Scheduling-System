@@ -19,7 +19,7 @@ function summarize(values) {
   return { count: sorted.length, p50: quantile(0.5), p95: quantile(0.95), max: quantile(1) }
 }
 
-export async function writeLoad(backup, verifyCommitted, { paced = false } = {}) {
+export async function writeLoad(backup, verifyCommitted, { paced = false, record } = {}) {
   let db
   const site = await startLocalWeb({
     port: 0,
@@ -202,6 +202,7 @@ export async function writeLoad(backup, verifyCommitted, { paced = false } = {})
       const [result] = await together([backup(), exercise()])
       assert.equal(result.status, 'CREATED')
     } else await exercise()
+    for (const [name, values] of timings) record?.('writes/' + name, values)
     console.info(
       '8.12 writes',
       JSON.stringify({

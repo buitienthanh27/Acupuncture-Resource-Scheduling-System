@@ -388,6 +388,54 @@ it('6.19 LAN-03-S5/S6 serves only the approved web entry points and invalidates 
   }
 })
 
+it('LAN-02-S1/S3 concurrent approvals and repeated revocation audit the same station once per transition', async () => {
+  const entry = () => call(host.port, tls.b, '/api/v1/system/client', base)
+  expect((await entry()).status).toBe(403)
+  const approvals = await Promise.allSettled([approveB(), approveB()])
+  const accepted = approvals.find((result) => result.status === 'fulfilled')
+  if (!accepted) throw new Error('Expected one successful station approval')
+  expect(approvals).toContainEqual({
+    status: 'rejected',
+    reason: expect.objectContaining({ message: 'STATION_ALREADY_REGISTERED' })
+  })
+  expect((await entry()).status).toBe(200)
+  const session = await login(tls.b)
+  await web.administration.revoke.execute(adminDigest, tls.b.fingerprint)
+  await web.administration.revoke.execute(adminDigest, tls.b.fingerprint)
+  expect((await api(tls.b, 'me', session)).status).toBe(403)
+  expect((await entry()).status).toBe(403)
+
+  const { rows } = await db.pool.query(
+    `SELECT w.id,w.approved_by,w.approved_at,w.expires_at,w.revoked_by,w.revoked_at
+     FROM workstations w WHERE w.fingerprint=$1`,
+    [tls.b.fingerprint]
+  )
+  expect(rows).toHaveLength(1)
+  const station = rows[0]
+  expect(station).toMatchObject({ id: accepted.value, approved_by: owner, revoked_by: owner })
+  const audit = await db.pool.query(
+    `SELECT actor_user_id,action_code,occurred_at,before_state,after_state FROM audit_logs
+     WHERE entity_id=$1 AND action_code IN ('STATION_APPROVED','STATION_REVOKED') ORDER BY action_code`,
+    [station.id]
+  )
+  expect(audit.rows).toEqual([
+    {
+      actor_user_id: owner,
+      action_code: 'STATION_APPROVED',
+      occurred_at: station.approved_at,
+      before_state: null,
+      after_state: { id: station.id, approvedBy: owner, until: station.expires_at.getTime() }
+    },
+    {
+      actor_user_id: owner,
+      action_code: 'STATION_REVOKED',
+      occurred_at: station.revoked_at,
+      before_state: { active: true },
+      after_state: { active: false }
+    }
+  ])
+})
+
 it('LAN-02-S2 LAN-03-S3 origin, TLS identity and protocol are checked independently. No admin routes', async () => {
   const client = '/api/v1/system/client'
   const ready = await call(host.port, tls.a, client, base)

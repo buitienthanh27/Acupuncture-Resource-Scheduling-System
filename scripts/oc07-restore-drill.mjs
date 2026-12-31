@@ -24,12 +24,15 @@ const mirror=process.argv.includes('--onedrive')
 if(mirror&&!pitr)throw Error('PITR_REQUIRED')
 const rollbackOnly=process.argv.includes('--rollback')
 const writesOnly=process.argv.includes('--writes')
+const samples = process.argv.includes('--samples')
+if (samples && !process.argv.includes('--load')) throw Error('SAMPLES_REQUIRE_LOAD')
 if([pitr,rollbackOnly,writesOnly,process.argv.includes('--load')].filter(Boolean).length>1)throw Error('SEPARATE_DRILLS')
 const windows=process.platform==='win32'
 const bin=await realpath(process.env.CLINICFLOW_DRILL_BIN||'tmp/pgsql/bin')
 const tool=name=>join(bin,name+(windows?'.exe':''))
 const tar=windows?join(process.env.SystemRoot,'System32','tar.exe'):'/usr/bin/tar'
 const root=await realpath('tmp')
+const loadProbe = samples ? await (await import('./web/nfr.mjs')).localProbe() : null
 const dir=await mkdtemp(join(root,'cf-restore-'))
 const user='clinicflow_dev',database='clinicflow_test',password=randomUUID()
 const env={...process.env,PGCONNECT_TIMEOUT:'6',PGPASSWORD:password}
@@ -394,6 +397,7 @@ async function drill(){
   const recoverLatest=mirror?await (await import('./demo/onedrive-fixture.mjs')).startMirror(dir):null
   const restorePoint=chain?await chain.mark(db.pool,()=>checkpointAt(port),mirror):null
   if(process.argv.includes('--load')){
+    const record = loadProbe?.record
     // The load sample is separate from the two retained restore checkpoints.
     const {stationLoad}=await import('./demo/station-load.mjs')
     const {deskLoad}=await import('./demo/desk-load.mjs')
@@ -445,10 +449,10 @@ async function drill(){
       console.info('8.12 · committed writer schema restored, all 54 table counts and digests match')
     }
     for (const [name, exercise] of [
-      ['station', (run) => stationLoad(db, loginPassword, run)],
-      ['portal', deskLoad],
-      ['reports', (run) => deskLoad(run, { reports: true })],
-      ['writes', writeLoad]
+      ['station', (run) => stationLoad(db, loginPassword, run, record)],
+      ['portal', (run) => deskLoad(run, { record })],
+      ['reports', (run) => deskLoad(run, { reports: true, record })],
+      ['writes', (run) => writeLoad(run, verifyCommitted, { record })]
     ]) {
       const measurement = join(dir, 'measurement-' + name)
       await mkdir(measurement, { mode: 0o700 })
@@ -456,8 +460,7 @@ async function drill(){
       await writeFile(configFile, JSON.stringify({ ...cfg, target: measurement }))
       try {
         const backup = () => measureVolume('load-' + name, () => runCron('--daily'))
-        if (name === 'writes') await writeLoad(backup, verifyCommitted)
-        else await exercise(backup)
+        await exercise(backup)
       } finally {
         await writeFile(configFile, JSON.stringify(cfg))
       }
@@ -631,3 +634,4 @@ try {
 } finally {
   await cleanup()
 }
+if (loadProbe) console.info('1.6A · local observations', await loadProbe.save(root))

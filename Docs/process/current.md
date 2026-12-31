@@ -2,6 +2,14 @@
 
 Đọc theo mã và công việc. Các liên kết là tài liệu tra cứu. [Nhật ký cũ](../_archive/decisions-2026-12-23.md) lưu nguồn và bằng chứng đến ĐP08. Chỉ tìm một mục bằng `rg -n "^## MÃ" Docs/_archive/decisions-2026-12-23.md`. Không coi kế hoạch hay trả lời phỏng vấn là kết quả chạy.
 
+## OC07 · Phần còn mở trên 0b36b12 · 31/12/2026
+
+[Đối chiếu 73 mục](evidence/oc07-remaining-0b36b12.md) và [cách lưu, so ngưỡng từng luồng](evidence/oc07-gates-trial.md#ghi-và-đối-chiếu-số-đo). Giữ riêng bằng chứng tại máy, phần hoãn và điều kiện phát hành. Chưa duyệt ngưỡng hoặc phát hành.
+
+## OC07 · G2 trên 0b36b12 · 31/12/2026
+
+[Thăm dò 1.6A trên PC](evidence/oc07-g2-16a-0b36b12.md) gồm 20 phiên, lưu và phục hồi, mất mạng, thu hồi và hai ca sáu vị trí trong Chrome. Giữ mở 1.6 để đo trên thiết bị và mạng đích, duyệt ngưỡng rồi chạy lượt B độc lập.
+
 ## OC07 · G2 trên f647620 · 31/12/2026
 
 [Kiểm 1.16A tự động tại máy](evidence/oc07-g2-116a-f647620.md) đạt chặn tệp khi tắt hoặc mất quyền, giữ nhắc và không chặn báo cáo độc lập. Giữ mở 1.16 cho hai trạm thật và mẫu đã ẩn danh.

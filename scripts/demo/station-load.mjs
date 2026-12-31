@@ -15,7 +15,7 @@ import {openStream} from './renew-station.mjs'
 const positions=[['reception','RECEPTION'],['dispatch','DISPATCH'],['doctor','DOCTOR'],
   ['guide','GUIDE'],['tech','TECHNICIAN'],['records','RECORDS']]
 
-export async function stationLoad(db,password,backup){
+export async function stationLoad(db,password,backup,record){
   const {datasetId}=db
   const tls=await certificates()
   const runtime=new Pool(db.restricted.db)
@@ -63,6 +63,7 @@ export async function stationLoad(db,password,backup){
         await delay(100)
       }while(true)
       ms.sort((a,b)=>a-b)
+      record?.('station/'+(label==='backup job'?'backup':label)+'/worklist',ms)
       const percentile=q=>Math.round(ms[Math.ceil(q*ms.length)-1])
       console.info('8.12',label,{ok:ms.length,errors,p50ms:percentile(.5),p95ms:percentile(.95),nodeRssMiB:Math.ceil(peak/2**20)})
       assert.equal(errors,0)
@@ -81,7 +82,8 @@ export async function stationLoad(db,password,backup){
     const ended=once(first.stream,'end',{signal:AbortSignal.timeout(6000)})
     const before=performance.now()
     await Promise.all([web.administration.revoke.execute(admin,first.peer.fingerprint),ended])
-    const elapsed=Math.round(performance.now()-before)
+    const elapsed=performance.now()-before
+    record?.('station/revoke/stream',[elapsed])
     const blocked=await api(first,'worklist')
     assert.equal(blocked.status,403)
     assert.doesNotMatch(blocked.text,/CF7-/)
@@ -92,7 +94,7 @@ export async function stationLoad(db,password,backup){
       assert.equal(s.stream.destroyed,false)
       assert.equal((await api(s,'auth/logout',{})).status,204)
     }
-    console.info('8.11 · one revoked, 19 still authorized, stream termination including transaction, ms',elapsed)
+    console.info('8.11 · one revoked, 19 still authorized, stream termination including transaction, ms',Math.round(elapsed))
   }finally{
     for(const s of stations)s.stream.destroy()
     web.events.close()
