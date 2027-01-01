@@ -12,16 +12,25 @@ const review: Review = { items: [], cursor: null, proof: null }
 function reader() {
   const finish = vi.fn()
   const manual = vi.fn()
+  const findPatient = vi.fn()
   const user = { id: 'desk', roles: [], csrfToken: 'test', expires: 1, idleUntil: 1, requiresPasswordChange: false }
   const { unmount } = render(
-    <PatientQrReader user={user} today='2027-01-01' version={1} finish={finish} close={vi.fn()} manual={manual} />
+    <PatientQrReader
+      user={user}
+      today='2027-01-01'
+      version={1}
+      finish={finish}
+      close={vi.fn()}
+      manual={manual}
+      findPatient={findPatient}
+    />
   )
   const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Đầu đọc QR' })
   function submit(raw: string) {
     fireEvent.change(input, { target: { value: raw } })
     fireEvent.submit(input.form!)
   }
-  return { finish, manual, input, submit, unmount }
+  return { finish, manual, findPatient, input, submit, unmount }
 }
 
 afterEach(() => {
@@ -71,6 +80,20 @@ it.each(['offline', 'visibilitychange'])('Chặn kết quả QR đến muộn sa
     fields: { nationalId: '000000000736', displayName: 'Trần An Bình', birthDate: '1986-03-19' },
     review
   })
+})
+
+it.each(['Tìm hồ sơ', 'Nhập tay', 'Hủy'])('Rời đầu đọc qua %s hủy ngay yêu cầu trước khi tháo hộp', async (action) => {
+  const pending = Promise.withResolvers<Review>()
+  const read = vi.spyOn(api, 'reviewScan').mockReturnValue(pending.promise)
+  const { submit, input, finish, manual, findPatient } = reader()
+  submit(first)
+  fireEvent.click(screen.getByRole('button', { name: action }))
+  expect(input.value).toBe('')
+  expect(read.mock.calls[0]![3].aborted).toBe(true)
+  expect(findPatient).toHaveBeenCalledTimes(action === 'Tìm hồ sơ' ? 1 : 0)
+  expect(manual).toHaveBeenCalledTimes(action === 'Nhập tay' ? 1 : 0)
+  await act(async () => pending.resolve(review))
+  expect(finish).not.toHaveBeenCalled()
 })
 
 it('Đóng đầu đọc khi còn chờ kết quả không mở lại nháp', async () => {

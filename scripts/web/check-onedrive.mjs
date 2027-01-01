@@ -228,6 +228,21 @@ test('8.8 · encrypted pair, continuous WAL, integrity, isolated restore after l
     assert.equal(stats.writes, writes)
     assert.deepEqual(await readdir(sink), [])
   })
+  await t.test('8.24 · reject a mixed recovery epoch before downloading any payload', async () => {
+    const mixed = structuredClone(index)
+    const entry = mixed.wal.at(-1)
+    entry.manifest = JSON.stringify({ ...JSON.parse(entry.manifest), epoch: randomUUID() })
+    const bytes = Buffer.from(JSON.stringify(mixed))
+    const receiver = {
+      get(key) {
+        assert.equal(key, 'cf-snapshot-' + hash(bytes) + '.json')
+        return bytes
+      }
+    }
+    await assert.rejects(checkSpace(cfg, receiver, hash(bytes), sink, required), /SOURCE_MISMATCH/)
+    await assert.rejects(fetchSnapshot(cfg, receiver, hash(bytes), sink, undefined, required), /SOURCE_MISMATCH/)
+    assert.deepEqual(await readdir(sink), [])
+  })
   await t.test('8.8 · a valid block from another base cannot satisfy the file checksum', async () => {
     const wrong = structuredClone(index)
     wrong.bases[0].blocks = wrong.bases[1].blocks
@@ -299,10 +314,26 @@ test('8.8 · encrypted pair, continuous WAL, integrity, isolated restore after l
     }
   )
 
-  await t.test('8.8 · appending checks the trusted receipt, dates, old WAL boundary and missing segment', async () => {
+  await t.test('8.8 · a full retry repairs only a missing block and preserves the independent receipt', async () => {
+    const key = 'cf-block-' + index.wal.find((e) => e.name === receipt.last).blocks.at(-1) + '.bin'
+    const block = join(store, key)
+    const offline = join(dir, 'offline-boundary')
+    const writes = stats.writes
+    await rename(block, offline)
+    await assert.rejects(verify(required), /REMOTE_MISMATCH/)
+    assert.deepEqual(await pushSnapshot(cfg, remote), receipt)
+    assert.equal(stats.writes, writes + 1)
+    assert.deepEqual(await readFile(block), await readFile(offline))
+    assert.deepEqual(await readFile(catalogue), raw)
+    assert.equal((await verify(required)).status, 'CIPHERTEXT_RANGE_VERIFIED')
+  })
+
+  await t.test('8.8 · append checks the receipt, dates, WAL boundary and missing segment', async (trial) => {
     const append = () => appendWal(cfg, remote, receipt.snapshot)
     const writes = stats.writes
+    const idleReads = stats.reads
     const idle = await append()
+    assert.equal(stats.reads - idleReads, 1)
     assert.equal(idle.status, 'WAL_UNCHANGED')
     assert.equal(idle.snapshot, receipt.snapshot)
     assert.equal(stats.writes, writes)
@@ -328,12 +359,37 @@ test('8.8 · encrypted pair, continuous WAL, integrity, isolated restore after l
       ['cf-snapshot-' + receipt.snapshot + '.json']
     )
     await addSegment(4)
+    // An intact local archive cannot prove the linking segment still exists at the receiver.
+    const link = index.wal.find((e) => e.name === receipt.last)
+    const object = 'cf-block-' + link.blocks.at(-1) + '.bin'
+    for (const fault of ['missing', 'damaged', 'interrupted']) {
+      await trial.test('8.8 · do not extend a remote WAL boundary that is ' + fault, async () => {
+        const broken = {
+          ...remote,
+          async get(name, max) {
+            if (name !== object) return remote.get(name, max)
+            if (fault === 'missing') return null
+            if (fault === 'interrupted') throw Error('REMOTE_RETRY')
+            const bytes = await remote.get(name, max)
+            bytes[bytes.length - 1] ^= 1
+            return bytes
+          }
+        }
+        await assert.rejects(
+          appendWal(cfg, broken, receipt.snapshot),
+          fault === 'interrupted' ? /REMOTE_RETRY/ : /REMOTE_MISMATCH/
+        )
+        assert.equal(stats.writes, writes)
+        assert.deepEqual(await readFile(catalogue), raw)
+      })
+    }
     const reads = stats.reads
     const next = await append()
     assert.equal(next.status, 'WAL_APPENDED')
     assert.equal(next.added, 2)
     assert.equal(next.segments, 5)
-    assert.equal(stats.reads - reads, 4)
+    // Receipt, remote boundary, two new WAL objects and the new catalogue, no older payloads.
+    assert.equal(stats.reads - reads, 4 + link.blocks.length)
     assert.deepEqual(await readFile(catalogue), raw)
     const after = stats.writes
     assert.deepEqual(await append(), next)
@@ -353,6 +409,39 @@ test('8.8 · encrypted pair, continuous WAL, integrity, isolated restore after l
     assert.deepEqual(await readdir(join(output, 'wal-' + systemId + '-' + epoch)), [1, 2, 3, 4, 5].map(segment))
   })
 
+  for (const fault of ['first base', 'earlier WAL receipt']) {
+    await t.test('8.24 · reject a change to the ' + fault + ' during download', async () => {
+      const receive = join(dir, fault)
+      await mkdir(receive, secure)
+      const lastBlock = 'cf-block-' + index.wal.at(-1).blocks.at(-1) + '.bin'
+      const changing = {
+        async get(key, max) {
+          if (key === lastBlock) {
+            const [stage] = await readdir(receive)
+            const partial = join(receive, stage, '.partial')
+            if (fault === 'first base') {
+              const base = index.bases[0]
+              const path = join(partial, 'daily-' + epoch, base.date, base.id + '.enc')
+              const bytes = await readFile(path)
+              bytes[0] ^= 1
+              await writeFile(path, bytes)
+            } else {
+              const path = join(partial, 'wal-' + systemId + '-' + epoch, segment(1), 'receipt.json')
+              const previous = JSON.parse(await readFile(path))
+              await writeFile(path, JSON.stringify({ ...previous, input: '0'.repeat(64) }))
+            }
+          }
+          return remote.get(key, max)
+        }
+      }
+      await assert.rejects(
+        fetchSnapshot(cfg, changing, receipt.snapshot, receive),
+        fault === 'first base' ? /ARCHIVE_DAMAGED/ : /WAL_MISMATCH/
+      )
+      assert.deepEqual(await readdir(receive), [])
+      assert.deepEqual(await readFile(catalogue), raw)
+    })
+  }
   await t.test('8.8 · interrupted downloads preserve existing directories and all prior receipts', async () => {
     const unrelated = join(sink, 'received-ABC123')
     await mkdir(unrelated, secure)

@@ -1017,6 +1017,13 @@ export function WebDesk({
           today={localDay.format(state.now)}
           version={state.configVersion}
           close={() => scan(false)}
+          findPatient={() => {
+            scan(false)
+            pick(undefined)
+            openVisit(undefined)
+            searchFor('')
+            returnFocus((n) => n + 1)
+          }}
           manual={() => {
             scan(false)
             setCreate(true)

@@ -241,6 +241,13 @@ async function readSnapshot(cfg, remote, id, window) {
   return { data, range }
 }
 
+function checkWalEntry(entry, { m, receipt }) {
+  check(
+    receipt.id === entry.id && receipt.input === entry.input && JSON.stringify(m) === entry.manifest,
+    'WAL_MISMATCH'
+  )
+}
+
 // Reuse only a digest-pinned catalogue. Check the boundary and new objects.
 // Full pushes and restores continue to verify every remote block.
 export async function appendWal(cfg, remote, id) {
@@ -255,12 +262,15 @@ export async function appendWal(cfg, remote, id) {
   )
   const boundary = await readSegment(join(current.walDir, range.last), cfg, range.last)
   const last = previous.get(range.last)
-  check(boundary.receipt.input === last.input && JSON.stringify(boundary.m) === last.manifest, 'WAL_MISMATCH')
+  checkWalEntry(last, boundary)
   // Detect missing frames before sending any of the new blocks.
   checkSequence(
     current.names.filter((name) => name.length === 24),
     boundary.m.size
   )
+  // A local match alone cannot establish that the remote chain still joins here.
+  // Idle polls keep their catalogue-only read. Check the entire last segment before any new write.
+  if (current.names.length > previous.size) await verifyPayload(last, remote, boundary.m.sha256)
   const wal = []
   for (const name of current.names) {
     const known = previous.get(name)
@@ -320,22 +330,31 @@ async function readPayload(entry, remote, consume) {
   }
 }
 
+async function verifyPayload(entry, remote, expected) {
+  const full = createHash('sha256')
+  await readPayload(entry, remote, (bytes) => full.update(bytes))
+  check(full.digest('hex') === expected, 'REMOTE_MISMATCH')
+}
+
+function entryManifest(entry, cfg) {
+  const m = parseArchiveManifest(entry.manifest, cfg.datasetId, entry.id + '.json')
+  check(m.epoch === cfg.epoch && m.keyRef === cfg.keyRef, 'SOURCE_MISMATCH')
+  if ('date' in entry) {
+    check(m.format === 'CLINICFLOW-BASE-1' && !m.source && clinicDate(m.at) === entry.date, 'WRONG_GENERATION')
+  } else {
+    check(m.format === 'CLINICFLOW-WAL-1' && m.source === entry.name, 'WAL_MISMATCH')
+  }
+  return m
+}
+
 // An independent check after loss of the source. No upload, staging, private key or PostgreSQL required.
 export async function verifyRange(cfg, remote, id, required) {
   check(required !== undefined, 'INVALID_WAL_RANGE')
   const { data, range } = await readSnapshot(cfg, remote, id, required)
   let verified = 0n
   for (const entry of [...data.bases, ...data.wal]) {
-    const m = parseArchiveManifest(entry.manifest, cfg.datasetId, entry.id + '.json')
-    check(m.epoch === cfg.epoch && m.keyRef === cfg.keyRef, 'SOURCE_MISMATCH')
-    if ('date' in entry) {
-      check(m.format === 'CLINICFLOW-BASE-1' && !m.source && clinicDate(m.at) === entry.date, 'WRONG_GENERATION')
-    } else {
-      check(m.format === 'CLINICFLOW-WAL-1' && m.source === entry.name, 'WAL_MISMATCH')
-    }
-    const full = createHash('sha256')
-    await readPayload(entry, remote, (bytes) => full.update(bytes))
-    check(full.digest('hex') === m.sha256, 'REMOTE_MISMATCH')
+    const m = entryManifest(entry, cfg)
+    await verifyPayload(entry, remote, m.sha256)
     verified += BigInt(m.size)
   }
   return {
@@ -370,6 +389,7 @@ async function prepareRecovery(cfg, remote, id, destination, capacity, required)
     if (origin) check(!within(origin, sink) && !within(sink, origin), 'UNSAFE_DIRECTORY')
   }
   const { data, range } = await readSnapshot(cfg, remote, id, required)
+  for (const entry of [...data.bases, ...data.wal]) entryManifest(entry, cfg)
   const space = recoverySpace(data, await capacity(sink, { bigint: true }))
   return { data, range, sink, space }
 }
@@ -387,15 +407,18 @@ export async function fetchSnapshot(cfg, remote, id, destination, capacity = sta
   try {
     await mkdir(root, { mode: 0o700 })
     for (const name of [daily(cfg), walRoot(cfg)]) await mkdir(join(root, name), { mode: 0o700 })
+    const bases = join(root, daily(cfg))
+    const segments = join(root, walRoot(cfg))
+    for (const entry of data.bases) await recover(join(bases, entry.date), entry, remote)
+    for (const entry of data.wal) await recover(join(segments, entry.name), entry, remote)
+
+    // Read back once after the last download. Compare with the pinned index, not just the files beside each other.
     for (const entry of data.bases) {
-      const folder = join(root, daily(cfg), entry.date)
-      await recover(folder, entry, remote)
-      await base(folder, entry.date, cfg)
+      const { m } = await base(join(bases, entry.date), entry.date, cfg)
+      check(JSON.stringify(m) === entry.manifest, 'GENERATION_CHANGED')
     }
     for (const entry of data.wal) {
-      const folder = join(root, walRoot(cfg), entry.name)
-      await recover(folder, entry, remote)
-      await readSegment(folder, cfg, entry.name)
+      checkWalEntry(entry, await readSegment(join(segments, entry.name), cfg, entry.name))
     }
     await writeFile(join(root, 'dataset.id'), cfg.datasetId, privateFile)
     const output = join(stage, 'snapshot')

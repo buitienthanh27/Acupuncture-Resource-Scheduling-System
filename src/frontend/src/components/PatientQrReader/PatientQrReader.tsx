@@ -15,8 +15,9 @@ type Props = {
   finish: (scan: ScanPreview) => void
   close: () => void
   manual: () => void
+  findPatient: () => void
 }
-export default function PatientQrReader({ user, today, version, finish, close, manual }: Props) {
+export default function PatientQrReader({ user, today, version, finish, close, manual, findPatient }: Props) {
   const field = useRef<HTMLInputElement>(null)
   const active = useRef<AbortController | null>(null)
   const [loading, setLoading] = useState(false)
@@ -43,6 +44,11 @@ export default function PatientQrReader({ user, today, version, finish, close, m
       window.removeEventListener('offline', interrupt)
     }
   }, [])
+  function leave(next: () => void) {
+    active.current?.abort()
+    if (field.current) field.current.value = ''
+    next()
+  }
   async function read() {
     if (active.current || !field.current) return
     const fields = identityScan(field.current.value, today)
@@ -75,7 +81,7 @@ export default function PatientQrReader({ user, today, version, finish, close, m
     }
   }
   return (
-    <DeskModal title='Quét QR căn cước' dismiss={close}>
+    <DeskModal title='Quét QR căn cước' dismiss={() => leave(close)}>
       <form
         className={s.scan}
         onSubmit={(e) => {
@@ -107,11 +113,14 @@ export default function PatientQrReader({ user, today, version, finish, close, m
           <p>Chỉ điền trước họ tên, ngày sinh và số căn cước.</p>
         )}
         <footer>
-          <button type='button' onClick={close}>
-            Hủy
+          <button type='button' onClick={() => leave(findPatient)}>
+            Tìm hồ sơ
           </button>
-          <button type='button' onClick={manual} disabled={loading}>
+          <button type='button' onClick={() => leave(manual)}>
             Nhập tay
+          </button>
+          <button type='button' onClick={() => leave(close)}>
+            Hủy
           </button>
           <button type='submit' className={s.primary} disabled={loading}>
             Đối chiếu

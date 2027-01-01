@@ -2,23 +2,26 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
+import { mobileStation } from './demo/browser.mjs'
 import { startLocalWeb } from './web.mjs'
 import { isolatedTrialDatabase } from './demo/trial-database.mjs'
 import { prepareMixedTrial, testNumber } from './demo/trial-fixtures.mjs'
 
 const button = (where, name) => where.getByRole('button', { name, exact: true })
-const shot = (page, name) => page.screenshot({ path: 'tmp/oc07-mixed-trial/' + name + '.png', animations: 'disabled' })
+const output = process.env.CLINICFLOW_SHOTS ?? 'tmp/oc07-mixed-trial'
+const shot = (page, name) => page.screenshot({ path: output + '/' + name + '.png', animations: 'disabled' })
 const record = (page) =>
   page.getByRole('region', { name: 'Danh sách công việc' }).getByRole('button', { name: /POS15-SEPARATE/ })
 const review = process.argv.includes('--review')
 const errors = []
 let pool, browser, web
 
-async function login(account) {
-  const page = await browser.newPage({
+async function login(account, mobile) {
+  const page = await (mobile?.browser ?? browser).newPage({
     locale: 'vi-VN',
     viewport: review ? null : { width: 1366, height: 768 },
     hasTouch: !review,
+    ...mobile?.options,
     reducedMotion: review ? 'no-preference' : 'reduce'
   })
   page.setDefaultTimeout(12000)
@@ -98,7 +101,7 @@ async function compact(page, name) {
   await page.setViewportSize(original)
 }
 
-async function reception(page) {
+async function reception(page, mobile) {
   const before = () =>
     pool
       .query(
@@ -130,7 +133,17 @@ async function reception(page) {
     await reader.press('Enter')
     await page.getByText(expected).first().waitFor()
     if (code === 'a') assert.equal(await page.getByLabel('Họ và tên', { exact: true }).inputValue(), 'Lê Minh An')
-    if (code === 'd') assert.equal(await reader.inputValue(), '')
+    if (code === 'd') {
+      assert.equal(await reader.inputValue(), '')
+      if (!mobile) await compact(page, 'qr-d')
+      await shot(page, 'qr-d')
+      await button(page, 'Tìm hồ sơ').tap()
+      await page.locator('[data-lookup]:focus').waitFor()
+      assert.equal(await page.locator('[data-lookup]').inputValue(), '')
+      assert.equal(await page.locator('dialog[open]').count(), 0)
+      assert.deepEqual(await before(), original)
+      continue
+    }
     await shot(page, 'qr-' + code)
     await page.keyboard.press('Escape')
     await page.locator('dialog[open]').first().waitFor({ state: 'hidden' })
@@ -160,16 +173,57 @@ async function reception(page) {
   assert.equal(await page.getByText(/Trùng số căn cước/).count(), 0)
   assert.equal(calls, 5)
   await shot(page, 'qr-switched')
-  await compact(page, 'qr-switched')
+  if (!mobile) await compact(page, 'qr-switched')
   await page.keyboard.press('Escape')
   await page.locator('dialog[open]').first().waitFor({ state: 'hidden' })
-  await page.locator('[data-lookup]').fill('BN-QR-02')
+  // Same name and date, no number on file. Neither a second Enter nor a cancelled choice may link it.
+  await button(page, 'Quét QR').click()
+  await reader.fill(qr('Người thử không thẻ'.normalize('NFD'), '19031986', '000000000738'))
+  if (mobile) await button(page, 'Đối chiếu').tap()
+  else await reader.press('Enter')
+  const existing = page.getByRole('region', { name: 'Đối chiếu hồ sơ nghi trùng' })
+  await existing.getByText(/BN-QR-02/).waitFor()
+  assert.equal(await existing.getByText(/BN-QR-01/).count(), 0)
+  assert.ok(await existing.evaluate((node) => node === document.activeElement))
+  await page.keyboard.press('Enter')
+  assert.ok(await existing.isVisible())
+  assert.deepEqual(await before(), original)
+  await shot(page, 'qr-no-number')
+  await button(existing, 'Chọn hồ sơ').click()
+  const confirm = page.getByRole('alertdialog', { name: 'Mở hồ sơ đã có?' })
+  await button(confirm, 'Quay lại').click()
+  await existing.getByText(/BN-QR-02/).waitFor()
+  assert.deepEqual(await before(), original)
+  await button(existing, 'Chọn hồ sơ').click()
+  await button(confirm, 'Mở hồ sơ').click()
+  await button(page, 'Mở hồ sơ BN-QR-02').waitFor()
+  assert.equal(await page.locator('[data-lookup]').inputValue(), 'BN-QR-02')
+  assert.equal(calls, 6)
+  // Abandon an in-flight lookup for a different person. The manual search takes precedence.
+  await button(page, 'Quét QR').click()
+  await reader.fill(qr('Trần An Bình', '19031986'))
+  const search = page.locator('[data-lookup]')
+  await holdResponse(
+    page,
+    'patients/duplicate-review',
+    () => reader.press('Enter'),
+    async () => {
+      await button(page, 'Tìm hồ sơ').tap()
+      await page.locator('[data-lookup]:focus').waitFor()
+      assert.equal(await search.inputValue(), '')
+      await search.fill('BN-QR-02')
+    }
+  )
+  assert.equal(calls, 7)
   await button(page, 'Mở hồ sơ BN-QR-02').click()
   await page.locator('aside[aria-label="Hồ sơ bệnh nhân"]').getByText('19/03/1986', { exact: true }).waitFor()
   assert.equal(await button(page, 'Ảnh căn cước').count(), 0)
   assert.deepEqual(await before(), original)
   await shot(page, 'manual')
-  console.log('QR A–D, cancelled lookup, second scan and manual lookup passed, patients and visits unchanged')
+  assert.equal(await page.locator('dialog[open]').count(), 0)
+  console.log(
+    'QR A–D, cancelled lookup, rescan, unnumbered match, search during lookup. 7 checks, no patient/visit change'
+  )
 }
 
 async function forbidden(page, response) {
@@ -203,6 +257,11 @@ async function records(page, other) {
   const sheet = page.getByRole('dialog', { name: 'Nhập sang phần mềm cũ' })
   const [fields] = await Promise.all([post('legacy-entry/fields'), button(page, 'Sao chép dữ liệu').click()])
   assert.equal(fields.status(), 200)
+  const { day } = await fields.json()
+  assert.match(day, /^\d{4}-\d{2}-\d{2}$/)
+  const date = day.split('-').reverse().join('/')
+  await sheet.getByText('POS15-SEPARATE', { exact: true }).waitFor()
+  await sheet.getByText(date, { exact: true }).waitFor()
   await other.getByRole('region', { name: 'Danh sách công việc' }).waitFor()
   assert.equal(await record(other).count(), 0)
   await forbidden(other, fields)
@@ -212,14 +271,49 @@ async function records(page, other) {
   page.on('request', (r) => {
     if (r.url().endsWith('/legacy-entry/confirm')) submissions++
   })
-  let n = 0
-  for (const [label, value] of [
+  // Transfer only the actual selection into a separate, memory-only form. Never touch the system clipboard.
+  const expected = [
     ['Thủ thuật', 'Xoa bóp'],
     ['Mã nhân viên', 'CF7-T1'],
     ['Thời gian', '23:41:00 – 00:01:00']
-  ]) {
-    await button(sheet, 'Chép và kiểm ' + label).click()
-    assert.equal(await ask.getByRole('textbox', { name: 'Chép thủ công ' + label }).inputValue(), value)
+  ]
+  const destination = await browser.newPage({ viewport: { width: 510, height: 420 } })
+  await destination.context().setOffline(true)
+  await destination.setContent(`<html lang="vi"><meta charset="utf-8">
+    <style>body{font:16px system-ui;margin:24px;color:#133a36}input{display:block;width:100%;padding:10px;
+    border:1px solid #65827e;border-radius:6px;margin:5px 0 14px;font:inherit}small{color:#49635f}</style>
+    <small>PHIẾU GIẢ LẬP · NGOẠI TUYẾN · KHÔNG LƯU</small><h3>POS15-SEPARATE · ${date}</h3>
+    ${expected.map(([name]) => '<label>' + name + '<input autocomplete="off"></label>').join('')}</html>`)
+  async function transfer(from, to) {
+    await page.bringToFront()
+    await button(sheet, 'Chép và kiểm ' + from).click()
+    await ask.getByText('POS15-SEPARATE · ' + date, { exact: false }).waitFor()
+    const source = ask.getByRole('textbox', { name: 'Chép thủ công ' + from })
+    await source.waitFor()
+    await page.waitForFunction(
+      (el) => el.value.length && el.selectionStart === 0 && el.selectionEnd === el.value.length,
+      await source.elementHandle()
+    )
+    const selected = await source.evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd))
+    await destination.bringToFront()
+    const target = destination.getByLabel(to)
+    await target.focus()
+    await destination.keyboard.insertText(selected)
+    await page.bringToFront()
+    return target.inputValue()
+  }
+  assert.equal(await transfer('Thủ thuật', 'Mã nhân viên'), 'Xoa bóp')
+  await shot(destination, 'w9-wrong')
+  await button(ask, 'Quay lại').click()
+  await sheet.getByText('0/3 đã đối chiếu').waitFor()
+  assert.equal(submissions, 0)
+  assert.deepEqual(await counters(), counts(0))
+  await destination.getByLabel('Mã nhân viên').fill('')
+  console.log('W9 deliberate field mismatch cancelled by operator, no submission or receipt')
+  let n = 0
+  for (const [label, value] of expected) {
+    assert.equal(await transfer(label, label), value)
+    if (n === 0) await shot(page, 'w9-before-confirm')
     assert.deepEqual(await counters(), counts(n))
     if (n === 0) {
       // Lose the response after a real commit. Neither the network returning nor the operator reopening may retry.
@@ -260,6 +354,12 @@ async function records(page, other) {
     assert.ok(confirmed.ok() && loaded.ok())
     await sheet.getByText(++n + '/3 đã đối chiếu').waitFor()
   }
+  assert.deepEqual(
+    await destination.locator('input').evaluateAll((inputs) => inputs.map((field) => field.value)),
+    expected.map(([, value]) => value)
+  )
+  await shot(destination, 'w9-target')
+  await destination.close()
   await page.reload()
   await record(page).click()
   await button(page, 'Sao chép dữ liệu').click()
@@ -269,7 +369,23 @@ async function records(page, other) {
   await shot(page, 'w9')
   await page.keyboard.press('Escape')
   await sheet.waitFor({ state: 'detached' })
-  console.log('W9 matched all three values after reload, other account denied')
+  // Compare against the completed step, independently of the app's day/visit selection.
+  const receipts = await pool.query(
+    `SELECT r.field_code
+       FROM legacy_entry_receipts r
+       JOIN patients p ON p.id=r.patient_id
+       JOIN visits v ON v.id=r.visit_id AND v.course_id=r.course_id AND v.patient_id=p.id
+       JOIN treatment_sessions t ON t.visit_id=v.id
+       JOIN treatment_session_steps s ON s.session_id=t.id AND s.procedure_execution_id=r.source_id
+       JOIN users u ON u.id=r.actor_id
+      WHERE p.internal_code='POS15-SEPARATE' AND u.username='discharge' AND r.active_position='RECORDS'
+        AND r.clinic_day=$1::date AND s.status='COMPLETED'
+        AND (s.actual_started_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=r.clinic_day-1
+        AND (s.actual_ended_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=r.clinic_day`,
+    [day]
+  )
+  assert.deepEqual(receipts.rows.map((r) => r.field_code).sort(), ['employee', 'method', 'time'])
+  console.log('W9 3/3 after reload, correct patient, visit, completion day, operator and source, other account denied')
   const [list] = await Promise.all([post('record-periods/list'), button(page, 'Đối chiếu kỳ').click()])
   assert.equal(list.status(), 200)
   assert.deepEqual(
@@ -338,8 +454,14 @@ try {
   })
   if (review) await openStations(stop)
   else {
-    await reception(await login('reception'))
-    await records(await login('discharge'), await login('records'))
+    const mobile = await mobileStation(browser)
+    try {
+      await reception(await login('reception', mobile), mobile)
+    } finally {
+      await mobile?.close()
+    }
+    // Phone runs only vary the reader station. The standard run covers the two desktop records accounts.
+    if (!mobile) await records(await login('discharge'), await login('records'))
     assert.deepEqual(errors, [])
   }
 } finally {

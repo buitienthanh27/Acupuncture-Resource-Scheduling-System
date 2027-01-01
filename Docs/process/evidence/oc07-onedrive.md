@@ -50,7 +50,9 @@ node scripts/web/onedrive.mjs --append-wal /etc/clinicflow/mirror/config.json "$
 ```
 
 - `WAL_APPENDED` trả mã `snapshot` mới, số tệp bổ sung `added`, hai ngày và dải WAL. Lưu biên nhận mới riêng rồi cập nhật biến `SNAPSHOT_SHA256` từ sổ trước lần dùng tiếp theo. `WAL_UNCHANGED` giữ mốc cũ, không gửi tệp.
-- Chỉ mục mới chứa đủ tham chiếu. Công cụ kiểm nguồn, hai bản nền, sự hiện diện của các tên WAL cũ, nội dung đoạn nối tại máy và thứ tự trên cùng dòng thời gian. Chỉ đọc lại khối mới trên kho cùng chỉ mục. Vẫn cần `--push` định kỳ để phát hiện hỏng khối cũ và sau khi đổi bản nền (`GENERATION_CHANGED`). Khi có `WAL_GAP` hoặc `WAL_MISMATCH`, giữ biên nhận cũ và đối chiếu nguồn, không tự nhảy qua đoạn lỗi.
+- Khi có tệp mới, công cụ đối chiếu biên nhận của đoạn WAL cuối với nguồn và đọc lại toàn bộ đoạn đó trên kho trước khi gửi thêm. Nếu không có tệp mới, chỉ đọc chỉ mục từ kho. `WAL_UNCHANGED` chưa chứng minh nội dung trên kho còn đủ.
+- Khi gặp `REMOTE_RETRY`, giữ biên nhận cũ để thử lại sau khi khôi phục kết nối. Khi gặp `REMOTE_MISMATCH`, `WAL_GAP` hoặc `WAL_MISMATCH`, đối chiếu nguồn và kho, không bỏ qua đoạn lỗi. Nếu một khối mất và nguồn còn nguyên, `--push` kiểm đủ và có thể gửi bù. Công cụ từ chối ghi đè khối sai nội dung. Vẫn cần `--push` định kỳ để kiểm các khối cũ hơn và khi đổi bản nền (`GENERATION_CHANGED`).
+- Khi nhận về, công cụ kiểm thông tin nguồn từng tệp trước khi tải dữ liệu. Sau khi nhận đủ các khối, kiểm lại bản nền, từng đoạn WAL và biên nhận trên đĩa trước khi chuyển thư mục tạm thành `snapshot`. Xem [diễn tập lỗi đoạn nối và tệp tạm](oc07-wal-link-recovery.md).
 - Chưa bật lịch gửi. Tốc độ tăng WAL, độ trễ, hạn mức và khôi phục trên ổ thử của tổ chức cần đo riêng.
 
 Trước khi tải, kiểm dung lượng trống trên đúng ổ nhận bằng biên nhận đã chọn.

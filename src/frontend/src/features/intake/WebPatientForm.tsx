@@ -1,6 +1,6 @@
 import type { ScanPreview } from '../../types/patientIdentity.type'
 import LocalDateField from '../../components/LocalDateField'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import usePatientFieldErrors from '../../hooks/usePatientFieldErrors'
 import type { PatientDraft as Draft } from '../../types/patient.type'
 import { useDrawer } from '../../hooks/useConfirmation'
@@ -54,7 +54,8 @@ export function WebPatientForm({
     [loading, wait] = useState(false)
   const [fileOnly, setFileOnly] = useEditorState('patients-create-file-only', !arrive)
   const drawer = useDrawer(ref, busy || loading, close, restored)
-  useEffect(() => {
+  // Open before focusing a preloaded QR match. Otherwise the reader's second Enter hits Close.
+  useLayoutEffect(() => {
     const dialog = ref.current!,
       trigger = document.activeElement
     dialog.showModal()

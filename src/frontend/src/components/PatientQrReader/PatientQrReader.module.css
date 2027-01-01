@@ -35,19 +35,12 @@
   border-color: var(--cf-green);
 }
 .scan footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 18px;
   gap: 8px;
 }
-@media (max-width: 430px) {
-  .scan footer {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .scan button {
-    padding: 0 4px;
-  }
-  .scan .primary {
-    grid-column: 1/-1;
-    grid-row: 1;
-  }
+.scan footer button {
+  min-height: 44px;
+  padding: 6px 4px;
 }

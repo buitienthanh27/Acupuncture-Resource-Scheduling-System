@@ -1,5 +1,9 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**01/01/2027 · 8.8 và 8.24.** [Gửi nối và nhận lại bản sao](evidence/oc07-wal-link-recovery.md). Khi thêm WAL, kiểm lại đoạn cuối trên kho trước khi ghi. Khi nhận, đối chiếu dữ liệu trên đĩa sau lượt tải cuối. Đã phục hồi dữ liệu giả trên PostgreSQL 18, hai mục còn chờ kho tổ chức và máy đích độc lập.
+
+**01/01/2027 · Sau 2f0a351.** [Tiếp nhận và W9](evidence/oc07-qr-w9-fallback.md). Quét lỗi có thể tìm hồ sơ ngay. Enter lặp giữ màn đối chiếu. Đã kiểm W9 qua nửa đêm với phiếu đích giả. 1.14 và 8.15 còn chờ đầu đọc và đối chiếu tại quầy, giữ 218/260.
+
 **01/01/2027 · Sau f383aed.** [Mô phỏng Android và iPhone](evidence/oc07-mobile-focus-reconnect.md). Đã sửa trả tiêu điểm khi hủy đăng xuất và kiểm phiên khi mạng trở lại ngay. 8.13, 8.16 và 8.19 còn chờ hai thiết bị, hai mạng thật. Giữ 218/260.
 
 **01/01/2027 · Sau 9b93818.** [Kết quả nghiệm thu VPS dùng chung](evidence/oc07-vps-9b93818.md). Bản công khai giữ nguyên 29/12. Thử gói mới trong mạng riêng và RAM tạm, không thay cron, không khởi động lại máy chung. Chờ xác minh trên bộ lưu bền và thiết bị của cơ sở.
