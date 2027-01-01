@@ -446,7 +446,7 @@ Danh sách SHALL lọc đợt mở theo ngày thực tế Việt Nam và chỉ c
 - **THEN** không nhận hồ sơ kể cả khi có quyền tiếp nhận
 
 ### Requirement: POS-17 Đối chiếu căn cước và quyền ảnh
-Tiếp nhận SHALL được tìm và điền trước qua QR hoặc nhập tay, đối chiếu rồi mới ghi. Mã nội bộ là định danh chính, số căn cước tùy có, tách mã ngoài, không lưu chuỗi QR gốc. Ảnh căn cước tùy chọn. Kiểm quyền riêng trên máy chủ.
+Tiếp nhận SHALL được tìm và điền trước qua QR hoặc nhập tay, đối chiếu rồi mới ghi. Mã nội bộ là định danh chính, số căn cước tùy có, tách mã ngoài, không lưu chuỗi QR gốc. Theo 5.14A, đợt đầu tắt toàn bộ quyền ảnh thật, không cho web ghi, đọc ảnh hay xem lịch sử ảnh. S3 và S4 chỉ thử với ảnh giả và quyền tách riêng trên máy chủ cô lập.
 
 #### Scenario: POS-17-S1 Quét và nhập tay
 - **GIVEN** đã có hồ sơ chưa có số hoặc hai thông tin không khớp
@@ -591,7 +591,7 @@ OWNER/ADMIN SHALL chọn A chia đều mặc định hoặc C theo người chí
 #### Scenario: POS-21-S6 Đổi chế độ
 - **GIVEN** chuyển từ A sang C trong ngày, hai lần bắt đầu lúc 23 giờ 59 và 00 giờ hôm sau
 - **WHEN** cả hai hoàn tất sau nửa đêm
-- **THEN** lần trước vẫn A, lần sau C dù lên lịch trước đó, không tính lại khi xuất
+- **THEN** lần trước vẫn A, lần sau C dù lên lịch trước đó, không tính lại khi xuất. Theo ADR-0005, mỗi căn cứ giữ mã nguồn, phiên bản và lịch sử đính chính để đối soát sau khi sửa
 
 ### Requirement: POS-22 Quản trị giá và báo cáo riêng
 Chỉ OWNER/ADMIN SHALL được xem tiền và xuất báo cáo giá trị theo ngày, khoảng, tháng, quý hoặc năm. Bảo vệ API, tệp và chi tiết. Phân biệt điền thiếu và đính chính, kiểm phiên bản, lưu dấu vết, không đổi RPT-02.

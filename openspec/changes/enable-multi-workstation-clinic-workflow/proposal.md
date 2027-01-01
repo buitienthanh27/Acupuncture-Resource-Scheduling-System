@@ -18,6 +18,8 @@
 
 **Ưu tiên Hệ thống** · [Quyết định hiện hành](../../../Docs/process/current.md#oc07-system). Một lệnh `npm run web`, một địa chỉ `http://localhost:5173` và cùng trang đăng nhập cho mọi vị trí. Thay các cổng thử riêng, giữ kiểm thử nhiều trình duyệt độc lập. Chọn `jsonwebtoken`, hai cookie HttpOnly, PostgreSQL thu hồi phiên và mẫu vai trò tùy chỉnh. Tách gỡ ứng dụng Windows khỏi xóa dữ liệu.
 
+**G3 · 01/01/2027 · [1.17A và 5.14A](../../../Docs/process/oc07-gates-local.md).** Chấp nhận [ADR-0005](adr/0005-service-valuation.md) cho giá trị nội bộ. Tải đích và đối soát thực tế vẫn phải nghiệm thu. Đợt đầu chỉ nhận thông tin định danh đã đối chiếu qua QR hoặc nhập tay. Mọi quyền ảnh thật đều tắt, kể cả sau khi khôi phục. Chỉ kiểm ảnh giả trong môi trường thử cô lập.
+
 **Ưu tiên sau khi chốt 1.6A trên máy thử ngày 31/12/2026.** Mở lại các nhóm từng hoãn trong [đối chiếu BRD](../../../Docs/requirements/oc07-brd-review.md). Làm trước giá dịch vụ và phân bổ giá trị nội bộ theo POS-20–22, POS-24, POS-31 và W8. Giữ tách quyền, báo cáo hoạt động và căn cứ gốc. QR, ảnh căn cước và vật tư cần kiểm riêng đầu vào, phạm vi và quyền. Chỉ triển khai local bằng dữ liệu giả. [Tiến độ và giới hạn](../../../Docs/process/evidence/oc07-service-values.md).
 
 D01 giữ trọn điều trị trong một buổi. Nhân viên tự đặt ca của mình, Điều phối chỉnh tăng ca. D10 giới hạn xác nhận đo ở lượt chờ hiện hành hoặc đúng việc được giao. D11 giao hướng dẫn đích danh. D07 giới hạn hồ sơ theo người nhận và tách quyền ghi ra viện khỏi quyền hoàn thiện. Không tự cấp thêm quyền từ vai trò cũ.
@@ -37,7 +39,7 @@ D01 giữ trọn điều trị trong một buổi. Nhân viên tự đặt ca c�
 - **BREAKING** Phiên bản chính sách theo cơ sở chọn mặt bệnh, thủ thuật hoặc kết hợp. Giữ rà soát chuỗi mã riêng. Chỉ so tính liên tục của nhân viên sau lịch trống, ưu tiên hàng chờ và kết quả phục vụ. Tách xác nhận điều trị, trả giường, yêu cầu bổ sung và hoàn thiện cuối đợt.
 - **BREAKING** Thay khóa mã sau 7 ngày của bản dự thảo bằng kỳ xuất cấu hình theo ngày lịch hoặc ngày điều trị thực (khởi tạo 7 ngày), trang lịch nghỉ lễ và cảnh báo rà loại bệnh ngày 21. Mỗi loại có mẫu riêng, tách mã chính, bệnh kèm và chỉ định thật. Không tự đổi mã, chốt ra viện hoặc ghi việc ngày vắng.
 - Bổ sung tra cứu lịch sử tại dòng, tải người hướng dẫn và quyền ghi thay riêng có căn cứ, chọn phòng, lấp khoảng trống, điều kiện chồng pha, kiểm cuối ngày và kiêm nhiệm Hồ sơ. Tách phần giá máy khỏi giá đã gồm máy. Chưa có cơ sở kết luận nhập ngược được vào phần mềm ngoài.
-- Thêm tìm bằng QR hoặc nhập tay, ảnh căn cước tùy chọn với quyền riêng. Cho phép hai thứ tự tạo hồ sơ. Thay bảng Excel theo dõi bằng danh sách để sao chép từng trường vào phần mềm cũ, có xác nhận đã nhập riêng. Giữ quy trình nhập lịch sử hiện có với quyền tách riêng.
+- Thêm tìm bằng QR hoặc nhập tay, giữ ảnh căn cước ngoài phạm vi vận hành theo 5.14A. Cho phép hai thứ tự tạo hồ sơ. Thay bảng Excel theo dõi bằng danh sách để sao chép từng trường vào phần mềm cũ, có xác nhận đã nhập riêng. Giữ quy trình nhập lịch sử hiện có với quyền tách riêng.
 - Bổ sung sáu tùy chọn quy trình, tổng quan vận hành, bảng giá có phiên bản, công khám và giá trị thủ thuật, phân bổ A/C, tệp Excel giá trị riêng và nhắc xuất lại theo kỳ. Excel thực hiện ngày giữ nguyên đơn vị dòng.
 - Kiểm tra đồng thời, mất phản hồi, mất mạng, thu hồi phiên, cập nhật đồng bộ và phục hồi trên các máy tách biệt. Cài đặt, dữ liệu và quyền cũ phải có đường phục hồi đã diễn tập.
 

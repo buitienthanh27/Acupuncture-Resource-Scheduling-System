@@ -17,7 +17,7 @@
 | 1.14 | Nhập tay, phân biệt dữ liệu nội bộ với thao tác sao chép W9 | Mẫu đích, QR và ảnh |
 | 8.15 | W9 xử lý clipboard bị chặn, chọn tay, hủy, mất phản hồi, đổi ngày | Đầu đọc và nhập vào phần mềm thật |
 | 1.20 | Hướng dẫn có người nhận, quyền ghi hộ riêng, người đủ năng lực, tranh chấp máy và các pha | Cơ sở xác minh ví dụ W6–W9, phần giá hoãn |
-| 8.20 | Ba kỳ, 4 lượt, 7 pha, 5 lần thực hiện. Giữ ngày vắng. Chỉ 2 kỳ bị ảnh hưởng. Gửi lặp chỉ ghi 1 đính chính | Đối chiếu bên nhận và tiền |
+| 8.20 | Ba kỳ, 4 lượt, 7 pha, 5 lần thực hiện. Giữ ngày vắng. Chỉ 2 kỳ bị ảnh hưởng. Gửi lặp chỉ ghi 1 đính chính | [Đối soát giá qua ba kỳ](oc07-g3-values-identity.md) bổ sung ngày 01/01/2027, còn đối chiếu bên nhận thật |
 | 5.14 | Bổ sung, sửa định danh đúng phiên bản và quyền, giữ định danh đã có | Chính sách lưu và xóa ảnh |
 | 6.15 | Kiểm quyền hồ sơ, nhập lịch sử, từ chối tải lại khi đổi phiên hoặc bàn giao | Ảnh thu nhỏ và quyền ảnh |
 | 1.17 | [Ưu tiên nhân viên](../../../tests/unit/oc07-staff-priority.test.ts) kiểm số lần đổi khi điều kiện tương đương | Phân bổ giá theo ADR-0005 |

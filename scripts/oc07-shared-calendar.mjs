@@ -31,7 +31,12 @@ async function rehearse(scenario) {
       return post(command.action==='ASSIGN_EXAM'?'visits/'+command.visitId+'/assign-examiner':'flow',
         {expectedRecoveryEpoch:epoch,expectedConfigVersion:configVersion,command},key)
     }
-    return {read,send,post,storage:()=>client.storageState()}
+    const values = async (from, to) => {
+      const res = await client.get('reports/services', { params: { from, to } })
+      assert.equal(res.status(), 200)
+      return (await res.json()).report
+    }
+    return {read,send,post,values,storage:()=>client.storageState()}
   }
   try {
     const visits=await sql('SELECT p.internal_code,v.id FROM visits v JOIN patients p ON v.patient_id=p.id')

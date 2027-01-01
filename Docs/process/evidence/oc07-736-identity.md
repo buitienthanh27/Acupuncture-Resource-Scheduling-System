@@ -1,5 +1,7 @@
 # OC-07 · Tiếp nhận qua QR và ảnh căn cước tùy chọn
 
+Cập nhật sau lần kiểm này · [G3 chốt 1.17A và 5.14A](oc07-g3-values-identity.md). ADR-0005 đã được duyệt, đợt đầu tắt ảnh thật. Giữ nguyên kết quả tại thời điểm thử dưới đây.
+
 01/01/2027 · Kiểm tại máy trên mã sau `e978236`. Dữ liệu giả và đầu đọc bàn phím mô phỏng. 7.36 kiểm giao diện. 5.14 kiểm kỹ thuật, còn chờ G3.
 
 ## Căn cứ và giới hạn

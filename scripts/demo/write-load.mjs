@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startLocalWeb } from '../web.mjs'
 import { sandbox } from './database.mjs'
+import { PgUnitOfWork } from '../../dist/backend/infrastructure/database/pg-unit-of-work.js'
+import { seedHiddenValues, verifyHiddenValues, verifyMidnightReport } from './restore-values.mjs'
 import { reportReference, seedReportSample, verifyReportRows } from './report-sample.mjs'
 
 async function together(tasks) {
@@ -20,11 +22,19 @@ function summarize(values) {
 }
 
 export async function writeLoad(backup, verifyCommitted, { paced = false, record } = {}) {
-  let db
+  let db, sample, expected
   const site = await startLocalWeb({
     port: 0,
     dispatch: true,
-    createDb: async () => (db = await sandbox())
+    createDb: async () => (db = await sandbox()),
+    async prepareSample(pool) {
+      sample = await seedReportSample(pool)
+      // Use yesterday for the two service values. Today's operational reports stay independent.
+      await pool.query('UPDATE clinic_operational_state SET service_values_enabled=false WHERE id=1')
+      expected = await seedHiddenValues(pool)
+      await verifyHiddenValues(new PgUnitOfWork(pool), expected)
+      await pool.query('UPDATE clinic_operational_state SET service_values_enabled=true WHERE id=1')
+    }
   })
   const timings = new Map()
   const measure = (name, start) => {
@@ -39,7 +49,7 @@ export async function writeLoad(backup, verifyCommitted, { paced = false, record
       'X-ClinicFlow-Protocol': '1',
       'X-ClinicFlow-Dataset': db.datasetId
     }
-    const api = async (path, body, key) => {
+    const api = async (path, body, key, forbidden = false) => {
       const start = performance.now()
       const response = await fetch(site.origin + '/api/v1/' + path, {
         method: body ? 'POST' : 'GET',
@@ -59,6 +69,13 @@ export async function writeLoad(backup, verifyCommitted, { paced = false, record
       if (path.startsWith('reports/')) assert.match(response.headers.get('cache-control') ?? '', /no-store/)
       const label = body?.command?.action ?? path.split('?')[0]
       measure(label + '/' + response.status, start)
+      if (forbidden) {
+        assert.equal(response.status, 403)
+        assert.deepEqual(Object.keys(data).sort(), ['error', 'requestId'])
+        assert.equal(typeof data.requestId, 'string')
+        assert.deepEqual(data.error, { code: 'FORBIDDEN', message: 'Chưa thể tạo báo cáo.', details: [] })
+        return
+      }
       if (response.status === 409 && key) return { conflict: data.error.code }
       assert.equal(response.status, 200, label + ' ' + (data.error?.code ?? response.status))
       return data
@@ -68,8 +85,8 @@ export async function writeLoad(backup, verifyCommitted, { paced = false, record
   }
 
   try {
-    const { course, today } = await seedReportSample(db.pool)
-    const { source, paths } = await reportReference(db.pool, course, today)
+    const { source, paths } = await reportReference(db.pool, sample.course, sample.today)
+    const pricePath = 'reports/services?' + new URLSearchParams({ from: expected.day, to: expected.day })
     // On a shared host, stagger authentication and batches, never the two contenders.
     const users = ['reception', 'nurse', 'dispatch', 'proxy', 'owner', 'leader']
     const [a, b, desk, other, owner, leader] = await together(
@@ -79,12 +96,18 @@ export async function writeLoad(backup, verifyCommitted, { paced = false, record
       })
     )
     const initial = await a('flow')
+    assert.equal(initial.imageAccess, false)
+    await leader(pricePath, undefined, undefined, true)
+    const baseReport = (await owner(pricePath)).report
+    verifyMidnightReport(baseReport, expected)
     const send = (api, command, key) =>
       api('flow', { expectedRecoveryEpoch: initial.epoch, expectedConfigVersion: initial.configVersion, command }, key)
     const read = async (api, stable = false) => {
-      const [day, list, detail, kpi] = await together(
-        [paths.day, paths.list, paths.detail, paths.kpi].map((path) => api(path))
-      )
+      const [day, list, detail, kpi, values] = await together([
+        ...[paths.day, paths.list, paths.detail, paths.kpi].map((path) => api(path)),
+        api === owner ? owner(pricePath) : leader(pricePath, undefined, undefined, true)
+      ])
+      if (api === owner) assert.deepEqual(values.report, baseReport)
       // Writes may advance the board between independent reads. Only compare
       // revisions at a quiet checkpoint. Always compare the actual execution rows.
       if (stable) {
@@ -196,6 +219,7 @@ export async function writeLoad(backup, verifyCommitted, { paced = false, record
       await checkAudit('ALLOCATE', 1)
       assert.deepEqual(await held(), before)
       await read(leader, true)
+      verifyMidnightReport((await owner(pricePath)).report, expected)
     }
     const start = performance.now()
     if (backup) {

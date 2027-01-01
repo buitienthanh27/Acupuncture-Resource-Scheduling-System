@@ -1,5 +1,7 @@
 # OC-07 · Quyền ảnh, khôi phục và phân bổ qua nửa đêm
 
+Cập nhật sau lần kiểm này · [G3 chốt 1.17A và 5.14A](oc07-g3-values-identity.md). ADR-0005 đã được duyệt, đợt đầu tắt ảnh thật. Giữ nguyên kết quả tại thời điểm thử dưới đây.
+
 01/01/2027 · Nhánh main, bản làm việc sau 3174d02, PostgreSQL 18 cô lập. Chrome trên cùng một máy, chỉ dùng dữ liệu giả. Không kết nối máy chủ phòng khám, OneDrive hoặc Transport.
 
 ## Phạm vi

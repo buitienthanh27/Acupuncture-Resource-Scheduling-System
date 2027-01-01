@@ -70,6 +70,8 @@ export function composeWebAccess(
   periodPolicy?: WebPeriodPolicy,
   imagePolicy?: WebImagePolicy
 ) {
+  // OC-07 5.14A. Only the loopback rehearsal may install the synthetic image policy.
+  if (imagePolicy && !local) throw new Error('IDENTITY_IMAGES_DISABLED')
   const host = webEndpoint(endpoint)
   if (
     host.kind !== 'HOST' ||

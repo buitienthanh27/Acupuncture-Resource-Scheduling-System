@@ -140,7 +140,15 @@ export async function reopenValues(db, expected, api, cookie) {
   const second = await report().expect(200)
   const r = first.body.report
   assert.deepEqual(r, second.body.report)
-  assert.equal(r.totals.knownVnd, '173001')
+  verifyMidnightReport(r, expected)
+  console.log(
+    '1.17 / 8.18 · restored hidden A and C at 23:59 and 00:00 with handoffs. Two reads, 173001, no repricing.'
+  )
+}
+
+export function verifyMidnightReport(r, expected) {
+  assert.deepEqual(r.totals, { count: 2, priced: 2, missing: 0, knownVnd: '173001' })
+  assert.equal(r.details.length, 2)
   assert.equal(r.byKind.PROCEDURE.count, 2)
   assert.deepEqual(r.people.map((p) => p.totalVnd).sort(), ['132501', '40500'])
   assert.equal(r.unassignedVnd, '0')
@@ -150,7 +158,4 @@ export async function reopenValues(db, expected, api, cookie) {
     assert.equal(row.people.length, 2)
     assert.equal(row.recipients.length, item.recipients.length)
   }
-  console.log(
-    '1.17 / 8.18 · restored hidden A and C at 23:59 and 00:00 with handoffs. Two reads, 173001, no repricing.'
-  )
 }

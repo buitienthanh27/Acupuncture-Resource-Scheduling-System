@@ -109,7 +109,7 @@ Chỉ áp dụng khi đã kiểm đúng máy, có thể cách ly và có thời 
 2. Tạo các tài khoản riêng. Web dùng `clinicflow_uat_web`, PG dùng `clinicflow_pg`, sao lưu dùng `clinicflow_backup`, không cho đăng nhập. Bot `clinicflow_deploy` chỉ dùng lệnh SSH cố định. Tạo `app` và `app/releases` dưới mount, chủ `clinicflow_deploy:clinicflow_release` mode 2750. Web được đọc qua nhóm clinicflow_release. Tạo `app/tmp` 0700 cho deploy. Đặt `app/HOLD` trước khi cấu hình và dùng `flock` trên `app/deploy.lock` khi đặt hoặc bỏ HOLD. Tách thư mục `pgdata`, `wal` của PG, `backups`, `scratch` của tài khoản sao lưu, mỗi thư mục 0700.
 3. Cài Python 3 tại `/usr/bin/python3` nếu máy thử chưa có và đã được phép. Đặt [observe.py](observe.py), [receive.mjs](receive.mjs), [dispatch.sh](dispatch.sh) và [run.sh](run.sh) vào `/usr/local/lib/clinicflow/`, root sở hữu, chỉ root được sửa. Kiểm [sudoers](sudoers.example) bằng `visudo -cf` trước khi đặt tệp riêng mode 0440. Trước khi cấp quyền CD, dùng tài khoản triển khai chạy `/usr/bin/python3 -I -B /usr/local/lib/clinicflow/observe.py --verify-volume`. Chỉ đi tiếp khi lệnh trả về mã thiết bị ổ riêng và đã xác nhận đúng volume. Bộ nhận gói kiểm lại trước khi nhận tệp, trước giải nén và trước chuyển bản. Thiếu công cụ, sai ổ hoặc thiết bị thay đổi đều dừng. Bộ chuyển lệnh chỉ khởi chạy [systemd-run](https://manpages.ubuntu.com/manpages/noble/man1/systemd-run.1.html) dưới UID deploy. Không thực thi gói bằng root. Cài slice và các unit vào `/etc/systemd/system/`, kiểm bằng `systemd-analyze verify` rồi mới `systemctl daemon-reload`. Không bật tự khởi động khi chưa kiểm bản thử.
 4. Tạo cụm mới độc quyền bằng initdb của PG18 với chủ clinicflow_pg, xác thực local peer và host scram-sha-256. Đặt [postgresql.conf](postgresql.conf) và [pg_hba.conf](pg_hba.conf) ở `/etc/clinicflow-uat`, chỉ root sửa, PG được đọc. Kiểm cấu hình thực tế kể cả postgresql.auto.conf. [Dịch vụ PG](clinicflow-pg.service) dùng loopback 55439 cho sao lưu và socket `/run/clinicflow-pg` cho ứng dụng. Không đụng cụm 5432.
-5. Tạo CSDL tách biệt `clinicflow_uat`, schema `clinicflow` và tài khoản LOGIN `clinicflow_uat_web` dùng peer qua socket `/run/clinicflow-pg`. Tài khoản không sở hữu bảng, không có quyền CREATE trên DB, public hay clinicflow, không kế thừa vai trò khác. Cài `btree_gist` và `pg_trgm`. Người quản lý CSDL nạp riêng bộ dữ liệu giả đã rà gồm 54 bảng và cấp quyền đúng migration cho runtime. Kiểm quyền bằng tài khoản dịch vụ. Không trỏ vào bộ thật, không chạy script demo, không nhập tay phiên, tài khoản hoặc quyền. Thiếu bộ giả, người quản trị ban đầu hay trạm được phê duyệt thì dừng trước CD.
+5. Tạo CSDL tách biệt `clinicflow_uat`, schema `clinicflow` và tài khoản LOGIN `clinicflow_uat_web` dùng peer qua socket `/run/clinicflow-pg`. Tài khoản không sở hữu bảng, không có quyền CREATE trên DB, public hay clinicflow, không kế thừa vai trò khác. Cài `btree_gist` và `pg_trgm`. Người quản lý CSDL nạp riêng bộ dữ liệu giả đã rà gồm 62 bảng theo `physicalTables` của `scripts/web-migrations.mjs` và cấp quyền đúng migration cho runtime. Áp dụng 5.14A bên dưới trước khi khởi động, kiểm quyền bằng tài khoản dịch vụ. Không trỏ vào bộ thật, không chạy script demo, không nhập tay phiên, tài khoản hoặc quyền. Thiếu bộ giả, người quản trị ban đầu hay trạm được phê duyệt thì dừng trước CD.
 6. Đối chiếu SQL thực tế và lịch sử nâng cấp với [danh sách chuẩn](../../scripts/web-migrations.mjs) bằng người có quyền. Sau khi khớp, quản trị ghi riêng SHA-256 của lô SQL vào `/etc/clinicflow-uat/approved-batch` cho deploy chỉ đọc. Cập nhật [target.json](target.json.example) bằng tên miền HTTPS, datasetId và epoch của bộ giả cùng dấu này. Không chép dấu từ gói chưa kiểm để bỏ qua lỗi. Khi đổi schema, khóa CD, sao lưu, thử nâng cấp và phục hồi độc lập trước khi duyệt lại. Kiểm lúc khởi động chỉ kiểm điều kiện cơ bản, không thay đối chiếu cấu trúc.
 7. Thư mục `/etc/clinicflow-uat` do root quản lý. Chỉ cho tiến trình web đọc `target.json`, `host.key`, `fullchain.pem`, `stations.pem` (CA cấp cho trạm), `probe.key`, `probe.pem` và `server-ca.pem` (CA tin cậy cho máy chủ). Đặt khóa riêng root:clinicflow_uat_web 0640. Tài khoản deploy chỉ cần quyền đi qua thư mục và đọc approved-batch. Tạo chứng thư riêng từng trạm và một trạm kiểm tra không có tài khoản người dùng. Đăng ký qua cơ chế phê duyệt trạm có nhật ký trên đúng epoch trước khi khởi động. Giữ khóa ký CA ngoài máy. Không lấy chứng thư tự ký trong test đưa lên VPS.
 8. Trên VPS thử, cổng 18443 có dịch vụ khác. Mẫu dùng 18444. Kiểm lại trước khi mở. Origin có cổng tường minh phải khớp cổng nghe và cổng ở hai đầu đường hầm. Không tự đổi cổng khi có xung đột. Dùng đường hầm [SSH](https://man.openbsd.org/ssh.1) của người vận hành cho lần thử đầu. Trên máy thử riêng, ánh xạ tên `uat.clinic.test` về `127.0.0.1`, dùng chứng thư đúng tên và mở `https://uat.clinic.test:18444`. Kiểm người dùng SSH được phép chuyển tiếp cục bộ. Nếu bị cấm, không nới quyền của tài khoản khác. Không dùng tài khoản bot để chuyển tiếp.
@@ -119,6 +119,25 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18444:127.0.0.1:18444 clinicflow
 ```
 
 [Host UAT](../../scripts/web/uat.mjs) phục vụ web, API và SSE qua cùng địa chỉ. Kiểm GET /login bằng trạm đã đăng ký trước khi báo sẵn sàng. Không thay `localhost:5173` khi phát triển. Không bật proxy 80/443 trên VPS chung. Hai trạm ở hai mạng thật cần tuyến VPN hoặc TCP được duyệt giữ mTLS tới Node. Không tin header thay chứng thư.
+
+### Kiểm quyền ảnh trước khi mở web · 5.14A
+
+Sau nâng cấp qua 097, cấp quyền lại hoặc khôi phục, giữ HOLD. Chủ CSDL được ủy quyền kiểm đúng cụm và áp dụng trên bộ UAT giả riêng. Không sửa checksum của migration cũ.
+
+```sql
+BEGIN;
+DO $$
+BEGIN
+  IF current_database() <> 'clinicflow_uat' THEN
+    RAISE EXCEPTION 'Sai CSDL UAT';
+  END IF;
+END $$;
+REVOKE ALL PRIVILEGES ON TABLE clinicflow.patient_identity_images, clinicflow.patient_image_events
+  FROM clinicflow_uat_web;
+COMMIT;
+```
+
+Web tự kiểm cả hai bảng trước khi nhận kết nối. Nếu gặp `UAT_IMAGE_PRIVILEGES_REFUSED`, giữ HOLD và rà quyền cột, quyền qua PUBLIC, quyền kế thừa và chủ sở hữu. Không cấp thêm quyền để vượt kiểm tra. Khi tạo lại CSDL từ bản sao phải kiểm lại bằng tài khoản web. Không tự xóa bảng, ảnh hoặc dấu vết trong bản sao. [Quyết định và bằng chứng G3](../../Docs/process/evidence/oc07-g3-values-identity.md).
 
 ## 4. Kết nối GitHub Actions
 

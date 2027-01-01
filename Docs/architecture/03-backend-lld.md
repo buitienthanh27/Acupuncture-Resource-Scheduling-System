@@ -1,5 +1,7 @@
 # 03. Backend LLD — Express, giao dịch và điều phối
 
+**G3 · 1.17A, 5.14A.** [ADR-0005](../../openspec/changes/enable-multi-workstation-clinic-workflow/adr/0005-service-valuation.md) đã duyệt cho giá trị nội bộ. Giữ riêng phiên bản khi bắt đầu thực tế và ngày hoàn thành để đối chiếu. [Bản đầu](../process/evidence/oc07-g3-values-identity.md) không gắn chính sách ảnh ở web thông thường. Chỉ bài thử loopback cô lập dùng ảnh giả. UAT kiểm cả quyền cột và bảng trước khi mở dịch vụ.
+
 **[OC-07 · 28/12/2026](../process/oc07-gates-local.md)** · 1.16A kiểm quyền hiện tại, trạng thái phục hồi và công tắc trước khi giao tệp. Khi từ chối, kết thúc yêu cầu tại bước kiểm, tránh ghi lặp lỗi xử lý. Việc chưa nhận được tệp không xác nhận đã lưu. [POS-24-S5](../../openspec/changes/enable-multi-workstation-clinic-workflow/specs/position-based-visit-workflow/spec.md) giữ nguyên hợp đồng HTTP.
 
 > **OC-07 · [Chồng thủ thuật 2.30](../requirements/oc07-catalog.md#chồng-thủ-thuật).** Web trả các lựa chọn theo nhóm chính trong `options.packages[].phaseOptions[primaryGroupId]`. Chỉ định tuần tự vẫn dùng hợp đồng cũ. Khi duyệt chèn, Bác sĩ gửi thêm `primaryGroupId`, `overlapRuleId` và `runWithDirect` theo thứ tự ID thủ thuật máy → trực tiếp. Máy chủ kiểm bản quy tắc, chính sách, gói và phiên bản thủ thuật rồi ánh xạ sang ID từng mục chỉ định. Quyền kiêm nhiệm do máy chủ tính lại. Không chuyển quyền chèn sang lượt sau. Duyệt và thu hồi qua `POST /api/v1/catalog/conditions`. Chỉnh và thu hồi năng lực qua `PATCH /api/v1/resources/employees/:id/qualifications`.

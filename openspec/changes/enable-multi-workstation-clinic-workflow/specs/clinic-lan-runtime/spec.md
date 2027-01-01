@@ -164,7 +164,7 @@ Hệ thống SHALL phát hành giao diện web cùng dịch vụ trên máy ch�
 #### Scenario: LAN-05-S5 Khôi phục phạm vi mở rộng
 - **GIVEN** có một công tắc tắt, một mốc rà loại, một yêu cầu chưa giải quyết và một kỳ cần xuất lại
 - **WHEN** phục hồi bộ dữ liệu thử và đối chiếu trước mở ghi
-- **THEN** giữ đúng cấu hình, lịch sử, căn cứ giá và trạng thái ở mốc phục hồi, kiểm riêng quyền ảnh và các xóa sau mốc trước mở đọc, không khởi tạo lại mặc định
+- **THEN** giữ đúng cấu hình, lịch sử, căn cứ giá và trạng thái ở mốc phục hồi, không khởi tạo lại mặc định. Theo 5.14A, khôi phục không mở quyền ảnh thật. Chỉ bài thử cô lập kiểm riêng các xóa sau mốc và quyền đọc ảnh giả
 
 #### Scenario: LAN-05-S6 Cron và hai bản tốt
 - **GIVEN** hai thế hệ ngày 01 và 02 đã kiểm, không ai đăng nhập

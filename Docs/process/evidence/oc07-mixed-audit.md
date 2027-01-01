@@ -1,6 +1,6 @@
-# OC-07 · 6 mục có phần mở lại
+# OC-07 · 5 mục có phần mở lại
 
-01/01/2027 · [6.15 và 8.18](oc07-image-restore-values.md) đã đạt phạm vi kiểm thử local. Quyền lưu ảnh thật chưa mở.
+01/01/2027 · [6.15 và 8.18](oc07-image-restore-values.md) đã đạt phạm vi kiểm thử local. Đã tách 5.14A khỏi các mục mở, đợt đầu khóa quyền ảnh.
 
 Đã kiểm [5.24, 7.40, 7.42 và 7.46](oc07-machine-period-switches.md) trên local.
 
@@ -30,9 +30,8 @@ Bổ sung sau c7164ce cho 5.24, 6.21, 7.46 và 8.15 · [Tải bản trước, xu
 | 1.14 | Nhập định danh thủ công, tìm đúng người, W9 không tự kết nối hệ thống khác | Mẫu liên hệ hai hệ thống và đầu đọc tại cơ sở |
 | 8.15 | Hồ sơ được giao → Sao chép dữ liệu → chọn trường → kiểm bên nhận → xác nhận. Thử chặn clipboard, chọn tay, hủy, mất phản hồi, đổi ngày, quyền chỉ đọc và thu hồi | Đầu đọc và thao tác trên phần mềm thật |
 | 1.20 | POS-28, POS-29 xác nhận hướng dẫn có phân công, phân biệt quyền ghi hộ, kiểm chồng pha có giám sát và xung đột trực tiếp. W9 chỉ ghi biên nhận nội bộ | G2 đối chiếu ví dụ có và không cho phép, mẫu đích và quy tắc giá tại cơ sở |
-| 8.20 | Ba kỳ, sửa qua mốc, xác nhận lưu tệp và xác nhận nhập theo trường riêng như trên | Tổng tiền và dữ liệu tại bên nhận |
-| 5.14 | [Nâng cấp, quay lui 097, kiểm quyền API và Chrome](oc07-736-identity.md). Định danh giữ nguyên khi thay hoặc xóa ảnh | G3, chính sách xử lý và xóa ở bản sao, quyền và thời hạn lưu |
-| 1.17 | [Số lần đổi người, hai phiên bản giá và chế độ phân bổ khi khôi phục](oc07-image-restore-values.md) | G3 duyệt ADR-0005, phạm vi và mức tải thực |
+| 8.20 | [Đối soát giá qua ba kỳ](oc07-g3-values-identity.md) trước và sau đính chính. Chuyển 80.000 giữa hai kỳ, tổng 410.000. Tách xác nhận lưu và nhập trường W9 | Mẫu tính giá và kiểm bên nhận thực tế |
+| 1.17 | [Số lần đổi người, hai phiên bản giá và chế độ phân bổ khi khôi phục](oc07-image-restore-values.md) | [Đã duyệt ADR-0005](oc07-g3-values-identity.md), còn đối soát và kiểm tải đích theo 34C |
 
 ## Căn cứ và cách tái hiện
 

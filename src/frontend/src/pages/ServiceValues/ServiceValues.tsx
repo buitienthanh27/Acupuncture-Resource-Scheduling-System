@@ -58,7 +58,7 @@ function Chart({ report: r }: { report: Values['report'] }) {
 }
 export default function ServiceValues({ user }: { user: Session }) {
   const state = useServiceValues(user)
-  const { period, setPeriod, data, error, busy, excel, reload } = state
+  const { period, setPeriod, data, error, busy, refreshing, excel, reload } = state
   const [view, select] = useState<(typeof views)[number]>('Tổng quan')
   const [draft, setDraft] = useState(period)
   const [missing, filter] = useState(false)
@@ -66,7 +66,8 @@ export default function ServiceValues({ user }: { user: Session }) {
   const onlyMachine = r && r.byKind.MACHINE.knownVnd !== '0' && r.unassignedVnd === r.byKind.MACHINE.knownVnd
   const show = view === 'Nhân viên' && !r?.people ? 'Tổng quan' : view
   const apply = ({ from, to }: Period) => {
-    setDraft({ from, to })
+    if (draft.from !== from || draft.to !== to) setDraft({ from, to })
+    if (period.from === from && period.to === to && !error) return
     setPeriod({ from, to })
     filter(false)
   }
@@ -74,7 +75,7 @@ export default function ServiceValues({ user }: { user: Session }) {
   const detail = missing ? r?.details.filter((d) => d.amountVnd === null) : r?.details
   const size = 80
   const [cursor, turn] = useState({ section: '', offset: 0 })
-  const section = [period.from, period.to, show, missing].join('/')
+  const section = [r?.from, r?.to, show, missing].join('/')
   const total =
     show === 'Từng lần'
       ? (detail?.length ?? 0)
@@ -87,11 +88,12 @@ export default function ServiceValues({ user }: { user: Session }) {
       <header className={s.head}>
         <div>
           <h1>Giá trị dịch vụ</h1>
-          <small>
-            Nội bộ · {day(period.from)} – {day(period.to)}
+          <small role='status'>
+            {refreshing ? 'Đang cập nhật · Đang hiển thị kỳ' : 'Nội bộ ·'} {day(r?.from ?? period.from)} –{' '}
+            {day(r?.to ?? period.to)}
           </small>
         </div>
-        <button className={s.primary} disabled={!data || busy} onClick={excel}>
+        <button className={s.primary} disabled={!data || busy || refreshing} onClick={excel}>
           Tải Excel
         </button>
       </header>
@@ -137,7 +139,7 @@ export default function ServiceValues({ user }: { user: Session }) {
       )}
       {!data && !error && <LoadingSkeleton variant='compact' label='Đang tổng hợp giá trị…' />}
       {data && r && (
-        <>
+        <div className={s.results} inert={refreshing} aria-busy={refreshing}>
           {data.pending.length > 0 && (
             <details className={s.warning}>
               <summary>Cần xuất lại · {data.pending.length} kỳ</summary>
@@ -200,6 +202,7 @@ export default function ServiceValues({ user }: { user: Session }) {
                   aria-pressed={show === v}
                   disabled={busy}
                   onClick={() => {
+                    if (show === v && !missing) return
                     select(v)
                     filter(false)
                     state.clear()
@@ -210,7 +213,7 @@ export default function ServiceValues({ user }: { user: Session }) {
               ))}
           </div>
           {show === 'Bảng giá' ? (
-            <PriceBook data={data} state={state} />
+            <PriceBook key={data.snapshotId} data={data} state={state} />
           ) : !r.totals.count ? (
             <p>Chưa có dịch vụ hoàn thành trong kỳ.</p>
           ) : show === 'Tổng quan' ? (
@@ -325,7 +328,7 @@ export default function ServiceValues({ user }: { user: Session }) {
               )}
             </section>
           )}
-        </>
+        </div>
       )}
     </article>
   )

@@ -22,10 +22,13 @@ export function useServiceValues(user: Session) {
     const to = dateFormat.format(Date.now())
     return { from: to.slice(0, 8) + '01', to }
   })
-  const [data, set] = useState<Values>()
+  const [result, set] = useState<{ user: Session; period: Period; revision: number; data: Values }>()
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
   const [revision, bump] = useState(0)
+  const current = result?.user === user && result.revision === revision ? result : undefined
+  const data = current?.data
+  const refreshing = !!current && current.period !== period
   const reload = () => bump((v) => v + 1)
   const request = useRef<AbortController | null>(null)
   const notify = useNotify()
@@ -33,15 +36,16 @@ export function useServiceValues(user: Session) {
     const ctrl = new AbortController()
     request.current = ctrl
     fail('')
-    set(undefined)
     wait(false)
     void serviceValues(user, AbortSignal.any([ctrl.signal, AbortSignal.timeout(20000)]))
       .get(period)
       .then((v) => {
-        if (!ctrl.signal.aborted) set(v)
+        if (!ctrl.signal.aborted) set({ user, period, revision, data: v })
       })
       .catch((e) => {
-        if (!ctrl.signal.aborted) fail(errorText(e))
+        if (ctrl.signal.aborted) return
+        set(undefined)
+        fail(errorText(e))
       })
       .finally(() => {
         if (request.current === ctrl) request.current = null
@@ -57,7 +61,7 @@ export function useServiceValues(user: Session) {
     done: (value: T) => void,
     mode?: 'download'
   ) {
-    if (request.current) return
+    if (!data || refreshing || request.current) return
     const ctrl = new AbortController()
     request.current = ctrl
     fail('')
@@ -93,5 +97,5 @@ export function useServiceValues(user: Session) {
     notify('Đã cập nhật giá trị dịch vụ.')
     reload()
   }
-  return { period, setPeriod, data, error, busy, run, excel, reload, saved, clear: () => fail('') }
+  return { period, setPeriod, data, error, busy, refreshing, run, excel, reload, saved, clear: () => fail('') }
 }

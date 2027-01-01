@@ -7,7 +7,7 @@ import { batchSha256, physicalTables } from '../web-migrations.mjs'
 import { composeWebAccess } from '../../dist/backend/bootstrap/web-access.js'
 import { PgUnitOfWork } from '../../dist/backend/infrastructure/database/pg-unit-of-work.js'
 import { secrets } from '../../dist/backend/infrastructure/security/argon.js'
-import { sandbox } from '../demo/database.mjs'
+import { disableDemoImages, sandbox } from '../demo/database.mjs'
 import { demoFixture } from '../demo/seed.mjs'
 import { seedPositions } from '../demo/positions.mjs'
 import { openStream } from '../demo/renew-station.mjs'
@@ -105,6 +105,29 @@ test('Loopback UAT on PostgreSQL 18 refuses unregistered station and stale state
   const cfg = { ...endpoint, epoch: db.epoch }
   await assert.rejects(verifyDatabase(pool), /DATABASE_REFUSED/)
   const start = (change = {}, port = 0) => serveUat(pool, { ...cfg, ...change }, tls.server, tls.a, port)
+  assert.throws(
+    () =>
+      composeWebAccess(
+        new PgUnitOfWork(pool),
+        endpoint,
+        { failureLimit: 5, cooldownMs: 60000, attemptsPerMinute: 20 },
+        undefined,
+        undefined,
+        undefined,
+        { authorize: async () => null }
+      ),
+    /IDENTITY_IMAGES_DISABLED/
+  )
+  await assert.rejects(start(), /IMAGE_PRIVILEGES_REFUSED/)
+  await disableDemoImages(db)
+  await assert.rejects(pool.query('SELECT thumbnail FROM patient_identity_images'), { code: '42501' })
+  await assert.rejects(pool.query('SELECT actor_id FROM patient_image_events'), { code: '42501' })
+  await db.pool.query(`GRANT SELECT(thumbnail) ON patient_identity_images TO ${db.role}`)
+  await assert.rejects(start(), /IMAGE_PRIVILEGES_REFUSED/)
+  await disableDemoImages(db)
+  await db.pool.query(`GRANT INSERT ON patient_image_events TO ${db.role}`)
+  await assert.rejects(start(), /IMAGE_PRIVILEGES_REFUSED/)
+  await disableDemoImages(db)
   await assert.rejects(start({ datasetId: randomUUID() }), /STATE_REFUSED/)
   await assert.rejects(start({ epoch: randomUUID() }), /STATE_REFUSED/)
   await assert.rejects(start({}, 65536), /listener port/)
@@ -179,6 +202,20 @@ test('Loopback UAT on PostgreSQL 18 refuses unregistered station and stale state
   const list = await call(port, tls.a, '/api/v1/worklist', { ...headers, Cookie })
   assert.equal(list.status, 200)
   assert.equal(JSON.parse(list.text).position, 'GUIDE')
+  for (const path of ['access', 'read', 'change', 'history']) {
+    const response = await call(
+      port,
+      tls.a,
+      '/api/v1/patient-images/' + path,
+      {
+        ...headers,
+        Cookie,
+        'X-CSRF-Token': JSON.parse(login.text).csrfToken
+      },
+      { patientId: randomUUID(), patientVersion: 1 }
+    )
+    assert.equal(response.status, 404, path)
+  }
   const stream = await openStream(port, tls.a, db.datasetId, Cookie, tls.server.fingerprint)
   stream.destroy()
   await first.close()

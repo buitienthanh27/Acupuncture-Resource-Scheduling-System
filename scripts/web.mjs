@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createApp } from '../dist/backend/bootstrap/app.js'
 import { createAppContainer } from '../dist/backend/bootstrap/container.js'
-import { sandbox } from './demo/database.mjs'
+import { disableDemoImages, sandbox } from './demo/database.mjs'
 import { localPortal, seedPositions } from './demo/positions.mjs'
 import { demoFixture } from './demo/seed.mjs'
 import { seedPatientDirectory,seedPatientDay } from './demo/patients.mjs'
@@ -23,7 +23,7 @@ const links = new Map([
 const desktopOnly = /^\/(?:setup|recover|recovery-code|ops|api\/v1\/(?:auth\/owner|ops\/(?:status|backup-space-threshold|acknowledge|recovery)|system\/startup))(?:\/|$)/i
 
 export async function startLocalWeb({ port = 5173, team = false, dispatch = false, patients = false,
-  createDb = sandbox, onReminder, legacyPolicy, periodPolicy, imagePolicy, password = randomUUID(), emptyQueue = false } = {}) {
+  createDb = sandbox, prepareSample, onReminder, legacyPolicy, periodPolicy, imagePolicy, password = randomUUID(), emptyQueue = false } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid web port')
   const assets = resolve(process.env.CLINICFLOW_WEB_ASSETS??'dist/web')
   await access(resolve(assets, 'index.html'))
@@ -63,6 +63,9 @@ export async function startLocalWeb({ port = 5173, team = false, dispatch = fals
     const { installation, bindings, seed } = demoFixture(db)
     await seed(password,{emptyQueue})
     await seedPositions(db,team,dispatch,{emptyQueue})
+    if (!imagePolicy) await disableDemoImages(db)
+    // Finish inserting synthetic samples before the dispatch loop reads its first snapshot.
+    if (prepareSample) await prepareSample(db.pool)
     if(patients){
       await seedPatientDirectory(db)
       await seedPatientDay(db)

@@ -1,5 +1,7 @@
 # OC-07 · Công khám, giá dịch vụ và phân bổ nội bộ
 
+Cập nhật sau lần kiểm này · [G3 chốt 1.17A và 5.14A](oc07-g3-values-identity.md). ADR-0005 đã được duyệt, đợt đầu tắt ảnh thật. Giữ nguyên kết quả tại thời điểm thử dưới đây.
+
 31/12/2026 · Bản làm việc local sau [fc2c93f](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/fc2c93f9b6ffb6805e769c28869a8d1abc1f9134). Dữ liệu giả, Windows, Node.js và PostgreSQL 18 cô lập. Chỉ kiểm các tầng ghi trong bảng. Chưa kết nối đường ghi khám và điều trị đang chạy, chưa cấp quyền, triển khai VPS hoặc thay đổi dữ liệu thật.
 
 ## Căn cứ
@@ -35,6 +37,6 @@
 Cập nhật sau mốc này nằm trong [nghiệm thu báo cáo giá trị](oc07-service-prices-web.md).
 
 1. 1.15 cần chốt hai ca G2. Sửa giờ từ trước sang sau mốc 80.000 → 90.000 có tự thay giá sau khi đối chiếu hay giữ 80.000 chờ đính chính riêng. Nếu A và B cùng 10 phút, C chỉ 2 phút nhưng kết thúc pha, cần chốt cách phân xử. Hiện chưa tự định giá lại, trường hợp hòa thiếu người kết thúc trong nhóm dẫn đầu nằm ở chưa phân bổ.
-2. 1.17 và [ADR-0005](../../../openspec/changes/enable-multi-workstation-clinic-workflow/adr/0005-service-valuation.md) còn Proposed. Rà nguồn giá công khám, lịch sử chính sách, đoạn bàn giao thật, khóa và đo tải trước khi chốt lưu trữ. 5.19 và 5.20 cần đối soát PG, hai lệnh sửa đồng thời và nhắc đúng phiên bản. Chưa gắn các cổng vào đường ghi thật.
+2. [G3 · 1.17A](oc07-g3-values-identity.md) đã duyệt ADR-0005 sau lần kiểm này. Còn tải đích và đối soát theo 34C.
 3. 6.17, 7.27, 7.37, 7.38 còn API, quyền thật, màn hình xem trước, xuất và tải lại, kiểm thu hồi cùng các công tắc. Không có màn hình mới trong đợt này. Không thay báo cáo ngày.
 4. Mở lại QR, ảnh và vật tư cho bước rà phạm vi. Chưa có căn cứ tự lưu ảnh thật, chọn hạn lưu hoặc cấp quyền kho. Giữ lựa chọn OneDrive Microsoft 365 của tổ chức thay Cloudinary.

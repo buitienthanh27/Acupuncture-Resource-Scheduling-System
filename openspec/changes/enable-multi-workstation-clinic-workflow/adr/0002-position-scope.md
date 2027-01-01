@@ -29,6 +29,8 @@ Cập nhật D10–11 theo [đối chiếu BRD](../../../../Docs/requirements/oc
 
 **Bổ sung Hệ thống**. Chủ dự án chọn mẫu vai trò quản trị tự cấu hình thay cho ma trận đóng. Giữ danh sách hành động hợp lệ theo vị trí ở miền nghiệp vụ. Kiểm cả quyền riêng, năng lực và người được giao. Không cho sửa vai trò hệ thống bằng mẫu nghiệp vụ. Đổi hoặc ngừng mẫu phải thu hồi phiên bị ảnh hưởng và lưu lịch sử. Xem POS-01-S5–S6.
 
+**5.14A · 01/01/2027.** [Đợt đầu](../../../../Docs/process/evidence/oc07-g3-values-identity.md) tách quyền tra cứu và đối chiếu định danh khỏi quyền ảnh. Không vị trí, mẫu quyền hay vai trò quản trị nào được xem, ghi, thay, xóa hoặc xem lịch sử ảnh thật. Web không cài chính sách ảnh và tài khoản CSDL của web không có quyền trên hai bảng ảnh. Kiểm lại sau phục hồi. Ngoại lệ duy nhất là môi trường thử cô lập dùng ảnh giả.
+
 ### Consequences
 
 - Lợi ích. Tách kết quả chuyên môn khỏi ghi nhận thay, kiểm được quyền sau bàn giao. Không tự cấp quyền từ mã vai trò mới.

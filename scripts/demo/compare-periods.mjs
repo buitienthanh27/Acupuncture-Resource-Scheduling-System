@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { verifyPeriodValues } from './period-values.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {mkdtemp,readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -139,10 +140,15 @@ export async function comparePeriods(context){
   for(const file of saved)await files.confirm(file)
   assert.deepEqual(await status(),Array(3).fill('SAVED'))
   console.log('8.20 · 4 visits, 7 steps, 5 executions. 3 saved periods match original facts.')
+  const owner = await context.station('owner')
+  const originalKeys = await verifyPeriodValues(owner, before, [80000n, 160000n, 170000n])
   const verifyEntry=await compareEntry(context)
   await correct(context)
   const after=await list()
   compare(after,[[1,7],[11],[21,21]])
+  const revisedKeys = await verifyPeriodValues(owner, after, [160000n, 80000n, 170000n])
+  assert.deepEqual(revisedKeys, originalKeys)
+  console.log('8.20 · same 5 executions, 80000 moved from period 2 to 1, period 3 unchanged, total 410000')
   assert.equal(after[0].services[1].id,move.sourceId)
   assert.equal(after[0].services[1].completedAt,+move.finish-120000)
   assert.deepEqual(after[2],{...before[2],delivery:'SAVED'})

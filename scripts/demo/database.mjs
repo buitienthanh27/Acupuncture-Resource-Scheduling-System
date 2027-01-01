@@ -5,6 +5,17 @@ import {Pool} from 'pg'
 import {settings} from '../../dist/backend/config/settings.js'
 import {initializeCatalog} from '../../dist/backend/infrastructure/database/initialize-catalog.js'
 
+// 5.14A. Mirror the first-release ACL in throwaway schemas. Only the synthetic
+// photo and restore exercises need migration 097's original grants.
+export async function disableDemoImages(db) {
+  const { rows: [row] } = await db.pool.query('SELECT current_schema() AS name')
+  if (!/^cf_demo_[a-f0-9]{32}$/.test(row?.name) || db.role !== 'runtime_' + row.name)
+    throw Error('Invalid image test schema')
+  await db.pool.query(
+    `REVOKE ALL PRIVILEGES ON ${row.name}.patient_identity_images, ${row.name}.patient_image_events FROM ${db.role}`
+  )
+}
+
 // Development fixtures only. Never attach to the default schema or a real clinic installation.
 export async function sandbox({emptyCatalog=false}={}){
   const config=settings(process.env),db=config.db

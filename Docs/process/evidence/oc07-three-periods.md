@@ -1,5 +1,7 @@
 # OC-07 · 8.20 · Đối chiếu một đợt qua ba kỳ
 
+01/01/2027 · [Đối soát giá qua ba kỳ](oc07-g3-values-identity.md) đã kiểm bổ sung sau khi mở lại phần giá. Giữ bằng chứng lần đầu bên dưới.
+
 27/12/2026 · Nhánh `main` sau `365f0fa`. Diễn tập trên PostgreSQL 18 và web cục bộ, dữ liệu tổng hợp. Giữ mở 8.20 cho phần tài chính đã hoãn và đối chiếu đích thật. Không cấp quyền, thay chính sách hoặc cài phần mềm bên ngoài.
 
 ## Phạm vi theo quyết định

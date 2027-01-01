@@ -10,7 +10,11 @@
   font-variant-numeric: tabular-nums;
   container-type: inline-size;
 }
-.page > * {
+.results {
+  display: contents;
+}
+.page > *,
+.results > * {
   flex-shrink: 0;
 }
 .page h1,

@@ -12,6 +12,7 @@ import {eligible,fenceWriters,reviewRestored} from './demo/restore-review.mjs'
 import {seedHiddenValues} from './demo/restore-values.mjs'
 import {seedRestorableImage,checkBackupImage} from './demo/identity-images.mjs'
 import {physicalTables} from './web-migrations.mjs'
+import { verifyImagesDisabled } from './web/uat.mjs'
 import {baseline,reconcile,rehearseUpgrade,verify,snapshotSql} from './demo/schema-manifest.mjs'
 import {sandbox} from './demo/database.mjs'
 import {demoFixture} from './demo/seed.mjs'
@@ -447,6 +448,17 @@ async function drill(){
         try {
           const actual = await query(copy, database, sql)
           assert.ok(JSON.stringify(actual) === JSON.stringify(snapshot), 'WRITER_SNAPSHOT_MISMATCH')
+          // Re-check effective ACLs as the restored web role, not as the backup operator.
+          const web = new Client({ host: '127.0.0.1', port: copy, user, password, database })
+          await web.connect()
+          try {
+            await web.query('SET ROLE runtime_' + name)
+            await web.query('SET search_path TO ' + name + ', public')
+            await verifyImagesDisabled(web)
+            console.info('5.14A · restored web role has no image or image history grants')
+          } finally {
+            await web.end()
+          }
         } finally {
           await stop(to)
         }

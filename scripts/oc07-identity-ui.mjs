@@ -16,6 +16,12 @@ const sql = async (q, a) => (await db.pool.query(q, a)).rows
 const id = '000000000736'
 const raw = (name, date, number = id) => [number, '', name, date, 'Nữ', 'NO-RAW-QR-ADDRESS', '02022023'].join('|')
 const failures = []
+async function seedPatient() {
+  const [{ patient }] = await sql(`INSERT INTO patients(id,internal_code,display_name,birth_year,birth_date)
+  VALUES(uuidv4(),'BN-QR-01','Trần An Bình',1986,'1986-03-19') RETURNING id AS patient`)
+  await sql('INSERT INTO patient_national_ids VALUES($1,$2)', [patient, id])
+  return patient
+}
 async function login(account) {
   const p = await browser.newPage({ locale: 'vi-VN', viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   p.setDefaultTimeout(12000)
@@ -62,9 +68,7 @@ try {
     }
   }
   web = await startLocalWeb({ port: 0, createDb: async () => (db = await sandbox()), imagePolicy })
-  const [{ patient }] = await sql(`INSERT INTO patients(id,internal_code,display_name,birth_year,birth_date)
-  VALUES(uuidv4(),'BN-QR-01','Trần An Bình',1986,'1986-03-19') RETURNING id AS patient`)
-  await sql('INSERT INTO patient_national_ids VALUES($1,$2)', [patient, id])
+  const patient = await seedPatient()
   const [{ actor }] = await sql("SELECT id AS actor FROM users WHERE username='reception'")
   subject = { actor, patient }
   const full = ['ADD', 'REPLACE', 'DELETE', 'HISTORY', 'VIEW', 'FULL_NUMBER']
@@ -281,8 +285,50 @@ try {
   assert.deepEqual(await baseline(), before)
   assert.deepEqual(failures, [])
   console.log('PASS identity, no patient write, no raw QR, separate grants and configuration')
+
+  // 5.14A. Use the ordinary web entry point with neither policy nor SQL access to images.
+  await admin.close()
+  await p.close()
+  await web.close()
+  web = await startLocalWeb({ port: 0, createDb: async () => (db = await sandbox()) })
+  const ordinary = await seedPatient()
+  const baselineIds = () =>
+    sql('SELECT patient_id, national_id FROM patient_national_ids WHERE patient_id=$1', [ordinary])
+  const identifiers = await baselineIds()
+  assert.equal(identifiers.length, 1)
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [390, 844],
+    [320, 680]
+  ]) {
+    page = await login('reception')
+    page.on('request', (r) => {
+      if (r.url().includes('/patient-images/')) failures.push('Image request in ordinary web')
+    })
+    await page.setViewportSize({ width, height })
+    await button(page, 'Quét QR').click()
+    const entry = page.getByRole('textbox', { name: 'Đầu đọc QR' })
+    await entry.fill(raw('Trần An Bình', '19031986'))
+    await entry.press('Enter')
+    await page.getByText('Trùng số căn cước', { exact: true }).waitFor()
+    await shot(page, '15-doi-chieu')
+    await page.keyboard.press('Escape')
+    await page.locator('dialog[open]').first().waitFor({ state: 'hidden' })
+    await page.locator('[data-lookup]').fill('BN-QR-01')
+    await button(page, 'Mở hồ sơ BN-QR-01').click()
+    const panel = page.locator('aside[aria-label="Hồ sơ bệnh nhân"]')
+    await panel.getByText('19/03/1986', { exact: true }).waitFor()
+    assert.equal(await button(page, 'Ảnh căn cước').count(), 0)
+    assert.equal(await panel.locator('input[type=file],canvas').count(), 0)
+    await shot(page, '16-ho-so-khong-anh')
+    await page.close()
+  }
+  assert.deepEqual(await baselineIds(), identifiers)
+  assert.deepEqual(failures, [])
+  console.log('PASS 5.14A QR and manual lookup, no image action, request or change of identity')
 } catch (e) {
-  if (page) await page.screenshot({ path: join(root, 'error.png') }).catch(() => {})
+  if (page && !page.isClosed()) await page.screenshot({ path: join(root, 'error.png') }).catch(() => {})
   throw e
 } finally {
   await browser?.close()

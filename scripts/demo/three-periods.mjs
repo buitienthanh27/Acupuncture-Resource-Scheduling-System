@@ -6,6 +6,7 @@ import {PgUnitOfWork} from '../../dist/backend/infrastructure/database/pg-unit-o
 import {composeRecordReconciliation} from '../../dist/backend/bootstrap/legacy-entry.js'
 import {addDays,clinicDate} from '../../dist/backend/domain/shared/clinic-date.js'
 import {rehearseRemainder} from './remainder.mjs'
+import { seedPeriodValues } from './period-values.mjs'
 
 const fields=['method','time','employee']
 async function prepare(db,visitId){
@@ -29,6 +30,7 @@ async function prepare(db,visitId){
       await client.query("SELECT set_config('clinicflow.test_period_day',$1,true)",[String(n)])
       await client.query(fixture)
     }
+    await seedPeriodValues(uow, tx, key.courseId, day(1))
     const read=()=>periods.periods(tx,key,Date.parse(day(7)+'T23:59:30+07:00'),[])
     const onSeven=await read()
     assert.deepEqual(await read(),onSeven)

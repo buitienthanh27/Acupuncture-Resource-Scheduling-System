@@ -103,7 +103,23 @@ async function probe(endpoint, port, peer) {
     throw Error('UAT_PROBE_FAILED')
 }
 
+// Check effective grants, including column grants and PUBLIC. Startup must never mutate ACLs.
+export async function verifyImagesDisabled(pool) {
+  const {
+    rows: [row]
+  } = await pool.query(`
+    SELECT count(*) = 2 AND bool_and(
+      NOT has_any_column_privilege(c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+      AND NOT has_table_privilege(c.oid, 'DELETE, TRUNCATE, TRIGGER, MAINTAIN')
+    ) AS disabled
+    FROM pg_class c
+    WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind='r'
+      AND c.relname IN ('patient_identity_images', 'patient_image_events')`)
+  if (row?.disabled !== true) throw Error('UAT_IMAGE_PRIVILEGES_REFUSED')
+}
+
 export async function serveUat(pool, { origin, datasetId, epoch }, server, peer, port) {
+  await verifyImagesDisabled(pool)
   const uow = new PgUnitOfWork(pool)
   const catalog = new PgCatalogScope(uow.resolve)
   const state = await uow.run((tx) => catalog.forTransaction(tx).operations(false))

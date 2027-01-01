@@ -1,5 +1,7 @@
 # ClinicFlow Web
 
+**OC-07 · [G3 đã chốt 1.17A và 5.14A](Docs/process/evidence/oc07-g3-values-identity.md).** Đợt đầu dùng dữ liệu định danh đã đối chiếu, không bật ảnh căn cước. Bài thử ảnh chỉ dùng dữ liệu giả cô lập. Xem [kiểm quyền trước khi chạy UAT](deploy/uat/README.md). Báo cáo giá trị chỉ dùng nội bộ, còn chờ kiểm tải đích.
+
 [Chuẩn bị VPS và CI/CD thử](deploy/uat/README.md) · [27 kịch bản nghiệm thu 9.4](Docs/process/evidence/oc07-94-vps.md)
 
 Dùng Node.js 24.21.0, npm 12.2.2 và Docker Desktop ở chế độ Linux containers. Từ thư mục dự án, chạy PowerShell.

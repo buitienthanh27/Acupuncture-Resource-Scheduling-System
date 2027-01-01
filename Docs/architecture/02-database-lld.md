@@ -1,5 +1,7 @@
 # 02. Database Low-Level Design (LLD) — Thiết Kế Chi Tiết Cơ Sở Dữ Liệu PostgreSQL 18
 
+**OC-07 · 5.14A.** [Phạm vi đợt đầu](../process/evidence/oc07-g3-values-identity.md) giữ 097 và hai bảng `patient_identity_images`, `patient_image_events` để tương thích. Vai trò web không được quyền bảng hoặc cột, kể cả sau phục hồi. Quyền tra cứu số định danh độc lập. Đối chiếu [ACL trước khởi động](../../deploy/uat/README.md) sau khi nạp dữ liệu thử hoặc thay đổi quyền.
+
 **[OC-07 · 28/12/2026](../process/oc07-gates-local.md)** · 1.8A và 1.11A giữ một chuỗi migration SQL cho cài mới và nâng cấp, [39 migration và 54 bảng web](../process/evidence/oc07-53-upgrade-restore.md). Giữ phiên bản lịch, mốc gốc, liên kết định danh, quyền theo vị trí và nhật ký. 1.19A chỉ dùng 7 ngày lịch làm mặc định khi tạo mới.
 
 **OC-07 · 4.43 · PostgreSQL thử.** [Migration 087](../../src/backend/infrastructure/database/migrations/087_calendar_period_versions.sql) giữ bản lịch trong `operating_calendar_versions` và cách tính kỳ trong `record_period_policy_versions`. Hai bảng thuộc resources-catalog, khóa chính riêng theo phiên bản. Khi đổi cấu hình, trigger lưu bản mới dưới cùng khóa `clinic_operational_state`. Tài khoản chạy ứng dụng chỉ đọc hai bảng lịch sử. Chỉ mục `(effective_at, version)` phục vụ đọc chính sách tại lúc mở và các lần đổi đến mốc đối chiếu. [Giới hạn dữ liệu cũ và đo truy vấn](../process/evidence/oc07-calendar-period-versions.md).
