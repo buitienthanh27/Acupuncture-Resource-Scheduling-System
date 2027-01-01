@@ -90,7 +90,22 @@ try {
   await p.waitForFunction(() => !!document.querySelector('main'))
   grants = ['ADD']
   await change(add, 403)
+  await post('access', target, 403)
   policy = { maxBytes: 100000, retainUntil: Date.now() + 3600000 }
+  const access = async () => (await post('access', target)).json()
+  await post('access', { ...target, patientId: randomUUID() }, 403)
+  await post('access', { ...target, patientVersion: target.patientVersion + 1 }, 409)
+  await post('access', { ...target, grants: ['VIEW'] }, 422)
+  assert.deepEqual(await access(), {
+    imageVersion: 0,
+    add: true,
+    view: false,
+    replace: false,
+    remove: false,
+    history: false,
+    maxBytes: policy.maxBytes,
+    validForMs: null
+  })
   await post('change', add, 403, { 'X-CSRF-Token': 'missing' })
   await post('change', add, 401, { 'X-ClinicFlow-Viewer': randomUUID() })
   await change({ ...add, patientId: randomUUID() }, 403)
@@ -119,10 +134,22 @@ try {
   )
   for (const rights of [['ADD'], ['FULL_NUMBER'], ['VIEW'], ['HISTORY']]) {
     grants = rights
+    if (rights.includes('FULL_NUMBER') || rights.includes('VIEW')) await post('access', target, 403)
+    else assert.equal((await access()).view, false)
     await check(read, 403)
     await check(small, 403)
   }
   grants = ['FULL_NUMBER', 'VIEW']
+  const boundStation = station
+  station = randomUUID()
+  await post('access', target, 403)
+  await check(small, 403)
+  station = boundStation
+  const visible = await access()
+  assert.ok(visible.validForMs > 0 && visible.validForMs <= 3600000)
+  assert.equal(visible.imageVersion, 1)
+  assert.equal(visible.view, true)
+  assert.equal(visible.history, false)
   for (const input of [read, small]) {
     const r = await check(input)
     assert.equal(r.headers()['content-type'], 'image/png')
@@ -134,6 +161,7 @@ try {
   }
   const other = await login('doctor')
   await other.post('read', small, 403)
+  await other.post('access', target, 403)
   await check({ ...read, imageVersion: 0 }, 409)
   await check({ ...read, patientId: randomUUID() }, 403)
   await post('history', target, 403)
@@ -205,6 +233,8 @@ try {
     "UPDATE patient_identity_images SET recovery_epoch=$2,expires_at=now()-interval '1 second' WHERE patient_id=$1",
     [patient, db.epoch]
   )
+  assert.equal((await access()).view, false)
+  assert.equal((await access()).validForMs, null)
   await check({ ...small, imageVersion: 4 }, 409)
   grants = ['REPLACE']
   await change({ ...replace, imageVersion: 4 }, 409)

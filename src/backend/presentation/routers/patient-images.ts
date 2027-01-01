@@ -11,7 +11,9 @@ const command = z.discriminatedUnion('action', [
 ])
 const read = revision.extend({ size: z.enum(['VIEW', 'THUMBNAIL']) })
 
-export function patientImageRouter<Credential>(bind: (credential: Credential) => ReturnType<typeof patientImages>) {
+export function patientImageRouter<Credential>(
+  bind: (credential: Credential, activity: boolean) => ReturnType<typeof patientImages>
+) {
   const router = express.Router({ strict: true, caseSensitive: true })
   router.use((req, res, next) => {
     res.set({
@@ -24,19 +26,22 @@ export function patientImageRouter<Credential>(bind: (credential: Credential) =>
     next()
   })
   const small = express.json({ limit: '2kb', inflate: false })
+  router.post('/access', small, async (req, res) => {
+    res.json(await bind(res.locals.credential, false).access(res.locals.credential.subject, target.parse(req.body)))
+  })
   router.post('/change', express.json({ limit: '2mb', inflate: false }), async (req, res) => {
     const input = command.parse(req.body)
     const data = input.action === 'DELETE' ? input : { ...input, bytes: Buffer.from(input.bytes, 'base64') }
-    res.json(await bind(res.locals.credential).change(res.locals.credential.subject, data))
+    res.json(await bind(res.locals.credential, true).change(res.locals.credential.subject, data))
   })
   router.post('/read', small, async (req, res) => {
     const { size, ...input } = read.parse(req.body)
-    const bytes = await bind(res.locals.credential).read(res.locals.credential.subject, input, size)
+    const bytes = await bind(res.locals.credential, true).read(res.locals.credential.subject, input, size)
     res.set({ 'Content-Type': 'image/png', 'Content-Security-Policy': "default-src 'none'; sandbox" })
     res.end(Buffer.from(bytes))
   })
   router.post('/history', small, async (req, res) => {
-    res.json(await bind(res.locals.credential).history(res.locals.credential.subject, target.parse(req.body)))
+    res.json(await bind(res.locals.credential, true).history(res.locals.credential.subject, target.parse(req.body)))
   })
   return router
 }

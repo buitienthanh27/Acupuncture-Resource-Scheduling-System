@@ -1,12 +1,12 @@
-# OC-07 · 44 mục còn mở trước khi xét phát hành
+# OC-07 · 43 mục còn mở trước khi xét phát hành
 
-Cập nhật ngày 01/01/2027. [6.15 và 8.18 đã kiểm](oc07-image-restore-values.md). [Rà đủ 73 mã sau fff666d](oc07-fff666d-local.md). Các mục 8.8, 8.10, 8.23 và 8.24 có thêm kiểm tại máy. Vẫn cần kho độc lập, thiết bị đích và đối chiếu trực tiếp.
+Cập nhật ngày 01/01/2027. [7.36 đạt local, 5.14 còn G3](oc07-736-identity.md). [6.15 và 8.18 đã kiểm](oc07-image-restore-values.md). [Rà đủ 73 mã sau fff666d](oc07-fff666d-local.md). Các mục 8.8, 8.10, 8.23 và 8.24 có thêm kiểm tại máy. Vẫn cần kho độc lập, thiết bị đích và đối chiếu trực tiếp.
 
 [Phạm vi đợt đầu](../oc07-first-release.md) · `npm run review:scope` đối chiếu các mã còn mở với [sổ hiện trường](oc07-onsite-remaining.md) và [6 mã hỗn hợp](oc07-mixed-audit.md). [Bằng chứng db628c4](oc07-db628c4-local.md).
 
-Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005) ngày 30/12/2026. Sau 1.6A và [12 mục giá dịch vụ](oc07-service-values.md) và [4.27](oc07-427-identity-image.md), có 216/260 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md), [7.56–7.59 kiểm ngày 30/12](oc07-p1-web.md) và [7.60 giữ chỗ chuyển giường](oc07-transfer-hold.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
+Đối chiếu [tasks.md](../../../openspec/changes/enable-multi-workstation-clinic-workflow/tasks.md) sau mốc [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005) ngày 30/12/2026. Sau 1.6A và [12 mục giá dịch vụ](oc07-service-values.md) và [4.27](oc07-427-identity-image.md), có 217/260 mục đã đánh dấu, gồm [7.55](oc07-paper-preflight.md), [7.56–7.59 kiểm ngày 30/12](oc07-p1-web.md) và [7.60 giữ chỗ chuyển giường](oc07-transfer-hold.md). [14 quyết định A](../oc07-gates-local.md) đã được chốt. Hoàn thành rà chuyển tiếp 1.7–1.10 và duyệt 1.12 theo nhóm local. [Bằng chứng](oc07-gates-checks.md) và [phiếu diễn tại cơ sở](oc07-gates-trial.md). Mỗi mã còn mở xuất hiện một lần theo điều kiện chính cần bổ sung. Xem [hồ sơ kỹ thuật 9.4](oc07-94-local.md) và [phạm vi đợt đầu](../current.md#oc07-local-first).
 
-[Tách riêng các mục cần hiện trường](oc07-onsite-remaining.md) · **34 mục** chờ bằng chứng, hạ tầng hoặc kiểm thực tế. **3 mục** thuộc các cổng phát hành. **1 mục** mở lại toàn phần. **6 mục** có phần được mở lại và phần đã kiểm. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
+[Tách riêng các mục cần hiện trường](oc07-onsite-remaining.md) · **34 mục** chờ bằng chứng, hạ tầng hoặc kiểm thực tế. **3 mục** thuộc các cổng phát hành. **6 mục** có phần được mở lại và phần đã kiểm. Đếm theo đầu việc, không dùng làm tỷ lệ sẵn sàng phát hành.
 
 | Nhóm | Mã | Việc cần làm để nghiệm thu |
 | --- | --- | --- |
@@ -16,9 +16,8 @@ Cập nhật ngày 01/01/2027. [6.15 và 8.18 đã kiểm](oc07-image-restore-va
 | Cần bằng chứng | 1.11 | Đã chốt trạng thái từng ADR. Chờ thử chứng thư trên hai thiết bị, hai mạng, đối chiếu migration và cấu hình đích trước khi đồng bộ bản chuẩn. |
 | Cần bằng chứng | 1.16 | Đã có nguyên tắc tệp và bằng chứng Excel local. Kiểm mẫu ẩn danh, hai trạm, thời điểm nhận tệp, thu hồi và nhắc xuất lại. |
 | Mở lại một phần | 1.14, 8.15 | [Sao chép và đối chiếu thủ công](oc07-legacy-clipboard.md) theo W9 vẫn cần kiểm ở đầu nhận thực tế. Chỉ thử bằng dữ liệu giả. Cần đầu đọc và chính sách ảnh. |
-| Mở lại một phần | 5.14 | [Đã thử định danh, ảnh, hạn đọc và xóa](oc07-image-restore-values.md). Chờ G3 và chính sách giữ, xóa trên bản sao. |
+| Mở lại một phần | 5.14 | [Đã kiểm 096 → 097, QR, quyền ảnh, hạn đọc và xóa](oc07-736-identity.md). Chờ G3 và chính sách giữ, xóa trên bản sao. |
 | Mở lại một phần | 1.17 | [Kiểm POS-19-S3](../../../tests/unit/oc07-staff-priority.test.ts) về số lần đổi nhân viên vẫn áp dụng. Kiểm POS-21-S6 cục bộ, còn rà ADR-0005 tại G3. |
-| Mở lại | 7.36 | QR và ảnh căn cước cần mẫu giả, máy quét, quyền và thời hạn giữ. Phần nhập tay và quyền xem đợt không phụ thuộc ảnh. |
 | Mở lại một phần | 1.20, 8.20 | Đối chiếu giá theo mẫu thực tế và ba kỳ ở 1.20, 8.20. |
 | VPS và phục hồi | 8.8 | [OneDrive Microsoft 365 tổ chức](oc07-onedrive.md). Cần kho thử riêng và đối chiếu trên đầu nhận thật. |
 | VPS và phục hồi | 1.18, 8.1, 8.2, 8.3, 8.4, 8.6, 8.7, 8.21 | Đã [kiểm mTLS từ một PC qua Internet](oc07-94-vps.md#kiểm-vps-thử-qua-internet--29122026) trên máy dùng chung. Chờ máy và hai mạng đích để kiểm cài, nâng cấp, quay lui, khởi động lại, HTTPS, gia hạn, API và SSE. Không restart host có Transport. |
@@ -50,9 +49,9 @@ Ngày 29/12, chuyển 1.14, 1.17, 5.14, 6.15 và 8.15 sang nhóm ghép phần ho
 
 ## Phân loại theo điều kiện còn thiếu
 
-**216/260 đã hoàn tất.** [5.24, 7.40, 7.42 và 7.46](oc07-machine-period-switches.md) · [6.18, 6.21 và 8.17](oc07-report-stations-values.md) · [Danh sách theo điều kiện](oc07-onsite-remaining.md) · Sau 1.6A đã kiểm [giá và giao tệp](oc07-service-values.md) và [quyền ảnh](oc07-427-identity-image.md).
+**217/260 đã hoàn tất.** [5.24, 7.40, 7.42 và 7.46](oc07-machine-period-switches.md) · [6.18, 6.21 và 8.17](oc07-report-stations-values.md) · [Danh sách theo điều kiện](oc07-onsite-remaining.md) · Sau 1.6A đã kiểm [giá và giao tệp](oc07-service-values.md) và [quyền ảnh](oc07-427-identity-image.md).
 
-- **7 mục mở lại** gồm 1 toàn phần và 6 còn một phần. Trong đó 4 mục cần mẫu thật đã ẩn danh hoặc đối chiếu bên nhận.
+- **6 mục mở lại một phần**. Trong đó 4 mục cần mẫu thật đã ẩn danh hoặc đối chiếu bên nhận.
 - **34 mục cần điều kiện thực tế** gồm 10 mục chờ bằng chứng hoặc duyệt bản đích (kể cả 5.3), 14 mục máy chủ và phục hồi, 10 mục thiết bị, tải hoặc nghiệm thu của người dùng.
 - **3 mục phát hành** gồm 9.4–9.6. G5 đạt là một phần của 9.4. Không tự quyết định G6, chuyển dữ liệu hoặc ký nghiệm thu.
 

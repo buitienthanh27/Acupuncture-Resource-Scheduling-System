@@ -1,0 +1,109 @@
+.body,
+.person,
+.body label,
+.body li,
+.preview {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.body {
+  margin: 18px 0;
+  gap: 16px;
+}
+.person {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--cf-rule);
+}
+.person strong {
+  font-size: 17px;
+}
+.body span,
+.body small {
+  color: var(--cf-secondary);
+  font-size: 14px;
+}
+.body .picker,
+.body textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  padding: 10px;
+  color: var(--cf-text);
+  font: inherit;
+  background: var(--cf-surface);
+}
+.body .picker:focus-within,
+.body textarea:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.body .picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 5px;
+  overflow-wrap: anywhere;
+}
+.picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.body .picker span:first-child {
+  flex-shrink: 0;
+  background: var(--cf-tint);
+  color: var(--cf-green);
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.body canvas {
+  justify-self: center;
+  max-width: 100%;
+  max-height: 34dvh;
+  object-fit: contain;
+  border-radius: 9px;
+}
+.body ol {
+  max-height: min(260px, 34dvh);
+  overflow: auto;
+  padding: 0;
+  margin: 0;
+}
+.body li {
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+  border-top: 1px solid var(--cf-rule);
+}
+.body [role='alert'],
+.actions .remove {
+  color: var(--cf-danger);
+}
+.actions button.primary {
+  background: var(--cf-green);
+  color: white;
+  border-color: var(--cf-green);
+}
+.actions button:first-child.remove {
+  margin-right: auto;
+}
+@media (max-width: 410px) {
+  .actions button {
+    flex: auto;
+    padding: 0 10px;
+  }
+  .body {
+    gap: 12px;
+  }
+}

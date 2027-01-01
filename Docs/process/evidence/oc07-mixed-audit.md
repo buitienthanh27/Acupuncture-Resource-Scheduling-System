@@ -27,11 +27,11 @@ Bổ sung sau c7164ce cho 5.24, 6.21, 7.46 và 8.15 · [Tải bản trước, xu
 
 | Mục | Phần áp dụng đã đối chiếu | Điều kiện giữ mở |
 | --- | --- | --- |
-| 1.14 | Nhập định danh thủ công, tìm đúng người, W9 không tự kết nối hệ thống khác | Mẫu liên hệ hai hệ thống, QR và ảnh |
+| 1.14 | Nhập định danh thủ công, tìm đúng người, W9 không tự kết nối hệ thống khác | Mẫu liên hệ hai hệ thống và đầu đọc tại cơ sở |
 | 8.15 | Hồ sơ được giao → Sao chép dữ liệu → chọn trường → kiểm bên nhận → xác nhận. Thử chặn clipboard, chọn tay, hủy, mất phản hồi, đổi ngày, quyền chỉ đọc và thu hồi | Đầu đọc và thao tác trên phần mềm thật |
 | 1.20 | POS-28, POS-29 xác nhận hướng dẫn có phân công, phân biệt quyền ghi hộ, kiểm chồng pha có giám sát và xung đột trực tiếp. W9 chỉ ghi biên nhận nội bộ | G2 đối chiếu ví dụ có và không cho phép, mẫu đích và quy tắc giá tại cơ sở |
 | 8.20 | Ba kỳ, sửa qua mốc, xác nhận lưu tệp và xác nhận nhập theo trường riêng như trên | Tổng tiền và dữ liệu tại bên nhận |
-| 5.14 | [Migration 097 và kiểm quyền API với ảnh giả](oc07-image-restore-values.md). Định danh giữ nguyên khi thay hoặc xóa ảnh | G3, chính sách xử lý và xóa ở bản sao, quyền và thời hạn lưu |
+| 5.14 | [Nâng cấp, quay lui 097, kiểm quyền API và Chrome](oc07-736-identity.md). Định danh giữ nguyên khi thay hoặc xóa ảnh | G3, chính sách xử lý và xóa ở bản sao, quyền và thời hạn lưu |
 | 1.17 | [Số lần đổi người, hai phiên bản giá và chế độ phân bổ khi khôi phục](oc07-image-restore-values.md) | G3 duyệt ADR-0005, phạm vi và mức tải thực |
 
 ## Căn cứ và cách tái hiện

@@ -1,3 +1,4 @@
+import type { ScanPreview } from '../../types/patientIdentity.type'
 import LocalDateField from '../../components/LocalDateField'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import usePatientFieldErrors from '../../hooks/usePatientFieldErrors'
@@ -13,6 +14,7 @@ import s from './WebDesk.module.css'
 const empty: Draft = { displayName: '', phone: '', birthYear: '', birthDate: '', unknown: false }
 
 export function WebPatientForm({
+  scan,
   user,
   state,
   term,
@@ -24,6 +26,7 @@ export function WebPatientForm({
   canLookup,
   canReceive
 }: {
+  scan?: ScanPreview | undefined
   user: Session
   state: DeskState
   term: string
@@ -40,12 +43,13 @@ export function WebPatientForm({
   const nameField = useRef<HTMLInputElement>(null)
   const [draft, set, restored] = useEditorState<Draft>('patients-create-draft', {
     ...empty,
-    displayName: /\p{L}/u.test(term) ? term : ''
+    birthDate: scan?.fields.birthDate ?? '',
+    displayName: scan?.fields.displayName ?? (/\p{L}/u.test(term) ? term : '')
   })
-  const [number, setNumber] = useState('')
-  const [review, setReview] = useState<Review | null>(null),
-    [seen, setSeen] = useState(0)
-  const [matchedNumber, foundNumber] = useState(false)
+  const [number, setNumber] = useState(scan?.fields.nationalId ?? '')
+  const [review, setReview] = useState<Review | null>(scan?.review ?? null),
+    [seen, setSeen] = useState(scan?.review.items.length ?? 0)
+  const [matchedNumber, foundNumber] = useState(scan?.review.items.some((p) => p.numberMatched) ?? false)
   const [notice, report] = useState(''),
     [loading, wait] = useState(false)
   const [fileOnly, setFileOnly] = useEditorState('patients-create-file-only', !arrive)
@@ -182,6 +186,10 @@ export function WebPatientForm({
   return (
     <dialog ref={ref} {...drawer.bind} className={s.drawer} aria-labelledby='web-patient-title'>
       <form
+        onKeyDown={(e) => {
+          // A reader can emit CR followed by LF. Require an explicit save action.
+          if (scan && e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault()
+        }}
         onSubmit={(e) => {
           e.preventDefault()
           if (busy || loading || missing || closed || matchedNumber || review?.cursor) return
@@ -212,6 +220,11 @@ export function WebPatientForm({
           </button>
         </header>
         <div className={s.drawerBody}>
+          {scan && !restored && !matched && (
+            <p role='status' className={s.subtle}>
+              Đã đọc QR · Kiểm tra thông tin trước khi lưu.
+            </p>
+          )}
           {restored && (
             <p role='status' className={s.subtle}>
               Đã khôi phục nháp. Nhập lại số căn cước nếu cần và đối chiếu trước khi lưu.

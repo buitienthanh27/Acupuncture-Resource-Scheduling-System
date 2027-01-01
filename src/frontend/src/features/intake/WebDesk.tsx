@@ -1,3 +1,5 @@
+import PatientQrReader from '../../components/PatientQrReader'
+import type { ScanPreview } from '../../types/patientIdentity.type'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { navigateResults } from '../../utils/navigateResults'
 import WorkstationHeader from '../../components/WorkstationHeader'
@@ -96,6 +98,14 @@ export function WebDesk({
   const [person, pick] = useState<Person>(),
     [visit, openVisit] = useState<{ visitId: string; displayName: string; internalCode: string }>()
   const [create, setCreate] = useEditorState('patients-create-open', false)
+  const [scanning, scan] = useState(false)
+  const [preview, fill] = useState<ScanPreview>()
+  useEffect(() => {
+    if (!create) fill(undefined)
+  }, [create])
+  useEffect(() => {
+    if (!state?.qr || stationError) scan(false)
+  }, [state?.qr, stationError])
   const [writing, setWriting] = useState(false),
     [pending, uncertain] = useState<Submission>()
   const [canRetry, setCanRetry] = useState(false)
@@ -104,6 +114,7 @@ export function WebDesk({
   const [focusSearch, returnFocus] = useState(0)
   const resultsRef = useRef<HTMLElement>(null)
   const openedBy = useRef<HTMLButtonElement | null>(null)
+  const ignoreScan = useRef(false)
   const searchRef = useRef<HTMLInputElement>(null),
     writeLock = useRef(false)
   const { ask, modal } = useConfirmation(writing || locking)
@@ -643,7 +654,31 @@ export function WebDesk({
           aria-busy={searching && !fetchError}
           aria-describedby='patient-search-help'
           autoComplete='off'
-          onChange={(e) => searchFor(e.target.value)}
+          onBlur={() => {
+            ignoreScan.current = false
+          }}
+          onKeyDown={(e) => {
+            if (ignoreScan.current && (e.key === 'Enter' || e.key === 'Escape')) {
+              e.preventDefault()
+              ignoreScan.current = false
+            }
+          }}
+          onPaste={(e) => {
+            if (!e.clipboardData.getData('text').includes('|')) return
+            e.preventDefault()
+            report('Dùng Quét QR hoặc nhập tay thông tin tìm kiếm.')
+          }}
+          onChange={(e) => {
+            if (ignoreScan.current) return
+            if (e.target.value.includes('|')) {
+              // Discard the rest of a keyboard scan if it reached the search field.
+              ignoreScan.current = e.target.value.endsWith('|')
+              searchFor('')
+              report('Dùng Quét QR hoặc nhập tay thông tin tìm kiếm.')
+              return
+            }
+            searchFor(e.target.value)
+          }}
         />
         <small id='patient-search-help' role='status'>
           {searching && !fetchError && (directory || term)
@@ -651,6 +686,11 @@ export function WebDesk({
             : 'Cũng có thể tìm theo điện thoại, ngày sinh hoặc căn cước.'}
         </small>
       </label>
+      {state?.qr && canLookup && can('CREATE_PATIENT') && (
+        <button type='button' disabled={!!pending || writing || locking || !!stationError} onClick={() => scan(true)}>
+          Quét QR
+        </button>
+      )}
       {can('CREATE_PATIENT') && (
         <button
           className={tab === 'desk' && term.trim() && directory?.items.length ? undefined : base.primary}
@@ -970,8 +1010,27 @@ export function WebDesk({
           }}
         />
       )}
+      {scanning && !create && state?.qr && canLookup && can('CREATE_PATIENT') && !stationError && (
+        <PatientQrReader
+          key={state.epoch + ':' + state.configVersion}
+          user={user}
+          today={localDay.format(state.now)}
+          version={state.configVersion}
+          close={() => scan(false)}
+          manual={() => {
+            scan(false)
+            setCreate(true)
+          }}
+          finish={(result) => {
+            scan(false)
+            fill(result)
+            setCreate(true)
+          }}
+        />
+      )}
       {state && create && can('CREATE_PATIENT') && (
         <WebPatientForm
+          scan={preview}
           user={user}
           state={state}
           arrive={tab === 'desk'}

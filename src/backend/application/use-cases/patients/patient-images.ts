@@ -10,7 +10,12 @@ type Command = Target & { imageVersion: number } & (
 type Authorized = ImageAccess & { policy: NonNullable<ImageAccess['policy']> }
 
 export function patientImages(uow: UnitOfWork, store: PatientImages) {
-  async function authorize(tx: Tx, session: string, target: Target, action: ImageAction): Promise<Authorized> {
+  async function authorize(
+    tx: Tx,
+    session: string,
+    target: Target,
+    action: ImageAction | 'ACCESS'
+  ): Promise<Authorized> {
     const a = await store.authorize(tx, session, target.patientId)
     requireFact(
       a && a.accountId && a.stationId && a.position === 'RECEPTION' && a.patientId === target.patientId,
@@ -18,7 +23,12 @@ export function patientImages(uow: UnitOfWork, store: PatientImages) {
     )
     const viewing = action === 'VIEW' || action === 'THUMBNAIL'
     requireFact(
-      viewing ? a.grants.includes('VIEW') && a.grants.includes('FULL_NUMBER') : a.grants.includes(action),
+      action === 'ACCESS'
+        ? a.grants.some((g) => ['ADD', 'DELETE', 'REPLACE', 'HISTORY'].includes(g)) ||
+            (a.grants.includes('VIEW') && a.grants.includes('FULL_NUMBER'))
+        : viewing
+          ? a.grants.includes('VIEW') && a.grants.includes('FULL_NUMBER')
+          : a.grants.includes(action),
       'FORBIDDEN'
     )
     const policy = a.policy
@@ -29,7 +39,8 @@ export function patientImages(uow: UnitOfWork, store: PatientImages) {
         Number.isSafeInteger(policy.retainUntil),
       'FORBIDDEN'
     )
-    if (action !== 'DELETE' && action !== 'HISTORY') requireFact(policy.retainUntil > a.now, 'FORBIDDEN')
+    if (action !== 'ACCESS' && action !== 'DELETE' && action !== 'HISTORY')
+      requireFact(policy.retainUntil > a.now, 'FORBIDDEN')
     requireFact(a.patientVersion === target.patientVersion, 'STALE_REVISION')
     return { ...a, policy: { ...policy } }
   }
@@ -61,6 +72,25 @@ export function patientImages(uow: UnitOfWork, store: PatientImages) {
     })
   }
   return {
+    access(session: string, target: Target) {
+      return uow.run(async (tx) => {
+        const a = await authorize(tx, session, target, 'ACCESS')
+        const { version, expiresAt } = await store.lock(tx, target.patientId)
+        const exists = expiresAt !== null
+        const valid = a.policy.retainUntil > a.now && (!exists || expiresAt > a.now)
+        const has = (grant: ImageAccess['grants'][number]) => a.grants.includes(grant)
+        return {
+          imageVersion: version,
+          view: exists && valid && has('VIEW') && has('FULL_NUMBER'),
+          add: valid && !exists && has('ADD'),
+          replace: valid && exists && has('REPLACE'),
+          remove: exists && has('DELETE'),
+          history: has('HISTORY'),
+          maxBytes: Math.min(a.policy.maxBytes, 1_500_000),
+          validForMs: valid && exists ? Math.min(expiresAt, a.policy.retainUntil) - a.now : null
+        }
+      })
+    },
     change(session: string, input: Command) {
       return uow.run(async (tx) => {
         const { patientId, action } = input

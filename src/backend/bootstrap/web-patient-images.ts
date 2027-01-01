@@ -21,13 +21,14 @@ export interface WebImagePolicy {
 }
 
 export function webPatientImages(pg: PgUnitOfWork, sessions: WithWebSession, policy: WebImagePolicy) {
-  return patientImageRouter<WebCredential>((credential) => {
+  return patientImageRouter<WebCredential>((credential, activity) => {
     const current = new WeakMap<Tx, { actor: ActivePosition; stationId: string }>()
     const store = new PgPatientImages(
       pg.resolve,
       async (tx, subject, patientId, epoch) => {
         const ctx = current.get(tx)
         if (!ctx || subject !== ctx.actor.accountId || ctx.actor.position !== 'RECEPTION') return null
+        if (ctx.actor.actions && !ctx.actor.actions.includes('LOOKUP')) return null
         const grant = await policy.authorize(tx, ctx.actor, ctx.stationId, patientId, epoch)
         if (!grant) return null
         return {
@@ -43,7 +44,7 @@ export function webPatientImages(pg: PgUnitOfWork, sessions: WithWebSession, pol
     return patientImages(
       {
         run: (work) =>
-          sessions.execute({ ...credential, action: 'READ_DETAIL' }, true, (tx, actor, { stationId }) => {
+          sessions.execute({ ...credential, action: 'READ_DETAIL' }, activity, (tx, actor, { stationId }) => {
             current.set(tx, { actor, stationId })
             return work(tx)
           })

@@ -56,7 +56,8 @@ export function clinicalFlow(
   catalog: PgCatalogScope,
   referrals: ReferralDependencies,
   entryTargets?: ReturnType<typeof webLegacyEntry>['targets'],
-  periodPolicy?: WebPeriodPolicy
+  periodPolicy?: WebPeriodPolicy,
+  imageAccess = false
 ): FlowApi<Tx> {
   const db = uow.resolve
   const clinical = new PgClinicalReader(db)
@@ -237,6 +238,14 @@ export function clinicalFlow(
         }
       }
       const result = await flow.read(tx, actor, id)
+      if (!id && actor.position === 'RECEPTION' && (!actor.actions || actor.actions.includes('LOOKUP'))) {
+        const settings = await new PgSettings(db).read(tx, false)
+        return {
+          ...result,
+          qr: settings.qr && (!actor.actions || actor.actions.includes('CREATE_PATIENT')),
+          imageAccess: imageAccess && (!actor.actions || actor.actions.includes('READ_DETAIL'))
+        }
+      }
       if (id && actor.position === 'RECEPTION')
         return {
           ...result,
@@ -265,7 +274,15 @@ export function clinicalFlow(
       return { proposal: summary.proposal, plan: summary.immediate[0] }
     },
     search: (tx, actor, term, page) => bind(tx, actor).flow.search(tx, actor, term, page),
-    duplicates: (tx, actor, input) => bind(tx, actor).flow.duplicates(tx, actor, input),
+    async duplicates(tx, actor, input) {
+      if (input.qrVersion !== undefined) {
+        const flags = await new PgSettings(db).read(tx, false)
+        check(flags.qr, 'FEATURE_DISABLED')
+        check(flags.version === input.qrVersion, 'STALE_REVISION')
+        check(!!input.nationalId && !!input.birthDate, 'INVALID_DATA')
+      }
+      return bind(tx, actor).flow.duplicates(tx, actor, input)
+    },
     today: (tx, actor, input) => bind(tx, actor).flow.today(tx, actor, input),
     book: (tx, actor, query) => bind(tx, actor).flow.book(tx, actor, query),
     async activity(tx, actor, query) {

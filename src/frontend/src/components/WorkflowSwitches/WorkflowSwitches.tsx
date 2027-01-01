@@ -3,6 +3,7 @@ import { ToggleSwitch } from '../../shared/ui/ToggleSwitch'
 import s from '../../features/account/System.module.css'
 
 const switches = [
+  ['qr', 'Quét QR căn cước', 'Tắt quét vẫn cho phép nhập tay.'],
   ['history', 'Nhập lịch sử Excel', 'Vẫn tra được lịch sử đã nhập.'],
   ['simulation', 'Mô phỏng công suất', 'Dự báo ca thực tế vẫn hoạt động.'],
   ['services', 'Báo cáo giá trị dịch vụ', 'Tắt xem và xuất tệp, vẫn lưu căn cứ.'],

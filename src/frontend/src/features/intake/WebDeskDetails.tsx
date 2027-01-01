@@ -3,6 +3,7 @@ import PatientSummaryPanel, { PatientHeading } from '../../components/PatientSum
 import { Icon } from '../resources/Art'
 import usePatientActivity from '../../hooks/usePatientActivity'
 import { participationRoles } from '../../utils/participationRoles'
+import PatientImageActions from '../../components/PatientImageActions'
 import LocalDateField from '../../components/LocalDateField'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DeskModal } from '../Confirmation'
@@ -154,6 +155,14 @@ export function PersonPanel({
           <p>
             Liệu trình · Đã thực hiện {course.progress.completed}/{course.progress.total} buổi
           </p>
+        )}
+        {state.imageAccess && person.active && can('LOOKUP') && can('READ_DETAIL') && (
+          <PatientImageActions
+            key={user.id + ':' + person.id + ':' + person.version + ':' + state.configVersion}
+            user={user}
+            person={person}
+            busy={busy}
+          />
         )}
         {person.hasNumber && person.active && can('CORRECT_PATIENT_NUMBER') && can('LOOKUP') && can('READ_DETAIL') && (
           <button disabled={busy} onClick={() => showNumberForm('CORRECT')}>

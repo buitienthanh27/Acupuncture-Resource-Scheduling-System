@@ -34,6 +34,7 @@ export type CourseTrackingQuery = {
 }
 export type DirectoryPage = { offset: number; limit: number; afterCode?: string | undefined }
 export type DuplicateReview = {
+  qrVersion?: number | undefined
   displayName: string
   phone?: string | undefined
   birthYear?: number | undefined

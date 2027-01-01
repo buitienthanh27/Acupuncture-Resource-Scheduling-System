@@ -12,7 +12,7 @@
 
 [Migration 097](../../../src/backend/infrastructure/database/migrations/097_patient_identity_images.sql) bổ sung hai bảng, không tự sao chép giấy tờ hoặc cấp quyền nghiệp vụ. Tệp ảnh và hình nhỏ cùng phiên bản. Xóa cả hai trong một giao dịch, giữ mốc phiên bản để yêu cầu cũ không thể gắn lại ảnh. Nhật ký riêng lưu hành động, người, trạm, hồ sơ, phiên bản, giờ và lý do xóa. Vai trò chạy ứng dụng không có quyền sửa, xóa nhật ký hoặc đổi mốc phục hồi của ảnh.
 
-**Chỉ bài kiểm tra truyền chính sách giả vào máy chủ.** Không có công tắc tự bật khi khởi chạy web hoặc khi đăng nhập quản trị. Chưa có giao diện thu ảnh. [Bộ thử Chrome](../../../scripts/oc07-patient-images.mjs) đăng nhập qua giao diện, dùng phiên của trình duyệt để gọi API thật. [Bộ chuyển đổi thử](../../../scripts/demo/identity-images.mjs) dùng sharp, chỉ nhận PNG/JPEG, giới hạn đầu vào, số điểm ảnh và một khung, mã hóa lại dạng PNG không kèm EXIF. Không đưa tệp hoặc căn cước vào URL.
+**Chỉ bài kiểm tra truyền chính sách giả vào máy chủ.** Không có công tắc tự bật khi khởi chạy web hoặc khi đăng nhập quản trị. Giao diện kiểm thử đã được bổ sung [ở 7.36](oc07-736-identity.md). [Bộ thử Chrome](../../../scripts/oc07-patient-images.mjs) đăng nhập qua giao diện, dùng phiên của trình duyệt để gọi API thật. [Bộ chuyển đổi thử](../../../scripts/demo/identity-images.mjs) dùng sharp, chỉ nhận PNG/JPEG, giới hạn đầu vào, số điểm ảnh và một khung, mã hóa lại dạng PNG không kèm EXIF. Không đưa tệp hoặc căn cước vào URL.
 
 | Kiểm tra | Kết quả |
 | --- | --- |

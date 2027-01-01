@@ -40,6 +40,7 @@
     "test:web-upgrade": "npm run test:web-schema && node scripts/oc07-restore-drill.mjs",
     "test:web-schema": "npm run web:build && node --env-file=.env scripts/oc07-schema-check.mjs",
     "test:patient-images": "npm run web:build && node --env-file=.env scripts/oc07-patient-images.mjs",
+    "test:identity-ui": "npm run web:build && node --env-file=.env scripts/oc07-identity-ui.mjs",
     "bench:patient-images": "node --env-file=.env scripts/bench-patient-images.mjs",
     "bench:periods": "node --env-file=.env scripts/bench-record-periods.mjs",
     "test:insert-change": "npm run web:build && node --env-file=.env scripts/oc07-clinical-smoke.mjs --insert-handoff && node --env-file=.env scripts/oc07-clinical-smoke.mjs --insert-rule",

@@ -536,6 +536,7 @@ export function clinicalRoutes(flow: FlowApi<Tx>, sessions: WithWebSession, even
         displayName: text.max(120),
         phone: text.max(30).optional(),
         ...identity,
+        qrVersion: version.optional(),
         cursor: z
           .string()
           .regex(/^[\da-f-]{36}\.[\w-]{43}\.[\w-]{43}$/)

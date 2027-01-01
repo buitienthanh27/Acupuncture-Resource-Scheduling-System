@@ -31,6 +31,40 @@ async function check(upgrade){
       }
       const apply=()=>rehearseUpgrade(client,db,before)
       if(upgrade){
+        // Rehearse the exact boundary around 097 while keeping the canonical migration batch intact.
+        await mustRollback(async()=>{
+          await client.query("SELECT set_config('clinicflow.runtime_role',$1,true)",[db.role])
+          const imageStep='097_patient_identity_images'
+          const index=workstation.indexOf(imageStep)
+          assert.ok(index>0)
+          for(const name of workstation.slice(0,index))await client.query(sql[name])
+          const person=await client.query("SELECT id FROM patients WHERE internal_code='BN-008723'")
+          await client.query("INSERT INTO patient_national_ids(patient_id,national_id) VALUES($1,'000000000736')",[person.rows[0].id])
+          const checkId=async()=>{
+            const result=await client.query("SELECT count(*)=1 AS kept FROM patient_national_ids WHERE patient_id=$1 AND national_id='000000000736'",[person.rows[0].id])
+            assert.equal(result.rows[0].kept,true)
+          }
+          const absent=async()=>{
+            const {rows:[row]}=await client.query("SELECT to_regclass('patient_identity_images') IS NULL AND to_regclass('patient_image_events') IS NULL AS absent")
+            assert.equal(row.absent,true)
+            await checkId()
+          }
+          await absent()
+          await client.query('SAVEPOINT before_images')
+          await client.query(sql[imageStep])
+          await checkId()
+          const {rows:[access]}=await client.query(`SELECT EXISTS(SELECT FROM patient_identity_images) OR EXISTS(SELECT FROM patient_image_events) AS populated,
+            has_table_privilege($1,'patient_image_events','UPDATE,DELETE') AS mutate_log,
+            has_table_privilege($1,'patient_identity_images','DELETE') AS erase_row,
+            has_column_privilege($1,'patient_identity_images','recovery_epoch','UPDATE') AS rebind`,[db.role])
+          assert.deepEqual(access,{populated:false,mutate_log:false,erase_row:false,rebind:false})
+          await client.query('ROLLBACK TO before_images')
+          await absent()
+          await client.query(sql[imageStep])
+          await checkId()
+          throw Error('REHEARSED_097')
+        },/^Error: REHEARSED_097$/)
+        console.log('096 to 097, rollback and replay with an existing identifier, empty images, restricted SQL grants')
         for(const key of ['datasetId','epoch'])
           await mustRollback(()=>rehearseUpgrade(client,{...db,[key]:randomUUID()},before),/DATASET_OR_EPOCH_MISMATCH/)
         await mustRollback(async()=>{
@@ -105,7 +139,7 @@ async function check(upgrade){
   }finally{await db.close()}
 }
 
-const {migrations}=await loadWebMigrations()
+const {migrations,sql}=await loadWebMigrations()
 const fresh=await check(false)
 assert.deepEqual(await check(true),fresh)
 const result={postgres:18,batchSha256,migrations,profiles:localProfiles,

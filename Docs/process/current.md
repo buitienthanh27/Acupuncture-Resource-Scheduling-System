@@ -1,6 +1,6 @@
 # ClinicFlow · Quyết định đang áp dụng
 
-**01/01/2027 · OC-07.** [6.15 và 8.18 đạt local](evidence/oc07-image-restore-values.md). 216/260 mục đã kiểm, 44 còn mở. Chỉ bài thử cô lập truyền quyền và chính sách ảnh giả vào API. Không cấp quyền lưu ảnh trên web đang dùng. 5.14 còn quyết định lưu và xóa, 1.17 còn G3 duyệt ADR-0005.
+**01/01/2027 · OC-07.** [7.36 đạt local, 5.14 đã kiểm kỹ thuật](evidence/oc07-736-identity.md) · [6.15 và 8.18 đạt local](evidence/oc07-image-restore-values.md). 217/260 mục đã kiểm, 43 còn mở. Chỉ bài thử cô lập truyền quyền và chính sách ảnh giả vào API. Không cấp quyền lưu ảnh trên web đang dùng. 5.14 còn quyết định lưu và xóa, 1.17 còn G3 duyệt ADR-0005.
 
 **31/12/2026 · OC-07.** [Đối chiếu kỳ, cấu hình và máy](evidence/oc07-machine-period-switches.md) đạt local cho 5.24, 7.40, 7.42 và 7.46. Báo cáo giá trị đếm dòng, báo cáo ngày đếm lần thực hiện. Tách tiền máy riêng khỏi cảnh báo thiếu phân bổ.
 

@@ -1,29 +1,10 @@
 import { ApiError, request } from '../resources/api'
 import type { Session } from '../resources/resources'
 import type { Stamp } from '../clinical/types'
+import type { Person } from '../../types/patientIdentity.type'
+export type { Person, Review } from '../../types/patientIdentity.type'
 
-export type DeskState = Stamp & { accepting: boolean }
-export type Person = {
-  id: string
-  internalCode: string
-  displayName: string
-  version: number
-  active: boolean
-  needsBirthYear: boolean
-  birthYear?: number | null
-  birthDate?: string
-  phoneTail?: string
-  days?: string[]
-  numberMatched?: boolean
-  hasNumber?: boolean
-  currentVisit?: { id: string; status: string } | null
-  course?: {
-    id: string
-    status: string
-    version: number
-    progress?: { completed: number; total: number | null }
-  } | null
-}
+export type DeskState = Stamp & { accepting: boolean; qr?: boolean; imageAccess?: boolean }
 export type TodayFilter = 'OPEN' | 'COMPLETED' | 'LEFT' | 'RETURNING' | 'ALL'
 export type Arrival = {
   visitId: string
@@ -44,7 +25,6 @@ export type Today = {
   day: string
 }
 export type Directory = { items: Person[]; nextCode: string | null }
-export type Review = { items: Person[]; cursor: string | null; proof: string | null }
 export type Book =
   | ({ status: 'ACTIVE_VISIT' | 'RECHECK_REQUIRED' } & { visitId?: string })
   | {

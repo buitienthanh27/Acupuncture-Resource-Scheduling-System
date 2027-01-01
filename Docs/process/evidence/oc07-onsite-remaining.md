@@ -2,7 +2,7 @@
 
 Cập nhật ngày 01/01/2027. Chuyển [8.8](oc07-onedrive.md) từ phần hoãn sang nhóm hạ tầng chờ kiểm OneDrive của tổ chức. Sau 1.6A, [mở lại nhóm giá dịch vụ và các phần từng hoãn](oc07-service-values.md).
 
-Đối chiếu 30/12/2026 từ [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005). Sau cập nhật còn 44 mục trên 260. Mỗi mã chỉ xuất hiện ở một dòng theo điều kiện chính. [Sổ đối chiếu và liên kết kiểm thử](oc07-local-queue.md) giữ nguyên từng mã. Dùng dữ liệu giả, không lấy kết quả mô phỏng thay cho chữ ký của cơ sở.
+Đối chiếu 30/12/2026 từ [0145509](https://github.com/buitienthanh27/Acupuncture-Resource-Scheduling-System/commit/014550933262db3f0dfa70bbba9358674321f005). Sau cập nhật còn 43 mục trên 260. Mỗi mã chỉ xuất hiện ở một dòng theo điều kiện chính. [Sổ đối chiếu và liên kết kiểm thử](oc07-local-queue.md) giữ nguyên từng mã. Dùng dữ liệu giả, không lấy kết quả mô phỏng thay cho chữ ký của cơ sở.
 
 ## Chờ điều kiện thực tế · 34 mục
 
@@ -35,19 +35,15 @@ Cập nhật ngày 01/01/2027. Chuyển [8.8](oc07-onedrive.md) từ phần hoã
 
 | Cụm | Mã | Phần đang áp dụng và điều kiện còn thiếu |
 | --- | --- | --- |
-| Cần mẫu hoặc đầu nhận tại cơ sở | 1.14, 8.15, 1.20, 8.20 | Kiểm sao chép thủ công và đợt qua ba kỳ trên dữ liệu giả. Khi đến cơ sở cần đối chiếu mẫu và phần mềm cũ. QR, ảnh hoặc giá còn phải kiểm. |
-| Định danh | 5.14 | G3, thời hạn lưu và xử lý bản sao sau [kiểm API và khôi phục giả](oc07-image-restore-values.md). |
+| Cần mẫu hoặc đầu nhận tại cơ sở | 1.14, 8.15, 1.20, 8.20 | Kiểm sao chép thủ công và đợt qua ba kỳ trên dữ liệu giả. Khi đến cơ sở cần đối chiếu mẫu và phần mềm cũ. Cần thử thiết bị đọc thật. |
+| Định danh | 5.14 | G3, thời hạn lưu và xử lý bản sao sau [kiểm kỹ thuật ở 5.14](oc07-736-identity.md). |
 | Điều phối và cấu hình | 1.17 | Xác nhận ADR-0005 và cách so phiên bản phân bổ tại G3. |
 
 [Đối chiếu từng mã và bài thử liên trạm](oc07-mixed-audit.md). Tách quyền thử khỏi cấu hình UAT thực tế.
 
 Bốn mục cần thêm mẫu hoặc đầu nhận trong bảng này là việc có thể gộp vào chuyến kiểm tại cơ sở. Không cộng lại chúng vào 34 mã trên.
 
-## Mở lại toàn phần · 1 mục
-
-| Phạm vi | Mã | Phần còn cần kiểm |
-| --- | --- | --- |
-| QR và ảnh căn cước | 7.36 | Cần mẫu giả, đầu đọc và chính sách quyền cùng thời hạn lưu. |
+[Tiếp nhận qua QR và ảnh tùy chọn](oc07-736-identity.md) đã kiểm trên dữ liệu giả. Đầu đọc thật còn ở nhóm mẫu của cơ sở và quyền lưu ảnh còn ở nhóm định danh.
 
 ## Cổng phát hành · 3 mục
 

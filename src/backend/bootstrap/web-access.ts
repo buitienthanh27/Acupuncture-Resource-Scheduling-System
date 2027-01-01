@@ -272,7 +272,7 @@ export function composeWebAccess(
       legacyEntry: entry.router,
       periods: webPeriods(uow, deps, entry.periods, periods),
       ...(imagePolicy ? { patientImages: webPatientImages(uow, sessions, imagePolicy) } : {}),
-      flow: clinicalFlow(uow, deps, resources, referrals, entry.targets, periods),
+      flow: clinicalFlow(uow, deps, resources, referrals, entry.targets, periods, !!imagePolicy),
       station,
       login: new WebLogin(deps),
       change: new ChangeWebPosition(deps),
