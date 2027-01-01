@@ -21,6 +21,12 @@ export default function WorkflowSwitches({ flags, disabled, ask, onChange }: Pro
   return switches.map(([key, title, hint]) => {
     const enable = !flags[key]
     const remaining = flags.pendingDrafts
+    const deferred = key === 'allocation' && !flags.services
+    const description = deferred
+      ? enable
+        ? 'Cần bật báo cáo để xem phân bổ.'
+        : 'Đã bật, chờ bật báo cáo giá trị dịch vụ.'
+      : hint
     const pending = remaining > 0 ? remaining + ' yêu cầu đang chờ' : 'Không có yêu cầu đang chờ'
     const impact =
       key === 'drafts' && !enable ? pending + '. Ngừng giao mới. Người được giao vẫn làm nốt việc cũ.' : hint
@@ -28,7 +34,7 @@ export default function WorkflowSwitches({ flags, disabled, ask, onChange }: Pro
       <div key={key} className={s.between}>
         <div>
           <strong>{title}</strong>
-          <p id={'hint-' + key}>{key === 'drafts' && remaining > 0 ? pending : hint}</p>
+          <p id={'hint-' + key}>{key === 'drafts' && remaining > 0 ? pending : description}</p>
         </div>
         <ToggleSwitch
           aria-label={title}
@@ -38,7 +44,13 @@ export default function WorkflowSwitches({ flags, disabled, ask, onChange }: Pro
           onClick={() =>
             ask({
               title: (enable ? 'Bật ' : 'Tắt ') + title.toLocaleLowerCase('vi') + '?',
-              message: enable ? 'Áp dụng cho toàn phòng khám.' : impact,
+              message: !enable
+                ? impact
+                : deferred
+                  ? 'Lưu lựa chọn cho toàn phòng khám. Phân bổ chỉ hiện khi bật báo cáo giá trị dịch vụ.'
+                  : key === 'services' && flags.allocation
+                    ? 'Người có quyền xem báo cáo sẽ thấy cả phân bổ theo nhân viên.'
+                    : 'Áp dụng cho toàn phòng khám.',
               action: enable ? 'Bật chức năng' : 'Tắt chức năng',
               run: () => onChange(key, enable)
             })

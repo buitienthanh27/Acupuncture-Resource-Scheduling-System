@@ -8,6 +8,8 @@ Proposed
 
 31/12/2026 · Sau 1.6A, mở lại [kiểm local theo hợp đồng](../../../../Docs/process/evidence/oc07-service-values.md) cho công khám, giá dịch vụ và phân bổ. Giữ Proposed đến khi G3 rà phiên bản, dữ kiện nguồn, khóa và mức tải theo 1.17.
 
+01/01/2027 · [Đối chiếu số lần đổi người và hai phía mốc giá](../../../../Docs/process/evidence/oc07-image-restore-values.md). Đã kiểm sổ A và C khi tắt báo cáo, đọc lại sau phục hồi và giữ nguyên giá đến khi xác nhận điều chỉnh. Dữ liệu giả và phép đo local chưa thay cho G3.
+
 OC-07 · 22/12/2026 · [Nguồn quyết định](../../../../Docs/requirements/oc07-decisions.md) · [Hợp đồng](../design.md)
 
 ## Context and Problem Statement

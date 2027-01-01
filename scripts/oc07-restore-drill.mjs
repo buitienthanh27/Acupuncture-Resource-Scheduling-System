@@ -9,6 +9,8 @@ import {cp,copyFile,readFile,mkdir,mkdtemp,mkdtempDisposable,realpath,stat,statf
 import {join,dirname,basename} from 'node:path'
 import {Client} from 'pg'
 import {eligible,fenceWriters,reviewRestored} from './demo/restore-review.mjs'
+import {seedHiddenValues} from './demo/restore-values.mjs'
+import {seedRestorableImage,checkBackupImage} from './demo/identity-images.mjs'
 import {physicalTables} from './web-migrations.mjs'
 import {baseline,reconcile,rehearseUpgrade,verify,snapshotSql} from './demo/schema-manifest.mjs'
 import {sandbox} from './demo/database.mjs'
@@ -157,6 +159,8 @@ async function drill(){
   assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM user_sessions WHERE revoked_at IS NULL')).rows[0].n,0)
   const runtime=db.restricted.db
   await db.pool.query(await readFile('tests/integration/fixtures/oc07-restore-review.sql','utf8'))
+  const hiddenValues = await seedHiddenValues(db.pool)
+  const eraseImage = await seedRestorableImage(db.pool, db.epoch)
   const schema=(await db.pool.query('SELECT current_schema() AS name')).rows[0].name
   assert.match(schema,/^cf_demo_[0-9a-f]{32}$/)
   // Only seed a grant on the dual-position doctor's RECORDS desk in this disposable cluster.
@@ -266,6 +270,7 @@ async function drill(){
     day(midnight ? 2 : offset)
     await db.pool.query('UPDATE clinic_operational_state SET board_revision=board_revision+1 WHERE id=1')
     if(!offset){
+      await eraseImage()
       await db.pool.query('INSERT INTO record_period_saves(file_id) VALUES ($1)',[fixture.id])
       await assert.rejects(webDaily(db.pool,{...job,requiredBytes:Number.MAX_SAFE_INTEGER}),/SPACE/)
       await assert.rejects(webDaily(db.pool,{...job,createVerifiedBase:async()=>{throw Error('PG_FAILED')}}),/PG_FAILED/)
@@ -446,7 +451,7 @@ async function drill(){
           await stop(to)
         }
       })
-      console.info('8.12 · committed writer schema restored, all 60 table counts and digests match')
+      console.info('8.12 · committed writer schema restored, all 62 table counts and digests match')
     }
     for (const [name, exercise] of [
       ['station', (run) => stationLoad(db, loginPassword, run, record)],
@@ -517,7 +522,7 @@ async function drill(){
     await reconcile(recovered,before,true)
   }finally{await recovered.end();await stop(rollback)}
   await run(tool('pg_verifybackup'),[original])
-  console.info('5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 60')
+  console.info('5.3 · corrupted copy rejected, original intact, 26 tables restored and upgraded again to 62')
   const received=recoverLatest?await recoverLatest(restorePoint.segment,restorePoint.latest.segment):null
   let prior,selected
   for(const [i,g] of last.keep.entries()){
@@ -536,7 +541,7 @@ async function drill(){
     const restoredPort=await launch(to,true)
     await assert.rejects(query(restoredPort,database,`DELETE FROM ${schema}.record_period_saves WHERE false`),{code:'25006'})
     const restored=await connectCopy(restoredPort)
-    try{await verify(restored,binding,'web')}finally{await restored.end()}
+    try{await verify(restored,binding,'web'); await checkBackupImage(restored,i===1)}finally{await restored.end()}
     const actual=await checkpointAt(restoredPort)
     const rows=actual.summary
     // Never print the row payload, even on failure.
@@ -546,13 +551,16 @@ async function drill(){
     assert.equal(actual.rows.find(t=>t.name==='record_period_saves').n,i)
     if(prior){
       const delta=actual.rows.filter((table,n)=>JSON.stringify(table)!==JSON.stringify(prior[n])).map(t=>t.name)
-      assert.deepEqual(delta.sort(),['clinic_operational_state','record_period_saves'])
+      assert.deepEqual(delta.sort(),['clinic_operational_state','patient_identity_images','patient_image_events','record_period_saves'])
+      // Compare an otherwise current manifest with just the obsolete pre-deletion image table.
+      const oldImage = prior.find(t=>t.name==='patient_identity_images')
+      assert.throws(()=>eligible(actual,{...actual,rows:actual.rows.map(t=>t.name===oldImage.name?oldImage:t)}),/UNRECONCILED_SOURCE/)
       if(pitr||process.argv.includes('--load'))assert.throws(()=>eligible(source,actual),/UNRECONCILED_SOURCE/)
       else{
         eligible(source,actual)
         selected = { to, point: manifest.at, started }
       }
-      console.info('8.5 · new receipt and board revision detected, stale candidate excluded')
+      console.info('8.5 · erased image, new receipt and board revision detected, stale candidate excluded')
     }else{
       assert.throws(()=>eligible(source,actual),/UNRECONCILED_SOURCE/)
     }
@@ -580,6 +588,7 @@ async function drill(){
       assert.equal(active.size,1)
       eligible(source,await checkpointAt(reviewedPort))
       await reviewRestored({
+        hiddenValues,
         options: { ...runtime, port: reviewedPort },
         datasetId,
         epoch: cfg.epoch,

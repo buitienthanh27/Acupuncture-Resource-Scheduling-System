@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { solve } from '../../src/backend/domain/scheduling/solve.js'
+import { solve, staffingSummary } from '../../src/backend/domain/scheduling/solve.js'
 import { at, busy, demand, direct, electric, fixture, staff } from './scheduling-fixture.js'
 
 it('POS-19-S1/S2 chooses whole treatment over a past employee who can only join later or must leave early', () => {
@@ -27,7 +27,14 @@ it('POS-19-S3 prefers B–B–A to A–B–A before history in both policies', (
   s.employees = [staff('A', ['a', 'c']), staff('B', ['a', 'b'])]
   for (const mode of ['CONTINUITY', 'BALANCE_LOAD'] as const) {
     s.policy.tieBreakMode = mode
-    expect(solve(s).schedule[0]!.parts.map((p) => p.employee)).toEqual(['B', 'B', 'A'])
+    const { schedule } = solve(s)
+    expect(schedule[0]!.parts.map((p) => p.employee)).toEqual(['B', 'B', 'A'])
+    expect(staffingSummary(s, schedule)).toMatchObject({
+      preference: mode,
+      assignments: [{ visit: 'X', changes: 1, whole: false }]
+    })
+    const alternative = { ...schedule[0]!, parts: schedule[0]!.parts.map((p, i) => (i ? p : { ...p, employee: 'A' })) }
+    expect(staffingSummary(s, [alternative]).assignments[0]?.changes).toBe(2)
   }
 })
 

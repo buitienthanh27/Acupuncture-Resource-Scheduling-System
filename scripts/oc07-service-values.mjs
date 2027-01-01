@@ -171,7 +171,7 @@ try {
   await p.getByText('Đã xác định', { exact: false }).first().waitFor()
   assert.equal(await p.getByRole('textbox', { name: 'Từ ngày' }).inputValue(), month.split('-').reverse().join('/'))
   await shot(p, '01-tong-quan')
-  await button(p, 'Xem 1 lần thiếu giá').click()
+  await button(p, 'Xem 1 dòng thiếu giá').click()
   assert.equal(await p.locator('article tbody tr').count(), 1)
   await shot(p, '02-thieu-gia')
   await button(p, 'Nhân viên').click()
@@ -300,9 +300,30 @@ try {
   await admin.p.goto(web.origin + '/settings')
   const service = 'Báo cáo giá trị dịch vụ',
     allocation = 'Phân bổ theo nhân viên'
+  const writes = []
+  admin.p.on('request', (r) => {
+    if (r.url().endsWith('/system/settings') && r.method() === 'PATCH') writes.push(r.postDataJSON())
+  })
   const toggle = async (name, on) => {
+    await admin.p.bringToFront()
+    const changes = writes.length
     const field = admin.p.getByRole('switch', { name, exact: true })
+    assert.equal(await field.getAttribute('aria-checked'), String(!on))
     await field.click()
+    const dialog = admin.p.getByRole('alertdialog')
+    await dialog.waitFor()
+    if (name === allocation && on) {
+      await dialog.getByText(/Phân bổ chỉ hiện khi bật báo cáo/).waitFor()
+      await admin.p.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      assert.equal(writes.length, changes)
+      assert.equal(await field.getAttribute('aria-checked'), 'false')
+      await field.click()
+    }
+    if (name === service && on) {
+      await dialog.getByText(/thấy cả phân bổ theo nhân viên/).waitFor()
+      await shot(admin.p, '13b-xac-nhan')
+    }
     const resp = admin.p.waitForResponse(
       (r) => r.url().endsWith('/system/settings') && r.request().method() === 'PATCH'
     )
@@ -310,6 +331,9 @@ try {
     const result = await resp
     assert.ok(result.ok(), 'setting ' + name + ' ' + result.status())
     await admin.p.locator('button[role=switch][aria-label="' + name + '"][aria-checked="' + on + '"]').waitFor()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(writes.length, changes + 1)
+    assert.equal(writes.at(-1)[name === allocation ? 'allocation' : 'services'], on)
     await p.bringToFront()
   }
   await toggle(allocation, false)
@@ -336,6 +360,8 @@ try {
   await shot(p, '12-da-tat')
   await toggle(allocation, true)
   await expectStatus(api(path + '?' + new URLSearchParams(range)), 403)
+  await admin.p.getByText('Đã bật, chờ bật báo cáo giá trị dịch vụ.').waitFor()
+  await admin.p.getByRole('switch', { name: allocation }).scrollIntoViewIfNeeded()
   await shot(admin.p, '13-cau-hinh')
   await toggle(service, true)
   await expectStatus(api('prices/confirm', apply), 409)

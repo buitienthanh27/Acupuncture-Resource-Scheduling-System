@@ -40,14 +40,22 @@ export function serviceValuesRouter(api: ReturnType<typeof priceManagement>) {
     res.json(await api.view(res.locals.actor, from, to))
   })
   r.post('/reports/services/export', json, async (req, res) => {
-    const { from, to } = period.parse(req.body)
+    const { from, to, snapshotId: expected } = period.extend({ snapshotId: hex.optional() }).parse(req.body)
     const abort = new AbortController()
     res.once('close', () => abort.abort())
-    const { bytes, exportId } = await api.export(res.locals.actor, from, to, abort.signal)
+    const { bytes, exportId, revision, snapshotId } = await api.export(
+      res.locals.actor,
+      from,
+      to,
+      abort.signal,
+      expected
+    )
     if (abort.signal.aborted) return
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'X-Export-Id': exportId,
+      'X-Report-Revision': revision,
+      'X-Report-Snapshot': snapshotId,
       'Content-Disposition': 'attachment; filename="ClinicFlow-Services-' + from + '-' + to + '.xlsx"'
     })
     res.end(bytes)

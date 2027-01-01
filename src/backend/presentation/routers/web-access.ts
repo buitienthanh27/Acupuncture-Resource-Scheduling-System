@@ -33,6 +33,7 @@ interface Handlers {
   workbook: express.Router
   legacyEntry: express.Router
   periods: express.Router
+  patientImages?: express.Router
   importEnabled(tx: TransactionContext): Promise<boolean>
   administration: express.Router
   templates: express.Router
@@ -167,6 +168,7 @@ export function webAccessRouter(
     })
   router.use(api.legacyEntry)
   router.use(api.periods)
+  if (api.patientImages) router.use('/patient-images', api.patientImages)
   router.use(api.templates)
   if (local) router.use(api.administration)
   if (local)

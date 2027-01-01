@@ -186,7 +186,9 @@ async function testReports({pool,page,shot,desk,demo}){
       if(width<=920){
         const select=nav.getByRole('combobox',{name:'Loại báo cáo'})
         assert.equal(await select.inputValue(),tab)
-        assert.equal(await select.locator('option').count(),5)
+        assert.deepEqual(await select.locator('option').evaluateAll(options => options.map(option => option.value)), [
+          'kpis', 'services', 'daily', 'discharges', 'pending', 'overruns'
+        ])
         assert.ok((await select.boundingBox()).height>=44)
       }else await nav.getByRole('link',{name:label,exact:true}).waitFor()
       assert.ok(await nav.evaluate(el=>el.clientHeight<65))

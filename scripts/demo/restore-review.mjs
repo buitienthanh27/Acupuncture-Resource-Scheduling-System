@@ -8,6 +8,9 @@ import request from 'supertest'
 import {PgOrders} from '../../dist/backend/infrastructure/repositories/clinical/orders.js'
 import {categoryReview} from '../../dist/backend/domain/clinical/category-review.js'
 import {demoFixture} from './seed.mjs'
+import {verifyHiddenValues,reopenValues} from './restore-values.mjs'
+import {checkBackupImage} from './identity-images.mjs'
+import {PgPatientImages} from '../../dist/backend/infrastructure/repositories/clinical/patient-images.js'
 import {protectedApi} from '../../dist/backend/bootstrap/container.js'
 import {composeWebAccess} from '../../dist/backend/bootstrap/web-access.js'
 import {PgUnitOfWork} from '../../dist/backend/infrastructure/database/pg-unit-of-work.js'
@@ -58,12 +61,21 @@ async function inspect(pool){
       WHERE t.status='IN_PROGRESS' AND p.version=1 AND p.amount_vnd=70000) AS applicable
     FROM clinic_operational_state s WHERE s.id=1`)
   assert.deepEqual(facts,{simulation_enabled:false,service_values_enabled:false,allocation_enabled:true,
-    review:true,pending:true,stations:2,prices:2,applicable:1})
+    review:true,pending:true,stations:2,prices:4,applicable:1})
 }
 
-export async function reviewRestored({ options, datasetId, epoch, loginPassword, point, changeGrant }) {
+export async function reviewRestored({ options, datasetId, epoch, loginPassword, point, changeGrant, hiddenValues }) {
   const runtime=new Pool({...options,max:3})
   const uow=new PgUnitOfWork(runtime)
+  async function assertImageFence(){
+    // Observe the restricted database role. Only version and deletion metadata are queried.
+    const store=new PgPatientImages(uow.resolve,async()=>null,async()=>null)
+    const {rows:[{patient_id:id}]}=await runtime.query('SELECT patient_id FROM patient_identity_images')
+    await uow.run(async tx=>{
+      assert.equal(await store.load(tx,id,1,'VIEW'),null)
+      assert.equal(await store.load(tx,id,1,'THUMBNAIL'),null)
+    })
+  }
   const origin='https://127.0.0.1:4100'
   const {bindings,installation}=demoFixture({datasetId})
   const local=protectedApi(uow,installation,{...bindings,origin})
@@ -82,12 +94,16 @@ export async function reviewRestored({ options, datasetId, epoch, loginPassword,
     {kind:'HOST',origin,protocol:1,datasetId},bindings)
   try{
     await inspect(runtime)
+    await verifyHiddenValues(uow, hiddenValues)
+    await checkBackupImage(runtime,true)
+    await assertImageFence()
     for(const letter of ['a','b'])await station(letter.repeat(64),epoch)
     const marker={epoch:newEpoch,datasetId,startedAt:Date.now(),point}
     await assert.rejects(local.beginRecovery.execute({...marker,datasetId:randomUUID()}),/CATALOG_UNAVAILABLE/)
     await local.beginRecovery.execute(marker)
     await local.beginRecovery.execute(marker)
     await assert.rejects(uow.run(tx=>archive.reconciledEpochs(tx,newEpoch)),/RECOVERY_REQUIRED/)
+    await assertImageFence()
     for(const letter of ['a','b'])await assert.rejects(station(letter.repeat(64),newEpoch),/STATION_NOT_AUTHORIZED/)
     await login('leader').expect(401)
     const owner=await login('owner').expect(200)
@@ -190,6 +206,10 @@ export async function reviewRestored({ options, datasetId, epoch, loginPassword,
     const fingerprint=secrets.digest(randomUUID())
     await administration.register.execute(secrets.digest(token),fingerprint,Date.now()+3600000)
     await station(fingerprint,newEpoch)
+    await reopenValues(uow, hiddenValues, api, fresh.get('Set-Cookie')[0].split(';')[0])
+    await checkBackupImage(runtime,true)
+    await assertImageFence()
+    console.info('8.18 · original and thumbnail cleared, deletion history retained across recovery')
     assert.equal((await runtime.query('SELECT count(*)::int AS n FROM workstations WHERE recovery_epoch=$1',[newEpoch])).rows[0].n,1)
     console.info('8.18 · switches, day-21 review, pending requests, open course, price versions, period metadata, two stale stations denied')
     console.info('8.5 · unverified and stale releases denied, one Owner approval, session rotation, one new station, intake and Auto paused')

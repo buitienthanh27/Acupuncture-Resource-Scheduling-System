@@ -2,7 +2,7 @@ import type { TransactionContext as Tx } from '../../../domain/shared/transactio
 import { DomainError } from '../../../domain/shared/domain-error.js'
 import { vnd } from '../../../domain/reporting/valuation.js'
 import type { ReportDependencies } from '../../ports/reporting.js'
-import { issueServiceReport, serviceReport } from './service-report.js'
+import { issueServiceReport, serviceView } from './service-report.js'
 import { serviceAdjustments, type ValueAdjustmentStore, type ValuePeriod } from './service-adjustments.js'
 import type { PriceAction } from '../../contracts/resources.js'
 export interface PriceBook {
@@ -34,9 +34,10 @@ export function priceManagement(d: Dependencies) {
     view(actor: string, from: string, to: string) {
       return d.read(async (tx) => {
         const state = await d.state(tx, false)
-        const report = await serviceReport(d, tx, actor, from, to)
+        const { report, snapshotId } = await serviceView(d, tx, actor, from, to)
         return {
           report,
+          snapshotId,
           revision: state.revision,
           asOf: state.now,
           pending: await d.pending(tx),
@@ -44,8 +45,8 @@ export function priceManagement(d: Dependencies) {
         }
       })
     },
-    export(actor: string, from: string, to: string, signal: AbortSignal) {
-      return issueServiceReport(d, actor, from, to, signal)
+    export(actor: string, from: string, to: string, signal: AbortSignal, expectedSnapshot?: string) {
+      return issueServiceReport(d, actor, from, to, signal, expectedSnapshot)
     },
     configure(actor: string, command: PriceAction) {
       return d.uow.run(async (tx) => {

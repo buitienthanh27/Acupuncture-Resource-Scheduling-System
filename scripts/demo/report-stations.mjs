@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {strFromU8,unzipSync} from 'fflate'
 import {reportReference,verifyReportRows} from './report-sample.mjs'
 import {request} from 'playwright-core'
+import { checkServiceStations } from './service-stations.mjs'
 
 const api='/api/v1/'
 const local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'medium',hourCycle:'h23'})
@@ -160,6 +161,7 @@ export async function checkReportStations({pool,page,shot,browser,demo,technicia
     await remote.getByRole('row').filter({hasText:'CF7-T4'}).waitFor()
     await shot({page:remote},'station-b-daily1024')
     await changeAndRevoke({page,remote,a,b,pool,paths,demo,shot,start,before,check,source})
+    await checkServiceStations({pool,browser,demo,page,source,today,shot})
     assert.deepEqual(errors,[])
     if (process.env.CLINICFLOW_SHOTS) {
       const file = join(process.env.CLINICFLOW_SHOTS, 'report-revisions.json')

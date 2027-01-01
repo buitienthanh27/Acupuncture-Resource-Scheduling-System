@@ -14,9 +14,9 @@ export function serviceValues(user: Session, signal: AbortSignal) {
   return {
     get: ({ from, to }: Period) =>
       request<Values>('reports/services?' + new URLSearchParams({ from, to }), { headers, signal }),
-    export: ({ from, to }: Period) =>
+    export: ({ from, to }: Period, snapshotId: string) =>
       readWorkbook('reports/services/export', user, signal, {
-        body: JSON.stringify({ from, to }),
+        body: JSON.stringify({ from, to, snapshotId }),
         csrf: user.csrfToken
       }),
     config: (c: Config) => post<void>('configure', c),

@@ -31,16 +31,32 @@ export function patientImages(uow: UnitOfWork, store: PatientImages) {
     )
     if (action !== 'DELETE' && action !== 'HISTORY') requireFact(policy.retainUntil > a.now, 'FORBIDDEN')
     requireFact(a.patientVersion === target.patientVersion, 'STALE_REVISION')
-    return { ...a, policy }
+    return { ...a, policy: { ...policy } }
   }
-  function audit(tx: Tx, a: Authorized, action: ImageAction, version: number, reason: string | null = null) {
+  async function audit(
+    tx: Tx,
+    session: string,
+    a: Authorized,
+    action: ImageAction,
+    version: number,
+    reason: string | null = null
+  ) {
+    // Revalidate before returning bytes or committing a change, including after a slow conversion.
+    const current = await authorize(tx, session, a, action)
+    requireFact(
+      current.stationId === a.stationId &&
+        current.accountId === a.accountId &&
+        current.policy.maxBytes === a.policy.maxBytes &&
+        current.policy.retainUntil === a.policy.retainUntil,
+      'FORBIDDEN'
+    )
     return store.log(tx, {
       actor: a.accountId,
       stationId: a.stationId,
       patientId: a.patientId,
       action,
       version,
-      at: a.now,
+      at: current.now,
       reason
     })
   }
@@ -60,7 +76,12 @@ export function patientImages(uow: UnitOfWork, store: PatientImages) {
         if (action === 'DELETE') {
           reason = input.reason.trim()
           requireFact(reason, 'REASON_REQUIRED')
+          requireFact(
+            reason.length <= 256 && !/(?:\d[\s.-]*){12}|data:|[A-Za-z0-9+/]{48}/i.test(reason),
+            'INVALID_DATA'
+          )
         } else {
+          requireFact(state.expiresAt === null || state.expiresAt > a.now, 'STALE_REVISION')
           const limit = a.policy.maxBytes
           requireFact(
             input.bytes instanceof Uint8Array && input.bytes.length > 0 && input.bytes.length <= limit,
@@ -79,7 +100,7 @@ export function patientImages(uow: UnitOfWork, store: PatientImages) {
         }
         requireFact(await store.write(tx, patientId, state.version, value), 'STALE_REVISION')
         const version = state.version + 1
-        await audit(tx, a, action, version, reason)
+        await audit(tx, session, a, action, version, reason)
         return { version }
       })
     },
@@ -103,7 +124,7 @@ export function patientImages(uow: UnitOfWork, store: PatientImages) {
             image.bytes.length <= a.policy.maxBytes,
           'STALE_REVISION'
         )
-        await audit(tx, a, size, state.version)
+        await audit(tx, session, a, size, state.version)
         return Uint8Array.from(image.bytes)
       })
     },
@@ -116,7 +137,7 @@ export function patientImages(uow: UnitOfWork, store: PatientImages) {
           requireFact(patientId === a.patientId && v > 0 && v <= version, 'STALE_REVISION')
           return { version: v, action, actor, at, reason }
         })
-        await audit(tx, a, 'HISTORY', version)
+        await audit(tx, session, a, 'HISTORY', version)
         return result
       })
     }

@@ -1,4 +1,10 @@
-# OC-07 · 15 mục có phần mở lại
+# OC-07 · 6 mục có phần mở lại
+
+01/01/2027 · [6.15 và 8.18](oc07-image-restore-values.md) đã đạt phạm vi kiểm thử local. Quyền lưu ảnh thật chưa mở.
+
+Đã kiểm [5.24, 7.40, 7.42 và 7.46](oc07-machine-period-switches.md) trên local.
+
+Đã chuyển [6.18, 6.21 và 8.17](oc07-report-stations-values.md) sang nhóm đã kiểm trên local.
 
 31/12/2026 · Đã kiểm [4.35 về quyền giao tệp và 4.42 về giá máy](oc07-service-values.md), nối tiếp [phần vận hành](oc07-442-reporting.md). Bảng dưới chỉ còn mã mở. Các nhận xét về phần hoãn ghi nhận phạm vi tại ngày kiểm cũ.
 
@@ -23,19 +29,10 @@ Bổ sung sau c7164ce cho 5.24, 6.21, 7.46 và 8.15 · [Tải bản trước, xu
 | --- | --- | --- |
 | 1.14 | Nhập định danh thủ công, tìm đúng người, W9 không tự kết nối hệ thống khác | Mẫu liên hệ hai hệ thống, QR và ảnh |
 | 8.15 | Hồ sơ được giao → Sao chép dữ liệu → chọn trường → kiểm bên nhận → xác nhận. Thử chặn clipboard, chọn tay, hủy, mất phản hồi, đổi ngày, quyền chỉ đọc và thu hồi | Đầu đọc và thao tác trên phần mềm thật |
-| 1.20 | POS-28, POS-29 xác nhận hướng dẫn có phân công, phân biệt quyền ghi hộ, kiểm chồng pha có giám sát và xung đột trực tiếp. W9 chỉ ghi biên nhận nội bộ | G2 đối chiếu ví dụ có và không cho phép, mẫu đích, giá còn hoãn |
+| 1.20 | POS-28, POS-29 xác nhận hướng dẫn có phân công, phân biệt quyền ghi hộ, kiểm chồng pha có giám sát và xung đột trực tiếp. W9 chỉ ghi biên nhận nội bộ | G2 đối chiếu ví dụ có và không cho phép, mẫu đích và quy tắc giá tại cơ sở |
 | 8.20 | Ba kỳ, sửa qua mốc, xác nhận lưu tệp và xác nhận nhập theo trường riêng như trên | Tổng tiền và dữ liệu tại bên nhận |
-| 5.14 | POS-17 kiểm bổ sung và đính chính định danh theo phiên bản, chứng cứ, quyền riêng | Chính sách ảnh và thời hạn lưu |
-| 6.15 | Quyền theo dõi đợt, [quyền Excel](oc07-workbook-access.md), từ chối sai trạm, sai người, sai đợt và phiên đã thu hồi. Phản hồi W9 hạn chế lưu đệm | Ảnh thu nhỏ và vòng đời ảnh |
-| 1.17 | [Ưu tiên nhân viên](../../../tests/unit/oc07-staff-priority.test.ts) so một và hai lần đổi khi cùng điều kiện | ADR-0005 và phiên bản phân bổ tiền |
-| 6.18 | Chặn yêu cầu cũ trước SSE, trường hợp quyền đổi trên trạm B, không mất dữ liệu hợp lệ của A | Sửa giá liên trạm |
-| 7.40 | Quản lý kiểm số việc trước khi tắt. Hủy giữ nguyên. Hai bác sĩ xử lý hết 2 → 1 → 0 nháp cũ, chặn giao mới | Nhóm cấu hình đã hoãn |
-| 5.24 | [Tranh chấp đính chính khi cấp tệp](../../../tests/integration/period-reconciliation.ts), chặn bản cũ, giữ tệp ban đầu, không nhân đôi lần lưu | Đối soát giá máy |
-| 6.21 | POS-30 chuyển trách nhiệm đồng thời, giữ yêu cầu bổ sung, từ chối khi thiếu người nhận. POS-26 chặn tải sau thu hồi | Giá máy |
-| 8.18 | Chạy lại kiểm kỳ và nhắc xuất sau phục hồi trong PostgreSQL. Kết quả [phục hồi trọn cụm](oc07-restored-periods.md) là bằng chứng trước, chưa chạy lại trọn cụm đợt này | Ảnh đã xóa và căn cứ phân bổ lúc tắt |
-| 7.42 | Rà giao diện kỳ, bộ lọc và đơn vị đếm. Khoảng trống điều phối kế thừa bằng chứng trước, không đo lại tải lần này | Giá trị dịch vụ |
-| 7.46 | Chrome thử hai kỳ, nhắc xuất ngày, kỳ cũ rỗng, mất mạng, kết nối lại và mất quyền tải | Tách giá máy |
-| 8.17 | Hai phiên so KPI, báo cáo ngày và ra viện, bộ lọc và quyền qua ba lần đổi phiên bản | Báo cáo giá trị bảy trang |
+| 5.14 | [Migration 097 và kiểm quyền API với ảnh giả](oc07-image-restore-values.md). Định danh giữ nguyên khi thay hoặc xóa ảnh | G3, chính sách xử lý và xóa ở bản sao, quyền và thời hạn lưu |
+| 1.17 | [Số lần đổi người, hai phiên bản giá và chế độ phân bổ khi khôi phục](oc07-image-restore-values.md) | G3 duyệt ADR-0005, phạm vi và mức tải thực |
 
 ## Căn cứ và cách tái hiện
 

@@ -95,7 +95,16 @@ export function composeReports(
         event: 'SERVICE_VALUE_EXPORT_ISSUED',
         reason: 'Xuất giá trị dịch vụ',
         before: null,
-        after: { from: entry.from, to: entry.to, complete: entry.complete, sha256: entry.sha256 }
+        after: {
+          from: entry.from,
+          to: entry.to,
+          complete: entry.complete,
+          allocation: entry.allocation,
+          sha256: entry.sha256,
+          revision: entry.revision,
+          settingsRevision: entry.settingsRevision,
+          snapshotId: entry.snapshotId
+        }
       })
     },
     trusted({ exportId, sha256, proof }) {

@@ -79,9 +79,27 @@ async function viewer(d: Source, tx: Tx, actor: string, lock: boolean) {
   if (!flags.viewServices) throw new DomainError('FORBIDDEN')
   return { sessionId, allocation: flags.viewAllocation, revision: settings.revision }
 }
+async function snapshot(d: Source, tx: Tx, actor: string, from: string, to: string) {
+  const access = await viewer(d, tx, actor, false)
+  const report = await aggregate(d, tx, from, to, access.allocation)
+  return { access, report }
+}
+
 export async function serviceReport(d: Source, tx: Tx, actor: string, from: string, to: string): Promise<ValueReport> {
-  const { allocation } = await viewer(d, tx, actor, false)
-  return aggregate(d, tx, from, to, allocation)
+  return (await snapshot(d, tx, actor, from, to)).report
+}
+
+// Bind the download to this period and its visible contents. Unrelated bed moves before the click are harmless.
+export async function serviceView(
+  d: Source & Pick<ReportDependencies, 'sha256'>,
+  tx: Tx,
+  actor: string,
+  from: string,
+  to: string
+) {
+  const { access, report } = await snapshot(d, tx, actor, from, to)
+  const snapshotId = d.sha256(Buffer.from(JSON.stringify([access.revision, report])))
+  return { report, snapshotId, access }
 }
 
 type ExportSource = Source &
@@ -98,6 +116,8 @@ type ExportSource = Source &
         at: number
         epoch: string
         revision: string
+        settingsRevision: string
+        snapshotId: string
         from: string
         to: string
         allocation: boolean
@@ -111,15 +131,16 @@ export async function issueServiceReport(
   actor: string,
   from: string,
   to: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  expectedSnapshot?: string
 ) {
   signal.throwIfAborted()
   const snapshot = await d.read(async (tx) => {
     const state = await d.state(tx, false)
-    const access = await viewer(d, tx, actor, false)
-    const report = await aggregate(d, tx, from, to, access.allocation)
-    return { state, access, report }
+    return { state, ...(await serviceView(d, tx, actor, from, to)) }
   })
+  if (expectedSnapshot !== undefined && snapshot.snapshotId !== expectedSnapshot)
+    throw new DomainError('STALE_REVISION')
   signal.throwIfAborted()
   const bytes = await d.write(snapshot.report, signal)
   signal.throwIfAborted()
@@ -142,6 +163,8 @@ export async function issueServiceReport(
       at: now,
       epoch,
       revision,
+      settingsRevision: current.revision,
+      snapshotId: snapshot.snapshotId,
       from,
       to,
       allocation: current.allocation,
@@ -150,7 +173,7 @@ export async function issueServiceReport(
     signal.throwIfAborted()
   })
   signal.throwIfAborted()
-  return { bytes, exportId }
+  return { bytes, exportId, revision: snapshot.state.revision, snapshotId: snapshot.snapshotId }
 }
 
 async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation: boolean): Promise<ValueReport> {

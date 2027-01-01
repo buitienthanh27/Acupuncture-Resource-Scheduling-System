@@ -175,7 +175,12 @@ export function auditSnapshot(value: unknown): unknown {
     Object.fromEntries(
       Object.entries(value)
         .filter(
-          ([name, entry]) => fields.has(name) || (name === 'executions' && Number.isSafeInteger(entry) && entry >= 0)
+          ([name, entry]) =>
+            fields.has(name) ||
+            (name === 'executions' && Number.isSafeInteger(entry) && entry >= 0) ||
+            (name === 'snapshotId' && typeof entry === 'string' && /^[a-f0-9]{64}$/.test(entry)) ||
+            (name === 'settingsRevision' && typeof entry === 'string' && /^\d{1,20}$/.test(entry)) ||
+            ((name === 'complete' || name === 'services' || name === 'allocation') && typeof entry === 'boolean')
         )
         .map(([key, v]) => [key, auditSnapshot(v)])
     )

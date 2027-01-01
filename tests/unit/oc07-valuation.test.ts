@@ -379,7 +379,7 @@ describe('POS-24-S5 and LAN-04-S5 service file handoff', () => {
       allowed: true
     }
     const issued: unknown[] = []
-    const run = (duringWrite: () => void, missing = false) =>
+    const run = (duringWrite: () => void, missing = false, expectedSnapshot?: string) =>
       issueServiceReport(
         {
           ...base,
@@ -428,7 +428,8 @@ describe('POS-24-S5 and LAN-04-S5 service file handoff', () => {
         'admin',
         day,
         day,
-        controller.signal
+        controller.signal,
+        expectedSnapshot
       )
     return { change, issued, run, controller }
   }
@@ -444,6 +445,21 @@ describe('POS-24-S5 and LAN-04-S5 service file handoff', () => {
     const f = exportFixture()
     await expect(f.run(() => Object.assign(f.change, patch))).rejects.toThrow(error)
     expect(f.issued).toEqual([])
+  })
+  it('binds web downloads to visible data and settings while tolerating unrelated activity before the click', async () => {
+    const f = exportFixture()
+    const { snapshotId } = await f.run(() => {})
+    f.change.revision = 'next'
+    const file = await f.run(() => {}, false, snapshotId)
+    expect(file.revision).toBe('next')
+    expect(file.snapshotId).toBe(snapshotId)
+    const unexpected = () => {
+      throw Error('rendered a stale report')
+    }
+    await expect(f.run(unexpected, true, snapshotId)).rejects.toThrow('STALE_REVISION')
+    f.change.settings = 'new'
+    await expect(f.run(unexpected, false, snapshotId)).rejects.toThrow('STALE_REVISION')
+    expect(f.issued).toHaveLength(2)
   })
   it('rejects a cancelled export and marks an incomplete file as issued only', async () => {
     const f = exportFixture()

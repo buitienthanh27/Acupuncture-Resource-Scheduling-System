@@ -159,6 +159,7 @@ beforeAll(async () => {
     await client.query(await readMigration('094_record_delivery'))
     await client.query(await readMigration('095_report_windows'))
     await client.query(await readMigration('096_service_values'))
+    await client.query(await readMigration('097_patient_identity_images'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(
       0
@@ -3493,6 +3494,15 @@ it('POS-13/29 machine phases, pause approval, monitor handoff and day guard afte
     expect(boundary).toBeGreaterThan(monitors[0].start)
     expect(monitors.at(-2)).toMatchObject({ employeeId: performer, end: boundary })
     expect(monitors.at(-1)).toMatchObject({ employeeId: target.id, end: null })
+    // The first run was included. A separate price effective only on resume cannot retroactively bill this use.
+    const runs = fact.effective_segments.filter((x: { kind: string }) => x.kind === 'MACHINE_RUN')
+    expect(runs).toHaveLength(2)
+    expect(runs[1].start).toBeGreaterThan(runs[0].start)
+    await database.query(
+      `INSERT INTO service_prices(id,kind,machine_id,version,effective,amount_vnd,created_by)
+        VALUES(uuidv4(),'MACHINE',$1,1,tstzrange($2,NULL,'[)'),12000,$3)`,
+      [runs[1].machineId, new Date(runs[1].start), owner]
+    )
     const jobs = new PgFlow(uow.resolve)
     expect(await jobs.assigned(tx, fact.session_id, performer, run.id)).toBe(false)
     expect(await jobs.assigned(tx, fact.session_id, target.id, run.id)).toBe(true)
@@ -3578,7 +3588,7 @@ it('POS-13/29 machine phases, pause approval, monitor handoff and day guard afte
   expect(counts.rows[0]).toEqual({ executions: 1, phases: 3 })
   // POS-20/21. Inspect committed workstation evidence, independently of the report reader.
   const ledger = await db.pool.query(
-    `SELECT kind, basis->'source'->'work' AS work, basis->'recipients' AS recipients
+    `SELECT kind, basis->'source'->'work' AS work, basis->'recipients' AS recipients, basis->'source'->'machines' AS machines
      FROM service_value_entries WHERE visit_id=$1 ORDER BY kind`,
     [visitId]
   )
@@ -3586,6 +3596,7 @@ it('POS-13/29 machine phases, pause approval, monitor handoff and day guard afte
   expect(ledger.rows[0].recipients).toHaveLength(1)
   expect(ledger.rows[1].work).toContainEqual(expect.objectContaining({ role: 'SUPERVISION' }))
   expect(new Set(ledger.rows[1].recipients).size).toBeGreaterThanOrEqual(2)
+  expect(ledger.rows[1].machines).toEqual([])
   expect(cleanAfter).toBeGreaterThan(Date.now())
   const front = await asUser('reception', 'RECEPTION')
   const profile = async (h: object) =>

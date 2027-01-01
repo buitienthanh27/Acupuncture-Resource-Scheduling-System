@@ -73,7 +73,7 @@ export class PgServiceValues implements ValueAdjustmentStore {
       coalesce(p.display_name,'Công khám') AS service, c.before_vnd::text AS "beforeVnd",c.after_vnd::text AS "afterVnd",
       u.display_name AS actor,c.reason FROM service_value_entries e JOIN service_value_changes c USING(kind,source_id)
       JOIN users u ON u.id=c.actor LEFT JOIN procedures p ON p.id=e.service_id
-      WHERE e.completed_day BETWEEN $1 AND $2 ORDER BY c.recorded_at DESC,c.source_id LIMIT $3`,
+      WHERE e.completed_day BETWEEN $1 AND $2 ORDER BY c.recorded_at DESC,c.source_id,c.kind,c.revision DESC LIMIT $3`,
         [from, to, limit]
       )
     ).rows

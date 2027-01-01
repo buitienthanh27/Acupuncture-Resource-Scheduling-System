@@ -31,6 +31,8 @@ export type Preview = {
 }
 type Totals = { count: number; missing: number; priced: number; knownVnd: string }
 export type Values = {
+  snapshotId: string
+  revision: string
   asOf: number
   pending: Impact[]
   book: { targets: { id: string | null; kind: Kind; name: string }[]; rates: Rate[]; policy: Rule }

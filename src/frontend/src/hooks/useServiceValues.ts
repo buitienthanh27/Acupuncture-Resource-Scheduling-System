@@ -52,7 +52,11 @@ export function useServiceValues(user: Session) {
       request.current = null
     }
   }, [period, user, revision])
-  async function run<T>(action: (api: ReturnType<typeof serviceValues>) => Promise<T>, done: (value: T) => void) {
+  async function run<T>(
+    action: (api: ReturnType<typeof serviceValues>) => Promise<T>,
+    done: (value: T) => void,
+    mode?: 'download'
+  ) {
     if (request.current) return
     const ctrl = new AbortController()
     request.current = ctrl
@@ -63,8 +67,9 @@ export function useServiceValues(user: Session) {
       if (!ctrl.signal.aborted) done(result)
     } catch (e) {
       if (!ctrl.signal.aborted) {
-        if (e instanceof ApiError && [401, 403].includes(e.status)) set(undefined)
-        fail(errorText(e))
+        const staleFile = mode === 'download' && e instanceof ApiError && e.status === 409
+        if (staleFile || (e instanceof ApiError && [401, 403].includes(e.status))) set(undefined)
+        fail(staleFile ? 'Dữ liệu đã thay đổi. Cập nhật trước khi tải Excel.' : errorText(e))
       }
     } finally {
       if (request.current === ctrl) {
@@ -74,12 +79,14 @@ export function useServiceValues(user: Session) {
     }
   }
   function excel() {
+    if (!data || data.report.from !== period.from || data.report.to !== period.to) return
     void run(
-      (api) => api.export(period),
+      (api) => api.export(period, data.snapshotId),
       ({ file }) => {
         downloadBlob(file, 'ClinicFlow-Services-' + period.from + '-' + period.to + '.xlsx')
         notify('Đã gửi tệp đến trình duyệt. Lượt tải chưa xác nhận lưu.')
-      }
+      },
+      'download'
     )
   }
   function saved() {

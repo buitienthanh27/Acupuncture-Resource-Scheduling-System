@@ -58,7 +58,7 @@ export async function seedPositions(db, team = false, dispatch = false, { emptyQ
   }
 }
 
-export function localPortal(db, origin, desk, limits, events, legacyPolicy, periodPolicy) {
+export function localPortal(db, origin, desk, limits, events, legacyPolicy, periodPolicy, imagePolicy) {
   const runtime = new Pool(db.restricted.db)
   const local = {
     origin,
@@ -91,7 +91,8 @@ export function localPortal(db, origin, desk, limits, events, legacyPolicy, peri
     limits,
     local,
     legacyPolicy,
-    periodPolicy
+    periodPolicy,
+    imagePolicy
   )
   return {
     router: web.router,

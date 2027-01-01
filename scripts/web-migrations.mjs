@@ -41,12 +41,13 @@ export const workstation=Object.freeze([
   '094_record_delivery',
   '095_report_windows',
   '096_service_values',
+  '097_patient_identity_images',
 ])
-export const physicalTables=60
+export const physicalTables=62
 export const migrationNames=Object.freeze([...base,...workstation])
 export const legacyTables=26
 // Hash of ordered {name,sha256} pairs after CRLF normalization. Review changes to existing steps.
-export const batchSha256='55051db99d3b169c2cab474221963826507f76cfa08d5caf2ce38e02a8f2da40'
+export const batchSha256='9d06f343ba8461f4c0dc4882022652cf5b591d67f39ddd0a8755a2974406088c'
 
 const sha256=text=>createHash('sha256').update(text).digest('hex')
 export async function loadWebMigrations(){
@@ -71,5 +72,5 @@ export async function migrateWorkstations(client,role){
 
 export const localProfiles=Object.freeze({
   legacy:Object.freeze({tables:legacyTables,structure:'a044084f6fa4afb2adb317c188287a1fe2e0d58cb81f182043aa18735803746b'}),
-  web:Object.freeze({tables:physicalTables,structure:'fdc6c81af0d78c8f16a4543a16b0543dacc34766b7b168cf3b336acc426643ac'})
+  web:Object.freeze({tables:physicalTables,structure:'a4ad555a842ddb03406147c7132a93af3ecdd9c6adc310dd420d4367fc7156b1'})
 })

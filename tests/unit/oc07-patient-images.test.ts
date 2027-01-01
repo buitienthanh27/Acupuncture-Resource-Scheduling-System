@@ -89,9 +89,30 @@ function fixture() {
     },
     repo
   )
-  return { a, state, api }
+  return { a, state, api, repo }
 }
 describe('POS-17 optional identity image, isolated policy and fake renditions', () => {
+  it('rolls back if retention is shortened during conversion or a read grant is withdrawn mid-request', async () => {
+    const { a, state, api, repo } = fixture()
+    const convert = repo.sanitize
+    repo.sanitize = async (bytes, limit) => {
+      a.policy!.retainUntil = 80
+      return convert(bytes, limit)
+    }
+    await expect(api.change('live', add)).rejects.toThrow('FORBIDDEN')
+    expect(state.image).toBeNull()
+    expect(state.events).toEqual([])
+    repo.sanitize = convert
+    await api.change('live', add)
+    a.grants = ['VIEW', 'FULL_NUMBER']
+    const load = repo.load
+    repo.load = async (...args) => {
+      a.grants = ['VIEW']
+      return load(...args)
+    }
+    await expect(api.read('live', current, 'THUMBNAIL')).rejects.toThrow('FORBIDDEN')
+    expect(state.events.map((e) => e.action)).toEqual(['ADD'])
+  })
   it('defaults to no capture when processing is not configured or target, session, position or version changed', async () => {
     const { a, state, api } = fixture()
     await expect(api.change('expired', add)).rejects.toThrow('FORBIDDEN')

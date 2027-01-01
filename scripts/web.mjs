@@ -23,7 +23,7 @@ const links = new Map([
 const desktopOnly = /^\/(?:setup|recover|recovery-code|ops|api\/v1\/(?:auth\/owner|ops\/(?:status|backup-space-threshold|acknowledge|recovery)|system\/startup))(?:\/|$)/i
 
 export async function startLocalWeb({ port = 5173, team = false, dispatch = false, patients = false,
-  createDb = sandbox, onReminder, legacyPolicy, periodPolicy, password = randomUUID(), emptyQueue = false } = {}) {
+  createDb = sandbox, onReminder, legacyPolicy, periodPolicy, imagePolicy, password = randomUUID(), emptyQueue = false } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid web port')
   const assets = resolve(process.env.CLINICFLOW_WEB_ASSETS??'dist/web')
   await access(resolve(assets, 'index.html'))
@@ -74,7 +74,7 @@ export async function startLocalWeb({ port = 5173, team = false, dispatch = fals
       state = await container.health.startup.read()
     }
     if (state.status !== 'READY') throw new Error('PostgreSQL chưa sẵn sàng')
-    portal=localPortal(db,origin,container.catalog,bindings,container.demoEvents,legacyPolicy,periodPolicy)
+    portal=localPortal(db,origin,container.catalog,bindings,container.demoEvents,legacyPolicy,periodPolicy,imagePolicy)
     const template=await readFile(resolve(assets,'index.html'),'utf8')
     if(!/^[a-f0-9-]{36}$/i.test(db.datasetId))throw new Error('Thiếu mã dữ liệu thử')
     const webIndex=template.replace('</head>',`<meta name="clinicflow-origin" content="${origin}"><meta name="clinicflow-dataset" content="${db.datasetId}"></head>`)

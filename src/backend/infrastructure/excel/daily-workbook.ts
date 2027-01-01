@@ -412,7 +412,7 @@ export function serviceWorkbook(report: ValueReport, signal: AbortSignal) {
     }
     sheets.push({ name, xml: lines.join('') + '</sheetData></worksheet>' })
   }
-  const labels = ['Số lần', 'Có giá', 'Thiếu giá', 'Giá trị đã biết (đ)']
+  const labels = ['Số dòng', 'Có giá', 'Thiếu giá', 'Giá trị đã biết (đ)']
   const values = (t: ValueReport['totals']) => [t.count, t.priced, t.missing, money(t.knownVnd)]
   const show = report.people !== undefined
   add(

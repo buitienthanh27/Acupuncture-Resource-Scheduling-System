@@ -63,12 +63,12 @@ async function check(upgrade){
           await mustRollback(apply,{code:'55P03'})
         }finally{await writer.query('ROLLBACK');writer.release()}
       }
-      // Target drift is detected before commit even with exactly 60 tables.
+      // Target drift is detected before commit even with exactly 62 tables.
       await mustRollback(async()=>{
         await apply()
         await client.query('REVOKE USAGE ON SEQUENCE patient_number FROM '+db.role)
         await verify(client,db,'web')
-      },/SCHEMA_MISMATCH web 60/)
+      },/SCHEMA_MISMATCH web 62/)
       // Full rollback after DDL, sequence initialization and old-session invalidation.
       await mustRollback(async()=>{
         await apply()
@@ -92,7 +92,7 @@ async function check(upgrade){
         await reconcile(reader,before,true)
         assert.equal((await reader.query("SELECT nextval('patient_number') AS n")).rows[0].n,upgrade?'8724':'1')
         await reader.query('BEGIN')
-        try{await assert.rejects(()=>rehearseUpgrade(reader,db,before),/SCHEMA_MISMATCH legacy 60/)}
+        try{await assert.rejects(()=>rehearseUpgrade(reader,db,before),/SCHEMA_MISMATCH legacy 62/)}
         finally{await reader.query('ROLLBACK')}
         await verify(reader,db,'web')
         await reconcile(reader,before,true)

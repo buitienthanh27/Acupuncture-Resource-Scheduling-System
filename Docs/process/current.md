@@ -1,5 +1,11 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**01/01/2027 · OC-07.** [6.15 và 8.18 đạt local](evidence/oc07-image-restore-values.md). 216/260 mục đã kiểm, 44 còn mở. Chỉ bài thử cô lập truyền quyền và chính sách ảnh giả vào API. Không cấp quyền lưu ảnh trên web đang dùng. 5.14 còn quyết định lưu và xóa, 1.17 còn G3 duyệt ADR-0005.
+
+**31/12/2026 · OC-07.** [Đối chiếu kỳ, cấu hình và máy](evidence/oc07-machine-period-switches.md) đạt local cho 5.24, 7.40, 7.42 và 7.46. Báo cáo giá trị đếm dòng, báo cáo ngày đếm lần thực hiện. Tách tiền máy riêng khỏi cảnh báo thiếu phân bổ.
+
+**31/12/2026 · Sau 3174d02.** [Đối chiếu giá trị, KPI và quyền trên hai trạm](evidence/oc07-report-stations-values.md) đạt local cho 6.18, 6.21 và 8.17. Giữ giá ở lần chạy đầu của cùng máy trong cùng pha dù tạm dừng hoặc đổi giám sát. Web chặn Excel khi số liệu khác bản vừa xem. Còn 50/260 mục mở.
+
 **31/12/2026 · G2 sau dbb3844.** [Giá dịch vụ, phân bổ và xuất kỳ](evidence/oc07-service-prices-web.md) đã kiểm local. Đổi giờ qua mốc giữ nguyên tiền đến khi đối chiếu và xác nhận riêng. Chế độ C để chưa phân bổ khi có nhiều người cùng dẫn đầu mà người hoàn tất không thuộc nhóm đó. Giữ ADR-0005 chờ G3 và tách phát hành thật.
 
 **31/12/2026 · Sau 1.6A tại fc2c93f.** Chủ dự án mở lại các nhóm từng hoãn cho phát triển local. Ưu tiên [công khám, giá dịch vụ và phân bổ](evidence/oc07-service-values.md). Quyết định này thay các ghi chú hoãn tương ứng bên dưới. Phát hành, điều kiện lưu ảnh, quản lý vật tư và phê duyệt G3 vẫn tách riêng. Dùng OneDrive Microsoft 365 của tổ chức cho bản sao ngoài máy.

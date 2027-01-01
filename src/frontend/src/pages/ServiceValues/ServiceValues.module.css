@@ -109,6 +109,7 @@
 }
 .numbers {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
   gap: 20px;
   color: var(--cf-secondary);
@@ -200,6 +201,14 @@ details.warning {
   border-bottom: 1px solid var(--cf-rule);
   word-break: normal;
   min-width: 96px;
+}
+.table .date,
+.table td[data-warn] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.table td:has(> div) {
+  min-width: 215px;
 }
 .table th {
   color: var(--cf-secondary);

@@ -12,6 +12,7 @@ import { webAdminRouter } from '../presentation/routers/web-admin.js'
 import { PgOrderDrafts } from '../infrastructure/repositories/clinical/order-drafts.js'
 import { PgSettings } from '../infrastructure/repositories/resources/web-settings.js'
 import { webPeriods, type WebPeriodPolicy } from './web-periods.js'
+import { webPatientImages, type WebImagePolicy } from './web-patient-images.js'
 import { webHistory } from './web-history.js'
 import { webLegacyEntry, type LegacyFieldPolicy } from './web-legacy-entry.js'
 import { ListTemplates, ManageTemplate } from '../application/use-cases/identity/templates.js'
@@ -66,7 +67,8 @@ export function composeWebAccess(
   limits: { failureLimit: number; cooldownMs: number; attemptsPerMinute: number },
   local?: LoopbackPortal,
   legacyPolicy?: LegacyFieldPolicy,
-  periodPolicy?: WebPeriodPolicy
+  periodPolicy?: WebPeriodPolicy,
+  imagePolicy?: WebImagePolicy
 ) {
   const host = webEndpoint(endpoint)
   if (
@@ -269,6 +271,7 @@ export function composeWebAccess(
       workbook: webHistory(uow, deps, sessions, resources, () => events.publish()),
       legacyEntry: entry.router,
       periods: webPeriods(uow, deps, entry.periods, periods),
+      ...(imagePolicy ? { patientImages: webPatientImages(uow, sessions, imagePolicy) } : {}),
       flow: clinicalFlow(uow, deps, resources, referrals, entry.targets, periods),
       station,
       login: new WebLogin(deps),

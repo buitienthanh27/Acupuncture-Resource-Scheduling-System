@@ -63,6 +63,7 @@ export default function ServiceValues({ user }: { user: Session }) {
   const [draft, setDraft] = useState(period)
   const [missing, filter] = useState(false)
   const r = data?.report
+  const onlyMachine = r && r.byKind.MACHINE.knownVnd !== '0' && r.unassignedVnd === r.byKind.MACHINE.knownVnd
   const show = view === 'Nhân viên' && !r?.people ? 'Tổng quan' : view
   const apply = ({ from, to }: Period) => {
     setDraft({ from, to })
@@ -152,17 +153,23 @@ export default function ServiceValues({ user }: { user: Session }) {
               Đã xác định<strong>{money(r.totals.knownVnd)}</strong>
             </div>
             <div>
-              Có giá
+              Có đơn giá
               <strong>
-                {r.totals.priced} / {r.totals.count} lần
+                {r.totals.priced} / {r.totals.count} dòng
               </strong>
             </div>
             <div data-warn={r.totals.missing > 0}>
-              Thiếu đơn giá<strong>{r.totals.missing} lần</strong>
+              Thiếu đơn giá<strong>{r.totals.missing} dòng</strong>
             </div>
             {r.unassignedVnd !== undefined && (
-              <div data-warn={r.unassignedVnd !== '0'}>
-                Chưa phân bổ<strong>{money(r.unassignedVnd)}</strong>
+              <div data-warn={!onlyMachine && r.unassignedVnd !== '0'}>
+                {onlyMachine ? 'Tiền máy riêng' : 'Chưa phân bổ'}
+                <strong>{money(r.unassignedVnd)}</strong>
+                {onlyMachine ? (
+                  <small>Không chia cho nhân viên</small>
+                ) : (
+                  r.byKind.MACHINE.knownVnd !== '0' && <small>Gồm {money(r.byKind.MACHINE.knownVnd)} tiền máy</small>
+                )}
               </div>
             )}
           </div>
@@ -180,7 +187,7 @@ export default function ServiceValues({ user }: { user: Session }) {
                   select('Từng lần')
                 }}
               >
-                Xem {r.totals.missing} lần thiếu giá
+                Xem {r.totals.missing} dòng thiếu giá
               </button>
             </div>
           )}
@@ -243,12 +250,18 @@ export default function ServiceValues({ user }: { user: Session }) {
                     <tbody>
                       {detail?.slice(offset, offset + size).map((t) => (
                         <tr key={t.id}>
-                          <td>{day(t.day)}</td>
+                          <td className={s.date}>{day(t.day)}</td>
                           <td>{t.service}</td>
                           {r.people && (
                             <>
-                              <td>{t.people?.join(', ') || '—'}</td>
-                              <td>{t.recipients?.join(', ') || '—'}</td>
+                              <td>
+                                {t.people?.length ? t.people.map((person) => <div key={person}>{person}</div>) : '—'}
+                              </td>
+                              <td>
+                                {t.recipients?.length
+                                  ? t.recipients.map((person) => <div key={person}>{person}</div>)
+                                  : '—'}
+                              </td>
                             </>
                           )}
                           <td data-warn={t.amountVnd === null}>{money(t.amountVnd)}</td>
@@ -297,7 +310,7 @@ export default function ServiceValues({ user }: { user: Session }) {
                   <tbody>
                     {r.changes.slice(offset, offset + size).map((c, i) => (
                       <tr key={i}>
-                        <td>{day(c.day)}</td>
+                        <td className={s.date}>{day(c.day)}</td>
                         <td>{c.service}</td>
                         <td>{money(c.beforeVnd)}</td>
                         <td>{money(c.afterVnd)}</td>

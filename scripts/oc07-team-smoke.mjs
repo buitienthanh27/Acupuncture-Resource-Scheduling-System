@@ -15,7 +15,8 @@ const automatic = process.argv.includes('--automatic')
 const background = process.argv.includes('--background')
 let fixture
 let reminders = 0
-const overview = process.argv.includes('--overview')
+const includedMachine = process.argv.includes('--included-machine')
+const overview = includedMachine || process.argv.includes('--overview')
 const guidance = process.argv.includes('--guidance')
 const roomRace = process.argv.includes('--room')
 const gapReview = process.argv.includes('--gap-review')
@@ -149,6 +150,9 @@ try {
   } else if (guidance) {
     const { testGuidance } = await import('./oc07-guide-smoke.mjs')
     await testGuidance({ desk, first, second, get, shot, button, jobs })
+  } else if (includedMachine) {
+    const { checkIncludedMachine } = await import('./demo/service-stations.mjs')
+    await checkIncludedMachine({ pool: fixture.pool, browser, demo, shot })
   } else if (overview) {
     const { testOverview } = await import('./oc07-overview-smoke.mjs')
     await testOverview({ pool: fixture.pool, browser, demo, desk, board, write, shot, technician: second })

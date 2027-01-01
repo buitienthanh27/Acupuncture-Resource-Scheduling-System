@@ -159,6 +159,26 @@ it('POS-31-S2 rechecks the price permission after a role change or session revoc
   await expect(read()).rejects.toThrow('UNAUTHENTICATED')
 })
 
+it('POS-22 preserves report receipts and boolean switches without amounts or employee allocations', () => {
+  const receipt = {
+    settingsRevision: '15',
+    snapshotId: 'ab'.repeat(32),
+    allocation: false,
+    services: true,
+    complete: true
+  }
+  expect(auditSnapshot({ ...receipt, knownVnd: '150000', details: [{ name: 'Test' }] })).toEqual(receipt)
+  expect(
+    auditSnapshot({
+      settingsRevision: 'notes',
+      snapshotId: 'notes',
+      services: [{ name: 'Test' }],
+      allocation: { employeeId: 'Test' },
+      complete: 1
+    })
+  ).toEqual({})
+})
+
 it('POS-32 keeps only an execution count in the discharge export receipt', () => {
   for (const executions of [0, 2]) expect(auditSnapshot({ executions })).toEqual({ executions })
   for (const executions of ['2', -1, 2.5, Number.MAX_SAFE_INTEGER + 1, null, [{ name: 'Test' }], { id: 'Test' }]) {

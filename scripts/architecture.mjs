@@ -13,6 +13,7 @@ for (const [owner, groups] of Object.entries({
     'application/use-cases/examinations/', 'application/use-cases/treatments/',
     'infrastructure/repositories/clinical/', 'infrastructure/excel/history-workbook.ts',
     'presentation/routers/patients.ts', 'presentation/routers/history-import.ts', 'presentation/routers/legacy-entry.ts',
+    'presentation/routers/patient-images.ts',
   ],
   'resources-catalog': [
     'domain/resources/', 'application/ports/resources.ts', 'application/contracts/resources.ts',

@@ -98,6 +98,7 @@ export class PgServiceLedger implements ServiceJournal {
       const work: ServiceWork[] = [],
         gaps: { start: number; end: number; phaseId: string }[] = []
       const machines: NonNullable<ServiceEvent['machines']>[number][] = []
+      const uses = new Map<string, { stepId: string; machineId: string; actualStart: number }>()
       for (const s of steps)
         for (const seg of s.effective_segments) {
           if (seg.end === null) continue
@@ -105,30 +106,23 @@ export class PgServiceLedger implements ServiceJournal {
           if (seg.kind === 'PAUSE' || seg.kind === 'MONITOR_GAP') gaps.push(span)
           if ((seg.kind === 'DIRECT' || seg.kind === 'MONITOR') && seg.employeeId)
             work.push({ ...span, employeeId: seg.employeeId, role: seg.kind === 'MONITOR' ? 'SUPERVISION' : 'DIRECT' })
-          if (
-            seg.kind === 'MACHINE_RUN' &&
-            seg.machineId &&
-            seg.end > seg.start &&
-            !machines.some((m) => m.machineId === seg.machineId && m.stepId === s.id)
-          ) {
-            const {
-              rows: [pin]
-            } = await this.db(tx).query(
-              `SELECT id,version,amount_vnd::text AS amount FROM service_prices
-            WHERE kind='MACHINE' AND machine_id=$1 AND effective @> $2::timestamptz FOR SHARE`,
-              [seg.machineId, new Date(seg.start)]
-            )
-            if (pin)
-              machines.push({
-                stepId: s.id,
-                machineId: seg.machineId,
-                actualStart: seg.start,
-                priceId: pin.id,
-                version: pin.version,
-                amountVnd: pin.amount
-              })
-          }
+          if (seg.kind !== 'MACHINE_RUN' || !seg.machineId || seg.end <= seg.start) continue
+          // One use per machine and phase. Resuming after a pause must never turn an included use into a billed one.
+          const key = s.id + '/' + seg.machineId
+          const firstRun = uses.get(key)
+          if (!firstRun || seg.start < firstRun.actualStart)
+            uses.set(key, { stepId: s.id, machineId: seg.machineId, actualStart: seg.start })
         }
+      for (const use of uses.values()) {
+        const {
+          rows: [pin]
+        } = await this.db(tx).query(
+          `SELECT id,version,amount_vnd::text AS amount FROM service_prices
+          WHERE kind='MACHINE' AND machine_id=$1 AND effective @> $2::timestamptz FOR SHARE`,
+          [use.machineId, new Date(use.actualStart)]
+        )
+        if (pin) machines.push({ ...use, priceId: pin.id, version: pin.version, amountVnd: pin.amount })
+      }
       const last = phase ? work.filter((w) => w.phaseId === phase.id).sort((a, b) => b.end - a.end)[0] : null
       events.push({
         kind: 'PROCEDURE',
