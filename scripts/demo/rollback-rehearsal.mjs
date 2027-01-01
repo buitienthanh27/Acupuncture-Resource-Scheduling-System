@@ -16,9 +16,11 @@ async function fingerprint(client,binding){
 export async function rollbackBeforeWrites({original,dir,binding,before,pool,options,freeze,active,launch,stop,verifyDir}){
   const start=performance.now()
   const client=await pool.connect()
+  let webTables
   try{
     await client.query('BEGIN')
-    await rehearseUpgrade(client,binding,before)
+    const manifest=await rehearseUpgrade(client,binding,before)
+    webTables=manifest.tables.length
     await client.query('COMMIT')
     // With no web listener and only the migration connection, block the
     // simulated cutback if even a single revision differs after the migration.
@@ -60,12 +62,13 @@ export async function rollbackBeforeWrites({original,dir,binding,before,pool,opt
   assert.equal(active.size,0)
   const writer=await connect(false)
   try{
-    await verify(writer,binding,'legacy')
+    const legacy=await verify(writer,binding,'legacy')
     await reconcile(writer,before,false,{revoked:true})
     await writer.query(`INSERT INTO audit_logs(id,actor_kind,action_code,entity_type,entity_id)
       VALUES(uuidv4(),'SYSTEM','ROLLBACK_PROBE','DRILL','TEST')`)
     assert.equal((await writer.query("SELECT id FROM audit_logs WHERE action_code='ROLLBACK_PROBE'")).rowCount,1)
-    console.info('8.4 · 26 -> 60 -> 26, changed revision blocked, restored columns verified',
+    const counts=[Object.keys(before.data).length,webTables,legacy.tables.length].join(' -> ')
+    console.info('8.4 · '+counts+', changed revision blocked, restored columns verified',
       {revoked:before.active.length,isolatedWriters:active.size,elapsedMs:Math.round(performance.now()-start)})
   }finally{await writer.end();await stop(fallback)}
   assert.equal(active.size,0)

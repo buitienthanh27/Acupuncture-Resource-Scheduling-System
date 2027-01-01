@@ -186,6 +186,10 @@ VPS chung 8 vCPU, RAM 15.984 MiB. Nhóm ClinicFlow giới hạn 1 lõi và 3 GiB
 
 Trang đích dùng đúng tên www và cổng 18444. Thiếu chứng thư trạm tái hiện lỗi TLS yêu cầu chứng thư. Dùng đúng tên và chứng thư trả 200 bằng Node và Windows TLS. Chrome qua Playwright mở và tải lại 8/8 lần thành công, nhưng trình duyệt thấy chứng thư của proxy thử cục bộ. Chưa tái hiện đầy đủ trình tự trong cửa sổ chủ dự án. Kho cá nhân Windows chưa có chứng thư trạm khi kiểm. Đã chuẩn bị lối tắt tùy chọn cho Chrome thường chỉ nhập chứng thư máy khách vào kho cá nhân của người dùng sau xác nhận, không cài CA gốc. Chỉ kiểm gói và kết nối tạm, chưa cài. [Playwright yêu cầu khớp chính xác origin](https://playwright.dev/docs/api/class-browser) khi chọn chứng thư.
 
-## Đợt tiếp theo · Ghi đồng thời và sao lưu
+## 01/01/2027 · Ứng viên 9b93818
+
+[Xem kiểm gói GitHub, Chrome sáu vị trí, nâng cấp và sao lưu trong RAM trên VPS dùng chung](oc07-vps-9b93818.md). Tách kết quả phiên bản công khai và phiên bản thử cô lập. Vẫn cần máy đích, lưu trữ bền và nghiệm thu tại cơ sở.
+
+## 29/12/2026 · Ghi đồng thời và sao lưu
 
 [Xem số đo, giới hạn và cách chạy lại](oc07-write-load.md). Đã thử ghi và tải báo cáo trên VPS trong RAM. Sao lưu khi ghi và phục hồi hai thế hệ đã thử trên NVMe của PC. Chờ SSD riêng để kiểm trên VPS.
