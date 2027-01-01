@@ -22,7 +22,9 @@ export class PgTokens implements TokenStore {
       ${key === 'refresh' ? 'r.used_at IS NOT NULL' : 'false'} AS used,
       (u.is_active AND s.revoked_at IS NULL AND s.completion_exit_id IS NULL AND s.recovery_epoch=o.recovery_epoch AND NOT o.recovery_review_required
       AND (s.workstation_id IS NULL OR (w.revoked_at IS NULL AND w.expires_at>clock_timestamp()
-        AND w.recovery_epoch=o.recovery_epoch AND s.permission_version=u.token_version AND NOT u.must_change_password)))
+        AND w.recovery_epoch=o.recovery_epoch AND s.permission_version=u.token_version
+        AND (NOT u.must_change_password OR (u.temporary_password_expires_at > clock_timestamp()
+          AND s.expires_at <= u.temporary_password_expires_at)))))
       AS valid FROM user_sessions s ${join}
       JOIN users u ON s.user_id=u.id JOIN clinic_operational_state o ON o.id=1
       LEFT JOIN workstations w ON w.id=s.workstation_id WHERE ${predicate}`,

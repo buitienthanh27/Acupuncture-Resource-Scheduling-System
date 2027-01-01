@@ -12,6 +12,7 @@ package-lock.json text eol=lf
 tsconfig*.json text eol=lf
 .github/workflows/*.yml text eol=lf
 deploy/uat/** text eol=lf
+deploy/production/** text eol=lf
 # G5 compares packaged runtime scripts byte for byte with the Linux build.
 scripts/web-migrations.mjs text eol=lf
 scripts/web/*.mjs text eol=lf

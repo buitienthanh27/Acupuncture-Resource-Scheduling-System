@@ -1,4 +1,3 @@
-import { composeServiceCapture } from './service-capture.js'
 import { BeginRecovery, GetRecoveryReview, ReconcileRecovery } from '../application/use-cases/identity/recovery.js'
 import { PgRecoveryState } from '../infrastructure/repositories/resources/recovery.js'
 import { ClinicalRecoveryReader } from '../infrastructure/repositories/clinical/recovery.js'
@@ -12,8 +11,7 @@ import { IncidentLog, OperationalStatusReader } from '../infrastructure/reposito
 import { operationsRouter } from '../presentation/routers/operations.js'
 import { composeReports } from './reporting.js'
 import { PgClinicalReader } from '../infrastructure/repositories/clinical/scheduling.js'
-import { PgExecution } from '../infrastructure/repositories/clinical/execution.js'
-import { ReminderLoop } from './reminders.js'
+import { composeReminders } from './reminders.js'
 import { PgDispatchLease } from '../infrastructure/database/pg-dispatch-lease.js'
 import { AutoLoop } from './auto.js'
 import type { Settings } from '../config/settings.js'
@@ -137,18 +135,9 @@ export function protectedApi(
     enableAutoEvaluation: () => installation.enableAutoEvaluation()
   }
   const loop = new AutoLoop(clinical.auto, startup, local.notifyFailure)
-  const store = new PgExecution(uow.resolve, composeServiceCapture(uow.resolve))
-  const reminders = new ReminderLoop(
-    () =>
-      uow.run(async (tx) => {
-        const state = await resources.ports.current(tx, false)
-        const { preferences } = await resources.ports.configuration(tx)
-        return {
-          now: state.now,
-          minutes: preferences.overdueReminderMinutes,
-          pending: state.recovery ? [] : await store.deadlines(tx)
-        }
-      }),
+  const reminders = composeReminders(
+    uow,
+    resources.ports,
     () => {
       if (verify) events.publish(false)
       local.remind?.()

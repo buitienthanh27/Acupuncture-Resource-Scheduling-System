@@ -39,7 +39,7 @@ const grant = z.strictObject({
     )
     .max(21 + deliveryGrants.length)
 })
-const account = z.strictObject({
+export const account = z.strictObject({
   username: z.string().trim().min(1).max(64),
   displayName: z.string().trim().min(1).max(120),
   employeeId: z.uuid().nullable(),

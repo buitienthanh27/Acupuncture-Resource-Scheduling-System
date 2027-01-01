@@ -1,4 +1,4 @@
-/* global document:readonly, innerWidth:readonly, window:readonly */
+/* global document:readonly, Element:readonly, innerWidth:readonly, window:readonly */
 // Browser globals used inside Playwright page callbacks.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -339,11 +339,22 @@ try {
             assert.ok(positions.every(([, visible]) => visible))
           }
           await button(x, /^Hàng chờ · 10/).click()
-          await queue.getByRole('button', { name: /CF7-07/ }).click()
+          const row = queue.getByRole('button', { name: /CF7-07/ })
+          assert.equal(await row.getAttribute('aria-current'), 'false')
+          await row.click()
           await button(x, 'Phân thủ công').waitFor()
+          assert.match(await button(x, 'Phân thủ công').getAttribute('aria-description'), /^CF7-07 · /)
           await shot(x, 'selected' + w)
           assert.deepEqual(await fits(), [])
           await button(x, /^Hàng chờ · 10/).click()
+          // A second click opens the selected visit. Re-selecting the active filter keeps that selection.
+          assert.equal(await row.getAttribute('aria-current'), 'true')
+          await row.click()
+          const visit = page.getByRole('dialog', { name: /^CF7-07 · / })
+          await visit.waitFor()
+          await page.keyboard.press('Escape')
+          await visit.waitFor({ state: 'hidden' })
+          await button(x, /^Chờ khám/).click()
           await button(x, /^Chờ phân giường/).click()
         }
         await page.setViewportSize({ width, height: 768 })
@@ -699,8 +710,21 @@ try {
       console.info('OK · Gửi lại giữ nguyên kết quả. Hai đoạn liên tiếp, không nhân đôi')
     }
     await shot(second, 'received')
-    await button(second, 'Hoàn tất Trực tiếp').tap()
-    await button(second, 'Đã rời giường · Bắt đầu vệ sinh').waitFor()
+    const finish = button(second, 'Hoàn tất Trực tiếp')
+    const cleanup = button(second, 'Đã rời giường · Bắt đầu vệ sinh')
+    if (leaveRace && process.argv.includes('--drop-replies')) {
+      const { completeAfterHandoff } = await import('./demo/complete-after-handoff.mjs')
+      await completeAfterHandoff({
+        station: second,
+        pool: fixture.pool,
+        visit: id,
+        step: step.id,
+        finish,
+        cleanup,
+        shot
+      })
+    } else await finish.tap()
+    await cleanup.waitFor()
     const after = (await get(desk)).beds.find((b) => b.code === before.bedCode)
     assert.equal(after.state, 'CLEANING')
     console.info('OK · Bàn giao trực tiếp A → B giữ mốc thực và giường, chặn A và chỉ B hoàn tất')

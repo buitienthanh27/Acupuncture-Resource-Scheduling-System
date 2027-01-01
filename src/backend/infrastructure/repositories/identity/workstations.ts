@@ -57,7 +57,7 @@ export class PgWorkstationScope implements RepositoryScope<WorkstationAccessPort
         const result = await db().query<WebPrincipal>(
           `SELECT u.id,u.display_name AS "displayName",u.employee_id AS "employeeId",
           u.token_version AS version, u.is_active AS active, u.must_change_password AS limited,
-          NULL AS "temporaryUntil", ARRAY[]::text[] AS roles, s.active_position AS position,
+          ${ms('u.temporary_password_expires_at')} AS "temporaryUntil", ARRAY[]::text[] AS roles, s.active_position AS position,
           s.workstation_id AS "stationId",s.id AS "sessionId",s.revoked_at IS NOT NULL AS revoked,
           s.completion_exit_id AS "completionExitId",
           ${ms('s.last_seen_at')} AS "lastActivity",${ms('s.expires_at')} AS expires,

@@ -5,7 +5,6 @@ import type { FlowApi } from '../../application/contracts/clinical-flow.js'
 import { z } from 'zod'
 import { browserRoutes, type LoopbackPortal } from './browser.js'
 import type { BrowserTokens } from '../../application/use-cases/identity/browser.js'
-import { idleMs } from '../../domain/identity/permissions.js'
 import type {
   WorkViewer,
   WorkFilter,
@@ -216,17 +215,7 @@ export function webAccessRouter(
     await issue(res, await api.change.execute(res.locals.credential, position))
   })
   async function readSession(res: Response, activity: boolean) {
-    const profile = await api.sessions.execute(res.locals.credential, activity, async (_tx, active, s) => ({
-      ...active,
-      ...(active.workbook && !(await api.importEnabled(_tx)) ? { workbook: [] } : {}),
-      id: active.accountId,
-      roles: [active.position],
-      positions: s.positions,
-      displayName: s.displayName,
-      requiresPasswordChange: false,
-      expires: s.expires,
-      idleUntil: Math.min(s.expires, s.lastActivity + idleMs)
-    }))
+    const profile = await api.sessions.profile(res.locals.credential, activity, api.importEnabled)
     res.json({ ...profile, csrfToken: res.locals.csrf })
   }
   router.get('/auth/me', async (_req, res) => readSession(res, false))

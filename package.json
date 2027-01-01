@@ -19,6 +19,7 @@
     "prettier": "prettier --check src tests eslint.config.mjs",
     "prettier:fix": "prettier --write src tests eslint.config.mjs",
     "build": "npm run web:build",
+    "test:install:fresh": "npm run web:build && node scripts/web/check-fresh.mjs",
     "build:desktop": "npm run typecheck && tsc -p tsconfig.build.json && vite build src/frontend && vite build src/frontend --config src/frontend/tools.config.ts",
     "tools:windows": "electron scripts/windows/tools.mjs",
     "test:windows": "electron scripts/windows/tools.mjs --check-tools",

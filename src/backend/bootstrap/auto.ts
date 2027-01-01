@@ -11,7 +11,7 @@ export class AutoLoop {
   private enabled = false
   constructor(
     private readonly useCase: Pick<AutoDispatch, 'execute'>,
-    private readonly installation: StartupPorts,
+    private readonly installation: Pick<StartupPorts, 'inspect'>,
     private readonly failure: () => void
   ) {}
 

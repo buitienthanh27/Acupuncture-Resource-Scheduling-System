@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { request } from 'node:https'
 import { Pool } from 'pg'
+import { PgDispatchLease } from '../../dist/backend/infrastructure/database/pg-dispatch-lease.js'
 import { z } from 'zod'
 import { batchSha256, loadWebMigrations, physicalTables } from '../web-migrations.mjs'
 import { composeWebAccess } from '../../dist/backend/bootstrap/web-access.js'
@@ -41,7 +42,11 @@ export function uatListenerPort(config) {
   return Number(new URL(origin).port || 18444)
 }
 
-export async function verifyDatabase(pool) {
+export function verifyDatabase(pool) {
+  return verifyRuntime(pool, 'clinicflow_uat', 'clinicflow_uat_web')
+}
+
+export async function verifyRuntime(pool, database, user) {
   const {
     rows: [row]
   } = await pool.query(`
@@ -57,8 +62,8 @@ export async function verifyDatabase(pool) {
     FROM pg_roles WHERE rolname=current_user`)
   if (
     !row?.safe ||
-    row.db !== 'clinicflow_uat' ||
-    row.actor !== 'clinicflow_uat_web' ||
+    row.db !== database ||
+    row.actor !== user ||
     row.namespace !== 'clinicflow' ||
     row.version < 180000 ||
     row.version >= 190000 ||
@@ -117,7 +122,9 @@ export async function verifyImagesDisabled(pool) {
   if (row?.disabled !== true) throw Error('UAT_IMAGE_PRIVILEGES_REFUSED')
 }
 
-export async function serveUat(pool, { origin, datasetId, epoch }, server, peer, port) {
+export const serveUat = serveStationHost
+
+export async function serveStationHost(pool, { origin, datasetId, epoch }, server, peer, port, hooks = {}) {
   await verifyImagesDisabled(pool)
   const uow = new PgUnitOfWork(pool)
   const endpoint = { kind: 'HOST', origin, datasetId, protocol: 1 }
@@ -134,13 +141,29 @@ export async function serveUat(pool, { origin, datasetId, epoch }, server, peer,
     },
     port
   )
+  let stopping, background
+  const lease = new PgDispatchLease(pool, datasetId, () => {
+    void close().then(hooks.onLoss, hooks.onLoss)
+  })
   function close() {
+    ready = false
     web.events.close()
-    return host.close()
+    return (stopping ??= Promise.all([host.close(), background?.stop()]).finally(() => lease.close()))
   }
   try {
     await probe(endpoint, host.port, peer)
+    await lease.acquire()
     await web.checkHost(epoch, 'activate')
+    const verify = () => lease.verify()
+    await verify()
+    if (stopping) throw Error('DISPATCH_HOST_STOPPED')
+    background = web.background(
+      epoch,
+      verify,
+      () => console.error('ClinicFlow background task failed'),
+      hooks.onReminder
+    )
+    background.start()
     ready = true
     return { port: host.port, close }
   } catch (error) {
@@ -162,13 +185,15 @@ async function main() {
     options: '-c search_path=clinicflow,public'
   })
   let listener
-  const stop = async () => {
-    await listener?.close()
-    await pool.end()
+  let stopping
+  const stop = () => (stopping ??= Promise.resolve(listener?.close()).finally(() => pool.end()))
+  const onLoss = () => {
+    process.exitCode = 1
+    void stop()
   }
   try {
     await verifyDatabase(pool)
-    listener = await serveUat(pool, config, server, peer, uatListenerPort(config))
+    listener = await serveUat(pool, config, server, peer, uatListenerPort(config), { onLoss })
     process.once('SIGTERM', stop)
     process.once('SIGINT', stop)
     execFileSync('/usr/bin/systemd-notify', ['--ready'], { timeout: 5000 })

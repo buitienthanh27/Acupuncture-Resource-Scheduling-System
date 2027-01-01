@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import { Pool } from 'pg'
 import { certificates, hostConfig, call } from '../../tests/web-certificates.ts'
 import { batchSha256, physicalTables } from '../web-migrations.mjs'
@@ -94,17 +95,33 @@ test('UAT requires synthetic environment, HTTPS test host, pinned batch and exac
 
 test('Loopback UAT on PostgreSQL 18 refuses unregistered station and stale state, then restarts on same port', async (t) => {
   const db = await sandbox()
-  t.after(() => db.close())
   const pool = new Pool({ ...db.restricted.db, max: uatPool.max })
-  t.after(() => pool.end())
+  const listeners = new Set()
+  t.after(async () => {
+    for (const listener of listeners) await listener.close()
+    await pool.end()
+    await db.close()
+  })
   const password = randomUUID()
   await demoFixture(db).seed(password)
-  await seedPositions(db, false, false)
+  await seedPositions(db, false, true)
   const tls = await certificates()
   const endpoint = { ...hostConfig, datasetId: db.datasetId }
   const cfg = { ...endpoint, epoch: db.epoch }
   await assert.rejects(verifyDatabase(pool), /DATABASE_REFUSED/)
-  const start = (change = {}, port = 0) => serveUat(pool, { ...cfg, ...change }, tls.server, tls.a, port)
+  let reminders = 0,
+    lost = 0
+  const clients = new Map()
+  pool.on('acquire', (client) => clients.set(client.processID, client))
+  pool.on('release', (_error, client) => clients.delete(client.processID))
+  const start = async (change = {}, port = 0) => {
+    const listener = await serveUat(pool, { ...cfg, ...change }, tls.server, tls.a, port, {
+      onReminder: () => reminders++,
+      onLoss: () => lost++
+    })
+    listeners.add(listener)
+    return listener
+  }
   assert.throws(
     () =>
       composeWebAccess(
@@ -195,7 +212,8 @@ test('Loopback UAT on PostgreSQL 18 refuses unregistered station and stale state
   assert.equal((await call(port, tls.b, '/phong-kham')).status, 403)
   assert.equal((await call(port, tls.a, '/phong-kham', { Host: 'wrong.test' })).status, 403)
   await assert.rejects(call(port, { ca: tls.server.ca }, '/phong-kham'))
-  t.after(() => first.close())
+  await assert.rejects(start(), /Dispatch already running/)
+  assert.deepEqual(await readMode(), initial)
   await assert.rejects(start({}, port), /EADDRINUSE/)
   await assert.rejects(call(port, { ca: tls.server.ca }, '/login'))
   assert.equal((await call(port, tls.b, '/login')).status, 403)
@@ -257,7 +275,6 @@ test('Loopback UAT on PostgreSQL 18 refuses unregistered station and stale state
   await assert.rejects(web.checkHost(randomUUID(), 'activate'), /STATE_REFUSED/)
   assert.deepEqual(await readShift(), running)
   const second = await start({}, port)
-  t.after(() => second.close())
   assert.equal(second.port, port)
   assert.equal((await call(port, tls.a, '/login')).status, 200)
   assert.equal((await call(port, tls.a, '/api/v1/worklist', { ...headers, Cookie })).status, 401)
@@ -272,6 +289,73 @@ test('Loopback UAT on PostgreSQL 18 refuses unregistered station and stale state
   assert.deepEqual(await readShift(), held)
   await second.close()
   const third = await start({}, port)
-  t.after(() => third.close())
   assert.deepEqual(await readShift(), held)
+  const desk = await call(port, tls.a, '/api/v1/auth/login', headers, {
+    username: 'dispatch',
+    password,
+    position: 'DISPATCH'
+  })
+  assert.equal(desk.status, 200)
+  const auth = {
+    ...headers,
+    Cookie: desk.headers['set-cookie'][0].split(';')[0],
+    'X-CSRF-Token': JSON.parse(desk.text).csrfToken,
+    'Idempotency-Key': randomUUID()
+  }
+  const board = JSON.parse((await call(port, tls.a, '/api/v1/flow', auth)).text)
+  assert.equal(board.plan.autoPaused, true)
+  const assigned = async () =>
+    (
+      await db.pool.query(
+        "SELECT visit_id, actual_started_at FROM treatment_sessions WHERE dispatch_source='AUTO_ASSIGN'"
+      )
+    ).rows
+  const holder = await db.pool.connect()
+  let before
+  try {
+    await holder.query('BEGIN')
+    await holder.query('SELECT id FROM beds ORDER BY id FOR UPDATE')
+    const alarm = await db.pool.query(`UPDATE treatment_session_steps SET planned_range=tstzrange(lower(planned_range),
+      lower(planned_range)+(date_trunc('milliseconds',now())+interval '4 seconds'-actual_started_at),'[)')
+      WHERE status='IN_PROGRESS'`)
+    assert.ok(alarm.rowCount > 0)
+    const resume = await call(port, tls.a, '/api/v1/flow', auth, {
+      command: { action: 'RESUME_AUTO', revision: board.plan.revision },
+      expectedConfigVersion: board.configVersion,
+      expectedRecoveryEpoch: board.epoch
+    })
+    assert.equal(resume.status, 200)
+    assert.deepEqual(await assigned(), [])
+    before = reminders
+  } finally {
+    await holder.query('ROLLBACK')
+    holder.release()
+  }
+  // LAN-01-S2. No more HTTP requests or SSE connections. Only the host can do this work.
+  for (let i = 0; i < 100 && (reminders === before || (await assigned()).length < 2); i++) await delay(150)
+  const rows = await assigned()
+  assert.equal(rows.length, 2)
+  assert.equal(new Set(rows.map((row) => row.visit_id)).size, 2)
+  assert.ok(rows.every((row) => row.actual_started_at === null))
+  assert.equal((await db.pool.query("SELECT 1 FROM audit_logs WHERE action_code='DISPATCH_AUTO'")).rowCount, 1)
+  assert.ok(reminders > before)
+  // Drop only the dedicated client in this disposable pool. No administrative connection termination.
+  const owners = await db.pool.query(
+    `SELECT pid FROM pg_locks WHERE locktype='advisory'
+    AND granted AND objsubid=1 AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
+    AND (classid::bigint<<32 | objid::bigint)=hashtextextended($1,0)`,
+    ['clinicflow:dispatch:' + db.datasetId]
+  )
+  assert.equal(owners.rowCount, 1)
+  const owner = clients.get(owners.rows[0].pid)
+  assert.ok(owner)
+  await owner.end()
+  for (let i = 0; i < 50 && !lost; i++) await delay(100)
+  assert.equal(lost, 1)
+  await assert.rejects(call(port, tls.a, '/login'), { code: 'ECONNREFUSED' })
+  await third.close()
+  const restarted = await start({}, port)
+  assert.equal((await readShift()).paused, true)
+  assert.equal((await assigned()).length, 2)
+  await restarted.close()
 })

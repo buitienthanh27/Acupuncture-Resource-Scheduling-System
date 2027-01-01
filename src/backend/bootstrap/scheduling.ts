@@ -25,15 +25,7 @@ import { PgDispatchCatalog } from '../infrastructure/repositories/resources/sche
 import { SchedulingExecutor } from '../infrastructure/workers/scheduling/executor.js'
 import { dispatchRouter } from '../presentation/routers/dispatch.js'
 
-export function composeScheduling(
-  uow: PgUnitOfWork,
-  orders: OrderDependencies,
-  actions: ResourceActions<TransactionContext>,
-  invalidateDaily: InvalidateDaily,
-  authenticate: (review?: boolean) => Promise<string | null>,
-  denied: (requestId: string) => Promise<void>,
-  verify?: () => Promise<void>
-) {
+export function schedulingEngine(uow: PgUnitOfWork, orders: OrderDependencies, verify?: () => Promise<void>) {
   const runner = new PgReadSnapshotRunner(uow)
   const data = { orders, clinical: new PgClinicalReader(uow.resolve), catalog: new PgDispatchCatalog(uow.resolve) }
   const deps: SchedulingDeps = {
@@ -42,9 +34,7 @@ export function composeScheduling(
     reader: { runner, read: (ctx) => readInputs(data, runner.transaction(ctx)) },
     executor: new SchedulingExecutor(Math.max(1, availableParallelism() - 1))
   }
-  const signingKey = randomBytes(32)
   const writes = { ...data, controls: data.catalog, allocations: new PgAllocation(uow.resolve) }
-  const commit = new CommitDispatch(writes)
   const audit = new PgSystemAudit(uow.resolve)
   const web = verify ? webEligibility(uow) : null
   const project = web
@@ -65,6 +55,21 @@ export function composeScheduling(
     audit: (tx, key, value, action) => audit.record(tx, key, value, action),
     advance: (tx) => data.catalog.advanceSystem(tx)
   })
+  return { runner, data, deps, eligible, writes, auto }
+}
+
+export function composeScheduling(
+  uow: PgUnitOfWork,
+  orders: OrderDependencies,
+  actions: ResourceActions<TransactionContext>,
+  invalidateDaily: InvalidateDaily,
+  authenticate: (review?: boolean) => Promise<string | null>,
+  denied: (requestId: string) => Promise<void>,
+  verify?: () => Promise<void>
+) {
+  const { runner, data, deps, eligible, writes, auto } = schedulingEngine(uow, orders, verify)
+  const signingKey = randomBytes(32)
+  const commit = new CommitDispatch(writes)
   const store = new PgExecution(uow.resolve, composeServiceCapture(uow.resolve))
   const router = dispatchRouter(
     {

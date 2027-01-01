@@ -1,0 +1,8 @@
+# Dedicated PostgreSQL cluster. Place before permissive rules, retain operator access.
+local   clinicflow   clinicflow_install   peer
+local   clinicflow   clinicflow_web       peer
+host    all          clinicflow_web       0.0.0.0/0    reject
+host    all          clinicflow_web       ::/0         reject
+host    all          clinicflow_install   0.0.0.0/0    reject
+host    all          clinicflow_install   ::/0         reject
+# Separate backup and replication roles must be configured before enabling backups.

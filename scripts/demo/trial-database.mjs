@@ -16,7 +16,7 @@ async function temporaryPort() {
   return port
 }
 
-export async function isolatedTrialDatabase() {
+export async function isolatedTrialDatabase({ emptyCluster = false } = {}) {
   if (process.env.NODE_ENV === 'production') throw Error('Không chạy thử trong production')
   const bin = await realpath(process.env.CLINICFLOW_DRILL_BIN || 'tmp/pgsql/bin')
   const pg = async (name, args) => {
@@ -80,6 +80,7 @@ export async function isolatedTrialDatabase() {
       '30'
     ])
     pid = await readPid()
+    if (emptyCluster) return { bin, port, user, password, close: dispose }
     for (const name of ['postgres', database]) {
       const client = new Client({
         host: '127.0.0.1',

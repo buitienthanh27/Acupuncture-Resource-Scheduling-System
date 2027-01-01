@@ -1,5 +1,5 @@
 import { DomainError } from '../../../domain/shared/domain-error.js'
-import { absoluteMs, validate } from '../../../domain/identity/permissions.js'
+import { absoluteMs, idleMs, validate } from '../../../domain/identity/permissions.js'
 import { positions, selectPosition, type ActivePosition, type Position } from '../../../domain/identity/positions.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import type { WebDependencies, WebPrincipal } from '../../ports/workstations.js'
@@ -87,25 +87,31 @@ export class WebLogin {
       if (!user || !user.active || user.locked) return null
       // Persist failed attempts even though the request will be rejected.
       await ctx.store.loginAttempt(user.id, matches, d.failureLimit, d.cooldownMs)
-      if (!matches || user.limited) return null
+      if (!matches || (user.limited && (!user.until || user.now >= user.until))) return null
       const actor = await activePosition(d, tx, ctx, user, position)
-      return replace(d, ctx, user, actor, user.now + absoluteMs, 'WEB_LOGIN')
+      const expires = user.limited ? user.until! : user.now + absoluteMs
+      const session = await replace(d, ctx, user, actor, expires, 'WEB_LOGIN')
+      return { ...session, requiresPasswordChange: user.limited }
     })
-    return issued(d, result)
+    const session = issued(d, result)
+    if (!result?.requiresPasswordChange) return session
+    return { token: session.token, expires: session.expires, requiresPasswordChange: true }
   }
 }
 
-async function current(d: WebDependencies, tx: Tx, credential: WebCredential, exclusive: boolean, exit?: string) {
+async function current(
+  d: WebDependencies,
+  tx: Tx,
+  credential: WebCredential,
+  exclusive: boolean,
+  options: { exit?: string; allowLimited?: boolean } = {}
+) {
+  const { exit, allowLimited } = options
   const ctx = await trustedStation(d, tx, credential.fingerprint, exclusive)
   const session = await ctx.devices.current(credential.digest, ctx.station.id, ctx.station.epoch)
-  if (
-    !session ||
-    (credential.subject && credential.subject !== session.id) ||
-    session.stationId !== ctx.station.id ||
-    session.limited
-  )
+  if (!session || (credential.subject && credential.subject !== session.id) || session.stationId !== ctx.station.id)
     throw new DomainError('UNAUTHENTICATED')
-  validate(session)
+  validate(session, undefined, allowLimited)
   if (session.completionExitId && exit !== 'logout' && exit !== session.completionExitId)
     throw new DomainError('UNAUTHENTICATED')
   const actor = await activePosition(d, tx, ctx, session, session.position)
@@ -138,7 +144,7 @@ export class WithWebSession {
     work: (tx: Tx, actor: ActivePosition, stationId: string) => Promise<T>
   ) {
     const { session, result } = await this.d.uow.run(async (tx) => {
-      const { ctx, actor, session } = await current(this.d, tx, credential, true, key)
+      const { ctx, actor, session } = await current(this.d, tx, credential, true, { exit: key })
       const result = await work(tx, actor, session.stationId)
       validate({ ...session, now: await ctx.devices.now() })
       await ctx.store.revoke(session.id, session.sessionId)
@@ -151,17 +157,42 @@ export class WithWebSession {
   async changePassword(credential: WebCredential, password: string, next: string) {
     if (next === password || next.length < 12 || next.length > 256) throw new DomainError('INVALID_PASSWORD')
     const id = await this.d.uow.run(async (tx) => {
-      const { ctx, session, actor } = await current(this.d, tx, credential, true)
+      const { ctx, session, actor } = await current(this.d, tx, credential, true, { allowLimited: true })
       const account = await ctx.store.account('id', session.id)
       if (!account || !(await this.d.secrets.verify(password, account.hash))) throw new DomainError('FORBIDDEN')
       const hash = await this.d.secrets.hash(next)
-      validate({ ...session, now: await ctx.devices.now() })
+      validate({ ...session, now: await ctx.devices.now() }, undefined, true)
       await ctx.store.password(session.id, hash, false)
       await ctx.store.revoke(session.id)
       await audit(ctx.store, actor, ctx.station.id, 'PASSWORD_CHANGED', session.now)
       return session.id
     })
     this.d.revokeStreams(id)
+  }
+  // Limited sessions can see only their identity and password deadline. Never call a business callback.
+  profile(credential: WebCredential, activity: boolean, importEnabled: (tx: Tx) => Promise<boolean>) {
+    return this.d.uow.run(async (tx) => {
+      const { ctx, actor, session } = await current(this.d, tx, credential, false, { allowLimited: true })
+      const info = {
+        id: session.id,
+        displayName: session.displayName,
+        expires: session.expires,
+        idleUntil: Math.min(session.expires, (activity ? session.now : session.lastActivity) + idleMs),
+        requiresPasswordChange: session.limited
+      }
+      if (session.limited)
+        return {
+          ...info,
+          roles: [],
+          positions: [],
+          idleUntil: Math.min(session.expires, session.lastActivity + idleMs)
+        }
+      const positions = (await ctx.devices.positions(session.id, session.employeeId)).map((g) => g.position)
+      const workbook = actor.workbook && !(await importEnabled(tx)) ? { workbook: [] } : {}
+      validate({ ...session, now: await ctx.devices.now() })
+      if (activity) await ctx.store.touch(session.sessionId)
+      return { ...actor, ...workbook, ...info, roles: [actor.position], positions }
+    })
   }
   execute<T>(
     credential: WebCredential,
@@ -208,7 +239,10 @@ export class WebLogout {
   constructor(private readonly d: WebDependencies) {}
   async execute(credential: WebCredential) {
     const ended = await this.d.uow.run(async (tx) => {
-      const { ctx, session, actor } = await current(this.d, tx, credential, true, 'logout')
+      const { ctx, session, actor } = await current(this.d, tx, credential, true, {
+        exit: 'logout',
+        allowLimited: true
+      })
       await ctx.store.revoke(session.id, session.sessionId)
       await audit(ctx.store, actor, session.stationId, 'WEB_LOGOUT', session.now)
       return session

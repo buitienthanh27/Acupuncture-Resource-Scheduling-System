@@ -38,15 +38,7 @@ type ClinicalBindings = Pick<
   'security' | 'proof' | 'resources' | 'windows' | 'digest' | 'revisions' | 'publish' | 'notifyFailure'
 > & { resources: ResourceActions<TransactionContext>; invalidateDaily: InvalidateDaily }
 
-export function composeClinical(
-  uow: PgUnitOfWork,
-  bindings: ClinicalBindings,
-  authenticate: (review?: boolean) => Promise<string | null>,
-  denied: (requestId: string) => Promise<void>,
-  verify?: () => Promise<void>
-) {
-  const { proof, invalidateDaily, ...deps } = bindings
-  const { security, digest } = deps
+export function composeOrders(uow: PgUnitOfWork, deps: Omit<ClinicalBindings, 'proof' | 'invalidateDaily'>) {
   const patients: OrderDependencies = {
     ...deps,
     uow,
@@ -56,6 +48,19 @@ export function composeClinical(
     visits: new PgVisitScope(uow.resolve),
     patients: new PgPatientScope(uow.resolve)
   }
+  return patients
+}
+
+export function composeClinical(
+  uow: PgUnitOfWork,
+  bindings: ClinicalBindings,
+  authenticate: (review?: boolean) => Promise<string | null>,
+  denied: (requestId: string) => Promise<void>,
+  verify?: () => Promise<void>
+) {
+  const { proof, invalidateDaily, ...deps } = bindings
+  const { security, digest } = deps
+  const patients = composeOrders(uow, deps)
   const history = { ...patients, invalidateDaily, history: new PgHistoryImport(uow.resolve), proof }
   const router = patientRouter(
     {

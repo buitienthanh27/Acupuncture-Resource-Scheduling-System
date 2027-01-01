@@ -16,9 +16,7 @@ it('re-evaluates on a timer without events, coalesces changes, honours a crash h
   const loop = new AutoLoop(
     { execute },
     {
-      inspect: async () => ({ binding: 'established', recovery: false, autoResumeRequired: suspended }),
-      requireAutoConfirmation: vi.fn(),
-      enableAutoEvaluation: vi.fn()
+      inspect: async () => ({ binding: 'established', recovery: false, autoResumeRequired: suspended })
     },
     fail
   )

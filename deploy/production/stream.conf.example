@@ -1,0 +1,8 @@
+# Dedicated production VPS only. In nginx stream {}, not http {}.
+# Keep TLS end-to-end to Node. Never configure on the shared UAT VPS.
+server {
+    listen 443;
+    proxy_connect_timeout 5s;
+    proxy_timeout 1h;
+    proxy_pass 127.0.0.1:18445;
+}

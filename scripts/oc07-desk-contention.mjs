@@ -17,6 +17,8 @@ const browser = await chromium.launch({
   executablePath: process.env.CLINICFLOW_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 })
 const book = process.argv.includes('--namesakes')
+const dropReplies = process.argv.includes('--drop-replies')
+assert.ok(!dropReplies || book, '--drop-replies requires --namesakes')
 const surge = process.argv.includes('--surge')
 assert.ok(!(book && surge))
 const waiting = surge ? Number(process.argv.find((arg) => arg.startsWith('--waiting='))?.split('=')[1] ?? 36) : 24
@@ -104,12 +106,52 @@ async function prepare(p) {
       (book ? ' đối chiếu RE-002' : surge ? ' kiểm tra 9 lượt' : ' kiểm tra giường G01')
   )
 }
+// LAN-04-S1/S2. The two desks must recover their own receipts, even when both
+// responses disappear. Keep request bodies and credentials in memory only.
+async function reconcile(p, lost) {
+  const check = button(p, 'Đối chiếu kết quả lệnh vừa gửi')
+  await check.waitFor()
+  assert.equal(lost.status, 200)
+  await capture(p, 'Quầy ' + (pages.indexOf(p) + 1) + ' mất phản hồi sau khi gửi')
+  const [response] = await Promise.all([
+    p.waitForResponse((r) => r.url().endsWith('/flow/intake-result') && r.request().method() === 'POST'),
+    check.click()
+  ])
+  assert.equal(response.status(), 200)
+  const request = response.request()
+  assert.equal(await request.headerValue('idempotency-key'), await lost.request.headerValue('idempotency-key'))
+  assert.deepEqual(request.postDataJSON(), lost.request.postDataJSON())
+  assert.deepEqual(await response.json(), lost.body)
+  await check.waitFor({ state: 'hidden' })
+  assert.equal(await button(p, 'Gửi lại đúng lệnh vừa đối chiếu').count(), 0)
+  await p
+    .getByText(/RE-002/)
+    .first()
+    .waitFor()
+  return response
+}
+
+async function verifyIntakeReplay(p, lost) {
+  const original = lost.request.postDataJSON()
+  const resend = (data) => p.request.fetch(lost.request, { data, maxRetries: 0, maxRedirects: 0 })
+  const replay = await resend(original)
+  assert.equal(replay.status(), 200)
+  assert.deepEqual(await replay.json(), lost.body)
+  const changed = await resend({
+    ...original,
+    next: { ...original.next, sourceVersion: original.next.sourceVersion + 1 }
+  })
+  assert.equal(changed.status(), 409)
+  assert.equal((await changed.json()).error.code, 'IDEMPOTENCY_KEY_REUSED')
+}
+
 async function compete() {
   let ready
   const gate = new Promise((resolve) => {
     ready = resolve
   })
   let sent = 0
+  const lost = new Map()
   const test = (r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith(book ? '/flow/intake' : '/flow')
   for (const p of pages)
     await p.route('**/api/v1/flow**', async (route) => {
@@ -117,18 +159,35 @@ async function compete() {
         sent++
         if (sent === 2) ready()
         await gate
+        if (dropReplies) {
+          const response = await route.fetch({ maxRetries: 0, maxRedirects: 0 })
+          lost.set(p, { request: route.request(), status: response.status(), body: await response.json() })
+          await response.dispose()
+          return route.abort('connectionreset')
+        }
       }
       await route.continue()
     })
   const timeout = setTimeout(ready, 9000)
   let arrivals
   try {
-    const requests = pages.map((p) => p.waitForResponse((r) => test(r.request())))
+    const requests = pages.map((p) =>
+      dropReplies ? p.waitForEvent('requestfailed', test) : p.waitForResponse((r) => test(r.request()))
+    )
     const clicks = pages.map((p) => button(p, book ? 'Tiếp nhận theo sổ' : 'Xác nhận phân giường').click())
     await gate
     assert.equal(sent, 2, 'Both confirmations must be in flight before release')
     await Promise.all(clicks)
-    const responses = await Promise.all(requests)
+    const results = await Promise.all(requests)
+    const responses = dropReplies ? [] : results
+    if (dropReplies) {
+      // Both POSTs already ran concurrently. Reconcile in desk order for distinct, numbered screenshots.
+      for (const p of pages) responses.push(await reconcile(p, lost.get(p)))
+      const [a, b] = pages.map((p) => lost.get(p))
+      assert.notEqual(await a.request.headerValue('idempotency-key'), await b.request.headerValue('idempotency-key'))
+      assert.equal(a.body.first.receipt.value.visitId, b.body.first.receipt.value.visitId)
+      for (const p of pages) await verifyIntakeReplay(p, lost.get(p))
+    }
     arrivals = await Promise.all(
       responses.map(async (r) => {
         await r.finished()
@@ -203,6 +262,18 @@ try {
     const [visit] = await query(`SELECT u.username FROM visits v JOIN users u ON u.id=v.checked_in_by_user_id
       WHERE v.status<>'COMPLETED'`)
     assert.equal(visit.username, actors[result.winner - 1])
+    const audits = await query(`SELECT a.action_code AS action, u.username AS actor
+      FROM audit_logs a JOIN users u ON u.id=a.actor_user_id
+      JOIN patients p ON p.internal_code='RE-002' JOIN visits v ON v.patient_id=p.id AND v.status<>'COMPLETED'
+      WHERE (a.action_code='WEB_CHECK_IN' AND a.entity_id=p.id::text)
+         OR (a.action_code='WEB_REUSE_ORDER' AND a.entity_id=v.id::text)
+      ORDER BY a.action_code,u.username`)
+    assert.deepEqual(audits, [
+      { action: 'WEB_CHECK_IN', actor: 'nurse' },
+      { action: 'WEB_CHECK_IN', actor: 'reception' },
+      { action: 'WEB_REUSE_ORDER', actor: visit.username }
+    ])
+    console.info('LAN-04-S1 · two desk commands, one visit, one reused order', { dropReplies })
     assert.equal((await query('SELECT id FROM initial_examinations')).length, 0)
     result.rows = rows
   } else {
@@ -232,7 +303,11 @@ try {
   assert.deepEqual(errors, [])
   await writeFile(
     out + '/results.json',
-    JSON.stringify({ case: book ? 'namesakes' : surge ? 'surge' : 'beds', photos, actors, headed, ...result }, null, 2)
+    JSON.stringify(
+      { case: book ? 'namesakes' : surge ? 'surge' : 'beds', photos, actors, headed, dropReplies, ...result },
+      null,
+      2
+    )
   )
   console.info('OK')
 } catch (err) {

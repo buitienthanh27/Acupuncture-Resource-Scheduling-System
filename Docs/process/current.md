@@ -1,5 +1,9 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**01/01/2027 · Cài mới OC-07.** Chủ dự án chọn CSDL trống trên máy riêng. [Bộ cài và kiểm tại máy thử](evidence/oc07-new-install.md). Chưa mở dữ liệu thật, chưa dùng VPS chung. Tách nghiệm thu thiết bị, Linux và phục hồi Microsoft 365.
+
+**01/01/2027 · Sau 683ff5a.** [Hai trạm và gửi lại lệnh](evidence/oc07-two-stations-replay.md). 8.13 và 8.25 đã kiểm thêm khi cả hai quầy mất phản hồi và khi KTV nhận bàn giao vừa hoàn tất. Giữ mở chờ thử trên thiết bị thật tại cơ sở. Không đổi nghiệp vụ.
+
 **01/01/2027 · 8.8 và 8.24.** [Gửi nối và nhận lại bản sao](evidence/oc07-wal-link-recovery.md). Khi thêm WAL, kiểm lại đoạn cuối trên kho trước khi ghi. Khi nhận, đối chiếu dữ liệu trên đĩa sau lượt tải cuối. Đã phục hồi dữ liệu giả trên PostgreSQL 18, hai mục còn chờ kho tổ chức và máy đích độc lập.
 
 **01/01/2027 · Sau 2f0a351.** [Tiếp nhận và W9](evidence/oc07-qr-w9-fallback.md). Quét lỗi có thể tìm hồ sơ ngay. Enter lặp giữ màn đối chiếu. Đã kiểm W9 qua nửa đêm với phiếu đích giả. 1.14 và 8.15 còn chờ đầu đọc và đối chiếu tại quầy, giữ 218/260.

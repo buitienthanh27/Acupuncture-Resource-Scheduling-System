@@ -1,4 +1,11 @@
 import { readFile } from 'node:fs/promises'
+import { webBackground } from './web-background.js'
+import { authenticated, InitializeOwner, Login, Logout } from '../application/use-cases/identity/accounts.js'
+import { TransactionSecurity } from '../application/use-cases/identity/security.js'
+import { PgClinicalReader } from '../infrastructure/repositories/clinical/scheduling.js'
+import { catalogUseCases } from './resources.js'
+import { ChangeCondition } from '../application/use-cases/resources/conditions.js'
+import { PgConditions } from '../infrastructure/repositories/resources/pg-conditions.js'
 import { resolve } from 'node:path'
 import { stationWeb } from '../presentation/routers/station-web.js'
 import { PgWebAdmin } from '../infrastructure/repositories/identity/web-admin.js'
@@ -264,6 +271,7 @@ export function composeWebAccess(
   const app = express().disable('x-powered-by')
   const templates = new PgTemplates(uow.resolve)
   const admin = new PgWebAdmin(uow.resolve)
+  const accounts = new SaveWebAccount(deps, admin, templates)
   const recordDesk = new RecordDeskHandover(deps, switches, jobs, recipients)
   const settings = new WorkflowSettings(deps, switches, new PgOrderDrafts(uow.resolve))
   const defaults = recordDelivery(uow)
@@ -282,7 +290,7 @@ export function composeWebAccess(
     {
       administration: webAdminRouter(
         new ReadDirectory(deps, admin),
-        new SaveWebAccount(deps, admin, templates),
+        accounts,
         new ActiveSessions(deps, admin),
         settings,
         recordDesk,
@@ -337,7 +345,41 @@ export function composeWebAccess(
     events,
     serveClient,
     checkHost,
+    background(epoch: string, verify: () => Promise<void>, failure: () => void, onReminder?: () => void) {
+      if (local) throw Error('HOST_ONLY')
+      return webBackground(uow, deps, resources, events, epoch, verify, failure, onReminder)
+    },
+    // Operator console only. These dependencies are never passed to the station router.
     administration: {
+      initialize: new InitializeOwner(deps),
+      login: new Login(deps),
+      logout: new Logout(deps),
+      accounts,
+      async setupResources(digest: string) {
+        const binding = await uow.run(async (tx) => {
+          const actor = await authenticated(deps, scope.forTransaction(tx), digest, { permission: 'resources:manage' })
+          const state = await resources.forTransaction(tx).operations(false)
+          return { actor: actor.id, expectedConfigVersion: state.configVersion, expectedRecoveryEpoch: state.epoch }
+        })
+        const setup = {
+          uow,
+          catalog: resources,
+          datasetId: host.datasetId,
+          uid: randomUUID,
+          security: new TransactionSecurity(deps, () => digest),
+          clinical: new PgClinicalReader(uow.resolve),
+          publish: () => events.publish(),
+          notifyFailure: () => console.error('Setup notification failed')
+        }
+        const { employees, beds, machines } = catalogUseCases(setup)
+        return {
+          binding,
+          employees,
+          beds,
+          machines,
+          conditions: new ChangeCondition(setup, new PgConditions(uow.resolve))
+        }
+      },
       recordDesk,
       register: new RegisterWorkstation(deps),
       revoke: new RevokeWorkstation(deps)
