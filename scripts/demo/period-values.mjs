@@ -28,7 +28,31 @@ export async function seedPeriodValues(uow, tx, courseId, firstDay) {
   for (const row of rows) await record(tx, { kind: 'PROCEDURE', sessionId: row.id, ids: [row.execution] })
 }
 
-export async function verifyPeriodValues(owner, periods, amounts) {
+// This fixture has two fixed tariffs, policy A and no handoff within a phase.
+// Derive the expected split from completed phases, never from the report itself.
+export function checkPeriodAttribution(report, details, phases) {
+  const shares = new Map()
+  for (const detail of details) {
+    const actual = phases.filter((phase) => phase.execution === detail.id)
+    assert.ok(actual.length > 0)
+    const { method, title } = actual[0]
+    assert.ok(actual.every((phase) => phase.method === method && phase.worker))
+    assert.ok(['MASSAGE', 'ELECTRO_ACUPUNCTURE'].includes(method))
+    const amount = method === 'MASSAGE' ? 80000n : 90000n
+    assert.equal(detail.service, title)
+    assert.equal(detail.amountVnd, String(amount))
+    assert.equal(detail.held, undefined)
+    const workers = [...new Set(actual.map((phase) => phase.worker))].sort()
+    assert.deepEqual([...detail.people].sort(), workers)
+    assert.deepEqual([...detail.recipients].sort(), workers)
+    assert.equal(amount % BigInt(workers.length), 0n)
+    for (const worker of workers) shares.set(worker, (shares.get(worker) ?? 0n) + amount / BigInt(workers.length))
+  }
+  assert.equal(report.people.length, shares.size)
+  assert.deepEqual(new Map(report.people.map((p) => [p.employeeId, BigInt(p.procedureVnd)])), shares)
+}
+
+export async function verifyPeriodValues(owner, periods, amounts, phases) {
   const keys = new Set()
   let sum = 0n
   for (const [index, period] of periods.entries()) {
@@ -37,6 +61,7 @@ export async function verifyPeriodValues(owner, periods, amounts) {
     assert.equal(expected.size, period.services.length)
     const details = report.details.filter((row) => expected.has(row.id))
     assert.equal(details.length, expected.size)
+    checkPeriodAttribution(report, details, phases)
     const actual = details.reduce((total, row) => {
       assert.ok(!keys.has(row.id), 'Duplicate execution across periods')
       keys.add(row.id)

@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core'
 import { unzipSync, strFromU8 } from 'fflate'
 import { sandbox } from './demo/database.mjs'
 import { startLocalWeb } from './web.mjs'
+import { addDays } from '../dist/backend/domain/shared/clinic-date.js'
 import { PgUnitOfWork } from '../dist/backend/infrastructure/database/pg-unit-of-work.js'
 import { PgServiceRates } from '../dist/backend/infrastructure/repositories/resources/service-rates.js'
 import { PgServiceLedger } from '../dist/backend/infrastructure/repositories/reporting/service-ledger.js'
@@ -451,25 +452,41 @@ try {
   )
   console.log('Held at 80000 until explicit confirmation, now 90000 with original intact')
   // Exercise paging on a longer period, only after reconciling the fixed small example above.
-  const days = Math.min(12, Number(today.slice(-2)) - 1)
-  if (days > 0) {
-    await uow.run(async (tx) => {
-      for (let i = 1; i <= 90; i++) {
-        const event = source(x, 1, [a])
-        const gap = (1 + (i % days)) * 86400000
-        event.actualStart -= gap
-        event.completedAt -= gap
-        event.work = event.work.map((w) => ({ ...w, start: w.start - gap, end: w.end - gap }))
-        await port.completed(tx, event)
-      }
-    })
-    await p.goto(web.origin + '/reports/services')
-    await p.getByText('Theo ngày hoàn thành').waitFor()
-    await shot(p, '15-theo-ngay')
-    await button(p, 'Từng lần').click()
-    await button(p, 'Trang sau').click()
-    assert.equal(await p.locator('article tbody tr').count(), 16)
+  // Cross the month boundary when necessary. The first day of a month must also exercise page two.
+  const days = 12
+  await uow.run(async (tx) => {
+    for (let i = 1; i <= 90; i++) {
+      const event = source(x, 1, [a])
+      const gap = (1 + (i % days)) * 86400000
+      event.actualStart -= gap
+      event.completedAt -= gap
+      event.work = event.work.map((w) => ({ ...w, start: w.start - gap, end: w.end - gap }))
+      await port.completed(tx, event)
+    }
+  })
+  await p.goto(web.origin + '/reports/services')
+  await p.getByText('Theo ngày hoàn thành').waitFor()
+  const firstDay = addDays(today, -days)
+  if (firstDay < month) {
+    const field = p.getByRole('textbox', { name: 'Từ ngày' })
+    await field.fill(firstDay.split('-').reverse().join('/'))
+    await field.press('Tab')
+    const loaded = p.waitForResponse((r) => r.url().endsWith('reports/services?from=' + firstDay + '&to=' + today))
+    await button(p, 'Xem kỳ').click()
+    const response = await loaded
+    assert.equal(response.status(), 200)
+    assert.equal((await response.json()).report.totals.count, 96)
+    await p
+      .locator('article header')
+      .getByText('Nội bộ · ' + firstDay.split('-').reverse().join('/'), { exact: false })
+      .waitFor()
   }
+  await shot(p, '15-theo-ngay')
+  await button(p, 'Từng lần').click()
+  assert.equal(await p.locator('article tbody tr').count(), 80)
+  await button(p, 'Trang sau').click()
+  assert.equal(await p.locator('article tbody tr').count(), 16)
+  console.log('96 rows, 80 + 16 across pages', firstDay, today)
   const bench = await db.pool.connect()
   try {
     await bench.query('BEGIN')

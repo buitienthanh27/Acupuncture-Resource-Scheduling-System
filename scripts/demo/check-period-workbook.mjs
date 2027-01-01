@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate'
 import { periodWorkbook } from '../../dist/backend/infrastructure/excel/daily-workbook.js'
 import { checkPeriodWorkbook } from './period-workbook-check.mjs'
+import { checkPeriodAttribution } from './period-values.mjs'
 
 const key = { patientId: 'TEST-P1', courseId: 'TEST-C1' }
 const sample = {
@@ -51,4 +52,46 @@ test('Từ chối tệp lỗi, dữ liệu thừa, sai giờ hoặc thiếu tran
   ]) {
     assert.throws(() => checkPeriodWorkbook(file, sample, key))
   }
+})
+
+test('Kỳ 3 · phát hiện tráo giá hoặc người dù tổng vẫn là 170.000 đồng', () => {
+  const direct = { execution: 'A', method: 'MASSAGE', title: 'Xoa bóp', worker: 'T1' }
+  const machine = { execution: 'B', method: 'ELECTRO_ACUPUNCTURE', title: 'Điện châm', worker: 'T2' }
+  const phases = [direct, machine, machine, machine]
+  const a = { id: 'A', service: 'Xoa bóp', amountVnd: '80000', people: ['T1'], recipients: ['T1'] }
+  const b = { id: 'B', service: 'Điện châm', amountVnd: '90000', people: ['T2'], recipients: ['T2'] }
+  const totals = [
+    { employeeId: 'T1', procedureVnd: '80000' },
+    { employeeId: 'T2', procedureVnd: '90000' }
+  ]
+  const check = (details, people = totals) => checkPeriodAttribution({ people }, details, phases)
+  check([b, a])
+  assert.throws(
+    () =>
+      check([
+        { ...a, amountVnd: '90000' },
+        { ...b, amountVnd: '80000' }
+      ]),
+    assert.AssertionError
+  )
+  assert.throws(
+    () =>
+      check([
+        { ...a, recipients: ['T2'] },
+        { ...b, recipients: ['T1'] }
+      ]),
+    assert.AssertionError
+  )
+  assert.throws(() => check([a, { ...b, people: ['T2', 'T2', 'T2'] }]), assert.AssertionError)
+  assert.throws(
+    () =>
+      check(
+        [a, b],
+        [
+          { ...totals[0], procedureVnd: '90000' },
+          { ...totals[1], procedureVnd: '80000' }
+        ]
+      ),
+    assert.AssertionError
+  )
 })
