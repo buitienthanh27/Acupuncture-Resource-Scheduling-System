@@ -15,6 +15,8 @@ Chỉ cần `npm.cmd ci` khi cài lần đầu hoặc khi thay lockfile. Lệnh 
 
 Mở [localhost:5173/login](http://localhost:5173/login). Dùng mật khẩu thử in trong terminal. Không nhập dữ liệu thật.
 
+**Thử QR và Hồ sơ trên máy có PostgreSQL 18.** Sau khi cài thư viện, chạy `npm.cmd run web:trial`. Đặt `CLINICFLOW_DRILL_BIN` trỏ đến thư mục chứa `initdb`, `pg_ctl` của PostgreSQL 18 có sẵn btree_gist và pg_trgm, hoặc dùng `tmp/pgsql/bin`. Chế độ này khởi tạo cụm riêng chỉ trên máy, không cần Docker hay sửa `.env`. Hai cửa sổ Google Chrome tự đăng nhập `reception` và `discharge` trong hai phiên độc lập theo [phiếu kiểm QR và W9](Docs/process/evidence/oc07-mixed-trial.md). Đóng cả hai cửa sổ hoặc nhấn Ctrl+C để dọn phiên. Web tự dừng sau 60 phút. Lệnh tự kiểm trên máy có Google Chrome là `npm.cmd run test:mixed-trial`.
+
 Dùng `npm.cmd run web -- --patients` khi cần review module Bệnh nhân với 1.200 hồ sơ giả. Chọn vị trí Tiếp nhận. Tìm “Mẫu danh sách dài” để thử phân trang, hoặc mở `WEB-LARGE-0026` để xem lịch sử. Trong Lượt hôm nay, `WEB-LARGE-0027` có hai lượt, `WEB-LARGE-0028` tạm vắng và `WEB-LARGE-0029` được hẹn quay lại.
 
 | Tài khoản | Phạm vi |

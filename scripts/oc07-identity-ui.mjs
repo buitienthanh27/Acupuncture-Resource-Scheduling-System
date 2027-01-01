@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { sandbox } from './demo/database.mjs'
+import { seedQrPatients, testNumber as id } from './demo/trial-fixtures.mjs'
 import { sanitize } from './demo/identity-images.mjs'
 import sharp from 'sharp'
 import { startLocalWeb } from './web.mjs'
@@ -13,15 +14,8 @@ await mkdir(root, { recursive: true })
 let browser, web, db, page, subject, grants
 const button = (p, name) => p.getByRole('button', { name, exact: true })
 const sql = async (q, a) => (await db.pool.query(q, a)).rows
-const id = '000000000736'
 const raw = (name, date, number = id) => [number, '', name, date, 'Nữ', 'NO-RAW-QR-ADDRESS', '02022023'].join('|')
 const failures = []
-async function seedPatient() {
-  const [{ patient }] = await sql(`INSERT INTO patients(id,internal_code,display_name,birth_year,birth_date)
-  VALUES(uuidv4(),'BN-QR-01','Trần An Bình',1986,'1986-03-19') RETURNING id AS patient`)
-  await sql('INSERT INTO patient_national_ids VALUES($1,$2)', [patient, id])
-  return patient
-}
 async function login(account) {
   const p = await browser.newPage({ locale: 'vi-VN', viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   p.setDefaultTimeout(12000)
@@ -68,7 +62,7 @@ try {
     }
   }
   web = await startLocalWeb({ port: 0, createDb: async () => (db = await sandbox()), imagePolicy })
-  const patient = await seedPatient()
+  const patient = await seedQrPatients(db.pool)
   const [{ actor }] = await sql("SELECT id AS actor FROM users WHERE username='reception'")
   subject = { actor, patient }
   const full = ['ADD', 'REPLACE', 'DELETE', 'HISTORY', 'VIEW', 'FULL_NUMBER']
@@ -291,9 +285,7 @@ try {
   await p.close()
   await web.close()
   web = await startLocalWeb({ port: 0, createDb: async () => (db = await sandbox()) })
-  const ordinary = await seedPatient()
-  await sql(`INSERT INTO patients(id,internal_code,display_name,birth_year,birth_date)
-    VALUES(uuidv4(),'BN-QR-02','Người thử không thẻ',1986,'1986-03-19')`)
+  const ordinary = await seedQrPatients(db.pool, true)
   const baselineIds = () =>
     sql(`SELECT p.id,p.version,p.display_name,p.birth_date,n.national_id,
          (SELECT count(*) FROM patients) AS people,(SELECT count(*) FROM visits) AS visits

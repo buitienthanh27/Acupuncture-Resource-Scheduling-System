@@ -1,5 +1,7 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**01/01/2027 · Sau d246761.** [Phiên QR và W9](evidence/oc07-mixed-trial.md) dùng hai tài khoản giả tại cùng địa chỉ local. Phân biệt bài trực tiếp POS15-SEPARATE với bộ ba kỳ CF7-12. Giữ mở 5 mục hỗn hợp đến khi có bằng chứng còn thiếu.
+
 **01/01/2027 · Sau 06e02e3.** [Đối chiếu đủ 42 mục](evidence/oc07-42-local.md). Giữ 218/260. Đã bổ sung kiểm đầu đọc bị ngắt, Excel theo kỳ, thu hồi từng phiên, tải và hai lần phục hồi. Chờ bằng chứng thực tế và quyết định phát hành.
 
 **01/01/2027 · Web OC-07.** [Kiểm lại P1, P2, P3](evidence/oc07-ux-web-p123-2027-01-01.md) với 551 ảnh, 432 khoảng đo trên 22 đường dẫn. Giữ dữ liệu cùng quyền khi lọc, chặn thao tác trên kết quả cũ và trả focus về dòng gốc sau khi đóng hồ sơ. Chưa nghiệm thu trên thiết bị thật.

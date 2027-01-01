@@ -37,6 +37,8 @@
     "web": "npm run db:init && npm run db:up && npm run web:build && npm run web:serve",
     "web:build": "npm run preflight && tsc -p tsconfig.web.json && vite build src/frontend --mode web --outDir ../../dist/web",
     "web:serve": "node --env-file=.env scripts/web.mjs",
+    "web:trial": "npm run web:build && node scripts/oc07-mixed-trial.mjs --review",
+    "test:mixed-trial": "npm run web:build && node scripts/oc07-mixed-trial.mjs",
     "test:web-upgrade": "npm run test:web-schema && node scripts/oc07-restore-drill.mjs",
     "test:web-schema": "npm run web:build && node --env-file=.env scripts/oc07-schema-check.mjs",
     "test:patient-images": "npm run web:build && node --env-file=.env scripts/oc07-patient-images.mjs",

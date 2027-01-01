@@ -17,10 +17,10 @@ export async function disableDemoImages(db) {
 }
 
 // Development fixtures only. Never attach to the default schema or a real clinic installation.
-export async function sandbox({emptyCatalog=false}={}){
-  const config=settings(process.env),db=config.db
-  if(config.mode==='production'||db?.host!=='127.0.0.1'||db.database!=='clinicflow_test'||
-    db.user!=='clinicflow_dev'||process.env.CLINICFLOW_TEST_DB!==db.database||!process.env.CLINICFLOW_DB_PORT)
+export async function sandbox({emptyCatalog=false, env=process.env}={}){
+  const config=settings(env),db=config.db
+  if(process.env.NODE_ENV==='production'||config.mode==='production'||db?.host!=='127.0.0.1'||db.database!=='clinicflow_test'||
+    db.user!=='clinicflow_dev'||env.CLINICFLOW_TEST_DB!==db.database||!env.CLINICFLOW_DB_PORT)
     throw new Error('Requires isolated local clinicflow_test')
   const {sql}=await loadWebMigrations()
   const schema='cf_demo_'+randomUUID().replaceAll('-',''),role='runtime_'+schema

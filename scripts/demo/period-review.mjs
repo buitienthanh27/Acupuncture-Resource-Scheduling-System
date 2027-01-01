@@ -9,18 +9,6 @@ import {showStation} from './browser.mjs'
 
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const uiDate=day=>day.split('-').reverse().join('/')
-async function seed(client){
-  // First visit on day seven, final record on day eight. Pin local dates even on night runs.
-  const {rowCount}=await client.query(`UPDATE treatment_courses c SET
-    started_at=((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-14+time '08:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
-    completed_at=((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-7+time '12:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'
-    FROM patients p WHERE c.patient_id=p.id AND p.internal_code='POS15-SEPARATE'
-    AND current_schema() ~ '^cf_demo_[0-9a-f]{32}$'`)
-  assert.equal(rowCount,1)
-  await client.query(`UPDATE visits v SET arrived_at=c.completed_at-interval '1 hour',course_counted_at=c.completed_at
-    FROM treatment_courses c JOIN patients p ON p.id=c.patient_id WHERE c.id=v.course_id
-    AND v.session_number_target=2 AND p.internal_code='POS15-SEPARATE'`)
-}
 
 async function daily({page,origin},date,item,name){
   await showStation(page)
@@ -215,5 +203,5 @@ export function periodReview(){
     assert.equal(+raw.actual_ended_at,old.completedAt)
     console.log('7.46 · Offline cleared, reconnected, list and download revoked, original facts and discharge unchanged')
   }
-  return {seed,policy,run}
+  return {policy,run}
 }

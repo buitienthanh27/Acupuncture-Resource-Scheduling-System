@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import { seedRecordCases } from './trial-fixtures.mjs'
 import {PgUnitOfWork} from '../../dist/backend/infrastructure/database/pg-unit-of-work.js'
 import {composeRecordReconciliation} from '../../dist/backend/bootstrap/legacy-entry.js'
 import {capture} from './workspace-readiness.mjs'
@@ -10,16 +11,7 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   const midnight=process.argv.includes('--midnight')
   const browserEntry=process.argv.includes('--legacy-entry')
   const uow=new PgUnitOfWork(pool)
-  await uow.run(async tx=>{
-    const client=uow.resolve(tx)
-    if(midnight)await client.query("SET LOCAL clinicflow.test_midnight='on'")
-    for(const name of ['oc07-ready-records','oc07-record-recheck'])
-      await client.query(await readFile('tests/integration/fixtures/'+name+'.sql','utf8'))
-    if(periodReview){
-      assert.ok(midnight)
-      await periodReview.seed(client)
-    }
-  })
+  await uow.run((tx) => seedRecordCases(uow.resolve(tx), midnight, Boolean(periodReview)))
   const {rows:[source]}=await pool.query(`SELECT v.id AS visit,v.course_id AS course,a.visit_id AS target,
     v.patient_id AS patient,a.recipient_id AS recipient,
     st.session_id AS session,st.id AS step,st.effective_segments->0->>'id' AS segment,st.actual_started_at AS start,st.actual_ended_at AS finish,

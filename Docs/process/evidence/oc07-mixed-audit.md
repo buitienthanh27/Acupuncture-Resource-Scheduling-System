@@ -1,5 +1,7 @@
 # OC-07 · 5 mục có phần mở lại
 
+[Phiếu chuẩn bị nghiệm thu tại cơ sở](oc07-mixed-trial.md) · Ba nhóm kiểm dùng chung thiết bị, dữ liệu giả và bằng chứng.
+
 01/01/2027 · [6.15 và 8.18](oc07-image-restore-values.md) đã đạt phạm vi kiểm thử local. Đã tách 5.14A khỏi các mục mở, đợt đầu khóa quyền ảnh.
 
 Đã kiểm [5.24, 7.40, 7.42 và 7.46](oc07-machine-period-switches.md) trên local.

@@ -33,6 +33,8 @@ Cập nhật ngày 01/01/2027. Chuyển [8.8](oc07-onedrive.md) từ phần hoã
 
 ## Đã tách phần làm được trên máy · 5 mục
 
+[Dụng cụ, mẫu và người cần bố trí cho 5 mục](oc07-mixed-trial.md). Kiểm đích và kiểm đầu đọc vật lý chưa thực hiện.
+
 | Cụm | Mã | Phần đang áp dụng và điều kiện còn thiếu |
 | --- | --- | --- |
 | Cần mẫu hoặc đầu nhận tại cơ sở | 1.14, 8.15, 1.20, 8.20 | Kiểm sao chép thủ công và đợt qua ba kỳ trên dữ liệu giả. Khi đến cơ sở cần đối chiếu mẫu và phần mềm cũ. Cần thử thiết bị đọc thật. |
