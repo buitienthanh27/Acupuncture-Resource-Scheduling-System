@@ -18,6 +18,7 @@ async function login(account) {
   const page = await browser.newPage({
     locale: 'vi-VN',
     viewport: review ? null : { width: 1366, height: 768 },
+    hasTouch: !review,
     reducedMotion: review ? 'no-preference' : 'reduce'
   })
   page.setDefaultTimeout(12000)
@@ -45,6 +46,56 @@ async function login(account) {
   await button(page, 'Đăng nhập').click()
   await page.waitForURL((u) => !u.pathname.endsWith('/login'))
   return page
+}
+
+// Hold only the response. The app and temporary database handle the original request.
+async function holdResponse(page, path, submit, inspect, discard = false) {
+  const received = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const completed = Promise.withResolvers()
+  const url = '**/' + path
+  await page.route(
+    url,
+    async (route) => {
+      try {
+        const response = await route.fetch({ timeout: 10000 })
+        received.resolve(response.status())
+        await release.promise
+        if (discard) await route.abort('failed')
+        else await route.fulfill({ response })
+        completed.resolve()
+      } catch (error) {
+        received.reject(error)
+        completed.resolve(error)
+      }
+    },
+    { times: 1 }
+  )
+  try {
+    const [, status] = await Promise.all([page.waitForRequest(url), received.promise, submit()])
+    assert.equal(status, 200)
+    await inspect()
+  } finally {
+    release.resolve()
+  }
+  assert.equal(await completed.promise, undefined)
+}
+
+async function compact(page, name) {
+  const original = page.viewportSize()
+  for (const [width, height] of [
+    [1024, 768],
+    [390, 844],
+    [320, 680]
+  ]) {
+    await page.setViewportSize({ width, height })
+    await shot(page, name + '-' + width)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const dialog = page.locator('dialog[open], [role="dialog"]:visible').last()
+    await dialog.waitFor()
+    assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
+  }
+  await page.setViewportSize(original)
 }
 
 async function reception(page) {
@@ -86,13 +137,39 @@ async function reception(page) {
     assert.deepEqual(await before(), original)
   }
   assert.equal(calls, 3)
+  // A response already read by the server must not revive a cancelled scan above a new lookup.
+  await button(page, 'Quét QR').click()
+  await reader.fill(qr('Trần An Bình', '19031986'))
+  await holdResponse(
+    page,
+    'patients/duplicate-review',
+    () => reader.press('Enter'),
+    async () => {
+      assert.equal(await reader.inputValue(), '')
+      await page.keyboard.press('Escape')
+      await button(page, 'Quét QR').tap()
+      await reader.fill(qr('Lê Minh An', '29022000', '000000000737'))
+      await reader.press('Enter')
+      await page
+        .getByText(/Đã đọc QR/)
+        .first()
+        .waitFor()
+    }
+  )
+  assert.equal(await page.getByLabel('Họ và tên', { exact: true }).inputValue(), 'Lê Minh An')
+  assert.equal(await page.getByText(/Trùng số căn cước/).count(), 0)
+  assert.equal(calls, 5)
+  await shot(page, 'qr-switched')
+  await compact(page, 'qr-switched')
+  await page.keyboard.press('Escape')
+  await page.locator('dialog[open]').first().waitFor({ state: 'hidden' })
   await page.locator('[data-lookup]').fill('BN-QR-02')
   await button(page, 'Mở hồ sơ BN-QR-02').click()
   await page.locator('aside[aria-label="Hồ sơ bệnh nhân"]').getByText('19/03/1986', { exact: true }).waitFor()
   assert.equal(await button(page, 'Ảnh căn cước').count(), 0)
   assert.deepEqual(await before(), original)
   await shot(page, 'manual')
-  console.log('QR A–D and manual lookup passed, patients and visits unchanged')
+  console.log('QR A–D, cancelled lookup, second scan and manual lookup passed, patients and visits unchanged')
 }
 
 async function forbidden(page, response) {
@@ -131,6 +208,10 @@ async function records(page, other) {
   await forbidden(other, fields)
   assert.equal(await page.evaluate(() => document.featurePolicy.allowsFeature('clipboard-write')), false)
   await sheet.getByText('0/3 đã đối chiếu').waitFor()
+  let submissions = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/legacy-entry/confirm')) submissions++
+  })
   let n = 0
   for (const [label, value] of [
     ['Thủ thuật', 'Xoa bóp'],
@@ -140,6 +221,37 @@ async function records(page, other) {
     await button(sheet, 'Chép và kiểm ' + label).click()
     assert.equal(await ask.getByRole('textbox', { name: 'Chép thủ công ' + label }).inputValue(), value)
     assert.deepEqual(await counters(), counts(n))
+    if (n === 0) {
+      // Lose the response after a real commit. Neither the network returning nor the operator reopening may retry.
+      try {
+        await holdResponse(
+          page,
+          'legacy-entry/confirm',
+          () => button(ask, 'Xác nhận đã nhập').tap(),
+          async () => {
+            assert.deepEqual(await counters(), counts(1))
+            await page.context().setOffline(true)
+            await page.getByRole('heading', { name: 'Chưa thể kiểm tra phiên' }).waitFor()
+            assert.equal(await sheet.count(), 0)
+            assert.doesNotMatch(await page.locator('body').innerText(), /POS15-|Xoa bóp|CF7-T1|23:41/)
+            await shot(page, 'w9-offline')
+          },
+          true
+        )
+      } finally {
+        await page.context().setOffline(false)
+      }
+      await record(page).click()
+      await button(page, 'Sao chép dữ liệu').click()
+      await sheet.getByText('1/3 đã đối chiếu').waitFor()
+      assert.equal(submissions, 1)
+      assert.deepEqual(await counters(), counts(1))
+      await shot(page, 'w9-recovered')
+      await compact(page, 'w9-recovered')
+      console.log('W9 committed before network loss. Data hidden offline, one receipt and one POST after reopening')
+      n++
+      continue
+    }
     const [confirmed, loaded] = await Promise.all([
       post('legacy-entry/confirm'),
       post('legacy-entry/fields'),
@@ -153,6 +265,7 @@ async function records(page, other) {
   await button(page, 'Sao chép dữ liệu').click()
   await sheet.getByText('3/3 đã đối chiếu').waitFor()
   assert.deepEqual(await counters(), counts(3))
+  assert.equal(submissions, 3)
   await shot(page, 'w9')
   await page.keyboard.press('Escape')
   await sheet.waitFor({ state: 'detached' })

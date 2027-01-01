@@ -4,6 +4,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {sandbox} from './database.mjs'
 import {seedReportSample,reportReference,verifyReportRows} from './report-sample.mjs'
 import {startLocalWeb} from '../web.mjs'
+import { seedHandoffValues, verifyHandoffValues } from './handoff-values.mjs'
 
 export async function deskLoad(backup,{reports=false,record}={}){
   let db
@@ -12,12 +13,18 @@ export async function deskLoad(backup,{reports=false,record}={}){
   async function login(username){
     const headers={Origin:site.origin,'Content-Type':'application/json',
       'X-ClinicFlow-Protocol':'1','X-ClinicFlow-Dataset':db.datasetId}
-    const query=async(path,body)=>{
+    const query=async(path,body,denied=false)=>{
       const res=await fetch(site.origin+'/api/v1/'+path,{headers,method:body?'POST':'GET',
         body:body&&JSON.stringify(body),signal:AbortSignal.timeout(15000),redirect:'error'})
       const json=await res.json()
-      assert.equal(res.status,200,path+' '+(json.error?.code??res.status))
       if(path.startsWith('reports/'))assert.match(res.headers.get('cache-control')??'',/no-store/)
+      if (denied) {
+        assert.equal(res.status, 403)
+        assert.deepEqual(Object.keys(json).sort(), ['error', 'requestId'])
+        assert.deepEqual(json.error, { code: 'FORBIDDEN', message: 'Chưa thể tạo báo cáo.', details: [] })
+        return
+      }
+      assert.equal(res.status,200,path+' '+(json.error?.code??res.status))
       if(path==='auth/login'){
         headers.Cookie=res.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')
         assert.ok(headers.Cookie&&json.csrfToken)
@@ -37,10 +44,13 @@ export async function deskLoad(backup,{reports=false,record}={}){
       else workers.push({role,api:await login(role)})
     }
     assert.equal(sessions.size,20)
-    let reference
+    let reference, handoffs, valuesPath, baseline
     if(reports){
       const {course,today}=await seedReportSample(db.pool)
       reference={...await reportReference(db.pool,course,today),course,today}
+      // Keep the price-policy boundary on yesterday's ledger, separate from today's operational totals.
+      handoffs = await seedHandoffValues(db)
+      valuesPath = 'reports/services?' + new URLSearchParams({ from: handoffs.day, to: handoffs.day })
     }
     const owner=workers[5].api
     const {value:board}=await owner('dispatch/board')
@@ -54,7 +64,7 @@ export async function deskLoad(backup,{reports=false,record}={}){
     console.info('8.12 ·',reports?'reports + portal':'local portal',sessions.size,'sessions',board.visits.length,'board entries',board.beds.length,'resources')
     async function stage(label,repeat){
       const metrics={search:[],plan:[],forecast:[],list:[]}
-      if(reports)Object.assign(metrics,{day:[],listExits:[],course:[],kpi:[]})
+      if(reports)Object.assign(metrics,{day:[],listExits:[],course:[],kpi:[],services:[],servicesDenied:[]})
       let round=0,peak=0
       const states=new Set(),totals=new Set()
       do{
@@ -62,9 +72,9 @@ export async function deskLoad(backup,{reports=false,record}={}){
           const began=performance.now()
           if(role==='reports'){
             const {paths,source}=reference
-            const timed=async(key,path)=>{
+            const timed=async(key,path,denied=false)=>{
               const start=performance.now()
-              const data=await api(path)
+              const data=await api(path, undefined, denied)
               metrics[key].push(performance.now()-start)
               return data
             }
@@ -73,6 +83,14 @@ export async function deskLoad(backup,{reports=false,record}={}){
             const detail=await timed('course',paths.detail)
             const kpi=await timed('kpi',paths.kpi)
             verifyReportRows({day,list,detail,kpi},source,{board:String(before[0].board_revision)})
+            if (n === 6) {
+              const { report, snapshotId } = await timed('services', valuesPath)
+              verifyHandoffValues(handoffs, report)
+              baseline ??= { report, snapshotId }
+              assert.deepEqual({ report, snapshotId }, baseline)
+            } else {
+              await timed('servicesDenied', valuesPath, true)
+            }
           }else if(role==='reception'){
             const term='BN-00'+(n+1)
             const found=await api('patients/lookup',{term})
@@ -127,6 +145,13 @@ export async function deskLoad(backup,{reports=false,record}={}){
     }
     assert.deepEqual(await snapshot(),before)
     if(reference)assert.deepEqual((await reportReference(db.pool,reference.course,reference.today)).source,reference.source)
+    if (reports) {
+      const { rows } = await db.pool.query('SELECT source_id,basis,allocation,revision FROM service_value_entries')
+      const bySource = (items) => new Map(items.map((row) => [row.source_id, row]))
+      assert.equal(rows.length, handoffs.rows.length)
+      assert.deepEqual(bySource(rows), bySource(handoffs.rows))
+      console.info('1.17 · seven handoffs unchanged under load, same snapshot and separate 403 responses')
+    }
     console.info('8.12 · no writes to schedule, orders or holds OK')
   }finally{await site.close()}
 }

@@ -115,9 +115,13 @@ class PgCatalog implements CatalogStore {
     )
   }
 
-  async setAutoHold() {
-    await this.sql(`UPDATE clinic_operational_state SET auto_resume_required=true,board_revision=board_revision+1
-      WHERE id=1 AND NOT auto_resume_required`)
+  async setAutoHold(onlyIfAutomatic = false) {
+    const changed = await this.sql(
+      `UPDATE clinic_operational_state SET auto_resume_required=true,board_revision=board_revision+1
+       WHERE id=1 AND NOT auto_resume_required AND (NOT $1::boolean OR dispatch_mode='AUTO_ASSIGN') RETURNING id`,
+      [onlyIfAutomatic]
+    )
+    return changed.length === 1
   }
 
   async backupLimit(gb: number, version: number) {

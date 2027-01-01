@@ -35,7 +35,7 @@ async function readConfig(file){
   return {...cfg,target,scratch}
 }
 
-async function ready(pool,cfg,startup){
+export async function waitForSource(pool, cfg, pause = delay) {
   for(let i=0;;i++){
     try{
       const {rows:[info]}=await pool.query(`SELECT current_setting('server_version_num')::int AS version,
@@ -46,8 +46,11 @@ async function ready(pool,cfg,startup){
         info.extra_spaces||info.shared)throw Error('WRONG_CLUSTER')
       return
     }catch(error){
-      if(!startup||i>=11||!['ECONNREFUSED','57P03','ETIMEDOUT'].includes(error.code))throw error
-      await delay(5000)
+      // Midnight may fall inside a PostgreSQL restart even without a host reboot.
+      // Only retry readiness, never a write, verification failure or a wrong cluster.
+      if (!['ECONNREFUSED', '57P03', 'ETIMEDOUT'].includes(error?.code)) throw error
+      if (i >= 11) throw Error('DATABASE_NOT_READY')
+      await pause(5000)
     }
   }
 }
@@ -70,7 +73,7 @@ async function run(){
   const pool=new Pool({...connection,password,ssl:false,
     options:'-c search_path='+cfg.schema+',pg_catalog',max:1,connectionTimeoutMillis:5000,statement_timeout:15000})
   try{
-    await ready(pool,cfg,mode==='--catch-up')
+    await waitForSource(pool, cfg)
     return await webDaily(pool,{target:cfg.target,datasetId:cfg.datasetId,epoch:cfg.epoch,requiredBytes:cfg.requiredBytes,
       retryAtMidnight: true,
       createVerifiedBase:stage=>createPhysicalBase(cfg,stage,{...env,PGPASSFILE:cfg.passfile,PGCONNECT_TIMEOUT:'10'}),
@@ -86,7 +89,7 @@ async function run(){
 }
 
 // Only fixed, non-sensitive status codes may reach cron mail and system logs.
-try{
+if (import.meta.main) try {
   const result=await run()
   const outcome={status:result.status}
   if(result.status!=='BUSY'){
@@ -97,7 +100,7 @@ try{
   }
   console.log(JSON.stringify(outcome))
 }catch(error){
-  const allowed=['WRONG_CLUSTER','WRONG_VERSION','UNSAFE_DIRECTORY','UNSAFE_FILE','TARGET','SOURCE_CHANGED',
+  const allowed=['DATABASE_NOT_READY','WRONG_CLUSTER','WRONG_VERSION','UNSAFE_DIRECTORY','UNSAFE_FILE','TARGET','SOURCE_CHANGED',
     'LOCK_LOST','SPACE','ARCHIVE_DAMAGED','CLOCK_ROLLBACK','DAY_CHANGED','INVALID_PROOF','VERIFICATION_FAILED',
     'CONFIG_REQUIRED','PASSFILE_UNAVAILABLE','INVALID_INVENTORY','WRONG_GENERATION','GENERATION_CHANGED','DUMP_FAILED','OWNER_PUBLIC_KEY_REQUIRED']
   const code=allowed.includes(error.message)?error.message:'BACKUP_FAILED'

@@ -501,12 +501,16 @@ async function drill(){
   const interrupted=join(target,'daily-'+cfg.epoch,'.retired-interrupted')
   await mkdir(interrupted)
   await writePrivate(join(interrupted,'marker'),'keep')
-  // Simulate @reboot starting before PostgreSQL, with the same bound port and no other cluster.
-  const [afterRestart]=await Promise.all([runCron('--catch-up'),(async()=>{
-    await new Promise(resolve=>setTimeout(resolve,1800))
-    await launch(data,false,port)
+  // A scheduled job and a missed-midnight retry may both start before PG accepts clients.
+  const [daily, catchUp] = await Promise.all([runCron('--daily'), runCron('--catch-up'), (async () => {
+    await new Promise(resolve => setTimeout(resolve, 1800))
+    await launch(data, false, port)
   })()])
-  assert.equal(afterRestart.status,'CURRENT')
+  const afterRestart = [daily, catchUp].find((run) => run.status === 'CURRENT')
+  assert.ok(afterRestart)
+  for (const run of [daily, catchUp]) {
+    if (run.status !== 'BUSY') assert.deepEqual(run, afterRestart)
+  }
   assert.equal(afterRestart.generations,2)
   assert.equal(afterRestart.maintenance,'CHECK_UNPUBLISHED_FILES')
   assert.deepEqual(await readdir(interrupted),['marker'])
@@ -516,7 +520,7 @@ async function drill(){
   console.info('8.5 · two in-flight writes rolled back at shutdown, committed source preserved')
   await unlink(keyFile)
   await unlink(passfile)
-  console.info('8.22 · startup before PostgreSQL, retry and verify existing pair OK')
+  console.info('8.7/8.22 · both jobs before PostgreSQL, no duplicate or lost generation', daily.status, catchUp.status)
   // Keep the backup intact. A one-byte change in an expendable copy must prevent startup.
   assert.equal(active.size,0)
   const rollback=join(dir,'rollback')

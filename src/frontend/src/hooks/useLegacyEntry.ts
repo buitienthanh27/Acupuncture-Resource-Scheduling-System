@@ -54,7 +54,16 @@ export default function useLegacyEntry({ viewer, csrfToken }: EntryViewer, targe
     refreshView()
     const offline = () => {
       reading.current?.abort()
-      if (!writing.current && !needsCheck.current) set(failure(null, false))
+      if (needsCheck.current) return
+      // The server may already have committed. Discard late results and require a fresh read.
+      if (writing.current) {
+        needsCheck.current = true
+        writing.current.abort()
+        writing.current = null
+        afterWrite.current = null
+        lock(false)
+      }
+      set(failure(null, needsCheck.current))
     }
     window.addEventListener('offline', offline)
     window.addEventListener('online', refreshView)
@@ -67,7 +76,14 @@ export default function useLegacyEntry({ viewer, csrfToken }: EntryViewer, targe
   useEffect(() => () => writing.current?.abort(), [])
   async function confirm(item: EntryItem) {
     const { view } = state
-    if (!view?.items.includes(item) || writing.current || !item.canConfirm || item.status === 'CONFIRMED') return
+    if (
+      needsCheck.current ||
+      !view?.items.includes(item) ||
+      writing.current ||
+      !item.canConfirm ||
+      item.status === 'CONFIRMED'
+    )
+      return
     reading.current?.abort()
     const controller = new AbortController()
     writing.current = controller
@@ -96,10 +112,10 @@ export default function useLegacyEntry({ viewer, csrfToken }: EntryViewer, targe
         set(failure(error, true))
       }
     } finally {
-      writing.current = null
-      const reread = afterWrite.current
-      afterWrite.current = null
-      if (!controller.signal.aborted) {
+      if (writing.current === controller && !controller.signal.aborted) {
+        writing.current = null
+        const reread = afterWrite.current
+        afterWrite.current = null
         lock(false)
         if (!needsCheck.current && reread) await reread()
       }

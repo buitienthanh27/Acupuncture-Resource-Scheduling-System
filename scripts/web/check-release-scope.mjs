@@ -39,6 +39,19 @@ test('reopened work stays open without inflating deferred or clearing clinic obl
   assert.deepEqual(after.openSpec, before.openSpec)
   assert.equal(after.releaseDecision, null)
 })
+test('1.17 · target price reconciliation is field evidence even when local calculations pass', () => {
+  const review = releaseScope(
+    tasks.replace('5.24', '1.17'),
+    queue.replace('5.24', '1.17').replace('Ghép phần hoãn', 'Mở lại một phần'),
+    field.replace('Đợt và khôi phục | 5.24', 'Đối soát và đo tải giá trị tại đích | 1.17'),
+    evidence.replace('5.24', '1.17')
+  )
+  assert.equal(review.firstRelease.outstandingEvidence, 4)
+  assert.deepEqual(review.firstRelease.mixedField, ['1.14', '1.17'])
+  assert.deepEqual(review.firstRelease.mixedLocal, [])
+  assert.equal(review.releaseDecision, null)
+})
+
 test('missing, stale and duplicated evidence cannot clear a mixed item', () => {
   for (const input of [
     '',

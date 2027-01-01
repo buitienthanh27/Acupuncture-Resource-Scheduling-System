@@ -4,7 +4,7 @@ import { unzipSync, strFromU8 } from 'fflate'
 import { JSDOM } from 'jsdom'
 import { clinicDate } from '../../dist/backend/domain/shared/clinic-date.js'
 
-function sheetRows(bytes) {
+export function sheetRows(bytes) {
   const xml = new JSDOM(strFromU8(bytes), { contentType: 'application/xml' })
   try {
     const doc = xml.window.document

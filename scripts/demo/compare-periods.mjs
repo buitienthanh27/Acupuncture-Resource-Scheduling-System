@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { verifyPeriodValues } from './period-values.mjs'
+import { checkCourseValues } from './course-values.mjs'
 import { checkPeriodWorkbook } from './period-workbook-check.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {mkdtemp,readFile,writeFile} from 'node:fs/promises'
@@ -98,7 +99,7 @@ export async function comparePeriods(context){
   const {key,sql,visitId,day,desk,list,move,proofs}=context
   const source=async()=>sql(`SELECT v.id,v.session_number_target AS ordinal,v.arrived_at,c.status,c.completed_sessions,
     c.discharge_recorded_at,st.machine_id,st.assigned_employee_id,st.monitor_employee_id,st.procedure_execution_id AS execution,st.step_kind AS phase,st.actual_started_at,st.actual_ended_at,
-    p.code AS method, p.display_name AS title, e.code || ' · ' || e.full_name AS worker
+    st.id AS step, p.code AS method, p.display_name AS title, e.code || ' · ' || e.full_name AS worker
     FROM visits v JOIN treatment_courses c ON c.id=v.course_id AND c.patient_id=v.patient_id
     JOIN treatment_sessions s ON s.visit_id=v.id JOIN treatment_session_steps st ON st.session_id=s.id
     JOIN procedures p ON p.id=st.procedure_id
@@ -141,19 +142,22 @@ export async function comparePeriods(context){
   const status=async()=> (await list()).map(p=>p.delivery)
   assert.deepEqual(await status(),Array(3).fill('AWAITING_CONFIRMATION'))
   await files.confirm({...saved[0],proof:saved[1].proof},403)
+  await check(context.a.post('record-periods/download', { ...key, exportId: saved[0].exportId }), 403)
   assert.deepEqual(await status(),Array(3).fill('AWAITING_CONFIRMATION'))
   for(const file of saved)await files.confirm(file)
   assert.deepEqual(await status(),Array(3).fill('SAVED'))
   console.log('8.20 · 4 visits, 7 steps, 5 executions. 3 saved periods match original facts.')
   const owner = await context.station('owner')
   const originalKeys = await verifyPeriodValues(owner, before, [80000n, 160000n, 170000n], raw)
+  const verifyAfter = await checkCourseValues(context, owner, last[2])
   const verifyEntry=await compareEntry(context)
   await correct(context)
   const after=await list()
   compare(after,[[1,7],[11],[21,21]])
   const revisedKeys = await verifyPeriodValues(owner, after, [160000n, 80000n, 170000n], raw)
   assert.deepEqual(revisedKeys, originalKeys)
-  console.log('8.20 · same 5 executions, 80000 moved from period 2 to 1, period 3 unchanged, total 410000')
+  await verifyAfter()
+  console.log('8.20 · same 5 executions, 80000 moved from period 2 to 1, period 3 unchanged, procedure total 410000')
   assert.equal(after[0].services[1].id,move.sourceId)
   assert.equal(after[0].services[1].completedAt,+move.finish-120000)
   assert.deepEqual(after[2],{...before[2],delivery:'SAVED'})

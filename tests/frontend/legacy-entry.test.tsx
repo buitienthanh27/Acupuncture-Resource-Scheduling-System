@@ -127,6 +127,39 @@ it('Đọc lại quyền nếu trạm khác thay đổi trong lúc ghi biên nh�
   expect(result.current.view?.items).toEqual([])
 })
 
+it.each([false, true])('Mất mạng khi ghi W9 phải ẩn dữ liệu và kiểm lại dù biên nhận về muộn, SSE %s', async (sse) => {
+  const read = vi
+    .spyOn(api, 'entryFields')
+    .mockResolvedValueOnce(response)
+    .mockResolvedValue({ ...response, items: [] })
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof api.confirmEntry>>>()
+  const write = vi.spyOn(api, 'confirmEntry').mockReturnValue(pending.promise)
+  const { result, rerender } = renderHook((tick: number) => useLegacyEntry(viewer, target, tick), { initialProps: 1 })
+  await waitFor(() => expect(result.current.view).toBeDefined())
+  let saving!: Promise<void>
+  act(() => {
+    saving = result.current.confirm(item)
+  })
+  if (sse) rerender(2)
+  fireEvent(window, new Event('offline'))
+  expect(result.current.view).toBeUndefined()
+  expect(result.current.error).toContain('Chưa rõ kết quả')
+  expect(result.current.saving).toBe(false)
+  fireEvent(window, new Event('online'))
+  rerender(3)
+  expect(read).toHaveBeenCalledTimes(1)
+  await act(() => result.current.load())
+  expect(result.current.view?.items).toEqual([])
+  await act(async () => {
+    pending.resolve({ ...target, ...item, epoch: response.epoch, actorId: 'a', position: 'records', recordedAt: 100 })
+    await saving
+  })
+  expect(result.current.view?.items).toEqual([])
+  expect(result.current.notice).toBeUndefined()
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(write).toHaveBeenCalledOnce()
+})
+
 it('Không đọc hoặc ghi lại khi đã nhận cập nhật cấu hình nhưng mất phản hồi ghi', async () => {
   const read = vi.spyOn(api, 'entryFields').mockResolvedValue(response)
   let reject!: (reason: Error) => void

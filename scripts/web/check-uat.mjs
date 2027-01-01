@@ -145,7 +145,16 @@ test('Loopback UAT on PostgreSQL 18 refuses unregistered station and stale state
     [db.epoch, digest]
   )
   await web.administration.register.execute(digest, tls.a.fingerprint, Date.now() + 3600000)
+  const readMode = async () =>
+    (
+      await db.pool.query(
+        'SELECT dispatch_mode,auto_resume_required,board_revision FROM clinic_operational_state WHERE id=1'
+      )
+    ).rows[0]
+  const initial = await readMode()
+  assert.notEqual(initial.dispatch_mode, 'AUTO_ASSIGN')
   const tunnel = await start({ origin: endpoint.origin + ':18444' })
+  assert.deepEqual(await readMode(), initial)
   try {
     assert.equal((await call(tunnel.port, tls.a, '/login')).status, 403)
     const hostname = new URL(endpoint.origin).hostname
@@ -216,12 +225,53 @@ test('Loopback UAT on PostgreSQL 18 refuses unregistered station and stale state
     )
     assert.equal(response.status, 404, path)
   }
+  // LAN-05-S2. A running shift survived, but the host lost its process-local sessions.
+  const readShift = async () =>
+    (
+      await db.pool.query(`
+    SELECT dispatch_mode AS mode, auto_resume_required AS paused, board_revision::text AS revision,
+      (SELECT count(*)::int FROM audit_logs WHERE action_code='DISPATCH_AUTO_HELD') AS holds,
+      (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM treatment_sessions t WHERE status='IN_PROGRESS') AS ongoing
+    FROM clinic_operational_state WHERE id=1`)
+    ).rows[0]
+  await db.pool.query(
+    "UPDATE clinic_operational_state SET dispatch_mode='AUTO_ASSIGN',auto_resume_required=false WHERE id=1"
+  )
+  const running = await readShift()
+  assert.ok(running.ongoing?.length)
+  await assert.rejects(start({}, port), /EADDRINUSE/)
+  await assert.rejects(start({ epoch: randomUUID() }), /STATE_REFUSED/)
+  await assert.rejects(serveUat(pool, cfg, tls.server, tls.b, 0), /PROBE_FAILED/)
+  assert.deepEqual(await readShift(), running)
   const stream = await openStream(port, tls.a, db.datasetId, Cookie, tls.server.fingerprint)
   stream.destroy()
   await first.close()
+  // A failed audit must roll back the hold and release the listener. Check the state again after the probe.
+  await db.pool.query(`REVOKE INSERT ON audit_logs FROM ${db.role}`)
+  try {
+    await assert.rejects(start({}, port), { code: '42501' })
+    assert.deepEqual(await readShift(), running)
+  } finally {
+    await db.pool.query(`GRANT INSERT ON audit_logs TO ${db.role}`)
+  }
+  await assert.rejects(web.checkHost(randomUUID(), 'activate'), /STATE_REFUSED/)
+  assert.deepEqual(await readShift(), running)
   const second = await start({}, port)
   t.after(() => second.close())
   assert.equal(second.port, port)
   assert.equal((await call(port, tls.a, '/login')).status, 200)
   assert.equal((await call(port, tls.a, '/api/v1/worklist', { ...headers, Cookie })).status, 401)
+  const held = { ...running, paused: true, revision: String(BigInt(running.revision) + 1n), holds: running.holds + 1 }
+  assert.deepEqual(await readShift(), held)
+  const again = await call(port, tls.a, '/api/v1/auth/login', headers, {
+    username: 'guide',
+    password,
+    position: 'GUIDE'
+  })
+  assert.equal(again.status, 200)
+  assert.deepEqual(await readShift(), held)
+  await second.close()
+  const third = await start({}, port)
+  t.after(() => third.close())
+  assert.deepEqual(await readShift(), held)
 })

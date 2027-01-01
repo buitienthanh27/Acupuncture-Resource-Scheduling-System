@@ -16,7 +16,7 @@ const evidenceOwners = new Map([
   ['Chủ giữ khóa, ổ lưu riêng và máy khôi phục', 'infrastructure']
 ])
 const later = new Set(['Giá, tính công, phân bổ và báo cáo giá trị', 'QR và ảnh căn cước', 'Cloudinary'])
-const outside = 'Cần mẫu hoặc đầu nhận tại cơ sở'
+const outside = new Set(['Cần mẫu hoặc đầu nhận tại cơ sở', 'Đối soát và đo tải giá trị tại đích'])
 const local = new Set(['Định danh', 'Điều phối và cấu hình', 'Đợt và khôi phục', 'Báo cáo ngày và KPI'])
 
 export function releaseScope(tasks, queue, fieldNotes, evidence) {
@@ -43,14 +43,14 @@ export function releaseScope(tasks, queue, fieldNotes, evidence) {
       // Older release candidates still use the deferred labels.
       const mixed = group === 'Ghép phần hoãn' || group === 'Mở lại một phần'
       const whole = group === 'Đã hoãn' || group === 'Mở lại'
-      if (mixed !== (local.has(condition) || condition === outside) || mixed !== checked.has(id))
+      if (mixed !== (local.has(condition) || outside.has(condition)) || mixed !== checked.has(id))
         throw Error('REVIEW_MIXED_SCOPE ' + id)
       if (whole !== later.has(condition) || (group === 'Phát hành') !== (condition === 'G6 và G7'))
         throw Error('REVIEW_RELEASE_BOUNDARY ' + id)
       if (mixed) {
         checked.delete(id)
         if (group === 'Mở lại một phần') reopened.partial.push(id)
-        if (condition === outside) mixedField.push(id)
+        if (outside.has(condition)) mixedField.push(id)
         else mixedLocal.push(id)
       } else if (group === 'Mở lại') reopened.entire.push(id)
       else if (group === 'Đã hoãn') deferred.push(id)

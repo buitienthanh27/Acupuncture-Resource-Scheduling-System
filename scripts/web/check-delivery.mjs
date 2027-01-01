@@ -8,6 +8,35 @@ import { activate, checkBudget, extract, parseCommand, verifiedDevice } from '..
 import { batchSha256 } from '../web-migrations.mjs'
 import { bundle } from './bundle-uat.mjs'
 import { verifyCandidate } from './candidate.mjs'
+import { waitForSource } from './backup.mjs'
+
+test('8.7 · retry only temporary PostgreSQL readiness failures with a bounded budget', async () => {
+  const cfg = { schema: 'clinicflow' }
+  const ready = { version: 180000, schema: cfg.schema, standby: false, shared: false, extra_spaces: false }
+  const waits = []
+  const pause = async (ms) => waits.push(ms)
+  let attempts = 0
+  const failing = (code) => ({
+    async query() {
+      attempts++
+      throw Object.assign(Error('private diagnostic'), { code })
+    }
+  })
+  for (const code of ['ECONNREFUSED', '57P03', 'ETIMEDOUT']) {
+    attempts = 0
+    waits.length = 0
+    await assert.rejects(waitForSource(failing(code), cfg, pause), { message: 'DATABASE_NOT_READY' })
+    assert.equal(attempts, 12)
+    assert.deepEqual(waits, Array(11).fill(5000))
+  }
+  waits.length = 0
+  await assert.rejects(waitForSource(failing('28P01'), cfg, pause), { code: '28P01' })
+  for (const change of [{ standby: true }, { shared: true }, { schema: 'other' }, { version: 170000 }]) {
+    const pool = { query: async () => ({ rows: [{ ...ready, ...change }] }) }
+    await assert.rejects(waitForSource(pool, cfg, pause), /WRONG_CLUSTER/)
+  }
+  assert.deepEqual(waits, [])
+})
 
 test('Trial deployment requires the verified Linux block device before writing', () => {
   assert.equal(verifiedDevice('2523\n', 2523), true)

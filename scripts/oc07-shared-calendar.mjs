@@ -31,12 +31,13 @@ async function rehearse(scenario) {
       return post(command.action==='ASSIGN_EXAM'?'visits/'+command.visitId+'/assign-examiner':'flow',
         {expectedRecoveryEpoch:epoch,expectedConfigVersion:configVersion,command},key)
     }
+    const valueResponse = (from, to) => client.get('reports/services', { params: { from, to } })
     const values = async (from, to) => {
-      const res = await client.get('reports/services', { params: { from, to } })
+      const res = await valueResponse(from, to)
       assert.equal(res.status(), 200)
       return (await res.json()).report
     }
-    return {read,send,post,values,storage:()=>client.storageState()}
+    return {read,send,post,values,valueResponse,storage:()=>client.storageState()}
   }
   try {
     const visits=await sql('SELECT p.internal_code,v.id FROM visits v JOIN patients p ON v.patient_id=p.id')
@@ -46,6 +47,7 @@ async function rehearse(scenario) {
     // Load both sessions before collecting a common revision. Startup can flag the overdue demo step.
     await Promise.all([a.read(),b.read()])
     if(drill)return await drill.run({db,station,sql,id,a,b})
+    if (scenario === 'handoffs') return await (await import('./demo/handoff-values.mjs')).checkHandoffs(db, station)
     if(scenario==='p1')return await (await import('./demo/p1-workflow.mjs')).reviewP1({station,sql,id,a,b,origin:app.origin})
     if(scenario==='remainder')return await rehearseRemainder({station,sql,id,a,b})
     const target=async n=>{
@@ -183,7 +185,12 @@ async function rehearse(scenario) {
   }
 }
 
-for(const scenario of process.argv.includes('--p1')?['p1']:process.argv.includes('--three-periods')?['three-periods']:process.argv.includes('--remainder')?['remainder']:['stale-group','original-end','two-desks','direct-exam-first','direct-treatment-first','monitor-exam-first','monitor-treatment-first','race']){
+const selected = ['handoffs', 'p1', 'three-periods', 'remainder'].find((key) => process.argv.includes('--' + key))
+const scenarios = selected ? [selected] : [
+  'stale-group', 'original-end', 'two-desks', 'direct-exam-first', 'direct-treatment-first',
+  'monitor-exam-first', 'monitor-treatment-first', 'race'
+]
+for (const scenario of scenarios) {
   await rehearse(scenario)
   console.log('OC-07 · '+scenario+' OK')
 }

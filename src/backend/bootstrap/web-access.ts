@@ -40,6 +40,7 @@ import { webEndpoint, type WebEndpoint } from '../config/web.js'
 import type { PgUnitOfWork } from '../infrastructure/database/pg-unit-of-work.js'
 import { PgIdentityScope } from '../infrastructure/repositories/identity/identity.js'
 import { PgWorkstationScope } from '../infrastructure/repositories/identity/workstations.js'
+import { PgSystemAudit } from '../infrastructure/repositories/identity/system-audit.js'
 import { PgCatalogScope } from '../infrastructure/repositories/resources/pg-catalog.js'
 import type { ShiftDependencies } from '../application/ports/resources.js'
 import { ReadWorkingTime, AdjustWorkingTime } from '../application/use-cases/resources/working-time.js'
@@ -79,6 +80,25 @@ export function composeWebAccess(
   )
     throw new Error('Invalid web configuration')
   const resources = new PgCatalogScope(uow.resolve)
+  // Only the external listener calls this, never login, a browser refresh or an admin CLI.
+  async function checkHost(epoch: string, phase: 'inspect' | 'activate') {
+    const activate = phase === 'activate'
+    await uow.run(async (tx) => {
+      const repo = resources.forTransaction(tx)
+      const state = await repo.operations(activate)
+      if (local || state.datasetId !== host.datasetId || state.epoch !== epoch || state.recovery)
+        throw Error('UAT_STATE_REFUSED')
+      // No durable evidence of a clean shutdown. Require a new review before automated assignment.
+      if (activate && (await repo.setAutoHold(true))) {
+        await new PgSystemAudit(uow.resolve).record(
+          tx,
+          host.datasetId,
+          { epoch, mode: 'AUTO_ASSIGN', autoPaused: true },
+          'DISPATCH_AUTO_HELD'
+        )
+      }
+    })
+  }
   const events = local?.events ?? new BoardEvents()
   const scope = new PgIdentityScope(uow.resolve, async (tx, lock) => {
     const state = await resources.forTransaction(tx).operations(lock)
@@ -316,6 +336,7 @@ export function composeWebAccess(
     sessions,
     events,
     serveClient,
+    checkHost,
     administration: {
       recordDesk,
       register: new RegisterWorkstation(deps),

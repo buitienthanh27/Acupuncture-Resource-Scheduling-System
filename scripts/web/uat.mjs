@@ -8,7 +8,6 @@ import { batchSha256, loadWebMigrations, physicalTables } from '../web-migration
 import { composeWebAccess } from '../../dist/backend/bootstrap/web-access.js'
 import { startWebHost } from '../../dist/backend/bootstrap/web-host.js'
 import { PgUnitOfWork } from '../../dist/backend/infrastructure/database/pg-unit-of-work.js'
-import { PgCatalogScope } from '../../dist/backend/infrastructure/repositories/resources/pg-catalog.js'
 
 export const uatPool = Object.freeze({
   host: '/run/clinicflow-pg',
@@ -121,11 +120,9 @@ export async function verifyImagesDisabled(pool) {
 export async function serveUat(pool, { origin, datasetId, epoch }, server, peer, port) {
   await verifyImagesDisabled(pool)
   const uow = new PgUnitOfWork(pool)
-  const catalog = new PgCatalogScope(uow.resolve)
-  const state = await uow.run((tx) => catalog.forTransaction(tx).operations(false))
-  if (state.datasetId !== datasetId || state.epoch !== epoch || state.recovery) throw Error('UAT_STATE_REFUSED')
   const endpoint = { kind: 'HOST', origin, datasetId, protocol: 1 }
   const web = composeWebAccess(uow, endpoint, { failureLimit: 5, cooldownMs: 60000, attemptsPerMinute: 20 })
+  await web.checkHost(epoch, 'inspect')
   await web.serveClient('dist/web')
   let ready = false
   const host = await startWebHost(
@@ -143,6 +140,7 @@ export async function serveUat(pool, { origin, datasetId, epoch }, server, peer,
   }
   try {
     await probe(endpoint, host.port, peer)
+    await web.checkHost(epoch, 'activate')
     ready = true
     return { port: host.port, close }
   } catch (error) {

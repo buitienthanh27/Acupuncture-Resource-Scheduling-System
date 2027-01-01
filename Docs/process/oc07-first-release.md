@@ -35,7 +35,7 @@ Căn cứ tùy chỉnh [tệp 5, 26:40–28:15, 30:00–32:30 và 56:10–57:30]
 | 1 | [1.17A đã duyệt ADR-0005](evidence/oc07-g3-values-identity.md). Còn đối soát và kiểm tải đích theo 34C | Cơ sở và người duyệt G3 |
 | 3 | 9.4 quyết định G6, 9.5 chuyển đổi có phép, 9.6 đánh giá G7 sau vận hành | Người có thẩm quyền từng mốc |
 
-**38 mã còn cần bằng chứng cho phần áp dụng** gồm 34 mã hiện trường và 4 trong [5 mục hỗn hợp](evidence/oc07-mixed-audit.md). Các mã này chỉ tính một lần. Mở lại cho phát triển không làm thay đổi gói G6. Vật tư y tế chưa có đầu việc riêng được đặc tả trong 260 mục.
+**39 mã cần bằng chứng** gồm 34 mã hiện trường và cả [5 mục hỗn hợp](evidence/oc07-mixed-audit.md). Mục 1.17 cần đối soát và đo tải tại đích, dù tính giá đã được thử tại chỗ trên dữ liệu giả. Tính thêm 3 mốc phát hành là 42 mã mở. Mở lại cho phát triển không làm thay đổi gói G6. Vật tư y tế chưa có đầu việc riêng được đặc tả trong 260 mục.
 
 ## Kiểm lại trước 9.4
 

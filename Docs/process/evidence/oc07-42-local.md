@@ -15,7 +15,7 @@
 | 1 | 1.17 | ADR-0005 đã duyệt. Cần đối soát giá trị và đo tải 34C tại đích. |
 | 3 | 9.4, 9.5, 9.6 | G6 đối chiếu ứng viên và quyết định phát hành, quyền triển khai riêng và G7 sau triển khai. |
 
-Ba nhóm đầu tạo thành 34 mục. Hai nhóm kế tiếp là 5 mục hỗn hợp. Chỉ số 38 trong `outstandingEvidence` đã gồm 4 mã cần mẫu, không cộng lại. Đã sửa dòng tổng hợp cũ ghi 6 mục hỗn hợp. Không dùng kết quả local để đóng các mục này.
+Ba nhóm đầu tạo thành 34 mục. Hai nhóm kế tiếp là 5 mục hỗn hợp. Khi rà 34C, đã sửa `outstandingEvidence` từ 38 thành 39 để tính cả 1.17 còn chờ đối soát và đo tải tại đích. Cộng 3 mốc phát hành là 42 mục mở. Không dùng kết quả local để đóng các mục này.
 
 ## Tiếp nhận và đối chiếu dữ liệu
 

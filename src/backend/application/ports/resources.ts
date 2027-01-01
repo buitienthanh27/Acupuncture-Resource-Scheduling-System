@@ -51,7 +51,7 @@ export interface CatalogStore {
   calendar(value: Calendar): Promise<void>
   saveWindow(snapshot: Snapshot, gate: 'OPEN' | 'PAUSED'): Promise<void>
   advance(actor: string, configChanged: boolean): Promise<{ revision: string; configVersion: number }>
-  setAutoHold(): Promise<void>
+  setAutoHold(onlyIfAutomatic?: boolean): Promise<boolean>
   backupLimit(gb: number, version: number): Promise<void>
   lock(keys: ResourceKeys): Promise<ResourceSnapshot>
   list<K extends ResourceKind>(kind: K, ids?: string[], lock?: boolean): Promise<Resource[K][]>

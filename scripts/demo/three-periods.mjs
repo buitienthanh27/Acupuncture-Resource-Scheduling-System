@@ -70,6 +70,22 @@ export function threePeriods(){
     const visitId=id(12)
     ctx=await prepare(db,visitId)
     const desk=await station('records','RECORDS')
+    if (process.argv.includes('--machine-rate')) {
+      const owner = await station('owner')
+      const [machine] = await team.sql("SELECT id FROM machines WHERE code='M08'")
+      const from = Date.parse(ctx.day(1) + 'T00:00:00+07:00')
+      const rate = { type: 'RATE', kind: 'MACHINE', target: machine.id, version: 0, from, amountVnd: '12000' }
+      const create = await owner.post('prices/configure', rate)
+      assert.equal(create.status(), 204, await create.text())
+      assert.equal((await owner.post('prices/configure', rate)).status(), 409)
+      const next = { ...rate, version: 1, amountVnd: '15000', from: Date.parse(ctx.day(22) + 'T00:00:00+07:00') }
+      const schedule = await owner.post('prices/configure', next)
+      assert.equal(schedule.status(), 204, await schedule.text())
+      const initial = await owner.values(ctx.day(1), ctx.day(21))
+      assert.equal(initial.byKind.MACHINE.count, 0)
+      ctx.separateMachine = machine.id
+      console.log('M08 · current 12000, future 15000, stale rate rejected, no charge before use')
+    }
     const list=async()=>{
       const r=await desk.post('record-periods/list',ctx.key)
       assert.equal(r.status(),200,await r.text())

@@ -10,6 +10,7 @@ const encode = (v) => Buffer.from(JSON.stringify(v))
 function fixture() {
   const first = {
     environment: 'target',
+    modified: false,
     id: 'probeA',
     build: sha('candidate'),
     profile: sha('device-network-workload'),
@@ -223,9 +224,72 @@ test('8.24 · refuse partial volume samples, missing or repeated restores, impos
   }
 })
 
+test('1.6A · do not judge against a baseline with no successful observation', () => {
+  const { first, second, approval } = fixture()
+  first.samples['api/search'] = ['timeout', 'error']
+  approval.baseline = sha(encode(first))
+  second.approval = sha(encode(approval))
+  assert.throws(
+    () => compare(encode(first), encode(approval), second.approval, encode(second)),
+    /NO_SUCCESSFUL_BASELINE/
+  )
+})
+
+test('8.11/12 · reject a resource-only drill with no station or report samples', () => {
+  const run = { ...loadFixture(), fixture: 'oc07-load-v3' }
+  assert.throws(() => reviewProbe(encode(run)), /INCOMPLETE_LOAD_FLOW/)
+  run.samples['station/first/worklist'] = Array(20).fill(1)
+  run.samples['station/repeat/worklist'] = Array(120).fill(1)
+  run.samples['station/backup/worklist'] = Array(19).fill(1)
+  assert.throws(() => reviewProbe(encode(run)), /INCOMPLETE_LOAD_FLOW station\/backup/)
+})
+
+test('8.12 · validate all 20 sessions and separate denials, retries and contention from success', () => {
+  const run = { ...loadFixture(), samples: {}, fixture: 'oc07-load-v3' }
+  const put = (key, n) => (run.samples[key] = Array(n).fill(12))
+  put('station/first/worklist', 20)
+  put('station/repeat/worklist', 120)
+  put('station/backup/worklist', 40)
+  put('station/revoke/stream', 1)
+  for (const [phase, n] of [
+    ['cold', 1],
+    ['repeated', 10],
+    ['backup', 3]
+  ]) {
+    for (const group of ['portal', 'reports']) {
+      put(group + '/' + phase + '/search', n * 4)
+      put(group + '/' + phase + '/forecast', n)
+      put(group + '/' + phase + '/plan', n)
+      put(group + '/' + phase + '/list', n * (group === 'reports' ? 12 : 14))
+    }
+    for (const key of ['day', 'listExits', 'course', 'kpi']) put('reports/' + phase + '/' + key, 2 * n)
+    for (const key of ['services', 'servicesDenied']) put('reports/' + phase + '/' + key, n)
+  }
+  put('writes/auth/login/200', 6)
+  put('writes/flow/200', 2)
+  put('writes/ALLOCATE/200', 2)
+  put('writes/ALLOCATE/409', 2)
+  put('writes/CHECK_IN/200', 4)
+  put('writes/CREATE_PATIENT/200', 40)
+  for (const key of ['services/200', 'services/403', 'daily-executions/200', 'discharges/200', 'kpis/200'])
+    put('writes/reports/' + key, 1)
+  assert.equal(Object.keys(reviewProbe(encode(run)).flows).length, 57)
+  for (const key of Object.keys(run.samples)) {
+    const partial = structuredClone(run)
+    delete partial.samples[key]
+    assert.throws(() => summarize(partial), /INCOMPLETE_LOAD_FLOW/, key)
+  }
+  run.samples['reports/backup/servicesDenied'].pop()
+  assert.throws(() => summarize(run), /INCOMPLETE_LOAD_FLOW/)
+})
+
 test('1.6A · changing environment alone cannot qualify local samples as an independent target run', () => {
   for (const data of [
     { modified: true },
+    { modified: undefined },
+    { modified: 0 },
+    { modified: null },
+    { fixture: 'oc07-load-v3' },
     { fixture: 'oc07-load-v1' },
     { fixture: 'oc07-load-v2' },
     { fixture: 'oc07-station-v1' }

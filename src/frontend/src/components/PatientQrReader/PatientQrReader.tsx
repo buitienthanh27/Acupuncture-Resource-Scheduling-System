@@ -23,7 +23,25 @@ export default function PatientQrReader({ user, today, version, finish, close, m
   const [error, show] = useState('')
   useEffect(() => {
     field.current?.focus()
-    return () => active.current?.abort()
+    function interrupt() {
+      const input = field.current
+      if (!input || (!active.current && !input.value)) return
+      input.value = ''
+      active.current?.abort()
+      active.current = null
+      setLoading(false)
+      show('Đọc mã bị gián đoạn. Quét lại hoặc nhập tay.')
+    }
+    function onVisibility() {
+      if (document.hidden) interrupt()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('offline', interrupt)
+    return () => {
+      active.current?.abort()
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('offline', interrupt)
+    }
   }, [])
   async function read() {
     if (active.current || !field.current) return
