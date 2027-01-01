@@ -1,5 +1,7 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**01/01/2027 · Sau f383aed.** [Mô phỏng Android và iPhone](evidence/oc07-mobile-focus-reconnect.md). Đã sửa trả tiêu điểm khi hủy đăng xuất và kiểm phiên khi mạng trở lại ngay. 8.13, 8.16 và 8.19 còn chờ hai thiết bị, hai mạng thật. Giữ 218/260.
+
 **01/01/2027 · Sau 9b93818.** [Kết quả nghiệm thu VPS dùng chung](evidence/oc07-vps-9b93818.md). Bản công khai giữ nguyên 29/12. Thử gói mới trong mạng riêng và RAM tạm, không thay cron, không khởi động lại máy chung. Chờ xác minh trên bộ lưu bền và thiết bị của cơ sở.
 
 **01/01/2027 · Sau d246761.** [Phiên QR và W9](evidence/oc07-mixed-trial.md) dùng hai tài khoản giả tại cùng địa chỉ local. Phân biệt bài trực tiếp POS15-SEPARATE với bộ ba kỳ CF7-12. Giữ mở 5 mục hỗn hợp đến khi có bằng chứng còn thiếu.

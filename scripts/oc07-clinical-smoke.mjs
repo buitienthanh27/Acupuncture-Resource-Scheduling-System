@@ -5,7 +5,7 @@ import { inspectSummary } from './demo/visit-summary.mjs'
 import { capture } from './demo/workspace-readiness.mjs'
 import { startLocalWeb } from './web.mjs'
 import { sandbox } from './demo/database.mjs'
-import { launchBrowser, showStation } from './demo/browser.mjs'
+import { captureSizes, launchBrowser, mobileStation, showStation } from './demo/browser.mjs'
 const draftHandoff = process.argv.includes('--draft-handoff')
 const templateScope = process.argv.includes('--template-scope')
 const unbundledOrder = process.argv.includes('--unbundled-order')
@@ -87,7 +87,7 @@ const demo = await startLocalWeb({
       }
     : {})
 })
-let browser
+let browser, mobile
 clinicalSmoke: try {
   let dualEmployee
   if (selfResume || changedInsertion) {
@@ -161,18 +161,20 @@ clinicalSmoke: try {
     `)
   }
   browser = await launchBrowser()
+  mobile = await mobileStation(browser)
   const station = async (i) => {
     const origin = demo.origin
-    const profile = await browser.newContext(
+    const phone = i === 2 ? mobile : undefined
+    const profile = await (phone?.browser ?? browser).newContext(
       i === 2
-        ? { hasTouch: true, reducedMotion: 'reduce' }
+        ? { ...phone?.options, hasTouch: true, reducedMotion: 'reduce' }
         : {
             hasTouch: paperClosure || (touchDispatch && i === 1) || (unbundledOrder && i === 0)
           }
     )
     const page = await profile.newPage()
     page.setDefaultTimeout(12000)
-    await page.setViewportSize(i ? { width: 1024, height: 768 } : { width: 1440, height: 900 })
+    if (!phone) await page.setViewportSize(i ? { width: 1024, height: 768 } : { width: 1440, height: 900 })
     const request = profile.request
     const get = (path) => request.get(origin + '/api/v1/' + path)
     const post = (path, data, csrfToken = '', from = origin) =>
@@ -247,12 +249,7 @@ clinicalSmoke: try {
   async function layout(x, file) {
     if (process.env.CLINICFLOW_SHOTS) await x.page.locator('[data-toast-stack]').waitFor({ state: 'hidden' })
     const previous = x.page.viewportSize()
-    for (const [width, height] of [
-      [1440, 900],
-      [1024, 768],
-      [390, 844],
-      [320, 680]
-    ]) {
+    for (const [width, height] of captureSizes(previous, mobile)) {
       await x.page.setViewportSize({ width, height })
       await x.page.evaluate(() => document.fonts.ready.then(() => undefined))
       if (file === 'roi-may-da-ghi' || file === 'roi-may-chua-ghi') {
@@ -311,8 +308,8 @@ clinicalSmoke: try {
     break clinicalSmoke
   }
   if (recordRecheck) {
-    const { exerciseRecordRecheck,configureDelivery } = await import('./demo/record-recheck.mjs')
-    if(deliveryGrants)await configureDelivery(browser,demo)
+    const { exerciseRecordRecheck, configureDelivery } = await import('./demo/record-recheck.mjs')
+    if (deliveryGrants) await configureDelivery(browser, demo)
     await exerciseRecordRecheck({
       writer: b,
       password: demo.password,
@@ -323,7 +320,8 @@ clinicalSmoke: try {
       button,
       confirm,
       layout,
-      periodReview,deliveryGrants,
+      periodReview,
+      deliveryGrants,
       setPolicy: (policy) => {
         recordPolicy = policy
       }
@@ -1495,7 +1493,7 @@ clinicalSmoke: try {
     console.info('OK · Không ký kết hợp thì xếp tuần tự, phương án quá hạn bị từ chối')
   } else {
     await confirm(b, 'Xác nhận phân giường')
-    await c.page.setViewportSize({ width: 390, height: 844 })
+    if (!mobile) await c.page.setViewportSize({ width: 390, height: 844 })
     await patient(c).tap()
     console.info('OK · Giao khám, đo, ký, lịch ba trục, phân giường cho một nhân viên')
     const step = async (name) => {
@@ -1521,6 +1519,7 @@ clinicalSmoke: try {
           .every((value) => parseFloat(value) === 0)
       )
     )
+    if (mobile) await c.page.emulateMedia({ reducedMotion: 'no-preference' })
     await layout(c, 'steps')
     const timeline = c.page.locator('details').filter({ has: c.page.locator('summary', { hasText: 'Tiến độ' }) })
     assert.equal(await timeline.evaluate((node) => node.open), false)
@@ -1838,6 +1837,7 @@ clinicalSmoke: try {
     }
   }
 } finally {
+  await mobile?.close()
   await browser?.close()
   await demo.close()
 }

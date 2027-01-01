@@ -1,4 +1,4 @@
-/* global document:readonly, innerWidth:readonly */
+/* global document:readonly, innerWidth:readonly, window:readonly */
 // Browser globals used inside Playwright page callbacks.
 // Only the disposable demo database and ephemeral loopback certificate authority are used.
 import assert from 'node:assert/strict'
@@ -11,7 +11,7 @@ import { composeWebAccess } from '../dist/backend/bootstrap/web-access.js'
 import { startWebHost } from '../dist/backend/bootstrap/web-host.js'
 import { secrets } from '../dist/backend/infrastructure/security/argon.js'
 import { PgUnitOfWork } from '../dist/backend/infrastructure/database/pg-unit-of-work.js'
-import { launchBrowser } from './demo/browser.mjs'
+import { captureSizes, launchBrowser, mobileStation } from './demo/browser.mjs'
 import { disableDemoImages, sandbox } from './demo/database.mjs'
 import { verifyImagesDisabled } from './web/uat.mjs'
 import { localProbe } from './web/nfr.mjs'
@@ -29,7 +29,7 @@ const interrupt = process.argv.includes('--disconnect')
 // The rights scenario revokes MEASURE and must never re-enable it just to change the queue label.
 const measureStation = process.argv.includes('--measure-station') && !process.argv.includes('--rights')
 let withheldStatus, probe
-let web, host, browser, management
+let web, host, browser, management, mobile
 try {
   const password = randomUUID()
   const upgrade = process.argv.includes('--upgrade')
@@ -77,13 +77,14 @@ try {
       SELECT uuidv4(),$1,id,$2,clock_timestamp()+interval '1 hour' FROM users WHERE username='owner'`,
     [db.epoch, adminDigest]
   )
-  for (const peer of [tls.a, tls.b])
-    await web.administration.register.execute(adminDigest, peer.fingerprint, Date.now() + 3600000)
+  const enroll = (peer) => web.administration.register.execute(adminDigest, peer.fingerprint, Date.now() + 3600000)
+  for (const peer of [tls.a, tls.b]) await enroll(peer)
   if (process.argv.includes('--renew')) {
     const { rehearseRenewal } = await import('./demo/renew-station.mjs')
     await rehearseRenewal(runtime, db.datasetId, tls, password)
   }
   browser = await launchBrowser()
+  mobile = await mobileStation(browser)
   if (samples) {
     probe = await localProbe({
       browser: browser.version(),
@@ -96,12 +97,13 @@ try {
       }
     })
   }
-  async function login(peer, username, width, height) {
+  async function login(peer, username, width, height, device = width === 390 ? mobile : undefined) {
     // The test CA has no public trust. Certificate validation is tested separately by the Node TLS suite.
-    const profile = await browser.newContext({
+    const profile = await (device?.browser ?? browser).newContext({
       ignoreHTTPSErrors: true,
       hasTouch: true,
       viewport: { width, height },
+      ...device?.options,
       clientCertificates: [{ origin, cert: Buffer.from(peer.cert), key: Buffer.from(peer.key) }]
     })
     const page = await profile.newPage()
@@ -127,8 +129,6 @@ try {
   const desk = await login(tls.b, 'dispatch', 1440, 900)
   if (management) {
     const { rehearseRights } = await import('./demo/station-rights.mjs')
-    const enroll = async (peer) =>
-      web.administration.register.execute(adminDigest, peer.fingerprint, Date.now() + 3600000)
     await rehearseRights({ management, db, tls, enroll, login, signIn, desk, capture, browser, record: probe?.record })
   }
   const phone = await login(tls.a, 'guide', 390, 844)
@@ -138,12 +138,7 @@ try {
     if (!output) return
     await mkdir(output, { recursive: true })
     const previous = page.viewportSize()
-    for (const [width, height] of [
-      [1440, 900],
-      [1024, 768],
-      [390, 844],
-      [320, 680]
-    ]) {
+    for (const [width, height] of captureSizes(previous, mobile)) {
       await page.setViewportSize({ width, height })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await page.screenshot({ path: join(output, name + width + '.png'), animations: 'disabled' })
@@ -151,6 +146,20 @@ try {
     await page.setViewportSize(previous)
   }
   await start.waitFor()
+  if (interrupt && !samples) {
+    // Deliver both notifications in one turn, before the lost-session screen can mount.
+    const [fresh] = await Promise.all([
+      phone.waitForResponse((r) => r.url() === origin + '/api/v1/worklist'),
+      phone.evaluate(() => {
+        window.dispatchEvent(new Event('offline'))
+        window.dispatchEvent(new Event('online'))
+      })
+    ])
+    assert.equal(fresh.status(), 200)
+    assert.equal((await fresh.json()).position, 'GUIDE')
+    await start.waitFor()
+    console.info('8.13 · Mạng trở lại ngay, kiểm lại phiên và danh sách trước khi nhận việc')
+  }
   if (management) assert.equal(await phone.getByRole('button', { name: 'Xác nhận đã đo', exact: true }).count(), 0)
   if (measureStation) {
     // Make completion observable on the dispatch row, separate from the measurement gate.
@@ -162,7 +171,25 @@ try {
     assert.equal(measurement.status(), 200)
   }
   await capture('nhan-')
-  await start.tap()
+  if (interrupt && !samples) {
+    const { rehearseOfflineStation } = await import('./demo/station-rights.mjs')
+    const peer = await tls.issue('guide-offline.test')
+    await enroll(peer)
+    // Keep the second WebKit mTLS client in a separate browser process.
+    const second = await mobileStation(browser)
+    try {
+      await rehearseOfflineStation({
+        page: await login(peer, 'guide', 390, 844, second),
+        start,
+        capture,
+        revoke: () => web.administration.revoke.execute(adminDigest, peer.fingerprint),
+        pool: db.pool,
+        fingerprint: peer.fingerprint
+      })
+    } finally {
+      await second?.close()
+    }
+  } else await start.tap()
   await finish.waitFor()
   await phone.reload()
   await finish.waitFor()
@@ -353,6 +380,7 @@ try {
   assert.deepEqual(state.rows, [{ version: 3, status: 'DONE' }])
   console.info('6.19 · HTTPS · two mTLS stations · touch, reload, one completion and live dispatch refresh')
 } finally {
+  await mobile?.close()
   await browser?.close()
   web?.events.close()
   await host?.close()

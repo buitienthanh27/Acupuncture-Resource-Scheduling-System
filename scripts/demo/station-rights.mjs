@@ -62,6 +62,58 @@ async function checkHidden(page) {
   )
 }
 
+// A second station loses connectivity twice, first with valid access and then with a revoked certificate.
+export async function rehearseOfflineStation({ page, start, capture, revoke, pool, fingerprint }) {
+  const context = page.context()
+  const receive = page.getByRole('button', { name: 'Đón người bệnh', exact: true })
+  const finish = page.getByRole('button', { name: 'Hoàn tất hướng dẫn', exact: true })
+  const disconnect = async () => {
+    await context.setOffline(true)
+    await page.getByText('Chưa thể kiểm tra phiên').waitFor()
+    await checkHidden(page)
+    assert.equal(await page.getByRole('alertdialog').count(), 0)
+  }
+  let posts = 0
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/referrals')) posts++
+  })
+  try {
+    await receive.waitFor()
+    await disconnect()
+    await start.tap()
+    await start.page().getByRole('button', { name: 'Hoàn tất hướng dẫn', exact: true }).waitFor()
+    await context.setOffline(false)
+    await finish.waitFor()
+    assert.equal(await receive.count(), 0)
+    assert.match(await page.locator('body').innerText(), /CF7-03/)
+    await capture('noi-lai-da-nhan-', page)
+    await finish.tap()
+    await page.getByRole('alertdialog', { name: 'Hoàn tất hướng dẫn?' }).waitFor()
+    await disconnect()
+    await revoke()
+    await context.setOffline(false)
+    await page.getByRole('alert').filter({ hasText: 'Thiết bị chưa được cấp quyền' }).waitFor()
+    await checkHidden(page)
+    await capture('noi-lai-thu-hoi-', page)
+    const denied = await page.reload()
+    assert.equal(denied.status(), 403)
+    assert.equal(denied.headers()['cache-control'], 'no-store')
+    assert.doesNotMatch(await denied.text(), /CF7-|clinicflow-dataset|<script/i)
+    assert.equal(posts, 0)
+    const revoked = await pool.query(
+      `SELECT 1 FROM workstations w JOIN audit_logs a ON a.entity_id=w.id::text
+       WHERE w.fingerprint=$1 AND w.revoked_at IS NOT NULL AND a.action_code='STATION_REVOKED'`,
+      [fingerprint]
+    )
+    assert.equal(revoked.rowCount, 1)
+    console.info(
+      '8.13/19 · Trạm nối lại thấy đúng việc mới, khi bị thu hồi nhận 403, một nhật ký và không phát lệnh cũ'
+    )
+  } finally {
+    await context.close()
+  }
+}
+
 function track(page) {
   let ended
   const mark = (req) => {

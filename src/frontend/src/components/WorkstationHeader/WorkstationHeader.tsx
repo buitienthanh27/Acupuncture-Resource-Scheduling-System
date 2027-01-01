@@ -62,7 +62,15 @@ export default function WorkstationHeader({ user, names, busy, logout, switchTo,
             />
           </svg>
         </ActionMenu>
-        <button type='button' disabled={busy} onClick={logout}>
+        <button
+          type='button'
+          disabled={busy}
+          onClick={(event) => {
+            // WebKit may leave focus on the page after a tap. Give Confirmation a stable return target.
+            event.currentTarget.focus({ preventScroll: true })
+            logout()
+          }}
+        >
           Đăng xuất
         </button>
       </div>

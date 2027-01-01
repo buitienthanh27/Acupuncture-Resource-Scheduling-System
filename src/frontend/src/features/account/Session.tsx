@@ -1,5 +1,5 @@
 import LoadingSkeleton from '../../components/LoadingSkeleton'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, Outlet, useInRouterContext, useLocation, useOutletContext } from 'react-router'
 import { EditorMemory, type DraftScope } from './EditorMemory'
 import { ApiError, request } from '../resources/api'
@@ -165,6 +165,10 @@ export function Guard() {
   const [who, set] = useState<Session>()
   const [state, change] = useState<'checking' | 'ready' | 'expired' | 'lost' | 'login' | 'leaving'>('checking')
   const [attempt, retry] = useState(0)
+  const retrySession = useCallback(() => {
+    change('checking')
+    retry((n) => n + 1)
+  }, [])
   const context = useMemo(() => (who ? { ...who, profile } : undefined), [who])
   const location = useLocation()
   useEffect(() => {
@@ -176,6 +180,7 @@ export function Guard() {
     function hide(next: 'lost' | 'login' | 'expired' | 'leaving') {
       if (!live) return
       live = false
+      window.clearTimeout(timer)
       memory.suspended = next === 'lost' && !!(current || prior.current)
       if (memory.suspended) prior.current = current ?? prior.current
       else {
@@ -184,6 +189,22 @@ export function Guard() {
       }
       profile.current = undefined
       set(undefined)
+      if (next === 'lost') {
+        // The network can recover before React mounts the disconnected view.
+        window.addEventListener('online', retrySession, { once: true })
+        const until = prior.current
+        if (until) {
+          timer = window.setTimeout(
+            () => {
+              window.removeEventListener('online', retrySession)
+              memory.values.clear()
+              prior.current = undefined
+              change('expired')
+            },
+            Math.max(0, Math.min(until.expires, until.idleUntil) - Date.now())
+          )
+        }
+      }
       change(next)
     }
     if (exitLocked()) {
@@ -296,6 +317,7 @@ export function Guard() {
       live = false
       window.clearTimeout(timer)
       window.removeEventListener('offline', offline)
+      window.removeEventListener('online', retrySession)
       window.removeEventListener(exitLock, leaving)
       window.removeEventListener('storage', lockedElsewhere)
       window.clearInterval(tick)
@@ -306,30 +328,7 @@ export function Guard() {
       window.removeEventListener('pointerdown', active)
       window.removeEventListener('keydown', active)
     }
-  }, [attempt, memory])
-  useEffect(() => {
-    if (state !== 'lost') return
-    const until = prior.current
-    const resume = () => {
-      change('checking')
-      retry((n) => n + 1)
-    }
-    const timeout = until
-      ? window.setTimeout(
-          () => {
-            memory.values.clear()
-            prior.current = undefined
-            change('expired')
-          },
-          Math.max(0, Math.min(until.expires, until.idleUntil) - Date.now())
-        )
-      : undefined
-    window.addEventListener('online', resume)
-    return () => {
-      window.removeEventListener('online', resume)
-      window.clearTimeout(timeout)
-    }
-  }, [state, memory])
+  }, [attempt, memory, retrySession])
   if (state === 'login')
     return <Navigate replace to='/login' state={{ returnTo: location.pathname + location.search }} />
   if (state === 'ready' && who) {
@@ -363,13 +362,7 @@ export function Guard() {
         <>
           <h1>Chưa thể kiểm tra phiên</h1>
           <p>Dữ liệu đã được ẩn. Kiểm tra kết nối rồi thử lại.</p>
-          <button
-            className={base.primary}
-            onClick={() => {
-              change('checking')
-              retry((n) => n + 1)
-            }}
-          >
+          <button className={base.primary} onClick={retrySession}>
             Thử lại
           </button>
         </>
