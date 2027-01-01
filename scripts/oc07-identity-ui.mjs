@@ -292,10 +292,19 @@ try {
   await web.close()
   web = await startLocalWeb({ port: 0, createDb: async () => (db = await sandbox()) })
   const ordinary = await seedPatient()
+  await sql(`INSERT INTO patients(id,internal_code,display_name,birth_year,birth_date)
+    VALUES(uuidv4(),'BN-QR-02','Người thử không thẻ',1986,'1986-03-19')`)
   const baselineIds = () =>
-    sql('SELECT patient_id, national_id FROM patient_national_ids WHERE patient_id=$1', [ordinary])
+    sql(`SELECT p.id,p.version,p.display_name,p.birth_date,n.national_id,
+         (SELECT count(*) FROM patients) AS people,(SELECT count(*) FROM visits) AS visits
+         FROM patients p LEFT JOIN patient_national_ids n ON n.patient_id=p.id
+         WHERE p.internal_code IN ('BN-QR-01','BN-QR-02') ORDER BY p.internal_code`)
   const identifiers = await baselineIds()
-  assert.equal(identifiers.length, 1)
+  assert.equal(identifiers[0].id, ordinary)
+  assert.deepEqual(
+    identifiers.map((row) => row.national_id),
+    [id, null]
+  )
   for (const [width, height] of [
     [1440, 900],
     [1024, 768],
@@ -303,15 +312,36 @@ try {
     [320, 680]
   ]) {
     page = await login('reception')
+    let reviews = 0
     page.on('request', (r) => {
+      if (r.url().endsWith('/patients/duplicate-review')) reviews++
       if (r.url().includes('/patient-images/')) failures.push('Image request in ordinary web')
     })
     await page.setViewportSize({ width, height })
     await button(page, 'Quét QR').click()
     const entry = page.getByRole('textbox', { name: 'Đầu đọc QR' })
+    // POS-17-S1. Simulate a keyboard reader stopping before the final fields.
+    await entry.pressSequentially(id + '||Tran An Binh|1903')
+    await entry.press('Enter')
+    await page.getByText('Không đọc được mã. Quét lại hoặc nhập tay.', { exact: true }).waitFor()
+    assert.equal(await entry.inputValue(), '')
+    assert.equal(await entry.evaluate((el) => el === document.activeElement), true)
+    await shot(page, '17-doc-thieu')
+    await page.keyboard.press('Escape')
+    await page.locator('dialog[open]').first().waitFor({ state: 'hidden' })
+    await page.locator('[data-lookup]').fill('BN-QR-02')
+    await button(page, 'Mở hồ sơ BN-QR-02').click()
+    const manual = page.locator('aside[aria-label="Hồ sơ bệnh nhân"]')
+    await manual.getByText('19/03/1986', { exact: true }).waitFor()
+    assert.match(await manual.innerText(), /BN-QR-02/)
+    assert.equal(reviews, 0)
+    await shot(page, '18-khong-the')
+    await page.reload()
+    await button(page, 'Quét QR').click()
     await entry.fill(raw('Trần An Bình', '19031986'))
     await entry.press('Enter')
     await page.getByText('Trùng số căn cước', { exact: true }).waitFor()
+    assert.equal(reviews, 1)
     await shot(page, '15-doi-chieu')
     await page.keyboard.press('Escape')
     await page.locator('dialog[open]').first().waitFor({ state: 'hidden' })

@@ -73,6 +73,8 @@ function AccountOptions({
   }, [])
   const roleName = user.roles.map((r) => roles[r]).join(' · ')
   const label = roleName + (readOnly ? ' · Chỉ xem' : '')
+  const name = user.displayName || roleName
+  const subtitle = readOnly ? 'Chỉ xem' : name !== roleName ? roleName : ''
   return (
     <>
       <details
@@ -89,9 +91,9 @@ function AccountOptions({
           }
         }}
       >
-        <summary title={(user.displayName || roleName) + ' · ' + label} aria-label='Tài khoản người trực'>
+        <summary title={name === roleName ? label : name + ' · ' + label} aria-label='Tài khoản người trực'>
           <span className={s.avatar} aria-hidden='true'>
-            {(user.displayName || roleName)
+            {name
               .trim()
               .split(/\s+/)
               .slice(0, 2)
@@ -100,8 +102,8 @@ function AccountOptions({
               .toUpperCase()}
           </span>
           <span>
-            <b>{user.displayName || label}</b>
-            {user.displayName && user.displayName !== label && <small>{label}</small>}
+            <b>{name}</b>
+            {subtitle && <small>{subtitle}</small>}
           </span>
           <span aria-hidden='true'>⌄</span>
         </summary>
@@ -110,8 +112,9 @@ function AccountOptions({
             if (e.target instanceof Element && e.target.closest('a') && ref.current) ref.current.open = false
           }}
         >
-          <b>{user.displayName || roleName}</b>
-          {user.displayName !== roleName && <small>{roleName}</small>}
+          <b>{name}</b>
+          {name !== roleName && <small>{roleName}</small>}
+          {readOnly && <small>Chỉ xem</small>}
           {import.meta.env.MODE !== 'web' && <Link to='/ops/status'>Tình trạng hệ thống</Link>}
           <Link to='/change-password'>Đổi mật khẩu</Link>
           {import.meta.env.MODE !== 'web' && user.roles.includes('OWNER') && (

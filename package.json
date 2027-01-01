@@ -52,7 +52,7 @@
     "verify:local": "node scripts/oc07-verify-local.mjs",
     "test:report-stations": "npm run web:build && node --env-file=.env scripts/oc07-team-smoke.mjs --overview",
     "test:journey": "npm run web:build && node --env-file=.env scripts/oc07-journey.mjs",
-    "test:three-periods": "npm run web:build && node --env-file=.env scripts/oc07-shared-calendar.mjs --three-periods",
+    "test:three-periods": "npm run web:build && node --test scripts/demo/check-period-workbook.mjs && node --env-file=.env scripts/oc07-shared-calendar.mjs --three-periods",
     "test:period-review": "npm run web:build && node --env-file=.env scripts/oc07-clinical-smoke.mjs --record-recheck --midnight --period-review",
     "test:station-load": "npm run test:restore-drill -- --load",
     "test:web-rollback": "npm run web:build && node scripts/oc07-restore-drill.mjs --rollback",

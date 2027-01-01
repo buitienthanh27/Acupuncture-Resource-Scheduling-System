@@ -12,18 +12,23 @@ import { startWebHost } from '../dist/backend/bootstrap/web-host.js'
 import { secrets } from '../dist/backend/infrastructure/security/argon.js'
 import { PgUnitOfWork } from '../dist/backend/infrastructure/database/pg-unit-of-work.js'
 import { launchBrowser } from './demo/browser.mjs'
-import { sandbox } from './demo/database.mjs'
+import { disableDemoImages, sandbox } from './demo/database.mjs'
+import { verifyImagesDisabled } from './web/uat.mjs'
+import { localProbe } from './web/nfr.mjs'
 import { demoFixture } from './demo/seed.mjs'
 import { baseline, verify } from './demo/schema-manifest.mjs'
 import { seedPositions } from './demo/positions.mjs'
 
+const samples = process.argv.includes('--samples')
+if (samples && !process.argv.includes('--measure-station')) throw Error('SAMPLES_REQUIRE_STATION_MEASUREMENT')
 const tls = await certificates()
 const db = await sandbox()
 const runtime = new Pool(db.restricted.db)
 const output = process.env.CLINICFLOW_SHOTS
 const interrupt = process.argv.includes('--disconnect')
-const measureStation = process.argv.includes('--measure-station')
-let withheldStatus
+// The rights scenario revokes MEASURE and must never re-enable it just to change the queue label.
+const measureStation = process.argv.includes('--measure-station') && !process.argv.includes('--rights')
+let withheldStatus, probe
 let web, host, browser, management
 try {
   const password = randomUUID()
@@ -39,7 +44,7 @@ try {
   if (upgrade) assert.ok(legacyBaseline.active.length > 0 && legacyBaseline.data.treatment_session_steps.count > 0)
   if (!management) await seedPositions(db, false, false, { legacyBaseline })
   if (upgrade) {
-    await verify(db.pool, db, 'web')
+    const manifest = await verify(db.pool, db, 'web')
     assert.equal(
       (
         await db.pool.query('SELECT 1 FROM user_sessions WHERE id=ANY($1::uuid[]) AND revoked_at IS NULL', [
@@ -49,10 +54,12 @@ try {
       0
     )
     console.info(
-      '8.3 · 26 -> 54, legacy rows preserved, no implicit grants before fixture, revoked',
+      `8.3 · ${Object.keys(legacyBaseline.columns).length} -> ${manifest.tables.length}, legacy rows preserved, no implicit grants before fixture, revoked`,
       legacyBaseline.active.length
     )
   }
+  if (!management) await disableDemoImages(db)
+  await verifyImagesDisabled(runtime)
   host = await startWebHost(hostConfig, tls.server, (req, res) => {
     if (!web) return res.writeHead(503).end()
     web.app(req, res)
@@ -77,6 +84,18 @@ try {
     await rehearseRenewal(runtime, db.datasetId, tls, password)
   }
   browser = await launchBrowser()
+  if (samples) {
+    probe = await localProbe({
+      browser: browser.version(),
+      scenario: {
+        upgrade,
+        interrupt,
+        rights: !!management,
+        renew: process.argv.includes('--renew'),
+        headed: process.argv.includes('--headed')
+      }
+    })
+  }
   async function login(peer, username, width, height) {
     // The test CA has no public trust. Certificate validation is tested separately by the Node TLS suite.
     const profile = await browser.newContext({
@@ -110,7 +129,7 @@ try {
     const { rehearseRights } = await import('./demo/station-rights.mjs')
     const enroll = async (peer) =>
       web.administration.register.execute(adminDigest, peer.fingerprint, Date.now() + 3600000)
-    await rehearseRights({ management, db, tls, enroll, login, signIn, desk, capture, browser })
+    await rehearseRights({ management, db, tls, enroll, login, signIn, desk, capture, browser, record: probe?.record })
   }
   const phone = await login(tls.a, 'guide', 390, 844)
   const start = phone.getByRole('button', { name: 'Đón người bệnh', exact: true })
@@ -132,6 +151,7 @@ try {
     await page.setViewportSize(previous)
   }
   await start.waitFor()
+  if (management) assert.equal(await phone.getByRole('button', { name: 'Xác nhận đã đo', exact: true }).count(), 0)
   if (measureStation) {
     // Make completion observable on the dispatch row, separate from the measurement gate.
     await phone.getByRole('button', { name: 'Xác nhận đã đo', exact: true }).tap()
@@ -156,13 +176,17 @@ try {
   await phone.waitForTimeout(420)
   await capture('hoan-tat-')
   if (interrupt) {
+    const offline = performance.now()
     await phone.context().setOffline(true)
     await phone.getByText('Chưa thể kiểm tra phiên').waitFor()
     assert.equal(await confirm.count(), 0)
     assert.doesNotMatch(await phone.locator('body').innerText(), /CF7-/)
+    probe?.record('browser/guide/offline-mask', [performance.now() - offline])
     await capture('mat-mang-')
+    const online = performance.now()
     await phone.context().setOffline(false)
     await finish.waitFor()
+    probe?.record('browser/guide/reconnect', [performance.now() - online])
     assert.equal((await db.pool.query("SELECT 1 FROM audit_logs WHERE action_code='FINISH_GUIDE'")).rowCount, 0)
     await finish.tap()
     await confirm.waitFor()
@@ -291,14 +315,19 @@ try {
     await desk.bringToFront()
     await desk.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     assert.ok(await row.filter({ hasText: 'Thiếu dữ kiện' }).isVisible())
+    probe?.record('browser/dispatch/send-to-visible', [observedAt - sentAt])
     console.info('1.6A · guide POST observed to dispatch row visible (ms)', Math.round(observedAt - sentAt))
     await capture('stable-', desk)
   }
   const began = performance.now()
   await web.administration.revoke.execute(adminDigest, tls.b.fingerprint)
+  const revoked = performance.now()
   await blocked.waitFor()
-  console.info('8.11 · revoked station hid worklist, ms including transaction', Math.round(performance.now() - began))
   assert.doesNotMatch(await desk.locator('body').innerText(), /CF7-/)
+  const hidden = performance.now()
+  probe?.record('server/dispatch/revoke', [revoked - began])
+  probe?.record('browser/dispatch/revoke-to-mask', [hidden - began])
+  console.info('8.11 · revoked station hid worklist, ms including transaction', Math.round(hidden - began))
   await capture('thu-hoi-', desk)
   // After a hard reload the revoked station must not even receive the SPA.
   const denied = await desk.reload()
@@ -332,3 +361,4 @@ try {
   await db.close()
   console.info('Station rehearsal · browser, local hosts and disposable database closed')
 }
+if (probe) console.info('1.6A · local station observations', await probe.save('tmp'))

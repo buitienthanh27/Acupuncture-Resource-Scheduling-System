@@ -1,5 +1,6 @@
 // 7.46. Positions, objects and file attestations exist only inside this disposable rehearsal.
 import assert from 'node:assert/strict'
+import { periodWorkbook } from '../../dist/backend/infrastructure/excel/daily-workbook.js'
 import {randomUUID} from 'node:crypto'
 import {clinicDate} from '../../dist/backend/domain/shared/clinic-date.js'
 import {receiver as fileReceiver} from './compare-periods.mjs'
@@ -53,7 +54,7 @@ export function periodReview(){
   const policy={
     allows:async(_tx,actor,station,key,action)=>!!station&&!!grant&&actor.position==='RECORDS'&&actor.accountId===grant.recipient&&
       key.patientId===grant.patient&&key.courseId===grant.course&&['LIST','ISSUE','CONFIRM','DOWNLOAD'].includes(action),
-    write:async data=>Buffer.from(JSON.stringify(data)),
+    write:periodWorkbook,
     trustedPeriodSave:({exportId,sha256,proof})=>proofs.get(proof)===exportId+':'+sha256,
   }
   async function run({checker,receiver,writer,source,load,pool,verified,facts,move}){

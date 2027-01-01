@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
-import { compare, statistics, summarize } from './nfr.mjs'
+import { compare, reviewProbe, statistics, summarize } from './nfr.mjs'
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const encode = (v) => Buffer.from(JSON.stringify(v))
@@ -117,4 +117,121 @@ test('rejects development evidence, wrong package, stale workload, data errors a
   const { first } = fixture()
   assert.throws(() => summarize({ ...first, samples: {} }), /INVALID_FLOWS/)
   assert.throws(() => summarize({ ...first, started: first.ended }), /INVALID_INTERVAL/)
+})
+
+test('8.11/16/19 · require both masks and both stream closures after revocation, separate from measurement', () => {
+  const run = {
+    ...fixture().first,
+    environment: 'local',
+    browser: 'test-chrome',
+    fixture: 'oc07-station-v1',
+    scenario: { rights: true, interrupt: false, upgrade: false, renew: false, headed: true },
+    samples: {
+      'server/dispatch/revoke': [8],
+      'browser/dispatch/revoke-to-mask': [22],
+      'server/rights/patch': [10],
+      'browser/rights/stream-end': [12, 15],
+      'browser/rights/hide': [14, 17],
+      'browser/rights/reconnect': [38]
+    }
+  }
+  const result = reviewProbe(encode(run))
+  assert.equal(result.flows['browser/rights/hide'].ok, 2)
+  assert.equal(result.environment, 'local')
+  assert.equal(result.releaseDecision, null)
+  for (const name of ['browser/rights/hide', 'browser/rights/stream-end']) {
+    const partial = structuredClone(run)
+    partial.samples[name].pop()
+    assert.throws(() => summarize(partial), /INCOMPLETE_STATION_FLOW/)
+  }
+  run.scenario.interrupt = true
+  assert.throws(() => summarize(run), /UNEXPECTED_STATION_FLOW/)
+  run.samples['browser/guide/offline-mask'] = [30]
+  run.samples['browser/guide/reconnect'] = [130]
+  assert.equal(summarize(run)['browser/guide/reconnect'].ok, 1)
+  run.scenario.rights = false
+  assert.throws(() => summarize(run), /UNEXPECTED_STATION_FLOW/)
+})
+
+function loadFixture() {
+  const { first } = fixture()
+  const labels = [
+    'rotate',
+    'load-station',
+    'load-portal',
+    'load-reports',
+    'load-writes',
+    'committed-base',
+    'committed-restore',
+    'restore-1',
+    'restore-2'
+  ]
+  const stages = Object.fromEntries(
+    labels.map((name, i) => [name, { elapsedMs: 150, samples: 3, volumeDeltaBytes: i * 1000, nodeRssBytes: 9000 - i }])
+  )
+  return {
+    ...first,
+    environment: 'local',
+    fixture: 'oc07-load-v2',
+    resources: {
+      stages,
+      copies: [1, 2].map((ordinal) => ({ ordinal, elapsedMs: 390, archiveBytes: 123, clusterBytes: 140 })),
+      workspace: { source: 155, retainedPair: 252, firstTwoBaseRuns: 500, twoRestoreWorkspace: 1760 }
+    }
+  }
+}
+
+test('8.12/24 · keep observed storage, process RSS, timings and disk assumptions separate', () => {
+  const run = loadFixture()
+  const output = reviewProbe(encode(run))
+  assert.equal(output.releaseDecision, null)
+  assert.equal(output.baseline, sha(encode(run)))
+  assert.deepEqual(output.resources.sampledPeak, {
+    backupVolumeDeltaBytes: 5000,
+    restoreVolumeDeltaBytes: 8000,
+    nodeRssBytes: 9000
+  })
+  assert.deepEqual(output.resources.copies, run.resources.copies)
+  assert.deepEqual(
+    output.planningOnly.map((s) => [s.bytesPerVisit, s.years, s.visits, s.dataGB, s.twoBasesGB, s.diskGB]),
+    [
+      [50000, 5, 180000, 9, 18, 114],
+      [50000, 10, 360000, 18, 36, 174],
+      [100000, 5, 180000, 18, 36, 174],
+      [100000, 10, 360000, 36, 72, 294]
+    ]
+  )
+  const legacy = reviewProbe(encode({ ...fixture().first, fixture: 'oc07-load-v1', environment: 'local' }))
+  assert.equal(legacy.resources, undefined)
+  assert.equal(legacy.planningOnly, undefined)
+})
+
+test('8.24 · refuse partial volume samples, missing or repeated restores, impossible elapsed times', () => {
+  for (const [mutate, error] of [
+    [(r) => delete r.stages['load-reports'], /MISSING_RESOURCE_STAGE/],
+    [(r) => (r.stages['restore-2'].samples = 1), /INVALID_RESOURCE_SAMPLE/],
+    [(r) => (r.stages['load-writes'].volumeDeltaBytes = -1), /INVALID_RESOURCE_SAMPLE/],
+    [(r) => (r.stages.rotate.nodeRssBytes = null), /INVALID_RESOURCE_SAMPLE/],
+    [(r) => r.copies.pop(), /TWO_RESTORE_RESULTS_REQUIRED/],
+    [(r) => (r.copies[1] = r.copies[0]), /RESTORE_ORDER/],
+    [(r) => (r.copies[0].elapsedMs = 10), /RESTORE_INTERVAL/],
+    [(r) => delete r.workspace.retainedPair, /INVALID_RESOURCE_SAMPLE/]
+  ]) {
+    const run = loadFixture()
+    mutate(run.resources)
+    assert.throws(() => reviewProbe(encode(run)), error)
+  }
+})
+
+test('1.6A · changing environment alone cannot qualify local samples as an independent target run', () => {
+  for (const data of [
+    { modified: true },
+    { fixture: 'oc07-load-v1' },
+    { fixture: 'oc07-load-v2' },
+    { fixture: 'oc07-station-v1' }
+  ]) {
+    const { second, check } = fixture()
+    Object.assign(second, data)
+    assert.throws(check, /TARGET_REQUIRED/)
+  }
 })

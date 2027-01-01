@@ -1,5 +1,6 @@
 // OC-07 8.20. Only called by the disposable local rehearsal, never by the demo server.
 import assert from 'node:assert/strict'
+import { periodWorkbook } from '../../dist/backend/infrastructure/excel/daily-workbook.js'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {PgUnitOfWork} from '../../dist/backend/infrastructure/database/pg-unit-of-work.js'
@@ -60,7 +61,7 @@ export function threePeriods(){
       [ctx.day(7),ctx.day(8)].includes(target.day)?{readable:fields,confirmable:fields}:null,
     periodPolicy:{
       allows:async(_tx,actor,_station,key)=>allowed(actor,key),
-      write:async data=>Buffer.from(JSON.stringify(data)),
+      write:periodWorkbook,
       trustedPeriodSave:({exportId,sha256,proof})=>proofs.get(proof)===exportId+':'+sha256
     }
   }

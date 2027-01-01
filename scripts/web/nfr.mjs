@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { diskScenarios, reviewResources } from './load-resources.mjs'
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const digest = /^[a-f0-9]{64}$/
@@ -46,11 +47,47 @@ function flows(input) {
   return keys
 }
 
+function checkStation(run) {
+  const scenario = run.scenario
+  requireValue(
+    typeof run.browser === 'string' &&
+      run.browser.length > 0 &&
+      ['upgrade', 'rights', 'interrupt', 'headed', 'renew'].every((key) => typeof scenario?.[key] === 'boolean'),
+    'MISSING_STATION_SCENARIO'
+  )
+  const required = { 'server/dispatch/revoke': 1, 'browser/dispatch/revoke-to-mask': 1 }
+  if (scenario.interrupt) {
+    required['browser/guide/offline-mask'] = 1
+    required['browser/guide/reconnect'] = 1
+  }
+  if (scenario.rights) {
+    required['server/rights/patch'] = 1
+    required['browser/rights/stream-end'] = 2
+    required['browser/rights/hide'] = 2
+    required['browser/rights/reconnect'] = 1
+  } else {
+    required['browser/dispatch/send-to-visible'] = 1
+  }
+  requireValue(flows(run.samples).length === Object.keys(required).length, 'UNEXPECTED_STATION_FLOW')
+  for (const [name, count] of Object.entries(required)) {
+    const values = run.samples[name]
+    requireValue(
+      Array.isArray(values) && values.length === count && values.every(nonNegative),
+      'INCOMPLETE_STATION_FLOW ' + name
+    )
+  }
+}
+
 export function summarize(run) {
   requireValue(['local', 'target'].includes(run?.environment) && validId(run.id), 'INVALID_RUN')
   requireValue(validDigest(run.build) && validDigest(run.profile), 'MISSING_PROFILE')
   requireValue(timestamp(run.started) < timestamp(run.ended), 'INVALID_INTERVAL')
   requireValue(run.integrity === true, 'STOP_DATA_INTEGRITY')
+  if (run.environment === 'target') {
+    requireValue(!run.modified && !/^oc07-(load|station)-v/.test(run.fixture ?? ''), 'TARGET_REQUIRED')
+  }
+  if (run.fixture === 'oc07-load-v2') reviewResources(run.resources)
+  if (run.fixture === 'oc07-station-v1') checkStation(run)
   return Object.fromEntries(flows(run.samples).map((name) => [name, statistics(run.samples[name])]))
 }
 
@@ -92,7 +129,24 @@ export function compare(firstBytes, approvalBytes, pinned, secondBytes) {
   return { checks, releaseDecision: null }
 }
 
-export async function localProbe() {
+export function reviewProbe(bytes) {
+  const run = JSON.parse(bytes)
+  const result = {
+    baseline: sha(bytes),
+    environment: run.environment,
+    build: run.build,
+    profile: run.profile,
+    flows: summarize(run),
+    releaseDecision: null
+  }
+  if (run.fixture === 'oc07-load-v2') {
+    result.resources = reviewResources(run.resources)
+    result.planningOnly = diskScenarios()
+  }
+  return result
+}
+
+export async function localProbe(options = {}) {
   const { buildInventory } = await import('./candidate.mjs')
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8', windowsHide: true }).trim()
   const build = (await buildInventory()).sha256
@@ -103,7 +157,8 @@ export async function localProbe() {
     modified,
     node: process.version,
     platform: process.platform,
-    fixture: 'oc07-load-v1'
+    fixture: options.browser ? 'oc07-station-v1' : 'oc07-load-v2',
+    ...(options.browser ? { browser: options.browser, scenario: options.scenario } : {})
   }
   const samples = Object.create(null)
   const run = {
@@ -121,11 +176,12 @@ export async function localProbe() {
       requireValue(!Object.hasOwn(samples, name), 'DUPLICATE_FLOW')
       samples[name] = [...values]
     },
-    async save(root) {
+    async save(root, resources) {
       requireValue((await buildInventory()).sha256 === build && git('rev-parse', 'HEAD') === revision, 'BUILD_CHANGED')
       const data = { ...run, ended: new Date().toISOString(), integrity: true }
+      if (!options.browser) data.resources = reviewResources(resources)
       summarize(data)
-      const file = join(root, 'oc07-load-' + run.id + '.json')
+      const file = join(root, (options.browser ? 'oc07-station-' : 'oc07-load-') + run.id + '.json')
       writeFileSync(file, JSON.stringify(data, null, 2), { flag: 'wx', mode: 0o600 })
       return file
     }
@@ -137,9 +193,7 @@ if (import.meta.main) {
   requireValue(args.length === 1 || args.length === 4, 'EXPECTED_RUN_OR_COMPARISON')
   const first = readFileSync(args[0])
   const report =
-    args.length === 1
-      ? { baseline: sha(first), flows: summarize(JSON.parse(first)), releaseDecision: null }
-      : compare(first, readFileSync(args[1]), args[2], readFileSync(args[3]))
+    args.length === 1 ? reviewProbe(first) : compare(first, readFileSync(args[1]), args[2], readFileSync(args[3]))
   console.log(JSON.stringify(report, null, 2))
   if (report.checks?.some((check) => check.issues.length)) process.exitCode = 1
 }

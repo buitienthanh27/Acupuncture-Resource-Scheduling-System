@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { verifyPeriodValues } from './period-values.mjs'
+import { checkPeriodWorkbook } from './period-workbook-check.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {mkdtemp,readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -12,26 +13,27 @@ async function check(response,expected=200){
 }
 
 // The test receiver only attests bytes it has actually persisted and read back.
-// The internal JSON envelope makes no claim about acceptance by another system.
+// Check the actual XLSX contract. The receipt belongs only to this isolated receiver.
 export async function receiver(desk,key,proofs){
   const dir=await mkdtemp('tmp/oc07-periods-')
   const post=(op,body,status,request)=>check(desk.post('record-periods/'+op,{...key,...body},request),status)
   async function issue(period,stale=false){
-    const {epoch,start,end,contentId,...content}=period
+    const {epoch,start,end,contentId,delivery}=period
     const data={epoch,start,end,contentId},request=randomUUID()
     if(stale)return post('issue',data,409,request)
     const response=await post('issue',data,200,request)
     const exportId=response.headers()['x-clinicflow-export']
     const sha256=response.headers()['x-clinicflow-sha256']
     const bytes=await response.body()
-    assert.equal((await post('issue',data,200,request)).headers()['x-clinicflow-export'],exportId)
-    const path=join(dir,randomUUID()+'.json')
+    const replay = await post('issue',data,200,request)
+    assert.equal(replay.headers()['x-clinicflow-export'],exportId)
+    assert.deepEqual(await replay.body(),bytes)
+    const path=join(dir,randomUUID()+'.xlsx')
     await writeFile(path,bytes,{flag:'wx'})
     const saved=await readFile(path)
     assert.equal(createHash('sha256').update(saved).digest('hex'),sha256)
-    const {delivery,...facts}=content
     assert.ok(['READY','REISSUE'].includes(delivery))
-    assert.deepEqual(JSON.parse(saved.toString()),{start,end,...facts})
+    checkPeriodWorkbook(saved, period, key)
     const proof=randomUUID()
     proofs.set(proof,exportId+':'+sha256)
     return {exportId,sha256,proof,bytes}

@@ -1,5 +1,9 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**01/01/2027 · Sau 06e02e3.** [Đối chiếu đủ 42 mục](evidence/oc07-42-local.md). Giữ 218/260. Đã bổ sung kiểm đầu đọc bị ngắt, Excel theo kỳ, thu hồi từng phiên, tải và hai lần phục hồi. Chờ bằng chứng thực tế và quyết định phát hành.
+
+**01/01/2027 · Web OC-07.** [Kiểm lại P1, P2, P3](evidence/oc07-ux-web-p123-2027-01-01.md) với 551 ảnh, 432 khoảng đo trên 22 đường dẫn. Giữ dữ liệu cùng quyền khi lọc, chặn thao tác trên kết quả cũ và trả focus về dòng gốc sau khi đóng hồ sơ. Chưa nghiệm thu trên thiết bị thật.
+
 **01/01/2027 · OC-07.** [G3 · 1.17A và 5.14A](evidence/oc07-g3-values-identity.md). 218/260 mục đã đánh dấu, 42 còn mở. Duyệt ADR-0005 cho giá trị nội bộ, 1.17 còn kiểm tải đích và đối soát thực tế theo 34C. Đợt đầu nhập tay hoặc QR có đối chiếu, khóa mọi quyền ảnh kể cả sau phục hồi. [7.36 và thử ảnh giả](evidence/oc07-736-identity.md) · [6.15 và 8.18](evidence/oc07-image-restore-values.md). Kiểm 8.20 với giá giả qua ba kỳ, tổng cả đợt không đổi khi sửa giờ kết thúc.
 
 **31/12/2026 · OC-07.** [Đối chiếu kỳ, cấu hình và máy](evidence/oc07-machine-period-switches.md) đạt local cho 5.24, 7.40, 7.42 và 7.46. Báo cáo giá trị đếm dòng, báo cáo ngày đếm lần thực hiện. Tách tiền máy riêng khỏi cảnh báo thiếu phân bổ.

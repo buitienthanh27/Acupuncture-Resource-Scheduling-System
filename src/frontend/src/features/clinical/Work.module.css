@@ -1005,6 +1005,11 @@ button.alerts.alerts.alerts,
 .resource {
   min-height: 40px;
 }
+@container (max-width:188px) {
+  .dispatch .lane button .method {
+    display: none;
+  }
+}
 @container (max-width:118px) {
   .dispatch .lane button[data-late='true'] > span {
     display: none;

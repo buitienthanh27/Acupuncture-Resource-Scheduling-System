@@ -29,6 +29,8 @@ Giả định để thử, 120 lượt/ngày × 300 ngày/năm = 36.000 lượt/
 
 Với [tác vụ web hiện tại](../../scripts/web/physical-base.mjs) và cùng một ổ, làm tròn lên `(5 × D + 40 GB) / 0,75`. D là dung lượng một bộ dữ liệu. Tính cả dữ liệu đang chạy, hai bản tốt, một bản vật lý tạm để kiểm và một bản đang mã hóa. Chưa giả định nén. Dự phòng 40 GB cho hệ điều hành, dịch vụ, WAL ngắn hạn, log và vùng tạm khác, giữ 25% trống. Nếu tách ổ, tính riêng đỉnh của từng ổ. Cộng thêm bản ghim và WAL ngoài dự phòng khi có. Phục hồi thử trên máy tách biệt. Ảnh tùy chọn, dữ liệu có sẵn và tốc độ tạo WAL có thể làm kết quả khác đáng kể.
 
+Khi chạy thử với `--load --samples`, [công cụ đối chiếu](../../scripts/web/load-resources.mjs) tách giả định trong bảng khỏi dung lượng tệp thực đo. Mức giảm dung lượng trống giữa các mẫu cách khoảng 100 ms chịu ảnh hưởng của tiến trình khác. RSS của Node không đại diện cho toàn bộ máy. [Kết quả đo local](../process/evidence/oc07-42-local.md).
+
 Đo kích thước cơ sở dữ liệu, thư mục tệp và mức đỉnh khi sao lưu trong 30 ngày đầu. Lấy mẫu ngày cao điểm, đo độ trễ tìm kiếm và điều phối khi sao lưu, thử 20 phiên giả lập theo NFR-05 trước khi chốt tải. Dự báo lại theo quý hoặc khi thay đổi lượng ảnh, người dùng và thủ thuật. Dùng mốc 75% như ngưỡng xem xét nâng đĩa đề xuất, đồng thời kiểm đủ chỗ tạo bản kế tiếp. Không xóa lịch sử người bệnh để đạt mục tiêu dung lượng.
 
 **Vòng đời công nghệ.** Lập lịch bảo trì, thử nâng phiên bản chính trên bản sao và kiểm khả năng quay lui. PostgreSQL công bố ngày kết thúc hỗ trợ 18 là 14/11/2030 theo [chính sách phiên bản](https://www.postgresql.org/support/versioning/). Cần có kế hoạch nâng trước đó kể cả khi VPS còn dư tải.

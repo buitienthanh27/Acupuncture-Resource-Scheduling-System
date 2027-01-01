@@ -79,7 +79,7 @@ function track(page) {
         .waitFor()
       assert.ok(ended && ended >= start, 'Expected old SSE connection to end')
       await checkHidden(page)
-      return { streamMs: Math.round(ended - start), hiddenMs: Math.round(hidden - start) }
+      return { streamMs: ended - start, hiddenMs: hidden - start }
     } finally {
       page.off('requestfinished', mark)
       page.off('requestfailed', mark)
@@ -87,7 +87,7 @@ function track(page) {
   }
 }
 
-export async function rehearseRights({ management, db, tls, enroll, login, signIn, desk, capture, browser }) {
+export async function rehearseRights({ management, db, tls, enroll, login, signIn, desk, capture, browser, record }) {
   const change = await prepareChange(management, db.datasetId, 'guide', 'GUIDE', 'MEASURE')
   const c = await tls.issue('staff-c.test')
   const d = await tls.issue('staff-d.test')
@@ -162,7 +162,7 @@ export async function rehearseRights({ management, db, tls, enroll, login, signI
       waitB(start),
       change().then(() => {
         release.resolve()
-        return Math.round(performance.now() - start)
+        return performance.now() - start
       })
     ])
     masked.resolve()
@@ -176,7 +176,7 @@ export async function rehearseRights({ management, db, tls, enroll, login, signI
       .filter({ hasText: /Cần đăng nhập lại|Đăng nhập/ })
       .waitFor()
     await checkHidden(offline)
-    const reconnectMs = Math.round(performance.now() - reconnect)
+    const reconnectMs = performance.now() - reconnect
     await capture('quyen-noi-lai-', offline)
     assert.equal(sent, 1)
     assert.deepEqual(await state(), before)
@@ -186,6 +186,10 @@ export async function rehearseRights({ management, db, tls, enroll, login, signI
     ])
     assert.equal(other.status(), 200)
     assert.equal((await other.json()).position, 'DISPATCH')
+    record?.('server/rights/patch', [apiMs])
+    record?.('browser/rights/stream-end', [first.streamMs, second.streamMs])
+    record?.('browser/rights/hide', [first.hiddenMs, second.hiddenMs])
+    record?.('browser/rights/reconnect', [reconnectMs])
     console.info(
       '8.11/16/19 · change, SSE and mask from PATCH start',
       JSON.stringify({ apiMs, first, second, reconnectMs })

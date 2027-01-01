@@ -1,6 +1,6 @@
 # OC-07 · 42 mục còn mở trước khi xét phát hành
 
-Cập nhật ngày 01/01/2027. [G3 duyệt 1.17A, 5.14A đã kiểm](oc07-g3-values-identity.md). [6.15 và 8.18 đã kiểm](oc07-image-restore-values.md). [Rà đủ 73 mã sau fff666d](oc07-fff666d-local.md). Các mục 8.8, 8.10, 8.23 và 8.24 có thêm kiểm tại máy. Vẫn cần kho độc lập, thiết bị đích và đối chiếu trực tiếp.
+Cập nhật ngày 01/01/2027. [Rà lại đủ 42 mục trên mốc 06e02e3](oc07-42-local.md). [G3 duyệt 1.17A, 5.14A đã kiểm](oc07-g3-values-identity.md). [6.15 và 8.18 đã kiểm](oc07-image-restore-values.md). [Rà đủ 73 mã sau fff666d](oc07-fff666d-local.md). Các mục 8.8, 8.10, 8.23 và 8.24 có thêm kiểm tại máy. Vẫn cần kho độc lập, thiết bị đích và đối chiếu trực tiếp.
 
 [Phạm vi đợt đầu](../oc07-first-release.md) · `npm run review:scope` đối chiếu các mã còn mở với [sổ hiện trường](oc07-onsite-remaining.md) và [5 mã hỗn hợp](oc07-mixed-audit.md). [Bằng chứng db628c4](oc07-db628c4-local.md).
 
@@ -50,7 +50,7 @@ Ngày 29/12, chuyển 1.14, 1.17, 5.14, 6.15 và 8.15 sang nhóm ghép phần ho
 
 **218/260 đã hoàn tất.** [5.24, 7.40, 7.42 và 7.46](oc07-machine-period-switches.md) · [6.18, 6.21 và 8.17](oc07-report-stations-values.md) · [Danh sách theo điều kiện](oc07-onsite-remaining.md) · Sau 1.6A đã kiểm [giá và giao tệp](oc07-service-values.md) và [quyền ảnh](oc07-427-identity-image.md).
 
-- **6 mục mở lại một phần**. Trong đó 4 mục cần mẫu thật đã ẩn danh hoặc đối chiếu bên nhận.
+- **5 mục mở lại một phần**. Trong đó 4 mục cần mẫu thật đã ẩn danh hoặc đối chiếu bên nhận.
 - **34 mục cần điều kiện thực tế** gồm 10 mục chờ bằng chứng hoặc duyệt bản đích (kể cả 5.3), 14 mục máy chủ và phục hồi, 10 mục thiết bị, tải hoặc nghiệm thu của người dùng.
 - **3 mục phát hành** gồm 9.4–9.6. G5 đạt là một phần của 9.4. Không tự quyết định G6, chuyển dữ liệu hoặc ký nghiệm thu.
 

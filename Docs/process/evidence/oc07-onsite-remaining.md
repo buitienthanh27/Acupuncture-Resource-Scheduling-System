@@ -38,7 +38,7 @@ Cập nhật ngày 01/01/2027. Chuyển [8.8](oc07-onedrive.md) từ phần hoã
 | Cần mẫu hoặc đầu nhận tại cơ sở | 1.14, 8.15, 1.20, 8.20 | Kiểm sao chép thủ công và đợt qua ba kỳ trên dữ liệu giả. Khi đến cơ sở cần đối chiếu mẫu và phần mềm cũ. Cần thử thiết bị đọc thật. |
 | Điều phối và cấu hình | 1.17 | [Đã duyệt ADR-0005](oc07-g3-values-identity.md). Còn đối soát và đo tải đích theo 34C. |
 
-[Đối chiếu từng mã và bài thử liên trạm](oc07-mixed-audit.md). Tách quyền thử khỏi cấu hình UAT thực tế.
+[Đối chiếu từng mã và bài thử liên trạm](oc07-mixed-audit.md). Tách quyền thử khỏi cấu hình UAT thực tế. [Kết quả rà cả 42 mục trên bản local](oc07-42-local.md).
 
 Bốn mục cần thêm mẫu hoặc đầu nhận trong bảng này là việc có thể gộp vào chuyến kiểm tại cơ sở. Không cộng lại chúng vào 34 mã trên.
 

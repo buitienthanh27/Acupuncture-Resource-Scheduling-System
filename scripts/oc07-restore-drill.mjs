@@ -92,6 +92,7 @@ async function size(folder){
 }
 // Sample the volume as well as counting this drill's own files at checkpoints.
 // Concurrent processes may also consume or release space on the volume.
+const resources = { stages: {}, copies: [] }
 async function measureVolume(label,operation){
   const available=async()=>{
     const {bavail,bsize}=await statfs(dir)
@@ -99,10 +100,12 @@ async function measureVolume(label,operation){
   }
   const start=performance.now(),before=await available()
   let peakDelta=0,samples=0,stopped=false
+  let nodeRssBytes = process.memoryUsage.rss()
   const sampler=(async()=>{
     do{
       const remaining=await available()
       peakDelta=Math.max(peakDelta,before-remaining)
+      nodeRssBytes = Math.max(nodeRssBytes, process.memoryUsage.rss())
       samples++
       if(!stopped)await new Promise(resolve=>setTimeout(resolve,100))
     }while(!stopped)
@@ -115,6 +118,13 @@ async function measureVolume(label,operation){
     stopped=true
     await sampler
     peakDelta=Math.max(peakDelta,before-await available())
+    if (loadProbe) {
+      assert.ok(!Object.hasOwn(resources.stages, label))
+      resources.stages[label] = {
+        elapsedMs, samples: samples + 1, volumeDeltaBytes: peakDelta,
+        nodeRssBytes: Math.max(nodeRssBytes, process.memoryUsage.rss())
+      }
+    }
     console.info('8.24 · sampled volume delta',label,{samples:samples+1,peakDelta,elapsedMs})
   }
 }
@@ -583,6 +593,7 @@ async function drill(){
     const elapsedMs=Math.round(performance.now()-started)
     const archiveBytes=(await stat(archive)).size,clusterBytes=await size(to)
     assert.ok(archiveBytes>0&&clusterBytes>0)
+    resources.copies.push({ ordinal: i + 1, elapsedMs, archiveBytes, clusterBytes })
     console.info('8.24',i+1,{tables,patients,visits,orders,positions,logs,elapsedMs,archiveBytes,clusterBytes})
   }
   // PITR and load mode both have new writes after the latest base.
@@ -634,9 +645,10 @@ async function drill(){
     assert.ok(process.argv.includes('--load'))
     console.info('8.5 · workload after backup, no candidate released')
   }
-  console.info('8.24 · sampled bytes, not continuous high-water marks',{
-    source:await size(data),retainedPair:await size(target),firstTwoBaseRuns:backupPeak,twoRestoreWorkspace:peak
-  })
+  resources.workspace = {
+    source: await size(data), retainedPair: await size(target), firstTwoBaseRuns: backupPeak, twoRestoreWorkspace: peak
+  }
+  console.info('8.24 · sampled bytes, not continuous high-water marks', resources.workspace)
 }
 async function cleanup() {
   Date.now = now
@@ -655,4 +667,4 @@ try {
 } finally {
   await cleanup()
 }
-if (loadProbe) console.info('1.6A · local observations', await loadProbe.save(root))
+if (loadProbe) console.info('1.6A · local observations', await loadProbe.save(root, resources))
