@@ -33,7 +33,7 @@ export function useSystem<T>(load: (user: Session, signal: AbortSignal) => Promi
   const uncertain = unknown
   const lock = useRef(false)
   const notify = useNotify()
-  const confirm = useConfirmation(busy)
+  const confirm = useConfirmation(busy, JSON.stringify([user.id, user.position, revision]))
   const reset = () => {
     fail('')
     block(false)

@@ -103,14 +103,31 @@ function next(v: BoardVisit, board: Board) {
 function Assignment({ v, data, control }: { v: BoardVisit; data: Board; control: Control }) {
   const [examinerId, person] = useState(v.doctor ?? ''),
     [deskId, desk] = useState(v.desk ?? '')
-  const { ask, modal } = useConfirmation(control.busy)
-  if (!can(data, 'ASSIGN_EXAM') || !v.examVersion) return null
   const examiner = data.doctors.find((d) => d.id === examinerId)
   const assigned = data.doctors.find((d) => d.id === v.doctor)
   const assignedDesk = data.desks.find((d) => d.id === v.desk)
-  const invalid =
-    (!!examinerId && (!examiner || examiner.accepting === false)) ||
-    (!!deskId && !data.desks.some((d) => d.id === deskId))
+  const chosenDesk = data.desks.find((d) => d.id === deskId)
+  const allowed = can(data, 'ASSIGN_EXAM') && !!v.examVersion
+  const { ask, modal } = useConfirmation(
+    control.busy,
+    JSON.stringify([
+      allowed,
+      data.epoch,
+      data.configVersion,
+      v.visitId,
+      v.version,
+      v.examVersion,
+      assigned?.id,
+      assignedDesk?.id,
+      examiner?.id,
+      examiner?.name,
+      examiner?.accepting,
+      chosenDesk?.id,
+      chosenDesk?.code
+    ])
+  )
+  if (!allowed) return null
+  const invalid = (!!examinerId && (!examiner || examiner.accepting === false)) || (!!deskId && !chosenDesk)
   return (
     <div className={w.examAssignment}>
       {assigned && assignedDesk && (
@@ -158,7 +175,7 @@ function Assignment({ v, data, control }: { v: BoardVisit; data: Board; control:
           if (v.desk)
             ask({
               title: 'Đổi phân công khám?',
-              message: 'Kiểm tra lại bác sĩ và bàn trước khi bàn giao.',
+              message: (examiner?.name ?? 'Tự tìm bác sĩ') + ' · ' + (chosenDesk?.code ?? 'Tự tìm bàn'),
               action: 'Đổi phân công',
               run
             })
@@ -255,7 +272,6 @@ export function Dispatch({
       showMap(true)
     } else if (window.matchMedia('(max-width:760px)').matches) stage.current.scrollIntoView({ block: 'start' })
   }
-  const { ask, modal } = useConfirmation(control.busy)
   const { plan } = data
   const byId = new Map(jobs.filter((j) => j.kind === 'VISIT').map((j) => [j.visitId, j]))
   const reminders = new Set(jobs.filter((j) => j.reminder).map((j) => j.visitId))
@@ -282,6 +298,18 @@ export function Dispatch({
   const matches = (v: BoardVisit) => keyText([caption(v.visitId), ...v.methods].join(' ')).includes(keyText(query))
   const queue = waiting.filter((v) => bucket(v) === filter && matches(v))
   const active = all.find((v) => v.visitId === selection)
+  const { ask, modal } = useConfirmation(
+    control.busy,
+    JSON.stringify([
+      data.epoch,
+      data.configVersion,
+      active?.visitId,
+      active?.version,
+      active?.state,
+      active?.reviewStatus,
+      can(data, 'DEFER')
+    ])
+  )
   const guideEligible = active?.state === 'QUEUED_FOR_BED' && active.methods.length > 0 && can(data, 'REFERRAL_TARGETS')
   const firstGuide = guideEligible && !active.guiding && !active.guidanceDone && can(data, 'ASSIGN_GUIDE')
   const immediate = plan?.immediate ?? []

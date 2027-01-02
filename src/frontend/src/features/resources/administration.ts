@@ -39,8 +39,8 @@ export interface Term {
   change?: 'revise' | 'withdraw'
 }
 
-export function staffing(user: Session) {
-  return readWorkspace<Staffing>('resources/staffing', user)
+export function staffing(user: Session, signal?: AbortSignal) {
+  return readWorkspace<Staffing>('resources/staffing', user, signal)
 }
 
 export function qualificationHistory(employee: Employee, procedureId: string) {

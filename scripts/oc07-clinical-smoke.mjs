@@ -44,12 +44,20 @@ const periodReview =
     : undefined
 const workspaceUX = process.argv.includes('--workspace-ux')
 const bookDraft = process.argv.includes('--book-draft')
+if (process.argv.includes('--late-draft') && !process.argv.includes('--book-reassign'))
+  throw Error('Kiểm lệnh gửi muộn cần --book-reassign')
+if (
+  process.argv.includes('--book-reassign') &&
+  (!bookDraft || process.argv.includes('--switch-drafts') || process.argv.includes('--draft-switch-race'))
+)
+  throw Error('Kiểm giao lại cần --book-draft và chạy riêng với kịch bản đổi cấu hình')
 const workspaceReadiness = process.argv.includes('--workspace-readiness')
 const touchDispatch = workspaceReadiness && process.argv.includes('--touch-dispatch')
 const interruptWorkspace = process.argv.includes('--interrupt-workspace')
 const recordCheck = process.argv.includes('--record-check')
 const paperClosure = process.argv.includes('--paper-closure')
 const summaryReview = process.argv.includes('--summary')
+const fieldRace = process.argv.includes('--field-race')
 let fixture, recordPolicy
 const demo = await startLocalWeb({
   port: Number(process.env.CLINICFLOW_SMOKE_PORT ?? 0),
@@ -58,6 +66,7 @@ const demo = await startLocalWeb({
   periodPolicy: deliveryGrants ? undefined : periodReview?.policy,
   legacyPolicy: recordRecheck && !deliveryGrants ? async (...args) => recordPolicy?.(...args) ?? null : undefined,
   ...(process.argv.includes('--recovery') ||
+  fieldRace ||
   summaryReview ||
   templateScope ||
   unbundledOrder ||
@@ -470,6 +479,21 @@ clinicalSmoke: try {
     console.info('OK · Đổi người trước khám, ẩn lượt cũ và từ chối bản cũ')
   }
   if (!workspaceReadiness) {
+    const desk = fieldRace ? await station(0) : undefined
+    let measurements = 0
+    if (desk) {
+      await desk.login('nurse', 'RECEPTION')
+      desk.page.on('request', (req) => {
+        if (req.method() === 'POST' && req.url().endsWith('/measurement')) measurements++
+      })
+      await desk.page.getByRole('searchbox', { name: 'Tìm bệnh nhân' }).fill('CF7-01')
+      await click(desk, 'Mở lượt CF7-01')
+      const panel = desk.page.getByRole('complementary', { name: 'Chi tiết lượt' })
+      await panel.getByText('CF7-01', { exact: true }).first().waitFor()
+      await panel.getByLabel('Tâm thu', { exact: true }).fill('112')
+      await panel.getByLabel('Tâm trương', { exact: true }).fill('72')
+      await layout(desk, 'quay-nhap-')
+    }
     await click(a, 'Xác nhận đã đo')
     if (bookDraft) await capture(a.page, '612-do', a.page.getByRole('alertdialog'))
     const [measured] = await Promise.all([
@@ -481,7 +505,7 @@ clinicalSmoke: try {
     assert.equal(measured.status(), 200)
     const seen = a.page.getByText('Đã xác nhận đo huyết áp', { exact: false }).first()
     await seen.waitFor()
-    if (bookDraft) {
+    if (bookDraft || desk) {
       const stored = await fixture.pool.query(
         `SELECT v.bp_measured_at FROM visits v JOIN users u
         ON v.bp_actor_id=u.id AND v.bp_employee_id=u.employee_id WHERE v.id=$1 AND u.username='doctor'
@@ -489,7 +513,21 @@ clinicalSmoke: try {
         [id]
       )
       assert.ok(stored.rows[0]?.bp_measured_at)
-      await capture(a.page, '612-da-do', seen)
+      if (bookDraft) await capture(a.page, '612-da-do', seen)
+    }
+    if (desk) {
+      await showStation(desk.page)
+      const panel = desk.page.getByRole('complementary', { name: 'Chi tiết lượt' })
+      await panel.getByText('Đã đo huyết áp', { exact: true }).waitFor()
+      assert.equal(await panel.getByLabel('Tâm thu', { exact: true }).count(), 0)
+      assert.equal(await button(desk, 'Xác nhận đã đo').count(), 0)
+      assert.equal(measurements, 0)
+      await layout(desk, 'quay-da-do-')
+      await layout(a, 'bac-si-da-do-')
+      console.info(
+        'OK · CF7-01 · Quầy nhập nháp, bác sĩ xác nhận không trị số. SSE gỡ biểu mẫu, 0 lệnh từ quầy, đúng người ghi trong PostgreSQL.'
+      )
+      break clinicalSmoke
     }
   }
   if (bookDraft) {
@@ -1416,7 +1454,10 @@ clinicalSmoke: try {
   else assert.ok(machine.start <= direct.start && direct.end <= machine.end)
   assert.equal(new Set(allocation.parts.map((p) => p.employee)).size, 1)
   if (multiOrder) {
-    assert.deepEqual(allocation.parts.map(p => p.kind), ['SETUP_DIRECT', 'MACHINE_RUN', 'CLOSEOUT', 'DIRECT', 'DIRECT'])
+    assert.deepEqual(
+      allocation.parts.map((p) => p.kind),
+      ['SETUP_DIRECT', 'MACHINE_RUN', 'CLOSEOUT', 'DIRECT', 'DIRECT']
+    )
     assert.ok(allocation.parts[4].start >= allocation.parts[2].end)
     console.info('FIND-007 · Một cặp đã ký, một KTV, Xoa bóp sau thu máy')
     break clinicalSmoke

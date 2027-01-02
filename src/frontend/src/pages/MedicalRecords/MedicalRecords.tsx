@@ -41,13 +41,15 @@ export default function MedicalRecords({
   draft,
   pick
 }: Props) {
-  const current =
+  const matched =
     !detailError &&
     source &&
     target &&
     source.visitId === target.visitId &&
-    source.recordId === target.id &&
-    source.recordVersion === target.version
+    source.visitVersion === target.visitVersion &&
+    source.position === 'RECORDS'
+  const current =
+    matched && target.kind === 'RECORD' && source.recordId === target.id && source.recordVersion === target.version
       ? source
       : undefined
   const deliveryActions = current && target && (
@@ -111,7 +113,7 @@ export default function MedicalRecords({
               )}
               {!current?.deliveryOnly && deliveryActions}
             </RecordPatientHeader>
-            {!detailError && source?.visitId === target.visitId && source.assistance ? (
+            {matched && target.kind === 'BOOK' && source.assistance?.version === target.version && source.assistance ? (
               <BookReply
                 data={source}
                 job={target}

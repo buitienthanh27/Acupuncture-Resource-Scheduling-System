@@ -210,7 +210,17 @@ export function Clinical({
     tick,
     messages
   )
-  const source = detail?.data
+  const source =
+    target && detail?.data?.visitId === target.visitId && detail.data.position === position ? detail.data : undefined
+  // Follow-up items synthesized from the station have no worklist revision (version 0).
+  const changedJob =
+    !!target &&
+    !!source &&
+    target.version > 0 &&
+    ((target.kind === 'EXAM' && source.examVersion != null && target.version !== source.examVersion) ||
+      (target.kind === 'PHASE' && source.sessionVersion != null && target.version !== source.sessionVersion) ||
+      (target.kind === 'RECORD' && (target.id !== source.recordId || target.version !== source.recordVersion)) ||
+      (target.kind === 'BOOK' && target.version !== source.assistance?.version))
   const missing = selection && !target && !!items && !board
   useEffect(() => {
     if (missing) edit(false)
@@ -342,14 +352,19 @@ export function Clinical({
   const stationControl: Control = { busy: busy || !!root?.refreshing, send, refresh: refreshAll }
   // A roster refresh for another visit must not disable a tap on the current one.
   const staleVisit =
-    !!detail && (detail.tick !== tick || (!!target && !!source && target.visitVersion > source.visitVersion))
+    !!detail &&
+    (detail.tick !== tick ||
+      changedJob ||
+      (!!target && !!source && target.visitVersion > 0 && target.visitVersion !== source.visitVersion))
   const controls: Control = { busy: busy || staleVisit, send, refresh: refreshAll }
   const reviewNeedsAttention = shared && staleReview && queue?.data?.items.some((row) => row.id === staleReview)
+  const needsRecheck = !!detail?.data && detail.tick === tick && !detail.refreshing && (staleVisit || !source)
   const warning =
     error ||
     notice ||
     (reviewNeedsAttention && 'Yêu cầu đã thay đổi. Kiểm tra bản mới trước khi tiếp tục.') ||
-    (failed ? 'Đã ngắt kết nối. Tải lại danh sách để đối chiếu.' : root?.error || detail?.error)
+    (failed ? 'Đã ngắt kết nối. Tải lại danh sách để đối chiếu.' : root?.error || detail?.error) ||
+    (needsRecheck && 'Lượt đã thay đổi. Cập nhật danh sách để đối chiếu.')
   const title = board ? 'Điều phối điều trị' : names[position]
   const [leaving, setLeaving] = useState<{ detail: Detail; key: string }>()
   const selected =
@@ -525,7 +540,7 @@ export function Clinical({
                 target={target}
                 source={source}
                 csrfToken={user.csrfToken}
-                detailError={!!detail?.error}
+                detailError={!!detail?.error || needsRecheck}
                 viewer={user.id}
                 busy={busy}
                 control={controls}
@@ -591,13 +606,20 @@ export function Clinical({
                         />
                       ) : doctor ? (
                         <Suspense fallback={<LoadingSkeleton variant='form' label='Đang mở Bàn khám…' />}>
-                          <Doctor key={target.visitId} data={source} job={target} control={controls} draft={edit} />
+                          <Doctor
+                            key={target.id + ':' + target.visitId}
+                            data={source}
+                            job={target}
+                            control={controls}
+                            draft={edit}
+                          />
                         </Suspense>
                       ) : (
                         <Technician job={target} key={target.visitId} data={source} control={controls} />
                       )
                     ) : (
-                      !detail?.error && <LoadingSkeleton variant='detail' label='Đang đối chiếu lượt…' />
+                      !detail?.error &&
+                      !needsRecheck && <LoadingSkeleton variant='detail' label='Đang đối chiếu lượt…' />
                     )}
                   </>
                 )}

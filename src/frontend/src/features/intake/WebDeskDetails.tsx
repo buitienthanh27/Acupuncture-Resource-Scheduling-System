@@ -59,11 +59,26 @@ export function PersonPanel({
   const [newYear, setNewYear] = useState(''),
     [editYear, showYearForm] = useState(false)
   const [numberMode, showNumberForm] = useState<'ADD' | 'CORRECT'>()
-  const { ask, modal } = useConfirmation(busy)
   const course = person.course
   const currentVisit = person.currentVisit
   const canEnter = canCheckIn(person, state, can)
   const canPreview = canCompareBook(person, state, can)
+  const { ask, modal } = useConfirmation(
+    busy,
+    JSON.stringify([
+      user.id,
+      person.id,
+      person.version,
+      course?.id,
+      course?.version,
+      currentVisit?.id,
+      state.epoch,
+      state.configVersion,
+      state.windowKey,
+      canEnter,
+      can('SUPPLEMENT_IDENTITY')
+    ])
+  )
   function admit() {
     ask({
       title: 'Xác nhận có mặt?',
@@ -214,19 +229,23 @@ export function PersonPanel({
           close={() => showRange(undefined)}
         />
       )}
-      {numberMode && (
-        <NumberForm
-          correcting={numberMode === 'CORRECT'}
-          person={person}
-          user={user}
-          state={state}
-          close={() => showNumberForm(undefined)}
-          saved={(version) => {
-            showNumberForm(undefined)
-            identityUpdated(version)
-          }}
-        />
-      )}
+      {numberMode &&
+        person.active &&
+        can('LOOKUP') &&
+        can('READ_DETAIL') &&
+        can(numberMode === 'CORRECT' ? 'CORRECT_PATIENT_NUMBER' : 'SUPPLEMENT_IDENTITY') && (
+          <NumberForm
+            correcting={numberMode === 'CORRECT'}
+            person={person}
+            user={user}
+            state={state}
+            close={() => showNumberForm(undefined)}
+            saved={(version) => {
+              showNumberForm(undefined)
+              identityUpdated(version)
+            }}
+          />
+        )}
       {modal}
     </aside>
   )
@@ -542,6 +561,8 @@ export function VisitPanel({
   const [systolic, high] = useState(''),
     [diastolic, low] = useState('')
   const [reviewRequired, requireReview] = useState(false)
+  const [measurementBase, bindMeasurement] = useState<string>()
+  const [dialogBase, bindDialog] = useState<string>()
   const inFlight = useRef(false)
   const measurementKey = useRef<string | null>(null)
   const canVerifyBook = detail?.mayVerifyForgottenBook ?? !!detail?.prior
@@ -550,12 +571,68 @@ export function VisitPanel({
     !detail.reviewStatus &&
     (!detail.over || detail.overrunApproved) &&
     can('REUSE_ORDER')
-  const { ask, modal } = useConfirmation(busy || sending)
+  const scope = JSON.stringify([
+    user.id,
+    visit.visitId,
+    detail?.epoch,
+    detail?.configVersion,
+    detail?.windowKey,
+    detail?.visitVersion,
+    detail?.state,
+    detail?.measured
+  ])
+  const canMeasure = !!detail && !detail.measured && detail.canMeasure && can('MEASURE')
+  useEffect(() => {
+    if (canMeasure || !detail) return
+    high('')
+    low('')
+    requireReview(false)
+    bindMeasurement(undefined)
+    measurementKey.current = null
+  }, [canMeasure, detail])
+  const canCorrect =
+    !!detail &&
+    !detail.measured &&
+    can('CORRECT_OWN_RECEPTION') &&
+    ['WAITING_INITIAL_EXAM', 'PENDING_ORDER_DETAILS', 'PENDING_EXTERNAL'].includes(detail.state)
+  const canRequest = !!detail?.mayRequestOrderVerification && !detail.reviewStatus && can('REQUEST_ORDER_VERIFICATION')
+  const staleMeasurement = !!measurementBase && measurementBase !== scope && !!(systolic || diastolic || reviewRequired)
+  const mismatch =
+    !!detail &&
+    ((correct && !canCorrect) || (verification && (!canRequest || (verification === 'FORGOT_BOOK' && !canVerifyBook))))
+  const changed = dialogBase !== scope
+  const invalidated = () => report('Lượt đã thay đổi. Kiểm tra lại trước khi xác nhận.')
+  const { ask, modal } = useConfirmation(
+    busy || sending,
+    JSON.stringify([
+      scope,
+      detail?.prior?.sourceOrderId,
+      detail?.prior?.sourceVersion,
+      detail?.prior?.completed,
+      detail?.prior?.total,
+      detail?.reviewStatus?.id,
+      detail?.reviewStatus?.version,
+      detail?.reviewStatus?.status,
+      canCompare,
+      can('DEFER')
+    ]),
+    invalidated
+  )
+  useEffect(() => {
+    if (!mismatch) return
+    setCorrect(false)
+    setReason('')
+    setVerification('')
+    setVerificationSource('')
+    report('Lượt đã thay đổi. Kiểm tra lại trước khi xác nhận.')
+  }, [mismatch])
   useEffect(() => {
     const controller = new AbortController()
     void deskRead<Visit>(user, 'flow/' + visit.visitId, controller.signal)
       .then((row) => {
-        if (!controller.signal.aborted) set(row)
+        if (controller.signal.aborted) return
+        if (row.visitId !== visit.visitId || row.position !== 'RECEPTION') throw new Error('Visit mismatch')
+        set(row)
       })
       .catch((e) => {
         if (!controller.signal.aborted) {
@@ -567,7 +644,7 @@ export function VisitPanel({
   }, [user, visit.visitId, reload])
   async function measure(event: FormEvent) {
     event.preventDefault()
-    if (!detail || detail.measured || inFlight.current) return
+    if (!detail || !canMeasure || staleMeasurement || busy || inFlight.current) return
     inFlight.current = true
     send(true)
     report('')
@@ -598,7 +675,7 @@ export function VisitPanel({
   }
   async function correctReception(event: FormEvent) {
     event.preventDefault()
-    if (!detail || !reason.trim() || inFlight.current) return
+    if (!detail || !canCorrect || changed || busy || !reason.trim() || inFlight.current) return
     inFlight.current = true
     send(true)
     report('')
@@ -715,8 +792,14 @@ export function VisitPanel({
                 </button>
               </section>
             )}
-            {!detail.measured && detail.canMeasure && can('MEASURE') && (
-              <form className={s.measure} onSubmit={(e) => void measure(e)}>
+            {canMeasure && (
+              <form
+                className={s.measure}
+                onSubmit={(e) => void measure(e)}
+                onChange={() => {
+                  if (!staleMeasurement) bindMeasurement(scope)
+                }}
+              >
                 <div className={s.fields}>
                   <label>
                     Tâm thu
@@ -757,7 +840,22 @@ export function VisitPanel({
                   />{' '}
                   Cần bác sĩ xem lại
                 </label>
-                <button disabled={busy || sending} className={base.primary}>
+                {staleMeasurement && (
+                  <p role='alert' className={s.warning}>
+                    Lượt đã thay đổi. Kiểm tra lại số đo.
+                    <button
+                      type='button'
+                      disabled={busy || sending}
+                      onClick={() => {
+                        measurementKey.current = null
+                        bindMeasurement(scope)
+                      }}
+                    >
+                      Đã đối chiếu
+                    </button>
+                  </p>
+                )}
+                <button disabled={busy || sending || staleMeasurement} className={base.primary}>
                   Xác nhận đã đo
                 </button>
               </form>
@@ -766,10 +864,11 @@ export function VisitPanel({
               <button disabled={sending} onClick={next}>
                 Khách tiếp theo
               </button>
-              {detail.mayRequestOrderVerification && !detail.reviewStatus && (
+              {canRequest && (
                 <button
                   disabled={sending || busy}
                   onClick={() => {
+                    bindDialog(scope)
                     setVerification(canVerifyBook ? 'FORGOT_BOOK' : 'OUTSIDE_ORDER')
                     setVerificationSource('')
                   }}
@@ -835,26 +934,25 @@ export function VisitPanel({
                     Hẹn ca khác
                   </button>
                 )}
-              {can('CORRECT_OWN_RECEPTION') &&
-                !detail.measured &&
-                ['WAITING_INITIAL_EXAM', 'PENDING_ORDER_DETAILS', 'PENDING_EXTERNAL'].includes(detail.state) && (
-                  <button
-                    disabled={busy || sending}
-                    onClick={() => {
-                      setReason('')
-                      setCorrect(true)
-                    }}
-                  >
-                    Đánh dấu nhận nhầm
-                  </button>
-                )}
+              {canCorrect && (
+                <button
+                  disabled={busy || sending}
+                  onClick={() => {
+                    bindDialog(scope)
+                    setReason('')
+                    setCorrect(true)
+                  }}
+                >
+                  Đánh dấu nhận nhầm
+                </button>
+              )}
             </div>
           </>
         ) : (
           !notice && <LoadingSkeleton variant='detail' label='Đang tải lượt…' />
         )}
       </div>
-      {verification && detail && (
+      {verification && detail && !mismatch && (
         <DeskModal
           title='Gửi yêu cầu xác minh'
           dismiss={() => {
@@ -865,7 +963,7 @@ export function VisitPanel({
             className={s.dateForm}
             onSubmit={(event) => {
               event.preventDefault()
-              if (!verificationSource.trim() || busy || sending) return
+              if (!verificationSource.trim() || busy || sending || changed || !canRequest) return
               void run(
                 commandBody(detail, {
                   action: 'REQUEST_ORDER_VERIFICATION',
@@ -902,14 +1000,15 @@ export function VisitPanel({
               <button type='button' disabled={busy} onClick={() => setVerification('')}>
                 Hủy
               </button>
-              <button className={base.primary} disabled={busy || sending || !verificationSource.trim()}>
+              {changed && <p role='alert'>Lượt đã đổi. Đóng và mở lại để đối chiếu.</p>}
+              <button className={base.primary} disabled={busy || sending || changed || !verificationSource.trim()}>
                 Gửi xác minh
               </button>
             </div>
           </form>
         </DeskModal>
       )}
-      {correct && (
+      {correct && detail && !mismatch && (
         <DeskModal
           title='Đánh dấu nhận nhầm'
           dismiss={() => {
@@ -931,7 +1030,10 @@ export function VisitPanel({
               <button type='button' disabled={sending} onClick={() => setCorrect(false)}>
                 Hủy
               </button>
-              <button disabled={sending || !reason.trim()}>{sending ? 'Đang lưu…' : 'Xác nhận nhận nhầm'}</button>
+              {changed && <p role='alert'>Lượt đã đổi. Đóng và mở lại để đối chiếu.</p>}
+              <button disabled={busy || sending || changed || !reason.trim()}>
+                {sending ? 'Đang lưu…' : 'Xác nhận nhận nhầm'}
+              </button>
             </div>
           </form>
         </DeskModal>

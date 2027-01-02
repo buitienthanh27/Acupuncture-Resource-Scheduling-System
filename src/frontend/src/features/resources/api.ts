@@ -7,12 +7,12 @@ export { session } from '../../apis/session.api'
 
 export type Version = Pick<Snapshot, 'actorId' | 'configVersion' | 'recoveryEpoch' | 'revision'>
 
-export async function read<T>(path: string) {
-  return (await request<{ value: T }>(path)).value
+export async function read<T>(path: string, signal?: AbortSignal) {
+  return (await request<{ value: T }>(path, signal ? { signal } : {})).value
 }
 
-export async function readWorkspace<T extends Version>(path: string, user: Pick<Session, 'id'>) {
-  const value = await read<T>(path)
+export async function readWorkspace<T extends Version>(path: string, user: Pick<Session, 'id'>, signal?: AbortSignal) {
+  const value = await read<T>(path, signal)
   if (!value || value.actorId !== user.id) throw new ApiError(401, 'UNAUTHENTICATED')
   return value
 }

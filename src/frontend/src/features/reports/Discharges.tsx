@@ -38,8 +38,28 @@ function Milestone({
   )
 }
 
-function CourseDetail({ path, revision, close }: { path: string; revision: number; close(): void }) {
-  const { data, feedback } = useReport<{ course: Course; executions: (Row & { reportDate: string })[] }>(path, revision)
+type SelectedCourse = Pick<Course, 'courseId' | 'patientCode'>
+function CourseDetail({
+  path,
+  selected,
+  revision,
+  close
+}: {
+  path: string
+  selected: SelectedCourse
+  revision: number
+  close(): void
+}) {
+  const { data: response, feedback } = useReport<{ course: Course; executions: (Row & { reportDate: string })[] }>(
+    path + '&courseId=' + encodeURIComponent(selected.courseId),
+    revision
+  )
+  const data =
+    response?.course.courseId === selected.courseId &&
+    response.course.patientCode === selected.patientCode &&
+    response.executions.every((row) => row.patientCode === selected.patientCode)
+      ? response
+      : undefined
   const r = data?.course
   return (
     <Drawer
@@ -48,6 +68,7 @@ function CourseDetail({ path, revision, close }: { path: string; revision: numbe
       close={close}
     >
       {feedback}
+      {response && !data && <p role='alert'>Đợt không khớp danh sách. Đóng và cập nhật lại báo cáo.</p>}
       {r && (
         <dl aria-label='Mốc xác nhận hồ sơ' className={styles.milestones}>
           <Milestone label='Hoàn thiện hồ sơ' date={r.checked} time={r.checkedTime} person={r.checkedBy} />
@@ -113,7 +134,7 @@ export function Discharges({ revision, save }: { revision: number; save: (filter
   const [draft, edit] = useState<DischargeFilter>({ from: today, to: today, status: 'ALL' })
   const [{ filter, page, version }, set] = useState({ filter: draft, page: 1, version: 0 })
   const [expanded, expand] = useState(false)
-  const [selected, open] = useState<string>()
+  const [selected, open] = useState<SelectedCourse>()
   const path = 'discharges?' + new URLSearchParams(filter)
   const { data, feedback, refreshing } = useReport<{
     rows: Course[]
@@ -263,7 +284,10 @@ export function Discharges({ revision, save }: { revision: number; save: (filter
                 {data.rows.map((r) => (
                   <tr key={r.courseId}>
                     <td>
-                      <button className={s.link} onClick={() => open(r.courseId)}>
+                      <button
+                        className={s.link}
+                        onClick={() => open({ courseId: r.courseId, patientCode: r.patientCode })}
+                      >
                         {r.patientName}
                       </button>
                       <small>
@@ -304,9 +328,7 @@ export function Discharges({ revision, save }: { revision: number; save: (filter
           </button>
         </footer>
       )}
-      {selected && (
-        <CourseDetail path={path + '&courseId=' + selected} revision={revision} close={() => open(undefined)} />
-      )}
+      {selected && <CourseDetail path={path} selected={selected} revision={revision} close={() => open(undefined)} />}
     </>
   )
 }

@@ -9,6 +9,7 @@ import { OneTime } from './Auth'
 import { List, Search, Shell } from './SystemLayout'
 import { useSystem, type SystemState } from '../../hooks/useSystem'
 import {
+  currentTemplate,
   directory,
   match,
   labels,
@@ -34,7 +35,9 @@ const summary = (a: Profile, data: Directory) =>
     ...a.grants.map((g) =>
       [
         positions[g.position],
-        templateOf(data, g.templateId)?.name ?? 'Theo vị trí',
+        g.templateId
+          ? (templateOf(data, g.templateId)?.name ?? 'Mẫu không còn trong danh sách') + ' · v' + g.templateVersion
+          : 'Theo vị trí',
         ...g.permissions.map((k) => labels[k])
       ].join(' · ')
     )
@@ -215,15 +218,19 @@ function ProfilePanel({
   const duplicate = data.accounts.some(
     (a) => a.id !== item?.id && a.username.toLowerCase() === form.username.trim().toLowerCase()
   )
-  const error = form.grants.some((g) => ['GUIDE', 'DOCTOR', 'TECHNICIAN'].includes(g.position) && !person)
-    ? 'Chọn nhân viên liên kết cho vị trí này.'
-    : form.grants.some(
-          (g) => (g.position === 'DOCTOR' && !person?.canExamine) || (g.position === 'TECHNICIAN' && !person?.canTreat)
-        )
-      ? 'Nhân viên chưa đủ năng lực cho vị trí này.'
-      : form.grants.some((g) => g.templateId && !templateOf(data, g.templateId)?.active)
-        ? 'Mẫu đã ngừng. Hãy chọn lại phạm vi quyền.'
-        : ''
+  const error =
+    form.employeeId && !person
+      ? 'Nhân viên không còn trong danh sách. Kiểm tra lại liên kết.'
+      : form.grants.some((g) => ['GUIDE', 'DOCTOR', 'TECHNICIAN'].includes(g.position) && !person)
+        ? 'Chọn nhân viên liên kết cho vị trí này.'
+        : form.grants.some(
+              (g) =>
+                (g.position === 'DOCTOR' && !person?.canExamine) || (g.position === 'TECHNICIAN' && !person?.canTreat)
+            )
+          ? 'Nhân viên chưa đủ năng lực cho vị trí này.'
+          : form.grants.some((g) => !currentTemplate(g, templateOf(data, g.templateId)))
+            ? 'Mẫu đã thay đổi hoặc ngừng dùng. Chọn lại để đối chiếu quyền.'
+            : ''
   const finish = ({ temporaryPassword }: { temporaryPassword?: string }) => {
     close()
     if (temporaryPassword) give({ name, value: temporaryPassword })
@@ -311,7 +318,13 @@ function ProfilePanel({
         <div className={s.form}>
           <dl className={d.detail}>
             <dt>Nhân viên</dt>
-            <dd>{person ? person.code + ' · ' + person.name : 'Chưa liên kết'}</dd>
+            <dd>
+              {person
+                ? person.code + ' · ' + person.name
+                : form.employeeId
+                  ? 'Không còn trong danh sách'
+                  : 'Chưa liên kết'}
+            </dd>
             <dt>Vai trò / Vị trí</dt>
             <dd>{names(form)}</dd>
           </dl>
@@ -320,11 +333,21 @@ function ProfilePanel({
             return (
               <section key={g.position}>
                 <h3>{positions[g.position]}</h3>
-                <p>{t ? t.name + ' · ' + (t.active ? 'Phiên bản ' + t.version : 'Đã ngừng') : 'Theo vị trí'}</p>
+                <p>
+                  {!currentTemplate(g, t)
+                    ? 'Mẫu đã thay đổi hoặc ngừng dùng'
+                    : t
+                      ? t.name + ' · Phiên bản ' + t.version
+                      : 'Theo vị trí'}
+                </p>
                 {g.permissions.map((k) => (
                   <div key={k}>
                     {labels[k]}
-                    {t && (!t.active || !t.actions.includes(personalAction(k))) ? ' · Mẫu không cho phép' : ''}
+                    {!currentTemplate(g, t)
+                      ? ' · Cần đối chiếu'
+                      : t && !t.actions.includes(personalAction(k))
+                        ? ' · Mẫu không cho phép'
+                        : ''}
                   </div>
                 ))}
               </section>
@@ -483,12 +506,17 @@ function ProfilePanel({
                 <label>
                   Mẫu phân quyền
                   <SearchSelect
-                    value={g.templateId ?? ''}
+                    value={currentTemplate(g, t) ? (g.templateId ?? '') : 'stale'}
                     onChange={(e) => {
                       const next = templateOf(data, e.target.value)
                       update({ ...g, templateId: next?.id ?? null, templateVersion: next?.version ?? null })
                     }}
                   >
+                    {!currentTemplate(g, t) && (
+                      <option value='stale' disabled>
+                        Chọn lại mẫu
+                      </option>
+                    )}
                     <option value=''>Theo vị trí</option>
                     {data.templates
                       .filter((a) => a.position === g.position && (a.active || a.id === g.templateId))

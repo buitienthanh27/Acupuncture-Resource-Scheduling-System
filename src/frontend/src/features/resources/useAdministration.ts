@@ -193,4 +193,8 @@ export function useAdministration(source: Source) {
   return { controls, data: space?.data, generation, busy, expired, notice, issue, reload }
 }
 
-export const sameVersion = (a: Version, b: Version) => a.revision === b.revision && a.configVersion === b.configVersion
+export const sameVersion = (a: Version, b: Version) =>
+  a.actorId === b.actorId &&
+  a.recoveryEpoch === b.recoveryEpoch &&
+  a.revision === b.revision &&
+  a.configVersion === b.configVersion

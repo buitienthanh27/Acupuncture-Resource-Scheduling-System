@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { CourseRecord, doctorTask } from '../../src/frontend/src/components/CourseRecord'
 import medicalRecordApi, { coursePath } from '../../src/frontend/src/apis/medical-record.api'
+import MedicalRecords from '../../src/frontend/src/pages/MedicalRecords'
 import RecordQueue from '../../src/frontend/src/pages/MedicalRecords/components/RecordQueue'
 import type { ClosureDocument, Detail, Job } from '../../src/frontend/src/features/clinical/types'
 
@@ -49,6 +50,38 @@ const data: Detail = {
   verified: false
 }
 const query = { id: 'q', reason: 'Thiếu thông tin', reply: null }
+it('ẩn việc giao nhận nếu phiên bản, lượt, phân công hoặc vị trí khác với hàng chờ', () => {
+  const props = {
+    jobs: [item],
+    selected: item.visitId,
+    target: item,
+    viewer: 'test',
+    csrfToken: 'test',
+    busy: false,
+    detailError: false,
+    control: { busy: false, refresh: vi.fn(), send: vi.fn() },
+    draft: vi.fn(),
+    pick: vi.fn()
+  }
+  const page = (changes: Partial<Detail>) => (
+    <MedicalRecords {...props} source={{ ...data, deliveryOnly: true, ...changes }} />
+  )
+  const delivery = () => screen.queryByRole('region', { name: 'Chuyển dữ liệu' })
+  const { rerender } = render(page({}))
+  for (const changed of [
+    { visitId: 'other' },
+    { visitVersion: 8 },
+    { recordId: 'other' },
+    { recordVersion: 3 },
+    { position: 'DOCTOR' }
+  ]) {
+    expect(delivery()).not.toBeNull()
+    rerender(page(changed))
+    expect(delivery()).toBeNull()
+    rerender(page({}))
+  }
+})
+
 const action = (name: string) => screen.queryByRole('button', { name })
 function view(changes: Partial<Detail>, send = vi.fn()) {
   return (

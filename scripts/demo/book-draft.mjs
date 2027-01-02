@@ -157,6 +157,10 @@ export async function exerciseBook({a,b,button,click,confirm,station,id,read,fix
   await signed.check()
   await capture(duty.page,'729-nhap',signed.locator('..'))
   await click(duty,'Gửi bác sĩ')
+  if (process.argv.includes('--book-reassign')) {
+    const { checkBookTransfer } = await import('./book-reassignment.mjs')
+    return checkBookTransfer({ a, button, click, confirm, station, id, fixture, duty, task, submitDraft })
+  }
   await submitDraft(duty,'Gửi bác sĩ')
   await task.waitFor({state:'hidden'})
   assert.equal((await duty.get('flow/'+id)).status(),404)

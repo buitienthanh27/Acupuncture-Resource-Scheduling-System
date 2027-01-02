@@ -31,7 +31,9 @@ export function Preferences({ data, ui }: Props) {
   const changed =
     keys.some((k) => form[k] !== data.preferences[k]) || form.tieBreakMode !== data.preferences.tieBreakMode
   const stale = !sameVersion(base, data)
-  const [ack, confirm] = useState(0)
+  const [ack, confirm] = useState<Schedule>()
+  const reviewed = !!ack && sameVersion(ack, data)
+  const canSave = allowed && changed && !!reason.trim() && !ui.busy && !ui.issue?.reload && (!stale || reviewed)
   const label = (v: string) => (v === 'CONTINUITY' ? 'Người từng phục vụ' : 'Cân bằng tải')
   return (
     <main className={s.main}>
@@ -41,8 +43,7 @@ export function Preferences({ data, ui }: Props) {
         className={s.split + ' ' + s.preferences}
         onSubmit={(e) => {
           e.preventDefault()
-          if (allowed && changed && (!stale || ack === data.configVersion))
-            ui.submit(editPreferences(data, form, reason))
+          if (canSave) ui.submit(editPreferences(data, form, reason))
         }}
       >
         <fieldset disabled={!allowed || ui.busy} className={s.card}>
@@ -94,18 +95,13 @@ export function Preferences({ data, ui }: Props) {
                 <label className={s.choice}>
                   <input
                     type='checkbox'
-                    checked={ack === data.configVersion}
-                    onChange={(e) => confirm(e.target.checked ? data.configVersion : 0)}
+                    checked={reviewed}
+                    onChange={(e) => confirm(e.target.checked ? data : undefined)}
                   />
                   Đã đối chiếu cấu hình mới
                 </label>
               )}
-              <button
-                className={s.primary}
-                disabled={
-                  !changed || !reason.trim() || ui.busy || ui.issue?.reload || (stale && ack !== data.configVersion)
-                }
-              >
+              <button className={s.primary} disabled={!canSave}>
                 Lưu thay đổi
               </button>
             </>

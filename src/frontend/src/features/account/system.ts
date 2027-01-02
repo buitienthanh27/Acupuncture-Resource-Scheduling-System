@@ -133,11 +133,12 @@ export interface Directory {
   members: { userId: string; position: string }[]
   templates: Template[]
 }
-export async function directory(user: Session): Promise<Directory> {
+export async function directory(user: Session, signal?: AbortSignal): Promise<Directory> {
+  const options = signal ? { signal } : {}
   const [roster, access, staff] = await Promise.all([
-    request<Pick<Directory, 'accounts' | 'personalGrants'> & { actorId: string }>('system/accounts'),
-    request<Pick<Directory, 'options' | 'members' | 'templates'>>('role-templates'),
-    staffing(user)
+    request<Pick<Directory, 'accounts' | 'personalGrants'> & { actorId: string }>('system/accounts', options),
+    request<Pick<Directory, 'options' | 'members' | 'templates'>>('role-templates', options),
+    staffing(user, signal)
   ])
   if (roster.actorId !== user.id) throw new Error('Session changed')
   return { ...roster, ...access, employees: staff.employees }
@@ -145,5 +146,15 @@ export async function directory(user: Session): Promise<Directory> {
 export const status = (a: Account) =>
   !a.active ? 'Đã khóa' : a.temporary ? (a.expired ? 'Mật khẩu tạm hết hạn' : 'Chờ đổi mật khẩu') : 'Hoạt động'
 export const templateOf = (data: Directory, id: string | null) => data.templates.find((t) => t.id === id)
+export function currentTemplate(grant: Grant, template: Template | undefined) {
+  if (!grant.templateId) return grant.templateVersion === null
+  return (
+    !!template &&
+    template.active &&
+    template.id === grant.templateId &&
+    template.position === grant.position &&
+    template.version === grant.templateVersion
+  )
+}
 export const affected = (data: Directory, id: string) =>
   data.accounts.filter((a) => a.grants.some((g) => g.templateId === id))

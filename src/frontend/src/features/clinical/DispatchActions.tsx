@@ -99,6 +99,8 @@ function useManualPreview(selection: Selection, enabled: boolean, preview: Previ
     const timer = setTimeout(() => {
       void preview(selection.revision, selection.choice, cancel.signal)
         .then((value) => {
+          if (value.plan.visit !== selection.choice.visit || value.plan.bed !== selection.choice.bed)
+            throw new Error('Manual preview mismatch')
           if (!cancel.signal.aborted) store({ selection, value })
         })
         .catch((e) => {
@@ -357,7 +359,7 @@ export function ManualAssignment({
             />
           </label>
           <ReviewPlan
-            key={plan?.revision}
+            key={JSON.stringify([plan?.revision, proposal?.proposal, enabled, patient?.version, data.epoch])}
             disabled={!proposal || failed || !reason.trim()}
             busy={control.busy}
             confirm={confirm}

@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+import './native-dialog'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
+import { Discharges } from '../../src/frontend/src/features/reports/Discharges'
 import ServiceValues from '../../src/frontend/src/pages/ServiceValues'
 import { reportActivity } from '../../src/frontend/src/apis/session.api'
 import type { Session } from '../../src/frontend/src/types/session.type'
@@ -25,6 +28,37 @@ afterEach(() => {
   read.mockReset()
 })
 
+it.each([
+  ['đợt', 'other', 'A', 'A'],
+  ['mã bệnh nhân', 'one', 'B', 'A'],
+  ['người thực hiện thủ thuật cho bệnh nhân khác', 'one', 'A', 'B']
+])('ẩn toàn bộ chi tiết ra viện khi không khớp %s', async (_, courseId, patientCode, executionCode) => {
+  const row = {
+    courseId: 'one',
+    patientCode: 'A',
+    patientName: 'Hồ sơ thử',
+    admitted: '2026-12-01',
+    checked: '2026-12-10',
+    secondary: []
+  }
+  read.mockResolvedValueOnce({ rows: [row], more: false }).mockResolvedValueOnce({
+    course: { ...row, courseId, patientCode, patientName: 'Không được hiển thị' },
+    executions: [{ patientCode: executionCode }]
+  })
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route element={<Outlet context={user} />}>
+          <Route index element={<Discharges revision={1} save={vi.fn()} />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  )
+  fireEvent.click(await screen.findByRole('button', { name: row.patientName }))
+  expect((await screen.findByRole('alert')).textContent).toContain('Đợt không khớp danh sách')
+  expect(screen.queryByText(/Không được hiển thị/)).toBeNull()
+})
+
 it('shares overlapping activity calls only within the same session', async () => {
   read.mockResolvedValue(user)
   const first = reportActivity(user)
@@ -45,6 +79,14 @@ function emptyReport(from: string, to: string) {
     report: { from, to, details: [], changes: [], totals, byKind: { MACHINE: totals } }
   }
 }
+
+it('hides values for a different period and prevents exporting them', async () => {
+  read.mockResolvedValueOnce(emptyReport('2001-01-01', '2001-01-31'))
+  render(<ServiceValues user={user} />)
+  expect((await screen.findByRole('alert')).textContent).toContain('Dữ liệu đã thay đổi')
+  expect(screen.queryByRole('button', { name: 'Tổng quan' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Tải Excel' }).hasAttribute('disabled')).toBe(true)
+})
 
 it('keeps the last period inert while reading, aborts obsolete reads and clears on denial', async () => {
   const waiting = Promise.withResolvers<unknown>()

@@ -40,6 +40,7 @@ export function useServiceValues(user: Session) {
     void serviceValues(user, AbortSignal.any([ctrl.signal, AbortSignal.timeout(20000)]))
       .get(period)
       .then((v) => {
+        if (v.report.from !== period.from || v.report.to !== period.to) throw new ApiError(409, 'STALE_REVISION')
         if (!ctrl.signal.aborted) set({ user, period, revision, data: v })
       })
       .catch((e) => {

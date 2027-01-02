@@ -1,5 +1,9 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**02/01/2027 · Kiểm xung đột liên trạm.** [Mẫu quyền, giờ làm và bàn giao nháp](evidence/oc07-1447656-workstations.md). Hai tài khoản ghi cùng bản chỉ chấp nhận một lệnh. Khi đổi giờ hai lần, Điều phối kiểm lại cả hai lần. Sau khi bác sĩ thu hồi và giao lại, người cũ không thể gửi nháp dù đã bấm gửi trước khi thu hồi. Đã thử trên các phiên Chrome cô lập.
+
+**02/01/2027 · Nhiều trạm cùng sửa.** [Đối chiếu trường nhập và hiển thị](evidence/oc07-1447656-fields.md). Khi bản đang xem không còn khớp, yêu cầu kiểm lại đúng lượt, phân công, đợt hoặc kỳ. Quầy không gửi nháp huyết áp sau khi trạm khác đã xác nhận. Giữ nguyên quyền, nghiệp vụ và API của OC-07.
+
 **02/01/2027 · Đối chiếu dữ liệu bảy module.** [Kiểm khóa ngoại và trường hiển thị](evidence/oc07-4af491d-data.md). Bộ chọn giữ đúng ID, báo chọn lại khi mục biến mất. Tóm tắt gắn với phiên bản lượt và công việc. Điều phối phân biệt người và máy trùng tên. W9 giữ quan hệ người làm với giờ theo quyền. Báo cáo tra riêng từng danh mục.
 
 **02/01/2027 · KTV, Hồ sơ và Điều phối.** [Đối chiếu FIND-003, 006, 019](evidence/oc07-4af491d-ktv-w9-priority.md). KTV tự chọn hoặc nhập lý do khi hoàn tất sớm. Hồ sơ lọc theo ngày và xác nhận riêng từng trường W9. Điều phối thử giữ người duy nhất đủ điều kiện cho lượt sau khi lượt trước vẫn bắt đầu ngay. Giữ nguyên quy tắc ưu tiên 1.7.
