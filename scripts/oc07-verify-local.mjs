@@ -28,6 +28,7 @@ function revision() {
     'src',
     'scripts',
     'deploy/uat',
+    'deploy/production',
     'tests',
     'Docs/requirements/templates/ClinicFlow-History-v1.xlsx',
     'package*.json',

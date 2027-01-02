@@ -4,7 +4,7 @@ import { authenticated, InitializeOwner, Login, Logout } from '../application/us
 import { TransactionSecurity } from '../application/use-cases/identity/security.js'
 import { PgClinicalReader } from '../infrastructure/repositories/clinical/scheduling.js'
 import { catalogUseCases } from './resources.js'
-import { ChangeCondition } from '../application/use-cases/resources/conditions.js'
+import { ChangeCondition, ReadConditions } from '../application/use-cases/resources/conditions.js'
 import { PgConditions } from '../infrastructure/repositories/resources/pg-conditions.js'
 import { resolve } from 'node:path'
 import { stationWeb } from '../presentation/routers/station-web.js'
@@ -371,13 +371,12 @@ export function composeWebAccess(
           publish: () => events.publish(),
           notifyFailure: () => console.error('Setup notification failed')
         }
-        const { employees, beds, machines } = catalogUseCases(setup)
+        const directory = new PgConditions(uow.resolve)
         return {
           binding,
-          employees,
-          beds,
-          machines,
-          conditions: new ChangeCondition(setup, new PgConditions(uow.resolve))
+          ...catalogUseCases(setup),
+          directory: new ReadConditions(setup, directory),
+          conditions: new ChangeCondition(setup, directory)
         }
       },
       recordDesk,

@@ -16,12 +16,19 @@ Lệnh thử dùng PostgreSQL tạm và npm cache hoặc registry đã cấu hì
 Đối chiếu SHA-256 của tệp nén với giá trị nhận qua kênh độc lập trước khi giải nén. Giải nén vào thư mục mới bằng tài khoản dựng. Dùng bản `deploy/production/verify.mjs` đáng tin cậy từ nguồn đã duyệt. Đối số cuối là SHA-256 của `KIT.json`, khác SHA-256 của tệp nén.
 
 ```sh
+umask 022
 node /trusted/verify.mjs ./clinicflow "$MANIFEST_SHA256"
 cd clinicflow
 npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 ```
 
 Thư viện được cài theo package-lock, cần cache tương ứng hoặc registry. Gói không mang node_modules, tệp môi trường, mật khẩu hoặc khóa. Đặt cây đã kiểm ở `/opt/clinicflow`, thuộc root và chỉ đọc với tài khoản ứng dụng. Giữ cả node_modules chỉ đọc. Kiểm kê lúc chạy đối chiếu phần đóng gói, không bao gồm thư viện npm đã cài.
+
+Giải nén với `--no-same-owner --no-same-permissions` trên Linux. Kiểm toàn bộ cây cài đặt kể cả thư viện thuộc root và không cho nhóm hoặc người khác ghi. Lệnh dưới phải không trả dòng nào. Nếu sai, dừng và dựng lại trong thư mục sạch từ nguồn tin cậy.
+
+```sh
+find /opt/clinicflow ! -type l \( ! -user root -o -perm /022 \) -print
+```
 
 ## 2. Máy Linux mới
 
@@ -54,6 +61,7 @@ node scripts/web/site.mjs owner "$OWNER_LOGIN" "$OWNER_NAME"
 node scripts/web/site.mjs register "$OWNER_LOGIN" /etc/clinicflow/probe.pem
 node scripts/web/site.mjs register "$OWNER_LOGIN" "$STATION_CERTIFICATE"
 node scripts/web/site.mjs version "$OWNER_LOGIN"
+node scripts/web/site.mjs catalog "$OWNER_LOGIN"
 node scripts/web/site.mjs resource "$OWNER_LOGIN" "$REVIEWED_RESOURCE_JSON"
 node scripts/web/site.mjs account "$OWNER_LOGIN" "$REVIEWED_PROFILE_JSON"
 ```
@@ -70,6 +78,20 @@ Lệnh `version` đọc `expectedConfigVersion` và `expectedRecoveryEpoch`. Khi
 | 2 | bed | code, name, kind (TREATMENT_BED hoặc EXAM_DESK), zone trùng mã phòng, sortOrder |
 | 3 | machine | code, name, device, mobility (PORTABLE_POOL hoặc FIXED_TO_STATION), storageZone nếu có |
 | 4 | employee | code, name, jobTitle, canExamine, canTreat. Tạo mới không cần nhập reason |
+| 5 | mount | bedId, expectedVersion của giường, remove bằng null, install là ID máy cố định. Không gắn máy di động |
+| 6 | calendar | expectedVersion từ schedule.version và calendar gồm timezone Asia/Ho_Chi_Minh, windows (code, start, end), cutoffBeforeEndMinutes, transferHoldMinutes do cơ sở chọn. Xem lại weekly, exceptions và ca đang chạy trước khi ghi |
+| 7 | preferences | tieBreakMode, waitAlertBypasses, waitAlertMinutes, overdueReminderMinutes |
+| 8 | group rồi detail | code, name, notes. Bệnh chi tiết ghi thêm groupId |
+| 9 | draft | family và definition gồm code, data. Tạo procedures và diagnosis-codes trước, sau đó policies (code DEFAULT), packages. Chỉ tạo nháp |
+| 10 | approve | family, code, id, rowVersion từ nháp đã xem, approver theo căn cứ duyệt, replaces bằng null và affected bằng mảng trống. Chỉ dùng cho lần công bố đầu |
+| 11 | publish | id và version của nhóm, template gồm fields, notes, sessions, procedures là ID **phiên bản** thủ thuật, diagnoses là ID phiên bản mã bệnh |
+| 12 | qualifications | id và expectedVersion của nhân viên, procedureId, start, end, skills theo căn cứ và pha. Gói và năng lực dùng **procedureId**, khác ID phiên bản |
+| 13 | limit | id, expectedVersion của nhân viên, limit đã được duyệt |
+| 14 | duty | id, expectedVersion của nhân viên, targetStatus. Chỉ ghi theo tình trạng làm việc thực tế. Kiểm pending nếu còn việc phải bàn giao |
+
+Đọc lại `catalog` trên console tin cậy trước khi duyệt. Đối chiếu nội dung nháp trong definitions, giờ và phiên bản lịch trong schedule, nhóm bệnh, mẫu, giường, máy và nhân viên. Xem dữ liệu giả trong `exerciseSetup` ở `scripts/web/check-fresh.mjs` của kho nguồn. Thiếu căn cứ thì giữ nháp. Khi gặp STALE_REVISION, kiểm lại phiên bản và đối tượng liên quan. Không thay khóa để bỏ qua xung đột.
+
+Sau khi bàn giao tài khoản, Điều phối có quyền mở nhận trong ca, nhân viên xác nhận giờ cá nhân, đối chiếu khả năng nhận khám và điều trị. Mở nhận và ghi hồ sơ đi qua các vị trí trên web. Console cấu hình không tạo bệnh nhân hoặc xác nhận thay người thực hiện.
 
 Dùng ID nhân viên trả về làm employeeId trên tài khoản Hướng dẫn, Bác sĩ và KTV tương ứng. Kiểm năng lực từ căn cứ đã duyệt riêng. Không suy từ tên, chức danh hay vị trí. Nhân viên mới mặc định nghỉ. Tạo máy chưa gắn máy vào giường.
 

@@ -99,6 +99,101 @@ export async function checkRuntime(pool, input) {
   return cfg
 }
 
+// Closed list of initial configuration commands. Validation, locks and audits belong
+// to the same use cases as the catalog. No retire, replacement or automatic approval.
+const setupRequest = z.strictObject({
+  key: z.uuidv4(),
+  kind: z.enum([
+    'room',
+    'bed',
+    'machine',
+    'employee',
+    'mount',
+    'group',
+    'detail',
+    'publish',
+    'draft',
+    'approve',
+    'calendar',
+    'preferences',
+    'qualifications',
+    'limit',
+    'duty'
+  ]),
+  request: z.unknown()
+})
+const family = z.enum(Object.keys(catalog.definitions))
+const initialApproval = catalog.transition.extend({
+  family,
+  replaces: z.null(),
+  approver: z.string().trim().min(1).max(120),
+  affected: z.array(catalog.id).max(0),
+  id: catalog.id
+})
+
+async function configure(setup, actor, profile) {
+  const { key, kind, request } = setupRequest.parse(profile)
+  const envelope = (kind === 'employee' ? catalog.createEmployeeEnvelope : catalog.envelope).parse(request)
+  const stamp = {
+    key,
+    actor,
+    reason: envelope.reason,
+    epoch: envelope.expectedRecoveryEpoch,
+    expectedConfigVersion: envelope.expectedConfigVersion
+  }
+  const data = envelope.data
+  switch (kind) {
+    case 'room':
+    case 'group':
+    case 'detail':
+    case 'publish':
+      return setup.conditions.execute(stamp, conditionChange.parse({ ...data, kind }))
+    case 'bed':
+      return setup.beds.execute(stamp, { create: catalog.bed.parse(data) })
+    case 'employee':
+      return setup.employees.execute(stamp, { create: catalog.employee.parse(data) })
+    case 'machine':
+      return setup.machines.execute(stamp, { create: catalog.defined(catalog.machine.parse(data)) })
+    case 'mount': {
+      const { bedId, ...swap } = z.looseObject({ bedId: catalog.id, remove: z.null(), install: catalog.id }).parse(data)
+      return setup.mount.execute(stamp, { bedId, ...catalog.swap.parse(swap) })
+    }
+    case 'qualifications':
+      return setup.qualifications.execute(stamp, catalog.term.extend({ id: catalog.id }).parse(data))
+    case 'limit':
+      return setup.limit.execute(stamp, catalog.limit.extend({ id: catalog.id }).parse(data))
+    case 'duty':
+      return setup.duty.execute(stamp, catalog.duty.extend({ id: catalog.id }).parse(data))
+    case 'calendar':
+    case 'preferences':
+      return setup[kind].execute(stamp, catalog[kind].parse(data))
+    case 'draft': {
+      const { family: name, definition } = z.strictObject({ family, definition: z.unknown() }).parse(data)
+      return setup[name].execute(stamp, catalog.definitions[name].parse(definition))
+    }
+    case 'approve': {
+      const { family: name, ...transition } = initialApproval.parse(data)
+      return setup[name].execute(stamp, { ...transition, action: 'publish' })
+    }
+  }
+}
+
+async function reviewSetup(setup, actor) {
+  const read = (query) => setup.read.execute(actor, query)
+  const definitions = await read({ catalog: true, drafts: true })
+  const { rooms, groups, details, templates } = await setup.directory.execute(actor)
+  const { beds, machines } = await read({ stations: true })
+  const employees = await read({ resource: 'employees' })
+  const schedule = await read({ schedule: true })
+  if (
+    definitions.revision !== schedule.revision ||
+    definitions.configVersion !== schedule.configVersion ||
+    definitions.recoveryEpoch !== schedule.recoveryEpoch
+  )
+    throw Error('STALE_REVISION')
+  return { definitions, rooms, groups, details, templates, beds, machines, employees, schedule }
+}
+
 // Explicit, local Owner handover. No account or station is created by migrations or on restart.
 export async function operator(pool, input, credentials, command) {
   const cfg = await checkRuntime(pool, input)
@@ -124,34 +219,23 @@ export async function operator(pool, input, credentials, command) {
     const digest = secrets.digest(session.token)
     try {
       if (command.action === 'account') return await admin.accounts.execute(digest, account.parse(command.profile))
-      if (command.action === 'version' || command.action === 'resource') {
+      if (['version', 'catalog', 'resource'].includes(command.action)) {
         const setup = await admin.setupResources(digest)
         const { actor, expectedConfigVersion, expectedRecoveryEpoch } = setup.binding
         if (command.action === 'version') return { expectedConfigVersion, expectedRecoveryEpoch }
-        const { key, kind, request } = z
-          .strictObject({
-            key: z.uuidv4(),
-            kind: z.enum(['employee', 'room', 'bed', 'machine']),
-            request: z.unknown()
-          })
-          .parse(command.profile)
-        const envelope = (kind === 'employee' ? catalog.createEmployeeEnvelope : catalog.envelope).parse(request)
-        const stamp = {
-          key,
-          actor,
-          reason: envelope.reason,
-          epoch: envelope.expectedRecoveryEpoch,
-          expectedConfigVersion: envelope.expectedConfigVersion
+        if (command.action === 'catalog') return await reviewSetup(setup, actor)
+        const result = await configure(setup, actor, command.profile)
+        const row = result.value.row ?? result.value.employee ?? result.value.station ?? result.value
+        return {
+          id: row.id,
+          procedureId: row.procedureId,
+          version: row.version,
+          rowVersion: row.rowVersion,
+          status: row.status,
+          pending: result.pending,
+          configVersion: result.configVersion,
+          revision: result.revision
         }
-        const result =
-          kind === 'room'
-            ? await setup.conditions.execute(stamp, conditionChange.parse({ ...envelope.data, kind: 'room' }))
-            : kind === 'employee'
-              ? await setup.employees.execute(stamp, { create: catalog.employee.parse(envelope.data) })
-              : kind === 'bed'
-                ? await setup.beds.execute(stamp, { create: catalog.bed.parse(envelope.data) })
-                : await setup.machines.execute(stamp, { create: catalog.defined(catalog.machine.parse(envelope.data)) })
-        return { id: result.value.id, configVersion: result.configVersion, revision: result.revision }
       }
       if (!['register', 'revoke'].includes(command.action)) throw Error('UNKNOWN_OPERATOR_COMMAND')
       const cert = new X509Certificate(command.certificate)

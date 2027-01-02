@@ -14,6 +14,16 @@ export async function rehearseKit(destination, exercise) {
   const meta = await packFresh(output)
   const archive = join(output, meta.archive)
   assert.equal(digest(readFileSync(archive)), meta.sha256)
+  // Check the tar headers themselves. An extracting user's umask can hide a packaging regression.
+  const modes = execFileSync('tar', ['-tvzf', archive], { encoding: 'utf8' })
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.split(/\s+/)[0])
+  assert.equal(modes.filter((mode) => mode.startsWith('-')).length, meta.files + 1)
+  assert.ok(
+    modes.every((mode) => mode === 'drwxr-xr-x' || mode === '-rw-r--r--'),
+    'Unexpected install kit permissions'
+  )
   const tmp = realpathSync(tmpdir())
   const folder = mkdtempSync(join(tmp, 'cf-package-'))
   const app = join(folder, 'clinicflow')

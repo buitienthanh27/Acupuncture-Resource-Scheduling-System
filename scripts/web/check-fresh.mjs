@@ -190,7 +190,22 @@ async function coldStart(cluster, { installFresh, checkRuntime, operator, serveS
       { code: 'M01', name: 'Máy thử', device: 'DEVICE', mobility: 'PORTABLE_POOL' },
       'Cài thử'
     )
-    assert.ok((await create(machine)).id)
+    const device = await create(machine)
+    assert.ok(device.id)
+    await assert.rejects(
+      create(
+        await resource(
+          'mount',
+          { bedId: saved.id, expectedVersion: saved.version, remove: null, install: device.id },
+          'Máy di động'
+        )
+      ),
+      { code: 'INVALID_ASSIGNMENT' }
+    )
+    const fixed = await create(
+      await resource('machine', { ...machine.request.data, code: 'M02', mobility: 'FIXED_TO_STATION' }, 'Máy cố định')
+    )
+    await exerciseSetup(admin, create, resource, saved, fixed)
     const principals = []
     const grantFor = (position, employeeId) => ({
       ...profile,
@@ -218,6 +233,27 @@ async function coldStart(cluster, { installFresh, checkRuntime, operator, serveS
       principals.push({ position, username: user.username, password: issued.temporaryPassword })
     }
     assert.equal((await runtime.query("SELECT 1 FROM employees WHERE duty_status='OFF_DUTY'")).rowCount, 3)
+    const staff = (await admin('catalog')).employees
+    const tech = staff.find((row) => row.code === 'TEST_TECHNICIAN')
+    const procedure = (await admin('catalog')).definitions.procedures[0]
+    const skill = {
+      id: tech.id,
+      expectedVersion: tech.version,
+      procedureId: procedure.procedureId,
+      start: '2026-01-01T00:00:00+07:00',
+      end: null,
+      skills: ['DIRECT']
+    }
+    const write = async (kind, data) => create(await resource(kind, data, 'Căn cứ giả'))
+    await assert.rejects(write('qualifications', { ...skill, procedureId: procedure.id }))
+    const qualified = await write('qualifications', skill)
+    await assert.rejects(write('limit', { id: tech.id, expectedVersion: tech.version, limit: 1 }), {
+      code: 'STALE_REVISION'
+    })
+    const updated = await write('limit', { id: tech.id, expectedVersion: qualified.version, limit: 1 })
+    const on = await write('duty', { id: tech.id, expectedVersion: updated.version, targetStatus: 'ON_DUTY' })
+    assert.equal((await admin('catalog')).employees.find((row) => row.id === tech.id).duty, 'ON_DUTY')
+    await write('duty', { id: tech.id, expectedVersion: on.version, targetStatus: 'OFF_DUTY' })
     const { temporaryPassword } = await admin('account', { profile })
     assert.ok(temporaryPassword)
     host = await start()
@@ -323,6 +359,124 @@ async function coldStart(cluster, { installFresh, checkRuntime, operator, serveS
     await host?.close()
     await Promise.all([root.end(), installer.end(), runtime.end()])
   }
+}
+
+async function exerciseSetup(admin, create, resource, bed, machine) {
+  const write = async (kind, data) => create(await resource(kind, data, 'Thử cấu hình ban đầu'))
+  const view = () => admin('catalog')
+  const start = await view()
+  assert.equal(start.schedule.accepting, false)
+  assert.equal(start.definitions.procedures.length, 0)
+  const mount = { bedId: bed.id, expectedVersion: bed.version, remove: null, install: machine.id }
+  await assert.rejects(write('mount', { ...mount, install: randomUUID() }))
+  await write('mount', mount)
+  await write('bed', { code: 'DESK', name: 'Bàn thử', zone: 'MAIN', kind: 'EXAM_DESK', sortOrder: 2 })
+  // Keep today's windows unchanged even when this check runs during clinic hours.
+  const nextDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+    start.schedule.now + 86400000
+  )
+  const calendar = {
+    timezone: 'Asia/Ho_Chi_Minh',
+    transferHoldMinutes: 4,
+    cutoffBeforeEndMinutes: 20,
+    windows: start.schedule.calendar.windows,
+    exceptions: [
+      {
+        date: nextDate,
+        windows: [
+          { code: 'AM', start: '07:00', end: '11:40' },
+          { code: 'PM', start: '13:00', end: '17:00' }
+        ]
+      }
+    ]
+  }
+  const expectedVersion = start.schedule.version
+  await assert.rejects(
+    write('calendar', {
+      expectedVersion,
+      calendar: { ...calendar, windows: [...calendar.windows, { code: 'X', start: '08:00', end: '10:00' }] }
+    }),
+    { code: 'INVALID_WINDOW' }
+  )
+  await write('calendar', { expectedVersion, calendar })
+  await assert.rejects(write('calendar', { expectedVersion, calendar }), { code: 'STALE_REVISION' })
+  await write('preferences', {
+    tieBreakMode: 'BALANCE_LOAD',
+    waitAlertBypasses: 3,
+    waitAlertMinutes: 25,
+    overdueReminderMinutes: 3
+  })
+  const group = await write('group', { code: 'G1', name: 'Nhóm thử', notes: '' })
+  await write('detail', { groupId: group.id, code: 'G1_D1', name: 'Chi tiết thử', notes: '' })
+  const approve = async (family, code, data) => {
+    const draft = await write('draft', { family, definition: { code, data } })
+    assert.equal(draft.status, 'DRAFT')
+    const signed = {
+      family,
+      code,
+      id: draft.id,
+      rowVersion: draft.rowVersion,
+      replaces: null,
+      approver: 'Người duyệt thử',
+      affected: []
+    }
+    if (family === 'procedures') {
+      await assert.rejects(write('approve', { ...signed, approver: '' }))
+      await assert.rejects(write('approve', { ...signed, rowVersion: draft.rowVersion + 1 }), {
+        code: 'STALE_REVISION'
+      })
+      assert.equal((await view()).definitions.procedures[0].status, 'DRAFT')
+    }
+    const approved = await write('approve', signed)
+    assert.equal(approved.status, 'ACTIVE')
+    return approved
+  }
+  const procedure = await approve('procedures', 'PROC1', {
+    name: 'Thủ thuật thử',
+    totalMinutes: 15,
+    requiredDeviceType: null,
+    steps: [{ stepOrder: 1, stepKind: 'DIRECT', durationMinutes: 15, allowCloseoutHandoff: false }]
+  })
+  assert.notEqual(procedure.id, procedure.procedureId)
+  const diagnosis = await approve('diagnosis-codes', 'CODE1', { name: 'Mã thử' })
+  await approve('policies', 'DEFAULT', {
+    exam: 10,
+    between: 1,
+    cleanup: 5,
+    transition: 1,
+    move: 3,
+    budgetMs: 200,
+    horizon: 120,
+    candidates: 10,
+    uses: 8,
+    returnDays: 5,
+    reviewAfter: 21
+  })
+  await approve('packages', 'PKG1', { name: 'Gói thử', defaultSessions: 5, procedureIds: [procedure.procedureId] })
+  const template = {
+    fields: ['Mẫu thử'],
+    notes: '',
+    sessions: 5,
+    procedures: [procedure.id],
+    diagnoses: [diagnosis.id]
+  }
+  await assert.rejects(
+    write('publish', {
+      id: group.id,
+      version: group.version,
+      template: { ...template, procedures: [procedure.procedureId] }
+    })
+  )
+  await write('publish', { id: group.id, version: group.version, template })
+  const ready = await view()
+  assert.equal(ready.schedule.accepting, false)
+  assert.equal(ready.schedule.calendar.transferHoldMinutes, 4)
+  assert.deepEqual(ready.schedule.calendar.exceptions, calendar.exceptions)
+  assert.equal(ready.schedule.preferences.waitAlertMinutes, 25)
+  assert.equal(ready.machines.find((m) => m.id === machine.id).location, bed.id)
+  assert.equal(ready.details[0].groupId, group.id)
+  assert.equal(ready.templates.length, 1)
+  assert.deepEqual(ready.definitions.packages[0].data.procedureIds, [procedure.procedureId])
 }
 
 // Local test CA only. The HTTPS probe above independently checks the chain and the station.

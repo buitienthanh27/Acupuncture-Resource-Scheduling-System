@@ -36,7 +36,7 @@ async function main() {
   if (process.platform !== 'linux' || process.versions.node !== JSON.parse(readFileSync('package.json')).engines.node)
     throw Error('LINUX_AND_PINNED_NODE_REQUIRED')
   const pin = read('manifest.sha256').trim()
-  const kit = verifyKit('.', pin, true)
+  const kit = verifyKit('.', pin, true, true)
   const { installFresh, installation, newInstallation, operator, checkRuntime } = await import('./install-fresh.mjs')
   if (action === 'target') {
     const cfg = newInstallation(arg)
@@ -85,9 +85,9 @@ async function main() {
       return
     }
     if (
-      !['owner', 'account', 'register', 'revoke', 'resource', 'version'].includes(action) ||
+      !['owner', 'account', 'register', 'revoke', 'resource', 'version', 'catalog'].includes(action) ||
       !arg ||
-      (action !== 'version' && !value) ||
+      (!['version', 'catalog'].includes(action) && !value) ||
       !process.stdout.isTTY ||
       !process.stdin.isTTY
     )
@@ -102,7 +102,7 @@ async function main() {
     const details =
       action === 'owner'
         ? { displayName: value }
-        : action === 'version'
+        : ['version', 'catalog'].includes(action)
           ? {}
           : ['resource', 'account'].includes(action)
             ? { profile: JSON.parse(readFileSync(value, 'utf8')) }
@@ -110,7 +110,7 @@ async function main() {
     const result = await operator(db, cfg, { username: arg, password }, { action, ...details })
     if (result?.recoveryCode) console.log('Owner recovery code (once)', result.recoveryCode)
     else if (result?.temporaryPassword) console.log('Temporary password (once)', result.temporaryPassword)
-    else if (action === 'resource' || action === 'version') console.log(JSON.stringify(result))
+    else if (['resource', 'version', 'catalog'].includes(action)) console.log(JSON.stringify(result))
     else console.log('Station operation complete.')
   } catch (error) {
     await stop()

@@ -41,7 +41,24 @@ export async function packFresh(destination, candidate = false) {
   const manifest = digest(bytes)
   verifyKit(app, manifest)
   const archive = 'clinicflow-' + kit.kind + '.tar.gz'
-  execFileSync('tar', ['-czf', archive, 'clinicflow'], { cwd: root })
+  if (process.platform === 'win32') {
+    // Windows bsdtar otherwise records 0777/0666, even for a read-only deployment.
+    const entries = ['#mtree', './clinicflow type=dir mode=0755']
+    const directories = new Set()
+    for (const { path } of [...kit.files, { path: 'KIT.json' }]) {
+      const parts = path.split('/')
+      let dir = 'clinicflow'
+      for (const part of parts.slice(0, -1)) {
+        dir += '/' + part
+        if (!directories.has(dir)) entries.push('./' + dir + ' type=dir mode=0755')
+        directories.add(dir)
+      }
+      entries.push('./clinicflow/' + path + ' type=file mode=0644 contents=clinicflow/' + path)
+    }
+    execFileSync('tar', ['-czf', archive, '@-'], { cwd: root, input: entries.join('\n') + '\n' })
+  } else {
+    execFileSync('tar', ['--mode=u=rwX,go=rX', '-czf', archive, 'clinicflow'], { cwd: root })
+  }
   const sha256 = digest(readFileSync(join(root, archive)))
   writeFileSync(join(root, 'SHA256SUMS'), sha256 + '  ' + archive + '\n' + manifest + '  clinicflow/KIT.json\n', {
     flag: 'wx'

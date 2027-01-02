@@ -1,5 +1,7 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**01/01/2027 · Linux sau 54acf7d.** [Cài mới, bàn giao và một lượt qua sáu vị trí](evidence/oc07-linux-install.md). Chỉ dùng dữ liệu giả, giữ tách nháp và duyệt. Đã thử WSL2 riêng. Còn kiểm trên Linux đích, thiết bị thật và kho phục hồi độc lập.
+
 **01/01/2027 · Cài mới OC-07.** Chủ dự án chọn CSDL trống trên máy riêng. [Bộ cài và kiểm tại máy thử](evidence/oc07-new-install.md). Chưa mở dữ liệu thật, chưa dùng VPS chung. Tách nghiệm thu thiết bị, Linux và phục hồi Microsoft 365.
 
 **01/01/2027 · Sau 683ff5a.** [Hai trạm và gửi lại lệnh](evidence/oc07-two-stations-replay.md). 8.13 và 8.25 đã kiểm thêm khi cả hai quầy mất phản hồi và khi KTV nhận bàn giao vừa hoàn tất. Giữ mở chờ thử trên thiết bị thật tại cơ sở. Không đổi nghiệp vụ.
