@@ -1,5 +1,7 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**02/01/2027 · Ứng viên 3cbf202.** [G5, cài mới, hai bản sao và phục hồi theo mốc trong WSL riêng](evidence/oc07-rc-3cbf202.md). Đã đối chiếu gói GitHub, giữ mở G6 và phần cần máy đích, thiết bị, kho độc lập cùng người nghiệm thu.
+
 **01/01/2027 · Linux sau 54acf7d.** [Cài mới, bàn giao và một lượt qua sáu vị trí](evidence/oc07-linux-install.md). Chỉ dùng dữ liệu giả, giữ tách nháp và duyệt. Đã thử WSL2 riêng. Còn kiểm trên Linux đích, thiết bị thật và kho phục hồi độc lập.
 
 **01/01/2027 · Cài mới OC-07.** Chủ dự án chọn CSDL trống trên máy riêng. [Bộ cài và kiểm tại máy thử](evidence/oc07-new-install.md). Chưa mở dữ liệu thật, chưa dùng VPS chung. Tách nghiệm thu thiết bị, Linux và phục hồi Microsoft 365.
