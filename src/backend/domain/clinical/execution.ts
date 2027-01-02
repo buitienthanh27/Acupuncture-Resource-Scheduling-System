@@ -194,6 +194,16 @@ export interface RunWithDirect {
   items: readonly [string, string]
   allowSameEmployee: boolean
 }
+// After an insertion, the last item in prescription order can finish before closeout.
+export function previousStep(previous: readonly Step[]) {
+  const last = previous.at(-1)
+  if (last?.status !== 'COMPLETED' || last.end === null) return last
+  return previous.reduce(
+    (latest, step) => (step.status === 'COMPLETED' && step.end !== null && step.end > latest.end! ? step : latest),
+    last
+  )
+}
+
 // The same upper bound drives both the start guard and the operator's countdown.
 export function latestInsertion(run: Step, direct: Step, between: number, transition: number) {
   return run.start === null
@@ -210,11 +220,11 @@ export function checkStepSequence(
   transition = 0
 ): asserts s is Step & { employee: string } {
   const previous = t.steps.slice(0, t.steps.indexOf(s)).filter((x) => x.status !== 'SKIPPED')
-  const [setup, run, close] = previous
+  const [setup, run, close] = previous.slice(-3)
   const monitors = run?.segments.filter((x) => x.kind === 'MONITOR')
   const parallel =
     s.kind === 'DIRECT' &&
-    previous.length === 3 &&
+    previous.slice(0, -3).every((p) => p.status === 'COMPLETED') &&
     setup?.kind === 'SETUP_DIRECT' &&
     setup.status === 'COMPLETED' &&
     setup.end !== null &&
@@ -247,7 +257,7 @@ export function checkStepSequence(
       (parallel || previous.every((p) => p.status === 'COMPLETED')),
     'INVALID_STEP'
   )
-  const last = previous.at(-1)
+  const last = previousStep(previous)
   check(
     parallel ||
       !last ||

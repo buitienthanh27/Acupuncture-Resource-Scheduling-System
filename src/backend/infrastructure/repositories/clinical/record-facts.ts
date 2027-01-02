@@ -17,13 +17,19 @@ export class PgRecordFacts implements PeriodFacts {
   ) {}
 
   async treatments(tx: Tx, key: PeriodCourseKey, visits: string[]) {
+    return this.executionFacts(tx, visits, () => key)
+  }
+
+  private async executionFacts(tx: Tx, visits: string[], scope: (visit: string) => PeriodCourseKey | undefined) {
     const rows = await new PgTreatmentExecutionReader(this.resolve).forVisits(tx, visits)
     const sessions = new Map(rows.map((row) => [row.sessionId, row.visitId]))
     const changes = await this.edits(tx, [...sessions.keys()])
     const byExecution = new Map<string, ExecutionEdit[]>()
     for (const event of changes) {
+      const key = scope(event.visitId)
       check(
-        event.patientId === key.patientId &&
+        key &&
+          event.patientId === key.patientId &&
           event.courseId === key.courseId &&
           sessions.get(event.sessionId) === event.visitId,
         'HISTORY_REVIEW'
@@ -34,7 +40,7 @@ export class PgRecordFacts implements PeriodFacts {
     }
     const methods = new Map<string, typeof rows>()
     for (const row of rows) {
-      check(row.courseId === key.courseId, 'HISTORY_REVIEW')
+      check(row.courseId === scope(row.visitId)?.courseId, 'HISTORY_REVIEW')
       const group = methods.get(row.procedureExecutionId) ?? []
       const first = group[0]
       check(
@@ -89,8 +95,22 @@ export class PgRecordFacts implements PeriodFacts {
   async entryTargets(tx: Tx, key: PeriodCourseKey, asOf: number): Promise<LegacyTarget[]> {
     const work = await this.courseWork(tx, key, asOf)
     if (!work) return []
-    const days = new Map<string, LegacyTarget>()
-    const add = (visitId: string, day: string) => days.set(visitId + day, { ...key, visitId, day })
+    return this.days(work, () => key)
+  }
+
+  async entryDays(tx: Tx, visits: (PeriodCourseKey & { recordId: string; visitId: string })[]) {
+    if (!visits.length) return []
+    const scope = new Map(visits.map((v) => [v.visitId, v]))
+    const work = await this.executionFacts(tx, [...scope.keys()], (id) => scope.get(id))
+    return this.days(work, (id) => scope.get(id)!)
+  }
+
+  private days<T extends PeriodCourseKey>(
+    work: Awaited<ReturnType<PgRecordFacts['treatments']>>,
+    key: (id: string) => T
+  ) {
+    const days = new Map<string, T & LegacyTarget>()
+    const add = (visitId: string, day: string) => days.set(visitId + day, { ...key(visitId), visitId, day })
     for (const [id, parts] of work.methods) {
       const first = parts[0]!
       if (first.executionStatus !== 'COMPLETED') continue

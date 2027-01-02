@@ -1,3 +1,19 @@
+.delivery {
+  padding: 20px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow: auto;
+}
+.delivery > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.delivery p {
+  color: var(--cf-secondary);
+  font-size: 14px;
+}
 .recordColumns.recordColumns {
   grid-template-columns: minmax(280px, 300px) minmax(0, 1fr);
 }

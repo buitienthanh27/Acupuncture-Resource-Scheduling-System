@@ -54,7 +54,14 @@ export async function sandbox({emptyCatalog=false, env=process.env}={}){
       // Names generated here only. Verify ownership of this exact disposable dataset.
       const row=(await pool.query('SELECT dataset_id FROM '+schema+'.clinic_operational_state WHERE id=1')).rows[0]
       if(row?.dataset_id!==datasetId||!/^cf_demo_[0-9a-f]{32}$/.test(schema))throw new Error('Demo binding mismatch')
-      await pool.query('BEGIN; DROP SCHEMA '+schema+' CASCADE; DROP ROLE '+role+'; COMMIT')
+      try {
+        if (process.env.CLINICFLOW_RELATION_COVERAGE === '1') {
+          const { checkForeignKeys } = await import('../../tests/integration/foreign-key-probes.ts')
+          await checkForeignKeys(pool, schema)
+        }
+      } finally {
+        await pool.query('BEGIN; DROP SCHEMA '+schema+' CASCADE; DROP ROLE '+role+'; COMMIT')
+      }
     }finally{await pool.end()}
   }
   return {pool,datasetId,epoch,restricted,role,close}

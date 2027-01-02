@@ -58,6 +58,7 @@ export class PgFlow implements FlowStore {
       e.exam_desk_id AS "deskId",t.id AS "sessionId",t.version AS "sessionVersion",t.bed_id AS "bedId",
       t.status AS "sessionStatus",o.confirmed_by_user_id AS "signerId",a.recipient_id AS recipient,
       (SELECT dedicated_record_desk FROM clinic_operational_state WHERE id=1) AS "dedicatedRecords",
+      a.id IS NOT NULL AND a.ended_at IS NULL AS "recordActive",
       CASE WHEN a.id IS NOT NULL AND c.status='ACTIVE' THEN jsonb_build_object(
         'signer',(SELECT display_name FROM users WHERE id=o.confirmed_by_user_id),
         'start',floor(extract(epoch FROM t.actual_started_at)*1000),

@@ -21,6 +21,9 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
     JOIN visit_work_assignments a ON a.visit_id=last.id JOIN treatment_sessions s ON s.visit_id=v.id
     JOIN treatment_session_steps st ON st.session_id=s.id JOIN employees e ON e.code='CF7-T2' WHERE p.internal_code='POS15-SEPARATE'`)
   assert.notEqual(source.visit,source.target)
+  if (deliveryGrants && process.argv.includes('--dual-delivery')) {
+    return dualDelivery(receiver, pool, source)
+  }
   await writer.page.goto(writer.origin+'/login')
   await writer.page.locator('[name=username]').fill('leader')
   await writer.page.locator('[name=password]').fill(password)
@@ -289,6 +292,107 @@ export async function exerciseRecordRecheck({writer,password,checker,receiver,fi
   console.info('POS-05-S4 · Sau ra viện chỉ mở việc rà lại, giữ người, thời điểm, 2 buổi và quyết định')
 }
 
+// Only synthetic fixtures. Start with the same recipient in both positions and
+// exercise the ordinary switch, per-field controls, period list and handoff.
+async function dualDelivery(station, pool, source) {
+  const {page} = station
+  await pool.query("UPDATE clinic_operational_state SET dedicated_record_desk=false")
+  await pool.query(`UPDATE user_positions SET permissions=array_append(permissions, 'COMPLETE_RECORD')
+    WHERE user_id=(SELECT id FROM users WHERE username='doctor') AND position='DOCTOR'
+      AND NOT ('COMPLETE_RECORD'=ANY(permissions))`)
+  await pool.query(`UPDATE visit_work_assignments SET recipient_id=(SELECT id FROM users WHERE username='doctor')
+    WHERE visit_id=$1 AND position='RECORDS' AND ended_at IS NULL`,[source.target])
+  await station.login('doctor','DOCTOR')
+  const path = 'flow/'+source.target
+  const detail = async () => {
+    const response = await station.get(path)
+    assert.equal(response.status(),200)
+    return response.json()
+  }
+  const clinical = await detail()
+  assert.ok(clinical.mayCompleteRecord && !clinical.legacyTargets && !clinical.periodTarget)
+  await page.getByRole('button',{name:/Menu tài khoản/}).click()
+  await page.getByRole('menuitem',{name:'Chuyển sang Hồ sơ'}).click()
+  await page.getByRole('heading',{name:'Hồ sơ',exact:true}).waitFor()
+  const job=page.getByRole('button',{name:/POS15-SEPARATE/})
+  const daily = page.getByRole('button',{name:'Đối chiếu theo ngày',exact:true})
+  await daily.click()
+  const dayList=page.getByRole('dialog',{name:'Đối chiếu theo ngày'})
+  const dailyJob=dayList.getByRole('button',{name:/POS15-SEPARATE/})
+  await dailyJob.waitFor()
+  await capture(page,'006-danh-sach',dailyJob)
+  const [entries] = await Promise.all([
+    page.waitForResponse(r=>r.url().endsWith('/legacy-entry/fields') && r.request().method()==='POST'),
+    dailyJob.click()
+  ])
+  const current = await entries.json()
+  const times = current.items.find(item=>item.field==='time')
+  assert.ok(times)
+  if (clinicDate(+source.start) !== clinicDate(+source.finish)) {
+    assert.deepEqual(current.intervals[times.sourceId], [{ start:+source.start, end:+source.finish }])
+    assert.equal(times.intervals, undefined)
+  }
+  const dailyFields=page.getByRole('dialog',{name:'Nhập sang phần mềm cũ'})
+  await dailyFields.getByRole('button',{name:'Chép và kiểm Thời gian'}).click()
+  const approve = dailyFields.getByRole('button',{name:'Xác nhận đã nhập'})
+  await approve.waitFor()
+  assert.equal(await page.getByRole('alertdialog').count(),0)
+  assert.equal(await dailyFields.getByText('Mã nhân viên',{exact:true}).count(),0)
+  await capture(page,'006-doi-chieu',approve)
+  await dailyFields.getByRole('button',{name:'Hủy',exact:true}).click()
+  await dailyFields.getByRole('button',{name:/Danh sách ngày/}).click()
+  await dailyJob.waitFor()
+  await page.keyboard.press('Escape')
+  await dayList.waitFor({state:'detached'})
+  await job.click()
+  const delivery = await detail()
+  assert.ok(delivery.deliveryOnly && delivery.legacyTargets?.length && delivery.periodTarget?.courseId === source.course)
+  assert.equal(delivery.recordHistory, undefined)
+  const open = (name) => page.getByRole('button',{ name, exact:true })
+  await open('Sao chép dữ liệu').waitFor()
+  assert.equal(await page.getByRole('button',{name:/Hoàn thiện|Ghi nhận ra viện|Yêu cầu bổ sung/}).count(),0)
+  await capture(page,'004-giao-nhan',open('Sao chép dữ liệu'))
+  await open('Sao chép dữ liệu').click()
+  const fields = page.getByRole('dialog',{name:'Nhập sang phần mềm cũ'})
+  const compare = open('Chép và kiểm Thời gian')
+  await compare.waitFor()
+  await open('Sao chép Thủ thuật').waitFor()
+  assert.equal(await fields.getByText('Mã nhân viên',{exact:true}).count(),0)
+  await capture(page,'004-doi-chieu',compare)
+  await page.keyboard.press('Escape')
+  await fields.waitFor({state:'detached'})
+  await open('Đối chiếu kỳ').click()
+  const period = page.getByRole('dialog',{name:'Đối chiếu hồ sơ theo kỳ'})
+  await period.getByRole('button',{name:'Tải lại kỳ'}).waitFor()
+  assert.equal(await open('Xuất Excel').count(),0)
+  await capture(page,'004-ky',period)
+  await page.keyboard.press('Escape')
+  await period.waitFor({state:'detached'})
+  await page.reload()
+  await daily.click()
+  await dailyJob.click()
+  await compare.click()
+  const receipt=page.waitForResponse(r=>r.url().endsWith('/legacy-entry/confirm') && r.request().method()==='POST')
+  await approve.click()
+  assert.equal((await receipt).status(),200)
+  const progress=dailyFields.getByText('1/2 đã đối chiếu')
+  await progress.waitFor()
+  await page.reload()
+  await daily.click()
+  await dailyJob.click()
+  await progress.waitFor()
+  assert.equal(await compare.count(),0)
+  await capture(page,'006-da-ghi',progress)
+  await pool.query("UPDATE visit_work_assignments SET recipient_id=$1 WHERE visit_id=$2 AND ended_at IS NULL AND position='RECORDS'",[source.recipient,source.target])
+  await page.reload()
+  await page.getByRole('heading',{name:'Hồ sơ được giao'}).waitFor()
+  await job.waitFor({state:'detached'})
+  assert.equal(await dailyFields.count(),0)
+  assert.ok(await daily.isDisabled())
+  assert.equal((await station.get(path)).status(),404)
+  console.info('FIND-004 · W5 → Hồ sơ · hai trường riêng, chỉ xem kỳ, mất quyền sau bàn giao')
+}
+
 async function exerciseDelivery({ receiver, load, pool, source, move, facts, verified }) {
   const {page}=receiver
   const {showStation}=await import('./browser.mjs')
@@ -405,6 +509,10 @@ export async function configureDelivery(browser, demo) {
   const { importAccess }=await import('./import-access.mjs')
   const {admin,manage,assign}=await importAccess(browser,demo)
   try {
+    if (process.argv.includes('--dual-delivery')) {
+      await assign('doctor','RECORDS',['ENTRY_METHOD_READ','ENTRY_TIME_READ','ENTRY_TIME_CONFIRM','PERIOD_LIST'])
+      return
+    }
     const {options}=await manage('GET')
     for(const [position,actions] of Object.entries(options)){
       assert.equal(actions.filter(a=>/^(ENTRY_|PERIOD_)/.test(a)).length,position==='RECORDS'?9:0)

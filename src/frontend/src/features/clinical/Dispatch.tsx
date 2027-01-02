@@ -7,7 +7,8 @@ import DispatchGaps, { TimeBudget } from '../../components/DispatchGaps'
 import useDispatchGaps from '../../hooks/useDispatchGaps'
 import WorkPreferences from '../../components/WorkPreferences'
 import StaffingReason from '../../components/StaffingReason'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { dispatchLabels } from './dispatchLabels'
 import { useEditorState } from '../account/EditorMemory'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import { navigateResults } from '../../utils/navigateResults'
@@ -104,11 +105,6 @@ function Assignment({ v, data, control }: { v: BoardVisit; data: Board; control:
     [deskId, desk] = useState(v.desk ?? '')
   const { ask, modal } = useConfirmation(control.busy)
   if (!can(data, 'ASSIGN_EXAM') || !v.examVersion) return null
-  const byName = (name: string) => name.trim().normalize('NFC').toLocaleLowerCase('vi')
-  const displayName = (d: Board['doctors'][number]) =>
-    d.code && data.doctors.some((other) => other.id !== d.id && byName(other.name) === byName(d.name))
-      ? d.name + ' · ' + d.code
-      : d.name
   const examiner = data.doctors.find((d) => d.id === examinerId)
   const assigned = data.doctors.find((d) => d.id === v.doctor)
   const assignedDesk = data.desks.find((d) => d.id === v.desk)
@@ -119,7 +115,7 @@ function Assignment({ v, data, control }: { v: BoardVisit; data: Board; control:
     <div className={w.examAssignment}>
       {assigned && assignedDesk && (
         <small>
-          Đã giao · {displayName(assigned)} · {assignedDesk.code}
+          Đã giao · {assigned.name} · {assignedDesk.code}
         </small>
       )}
       <div className={w.examiner}>
@@ -127,14 +123,12 @@ function Assignment({ v, data, control }: { v: BoardVisit; data: Board; control:
           <option value=''>Tự tìm bác sĩ</option>
           {data.doctors.map((d) => (
             <option key={d.id} value={d.id} data-search={d.code} disabled={d.accepting === false}>
-              {displayName(d)}
+              {d.name}
               {d.accepting === false ? ' · Không nhận khám' : ''}
             </option>
           ))}
         </SearchSelect>
-        <span aria-hidden='true'>
-          {examiner ? displayName(examiner) : examinerId ? 'Chọn lại bác sĩ' : 'Tự tìm bác sĩ'}
-        </span>
+        <span aria-hidden='true'>{examiner ? examiner.name : examinerId ? 'Chọn lại bác sĩ' : 'Tự tìm bác sĩ'}</span>
       </div>
       <SearchSelect aria-label='Bàn khám' value={deskId} onChange={(e) => desk(e.target.value)}>
         <option value=''>Tự tìm bàn</option>
@@ -182,7 +176,7 @@ function Assignment({ v, data, control }: { v: BoardVisit; data: Board; control:
 export function Dispatch({
   viewer,
   recorder,
-  data,
+  data: board,
   jobs,
   control,
   preview,
@@ -206,6 +200,7 @@ export function Dispatch({
   preview: Preview
   draft: (v: boolean) => void
 }) {
+  const data = useMemo(() => ({ ...board, ...dispatchLabels(board) }), [board])
   const [screen, tab] = useState(0),
     [filter, group] = useState(3),
     [query, search] = useState(''),
@@ -270,7 +265,10 @@ export function Dispatch({
   const plans = [...(plan?.immediate ?? []), ...(plan?.future ?? [])]
   const proposal = (v: BoardVisit) => plans.find((p) => p.visit === v.visitId)
   const bed = (id: string | null) => data.beds.find((x) => x.id === id)
-  const name = useCallback((id: string) => data.staff.find((x) => x.id === id)?.name ?? 'Chưa giao', [data.staff])
+  const name = useCallback(
+    (id: string) => data.staff.find((x) => x.id === id)?.name ?? (id ? 'Cần đối chiếu nhân viên' : 'Chưa giao'),
+    [data.staff]
+  )
   const caption = (id: string) => {
     const j = byId.get(id)
     return j ? j.patientCode + ' · ' + j.patientName : 'Đang cập nhật'
@@ -295,7 +293,8 @@ export function Dispatch({
     })
   const hasOverlap = (p: Placement) =>
     p.parts.some(
-      (d) => d.kind === 'DIRECT' && p.parts.some((r) => r.kind === 'MACHINE_RUN' && d.start < r.end && d.end <= r.end)
+      (d) =>
+        d.kind === 'DIRECT' && p.parts.some((r) => r.kind === 'MACHINE_RUN' && d.start >= r.start && d.end <= r.end)
     )
   const location = (id: string | null) => [bed(id)?.zone, bed(id)?.code].filter(Boolean).join(' / ')
   const resource = (id: string | null) => data.machines.find((m) => m.id === id)?.code

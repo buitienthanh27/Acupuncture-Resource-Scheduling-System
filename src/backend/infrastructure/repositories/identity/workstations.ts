@@ -46,7 +46,8 @@ export class PgWorkstationScope implements RepositoryScope<WorkstationAccessPort
         // Lock separately so a reader queued behind a revocation observes the
         // newly committed version and activity time, not its initial snapshot.
         const args = [hash, stationId, epoch]
-        const predicate = 'token_sha256=$1 AND workstation_id=$2 AND recovery_epoch=$3'
+        const predicate =
+          "token_sha256=$1 AND workstation_id=$2 AND recovery_epoch=$3 AND active_position <> 'MANAGEMENT'"
         const lock = await db().query(
           `SELECT id FROM users WHERE id=(
           SELECT user_id FROM user_sessions WHERE ${predicate}) FOR SHARE`,

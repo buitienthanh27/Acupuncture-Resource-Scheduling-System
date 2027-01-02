@@ -434,9 +434,18 @@ function Prescription(props: Props & { options: Options; startedHere: boolean })
     }
   }
   const changeCount = comparison.filter((field) => field.before !== field.after).length
-  const pair = selected?.phaseOptions[primary]?.find(
-    (p) => ids.length === 2 && p.runWithDirect.every((v, i) => v === ids[i])
-  )
+  const { between, transition } = options.buffers
+  const choices = (selected?.phaseOptions[primary] ?? []).flatMap((p) => {
+    const [a, b] = p.runWithDirect
+    const index = ids.indexOf(a)
+    const machine = list[index],
+      direct = list[index + 1]
+    if (!machine || !direct || direct.procedureId !== b) return []
+    const fits = direct.totalMinutes + Math.max(transition, between) <= (machine.steps[1]?.durationMinutes ?? 0)
+    return [{ ...p, machine, direct, fits }]
+  })
+  const pair = choices.find((p) => p.overlapRuleId === rule) ?? choices.find((p) => p.fits) ?? choices[0]
+  const fits = !!pair?.fits
   const enabled = !!pair && rule === pair.overlapRuleId
   const synced = data.visitVersion === job.visitVersion && data.examVersion === job.version
   const fresh = revision === data.configVersion && synced && form.visitRevision === visitRevision
@@ -494,10 +503,6 @@ function Prescription(props: Props & { options: Options; startedHere: boolean })
     !!review ||
     (wantsCategory && (!canAssessCategory || !readyAssessment(form.categoryEvidence))) ||
     (needsDiagnosis && (!canAssessDiagnosis || !readyAssessment(form.diagnosisEvidence)))
-  const { between, transition } = options.buffers
-  const minutes = list[0]?.steps[1]?.durationMinutes ?? 0
-  const needs = (list[1]?.totalMinutes ?? 0) + Math.max(transition, between)
-  const fits = needs <= minutes
   const prescription = {
     ...input,
     ...(book ? { draftVersion: book.version } : {}),
@@ -594,7 +599,7 @@ function Prescription(props: Props & { options: Options; startedHere: boolean })
           secondary={extra}
           total={rx.total}
           methods={methods}
-          combined={!!rx.overlapRuleId}
+          combined={rx.runWithDirect}
           duration={signedScope ?? ''}
         />
       ),
@@ -625,7 +630,7 @@ function Prescription(props: Props & { options: Options; startedHere: boolean })
           secondary={secondaryCodes.map((d) => d.code)}
           total={+total}
           methods={list}
-          combined={enabled}
+          combined={enabled ? pair.runWithDirect : undefined}
           duration={duration}
           reviews={[...(wantsCategory ? [groupDecision] : []), ...(needsDiagnosis ? ['Ghi kết quả rà chuỗi mã'] : [])]}
         />
@@ -1167,7 +1172,20 @@ function Prescription(props: Props & { options: Options; startedHere: boolean })
                 {selected?.conditions.some((c) => !c.allowed) && (
                   <p className={s.warning}>Gói gốc có thủ thuật chạm giới hạn. Kiểm tra lại các mục trên lượt.</p>
                 )}
-                {ids.length < 2 ? null : pair && fits ? (
+                {ids.length < 2 ? null : choices.length > 1 ? (
+                  <label>
+                    Kết hợp khi máy chạy
+                    <select value={enabled ? rule : ''} onChange={(e) => approve(e.target.value)}>
+                      <option value=''>Thực hiện tuần tự</option>
+                      {choices.map((choice) => (
+                        <option key={choice.overlapRuleId} value={choice.overlapRuleId} disabled={!choice.fits}>
+                          {choice.direct.name} trong lúc chạy {choice.machine.name}
+                          {choice.fits ? '' : ' · Không đủ thời gian'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : pair && fits ? (
                   <div className={s.permit}>
                     <label>
                       <input
@@ -1178,7 +1196,7 @@ function Prescription(props: Props & { options: Options; startedHere: boolean })
                       Cho phép chồng thủ thuật
                     </label>
                     <small>
-                      {list[1]?.name} khi {list[0]?.name} đang chạy máy.{' '}
+                      {pair.direct.name} khi {pair.machine.name} đang chạy máy.{' '}
                       {enabled ? 'Đã chọn cho lượt này.' : 'Mặc định thực hiện tuần tự.'}
                     </small>
                   </div>

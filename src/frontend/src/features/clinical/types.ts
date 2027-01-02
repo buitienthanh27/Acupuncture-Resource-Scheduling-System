@@ -378,11 +378,11 @@ export type Board = Stamp & {
   mayInterrupt: boolean
   mayAckOverrun?: boolean
   mayConfirmForOther?: boolean
-  technicians: { id: string; name: string }[]
+  technicians: { id: string; name: string; code?: string }[]
   doctors: { id: string; name: string; code?: string; accepting?: boolean }[]
   desks: { id: string; code: string }[]
   beds: Bed[]
-  staff: { id: string; name: string }[]
+  staff: { id: string; name: string; code?: string }[]
   machines: (Named & { location: string | null; admin: string })[]
   programs: { id: string; name: string }[]
 }
@@ -390,6 +390,7 @@ export type Follow = { visitId: string; measured: boolean; patientCode: string; 
 export type Timer = { visitId: string; stepId: string; method: string; bed: string; end: number; paused: boolean }
 export type Station = Stamp & {
   assignedDrafts?: DraftJob[]
+  canListEntryDays?: boolean
   timers?: Timer[]
   followUp?: Follow[]
   mayCloseCourse?: boolean

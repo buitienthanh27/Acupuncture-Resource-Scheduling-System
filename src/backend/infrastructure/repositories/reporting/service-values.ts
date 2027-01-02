@@ -67,34 +67,47 @@ export class PgServiceValues implements ValueAdjustmentStore {
         amountVnd: m.amountVnd
       }))
     )
-    const changes = (
-      await db.query<PriceChangeRow>(
+    const adjustments = (
+      await db.query<Omit<PriceChangeRow, 'service'> & { procedureId: string | null }>(
         `SELECT e.completed_day::text AS day,
-      coalesce(p.display_name,'Công khám') AS service, c.before_vnd::text AS "beforeVnd",c.after_vnd::text AS "afterVnd",
+      e.service_id AS "procedureId",c.before_vnd::text AS "beforeVnd",c.after_vnd::text AS "afterVnd",
       u.display_name AS actor,c.reason FROM service_value_entries e JOIN service_value_changes c USING(kind,source_id)
-      JOIN users u ON u.id=c.actor LEFT JOIN procedures p ON p.id=e.service_id
+      JOIN users u ON u.id=c.actor
       WHERE e.completed_day BETWEEN $1 AND $2 ORDER BY c.recorded_at DESC,c.source_id,c.kind,c.revision DESC LIMIT $3`,
         [from, to, limit]
       )
     ).rows
-    const ids = new Set<string>()
+    // UUID uniqueness is local to a table. Do not mix labels across catalogs.
+    const employees = new Set<string>(),
+      procedures = new Set<string>(),
+      machinesUsed = new Set<string>()
+    for (const change of adjustments) if (change.procedureId) procedures.add(change.procedureId)
     for (const { source } of records) {
-      if (source.kind === 'PROCEDURE') ids.add(source.procedureId)
-      for (const work of source.work) ids.add(work.employeeId)
-      for (const m of source.machines ?? []) ids.add(m.machineId)
+      if (source.kind === 'PROCEDURE') procedures.add(source.procedureId)
+      for (const work of source.work) employees.add(work.employeeId)
+      for (const m of source.machines ?? []) machinesUsed.add(m.machineId)
     }
-    const names = ids.size
-      ? Object.fromEntries(
-          (
-            await db.query(
-              `SELECT id,code||' · '||full_name AS name FROM employees WHERE id=ANY($1::uuid[])
-      UNION ALL SELECT id,display_name FROM procedures WHERE id=ANY($1::uuid[])
-      UNION ALL SELECT id,code FROM machines WHERE id=ANY($1::uuid[])`,
-              [[...ids]]
-            )
-          ).rows.map((r) => [r.id, r.name])
-        )
-      : {}
+    const names = {
+      employees: new Map<string, string>(),
+      procedures: new Map<string, string>(),
+      machines: new Map<string, string>()
+    }
+    if (records.length || procedures.size) {
+      const { rows } = await db.query<{ kind: keyof typeof names; id: string; name: string }>(
+        `SELECT 'employees' AS kind,id,code||' · '||full_name AS name FROM employees WHERE id=ANY($1::uuid[])
+      UNION ALL SELECT 'procedures',id,
+        CASE WHEN count(*) OVER (PARTITION BY lower(btrim(display_name)))>1 OR btrim(display_name)='Công khám'
+          THEN code||' · '||display_name ELSE display_name END
+        FROM procedures WHERE id=ANY($2::uuid[])
+      UNION ALL SELECT 'machines',id,code FROM machines WHERE id=ANY($3::uuid[])`,
+        [[...employees], [...procedures], [...machinesUsed]]
+      )
+      for (const row of rows) names[row.kind].set(row.id, row.name)
+    }
+    const changes = adjustments.map(({ procedureId, ...change }) => ({
+      ...change,
+      service: procedureId ? (names.procedures.get(procedureId) ?? procedureId) : 'Công khám'
+    }))
     return { records, machines, changes, names }
   }
   async select(tx: Tx, q: Parameters<ValueAdjustmentStore['select']>[1], lock: boolean) {

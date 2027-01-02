@@ -8,7 +8,12 @@ import { trustedStation } from './workstations.js'
 
 type Context = Awaited<ReturnType<typeof trustedStation>>
 type AccountRef = { id: string; employeeId: string | null; version: number }
-export type WebCredential = { fingerprint: string; digest: string; subject?: string; action?: string }
+export type WebCredential = {
+  fingerprint: string
+  digest: string
+  subject?: string
+  action?: string | readonly string[]
+}
 
 export async function activePosition(
   d: WebDependencies,
@@ -26,7 +31,9 @@ export async function activePosition(
   return selectPosition(account.id, grants, role, employee && { ...employee, accountId: account.id, medicalStaff })
 }
 
-async function audit(store: Store, actor: ActivePosition, stationId: string, event: string, at: number) {
+type Occupant = Pick<ActivePosition, 'accountId' | 'employeeId'> & { position: Position | 'MANAGEMENT' }
+
+async function audit(store: Store, actor: Occupant, stationId: string, event: string, at: number) {
   await store.audit(
     {
       event,
@@ -46,7 +53,7 @@ async function replace(
   d: WebDependencies,
   ctx: Context,
   account: AccountRef,
-  actor: ActivePosition,
+  actor: Occupant,
   expires: number,
   event: string
 ) {
@@ -88,13 +95,21 @@ export class WebLogin {
       // Persist failed attempts even though the request will be rejected.
       await ctx.store.loginAttempt(user.id, matches, d.failureLimit, d.cooldownMs)
       if (!matches || (user.limited && (!user.until || user.now >= user.until))) return null
-      const actor = await activePosition(d, tx, ctx, user, position)
+      // No client-selected management position. Existing clinical grants never
+      // contribute to this session, nor can a legacy team lead enter it.
+      const manager = !position && user.roles.length === 1 && (user.roles[0] === 'OWNER' || user.roles[0] === 'ADMIN')
+      const actor = manager
+        ? { accountId: user.id, employeeId: null, position: 'MANAGEMENT' as const }
+        : await activePosition(d, tx, ctx, user, position)
       const expires = user.limited ? user.until! : user.now + absoluteMs
       const session = await replace(d, ctx, user, actor, expires, 'WEB_LOGIN')
       return { ...session, requiresPasswordChange: user.limited }
     })
     const session = issued(d, result)
-    if (!result?.requiresPasswordChange) return session
+    if (!result?.requiresPasswordChange) {
+      if (session.position === 'MANAGEMENT') return { token: session.token, expires: session.expires, management: true }
+      return session
+    }
     return { token: session.token, expires: session.expires, requiresPasswordChange: true }
   }
 }
@@ -115,8 +130,11 @@ async function current(
   if (session.completionExitId && exit !== 'logout' && exit !== session.completionExitId)
     throw new DomainError('UNAUTHENTICATED')
   const actor = await activePosition(d, tx, ctx, session, session.position)
-  if (credential.action && actor.actions && !actor.actions.includes(credential.action))
-    throw new DomainError('FORBIDDEN')
+  if (credential.action && actor.actions) {
+    const required = typeof credential.action === 'string' ? [credential.action] : credential.action
+    const granted = actor.actions
+    if (!required.every((action) => granted.includes(action))) throw new DomainError('FORBIDDEN')
+  }
   return { ctx, session, actor }
 }
 

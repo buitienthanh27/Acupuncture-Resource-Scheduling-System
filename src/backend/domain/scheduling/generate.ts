@@ -1,6 +1,7 @@
-import { available, claims, overlaps, selectable, withinHours } from './availability.js'
+import { available, claims, overlaps, requiresMove, selectable, withinHours } from './availability.js'
 import {
   byId,
+  insertedStep,
   minute,
   type Demand,
   type Hold,
@@ -54,30 +55,37 @@ function* templates(
     if (budget.limited) return
     const item = items[n]
     if (!item) {
-      const [setup, run, close, direct] = skeleton
+      const pair = v.runWithDirect
+      const offset = pair ? skeleton.findIndex((x) => x.item === pair[0] && x.kind === 'SETUP_DIRECT') : -1
+      const [setup, run, close, direct] = offset < 0 ? [] : skeleton.slice(offset, offset + 4)
       if (
-        v.runWithDirect &&
-        !v.needsExam &&
-        skeleton.length === 4 &&
-        items.length === 2 &&
+        pair &&
         setup?.kind === 'SETUP_DIRECT' &&
         run?.kind === 'MACHINE_RUN' &&
         close?.kind === 'CLOSEOUT' &&
         direct?.kind === 'DIRECT' &&
-        run.item === v.runWithDirect[0] &&
-        direct.item === v.runWithDirect[1] &&
-        !items.some((x) => x.dependsOn.length)
+        run.item === pair[0] &&
+        close.item === run.item &&
+        direct.item === pair[1] &&
+        items.some((x) => x.id === run.item && x.steps.length === 3) &&
+        items.some((x) => x.id === direct.item && x.steps.length === 1 && !x.dependsOn.includes(run.item))
       ) {
         const start = run.start
         const end = start + direct.end - direct.start
         const busyUntil = end + Math.max(p.transition, p.between) * minute
-        if (busyUntil <= run.end)
+        if (busyUntil <= run.end) {
+          const tail = skeleton.slice(offset + 4)
+          const release = close.end + (tail.length ? p.between : p.cleanup) * minute
+          const saved = direct.busyUntil - release
           yield [
+            ...skeleton.slice(0, offset),
             setup,
             run,
-            { ...close, busyUntil: close.end + p.cleanup * minute },
-            { ...direct, start, end, busyUntil }
+            { ...close, busyUntil: release },
+            { ...direct, start, end, busyUntil },
+            ...tail.map((x) => ({ ...x, start: x.start - saved, end: x.end - saved, busyUntil: x.busyUntil - saved }))
           ]
+        }
       }
       yield [...skeleton]
       return
@@ -100,12 +108,7 @@ function* templates(
     for (const m of item.device ? fitted : [null]) {
       if (budget.limited) return
       const count = skeleton.length
-      if (
-        m &&
-        m.mobility === 'PORTABLE_POOL' &&
-        !skeleton.some((x) => x.equipment === m.id) &&
-        (m.location !== bed || holds.some((h) => h.kind === 'MACHINE' && h.id === m.id))
-      ) {
+      if (m && !skeleton.some((x) => x.equipment === m.id) && requiresMove(m, bed, holds)) {
         add(item.id, 'MOVE', m.id, p.move, 0)
       }
       for (const [i, step] of item.steps.entries()) {
@@ -144,7 +147,8 @@ function starts(s: Snapshot, pattern: Part[], holds: readonly Hold[]) {
 
 // The patient can start now even if direct work becomes possible only part-way through the run.
 function* insertionTimes(parts: Part[], v: Demand, s: Snapshot, holds: readonly Hold[]) {
-  const [setup, run, close, direct] = parts
+  const index = v.runWithDirect ? insertedStep(parts) : -1
+  const [setup, run, close, direct] = index < 0 ? [] : parts.slice(index - 3, index + 1)
   if (
     !v.runWithDirect ||
     !setup ||
@@ -163,10 +167,13 @@ function* insertionTimes(parts: Part[], v: Demand, s: Snapshot, holds: readonly 
   for (const e of s.employees)
     for (const q of e.qualifications)
       if (q.procedureId === procedure && q.skills.includes('DIRECT') && q.start > run.start) starts.add(q.start)
-  for (const start of [...starts].sort((a, b) => a - b)) {
+  // Try the first instant the setter can take over before enumerating handoffs.
+  // A shorter run may still fit a second operator at its original start.
+  const preferred = v.allowSameEmployee ? setup.busyUntil : run.start
+  for (const start of [...starts].sort((a, b) => Number(b === preferred) - Number(a === preferred) || a - b)) {
     const shift = start - run.start
-    if (direct.busyUntil + shift > run.end) break
-    yield [setup, run, close, { ...direct, start, end: direct.end + shift, busyUntil: direct.busyUntil + shift }]
+    if (shift < 0 || direct.busyUntil + shift > run.end) continue
+    yield parts.with(index, { ...direct, start, end: direct.end + shift, busyUntil: direct.busyUntil + shift })
   }
 }
 
@@ -176,7 +183,8 @@ function* staffed(
   parts: Part[],
   holds: readonly Hold[],
   budget: SearchBudget,
-  index = 0
+  index = 0,
+  spare?: string
 ): Generator<Part[]> {
   if (budget.limited) return
   const part = parts[index]
@@ -188,9 +196,14 @@ function* staffed(
   const step = item?.steps[parts.slice(0, index).filter((p) => p.item === part.item && p.kind !== 'MOVE').length]
   const setup = parts[index - 2]
   const mayChange = item?.steps.find((x) => x.stepKind === 'CLOSEOUT')?.allowCloseoutHandoff
-  const preferred = v.allowSameEmployee && v.runWithDirect && index > 0 ? parts[0]?.employee : undefined
+  // Visit coherent assignments first. A different monitor, closer or operator
+  // still competes when allowed, with the same availability and skill checks.
+  const preferred = parts.slice(0, index).find((p) => p.kind !== 'EXAM' && p.kind !== 'MOVE')?.employee
   const employees = [...s.employees].sort(
-    (a, b) => Number(b.id === preferred) - Number(a.id === preferred) || byId(a, b)
+    (a, b) =>
+      Number(b.id === preferred) - Number(a.id === preferred) ||
+      Number(a.id === spare) - Number(b.id === spare) ||
+      byId(a, b)
   )
   let eligible = false
   const match =
@@ -234,7 +247,7 @@ function* staffed(
       continue
     eligible = true
     part.employee = e.id
-    yield* staffed(s, v, parts, holds, budget, index + 1)
+    yield* staffed(s, v, parts, holds, budget, index + 1, spare)
     if (budget.limited) return
   }
   if (!eligible) spend(budget)
@@ -260,7 +273,9 @@ export function* placements(
   v: Demand,
   holds: readonly Hold[],
   horizon: number,
-  budget: SearchBudget
+  budget: SearchBudget,
+  window: 'all' | 'now' | 'later' = 'all',
+  spare?: string
 ): Generator<Placement> {
   if (s.recovery || v.guard !== 'ELIGIBLE' || !v.items.length || v.windowKey !== s.windowKey) return
   const beds = s.beds.filter((b) => (!v.manual || v.manual.bed === b.id) && selectable(s, b.id, false)).sort(byId)
@@ -271,7 +286,8 @@ export function* placements(
     for (const bed of beds)
       for (const pattern of templates(s, v, bed.id, items, holds, budget)) {
         if (budget.limited) return
-        for (const time of starts(s, pattern, holds)) {
+        for (const time of window === 'now' ? [s.asOf] : starts(s, pattern, holds)) {
+          if (window === 'later' && time === s.asOf) continue
           const first = pattern.find((a) => a.kind !== 'EXAM')
           const last = pattern.reduce<Part | undefined>((tail, x) => (!tail || x.end > tail.end ? x : tail), undefined)
           if (
@@ -324,7 +340,7 @@ export function* placements(
           let found = false
           for (const timed of insertionTimes(parts, v, s, holds)) {
             if (budget.limited) return
-            for (const assigned of staffed(s, v, timed, holds, budget)) {
+            for (const assigned of staffed(s, v, timed, holds, budget, 0, spare)) {
               earliest = plan.start
               found = true
               yield { ...plan, parts: assigned }

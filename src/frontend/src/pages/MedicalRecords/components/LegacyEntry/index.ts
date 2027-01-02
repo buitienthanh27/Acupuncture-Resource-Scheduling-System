@@ -1,1 +1,1 @@
-export { default } from './LegacyEntry'
+export { default, EntrySheet } from './LegacyEntry'

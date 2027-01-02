@@ -669,7 +669,7 @@
 .page > .note {
   padding: 4px 10px;
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 1024px) {
   .report summary,
   .queue .qfoot a,
   .queue .qfoot button,

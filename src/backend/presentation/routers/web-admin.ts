@@ -60,7 +60,7 @@ const settings = z.strictObject({
   basis: z.enum(['CALENDAR', 'TREATMENT'])
 })
 
-// The local portal is the only host with the authenticated management channel.
+// Local administration and the HTTPS management scope share these use cases.
 // Protected device enrollment and Owner handover are never exposed here.
 export function webAdminRouter(
   directory: ReadDirectory,

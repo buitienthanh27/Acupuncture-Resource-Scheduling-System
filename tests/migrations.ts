@@ -45,6 +45,7 @@ type Migration =
   | '095_report_windows'
   | '096_service_values'
   | '097_patient_identity_images'
+  | '098_management_sessions'
 
 export function readMigration(name: Migration) {
   return readFile(`src/backend/infrastructure/database/migrations/${name}.sql`, 'utf8')

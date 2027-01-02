@@ -32,10 +32,10 @@
 ## 2. TỔNG KẾT ĐỘ PHỦ TRUY VẾT
 
 - **Yêu cầu đã triển khai và `VERIFIED PASS` trọn vẹn trên môi trường kiểm thử:** `5/16` nhóm (`REQ-03, REQ-05, REQ-06, REQ-07, REQ-15`).
-- **Yêu cầu đã triển khai logic cốt lõi nhưng `PARTIALLY VERIFIED` (còn ma sát UX, chờ thiết bị hiện trường hoặc mẫu đối soát):** `6/16` nhóm (`REQ-02, REQ-04, REQ-08, REQ-09, REQ-11, REQ-13, REQ-14` — lưu ý `REQ-14` liên đới `FIND-001`).
+- **Yêu cầu đã triển khai logic cốt lõi nhưng `PARTIALLY VERIFIED` (còn ma sát UX, chờ thiết bị hiện trường hoặc mẫu đối soát):** `7/16` nhóm (`REQ-02, REQ-04, REQ-08, REQ-09, REQ-11, REQ-13, REQ-14` — lưu ý `REQ-14` liên đới `FIND-001`).
 - **Yêu cầu có lỗi chặn hoặc đứt luồng `VERIFIED FAIL` cần sửa ngay trong mã nguồn:** `3/16` nhóm (`REQ-01` do `FIND-001`; `REQ-10` ở ca đông/đơn 3 mục do `FIND-002, FIND-007, FIND-010`; `REQ-12` ở nhánh `W5A` do `FIND-004`).
 - **Yêu cầu bị chặn bởi hạ tầng bên ngoài chưa bàn giao (`BLOCKED`):** `1/16` nhóm (`REQ-16` chờ tenant M365 OneDrive tổ chức và VPS riêng của khách hàng).
-- **Yêu cầu khách hàng nêu trong ghi âm nhưng CHƯA ĐƯỢC TRIỂN KHAI (`MISSING` — `3` năng lực cụ thể):**
+- **Ba đề xuất cần xác nhận thêm trước khi thay đổi phạm vi.** Chưa đủ căn cứ để ghi nhận là thiếu chức năng bắt buộc theo ghi âm.
   1. Đổi nhanh phiên KTV bằng mã PIN cá nhân trên máy tính phòng thủ thuật dùng chung (`FIND-003`).
   2. Thao tác KTV bỏ chọn nhanh 1 thủ thuật khách không làm trong buổi bằng chip lý do ngắn (`FIND-012`).
   3. Bảng danh sách tổng hợp toàn ngày các lượt chờ đối chiếu nhập sang phần mềm HIS cũ `W9` kèm mã máy & số CCHN (`FIND-006`, `FIND-008`).

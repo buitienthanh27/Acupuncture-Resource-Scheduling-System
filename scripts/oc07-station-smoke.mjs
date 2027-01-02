@@ -118,13 +118,57 @@ try {
     await page.goto(origin + '/login')
     await page.locator('[name=username]').fill(username)
     await page.locator('[name=password]').fill(password)
+    const route = ['owner', 'admin'].includes(username) ? 'system/accounts' : 'worklist'
     const [result] = await Promise.all([
-      page.waitForResponse((r) => r.url() === origin + '/api/v1/worklist'),
+      page.waitForResponse((r) => r.url() === origin + '/api/v1/' + route),
       page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
     ])
     assert.equal(result.status(), 200)
     assert.equal(result.headers()['cache-control'], 'no-store')
     return page
+  }
+  if (process.argv.includes('--management')) {
+    const owner = await login(tls.a, 'owner', 1440, 900)
+    await owner.waitForURL('**/users')
+    await owner.getByRole('heading', { name: 'Quản lý tài khoản' }).waitFor()
+    for (const link of ['Điều phối', 'Tiếp nhận', 'Mô phỏng']) {
+      assert.equal(await owner.getByRole('link', { name: link, exact: true }).count(), 0)
+    }
+    for (const [name, label, path, endpoint] of [
+      ['he-thong', 'Hệ thống', '/users', 'system/accounts'],
+      ['danh-muc', 'Danh mục', '/catalog', 'catalog'],
+      ['nguon-luc', 'Nguồn lực', '/resources', 'resources/stations'],
+      ['bao-cao', 'Báo cáo', '/reports/kpis', 'reports/kpis']
+    ]) {
+      const [response] = await Promise.all([
+        owner.waitForResponse((r) => {
+          const url = new URL(r.url())
+          return url.origin === origin && url.pathname === '/api/v1/' + endpoint && r.request().method() === 'GET'
+        }),
+        owner.goto(origin + path)
+      ])
+      assert.equal(response.status(), 200, name)
+      await owner.getByRole('link', { name: label, exact: true }).waitFor()
+      await owner.locator('main').first().waitFor()
+      await owner.locator('[data-skeleton]').first().waitFor({ state: 'hidden' })
+      await capture(name, owner)
+    }
+    const adminPeer = await tls.issue('management.test')
+    await enroll(adminPeer)
+    const admin = await login(adminPeer, 'admin', 390, 844, { browser })
+    await admin.waitForURL('**/users')
+    await admin.getByRole('heading', { name: 'Quản lý tài khoản' }).waitFor()
+    await admin.locator('[data-skeleton]').first().waitFor({ state: 'hidden' })
+    await admin.goto(origin + '/worklist')
+    await admin.waitForURL('**/users')
+    await admin.getByRole('heading', { name: 'Quản lý tài khoản' }).waitFor()
+    await capture('quan-tri-mobile', admin)
+    await web.administration.revoke.execute(adminDigest, adminPeer.fingerprint)
+    await admin.reload()
+    assert.equal(await admin.locator('body').innerText(), 'Forbidden')
+    await admin.context().close()
+    await owner.context().close()
+    console.info('LAN-03 · HTTPS Owner, Admin, bốn nhóm quản lý, điều hướng và thu hồi trạm')
   }
   const desk = await login(tls.b, 'dispatch', 1440, 900)
   if (management) {

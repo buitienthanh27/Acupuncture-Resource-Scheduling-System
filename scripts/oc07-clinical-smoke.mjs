@@ -218,6 +218,7 @@ clinicalSmoke: try {
   const [originalDoctor, b, c] = await Promise.all([0, 1, 2].map(station))
   let a = originalDoctor
   const sequential = process.argv.includes('--sequential')
+  const multiOrder = process.argv.includes('--multi-order')
   const recovery = draftHandoff || process.argv.includes('--recovery')
   const errors = []
   for (const { page } of [a, b, c]) {
@@ -1250,9 +1251,11 @@ clinicalSmoke: try {
   await click(a, 'Bỏ Cứu')
   assert.equal(await pair.count(), 0)
   await a.page.getByLabel('Thêm thủ thuật').selectOption({ label: 'Cứu' })
+  if (multiOrder) await a.page.getByLabel('Thêm thủ thuật').selectOption({ label: 'Xoa bóp' })
   assert.equal(await pair.isChecked(), false)
   await click(a, 'Xong')
   await pair.check()
+  if (multiOrder) await capture(a.page, '007-chi-dinh', pair)
   if (sequential) {
     await a.page.context().setOffline(true)
     await a.page.getByText('Chưa thể kiểm tra phiên').waitFor()
@@ -1363,6 +1366,12 @@ clinicalSmoke: try {
     )
   } else {
     await click(a, sequential ? 'Ký chỉ định' : 'Ký chỉ định kết hợp')
+    if (multiOrder) {
+      const dialog = a.page.getByRole('alertdialog')
+      await dialog.getByText(/Cứu khi Điện châm đang chạy máy/).waitFor()
+      assert.equal(await dialog.locator('tbody tr').count(), 3)
+      await capture(a.page, '007-ky', dialog)
+    }
     await confirm(a, 'Ký chỉ định')
   }
   await button(b, /^Phân giường G/).waitFor()
@@ -1388,13 +1397,13 @@ clinicalSmoke: try {
   const { plan, visits } = await board()
   assert.equal(visits.find((v) => v.visitId === id).signedPair, !sequential)
   const allocation = plan.immediate.find((p) => p.visit === id)
-  if (summaryReview) {
+  if (summaryReview || multiOrder) {
     const footer = b.page.locator('footer[data-revision]')
     const open = footer.getByRole('button', { name: 'Xem chi tiết', exact: true })
     await open.waitFor()
     assert.ok((await open.innerText()).includes('CF7-01'))
     assert.ok((await open.innerText()).includes('Đề xuất ngay'))
-    await capture(b.page, 'ux-placement', footer, /^Sơ đồ ·/)
+    await capture(b.page, multiOrder ? '007-de-xuat' : 'ux-placement', footer, /^Sơ đồ ·/)
     await open.press('Enter')
     await b.page.getByRole('dialog').filter({ hasText: 'CF7-01' }).waitFor()
     await b.page.keyboard.press('Escape')
@@ -1406,6 +1415,12 @@ clinicalSmoke: try {
   if (sequential) assert.ok(machine.end <= direct.start)
   else assert.ok(machine.start <= direct.start && direct.end <= machine.end)
   assert.equal(new Set(allocation.parts.map((p) => p.employee)).size, 1)
+  if (multiOrder) {
+    assert.deepEqual(allocation.parts.map(p => p.kind), ['SETUP_DIRECT', 'MACHINE_RUN', 'CLOSEOUT', 'DIRECT', 'DIRECT'])
+    assert.ok(allocation.parts[4].start >= allocation.parts[2].end)
+    console.info('FIND-007 · Một cặp đã ký, một KTV, Xoa bóp sau thu máy')
+    break clinicalSmoke
+  }
   if (selfResume) assert.equal(machine.employee, dualEmployee)
   await click(b, /^Chờ phân giường/)
   await patient(b).click()
@@ -1502,7 +1517,12 @@ clinicalSmoke: try {
       const submit = button(c, 'Xác nhận hoàn tất')
       await submit.waitFor()
       assert.ok(await submit.isDisabled())
-      await c.page.getByLabel('Lý do hoàn tất sớm').fill('Rút ngắn bước trên dữ liệu thử')
+      const reason = c.page.getByLabel('Lý do hoàn tất sớm')
+      if (name === 'Hoàn tất Thiết lập') {
+        await button(c, 'Dụng cụ đã sẵn sàng').tap()
+        assert.equal(await reason.inputValue(), 'Dụng cụ đã sẵn sàng')
+        if (process.env.CLINICFLOW_SHOTS) await capture(c.page, '003-ly-do', submit)
+      } else await reason.fill('Rút ngắn bước trên dữ liệu thử')
       await submit.tap()
       await submit.waitFor({ state: 'detached' })
     }
@@ -1555,6 +1575,12 @@ clinicalSmoke: try {
       break clinicalSmoke
     }
     await step('Hoàn tất Thiết lập')
+    if (process.argv.includes('--early-reason')) {
+      await button(c, 'Bắt đầu Chạy máy').waitFor()
+      assert.deepEqual(errors, [])
+      console.info('OK · FIND-003 · Chọn căn cứ, xác nhận thiết lập, không tự khởi động máy')
+      break clinicalSmoke
+    }
     await step('Bắt đầu Chạy máy')
     if (changedInsertion) {
       const { checkInsertion } = await import('./demo/insert-change.mjs')

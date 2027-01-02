@@ -1,5 +1,6 @@
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import { useEffect, useState, type ReactNode } from 'react'
+import { worklistEvents } from './client'
 import { Link } from 'react-router'
 import { request } from '../resources/api'
 import { type Features, FeaturesContext, useFeatures } from '../../hooks/useFeatures'
@@ -33,7 +34,11 @@ export function FeatureGate({ children, watch }: { children: ReactNode; watch: b
     }
     sync()
     // Notifications invalidate feature visibility only. Editors keep their original version until an explicit reload.
-    const stream = watch ? new EventSource('/api/v1/events/station-board') : undefined
+    const stream = watch
+      ? location.protocol === 'https:'
+        ? worklistEvents()
+        : new EventSource('/api/v1/events/station-board')
+      : undefined
     if (stream) {
       stream.onmessage = (e) => {
         const type = JSON.parse(e.data).type

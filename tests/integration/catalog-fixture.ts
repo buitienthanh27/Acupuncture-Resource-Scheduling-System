@@ -30,9 +30,16 @@ export function fixture(max = 10) {
   }
   async function close() {
     try {
-      await pool.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE')
+      if (process.env.CLINICFLOW_RELATION_COVERAGE === '1') {
+        const { checkForeignKeys } = await import('./foreign-key-probes.js')
+        await checkForeignKeys(pool, schema)
+      }
     } finally {
-      await pool.end()
+      try {
+        await pool.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE')
+      } finally {
+        await pool.end()
+      }
     }
   }
   return { schema, dataset, epoch, pool, tx, create, close }

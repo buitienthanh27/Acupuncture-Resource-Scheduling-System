@@ -130,6 +130,7 @@ export const Sidebar = memo(function Sidebar({
             <div key={group}>
               <span>{group === 'Quản trị' && !manager ? 'Tra cứu' : group}</span>
               {items.map(([id, title, icon, to]) => {
+                if (user?.management && (id === 'board' || id === 'intake' || id === 'reports')) return null
                 if (id === 'reports' && !features.simulation) return null
                 if (import.meta.env.MODE === 'web' && id === 'audit') return null
                 if ((id === 'audit' || id === 'accounts') && !manager) return null

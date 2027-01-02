@@ -519,6 +519,7 @@ export function Clinical({
           ) : records ? (
             <Suspense fallback={<LoadingSkeleton variant='detail' label='Đang tải hồ sơ…' />}>
               <MedicalRecords
+                {...(station?.canListEntryDays ? { entryRefresh: station.now } : {})}
                 jobs={jobs}
                 selected={selection}
                 target={target}

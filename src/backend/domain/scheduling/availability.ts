@@ -2,6 +2,7 @@ import {
   type Employee,
   type Hold,
   type Interval,
+  type Machine,
   type Part,
   type Placement,
   type Skill,
@@ -9,6 +10,13 @@ import {
 } from './model.js'
 
 export const overlaps = (a: Interval, b: Interval) => a.start < (b.end ?? Infinity) && b.start < (a.end ?? Infinity)
+
+export function requiresMove(machine: Machine, bed: string, holds: readonly Hold[]) {
+  return (
+    machine.mobility === 'PORTABLE_POOL' &&
+    (machine.location !== bed || holds.some((h) => h.kind === 'MACHINE' && h.id === machine.id))
+  )
+}
 
 export function qualified(e: Employee, procedure: string, skill: Skill, interval: Interval) {
   let through = interval.start

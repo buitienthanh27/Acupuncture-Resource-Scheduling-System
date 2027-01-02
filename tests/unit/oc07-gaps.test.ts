@@ -4,6 +4,44 @@ import { solve } from '../../src/backend/domain/scheduling/solve.js'
 import { at, fixture, demand, busy, direct, electric, staff } from './scheduling-fixture.js'
 
 describe('POS-29 continuous opportunity', () => {
+  it('includes a portable device only if the move, treatment and cleanup all fit the same gap', () => {
+    const program = demand('E', [electric])
+    const s = fixture([program], 31)
+    s.policy.move = 3
+    s.machines = [{ ...s.machines[0]!, mobility: 'PORTABLE_POOL', location: null }]
+    const gap = () => gapFinder(s, [program]).find([]).slot
+    expect(gap()).toBeNull()
+    expect(solve(s).schedule).toHaveLength(0)
+    s.shiftEnd = at(32)
+    expect(gap()).toMatchObject({ machine: 'M1', bed: 'G1', employee: 'A', requiredMinutes: 32 })
+    expect(solve(s).schedule[0]?.parts[0]).toMatchObject({ kind: 'MOVE', start: at(0), end: at(3) })
+    for (const hold of [busy('M1', 0, 1, 'MACHINE'), busy('A', 0, 1), busy('G1', 0, 1, 'BED')]) {
+      s.holds = [hold]
+      expect(gap()).toBeNull()
+    }
+    s.holds = []
+    s.machines = [{ ...s.machines[0]!, admin: 'MAINTENANCE' }]
+    expect(gap()).toBeNull()
+  })
+  it('rechecks portable location per schedule without double charging another bed or leaking the plan', () => {
+    const program = demand('E', [electric])
+    const s = fixture([program], 60)
+    s.policy.move = 2
+    s.machines = [{ ...s.machines[0]!, mobility: 'PORTABLE_POOL', location: 'G1' }]
+    s.beds = [...s.beds, { ...s.beds[0]!, id: 'G2' }]
+    const finder = gapFinder(s, [program])
+    const initial = finder.find([], true)
+    expect(initial.slots?.map((w) => w.requiredMinutes)).toEqual([29, 31])
+    const plan = solve(s).schedule
+    expect(plan[0]?.bed).toBe('G1')
+    expect(finder.find(plan, true).slots?.map((w) => [w.start, w.requiredMinutes])).toEqual([
+      [at(29), 31],
+      [at(29), 31]
+    ])
+    expect(finder.find([], true)).toEqual(initial)
+    s.holds = [busy('M1', 0, 30, 'MACHINE')]
+    expect(gapFinder(s, [program]).find([]).slot).toBeNull()
+  })
   it('POS-29-S1 explains the two-minute shortfall without extending the shift or creating a hold', () => {
     const visit = demand('P', [direct('heat', 45)]),
       s = fixture([visit], 45)

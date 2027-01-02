@@ -1,10 +1,83 @@
 import { expect, it } from 'vitest'
 import { at, direct, electric, fixture, demand, staff, busy } from './scheduling-fixture.js'
-import { solve } from '../../src/backend/domain/scheduling/solve.js'
+import { solve, staffing } from '../../src/backend/domain/scheduling/solve.js'
 import { invalidPlacement, validateSchedule } from '../../src/backend/domain/scheduling/validate.js'
 import { claims } from '../../src/backend/domain/scheduling/availability.js'
 
 import { phaseApproval } from '../../src/backend/domain/clinical/phase-approval.js'
+
+it('FIND-007 tries a complete one-person plan before exhausting the budget on early handoffs', () => {
+  const patient = demand('p', [electric, direct('heat'), direct('massage', 20)])
+  patient.runWithDirect = ['electric', 'heat']
+  patient.allowSameEmployee = true
+  const s = fixture([patient], 55)
+  s.employees = Array.from({ length: 10 }, (_, i) => staff(String(i), ['electric', 'heat', 'massage']))
+  s.policy.candidates = 20
+  const result = solve(s)
+  expect(result.termination).toBe('CANDIDATE_LIMIT')
+  const plan = result.schedule[0]!
+  expect(staffing(plan)).toMatchObject({ whole: true, shared: true })
+  expect(plan.parts[3]!.start).toBe(at(6))
+  expect(validateSchedule(s, [plan], s.shiftEnd)).toBeNull()
+})
+
+it.each(['first', 'last'] as const)('FIND-007 keeps the signed pair %s in a longer order', (position) => {
+  const other = direct('massage', 20)
+  const pair = [electric, direct('heat')]
+  const patient = demand('p', position === 'first' ? [...pair, other] : [other, ...pair])
+  patient.runWithDirect = ['electric', 'heat']
+  patient.allowSameEmployee = true
+  const s = fixture([patient], 50)
+  s.employees = [staff('T', ['electric', 'heat', 'massage'])]
+  const plan = solve(s).schedule[0]!
+  expect(plan?.release).toBe(at(50))
+  expect(plan.treatmentEnd).toBe(at(48))
+  expect(plan.parts).toHaveLength(5)
+  expect(plan.parts.find((p) => p.item === 'massage')?.start).toBe(at(position === 'first' ? 28 : 0))
+  const inserted = plan.parts.find((p) => p.item === 'heat')!
+  expect(inserted.start).toBe(at(position === 'first' ? 6 : 27))
+  expect(validateSchedule(s, [plan], s.shiftEnd)).toBeNull()
+  const shifted = structuredClone(plan)
+  shifted.parts.find((p) => p.item === 'massage')!.start -= 60000
+  expect(invalidPlacement(s, patient, shifted, [])).toBeTruthy()
+  patient.runWithDirect = ['electric', 'massage']
+  expect(invalidPlacement(s, patient, plan, [])).toBe('INVALID_OVERLAP')
+  expect(solve(s).schedule).toHaveLength(0)
+  patient.runWithDirect = ['electric', 'heat']
+  patient.allowSameEmployee = false
+  expect(solve(s).schedule).toHaveLength(0)
+  s.shiftEnd = at(70)
+  const serial = solve(s).schedule[0]!
+  expect(serial.release).toBe(at(66))
+  expect(validateSchedule(s, [serial], s.shiftEnd)).toBeNull()
+})
+
+it('FIND-007 budgets exam, portable move, inserted phase and cleanup independently of the item indexes', () => {
+  const patient = demand('p', [direct('massage', 20), electric, direct('heat')])
+  patient.needsExam = true
+  const s = fixture([patient], 62)
+  s.beds = [...s.beds, { ...s.beds[0]!, id: 'D', kind: 'EXAM_DESK' }]
+  s.machines = [{ ...s.machines[0]!, mobility: 'PORTABLE_POOL', location: 'G2' }]
+  s.employees = [staff('T', ['electric', 'heat', 'massage'])]
+  expect(solve(s).schedule).toHaveLength(0)
+  patient.runWithDirect = ['electric', 'heat']
+  patient.allowSameEmployee = true
+  const plan = solve(s).schedule[0]!
+  expect(plan?.release).toBe(at(62))
+  expect(plan.parts.map((p) => p.kind)).toEqual([
+    'EXAM',
+    'DIRECT',
+    'MOVE',
+    'SETUP_DIRECT',
+    'MACHINE_RUN',
+    'CLOSEOUT',
+    'DIRECT'
+  ])
+  expect(validateSchedule(s, [plan], s.shiftEnd)).toBeNull()
+  s.holds = [busy('M1', 38, 45, 'MACHINE')]
+  expect(invalidPlacement(s, patient, plan, s.holds)).toBeTruthy()
+  expect(solve(s).schedule).toHaveLength(0)
+})
 
 it('POS-29-S8/S9 matches the signed primary group, active revision, package, policy and direction', () => {
   const pkg = { id: 'p', concurrentPairs: [['electric', 'heat'] as const] }

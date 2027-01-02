@@ -46,6 +46,7 @@ export function browserRoutes(tokens: BrowserTokens, local: boolean) {
     const hash = claims?.sid ?? ''
     const csrf = hash ? tokens.codec.csrf(hash) : ''
     res.locals.hash = hash
+    res.locals.management = !local && claims?.management === true
     res.locals.csrf = csrf
     res.locals.credential = {
       subject: claims?.sub,

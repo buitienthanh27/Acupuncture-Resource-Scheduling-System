@@ -30,7 +30,7 @@ export function withVisitSummary(work: string, viewer: WorkViewer) {
   LEFT JOIN treatment_sessions t ON t.visit_id=v.id AND t.status<>'CANCELLED' AND t.dispatch_source<>'RETROACTIVE'
   LEFT JOIN beds b ON b.id=t.bed_id
   LEFT JOIN LATERAL (SELECT status,ended_at FROM visit_work_assignments
-    WHERE visit_id=v.id AND position='GUIDE' ORDER BY assigned_at DESC,id DESC LIMIT 1) g ON true
+    WHERE visit_id=v.id AND position='GUIDE' ORDER BY ended_at DESC NULLS FIRST,assigned_at DESC,id DESC LIMIT 1) g ON true
   LEFT JOIN LATERAL (SELECT id,status FROM visit_work_assignments
     WHERE visit_id=v.id AND position='RECORDS' AND status<>'CANCELLED'
     ORDER BY ended_at DESC NULLS FIRST,assigned_at DESC,id DESC LIMIT 1) r ON true`

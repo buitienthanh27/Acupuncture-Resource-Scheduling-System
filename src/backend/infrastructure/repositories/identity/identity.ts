@@ -44,12 +44,14 @@ export type Binding = (tx: Tx, lock: boolean) => ReturnType<Store['binding']>
 export class PgIdentityScope implements RepositoryScope<Store> {
   constructor(
     private readonly resolve: (tx: Tx) => PoolClient,
-    private readonly readBinding: Binding
+    private readonly readBinding: Binding,
+    private readonly managementStation?: () => string
   ) {}
   forTransaction(tx: Tx) {
     return new Identity(
       () => this.resolve(tx),
-      (lock) => this.readBinding(tx, lock)
+      (lock) => this.readBinding(tx, lock),
+      this.managementStation?.()
     )
   }
 }
@@ -57,7 +59,8 @@ export class PgIdentityScope implements RepositoryScope<Store> {
 class Identity implements Store {
   constructor(
     private readonly db: () => PoolClient,
-    readonly binding: Store['binding']
+    readonly binding: Store['binding'],
+    private readonly managementStation?: string
   ) {}
 
   async approvedReviewer(epoch: string, id: string) {
@@ -94,6 +97,12 @@ class Identity implements Store {
     ).rows
   }
   async session(hash: string, lock: SessionLock) {
+    const fingerprint = this.managementStation
+    if (fingerprint !== undefined && lock !== 'none') {
+      // Serialize a management write with station replacement and revocation,
+      // in the same order as the clinical session path (station, user, session).
+      await this.db().query('SELECT id FROM workstations WHERE fingerprint=$1 FOR SHARE', [fingerprint])
+    }
     // Credential changes need the write lock before the session lock. Upgrading later can deadlock with activity.
     if (lock !== 'none') {
       const accountLock = lock === 'update-account' ? 'UPDATE' : 'SHARE'
@@ -104,16 +113,29 @@ class Identity implements Store {
       await this.db().query('SELECT id FROM user_sessions WHERE token_sha256=$1 FOR UPDATE', [hash])
     }
     const state = await this.binding(false)
+    const guard =
+      fingerprint === undefined
+        ? "to_jsonb(s)->>'workstation_id' IS NULL"
+        : `s.active_position='MANAGEMENT' AND s.permission_version=u.token_version
+         AND EXISTS (SELECT 1 FROM workstations w WHERE w.id=s.workstation_id AND w.fingerprint=$3
+           AND w.recovery_epoch=$2 AND w.revoked_at IS NULL AND w.expires_at>clock_timestamp())`
     const result = await this.db().query<Principal>(
       `SELECT u.id,u.display_name AS "displayName",u.is_active AS active,${roleList} AS roles,
       u.must_change_password AS limited,${milliseconds('u.temporary_password_expires_at')} AS "temporaryUntil",
       s.revoked_at IS NOT NULL AS revoked,s.id AS "sessionId",${milliseconds('s.expires_at')} AS expires,
       ${milliseconds('s.last_seen_at')} AS "lastActivity",${milliseconds('clock_timestamp()')} AS now
       FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_sha256=$1 AND s.recovery_epoch=$2
-        AND to_jsonb(s)->>'workstation_id' IS NULL`,
-      [hash, state.epoch]
+        AND ${guard}`,
+      fingerprint === undefined ? [hash, state.epoch] : [hash, state.epoch, fingerprint]
     )
-    return result.rows[0] ?? null
+    const account = result.rows[0]
+    if (
+      fingerprint !== undefined &&
+      account &&
+      (account.roles.length !== 1 || !['OWNER', 'ADMIN'].includes(account.roles[0]!))
+    )
+      return null
+    return account ?? null
   }
   async loginAttempt(id: string, success: boolean, threshold: number, durationMs: number) {
     await this.db().query(

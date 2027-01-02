@@ -12,13 +12,17 @@ export function jwtCodec(dataset: string, key: Buffer = randomBytes(64)): TokenC
       const exp = Math.floor(Math.min(s.expires, Date.now() + 15 * 60_000) / 1000)
       return {
         expires: exp * 1000,
-        token: jwt.sign({ sid: s.digest, station: s.fingerprint, exp }, key, {
-          algorithm: 'HS256',
-          issuer,
-          audience,
-          subject: s.user,
-          jwtid: randomUUID()
-        })
+        token: jwt.sign(
+          { sid: s.digest, station: s.fingerprint, exp, ...(s.position === 'MANAGEMENT' && { management: true }) },
+          key,
+          {
+            algorithm: 'HS256',
+            issuer,
+            audience,
+            subject: s.user,
+            jwtid: randomUUID()
+          }
+        )
       }
     },
     verify(value) {
@@ -34,7 +38,13 @@ export function jwtCodec(dataset: string, key: Buffer = randomBytes(64)): TokenC
           (p.station !== null && typeof p.station !== 'string')
         )
           return null
-        return { sid: p.sid, station: p.station, exp: p.exp, sub: p.sub }
+        return {
+          sid: p.sid,
+          station: p.station,
+          exp: p.exp,
+          sub: p.sub,
+          ...(p.management === true && { management: true as const })
+        }
       } catch {
         return null
       }

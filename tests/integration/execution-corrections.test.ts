@@ -215,6 +215,13 @@ it('EXE-11 retains the original, rolls back report markers and rejects a concurr
   expect(changed.items.filter((item) => item.field !== 'employee')).toEqual(
     confirmed.items.filter((item) => item.field !== 'employee')
   )
+  const priorParts = confirmed.intervals?.[setup.procedure_execution_id]
+  const correctedParts = changed.intervals?.[setup.procedure_execution_id]
+  expect(priorParts?.[0]?.employee).toBe(other.code)
+  expect(correctedParts?.[0]?.employee).toBe('TEST-1')
+  expect(correctedParts?.map(({ start, end }) => [start, end])).toEqual(
+    priorParts?.map(({ start, end }) => [start, end])
+  )
   const old = commands.find((item) => item.field === 'employee')!
   await expect(legacy.confirm('test', old)).rejects.toThrow('STALE_REVISION')
   await legacy.confirm('test', {

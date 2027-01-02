@@ -42,7 +42,10 @@ export function catalogUseCases(d: Dependencies) {
   }
 }
 
-export type CatalogBindings = Omit<Dependencies, 'uow' | 'catalog' | 'uid'> & { loopbackDemo?: boolean }
+export type CatalogBindings = Omit<Dependencies, 'uow' | 'catalog' | 'uid'> & {
+  loopbackDemo?: boolean
+  managementWeb?: boolean
+}
 
 export function composeCatalog(
   uow: PgUnitOfWork,
@@ -50,7 +53,7 @@ export function composeCatalog(
   catalog = new PgCatalogScope(uow.resolve)
 ) {
   const deps = { ...bindings, uow, catalog, uid: randomUUID }
-  const conditions = bindings.loopbackDemo ? new PgConditions(uow.resolve) : null
+  const conditions = bindings.loopbackDemo || bindings.managementWeb ? new PgConditions(uow.resolve) : null
   const handlers = {
     ...catalogUseCases(deps),
     read: new ReadCatalog(deps, conditions),

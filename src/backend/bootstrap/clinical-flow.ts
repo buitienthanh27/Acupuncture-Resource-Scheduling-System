@@ -5,6 +5,7 @@ import type { TransactionContext as Tx } from '../domain/shared/transaction-cont
 import { DomainError } from '../domain/shared/domain-error.js'
 import type { FlowActor, FlowApi } from '../application/contracts/clinical-flow.js'
 import type { webLegacyEntry } from './web-legacy-entry.js'
+import { canReadEntries } from './record-delivery.js'
 import type { WebPeriodPolicy } from './web-periods.js'
 import type { WebClinic } from '../application/ports/clinical/flow.js'
 import type { OrderDependencies } from '../application/ports/clinical/orders.js'
@@ -221,15 +222,36 @@ export function clinicalFlow(
       const { flow, reviews, verification, drafts } = bind(tx, actor)
       if (actor.position === 'RECORDS') {
         const stamp = await flow.read(tx, actor)
-        if (!id) return { ...stamp, assignedDrafts: await drafts.queue(tx, actor) }
+        if (!id)
+          return {
+            ...stamp,
+            assignedDrafts: await drafts.queue(tx, actor),
+            ...(entryTargets && canReadEntries(actor) ? { canListEntryDays: true } : {})
+          }
         const v = await web.store.visit(tx, id, false)
         if (v && v.recipient !== actor.accountId) return { ...stamp, ...(await drafts.detail(tx, actor, id)) }
         if (v && (entryTargets || periodPolicy)) {
-          const detail = await flow.read(tx, actor, id)
           const key = { patientId: v.patientId, courseId: v.courseId }
           const targets = await entryTargets?.(tx, actor, key, stamp.now)
           // Only advertise the assigned course. The list request checks its own grant again.
           const allowed = await periodPolicy?.allows(tx, actor, actor.stationId, key, 'LIST', false)
+          // A dual-role recipient can deliver from RECORDS, never read the
+          // doctor's notes or complete a clinical review through this branch.
+          if (!v.dedicatedRecords) {
+            check(v.recordActive && v.recordId && (allowed || targets != null), 'WORK_NOT_FOUND')
+            return {
+              ...stamp,
+              visitId: id,
+              visitVersion: v.version,
+              courseId: v.courseId,
+              recordId: v.recordId,
+              recordVersion: v.recordVersion,
+              deliveryOnly: true,
+              ...(targets?.length ? { legacyTargets: targets } : {}),
+              ...(allowed ? { periodTarget: key } : {})
+            }
+          }
+          const detail = await flow.read(tx, actor, id)
           return {
             ...detail,
             ...(targets?.length ? { legacyTargets: targets } : {}),

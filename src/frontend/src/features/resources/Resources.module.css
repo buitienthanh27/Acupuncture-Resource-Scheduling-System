@@ -1195,7 +1195,7 @@
     animation: var(--key-cf-open-dialog) var(--motion-dialog) var(--ease-open);
   }
 }
-@media (pointer: coarse), (max-width: 920px) {
+@media (pointer: coarse), (max-width: 1024px) {
   .shell[data-web='true'] .office :is(.heading, .drawer footer, .panelHead) button {
     min-height: 44px;
     min-width: 44px;
@@ -1531,7 +1531,7 @@
     transition: background-color var(--motion-fast);
   }
 }
-@media (pointer: coarse), (max-width: 920px) {
+@media (pointer: coarse), (max-width: 1024px) {
   .office .filters :is(input, select),
   .office .field :is(input, select):not([type='checkbox'], [type='radio']),
   .office .sheet .rowActions button,

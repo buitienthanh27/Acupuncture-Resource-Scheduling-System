@@ -7,11 +7,21 @@ export class PgReadSnapshotRunner implements ReadSnapshotRunner {
   private readonly active = new WeakMap<ReadSnapshotContext, TransactionContext>()
   constructor(private readonly uow: PgUnitOfWork) {}
   // A workstation read locks the account and station, which PostgreSQL forbids in READ ONLY.
-  runWithLocks<T>(work: (tx: TransactionContext) => Promise<T>) {
-    return this.uow.run(async (tx) => {
-      await this.uow.resolve(tx).query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
-      return work(tx)
-    })
+  async runWithLocks<T>(work: (tx: TransactionContext) => Promise<T>) {
+    const read = () =>
+      this.uow.run(async (tx) => {
+        await this.uow.resolve(tx).query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+        return work(tx)
+      })
+    try {
+      return await read()
+    } catch (error) {
+      // A heartbeat may commit after our snapshot was taken but before the
+      // session row was locked. Restart this read once, including all auth
+      // and assignment checks. Commands never run through this reader.
+      if (!(error instanceof Error) || !('code' in error) || error.code !== '40001') throw error
+      return read()
+    }
   }
   transaction(ctx: ReadSnapshotContext) {
     const tx = this.active.get(ctx)

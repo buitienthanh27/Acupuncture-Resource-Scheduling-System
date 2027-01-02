@@ -222,13 +222,19 @@ export class StartSessionStep {
       } = await lockedOrder(d.orders, tx, t.patient, t.visit, t.orderVersion, 'START', clock.at)
       check(order.id === t.order, 'STALE_REVISION')
       const item = order.items.find((x) => x.orderItemId === s.item)
-      const [, run, close, direct] = t.steps
+      const index = t.steps.findIndex((step, i) => {
+        const machine = t.steps[i - 2]
+        return step.kind === 'DIRECT' && machine?.kind === 'MACHINE_RUN' && step.planned < machine.due
+      })
+      const run = t.steps[index - 2],
+        close = t.steps[index - 1],
+        direct = t.steps[index]
       if (
         run?.kind === 'MACHINE_RUN' &&
         close?.kind === 'CLOSEOUT' &&
         direct?.kind === 'DIRECT' &&
         direct.planned < run.due &&
-        (first || (s === direct && running(run)))
+        (first || s.execution === run.execution || (s === direct && running(run)))
       ) {
         check(
           overlap &&
@@ -259,7 +265,10 @@ export class StartSessionStep {
             close,
             close.employee,
             end + close.due - close.planned,
-            Math.max(policy.cleanup, policy.transition),
+            Math.max(
+              t.steps.slice(index + 1).some((x) => x.status === 'PLANNED') ? policy.between : policy.cleanup,
+              policy.transition
+            ),
             end
           )
           approval = overlap

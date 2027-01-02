@@ -1,4 +1,4 @@
-import { claims, qualified, staffWindow } from './availability.js'
+import { claims, qualified, requiresMove, staffWindow } from './availability.js'
 import { byId, minute, type Program, type Schedule, type Snapshot, type Hold } from './model.js'
 
 type Window = {
@@ -36,7 +36,7 @@ export function shiftShortfall(s: Snapshot, program: Program) {
 }
 
 // A conservative opportunity, never a reservation. Require the same ready bed, a single
-// qualified worker and (if needed) a fixed device for the entire uninterrupted interval.
+// qualified worker and (if needed) one device, including its move, for the whole interval.
 function* free(w: Window, holds: readonly Hold[]) {
   let start = w.start
   for (const h of holds) {
@@ -62,7 +62,13 @@ export function gapFinder(s: Snapshot, programs: readonly Program[], targetMinut
   const beds = s.beds
     .filter((b) => b.kind === 'TREATMENT_BED' && b.admin === 'ACTIVE' && b.state === 'READY')
     .sort(byId)
-  const machines = s.machines.filter((m) => m.admin === 'ACTIVE' && m.mobility === 'FIXED_TO_STATION').sort(byId)
+  const machines = s.machines
+    .filter((m) => m.admin === 'ACTIVE')
+    .sort((a, b) => Number(a.mobility === 'PORTABLE_POOL') - Number(b.mobility === 'PORTABLE_POOL') || byId(a, b))
+  const atBed = new Map<string, string>()
+  for (const m of machines) {
+    if (m.mobility === 'PORTABLE_POOL' && m.location && !requiresMove(m, m.location, held)) atBed.set(m.id, m.location)
+  }
   for (const program of [...programs].sort((a, b) => byId({ id: a.packageId }, { id: b.packageId }))) {
     const devices = new Set(program.items.flatMap((item) => (item.device ? [item.device] : [])))
     const needed = requiredMinutes(s, program)
@@ -97,7 +103,9 @@ export function gapFinder(s: Snapshot, programs: readonly Program[], targetMinut
         if (valid) from ??= start
         if (from === undefined || (valid && end !== window.end)) continue
         for (const bed of beds) {
-          const options = devices.size ? machines.filter((m) => m.location === bed.id && devices.has(m.device)) : [null]
+          const options = devices.size
+            ? machines.filter((m) => (m.mobility === 'PORTABLE_POOL' || m.location === bed.id) && devices.has(m.device))
+            : [null]
           for (const m of options)
             windows.push(
               ...free(
@@ -109,7 +117,7 @@ export function gapFinder(s: Snapshot, programs: readonly Program[], targetMinut
                   machine: m?.id ?? null,
                   packageId: program.packageId,
                   packageVersion: program.packageVersion,
-                  requiredMinutes: needed
+                  requiredMinutes: needed + (m && requiresMove(m, bed.id, held) ? s.policy.move : 0)
                 },
                 held
               )
@@ -124,8 +132,16 @@ export function gapFinder(s: Snapshot, programs: readonly Program[], targetMinut
     const planned = schedule.flatMap(claims).sort((a, b) => a.start - b.start)
     let best: Window | null = null,
       durationMinutes = 0
-    for (const w of windows)
-      for (const slot of free(w, planned)) {
+    // A newly planned use invalidates the initial location, even if the
+    // remaining gap is later. Never add the move twice or mutate cached windows.
+    const relocated = new Map<string, string>()
+    for (const h of planned) {
+      const location = h.kind === 'MACHINE' && atBed.get(h.id)
+      if (location) relocated.set(h.id, location)
+    }
+    for (const w of windows) {
+      const move = w.machine && relocated.get(w.machine) === w.bed
+      for (const slot of free(move ? { ...w, requiredMinutes: w.requiredMinutes + s.policy.move } : w, planned)) {
         const duration = Math.floor((slot.end - slot.start) / minute)
         if (details) slots.push(slot)
         if (duration > durationMinutes || (best && duration === durationMinutes && slot.start < best.start)) {
@@ -133,6 +149,7 @@ export function gapFinder(s: Snapshot, programs: readonly Program[], targetMinut
           durationMinutes = duration
         }
       }
+    }
     return {
       ...(details ? { slots } : {}),
       slot: best,

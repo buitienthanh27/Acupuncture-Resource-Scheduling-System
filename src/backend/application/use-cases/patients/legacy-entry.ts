@@ -47,6 +47,8 @@ export class LegacyEntry<Session = string> {
       return revision ? [{ sourceId, field, revision, value: null }] : []
     })
     const seen = new Set<string>()
+    // Handover context combines two independently versioned fields. It is not a field or a receipt.
+    const intervals = new Map<string, { start: number; end: number; employee?: string }[]>()
     const items = [...source.items, ...removed]
       .filter((item) => access.readable.includes(item.field))
       .map((item) => {
@@ -59,6 +61,16 @@ export class LegacyEntry<Session = string> {
           : last.revision === item.revision
             ? 'CONFIRMED'
             : 'RECHECK'
+        if (!lock && item.field === 'time' && 'intervals' in item && item.intervals) {
+          intervals.set(
+            item.sourceId,
+            item.intervals.map(({ start, end, employee }) => ({
+              start,
+              end,
+              ...(employee && access.readable.includes('employee') ? { employee } : {})
+            }))
+          )
+        }
         return {
           sourceId: item.sourceId,
           field: item.field,
@@ -69,7 +81,7 @@ export class LegacyEntry<Session = string> {
           last
         }
       })
-    return { access, target, items }
+    return { access, target, items, intervals }
   }
 
   list(session: Session, target: LegacyTarget) {
@@ -78,7 +90,13 @@ export class LegacyEntry<Session = string> {
 
   async listIn(tx: Tx, session: Session, target: LegacyTarget) {
     const view = await this.snapshot(tx, session, target, false)
-    return { ...view.target, epoch: view.access.epoch, configVersion: view.access.configVersion, items: view.items }
+    return {
+      ...view.target,
+      epoch: view.access.epoch,
+      configVersion: view.access.configVersion,
+      items: view.items,
+      ...(view.intervals.size ? { intervals: Object.fromEntries(view.intervals) } : {})
+    }
   }
 
   async confirm(session: Session, input: ConfirmLegacyEntry) {

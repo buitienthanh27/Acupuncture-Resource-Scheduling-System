@@ -56,8 +56,8 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
-@media (pointer: coarse) {
-  .shell .main button,
+@media (pointer: coarse), (max-width: 1024px) {
+  .shell .main :is(button, select, input:not([type='checkbox'], [type='radio'])),
   .shell.shell > header button {
     min-height: 44px;
   }

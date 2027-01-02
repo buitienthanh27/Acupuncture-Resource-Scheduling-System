@@ -8,7 +8,13 @@ import type { Job } from '../../../../features/clinical/types'
 import { useConfirmation } from '../../../../hooks/useConfirmation'
 import { Icon } from '../../../../features/resources/Art'
 import useLegacyEntry from '../../../../hooks/useLegacyEntry'
-import type { EntryItem, EntryItemKey, EntryViewer, LegacyTarget } from '../../../../types/medical-record.type'
+import type {
+  EntryInterval,
+  EntryItem,
+  EntryItemKey,
+  EntryViewer,
+  LegacyTarget
+} from '../../../../types/medical-record.type'
 import s from './LegacyEntry.module.css'
 
 const entryModes = [
@@ -19,6 +25,43 @@ type EntryMode = (typeof entryModes)[number]['id']
 const noItems: EntryItem[] = []
 const labels = { method: 'Thủ thuật', time: 'Thời gian', employee: 'Mã nhân viên' }
 const status = { PENDING: 'Chờ nhập', RECHECK: 'Cần kiểm lại', CONFIRMED: 'Đã nhập' }
+const segmentDate = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric'
+})
+const segmentTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hourCycle: 'h23',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit'
+})
+
+function IntervalList({ intervals }: { intervals: EntryInterval[] | undefined }) {
+  if (!intervals?.length) return null
+  return (
+    <ul className={s.intervals} aria-label='Thời gian thực hiện theo từng đoạn'>
+      {intervals.map(({ start, end, employee }, i) => {
+        const from = segmentDate.format(start)
+        const to = segmentDate.format(end)
+        return (
+          <li key={i}>
+            {employee && <strong>{employee}</strong>}
+            <span>
+              {from} · {segmentTime.format(start)}
+            </span>
+            <span>
+              – {from !== to && to + ' · '}
+              {segmentTime.format(end)}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 const when = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit',
   month: '2-digit',
@@ -50,11 +93,21 @@ export default function LegacyEntry(props: Props) {
   )
 }
 
-function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: string) => void }) {
+export function EntrySheet(
+  props: Props & {
+    active: LegacyTarget
+    choose: (value: string) => void
+    back?: () => void
+    nextDayVisit?: () => void
+    visitNumber?: number
+  }
+) {
   const { active, choose, job, targets, refresh } = props
   const { view, error, notice, denied, saving, load, confirm } = useLegacyEntry(props, active, refresh)
   const items = view?.items ?? noItems
   const [choice, setChoice] = useState<EntryMode>()
+  const [comparison, compare] = useState<{ item: EntryItem; manual: boolean }>()
+  const inline = comparison && items.includes(comparison.item) ? comparison : undefined
   const editable = items.filter((i) => i.value !== null && i.canConfirm && i.status !== 'CONFIRMED')
   // A correction can be checked against the destination without overwriting the clipboard.
   const mode = choice ?? (editable.some((i) => i.status === 'PENDING') ? 'quick' : 'separate')
@@ -74,7 +127,8 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
       label: t.day.split('-').reverse().join('/') + (sameDay.length > 1 ? ' · Lượt ' + (sameDay.indexOf(t) + 1) : '')
     }
   })
-  const day = days.find((d) => d.key === keyOf(active))!.label
+  const day =
+    days.find((d) => d.key === keyOf(active))!.label + (props.visitNumber ? ' · Lượt ' + props.visitNumber : '')
   const removedCount = items.filter((i) => i.value === null).length
   const alternatives = targets.filter(
     (t) =>
@@ -121,7 +175,16 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
     return () => cancelAnimationFrame(focus)
   }, [items, saving, error, view])
   const patient = job.patientName + ' · ' + job.patientCode
+  function accept(item: EntryItem) {
+    pendingFocus.current = { sourceId: item.sourceId, field: item.field, revision: item.revision }
+    compare(undefined)
+    void confirm(item)
+  }
   function review(item: EntryItem, occurrence: string, manual?: boolean) {
+    if (props.back && manual !== undefined && item.status === 'PENDING' && item.value !== null && item.canConfirm) {
+      compare({ item, manual })
+      return
+    }
     const removed = item.value === null
     ask({
       title: removed ? 'Đã đối chiếu mục chuyển ngày?' : 'Đã nhập vào phần mềm cũ?',
@@ -141,14 +204,23 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
           <p>Xác nhận khi đã kiểm tra bên phần mềm cũ.</p>
         </div>
       ),
-      run: () => {
-        pendingFocus.current = { sourceId: item.sourceId, field: item.field, revision: item.revision }
-        void confirm(item)
-      }
+      run: () => accept(item)
     })
   }
   return (
     <Sheet title='Nhập sang phần mềm cũ' busy={saving} dismiss={() => choose('')}>
+      {props.back && (
+        <div className={s.navigation}>
+          <button disabled={saving} onClick={props.back}>
+            ← Danh sách ngày
+          </button>
+          {props.nextDayVisit && (
+            <button disabled={saving || !!inline || !view} onClick={props.nextDayVisit}>
+              Lượt sau →
+            </button>
+          )}
+        </div>
+      )}
       <div className={s.identity}>
         <strong>{job.patientName}</strong>
         <span>{job.patientCode}</span>
@@ -196,7 +268,7 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
               choose={setChoice}
               label='Cách nhập dữ liệu'
               layout='situation'
-              busy={saving}
+              busy={saving || !!inline}
             />
           )}
           {removedCount > 0 && (
@@ -242,16 +314,58 @@ function EntrySheet(props: Props & { active: LegacyTarget; choose: (value: strin
               return (
                 <section key={id} aria-label={number} className={s.group}>
                   {sources.length > 1 && <h3>{number}</h3>}
-                  {group.map((item) => (
-                    <FieldRow
-                      key={[item.field, item.revision, item.status].join('/')}
-                      index={items.indexOf(item)}
-                      item={item}
-                      disabled={saving}
-                      quick={mode === 'quick'}
-                      review={(manual) => review(item, method && item.field !== 'method' ? method : number, manual)}
-                    />
-                  ))}
+                  <IntervalList intervals={view.intervals?.[id]} />
+                  {group.map((item) =>
+                    inline && inline.item === item && item.value !== null ? (
+                      <div
+                        key={item.field}
+                        className={s.inline}
+                        data-entry-index={items.indexOf(item)}
+                        role='group'
+                        aria-label={'Đối chiếu ' + labels[item.field]}
+                      >
+                        <strong>
+                          {labels[item.field]} · {job.patientCode}
+                        </strong>
+                        {inline.manual ? (
+                          <ManualSelection label={labels[item.field]} value={item.value} />
+                        ) : (
+                          <>
+                            <span role='status'>{item.value}</span>
+                            <small role='status'>Đã chép · Kiểm tra bên phần mềm cũ</small>
+                          </>
+                        )}
+                        <div>
+                          <button
+                            disabled={saving}
+                            onClick={() => {
+                              const index = items.indexOf(item)
+                              compare(undefined)
+                              requestAnimationFrame(() =>
+                                fields.current
+                                  ?.querySelector<HTMLButtonElement>('[data-entry-index="' + index + '"] button')
+                                  ?.focus()
+                              )
+                            }}
+                          >
+                            Hủy
+                          </button>
+                          <button disabled={saving} onClick={() => accept(item)}>
+                            Xác nhận đã nhập
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <FieldRow
+                        key={[item.field, item.revision, item.status].join('/')}
+                        index={items.indexOf(item)}
+                        item={item}
+                        disabled={saving || !!inline}
+                        quick={mode === 'quick'}
+                        review={(manual) => review(item, method && item.field !== 'method' ? method : number, manual)}
+                      />
+                    )
+                  )}
                 </section>
               )
             })}

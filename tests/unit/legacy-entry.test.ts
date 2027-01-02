@@ -34,7 +34,17 @@ function fixture() {
     ...target,
     items: [
       { sourceId: 'service1', field: 'method', revision: 'r1', value: 'method A' },
-      { sourceId: 'service1', field: 'time', revision: 'r1', value: '08:10' },
+      {
+        sourceId: 'service1',
+        field: 'time',
+        revision: 'r1',
+        value: '08:10',
+        intervals: [
+          { start: 1, end: 2, employee: 'E01' },
+          { start: 2, end: 3, employee: 'E02' },
+          { start: 3, end: 4, employee: 'E01' }
+        ]
+      },
       { sourceId: 'service2', field: 'method', revision: 'r1', value: 'method A' },
       { sourceId: 'service1', field: 'hidden', revision: 'r1', value: 'restricted' }
     ]
@@ -90,6 +100,20 @@ function fixture() {
   const confirm = (input: Partial<typeof request> = {}) => use.confirm('active', { ...request, ...input })
   return { source, access, receipts, keys, audit, invalidate, use, list, confirm }
 }
+
+it('POS-18-S5 keeps A → B → A segments together and masks staff when only time is readable', async () => {
+  const f = fixture()
+  f.access.readable = ['time', 'employee']
+  expect((await f.list()).intervals?.service1).toEqual(f.source.items[1]?.intervals)
+  f.access.readable = ['time']
+  expect((await f.list()).intervals?.service1).toEqual([
+    { start: 1, end: 2 },
+    { start: 2, end: 3 },
+    { start: 3, end: 4 }
+  ])
+  f.access.readable = ['method']
+  expect(JSON.stringify(await f.list())).not.toContain('intervals')
+})
 
 it('POS-18-S5 manual comparison needs no clipboard permission, read and copy never attest', async () => {
   const f = fixture()

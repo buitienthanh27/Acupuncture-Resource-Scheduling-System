@@ -5,6 +5,7 @@ export interface WorkViewer {
   position: WorkPosition
   employeeId: string | null
   mayCompleteRecord?: boolean
+  delivery?: readonly string[]
   actions?: readonly string[]
 }
 export interface WorkFilter {

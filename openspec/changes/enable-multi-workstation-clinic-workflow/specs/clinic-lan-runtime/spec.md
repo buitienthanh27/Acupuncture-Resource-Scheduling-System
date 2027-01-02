@@ -51,9 +51,10 @@ Máy chủ SHALL dùng một trang đăng nhập, JWT Access Token và Refresh T
 - **THEN** các phiên cũ bị thu hồi trên cả hai máy, luồng cũ ngừng và lệnh đang soạn không thể ghi bằng quyền cũ
 
 #### Scenario: LAN-03-S3 Phân biệt quản trị máy và quản trị ứng dụng
-- **GIVEN** một máy trạm hợp lệ có phiên quản trị viên
-- **WHEN** người dùng yêu cầu khởi tạo lại Owner hoặc mở khóa phục hồi
-- **THEN** máy chủ từ chối, giữ danh tính Owner và không cấp cho máy trạm bí mật vận hành
+- **GIVEN** Chủ phòng khám hoặc Quản trị đăng nhập trên trạm hợp lệ với phiên quản lý gắn thiết bị, kỳ phục hồi và phiên bản quyền
+- **WHEN** người dùng mở Hệ thống, Danh mục, Nguồn lực hoặc Báo cáo
+- **THEN** máy chủ chỉ phục vụ thao tác trong phạm vi quyền quản lý hiện có
+- **AND** máy chủ từ chối quyền chuyên môn, khởi tạo lại Owner, duyệt thiết bị và mở khóa phục hồi trong phiên này. Giữ bí mật vận hành trên kênh riêng
 
 #### Scenario: LAN-03-S4 Máy dùng chung mất phản hồi khi xác nhận và đăng xuất
 - **GIVEN** T1 vừa xác nhận bước kèm đăng xuất và máy chưa nhận kết quả

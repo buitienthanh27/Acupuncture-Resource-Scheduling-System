@@ -18,7 +18,7 @@ export interface TokenStore {
   replace(tx: TransactionContext, id: string, old: string | null, next: string): Promise<void>
   revoke(tx: TransactionContext, id: string): Promise<void>
 }
-export type AccessClaims = { sub: string; sid: string; station: string | null; exp: number }
+export type AccessClaims = { sub: string; sid: string; station: string | null; exp: number; management?: true }
 export interface TokenCodec {
   verify(value: string): AccessClaims | null
   issue(session: BrowserSession): { token: string; expires: number }

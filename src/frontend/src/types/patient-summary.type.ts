@@ -20,6 +20,8 @@ export interface VisitSummary {
 }
 
 export interface PatientSummary {
+  version: number
+  visitVersion: number
   position: string
   id: string
   visitId: string

@@ -106,7 +106,7 @@ button.resume[data-action='resume']:enabled {
     padding: 6px 9px;
   }
 }
-@media (pointer: coarse), (max-width: 760px) {
+@media (pointer: coarse), (max-width: 1024px) {
   .mode[role='group'] button[aria-pressed] {
     min-height: 44px;
   }

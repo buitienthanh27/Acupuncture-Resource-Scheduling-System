@@ -1,8 +1,9 @@
 import { DomainError } from '../shared/domain-error.js'
-import { claims, mergeBusy } from './availability.js'
+import { available, claims, mergeBusy, withinHours } from './availability.js'
 import { placements, type SearchBudget } from './generate.js'
 import {
   cohort,
+  insertedStep,
   minute,
   onlineEnd,
   type Demand,
@@ -70,7 +71,9 @@ export function score(s: Snapshot, schedule: Schedule, horizon: number): Score {
 // Keep the explanation shown by dispatch identical to the comparison used by the solver.
 export function staffing(plan: Placement) {
   const work = plan.parts.filter((p) => p.kind !== 'MOVE' && p.kind !== 'EXAM')
-  const [, run, , direct] = work
+  const index = insertedStep(work)
+  const run = work[index - 2],
+    direct = work[index]
   const nested = run?.kind === 'MACHINE_RUN' && direct?.kind === 'DIRECT' && direct.start < run.end
   const shared = nested && run.employee === direct.employee
   const whole = work.length > 0 && work.every((p) => p.employee === work[0]!.employee)
@@ -189,6 +192,31 @@ function directItem(v: Demand | undefined) {
     return item
 }
 
+// Search order only. Never hold a resource or delay the head of the queue for this hint.
+function soleDirectOperator(s: Snapshot, next: Demand | undefined, holds: readonly Hold[]) {
+  const item = directItem(next)
+  if (!item || next?.windowKey !== s.windowKey || s.beds.length < 2 || s.employees.length < 2) return
+  const end = s.asOf + item.steps[0]!.durationMinutes * minute
+  const busyUntil = end + Math.max(s.policy.cleanup, s.policy.transition) * minute
+  if (busyUntil > s.shiftEnd) return
+  let sole: string | undefined
+  for (const e of s.employees) {
+    const part = {
+      item: item.id,
+      kind: 'DIRECT' as const,
+      start: s.asOf,
+      end,
+      busyUntil,
+      equipment: null,
+      employee: e.id
+    }
+    if (!withinHours(s, e, part) || !available(e, part, item.procedureId, holds)) continue
+    if (sole !== undefined) return
+    sole = e.id
+  }
+  return sole
+}
+
 function sameDirect(a: Demand, b: Demand | undefined) {
   const x = directItem(a),
     y = directItem(b)
@@ -302,7 +330,42 @@ export function solve(
     let earliest = horizon
     const waiting = v.waitUntil !== null && v.waitUntil > s.asOf
     const check = waiting ? { ...v, waitUntil: null } : v
-    for (const plan of placements(s, check, holds, horizon, budget)) {
+    const immediateFirst = !check.needsExam && (check.items.length > 1 || check.items.some((item) => item.device))
+    function explore(option: Placement) {
+      schedule.push(option)
+      search(i + 1, [...holds, ...claims(option)])
+      schedule.pop()
+      return budget.limited || (stopWhenAllFit && best?.schedule.length === queue.length)
+    }
+    // A busy bed must not consume the budget enumerating future handoffs
+    // before a free bed has even been tried. Start at the proven lower bound.
+    // Descend once before enumerating permutations of that same first visit.
+    if (immediateFirst) {
+      let started = false
+      const spare =
+        !waiting && !check.manual && !check.previousPrimary && !check.prior.length
+          ? soleDirectOperator(s, queue[i + 1], holds)
+          : undefined
+      for (const plan of placements(s, check, holds, horizon, budget, 'now', spare)) {
+        if (invalidPlacement(s, check, plan, holds)) continue
+        if (waiting) {
+          skipped.push({ visit: v.id, reason: 'WAIT_REVIEW' })
+          finish()
+          skipped.pop()
+          return
+        }
+        if (started) options.push(plan)
+        else {
+          started = true
+          if (explore(plan)) return
+        }
+      }
+      if (started) {
+        for (const option of options) if (explore(option)) return
+        return
+      }
+    }
+    for (const plan of placements(s, check, holds, horizon, budget, immediateFirst ? 'later' : 'all')) {
       if (invalidPlacement(s, check, plan, holds)) continue
       if (plan.start < earliest) {
         earliest = plan.start
@@ -333,12 +396,7 @@ export function solve(
     }
     const first = canExchange && parallelChoice(queue, i, options)
     const choices = first ? [first] : distinctBeds && options.length > 1 ? distinctBeds(options, holds) : options
-    for (const option of choices) {
-      schedule.push(option)
-      search(i + 1, [...holds, ...claims(option)])
-      schedule.pop()
-      if (budget.limited || (stopWhenAllFit && best?.schedule.length === queue.length)) return
-    }
+    for (const option of choices) if (explore(option)) return
   }
   search(0, s.holds)
   const exploredCount = s.policy.candidates - budget.left

@@ -57,7 +57,11 @@ type Source = Pick<ReportDependencies, 'access' | 'limit'> & {
     limit: number
   ): Promise<{
     records: readonly ServiceRecord[]
-    names?: Record<string, string>
+    names?: {
+      employees: ReadonlyMap<string, string>
+      procedures: ReadonlyMap<string, string>
+      machines: ReadonlyMap<string, string>
+    }
     machines: Readonly<Awaited<ReturnType<typeof machineValueLines>>>
     changes: readonly PriceChangeRow[]
   }>
@@ -178,7 +182,9 @@ export async function issueServiceReport(
 
 async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation: boolean): Promise<ValueReport> {
   if (dayNumber(from) > dayNumber(to)) throw new DomainError('INVALID_DATE')
-  const { records, changes, machines, names = {} } = await d.load(tx, from, to, d.limit + 1)
+  const { records, changes, machines, names } = await d.load(tx, from, to, d.limit + 1)
+  const employeeLabel = (id: string) => names?.employees.get(id) ?? id
+  const procedureLabel = (id: string) => names?.procedures.get(id) ?? id
   if (records.length + machines.length > d.limit || changes.length > d.limit)
     throw new DomainError('EXPORT_LIMIT_EXCEEDED')
   const days = new Map<string, Totals>()
@@ -209,7 +215,7 @@ async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation
     }
     const entry = {
       day,
-      service,
+      service: key.kind === 'PROCEDURE' ? procedureLabel(service) : service,
       id: source.id,
       amountVnd,
       ...(record.heldPriceStart !== undefined && source.kind === 'PROCEDURE'
@@ -254,7 +260,7 @@ async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation
     details.push({
       day,
       id: machine.useId,
-      service: 'Máy · ' + (names[machine.machineId] ?? machine.machineId),
+      service: 'Máy · ' + (names?.machines.get(machine.machineId) ?? machine.machineId),
       amountVnd: machine.amountVnd,
       ...(allocation ? { people: [], recipients: [] } : {})
     })
@@ -270,11 +276,10 @@ async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation
     details: details
       .map((row) => ({
         ...row,
-        service: names[row.service] ?? row.service,
         ...(row.people
           ? {
-              people: row.people.map((id) => names[id] ?? id),
-              recipients: row.recipients!.map((id) => names[id] ?? id)
+              people: row.people.map(employeeLabel),
+              recipients: row.recipients!.map(employeeLabel)
             }
           : {})
       }))
@@ -282,10 +287,10 @@ async function aggregate(d: Source, tx: Tx, from: string, to: string, allocation
     days: [...days.keys()].sort().map((day) => ({ day, totals: days.get(day)! })),
     methods: [...methods.keys()]
       .sort()
-      .map((service) => ({ service: names[service] ?? service, totals: methods.get(service)! })),
+      .map((service) => ({ service: procedureLabel(service), totals: methods.get(service)! })),
     ...(allocation
       ? {
-          people: people.map((p) => ({ ...p, employeeId: names[p.employeeId] ?? p.employeeId })),
+          people: people.map((p) => ({ ...p, employeeId: employeeLabel(p.employeeId) })),
           unassignedVnd: String(unassigned)
         }
       : {}),

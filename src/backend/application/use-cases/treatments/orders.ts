@@ -1,5 +1,5 @@
 import { nextBasis, type OrderScope, type OrderBase } from '../../../domain/clinical/order-draft.js'
-import { phaseApproval } from '../../../domain/clinical/phase-approval.js'
+import { orderedPair, phaseApproval } from '../../../domain/clinical/phase-approval.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import {
   confirmDiagnosis,
@@ -349,11 +349,11 @@ export class ConfirmOrder {
         let runWithDirect: Pair | undefined
         if (input.runWithDirect) {
           const [a, b] = input.runWithDirect
-          const [machine, direct] = items
-          const rule = phaseApproval(catalog, policy.concurrentPairs, pkg, items, input)
+          const pair = orderedPair(items, input.runWithDirect, (item) => item.procedureId)
+          const [machine, direct] = pair
+          const rule = phaseApproval(catalog, policy.concurrentPairs, pkg, pair, input)
           requireFact(
-            items.length === 2 &&
-              a !== b &&
+            a !== b &&
               machine?.procedureId === a &&
               direct?.procedureId === b &&
               machine.method.steps.map((s) => s.stepKind).join(',') === 'SETUP_DIRECT,MACHINE_RUN,CLOSEOUT' &&

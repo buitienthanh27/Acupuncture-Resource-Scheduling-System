@@ -1,26 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import './native-dialog'
+import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { CourseRecord, doctorTask } from '../../src/frontend/src/components/CourseRecord'
 import medicalRecordApi, { coursePath } from '../../src/frontend/src/apis/medical-record.api'
 import RecordQueue from '../../src/frontend/src/pages/MedicalRecords/components/RecordQueue'
 import type { ClosureDocument, Detail, Job } from '../../src/frontend/src/features/clinical/types'
 
-// jsdom has the element, but no native dialog methods. Chrome covers Escape and focus return.
-beforeAll(() => {
-  const prototype = HTMLDialogElement.prototype
-  if (typeof prototype.showModal === 'function') return
-  prototype.showModal = function () {
-    this.open = true
-  }
-  prototype.close = function () {
-    this.open = false
-  }
-  return () => {
-    Reflect.deleteProperty(prototype, 'showModal')
-    Reflect.deleteProperty(prototype, 'close')
-  }
-})
 afterEach(cleanup)
 const item: Job = {
   id: 'r',

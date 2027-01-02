@@ -8,10 +8,12 @@ import RecordPatientHeader from './components/RecordPatientHeader'
 import LegacyEntry from './components/LegacyEntry'
 import PeriodReview from './components/PeriodReview'
 import RecordQueue from './components/RecordQueue'
+import DayEntries from './components/DayEntries'
 import s from '../../features/clinical/Clinical.module.css'
 import r from './MedicalRecords.module.css'
 
 interface Props {
+  entryRefresh?: number
   jobs: Job[]
   selected: string
   target: Job | undefined
@@ -26,6 +28,7 @@ interface Props {
 }
 
 export default function MedicalRecords({
+  entryRefresh,
   jobs,
   selected,
   target,
@@ -47,9 +50,48 @@ export default function MedicalRecords({
     source.recordVersion === target.version
       ? source
       : undefined
+  const deliveryActions = current && target && (
+    <>
+      {current?.periodTarget && current.periodTarget.courseId === current.courseId && (
+        <PeriodReview
+          key={[viewer, current.epoch, target.id, current.courseId, current.periodTarget.patientId].join(':')}
+          viewer={viewer}
+          csrfToken={csrfToken}
+          target={current.periodTarget}
+          epoch={current.epoch}
+          job={target}
+          reviews={current.recordHistory?.reviews ?? []}
+          refresh={current.now}
+          busy={busy}
+        />
+      )}
+      {current?.legacyTargets?.length ? (
+        <LegacyEntry
+          key={[viewer, current.epoch, target.id].join(':')}
+          viewer={viewer}
+          csrfToken={csrfToken}
+          targets={current.legacyTargets}
+          job={target}
+          refresh={current.now}
+          busy={busy}
+        />
+      ) : null}
+    </>
+  )
   return (
     <div className={s.split + ' ' + r.recordColumns} data-selected={!!target}>
-      <RecordQueue jobs={jobs} selected={selected} busy={busy} pick={pick} />
+      <RecordQueue jobs={jobs} selected={selected} busy={busy} pick={pick}>
+        {entryRefresh !== undefined && (
+          <DayEntries
+            key={viewer}
+            jobs={jobs}
+            busy={busy}
+            refresh={entryRefresh}
+            viewer={viewer}
+            csrfToken={csrfToken}
+          />
+        )}
+      </RecordQueue>
       <section className={s.panel} aria-label='Chi tiết hồ sơ'>
         {!target ? (
           <div className={s.empty}>
@@ -64,31 +106,10 @@ export default function MedicalRecords({
         ) : (
           <>
             <RecordPatientHeader job={target} busy={busy} back={() => pick('')}>
-              {current && <PatientSummaryPanel visitId={target.visitId} code={target.patientCode} />}
-              {current?.periodTarget && current.periodTarget.courseId === current.courseId && (
-                <PeriodReview
-                  key={[viewer, current.epoch, target.id, current.courseId, current.periodTarget.patientId].join(':')}
-                  viewer={viewer}
-                  csrfToken={csrfToken}
-                  target={current.periodTarget}
-                  epoch={current.epoch}
-                  job={target}
-                  reviews={current.recordHistory?.reviews ?? []}
-                  refresh={current.now}
-                  busy={busy}
-                />
+              {current && !current.deliveryOnly && (
+                <PatientSummaryPanel visitId={target.visitId} code={target.patientCode} />
               )}
-              {current?.legacyTargets?.length ? (
-                <LegacyEntry
-                  key={[viewer, current.epoch, target.id].join(':')}
-                  viewer={viewer}
-                  csrfToken={csrfToken}
-                  targets={current.legacyTargets}
-                  job={target}
-                  refresh={current.now}
-                  busy={busy}
-                />
-              ) : null}
+              {!current?.deliveryOnly && deliveryActions}
             </RecordPatientHeader>
             {!detailError && source?.visitId === target.visitId && source.assistance ? (
               <BookReply
@@ -99,6 +120,16 @@ export default function MedicalRecords({
                 draft={draft}
                 key={target.visitId + '-' + source.assistance.version}
               />
+            ) : current?.deliveryOnly ? (
+              <section className={r.delivery} aria-label='Chuyển dữ liệu'>
+                <h3>Chuyển dữ liệu</h3>
+                {current.periodTarget || current.legacyTargets?.length ? (
+                  <div>{deliveryActions}</div>
+                ) : (
+                  <p>Chưa có thủ thuật hoàn tất để đối chiếu.</p>
+                )}
+                <p>Kiểm và hoàn thiện hồ sơ ở Bàn khám.</p>
+              </section>
             ) : current ? (
               <CourseRecord
                 key={[

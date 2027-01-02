@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import './native-dialog'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import LoadingSkeleton from '../../src/frontend/src/components/LoadingSkeleton'
@@ -77,6 +78,44 @@ const data: Detail = {
     { ...step, id: 'direct', method: 'Cứu', kind: 'DIRECT', started: 40000, deadline: 100000, canFinish: true }
   ]
 }
+
+it('KTV chọn lý do bằng tay, không ghi đè nội dung đã sửa, không dùng nháp sau khi phân công đổi', () => {
+  const send = vi.fn()
+  const props = { job, control: { busy: false, refresh: vi.fn(), send } }
+  const { rerender } = render(<Technician {...props} data={data} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất Trực tiếp' }))
+  const submit = screen.getByRole('button', { name: 'Xác nhận hoàn tất' }) as HTMLButtonElement
+  const reason = screen.getByLabelText('Lý do hoàn tất sớm') as HTMLTextAreaElement
+  expect(submit.disabled).toBe(true)
+  expect(reason.value).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: 'Không cần chờ hỗ trợ' }))
+  expect(reason.value).toBe('Không cần chờ hỗ trợ')
+  expect(submit.disabled).toBe(false)
+  fireEvent.change(reason, { target: { value: 'Căn cứ riêng' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Đã có người hỗ trợ' }))
+  expect(reason.value).toBe('Căn cứ riêng')
+  rerender(<Technician {...props} data={{ ...data, sessionVersion: 3 }} />)
+  expect(screen.queryByLabelText('Lý do hoàn tất sớm')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Xác nhận hoàn tất' })).toBeNull()
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('Tới hạn khi đang nhập không tự kết thúc và không gửi lý do hoàn tất sớm', () => {
+  vi.useFakeTimers()
+  const send = vi.fn()
+  render(<Technician job={job} control={{ busy: false, refresh: vi.fn(), send }} data={data} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất Trực tiếp' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Không cần chờ hỗ trợ' }))
+  act(() => vi.advanceTimersByTime(32000))
+  expect(send).not.toHaveBeenCalled()
+  expect(screen.queryByLabelText('Lý do hoàn tất sớm')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn tất' }))
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    data,
+    { action: 'COMPLETE_STEP', visitId: 'v', sessionVersion: 2, stepId: 'direct' },
+    expect.anything()
+  )
+})
 
 it('Từng pha giữ mốc máy chủ, quá giờ chỉ nhắc kiểm tra và chỉ gửi bước được chọn', () => {
   vi.useFakeTimers()

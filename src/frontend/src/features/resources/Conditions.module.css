@@ -279,7 +279,7 @@
     opacity: 0.6;
   }
 }
-@media (pointer: coarse), (max-width: 920px) {
+@media (pointer: coarse), (max-width: 1024px) {
   .page :is(.header, .actions) button,
   .page .search select,
   .choice button {

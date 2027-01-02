@@ -74,6 +74,17 @@ it('POS-01-S3 rejects wrong, missing, inactive or unsuitable links without chang
 })
 
 it('POS-28-S1 distinguishes guidance from treatment, and proxy permission from ordinary guidance', () => {
+  expect(() => selectPosition('account', grants, 'GUIDE', null)).toThrow('INVALID_EMPLOYEE_LINK')
+  expect(() => selectPosition('account', grants, 'GUIDE', { ...employee, active: false })).toThrow(
+    'INVALID_EMPLOYEE_LINK'
+  )
+  expect(selectPosition('account', grants, 'GUIDE', { ...employee, canTreat: false, canExamine: false })).toMatchObject(
+    {
+      employeeId: employee.employeeId,
+      canMeasure: false,
+      mayConfirmForOther: false
+    }
+  )
   const guide = selectPosition('account', grants, 'GUIDE', employee)
   requireAssignedPosition(guide, 'GUIDE', 'staff')
   expect(() => requireAssignedPosition(guide, 'TECHNICIAN', 'staff')).toThrow('FORBIDDEN')

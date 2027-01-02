@@ -47,6 +47,24 @@
 .group h3 {
   padding: 8px 0;
 }
+.intervals {
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cf-secondary);
+}
+.intervals li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.intervals strong {
+  color: var(--cf-text);
+}
 .row {
   display: grid;
   gap: 8px;
@@ -207,7 +225,42 @@
     display: none;
   }
 }
-.check textarea {
+.navigation {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.navigation button {
+  min-height: 44px;
+  padding-inline: 9px;
+  color: var(--cf-green);
+}
+.inline {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--cf-tint);
+  border-radius: var(--cf-radius);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.inline > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.inline button {
+  min-height: 44px;
+  white-space: normal;
+}
+.inline button:last-child {
+  flex: 1;
+  background: var(--cf-green);
+  color: white;
+}
+.check textarea,
+.inline textarea {
   width: 100%;
   box-sizing: border-box;
   padding: 10px;

@@ -1,5 +1,6 @@
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import SearchSelect from '../../components/SearchSelect'
+import { unavailableChoices } from './dispatchLabels'
 import { useEffect, useState } from 'react'
 import { useEditorState } from '../account/EditorMemory'
 import { useConfirmation } from '../../hooks/useConfirmation'
@@ -163,10 +164,12 @@ export function ManualAssignment({
   const bed = beds.find((x) => x.id === choice.bed)
   const machines = data.machines.filter((m) => option?.machines.includes(m.id))
   const missing = !!option?.machineRequired && !machines.length
-  const enabled = !recovered && !!bed && !!option && !missing && !stale && !!patient && can(data, 'ALLOCATE')
+  const invalid = option && unavailableChoices(choice, option, data.technicians, staff, machines)
+  const enabled =
+    !recovered && !!bed && !!option && !missing && !stale && !invalid && !!patient && can(data, 'ALLOCATE')
   const result = useManualPreview(selection, enabled, preview)
   const proposal = result?.value
-  const participant = (id: string) => data.staff.find((t) => t.id === id)?.name
+  const participant = (id: string) => data.staff.find((t) => t.id === id)?.name ?? 'Cần đối chiếu nhân viên'
   function change(changes: Partial<ManualChoice>) {
     mark(true)
     draft(true)
@@ -236,7 +239,7 @@ export function ManualAssignment({
         <SearchSelect value={choice[key] ?? ''} onChange={(e) => change({ [key]: e.target.value || null })}>
           <option value=''>Chọn người phù hợp theo lịch</option>
           {(key === 'employee' ? staff : data.technicians).map((t) => (
-            <option key={t.id} value={t.id}>
+            <option key={t.id} value={t.id} data-search={t.code}>
               {t.name}
             </option>
           ))}
@@ -295,7 +298,14 @@ export function ManualAssignment({
             )}
           </fieldset>
           <div aria-live='polite' className={w.preview}>
-            {recovered || stale || failed ? (
+            {invalid ? (
+              <>
+                <p role='alert'>Nhân viên hoặc máy đã chọn không còn phù hợp.</p>
+                <button disabled={control.busy} onClick={() => change(invalid)}>
+                  Bỏ lựa chọn không hợp lệ
+                </button>
+              </>
+            ) : recovered || stale || failed ? (
               <>
                 <p>
                   {recovered ? 'Đã khôi phục nháp.' : stale ? 'Lịch đã thay đổi.' : 'Chưa xác nhận được kết quả.'} Kiểm

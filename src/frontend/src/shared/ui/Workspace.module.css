@@ -148,7 +148,7 @@ button.more[aria-haspopup='menu'] {
     }
   }
 }
-@media (pointer: coarse), (max-width: 920px) {
+@media (pointer: coarse), (max-width: 1024px) {
   button.more[aria-haspopup='menu'],
   .menu [role='menuitem'] {
     min-height: 44px;

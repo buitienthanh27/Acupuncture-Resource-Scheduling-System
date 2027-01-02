@@ -9,6 +9,11 @@ import { periodWorkbook } from '../infrastructure/excel/daily-workbook.js'
 
 const fields = ['method', 'employee', 'time'] as const
 
+export const canReadEntries = (actor: Pick<FlowActor, 'position' | 'delivery' | 'actions'>) =>
+  actor.position === 'RECORDS' &&
+  (!actor.actions || actor.actions.includes('READ_DETAIL')) &&
+  fields.some((field) => actor.delivery?.includes('ENTRY_' + field.toUpperCase() + '_READ'))
+
 export function recordDelivery(pg: PgUnitOfWork) {
   const scope = new PgDeliveryScope(pg.resolve)
   const legacy: LegacyFieldPolicy = async (tx, { actor, stationId }, key, lock) => {
@@ -41,8 +46,6 @@ export function recordDelivery(pg: PgUnitOfWork) {
     trustedPeriodSave: () => false
   }
   const courseRead = (tx: TransactionContext, actor: FlowActor, key: PeriodCourseKey) =>
-    actor.position === 'RECORDS' && actor.delivery?.some((k) => k.startsWith('ENTRY_') && k.endsWith('_READ'))
-      ? scope.assigned(tx, actor.accountId, key, false)
-      : Promise.resolve(false)
+    canReadEntries(actor) ? scope.assigned(tx, actor.accountId, key, false) : Promise.resolve(false)
   return { legacy, period, courseRead }
 }

@@ -34,8 +34,9 @@ interface Handlers {
   periods: express.Router
   patientImages?: express.Router
   importEnabled(tx: TransactionContext): Promise<boolean>
-  administration: express.Router
-  templates: express.Router
+  administration?: express.Router
+  management?: express.Router
+  templates?: express.Router
   flow: FlowApi<TransactionContext>
   station: CheckWorkstation
   login: WebLogin
@@ -146,6 +147,15 @@ export function webAccessRouter(
     })
   })
   router.use(browserRoutes(tokens, !!local))
+  if (api.management) {
+    const management = api.management
+    router.use((req, res, next) => {
+      if (!res.locals.management || req.path === '/auth/login' || req.path === '/system/startup') return next()
+      const viewer = req.get('X-ClinicFlow-Viewer')
+      if (viewer && viewer !== res.locals.credential.subject) throw new DomainError('UNAUTHENTICATED')
+      management(req, res, next)
+    })
+  }
   if (local)
     router.use(['/system', '/role-templates'], async (_req, res, next) => {
       if (!res.locals.credential.fingerprint) return next()
@@ -168,8 +178,7 @@ export function webAccessRouter(
   router.use(api.legacyEntry)
   router.use(api.periods)
   if (api.patientImages) router.use('/patient-images', api.patientImages)
-  router.use(api.templates)
-  if (local) router.use(api.administration)
+  if (local && api.templates && api.administration) router.use(api.templates, api.administration)
   if (local)
     router.use((req, res, next) => {
       if (req.path === '/auth/login' || res.locals.credential.fingerprint) return next()
@@ -238,6 +247,8 @@ export function webAccessRouter(
       position: result.position,
       id: item.id,
       visitId: item.visitId,
+      visitVersion: item.visitVersion,
+      version: item.version,
       patientCode: item.patientCode,
       patientName: item.patientName,
       summary: item.summary

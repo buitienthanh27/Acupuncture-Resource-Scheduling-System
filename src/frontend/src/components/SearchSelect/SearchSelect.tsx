@@ -8,6 +8,18 @@ type Props = Omit<ComponentPropsWithoutRef<'select'>, 'multiple' | 'size'>
 
 // Keep the form's select, constraints and change handler as the single source of truth.
 export default function SearchSelect({ children, ...props }: Props) {
+  const select = useRef<HTMLSelectElement>(null)
+  const [missing, setMissing] = useState(false)
+  // React falls back to the first enabled option if a controlled ID disappears.
+  // Keep the draft untouched, but never display or submit a different entity.
+  useLayoutEffect(() => {
+    const field = select.current!
+    const stale = props.value != null && props.value !== '' && field.value !== String(props.value)
+    if (stale !== missing) setMissing(stale)
+    if (stale || missing)
+      field.setCustomValidity(stale ? 'Mục đã chọn không còn trong danh sách. Vui lòng chọn lại.' : '')
+    if (stale && missing) field.selectedIndex = field.options.length - 1
+  }, [props, missing, children])
   const [picker, open] = useState<{ field: HTMLSelectElement; query: string; keyboard: boolean }>()
   if (picker && props.disabled) open(undefined)
   function start(field: HTMLSelectElement, query = '', keyboard = false) {
@@ -19,6 +31,8 @@ export default function SearchSelect({ children, ...props }: Props) {
     <>
       <select
         {...props}
+        ref={select}
+        aria-invalid={missing || props['aria-invalid']}
         aria-haspopup='dialog'
         aria-expanded={!!picker}
         data-search-select=''
@@ -39,6 +53,11 @@ export default function SearchSelect({ children, ...props }: Props) {
         }}
       >
         {children}
+        {missing && (
+          <option value='' disabled hidden>
+            Cần chọn lại
+          </option>
+        )}
       </select>
       {picker && !props.disabled && <Picker {...picker} dismiss={() => open(undefined)} />}
     </>
@@ -61,18 +80,20 @@ function Picker({
   const list = useId()
   const outside = useOutside(dialog, dismiss)
   const [options] = useState(() =>
-    Array.from(field.options, (option) => {
-      const group = option.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : ''
-      return {
-        option,
-        group,
-        label: option.label,
-        value: option.value,
-        index: option.index,
-        disabled: option.matches(':disabled'),
-        key: normalizeSearch([group, option.label, option.dataset.search].join(' '))
-      }
-    })
+    Array.from(field.options)
+      .filter((option) => !option.hidden)
+      .map((option) => {
+        const group = option.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : ''
+        return {
+          option,
+          group,
+          label: option.label,
+          value: option.value,
+          index: option.index,
+          disabled: option.matches(':disabled'),
+          key: normalizeSearch([group, option.label, option.dataset.search].join(' '))
+        }
+      })
   )
   const [text, search] = useState(query)
   const [cursor, move] = useState(query ? -1 : field.selectedIndex)

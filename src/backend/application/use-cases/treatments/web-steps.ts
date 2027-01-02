@@ -163,7 +163,12 @@ export class PerformWebStep {
         Math.max(now + 1, s.start + s.due - s.planned) +
         (s.kind === 'MACHINE_RUN'
           ? 0
-          : Math.max(policy.transition, t.steps.at(-1) === s ? policy.cleanup : policy.between)) *
+          : Math.max(
+              policy.transition,
+              t.steps.some((x) => x !== s && !['COMPLETED', 'SKIPPED'].includes(x.status))
+                ? policy.between
+                : policy.cleanup
+            )) *
           60000
       check(
         recipients.includes(input.recipientId) &&
@@ -236,14 +241,15 @@ export class PerformWebStep {
       const { policy } = await orders.resources.configuration(tx)
       check(policy, 'POLICY_UNAVAILABLE')
       const i = t.steps.indexOf(step)
-      const next = t.steps.slice(i + 1).find((s) => s.status !== 'SKIPPED')
+      const next = t.steps.slice(i + 1).find((s) => s.status !== 'SKIPPED' && s.status !== 'COMPLETED')
       const run =
         step.kind === 'DIRECT' ? t.steps.find((x) => x.kind === 'MACHINE_RUN' && x.status === 'IN_PROGRESS') : undefined
       if (run) {
         const close = t.steps.find((x) => x.kind === 'CLOSEOUT' && x.execution === run.execution)
         check(run.start !== null && close, 'INVALID_STEP')
         const end = run.start + run.due - run.planned
-        const release = end + close.due - close.planned + Math.max(policy.cleanup, policy.transition) * 60000
+        const release =
+          end + close.due - close.planned + Math.max(next ? policy.between : policy.cleanup, policy.transition) * 60000
         check(
           hours.some((h) => h.id === run.employee && h.treat && covers(h, now, end)) &&
             hours.some((h) => h.id === close.employee && h.treat && covers(h, end, release)),
@@ -252,13 +258,11 @@ export class PerformWebStep {
       }
       const buffer = run
         ? Math.max(policy.between, policy.transition)
-        : step.kind === 'CLOSEOUT' && (!next || next.status === 'COMPLETED')
-          ? Math.max(policy.cleanup, policy.transition)
-          : next
-            ? step.execution === next.execution
-              ? 0
-              : policy.between
-            : policy.cleanup
+        : next
+          ? step.execution === next.execution
+            ? 0
+            : policy.between
+          : policy.cleanup
       check(
         hours.some(
           (h) =>

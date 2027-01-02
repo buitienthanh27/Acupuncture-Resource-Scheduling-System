@@ -45,7 +45,8 @@ import { ReadWorklist } from '../application/use-cases/patients/worklist.js'
 import express from 'express'
 import { webEndpoint, type WebEndpoint } from '../config/web.js'
 import type { PgUnitOfWork } from '../infrastructure/database/pg-unit-of-work.js'
-import { PgIdentityScope } from '../infrastructure/repositories/identity/identity.js'
+import { PgIdentityScope, type Binding } from '../infrastructure/repositories/identity/identity.js'
+import { webManagement } from './web-management.js'
 import { PgWorkstationScope } from '../infrastructure/repositories/identity/workstations.js'
 import { PgSystemAudit } from '../infrastructure/repositories/identity/system-audit.js'
 import { PgCatalogScope } from '../infrastructure/repositories/resources/pg-catalog.js'
@@ -107,10 +108,11 @@ export function composeWebAccess(
     })
   }
   const events = local?.events ?? new BoardEvents()
-  const scope = new PgIdentityScope(uow.resolve, async (tx, lock) => {
+  const readBinding: Binding = async (tx, lock) => {
     const state = await resources.forTransaction(tx).operations(lock)
     return { id: state.datasetId, recovery: state.recovery, epoch: state.epoch }
-  })
+  }
+  const scope = new PgIdentityScope(uow.resolve, readBinding)
   const deps: WebDependencies = {
     ...limits,
     uow,
@@ -273,7 +275,17 @@ export function composeWebAccess(
   const admin = new PgWebAdmin(uow.resolve)
   const accounts = new SaveWebAccount(deps, admin, templates)
   const recordDesk = new RecordDeskHandover(deps, switches, jobs, recipients)
-  const settings = new WorkflowSettings(deps, switches, new PgOrderDrafts(uow.resolve))
+  const controls = (access: WebDependencies) => ({
+    administration: webAdminRouter(
+      new ReadDirectory(access, admin),
+      new SaveWebAccount(access, admin, templates),
+      new ActiveSessions(access, admin),
+      new WorkflowSettings(access, switches, new PgOrderDrafts(uow.resolve)),
+      new RecordDeskHandover(access, switches, jobs, recipients),
+      () => events.publish()
+    ),
+    templates: templateRouter(new ListTemplates(access, templates), new ManageTemplate(access, templates))
+  })
   const defaults = recordDelivery(uow)
   const periods = periodPolicy ?? defaults.period
   const entry = webLegacyEntry(
@@ -288,15 +300,7 @@ export function composeWebAccess(
   const router = webAccessRouter(
     host,
     {
-      administration: webAdminRouter(
-        new ReadDirectory(deps, admin),
-        accounts,
-        new ActiveSessions(deps, admin),
-        settings,
-        recordDesk,
-        () => events.publish()
-      ),
-      templates: templateRouter(new ListTemplates(deps, templates), new ManageTemplate(deps, templates)),
+      ...(local ? controls(deps) : { management: webManagement(uow, deps, readBinding, resources, events, controls) }),
       importEnabled: async (tx) => (await switches.read(tx, false)).history,
       workbook: webHistory(uow, deps, sessions, resources, () => events.publish()),
       legacyEntry: entry.router,

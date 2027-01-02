@@ -574,7 +574,7 @@
     font-size: 11px;
   }
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 1024px) {
   .workspace .tools :is(button, a),
   .workspace .bar :is(button, select),
   .workspace .proposal button,

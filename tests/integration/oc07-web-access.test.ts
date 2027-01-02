@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Pool } from 'pg'
 import { PgRecordPeriods } from '../../src/backend/infrastructure/repositories/identity/record-periods.js'
-import { afterAll, beforeAll, beforeEach, afterEach, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { PgExportLog } from '../../src/backend/infrastructure/repositories/identity/export-log.js'
 import { historyLine, workbook } from '../history-fixture.js'
 import * as files from '../../src/backend/infrastructure/excel/history-workbook.js'
@@ -34,6 +34,7 @@ import { PgDispatchLease } from '../../src/backend/infrastructure/database/pg-di
 import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
 import { secrets } from '../../src/backend/infrastructure/security/argon.js'
 import { fixture } from './catalog-fixture.js'
+import { checkClinicalRelations } from './clinical-relations.js'
 import { testDatabase } from './provider.js'
 import { checkLegacyReceipts, checkTreatmentDays, legacyTarget, checkPeriodRace } from './period-reconciliation.js'
 
@@ -160,6 +161,7 @@ beforeAll(async () => {
     await client.query(await readMigration('095_report_windows'))
     await client.query(await readMigration('096_service_values'))
     await client.query(await readMigration('097_patient_identity_images'))
+    await client.query(await readMigration('098_management_sessions'))
     expect((await client.query(stepSnapshot)).rows).toEqual(previousSteps)
     expect((await client.query('SELECT 1 FROM treatment_session_steps WHERE order_version IS NOT NULL')).rowCount).toBe(
       0
@@ -344,6 +346,94 @@ it('LAN-05-S1 migration leaves legacy accounts and Owner unchanged, clears sessi
   expect((await api(tls.a, 'login', {}, { ...credentials, username: 'former' })).status).toBe(403)
 })
 
+it('LAN-03-S2/S3/S7 confines HTTPS management to an approved station and the four management modules', async () => {
+  const input = { username: 'owner', password }
+  expect((await api(tls.b, 'login', {}, input)).status).toBe(403)
+  expect((await api(tls.a, 'login', {}, { ...input, position: 'DOCTOR' })).status).toBe(403)
+  expect((await api(tls.a, 'login', {}, { ...credentials, position: 'MANAGEMENT' })).status).toBe(422)
+  expect((await api(tls.a, 'login', {}, { ...input, username: 'former' })).status).toBe(403)
+  const staff = await login(tls.a)
+  const response = await api(tls.a, 'login', {}, input)
+  const manager = cookies(response)
+  expect(JSON.parse(response.text)).toMatchObject({ management: true })
+  expect((await api(tls.a, 'me', staff)).status).toBe(401)
+  const me = JSON.parse((await api(tls.a, 'me', manager)).text)
+  expect(me).toMatchObject({ id: owner, roles: ['OWNER'], management: true })
+  expect(me.position).toBeUndefined()
+  const read = (route: string) => call(host.port, tls.a, '/api/v1/' + route, { ...base, ...manager })
+  for (const route of [
+    'system/accounts',
+    'system/settings',
+    'system/sessions',
+    'system/features',
+    'role-templates',
+    'resources/staffing',
+    'resources/stations',
+    'catalog',
+    'catalog/conditions',
+    'reports/kpis?date=2026-12-22',
+    'reports/daily-executions?date=2026-12-22'
+  ]) {
+    const result = await read(route)
+    expect(result.status, route + ' ' + result.text.slice(0, 120)).toBe(200)
+  }
+  for (const route of ['worklist', 'flow', 'clinical-reviews', 'ops/recovery', 'patient-images/access']) {
+    expect((await read(route)).status, route).toBe(403)
+  }
+  for (const route of ['owner/recover', 'owner/initialize', 'workstations/approve', 'active-role']) {
+    expect((await api(tls.a, route, manager, { position: 'DOCTOR' })).status, route).toBe(403)
+  }
+  await expect(
+    web.administration.register.execute(digest(manager), tls.b.fingerprint, Date.now() + 3600000)
+  ).rejects.toThrow('UNAUTHENTICATED')
+  expect((await api(tls.a, 'logout', { Cookie: manager.Cookie }, {})).status).toBe(403)
+  await approveB()
+  expect((await api(tls.b, 'me', manager)).status).toBe(401)
+  await login(tls.a)
+  expect((await read('system/accounts')).status).toBe(401)
+  const again = cookies(await api(tls.a, 'login', {}, input))
+  await web.administration.revoke.execute(adminDigest, tls.a.fingerprint)
+  expect((await api(tls.a, 'me', again)).status).toBe(401)
+}, 30000)
+
+it('LAN-03-S2/S3 keeps ADMIN separate from Owner and removes access when the role is withdrawn', async () => {
+  const id = randomUUID()
+  await db.pool.query(
+    "INSERT INTO users (id,username,display_name,password_hash,must_change_password) SELECT $1,'cfmanager','Manager',password_hash,false FROM users WHERE id=$2",
+    [id, owner]
+  )
+  await db.pool.query("INSERT INTO user_roles (user_id,role_code) VALUES ($1,'ADMIN')", [id])
+  const actor = pair(await api(tls.a, 'login', {}, { username: 'cfmanager', password }))
+  const read = (route: string) => call(host.port, tls.a, '/api/v1/' + route, { ...base, ...actor })
+  expect((await read('system/accounts')).status).toBe(200)
+  expect((await read('system/sessions')).status).toBe(403)
+  const request = { ...base, ...actor }
+  const profile = {
+    username: 'cf-reception-test',
+    displayName: 'Tiếp nhận thử',
+    employeeId: null,
+    roles: [],
+    grants: [{ position: 'RECEPTION', templateId: null, templateVersion: null, medicalStaff: false, permissions: [] }]
+  }
+  const create = await call(host.port, tls.a, '/api/v1/system/accounts', request, profile)
+  expect(create.status).toBe(201)
+  const created = JSON.parse(create.text)
+  expect((await read('system/accounts')).text).toContain(profile.username)
+  const reset = await call(host.port, tls.a, '/api/v1/users/' + created.id + '/reset-password', request, {
+    expectedVersion: (await db.pool.query('SELECT token_version FROM users WHERE id=$1', [created.id])).rows[0]
+      .token_version
+  })
+  expect(reset.status).toBe(200)
+  expect(
+    (await call(host.port, tls.a, '/api/v1/users/' + owner + '/reset-password', request, { expectedVersion: 1 })).status
+  ).toBe(403)
+  const rotated = pair(await api(tls.a, 'refresh', actor, {}))
+  expect(JSON.parse((await api(tls.a, 'me', rotated)).text)).toMatchObject({ roles: ['ADMIN'], management: true })
+  await db.pool.query("DELETE FROM user_roles WHERE user_id=$1 AND role_code='ADMIN'", [id])
+  expect((await read('system/accounts')).status).toBe(401)
+  expect((await api(tls.a, 'refresh', rotated, {})).status).toBe(401)
+})
+
 it('6.19 LAN-03-S5/S6 serves only the approved web entry points and invalidates old worklist links', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cf-web-'))
   const index = join(root, 'index.html'),
@@ -355,7 +445,16 @@ it('6.19 LAN-03-S5/S6 serves only the approved web entry points and invalidates 
   try {
     await web.serveClient(root)
     const get = (route: string) => call(host.port, tls.a, route, {})
-    for (const route of ['/', '/login', '/worklist', '/change-password']) {
+    for (const route of [
+      '/',
+      '/login',
+      '/worklist',
+      '/change-password',
+      '/users',
+      '/catalog',
+      '/resources',
+      '/reports/kpis'
+    ]) {
       const page = await get(route)
       expect(page.status).toBe(200)
       expect(page.text).toContain('name="clinicflow-dataset" content="' + db.dataset + '"')
@@ -2379,7 +2478,16 @@ it('POS-07 two arrivals cannot share the desk, reassignment revokes the former d
     second = visits.find((v) => !v.assigned)
   await send(desk, { action: 'ASSIGN_EXAM', visitId: first.visitId, visitVersion: 1, examVersion: 1 }, 403)
   const dispatcher = await asUser('dispatch', 'DISPATCH')
-  const { doctors } = await flow(dispatcher)
+  const { doctors, staff, technicians } = await flow(dispatcher)
+  const roster = (await db.pool.query('SELECT id,code,full_name AS name FROM employees')).rows
+  expect(staff.length).toBeGreaterThan(0)
+  for (const person of staff) expect(roster).toContainEqual(person)
+  for (const person of [...technicians, ...doctors]) {
+    const canonical = staff.find((row: { id: string }) => row.id === person.id)
+    expect(canonical).toBeDefined()
+    expect(person.name).toBe(canonical.name)
+    if (person.code) expect(person.code).toBe(canonical.code)
+  }
   const target = async (visitId: string) => {
     const { visitVersion, examVersion } = await flow(dispatcher, '/' + visitId)
     return { visitId, visitVersion, examVersion }
@@ -2479,6 +2587,13 @@ async function checkOrderRevisions(visitId: string, version: number) {
       diagnosis_id: newDiagnosis,
       diagnosis_snapshot: { id: newCode, version: 2 }
     })
+    if (process.env.CLINICFLOW_RELATION_COVERAGE === '1') {
+      // Both revisions disappear on rollback. Probe on this connection, then restore the restricted writer.
+      const { checkForeignKeys } = await import('./foreign-key-probes.js')
+      await c.query('SET LOCAL ROLE NONE')
+      await checkForeignKeys(c, db.schema)
+      await c.query('SET LOCAL ROLE ' + role)
+    }
     await expect(
       c.query('DELETE FROM treatment_order_revisions WHERE order_id=$1', [original.id])
     ).rejects.toMatchObject({ code: '42501' })
@@ -2539,6 +2654,19 @@ it('OC07 six positions from presence to treatment and protected release', async 
   }
   const start = { action: 'START_EXAM', ...(await exam()) }
   await send(doctor, start)
+  const {
+    rows: [live]
+  } = await db.pool.query(
+    `SELECT e.id,e.version,v.id AS "visitId",v.version AS "visitVersion",
+      p.internal_code AS "patientCode",p.display_name AS "patientName",v.status AS state
+     FROM initial_examinations e JOIN visits v ON v.id=e.visit_id AND v.course_id=e.course_id
+     JOIN patients p ON p.id=v.patient_id WHERE v.id=$1 AND e.status<>'CANCELLED'`,
+    [visitId]
+  )
+  const { state: visitState, ...identity } = live
+  const panel = await list(doctor, '/' + live.id + '/summary')
+  expect(panel.status, panel.text).toBe(200)
+  expect(JSON.parse(panel.text)).toMatchObject({ ...identity, position: 'DOCTOR', summary: { state: visitState } })
   await send(doctor, start, 409)
   await send(doctor, patient, 403, key)
   await send(doctor, { action: 'FINISH_PENDING', ...(await exam()), result: 'Kết quả kiểm thử' })
@@ -2562,6 +2690,8 @@ it('OC07 six positions from presence to treatment and protected release', async 
   }
   // POS-08. Deliberate transfer, restricted read, immutable responses and exact revision on signing.
   const examRef = await exam()
+  // Logging in as a different doctor supersedes the previous user on this station.
+  expect((await list(await asUser('doctor2', 'DOCTOR'), '/' + live.id + '/summary')).status).toBe(404)
   const helper = () => asUser('records', 'RECORDS')
   const other = () => asUser('staff', 'RECORDS')
   const physician = () => asUser('doctor', 'DOCTOR')
@@ -3176,7 +3306,7 @@ it('OC07 six positions from presence to treatment and protected release', async 
   await send(tech, clean, 409)
   const until = (await flow(tech, id)).cleanAfter
   expect(until).toBeGreaterThan(Date.now())
-  if (!extended) return
+  if (!extended) return checkClinicalRelations(db.pool, db.schema, visitId)
   await new Promise((resolve) => setTimeout(resolve, until - Date.now() + 500))
   await send(tech, clean)
   const signer = await asUser('doctor', 'DOCTOR')
@@ -3328,6 +3458,7 @@ it('OC07 six positions from presence to treatment and protected release', async 
     record_completed_by: recordRecipient,
     discharge_recorded_by: recordRecipient
   })
+  await checkClinicalRelations(db.pool, db.schema, visitId)
 }, 180000)
 
 it('POS-13/29 machine phases, pause approval, monitor handoff and day guard after cleanup', async () => {
@@ -3734,16 +3865,17 @@ it('POS-13/29 machine phases, pause approval, monitor handoff and day guard afte
   expect(finalCount.rows).toEqual([{ completed_sessions: 1, used: 2 }])
 }, 190000)
 
-it.each(['single', 'pair', 'contact'])(
+it.each(['single', 'pair', 'contact', 'triple'])(
   'POS-29-S2 explicit overlap or early bed contact only (%s)',
   async (scenario) => {
     const contactOnly = scenario === 'contact'
-    const same = scenario === 'single'
-    const suffix = same ? 'a' : contactOnly ? 'b' : 'c'
+    const triple = scenario === 'triple'
+    const same = scenario === 'single' || triple
+    const suffix = triple ? 'd' : same ? 'a' : contactOnly ? 'b' : 'c'
     // Leave enough time for the combination but not the serial plan. No simulated patients in the solver.
     await db.pool.query(`
     UPDATE clinic_operational_state SET active_window_snapshot=active_window_snapshot||jsonb_build_object(
-      'end',floor(extract(epoch FROM now())*1000)+2100000,'cutoff',floor(extract(epoch FROM now())*1000)+900000);
+      'end',floor(extract(epoch FROM now())*1000)+${triple ? 3300000 : 2100000},'cutoff',floor(extract(epoch FROM now())*1000)+900000);
     INSERT INTO beds(id,code,display_name,station_kind) VALUES (uuidv4(),'EXAM-03${suffix}','Bàn mẫu C','EXAM_DESK');
     INSERT INTO employees(id,code,full_name,job_title,can_examine,can_treat_on_bed,duty_status,accepts_exam,accepts_treatment,
       max_concurrent_monitored_beds,monitor_limit_approved_by,monitor_limit_approved_at)
@@ -3819,7 +3951,12 @@ it.each(['single', 'pair', 'contact'])(
     await send(doctor, { ...order, runWithDirect: pkg.procedureIds, overlapRuleId: proof.overlapRuleId }, 422)
     await send(doctor, { ...order, ...grant, primaryGroupId: other.primaryGroupId }, 422)
     await send(doctor, { ...order, ...grant, runWithDirect: [...pkg.procedureIds].reverse() }, 422)
-    await send(doctor, { ...order, ...grant })
+    if (triple) {
+      const massage = options.methods.find((m: { name: string }) => m.name === 'Xoa bóp').procedureId
+      const [machine, insert] = pkg.procedureIds
+      await send(doctor, { ...order, ...grant, procedures: [machine, massage, insert] }, 422)
+      await send(doctor, { ...order, ...grant, procedures: [machine, insert, massage] })
+    } else await send(doctor, { ...order, ...grant })
     const nurse = await asUser('nurse', 'RECEPTION')
     ok(await measure(nurse, visitId, { ...stamp, version: (await flow(nurse, path)).visitVersion, confirmed: true }))
     const coordinator = await asUser('dispatch', 'DISPATCH')
@@ -3839,7 +3976,7 @@ it.each(['single', 'pair', 'contact'])(
       )
     ).rows
     const [setup, run, close, direct] = rows
-    expect(new Set(rows.map((x) => x.procedure_execution_id)).size).toBe(2)
+    expect(new Set(rows.map((x) => x.procedure_execution_id)).size).toBe(triple ? 3 : 2)
     expect(run.username === direct.username).toBe(same)
     if (same) expect(new Set(rows.map((x) => x.username)).size).toBe(1)
     const bedHolds = async (phase: string) =>
@@ -3859,6 +3996,9 @@ it.each(['single', 'pair', 'contact'])(
       await db.pool.query('UPDATE condition_phase_rules SET ended_at=clock_timestamp() WHERE id=$1', [
         grant.overlapRuleId
       ])
+      onTestFinished(async () => {
+        await db.pool.query('UPDATE condition_phase_rules SET ended_at=NULL WHERE id=$1', [grant.overlapRuleId])
+      })
       await send(primary, { action: 'START_STEP', stepId: setup.id, visitId, sessionVersion }, 409)
       await send(primary, { action: 'BED_CONTACT', visitId, sessionVersion })
       const dispatch = await asUser('dispatch', 'DISPATCH')
@@ -3997,6 +4137,11 @@ it.each(['single', 'pair', 'contact'])(
     await waitForBuffer(close.username === direct.username ? direct : setup, close)
     await phase(close, 'START_STEP')
     await phase(close, 'COMPLETE_STEP')
+    if (triple) {
+      await waitForBuffer(close, rows[4])
+      await phase(rows[4], 'START_STEP')
+      await phase(rows[4], 'COMPLETE_STEP')
+    }
     const worker = await asUser(close.username, 'TECHNICIAN')
     const cleanup = await flow(worker, path)
     expect(cleanup.sessionStatus).toBe('AWAITING_CLEANUP')
@@ -4010,7 +4155,7 @@ it.each(['single', 'pair', 'contact'])(
           [visitId]
         )
       ).rows
-    ).toEqual([{ done: 4, executions: 2 }])
+    ).toEqual([{ done: triple ? 5 : 4, executions: triple ? 3 : 2 }])
   },
   255000
 )
@@ -4361,6 +4506,8 @@ it('W9 and period delivery enforce active desk, field grants, recipient, immutab
       body
     )
   const fields = () => post('legacy-entry/fields', target)
+  const days = () => post('legacy-entry/days', {})
+  expect((await days()).status).toBe(403)
   const list = () => post('record-periods/list', key)
   expect((await list()).status).toBe(403)
   const grant = async (...extra: string[]) => {
@@ -4372,14 +4519,49 @@ it('W9 and period delivery enforce active desk, field grants, recipient, immutab
   }
   await grant()
   expect((await fields()).status).toBe(403)
+  expect(JSON.parse((await days()).text)).toEqual([])
+  const recordId = randomUUID()
   await db.pool.query(
     "INSERT INTO visit_work_assignments(id,visit_id,position,recipient_id,assigned_by) VALUES ($1,$2,'RECORDS',$3,$4)",
-    [randomUUID(), target.visitId, worker, owner]
+    [recordId, target.visitId, worker, owner]
   )
   session = await auth('DOCTOR')
+  expect((await days()).status).toBe(403)
   expect((await list()).status).toBe(403)
   expect((await fields()).status).toBe(403)
   session = await auth('RECORDS')
+  expect((await post('legacy-entry/days', { accountId: owner })).status).toBe(422)
+  const index = await days()
+  expect(index.status, index.text).toBe(200)
+  expect(JSON.parse(index.text)).toEqual([{ ...target, recordId }])
+  // A heartbeat can update the session between the first snapshot read and the station lock.
+  const heartbeat = await db.pool.connect()
+  try {
+    await heartbeat.query('BEGIN')
+    const updated = await heartbeat.query(
+      'UPDATE user_sessions SET last_seen_at=clock_timestamp() WHERE token_sha256=$1',
+      [digest(session)]
+    )
+    expect(updated.rowCount).toBe(1)
+    const inflight = days()
+    await vi.waitFor(
+      async () => {
+        const waiting = await db.pool.query(
+          "SELECT 1 FROM pg_stat_activity WHERE application_name=$1 AND wait_event_type='Lock' AND query LIKE '%user_sessions%FOR UPDATE%'",
+          [role]
+        )
+        expect(waiting.rowCount).toBeGreaterThan(0)
+      },
+      { timeout: 3000 }
+    )
+    await heartbeat.query('COMMIT')
+    const concurrentDays = await inflight
+    expect(concurrentDays.status, concurrentDays.text).toBe(200)
+    expect(JSON.parse(concurrentDays.text)).toEqual([{ ...target, recordId }])
+  } finally {
+    await heartbeat.query('ROLLBACK')
+    heartbeat.release()
+  }
   const read = await fields()
   expect(read.status, read.text).toBe(200)
   const { items, epoch, configVersion } = JSON.parse(read.text)
@@ -4492,6 +4674,7 @@ it('W9 and period delivery enforce active desk, field grants, recipient, immutab
   try {
     const denied = await download()
     expect(archive).toHaveBeenCalledOnce()
+    expect(JSON.parse((await days()).text)).toEqual([])
     expect(denied.status).toBe(403)
     expect(denied.headers['x-clinicflow-export']).toBeUndefined()
     expect(denied.headers['x-clinicflow-sha256']).toBeUndefined()
@@ -4899,10 +5082,56 @@ it('4.41 locks the exact backlog, rechecks the current position and never grants
   expect(result.changed).toBe(true)
   expect(await desk.change(adminDigest, key, input)).toEqual({ changed: false, receipt: result.receipt })
   await expect(desk.change(adminDigest, randomUUID(), input)).rejects.toThrow('STALE_REVISION')
-  const { flow } = await workflowClient()
+  const { flow, send } = await workflowClient()
   const hasJob = async (who: string, position = 'DOCTOR') =>
     (await items(await asUser(who, position))).find((j) => j.patientCode === job.code)
   expect(await hasJob('doctor', 'RECORDS')).toBeUndefined()
+  // W5: a RECORDS grant is independent of the doctor's rights. A confirm-only
+  // grant cannot even list a delivery. A period reader sees no clinical details.
+  const asRecords = async (permissions: string[]) => {
+    await db.pool.query("UPDATE user_positions SET permissions=$2 WHERE user_id=$1 AND position='RECORDS'", [
+      user.id,
+      permissions
+    ])
+    return asUser('doctor', 'RECORDS')
+  }
+  const hidden = await asRecords(['ENTRY_METHOD_CONFIRM'])
+  expect((await items(hidden)).find((j) => j.patientCode === job.code)).toBeUndefined()
+  await flow(hidden, '/' + job.visitId, 404)
+  const readOnly = await asRecords(['ENTRY_METHOD_READ'])
+  const empty = await flow(readOnly, '/' + job.visitId)
+  expect(empty).toMatchObject({ deliveryOnly: true })
+  for (const field of ['legacyTargets', 'periodTarget', 'recordHistory', 'query'])
+    expect(empty).not.toHaveProperty(field)
+  const receiving = await asRecords(['PERIOD_LIST', 'COMPLETE_RECORD'])
+  const delivery = (await items(receiving)).find((j) => j.patientCode === job.code)!
+  expect(delivery).toMatchObject({ kind: 'RECORD', next: 'Chuyển dữ liệu' })
+  expect(delivery).not.toHaveProperty('pending')
+  expect((await list(receiving, '/' + delivery.id + '/summary')).status).toBe(404)
+  const narrow = await flow(receiving, '/' + job.visitId)
+  expect(narrow).toMatchObject({
+    deliveryOnly: true,
+    recordId: delivery.id,
+    periodTarget: { courseId: narrow.courseId }
+  })
+  for (const field of ['recordHistory', 'query', 'legacyTargets', 'decision', 'closure', 'mayCompleteRecord'])
+    expect(narrow).not.toHaveProperty(field)
+  await send(
+    receiving,
+    {
+      action: 'COMPLETE_RECORD',
+      visitId: job.visitId,
+      visitVersion: narrow.visitVersion,
+      courseId: narrow.courseId,
+      recordId: delivery.id,
+      recordVersion: narrow.recordVersion,
+      confirmed: true
+    },
+    404
+  )
+  const revoked = await asRecords(['COMPLETE_RECORD'])
+  await flow(revoked, '/' + job.visitId, 404)
+  expect((await items(revoked)).find((j) => j.patientCode === job.code)).toBeUndefined()
   expect(await hasJob('doctor2')).toBeUndefined()
   await flow(await asUser('doctor2', 'DOCTOR'), '/' + job.visitId, 404)
   expect(await hasJob('doctor')).toMatchObject({ kind: 'RECORD', pending: 'RECORD' })
@@ -4934,6 +5163,10 @@ it('4.41 locks the exact backlog, rechecks the current position and never grants
   expect((await desk.change(adminDigest, randomUUID(), replace)).changed).toBe(true)
   await grant('doctor', true)
   expect(await hasJob('doctor')).toBeUndefined()
+  const transferred = await asRecords(['PERIOD_LIST'])
+  expect((await items(transferred)).find((j) => j.patientCode === job.code)).toBeUndefined()
+  await flow(transferred, '/' + job.visitId, 404)
+  await asRecords(['COMPLETE_RECORD'])
   const after = await desk.preview(adminDigest)
   expect(after.dedicated).toBe(false)
   expect(after.pending).toHaveLength(confirmed.length)

@@ -6,8 +6,8 @@ type Props = {
   primary: string
   secondary: string[]
   total: number
-  methods: { id: string; name: string; totalMinutes?: number }[]
-  combined: boolean
+  methods: { id: string; procedureId?: string; name: string; totalMinutes?: number }[]
+  combined: readonly [string, string] | undefined
   duration?: Duration | ''
   reviews?: string[]
 }
@@ -22,6 +22,8 @@ export default function OrderSigningPreview({
   duration,
   reviews
 }: Props) {
+  const machine = combined && methods.find((m) => m.procedureId === combined[0])
+  const direct = combined && methods.find((m) => m.procedureId === combined[1])
   return (
     <div className={s.preview}>
       <section className={s.scope} data-duration={duration} aria-label='Phạm vi áp dụng'>
@@ -63,7 +65,13 @@ export default function OrderSigningPreview({
         </div>
       </dl>
       <table className={s.methods}>
-        <caption>{combined ? 'Kết hợp khi máy chạy, nếu đủ điều kiện' : 'Thực hiện tuần tự'}</caption>
+        <caption>
+          {machine && direct
+            ? `${direct.name} khi ${machine.name} đang chạy máy, nếu đủ điều kiện`
+            : combined
+              ? 'Cần đối chiếu cặp kết hợp'
+              : 'Thực hiện tuần tự'}
+        </caption>
         <thead>
           <tr>
             <th scope='col'>Thủ thuật</th>

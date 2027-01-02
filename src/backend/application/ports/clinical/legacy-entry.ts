@@ -27,7 +27,10 @@ export interface LegacySource extends LegacyTarget {
   // A correction may move an occurrence off this day. Only previously attested items require removal.
   withdrawn?: readonly { sourceId: string; revision: string }[]
   // Increment the affected field's revision on correction. Retain an explicit null for a cleared value.
-  items: readonly (LegacyItem & { value: string | null })[]
+  items: readonly (LegacyItem & {
+    value: string | null
+    intervals?: readonly { start: number; end: number; employee?: string }[]
+  })[]
 }
 
 export type EntryRequest = Omit<EntryReceipt, 'recordedAt'> & { key: string; configVersion: number }

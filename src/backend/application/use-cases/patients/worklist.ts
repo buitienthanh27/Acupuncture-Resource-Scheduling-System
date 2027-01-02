@@ -36,6 +36,7 @@ function next(row: Candidate) {
     case 'GUIDANCE':
       return row.status === 'ASSIGNED' ? 'Đón người bệnh' : 'Hoàn tất hướng dẫn'
     case 'RECORD':
+      if (row.recordReview === 'DELIVERY') return 'Chuyển dữ liệu'
       return row.recordReview === 'WAITING'
         ? 'Chờ bác sĩ bổ sung'
         : row.recordReview === 'EXECUTION_REVIEW'

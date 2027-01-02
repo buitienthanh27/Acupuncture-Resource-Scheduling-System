@@ -676,7 +676,11 @@ export function clinicalRoutes(flow: FlowApi<Tx>, sessions: WithWebSession, even
               : command.action === 'RECALL_DRAFT'
                 ? 'REQUEST_DRAFT'
                 : command.action === 'DECIDE_CLINICAL_REVIEW'
-                  ? 'READ_DETAIL'
+                  ? [
+                      'READ_DETAIL',
+                      ...(command.category || command.part === 'CATEGORY' ? ['REVIEW_CATEGORY'] : []),
+                      ...(command.diagnosis || command.part === 'DIAGNOSIS' ? ['REVIEW_DIAGNOSIS'] : [])
+                    ]
                   : command.action === 'REVIEW_DEPARTURE'
                     ? 'DEFER'
                     : command.action === 'RESOLVE_ORDER_VERIFICATION'

@@ -13,6 +13,7 @@ import {
   checkStepSequence,
   lastDirect,
   latestInsertion,
+  previousStep,
   mayRecheckOverrun,
   running,
   type RunWithDirect
@@ -503,7 +504,7 @@ export class VisitWorkflow {
               ...(transfers.has(id) ? { transferUntil: transfers.get(id) } : {})
             })),
           machines: roster.machines.map(({ id, code, name, location, admin }) => ({ id, code, name, location, admin })),
-          staff: roster.employees.map(({ id, name }) => ({ id, name })),
+          staff: roster.employees.map(({ id, name, code }) => ({ id, name, code })),
           programs: options.packages.map(({ id, name }) => ({ id, name })),
           doctors: roster.employees
             .filter((e) => doctors.includes(e.id))
@@ -837,7 +838,9 @@ export class VisitWorkflow {
     const steps = t.steps
       .filter((s) => (actor.position === 'TECHNICIAN' ? s.employee === actor.employeeId : s.status === 'PAUSED'))
       .map((s) => {
-        const previous = t.steps.slice(0, t.steps.indexOf(s)).findLast((x) => x.status !== 'SKIPPED')
+        const prior = t.steps.slice(0, t.steps.indexOf(s)).filter((x) => x.status !== 'SKIPPED')
+        const previous = previousStep(prior)
+        const run = prior.at(-2)
         const between =
           previous?.end && previous.execution !== s.execution ? previous.end + (policy?.between ?? 0) * 60000 : 0
         const buffer = Math.max(
@@ -904,8 +907,8 @@ export class VisitWorkflow {
               }
             : {}),
           latest:
-            canStart && policy && s.kind === 'DIRECT' && previous?.status === 'PLANNED' && t.steps[1]
-              ? latestInsertion(t.steps[1], s, policy.between, policy.transition)
+            canStart && policy && s.kind === 'DIRECT' && previous?.status === 'PLANNED' && run?.kind === 'MACHINE_RUN'
+              ? latestInsertion(run, s, policy.between, policy.transition)
               : null
         }
       })

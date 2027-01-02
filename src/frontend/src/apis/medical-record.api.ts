@@ -8,6 +8,7 @@ import type {
   EntryItemKey,
   EntryView,
   EntryViewer,
+  EntryDay,
   EntryReceipt
 } from '../types/medical-record.type'
 
@@ -53,6 +54,9 @@ export function coursePath(command: { action: string; courseId?: unknown; queryI
 }
 
 const medicalRecordApi = {
+  entryDays(session: EntryViewer, signal: AbortSignal) {
+    return entryRequest<EntryDay[]>(session, 'legacy-entry/days', {}, signal)
+  },
   async periodFile(session: EntryViewer, row: RecordPeriod, signal: AbortSignal, requestId?: string) {
     const { patientId, courseId, epoch, contentId, start, end, file } = row
     if (requestId ? !row.canIssue : !file) throw new Error('Unavailable export')

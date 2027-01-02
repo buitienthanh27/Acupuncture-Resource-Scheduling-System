@@ -1,5 +1,14 @@
 import { available, claims, overlaps, selectable, withinHours } from './availability.js'
-import { cohort, minute, type Demand, type Hold, type Placement, type Schedule, type Snapshot } from './model.js'
+import {
+  cohort,
+  insertedStep,
+  minute,
+  type Demand,
+  type Hold,
+  type Placement,
+  type Schedule,
+  type Snapshot
+} from './model.js'
 import { placements, type SearchBudget } from './generate.js'
 
 // Reconstruct the signed order from the proposed phases. Never trust supplied
@@ -41,18 +50,17 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
   if (parts.slice(index).some((p) => p.deskUntil !== undefined)) return 'INVALID_DEVICE'
   if (plan.start !== cursor) return 'INVALID_START'
   // Validate the physical tail independently of the order of items in the prescription.
-  const [, run, close, direct] = parts
-  const nested =
-    parts.length === 4 &&
-    run?.kind === 'MACHINE_RUN' &&
-    close?.kind === 'CLOSEOUT' &&
-    direct?.kind === 'DIRECT' &&
-    direct.start < close.end
+  const insertion = insertedStep(parts)
+  const run = parts[insertion - 2],
+    close = parts[insertion - 1],
+    direct = parts[insertion]
+  let treatmentEnd = 0
   if (
-    nested &&
-    (v.needsExam ||
-      v.items.length !== 2 ||
-      v.items.some((item) => item.dependsOn.length) ||
+    direct &&
+    (run?.kind !== 'MACHINE_RUN' ||
+      close?.item !== run.item ||
+      !v.items.some((x) => x.id === run.item && x.steps.length === 3) ||
+      !v.items.some((x) => x.id === direct.item && x.steps.length === 1 && !x.dependsOn.includes(run.item)) ||
       v.runWithDirect?.[0] !== run.item ||
       v.runWithDirect[1] !== direct.item ||
       (!v.allowSameEmployee && run.employee === direct.employee) ||
@@ -108,15 +116,15 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
     }
     for (const [i, step] of item.steps.entries()) {
       const part = parts[index++]
-      if (nested && part === direct) cursor = direct.start
+      const start = direct && part === direct ? direct.start : cursor
       if (
         !part ||
         part.kind !== step.stepKind ||
         part.item !== item.id ||
-        part.start !== cursor ||
+        part.start !== start ||
         !Number.isSafeInteger(step.durationMinutes) ||
         step.durationMinutes <= 0 ||
-        part.end !== cursor + step.durationMinutes * minute
+        part.end !== start + step.durationMinutes * minute
       )
         return 'INCOMPLETE_ORDER'
       if (step.requiresDoctor && !s.employees.some((e) => e.id === part.employee && e.canExamine))
@@ -136,9 +144,9 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
       )
         return 'INVALID_CLOSEOUT'
       const clean =
-        nested && part === direct
+        part === direct
           ? policy.between
-          : nested && part === close
+          : part === close && n === v.items.length - 2
             ? policy.cleanup
             : i < item.steps.length - 1
               ? 0
@@ -147,14 +155,16 @@ export function invalidPlacement(s: Snapshot, v: Demand, plan: Placement, existi
                 : policy.cleanup
       const transition = part.kind === 'MACHINE_RUN' ? 0 : policy.transition
       if (part.busyUntil !== part.end + Math.max(clean, transition) * minute) return 'MISSING_BUFFER'
-      cursor = part.end + clean * minute
+      if (part !== direct) {
+        treatmentEnd = part.end
+        cursor = part.end + clean * minute
+      }
     }
   }
-  if (nested) cursor = close.end + policy.cleanup * minute
   if (
     parts.length !== index ||
     plan.release !== cursor ||
-    plan.treatmentEnd !== (nested ? close.end : parts.at(-1)?.end) ||
+    plan.treatmentEnd !== treatmentEnd ||
     cursor > shiftEnd ||
     parts.some((p) => p.busyUntil > shiftEnd)
   )

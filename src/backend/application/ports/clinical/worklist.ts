@@ -6,7 +6,8 @@ export interface Candidate extends Omit<WorkItem, 'next'> {
   assignee: string | null
   unconfirmed?: boolean
   closedCourse?: boolean
-  recordReview?: 'WAITING' | 'ANSWERED' | 'VERIFIED' | 'PAPER_WAITING' | 'PAPER_REVIEW' | 'EXECUTION_REVIEW' | null
+  recordReview?:
+    'WAITING' | 'ANSWERED' | 'VERIFIED' | 'PAPER_WAITING' | 'PAPER_REVIEW' | 'EXECUTION_REVIEW' | 'DELIVERY' | null
 }
 export interface WorklistReader {
   read(tx: TransactionContext, viewer: WorkViewer, filter: WorkFilter): Promise<Candidate[]>

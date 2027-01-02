@@ -22,6 +22,15 @@ const exam = `SELECT e.id,'EXAM' AS kind,${patient},e.status,e.version,e.examine
    (e.status='IN_PROGRESS' AND v.status='IN_INITIAL_EXAM') OR
    (e.status='COMPLETED' AND v.status='PENDING_ORDER_DETAILS'))`
 
+// W5 keeps clinical processing at the doctor desk. In RECORDS, return the
+// assigned delivery without the doctor's review, backlog or clinical summary.
+const delivery = `SELECT a.id,'RECORD' AS kind,${patient},
+  a.status,a.version,a.recipient_id AS assignee,NULL::text AS phase,'DELIVERY' AS "recordReview",
+  '{}'::text[] AS services,false AS reminder,false AS "closedCourse"
+  ${fromVisits} JOIN visit_work_assignments a ON a.visit_id=v.id
+  WHERE a.recipient_id=$3 AND a.position='RECORDS' AND a.ended_at IS NULL AND NOT v.is_retroactive_backfill
+    AND NOT (SELECT dedicated_record_desk FROM clinic_operational_state WHERE id=1)`
+
 const referral = (
   doctor: boolean
 ) => `SELECT a.id,CASE WHEN a.position='GUIDE' THEN 'GUIDANCE' ELSE 'RECORD' END AS kind,
@@ -81,13 +90,18 @@ export class PgWorklist implements WorklistReader {
       viewer.mayCompleteRecord &&
       (!viewer.actions || viewer.actions.includes('READ_DETAIL'))
     if (records) args.push(viewer.accountId)
+    const canDeliver =
+      viewer.position === 'RECORDS' &&
+      !filter.summary &&
+      (!viewer.actions || viewer.actions.includes('READ_DETAIL')) &&
+      viewer.delivery?.some((k) => k === 'PERIOD_LIST' || (k.startsWith('ENTRY_') && k.endsWith('_READ')))
     const scope = {
       RECEPTION: visit,
       DISPATCH: visit + ' UNION ALL SELECT * FROM (' + phase + ') pending WHERE reminder',
       DOCTOR: records ? exam + ' UNION ALL ' + referral(true) : exam,
       TECHNICIAN: phase + ' AND (' + performer + ')=$3',
       GUIDE: referral(false),
-      RECORDS: referral(false)
+      RECORDS: referral(false) + (canDeliver ? ' UNION ALL ' + delivery : '')
     }[viewer.position]
     const sql = `SELECT * FROM (${scope}) work
       WHERE ($1::uuid IS NULL OR id=$1) AND (NOT $2::boolean OR reminder)

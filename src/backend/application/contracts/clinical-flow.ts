@@ -1,7 +1,6 @@
 import type { WorkViewer } from './worklist.js'
 
 export interface FlowActor extends WorkViewer {
-  delivery?: readonly string[]
   canMeasure?: boolean
   actions?: readonly string[]
   stationId: string

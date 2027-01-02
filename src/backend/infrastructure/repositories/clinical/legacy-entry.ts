@@ -84,12 +84,30 @@ export class PgLegacyEntries {
         items.push({ sourceId, field: 'employee', value, revision: String(Math.max(moved, version)) })
       }
       if (access.readable.includes('time')) {
-        const intervals = rows.flatMap((row) => row.parts).sort((a, b) => a.start - b.start || a.end - b.end)
+        // Preserve the association before sorting. A technician may return after a handover.
+        const intervals = rows
+          .flatMap((row) =>
+            row.parts.map(({ start, end }) => ({
+              start,
+              end,
+              ...(codes ? { employee: codes.get(row.employeeId)! } : {})
+            }))
+          )
+          .sort((a, b) => a.start - b.start || a.end - b.end)
         const value = [
           ...new Set(intervals.map((part) => time.format(part.start) + ' – ' + time.format(part.end)))
         ].join(', ')
         const version = history.findLast((edit) => edit.timeChanged)?.version ?? 1
-        items.push({ sourceId, field: 'time', value, revision: String(Math.max(moved, version)) })
+        items.push({
+          sourceId,
+          field: 'time',
+          value,
+          revision: String(Math.max(moved, version)),
+          ...(intervals.length > 1 ||
+          intervals.some((part) => clinicDate(part.start) !== day || clinicDate(part.end) !== day)
+            ? { intervals }
+            : {})
+        })
       }
     }
     return { ...target, items, withdrawn }

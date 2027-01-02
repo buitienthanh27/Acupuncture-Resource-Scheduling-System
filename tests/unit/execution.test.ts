@@ -170,6 +170,35 @@ function insertion() {
   return { t, run, direct, approval, min }
 }
 
+it('FIND-007 requires the earlier procedure and counts the gap from actual closeout, not insertion', () => {
+  const { t, run, direct, approval, min } = insertion()
+  const close = t.steps[2]!
+  const prior = { ...direct, id: 'prefix', execution: 'prefix', item: 'prefix', segments: [] }
+  const next = {
+    ...direct,
+    id: 'tail',
+    execution: 'tail',
+    item: 'tail',
+    segments: [],
+    planned: 29 * min,
+    due: 39 * min
+  }
+  t.steps.unshift(prior)
+  t.steps.push(next)
+  expect(() => startStep(t, direct, clock(8 * min), 1, approval, 1)).toThrow()
+  prior.status = 'COMPLETED'
+  prior.start = 1
+  prior.end = min
+  startStep(t, direct, clock(8 * min), 1, approval, 1)
+  completeStep(t, direct, clock(20 * min))
+  completeStep(t, run, clock(26 * min))
+  startStep(t, close, clock(26 * min), 1)
+  completeStep(t, close, clock(30 * min))
+  expect(() => startStep(t, next, clock(31 * min - 1), 1)).toThrow()
+  startStep(t, next, clock(31 * min), 1)
+  expect(next.start).toBe(31 * min)
+})
+
 it('POS-29-S9/S11 waits through setup and checks actual time left including the entire buffer', () => {
   const { t, run, direct, approval, min } = insertion()
   const insert = (now: number) => startStep(t, direct, { ...clock(now), now }, 1, approval, 1)

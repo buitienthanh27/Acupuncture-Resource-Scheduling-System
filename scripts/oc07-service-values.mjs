@@ -111,7 +111,9 @@ try {
   const uow = new PgUnitOfWork(db.pool),
     ledger = new PgServiceLedger(uow.resolve)
   const port = serviceCompletion(new PgServiceRates(uow.resolve, (tx, s) => ledger.policies(tx, s)), ledger)
-  const [a, b, c] = (await sql('SELECT id FROM employees ORDER BY code LIMIT 3')).map((r) => r.id)
+  const team = new Map((await sql('SELECT code,id FROM employees')).map((r) => [r.code, r.id]))
+  const [a, b, c] = ['CF7-D1', 'CF7-D2', 'CF7-T1'].map((code) => team.get(code))
+  assert.ok(a && b && c)
   const visits = await sql(
     'SELECT v.id,v.course_id FROM visits v WHERE NOT EXISTS(SELECT 1 FROM initial_examinations e WHERE e.course_id=v.course_id) ORDER BY v.id'
   )
@@ -175,6 +177,37 @@ try {
   await button(p, 'Xem 1 dòng thiếu giá').click()
   assert.equal(await p.locator('article tbody tr').count(), 1)
   await shot(p, '02-thieu-gia')
+  // Reconcile every displayed occurrence, including zero, missing, unallocated and exam handoff.
+  const employees = new Map(
+    (await sql('SELECT id,code,full_name FROM employees')).map((r) => [r.id, r.code + ' · ' + r.full_name])
+  )
+  const recorded = await sql(
+    `SELECT e.source_id,e.kind,e.completed_day::text AS day,e.amount_vnd::text AS amount,
+      p.display_name,e.basis FROM service_value_entries e LEFT JOIN procedures p ON p.id=e.service_id
+      WHERE e.completed_day BETWEEN $1 AND $2`,
+    [range.from, range.to]
+  )
+  await button(p, 'Từng lần').click()
+  const rows = p.locator('article tbody tr')
+  assert.equal(await rows.count(), recorded.length)
+  assert.equal(recorded.length, data.report.details.length)
+  for (const [i, row] of data.report.details.entries()) {
+    const source = recorded.find((r) => r.source_id === row.id)
+    assert.ok(source)
+    const service = source.kind === 'EXAM' ? 'Công khám' : source.display_name
+    const people = [...new Set(source.basis.source.work.map((w) => employees.get(w.employeeId)))]
+    const recipients = source.basis.recipients.map((id) => employees.get(id))
+    assert.deepEqual(
+      [row.service, row.people, row.recipients, row.day, row.amountVnd],
+      [service, people, recipients, source.day, source.amount]
+    )
+    const cells = await rows.nth(i).locator('td').allInnerTexts()
+    assert.equal(cells[0], source.day.split('-').reverse().join('/'))
+    assert.deepEqual(cells.slice(1, 4), [service, people.join('\n') || '—', recipients.join('\n') || '—'])
+    assert.equal(cells[4].replace(/[^0-9]/g, ''), source.amount ?? '')
+    if (source.amount === null) assert.equal(cells[4], 'Thiếu giá')
+  }
+  await shot(p, '02b-doi-chieu-bang')
   await button(p, 'Nhân viên').click()
   await shot(p, '03-phan-bo')
   const download = p.waitForEvent('download')
@@ -243,6 +276,20 @@ try {
   await p.emulateMedia({ reducedMotion: 'no-preference' })
   await p.setViewportSize({ width: 1440, height: 900 })
   const store = new PgServiceValues(uow.resolve, 50000)
+  // Same display name, independent codes. Roll the synthetic rename back before the next scenario.
+  const rollback = new Error('rollback duplicate-name fixture')
+  await assert.rejects(
+    uow.run(async (tx) => {
+      await uow.resolve(tx).query('UPDATE procedures SET display_name=$1 WHERE id=ANY($2::uuid[])', ['Tên thử', [x, z]])
+      const duplicate = await store.load(tx, range.from, range.to, 50000)
+      assert.equal(duplicate.names.procedures.get(x), 'MASSAGE · Tên thử')
+      assert.equal(duplicate.names.procedures.get(z), 'ELECTRO_ACUPUNCTURE · Tên thử')
+      assert.ok(duplicate.changes.some((row) => row.service === 'ELECTRO_ACUPUNCTURE · Tên thử'))
+      throw rollback
+    }),
+    (error) => error === rollback
+  )
+  assert.equal((await sql('SELECT FROM procedures WHERE display_name=$1', ['Tên thử'])).length, 0)
   assert.equal(await uow.run((tx) => store.clear(tx, old.id, old.period_id, old.revision)), false)
   const target = {
     type: 'CORRECT',

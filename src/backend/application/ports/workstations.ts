@@ -25,7 +25,7 @@ export interface WorkstationAccessPort {
   issue(input: {
     user: string
     stationId: string
-    position: Position
+    position: Position | 'MANAGEMENT'
     epoch: string
     version: number
     digest: string

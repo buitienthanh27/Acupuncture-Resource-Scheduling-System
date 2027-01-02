@@ -29,7 +29,7 @@ export function localChecks(npm) {
     ['shared-exit', clinical('--shared-exit')],
     ['web-access', script('web-access-smoke')],
     ['report-stations', script('oc07-team-smoke', '--overview')],
-    ['upgrade-stations', script('oc07-station-smoke', '--upgrade', '--renew', '--disconnect')],
+    ['upgrade-stations', script('oc07-station-smoke', '--upgrade', '--renew', '--disconnect', '--management')],
     ['station-rights', script('oc07-station-smoke', '--rights')],
     ['review-race', clinical('--category-review', '--split-review', '--review-race')],
     ['one-bed', script('oc07-team-smoke', '--one-bed')],

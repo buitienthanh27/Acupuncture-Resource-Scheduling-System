@@ -1,5 +1,13 @@
 # ClinicFlow · Quyết định đang áp dụng
 
+**02/01/2027 · Đối chiếu dữ liệu bảy module.** [Kiểm khóa ngoại và trường hiển thị](evidence/oc07-4af491d-data.md). Bộ chọn giữ đúng ID, báo chọn lại khi mục biến mất. Tóm tắt gắn với phiên bản lượt và công việc. Điều phối phân biệt người và máy trùng tên. W9 giữ quan hệ người làm với giờ theo quyền. Báo cáo tra riêng từng danh mục.
+
+**02/01/2027 · KTV, Hồ sơ và Điều phối.** [Đối chiếu FIND-003, 006, 019](evidence/oc07-4af491d-ktv-w9-priority.md). KTV tự chọn hoặc nhập lý do khi hoàn tất sớm. Hồ sơ lọc theo ngày và xác nhận riêng từng trường W9. Điều phối thử giữ người duy nhất đủ điều kiện cho lượt sau khi lượt trước vẫn bắt đầu ngay. Giữ nguyên quy tắc ưu tiên 1.7.
+
+**02/01/2027 · Kiểm lại audit OC-07.** [Bằng chứng FIND-004, 007, 020, 022](evidence/oc07-4af491d-audit-followup.md). Bác sĩ kiêm nhiệm chuyển sang Hồ sơ mới giao nhận theo quyền riêng. Đơn dài giữ một cặp liền nhau được duyệt, không tự đổi thứ tự. Đã kiểm giao diện và dữ liệu giả, giữ nguyên các mục chờ hiện trường.
+
+**02/01/2027 · Sau 4af491d.** [Rà 42 mục và kiểm phiên quản lý HTTPS, điều phối](evidence/oc07-4af491d-management-dispatch.md). Áp dụng FIND-001A cho Chủ phòng khám và Quản trị. Kiểm migration 098, bốn nhóm quản lý, máy lưu động và hàng chờ nhiều thủ thuật. Giữ 218/260, chờ nghiệm thu thực tế và môi trường đích.
+
 **02/01/2027 · Ứng viên 3cbf202.** [G5, cài mới, hai bản sao và phục hồi theo mốc trong WSL riêng](evidence/oc07-rc-3cbf202.md). Đã đối chiếu gói GitHub, giữ mở G6 và phần cần máy đích, thiết bị, kho độc lập cùng người nghiệm thu.
 
 **01/01/2027 · Linux sau 54acf7d.** [Cài mới, bàn giao và một lượt qua sáu vị trí](evidence/oc07-linux-install.md). Chỉ dùng dữ liệu giả, giữ tách nháp và duyệt. Đã thử WSL2 riêng. Còn kiểm trên Linux đích, thiết bị thật và kho phục hồi độc lập.

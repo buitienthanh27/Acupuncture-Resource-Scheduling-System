@@ -1013,7 +1013,7 @@
   }
 }
 
-@media (pointer: coarse), (max-width: 920px) {
+@media (pointer: coarse), (max-width: 1024px) {
   .page[data-system='true'] :is(button, select, input:not([type='checkbox'], [type='radio'])),
   .page[data-system='true'] > header a,
   .page[data-report] .filters button {

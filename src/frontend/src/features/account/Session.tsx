@@ -337,6 +337,22 @@ export function Guard() {
     if (who.requiresPasswordChange && location.pathname !== '/change-password')
       return <Navigate to='/change-password' replace />
     if (
+      who.management &&
+      !location.pathname.startsWith('/reports/') &&
+      ![
+        '/users',
+        '/role-templates',
+        '/settings',
+        '/sessions',
+        '/audit',
+        '/resources',
+        '/catalog',
+        '/reports',
+        '/change-password'
+      ].includes(location.pathname)
+    )
+      return <Navigate to='/users' replace />
+    if (
       import.meta.env.MODE === 'web' &&
       location.pathname !== '/change-password' &&
       !['/intake/print-sheet', '/intake/backfill'].includes(location.pathname) &&
@@ -391,7 +407,7 @@ export function RetiredPaperLink({ print }: { print: boolean }) {
           {print ? 'Mở phiếu dự phòng' : 'Mở nhập bù'}
         </Link>
       )}
-      <Link replace className={s.action} to={user.position ? '/worklist' : '/board'}>
+      <Link replace className={s.action} to={user.position ? '/worklist' : user.management ? '/users' : '/board'}>
         {user.position ? 'Về công việc' : 'Về điều phối'}
       </Link>
     </Frame>

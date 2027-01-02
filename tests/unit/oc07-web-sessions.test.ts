@@ -75,6 +75,7 @@ function fixture() {
       return ended
     },
     issue: async (row) => {
+      if (row.position === 'MANAGEMENT') throw new Error('Expected a clinical position')
       sessions.set(row.digest, {
         ...owner,
         id: row.user,
@@ -95,7 +96,15 @@ function fixture() {
     revokeStreams = vi.fn()
   const store = {
     session: async (token: string) => (token === 'local' ? owner : null),
-    account: async (_by: string, id: string) => ({ id, hash: 'hash', employeeId: null, version: 1, active: true, now }),
+    account: async (_by: string, id: string) => ({
+      id,
+      hash: 'hash',
+      employeeId: null,
+      roles: [],
+      version: 1,
+      active: true,
+      now
+    }),
     loginAttempt: vi.fn(),
     touch,
     audit,

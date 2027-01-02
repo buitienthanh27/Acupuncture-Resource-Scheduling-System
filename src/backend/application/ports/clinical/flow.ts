@@ -102,6 +102,7 @@ export interface FlowVisit {
   signerId: string | null
   recipient: string | null
   dedicatedRecords: boolean
+  recordActive: boolean
   recordVersion: number | null
   recordId: string | null
   overrunApproved: boolean

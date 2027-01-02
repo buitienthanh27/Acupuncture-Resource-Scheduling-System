@@ -41,6 +41,7 @@ export type RecordHistory = {
   reviews: ExecutionReview[]
 }
 export type RecordData = {
+  deliveryOnly?: boolean
   midCourse?: boolean
   checkDetails?: { signer: string | null; start: number | null; end: number | null }
   checkDay?: string
@@ -69,6 +70,7 @@ export type RecordData = {
   earlier?: { id: string; reason: string; reply: string; requestedAt: number; repliedAt: number }[]
 }
 export type LegacyTarget = { patientId: string; courseId: string; visitId: string; day: string }
+export type EntryDay = LegacyTarget & { recordId: string }
 export type PeriodTarget = Pick<LegacyTarget, 'patientId' | 'courseId'>
 export type RecordPeriod = PeriodTarget & {
   contentId: string
@@ -94,7 +96,13 @@ export type EntryItem = EntryItemKey & {
   canConfirm: boolean
   last?: EntryReceipt
 }
-export type EntryView = LegacyTarget & { epoch: string; configVersion: number; items: EntryItem[] }
+export type EntryInterval = { start: number; end: number; employee?: string }
+export type EntryView = LegacyTarget & {
+  epoch: string
+  configVersion: number
+  items: EntryItem[]
+  intervals?: Record<string, EntryInterval[]>
+}
 export type EntryViewer = { viewer: string; csrfToken: string }
 export type ClosureWorkRow = {
   visitId: string

@@ -10,12 +10,14 @@ import s from '../../../../features/clinical/Clinical.module.css'
 import r from '../../MedicalRecords.module.css'
 
 export default function RecordQueue({
+  children,
   jobs,
   selected,
   busy,
   pick
 }: {
   jobs: readonly Job[]
+  children?: React.ReactNode
   selected: string
   busy: boolean
   pick: (id: string) => void
@@ -40,6 +42,7 @@ export default function RecordQueue({
         <h2>Hồ sơ được giao</h2>
         <strong>{jobs.length}</strong>
       </div>
+      {children}
       {(pending > 0 || backlog === 'pending') && (
         <ChoiceBar
           label='Lọc công việc'

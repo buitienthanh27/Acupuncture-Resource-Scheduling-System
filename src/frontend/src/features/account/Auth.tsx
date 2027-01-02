@@ -185,11 +185,17 @@ export function Auth({ mode }: { mode: Mode }) {
       pending(true)
       try {
         if (login) {
-          const next = await write<{ requiresPasswordChange: boolean; recovery?: boolean; position?: string }>(
-            'auth/login',
-            { username, password }
-          )
+          const next = await write<{
+            requiresPasswordChange: boolean
+            recovery?: boolean
+            position?: string
+            management?: boolean
+          }>('auth/login', { username, password })
           unlockAfterLogin()
+          if (next.management) {
+            navigate('/users', { replace: true })
+            return
+          }
           if (import.meta.env.MODE === 'web' && next.position) {
             navigate('/worklist', { replace: true, state: { choose: true } })
             return
@@ -349,7 +355,7 @@ export function Auth({ mode }: { mode: Mode }) {
         ) : required && user ? (
           <Exit user={user} />
         ) : (
-          <Link to={signedIn ? (user?.position ? '/worklist' : '/board') : '/login'}>
+          <Link to={signedIn ? (user?.position ? '/worklist' : user?.management ? '/users' : '/board') : '/login'}>
             {signedIn ? 'Hủy' : 'Về đăng nhập'}
           </Link>
         ))}

@@ -14,12 +14,17 @@ const confirmation = target.extend({
 })
 
 export function legacyEntryRouter<Credential>(api: {
+  days(credential: Credential): Promise<unknown>
   list(credential: Credential, input: LegacyTarget): Promise<unknown>
   confirm(credential: Credential, input: ConfirmLegacyEntry): Promise<unknown>
 }) {
   const router = express.Router({ strict: true, caseSensitive: true })
   const json = express.json({ limit: '4kb' })
   // Keep patient identifiers out of URLs. Copying itself has no endpoint.
+  router.post('/legacy-entry/days', json, async (req, res) => {
+    z.strictObject({}).parse(req.body)
+    res.json(await api.days(res.locals.credential))
+  })
   router.post('/legacy-entry/fields', json, async (req, res) => {
     res.json(await api.list(res.locals.credential, target.parse(req.body)))
   })

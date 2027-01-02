@@ -44,7 +44,8 @@ export function IssuePanel({
         {issueNames[issue.category]} · {time(issue.at)}
       </strong>
       <small>
-        {data.staff.find((p) => p.id === issue.employee)?.name} · {step?.method} · {label[step?.kind ?? '']}
+        {data.staff.find((p) => p.id === issue.employee)?.name ?? 'Cần đối chiếu nhân viên'} · {step?.method} ·{' '}
+        {label[step?.kind ?? '']}
       </small>
       <p>{issue.reason}</p>
       {!issue.ackAt ? (
@@ -63,7 +64,7 @@ export function IssuePanel({
         <>
           <strong>Đã nhận lúc {time(issue.ackAt)}</strong>
           {step && step.employee !== issue.employee && (
-            <p>Đã bàn giao cho {data.staff.find((p) => p.id === step.employee)?.name}</p>
+            <p>Đã bàn giao cho {data.staff.find((p) => p.id === step.employee)?.name ?? 'Cần đối chiếu nhân viên'}</p>
           )}
           {handoff && step && (
             <details open={requested}>
@@ -80,7 +81,7 @@ export function IssuePanel({
                     {data.technicians
                       .filter((t) => t.id !== step.employee)
                       .map((t) => (
-                        <option key={t.id} value={t.id}>
+                        <option key={t.id} value={t.id} data-search={t.code}>
                           {t.name}
                         </option>
                       ))}

@@ -16,6 +16,13 @@ interface Directory {
   packages: readonly { id: string; concurrentPairs?: readonly Pair[] }[]
 }
 
+// Keep the prescribed order. A grant cannot move a method past an intervening item.
+export function orderedPair<T>(items: readonly T[], [a, b]: Pair, key: (item: T) => string): T[] {
+  const index = items.findIndex((item) => key(item) === a)
+  const next = items[index + 1]
+  return index >= 0 && next && key(next) === b ? items.slice(index, index + 2) : []
+}
+
 // Every check uses the signed primary group and immutable revision, never a diagnosis name or a secondary group.
 export function phaseApproval(
   directory: Directory,

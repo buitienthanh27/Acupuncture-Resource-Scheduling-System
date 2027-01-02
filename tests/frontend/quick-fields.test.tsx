@@ -44,6 +44,36 @@ it('Tìm không dấu, bỏ qua mục bị khóa, chỉ ghi một lần khi ch�
   expect(document.activeElement).toBe(field)
 })
 
+it('Không thay ID mất sau cập nhật bằng dòng đầu hoặc gửi nhầm người trong form', () => {
+  const change = vi.fn()
+  const view = (id: string, available: boolean) => (
+    <form>
+      <SearchSelect name='staff' aria-label='Chọn người' value={id} onChange={(e) => change(e.target.value)}>
+        <option value='a'>An</option>
+        {available && <option value='b'>Bình</option>}
+      </SearchSelect>
+    </form>
+  )
+  const { rerender } = render(view('b', true))
+  const select = screen.getByLabelText<HTMLSelectElement>('Chọn người')
+  expect(select.value).toBe('b')
+  rerender(view('b', false))
+  expect(select.selectedOptions[0]?.label).toBe('Cần chọn lại')
+  expect(select.checkValidity()).toBe(false)
+  expect(new FormData(select.form!).get('staff')).not.toBe('a')
+  expect(change).not.toHaveBeenCalled()
+  rerender(view('b', true))
+  expect(select.value).toBe('b')
+  expect(select.checkValidity()).toBe(true)
+  rerender(view('b', false))
+  const { search } = open()
+  fireEvent.keyDown(search, { key: 'Enter' })
+  expect(change).toHaveBeenCalledExactlyOnceWith('a')
+  rerender(view('a', false))
+  expect(select.checkValidity()).toBe(true)
+  expect(new FormData(select.form!).get('staff')).toBe('a')
+})
+
 it('Không chọn khi rỗng, hủy hoặc nguồn đổi sau SSE', async () => {
   const change = vi.fn()
   const view = (name: string) => (

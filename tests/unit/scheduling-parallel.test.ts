@@ -5,6 +5,36 @@ import { solve } from '../../src/backend/domain/scheduling/solve.js'
 import { validateSchedule } from '../../src/backend/domain/scheduling/validate.js'
 import { at, busy, demand, direct, electric, fixture, staff } from './scheduling-fixture.js'
 
+it('tries an equally early assignment that leaves the sole eligible operator for the next visit', () => {
+  const s = fixture([demand('P1', [electric], at(-6)), demand('P2')])
+  s.beds = [...s.beds, { ...s.beds[0]!, id: 'G0' }]
+  s.employees = [staff('a'), staff('b', ['electric'])]
+  s.policy.candidates = 8
+  const result = solve(s)
+  expect(result.schedule.map((p) => [p.visit, p.start, p.parts[0]!.employee])).toEqual([
+    ['P1', at(0), 'b'],
+    ['P2', at(0), 'a']
+  ])
+  expect(validateSchedule(s, result.schedule, s.shiftEnd)).toBeNull()
+  expect(solve({ ...s, employees: [...s.employees].reverse() })).toEqual(result)
+  s.holds = [busy('b', 0, 2)]
+  const blocked = solve(s)
+  expect(blocked.schedule[0]?.start).toBe(at(0))
+  expect(blocked.schedule[0]?.parts[0]?.employee).toBe('a')
+  expect(validateSchedule(s, blocked.schedule, s.shiftEnd)).toBeNull()
+  s.policy.candidates = 10000
+  const fifo = solve(s)
+  expect(fifo.schedule.map((p) => p.start)).toEqual([at(0), at(6)])
+  expect(validateSchedule(s, fifo.schedule, s.shiftEnd)).toBeNull()
+  // Reversing priority would improve the sum at the expense of P1. It must never be accepted.
+  const other = solve({ ...s, queue: [s.queue[0]!, { ...s.queue[1]!, queued: at(-7) }] })
+  expect(other.schedule.map((p) => [p.visit, p.start])).toEqual([
+    ['P2', at(0)],
+    ['P1', at(2)]
+  ])
+  expect(validateSchedule(s, other.schedule, s.shiftEnd)).toBe('QUEUE_PRIORITY')
+})
+
 function shift(size: number, count: number, minutes = 60) {
   const s = fixture(
     Array.from({ length: count }, (_, i) =>
@@ -27,6 +57,34 @@ function checkReference(s: Snapshot, programs = [s.queue[0]!]) {
   expect(validateSchedule(s, fast.schedule, s.shiftEnd)).toBeNull()
   return { fast, full }
 }
+
+it.each([5, 7, 9])('POS-29 finds the idle beds before enumerating future handoffs with %i staff', (size) => {
+  const s = shift(9, 6, 120)
+  s.machines = s.beds.map((bed) => ({ ...s.machines[0]!, id: 'M' + bed.id, location: bed.id }))
+  s.employees = s.employees.slice(0, size)
+  s.holds = [busy('G1', -10, 9, 'BED')]
+  s.queue = s.queue.map((v) => ({ ...v, items: [electric, direct('heat', 15)] }))
+  const r = solve(s)
+  expect(r.schedule.filter((p) => p.start === s.asOf).map((p) => p.visit)).toEqual(
+    s.queue.slice(0, Math.min(6, size)).map((v) => v.id)
+  )
+  expect(r.schedule[0]?.bed).not.toBe('G1')
+  expect(r.exploredCount).toBeLessThanOrEqual(s.policy.candidates)
+  expect(validateSchedule(s, r.schedule, s.shiftEnd)).toBeNull()
+  expect(solve({ ...s, employees: [...s.employees].reverse(), beds: [...s.beds].reverse() })).toEqual(r)
+})
+
+it('keeps an unresolved earlier review ahead of multi-step work even on a tight budget', () => {
+  const s = shift(3, 2)
+  s.machines = [{ ...s.machines[0]!, location: 'G1' }]
+  s.queue = [{ ...s.queue[0]!, items: [electric], waitUntil: at(2) }, s.queue[1]!]
+  s.policy.candidates = 2
+  const r = solve(s)
+  expect(r.schedule).toEqual([])
+  expect(r.skipped).toEqual([{ visit: s.queue[0]!.id, reason: 'WAIT_REVIEW' }])
+  s.holds = [busy('G1', 0, 5, 'BED')]
+  expect(solve(s).termination).toBe('NO_FEASIBLE_PLAN_WITHIN_BUDGET')
+})
 
 it.each([30, 36, 40, 50])('POS-29 proves two full waves in a queue of %i without increasing the cap', (count) => {
   const s = shift(9, count)

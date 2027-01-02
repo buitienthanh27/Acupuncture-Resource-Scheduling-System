@@ -301,6 +301,38 @@ describe('POS-22 and POS-24 service report', () => {
     ])
       await expect(serviceReport(snapshot([bad]), tx, 'admin', day, day)).rejects.toThrow('INVALID_REPORT_SOURCE')
   })
+  it('keeps the same identifier in different catalogs separate in details, totals and allocations', async () => {
+    const source = snapshot([line])
+    const names = {
+      employees: new Map([
+        ['An', 'KTV A'],
+        ['X', 'KTV X']
+      ]),
+      procedures: new Map([
+        ['An', 'Thủ thuật A'],
+        ['X', 'Thủ thuật X']
+      ]),
+      machines: new Map([
+        ['An', 'Máy A'],
+        ['X', 'Máy X']
+      ])
+    }
+    const result = await serviceReport(
+      { ...source, load: async () => ({ ...(await source.load()), names }) },
+      tx,
+      'admin',
+      day,
+      day
+    )
+    expect(result.methods[0]?.service).toBe('Thủ thuật X')
+    expect(result.details[0]).toMatchObject({
+      service: 'Thủ thuật X',
+      people: ['KTV A', 'Binh'],
+      recipients: ['KTV A', 'Binh']
+    })
+    expect(result.people?.map((p) => p.employeeId)).toEqual(['KTV A', 'Binh'])
+    expect(result.totals.knownVnd).toBe('80000')
+  })
   it('counts zero and missing separately, protects the same service against duplicate or wrong-day inputs', async () => {
     const records = [
       line,

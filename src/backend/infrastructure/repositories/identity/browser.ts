@@ -23,6 +23,10 @@ export class PgTokens implements TokenStore {
       (u.is_active AND s.revoked_at IS NULL AND s.completion_exit_id IS NULL AND s.recovery_epoch=o.recovery_epoch AND NOT o.recovery_review_required
       AND (s.workstation_id IS NULL OR (w.revoked_at IS NULL AND w.expires_at>clock_timestamp()
         AND w.recovery_epoch=o.recovery_epoch AND s.permission_version=u.token_version
+        AND (s.active_position <> 'MANAGEMENT' OR EXISTS (
+          SELECT 1 FROM user_roles WHERE user_id=u.id
+          HAVING count(*)=1 AND count(*) FILTER (WHERE role_code IN ('OWNER','ADMIN'))=1
+        ))
         AND (NOT u.must_change_password OR (u.temporary_password_expires_at > clock_timestamp()
           AND s.expires_at <= u.temporary_password_expires_at)))))
       AS valid FROM user_sessions s ${join}

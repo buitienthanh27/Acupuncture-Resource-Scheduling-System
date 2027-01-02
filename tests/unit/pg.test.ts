@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { expect, it, vi } from 'vitest'
 import type { Pool, PoolClient } from 'pg'
 import { PgUnitOfWork } from '../../src/backend/infrastructure/database/pg-unit-of-work.js'
+import { PgReadSnapshotRunner } from '../../src/backend/infrastructure/database/pg-read-snapshot.js'
 import { verifyProvider } from '../integration/provider.js'
 import { pgReadiness } from '../../src/backend/infrastructure/database/pg-readiness.js'
 import { withinBudget } from '../../src/backend/application/use-cases/system/readiness.js'
@@ -14,6 +15,35 @@ function fake() {
   const pool = { connect } as unknown as Pool
   return { client, connect, query, release, pool }
 }
+
+it('restarts only a conflicting locked read once with a new context and rechecks the grant', async () => {
+  const { pool, query } = fake()
+  const snapshots = new PgReadSnapshotRunner(new PgUnitOfWork(pool))
+  const conflict = Object.assign(new Error('concurrent update'), { code: '40001' })
+  const revoked = new Error('FORBIDDEN')
+  const read = vi.fn<(tx: object) => Promise<void>>().mockRejectedValueOnce(conflict).mockRejectedValue(revoked)
+  await expect(snapshots.runWithLocks(read)).rejects.toBe(revoked)
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(read.mock.calls[0]![0]).not.toBe(read.mock.calls[1]![0])
+  expect(query.mock.calls.map(([q]) => q.split(' ')[0])).toEqual([
+    'BEGIN',
+    'SET',
+    'ROLLBACK',
+    'BEGIN',
+    'SET',
+    'ROLLBACK'
+  ])
+  const persistent = vi.fn(async () => {
+    throw conflict
+  })
+  await expect(snapshots.runWithLocks(persistent)).rejects.toBe(conflict)
+  expect(persistent).toHaveBeenCalledTimes(2)
+  const denied = vi.fn(async () => {
+    throw revoked
+  })
+  await expect(snapshots.runWithLocks(denied)).rejects.toBe(revoked)
+  expect(denied).toHaveBeenCalledTimes(1)
+})
 
 it('does not probe the default pg server or any unnamed database', async () => {
   await expect(verifyProvider({})).rejects.toThrow('Not Run')

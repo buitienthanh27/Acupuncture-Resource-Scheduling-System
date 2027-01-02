@@ -90,7 +90,7 @@ export class SaveWebAccount {
       const employee = employeeId ? await this.d.employee(tx, employeeId) : null
       if (employeeId && !employee?.active) throw new DomainError('INVALID_EMPLOYEE_LINK')
       for (const g of grants) {
-        if ((g.medicalStaff || g.position === 'GUIDE') && !employee) throw new DomainError('INVALID_EMPLOYEE_LINK')
+        if (g.medicalStaff && !employee) throw new DomainError('INVALID_EMPLOYEE_LINK')
         const accountId = target?.id ?? 'new'
         selectPosition(accountId, [g], g.position, employee && { ...employee, medicalStaff: g.medicalStaff, accountId })
       }

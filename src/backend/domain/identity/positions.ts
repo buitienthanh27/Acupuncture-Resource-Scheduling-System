@@ -88,7 +88,11 @@ export function selectPosition(
   if (link && (link.accountId !== accountId || !link.employeeId.trim() || !link.active)) {
     throw new DomainError('INVALID_EMPLOYEE_LINK')
   }
-  if ((position === 'DOCTOR' && !link?.canExamine) || (position === 'TECHNICIAN' && !link?.canTreat)) {
+  if (
+    (position === 'GUIDE' && !link) ||
+    (position === 'DOCTOR' && !link?.canExamine) ||
+    (position === 'TECHNICIAN' && !link?.canTreat)
+  ) {
     throw new DomainError('INVALID_EMPLOYEE_LINK')
   }
   const has = (action: SpecialGrant) =>

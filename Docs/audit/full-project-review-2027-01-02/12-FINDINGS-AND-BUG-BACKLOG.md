@@ -1,5 +1,7 @@
 # 12 — SỔ ĐĂNG KÝ PHÁT HIỆN KIỂM TOÁN & BACKLOG LỖI (ĐẦY ĐỦ 20 TRƯỜNG MỤC 9)
 
+> Trạng thái và số liệu dưới đây ghi nhận lần đo gốc. Xem [kết quả kiểm lại sau 4af491d](../../process/evidence/oc07-4af491d-audit-followup.md) trước khi sử dụng để quyết định triển khai.
+
 - **Chủ trì hợp nhất:** `Lead Auditor` (Hợp nhất & khử trùng lặp từ 9 chuyên gia `AGENT 01` → `AGENT 09`)
 - **Bảng tóm tắt CSV:** [findings-register.csv](file:///e:/Acupuncture-Resource-Scheduling-System/Docs/audit/full-project-review-2027-01-02/findings-register.csv)
 - **Thống kê phân bố:** Tổng cộng **22 phát hiện độc lập** (`P0`: **1** · `P1`: **8** · `P2`: **9** · `P3`: **4**), phân biệt rõ 5 bản chất: `Lỗi đã xác minh` (**9**), `Rủi ro tiềm ẩn` (**3**), `Khoảng trống yêu cầu` (**2**), `Đề xuất cải tiến` (**5**), `Quyết định cần chủ dự án xác nhận` (**3**).

@@ -182,3 +182,11 @@ export const cohort = (s: Snapshot) =>
     .filter((v) => v.windowKey === s.windowKey && v.queued <= s.asOf)
     .sort((a, b) => a.queued - b.queued || byId(a, b))
 export const onlineEnd = (s: Snapshot) => Math.min(s.shiftEnd, s.asOf + s.policy.horizon * minute)
+// Parts stay in prescription order even when a direct step runs before machine closeout.
+export function insertedStep(parts: readonly Part[]) {
+  return parts.findIndex((part, index) => {
+    if (part.kind !== 'DIRECT') return false
+    const close = parts[index - 1]
+    return close?.kind === 'CLOSEOUT' && part.start < close.end
+  })
+}

@@ -3,7 +3,7 @@ import { writeFile, mkdir } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import path from 'node:path'
 
-const distRoot = 'e:/Acupuncture-Resource-Scheduling-System/dist/backend/domain/scheduling'
+const distRoot = path.resolve('dist/backend/domain/scheduling')
 const { solve } = await import(pathToFileURL(path.join(distRoot, 'solve.js')).href)
 const { validateSchedule, invalidPlacement } = await import(pathToFileURL(path.join(distRoot, 'validate.js')).href)
 const { claims, mergeBusy } = await import(pathToFileURL(path.join(distRoot, 'availability.js')).href)
@@ -766,7 +766,9 @@ const microComparisons = []
     clinicFlowCount: cf.schedule.length,
     globalMaxThroughputServed: ['V002', 'V003'],
     globalMaxThroughputCount: 2,
-    verdict: 'BY_DESIGN_TRADE_OFF (BR-047/37C khóa FIFO không bỏ qua BN chờ lâu có gói dài để nhét 2 gói ngắn)'
+    verdict: cf.schedule.length === 1 && cf.schedule[0].visit === 'V001'
+      ? 'BY_DESIGN_TRADE_OFF (BR-047/37C)'
+      : 'REVIEW_FIFO'
   })
 }
 
@@ -794,6 +796,13 @@ const microComparisons = []
     queue: [v]
   }
   const cf = solve(snap, snap.shiftEnd)
+  const plan = cf.schedule[0]
+  const [setup,run,close,direct,tail] = plan?.parts ?? []
+  const duration = plan ? (plan.release - plan.start) / minute : null
+  const valid = !!plan && validateSchedule(snap,cf.schedule,cf.horizon) === null &&
+    setup?.kind === 'SETUP_DIRECT' && run?.kind === 'MACHINE_RUN' && close?.kind === 'CLOSEOUT' &&
+    direct?.kind === 'DIRECT' && direct.start >= run.start && direct.busyUntil <= run.end &&
+    tail?.kind === 'DIRECT' && tail.start >= close.end && duration === 50
   microComparisons.push({
     id: 'OPT-2',
     title: 'Đơn 3 thủ thuật (Điện châm + Cứu + Xoa bóp) có duyệt chồng ĐC+Cứu khi còn 55 phút',
@@ -802,7 +811,8 @@ const microComparisons = []
     clinicFlowSkippedReason: cf.skipped,
     exactClinicalOptimumCount: 1,
     exactClinicalDurationMin: 50,
-    verdict: 'ALGORITHMIC_LIMITATION_VERIFIED (generate.ts:60 & validate.ts:51 gắn cứng items.length === 2 nên vô hiệu hóa chồng pha khi đơn có >= 3 thủ thuật!)'
+    measuredDurationMin: duration,
+    verdict: valid ? 'MATCHES_SIGNED_PAIR' : 'REVIEW_SIGNED_PAIR'
   })
 }
 
@@ -916,7 +926,7 @@ const microComparisons = []
   const gapsFound = gapFinder(snap, [progEA]).find([], true).slots.length
   microComparisons.push({
     id: 'OPT-5',
-    title: 'Màn Khoảng trống (gapFinder) bỏ sót 100% máy điện châm lưu động (PORTABLE_POOL)',
+    title: 'Đối chiếu khoảng trống với máy điện châm lưu động (PORTABLE_POOL)',
     solverScheduledCount: solverFits,
     gapFinderOpeningsCount: gapsFound,
     verdict: solverFits > 0 && gapsFound === 0
@@ -925,7 +935,7 @@ const microComparisons = []
   })
 }
 
-const outDir = 'C:/Users/Tu/.gemini/antigravity/brain/2b3d61eb-62ff-4b2a-b785-f8cc33a0e4d1/scratch'
+const outDir = path.resolve('tmp/oc07-audit/scheduling')
 await mkdir(outDir, { recursive: true })
 await writeFile(path.join(outDir, 'scheduling-benchmark-results.json'), JSON.stringify({ scenarios: results, microComparisons }, null, 2), 'utf8')
 
@@ -962,7 +972,7 @@ const csvRows = [
 ]
 await writeFile(path.join(outDir, 'scheduling-benchmark.csv'), csvRows.join('\n'), 'utf8')
 
-console.log('=== 20 SCENARIOS SUMMARY ===')
+console.log(`=== ${results.length} SCENARIOS SUMMARY ===`)
 console.table(results.map((r) => ({
   Code: r.scenarioCode,
   Dem: r.totalDemands,
@@ -983,3 +993,5 @@ console.log('=== MICRO OPTIMALITY PROOFS ===')
 for (const m of microComparisons) {
   console.log(`${m.id}: ${m.verdict}`)
 }
+if (results.some(r => r.constraintViolations !== 0) ||
+    microComparisons.find(m => m.id === 'OPT-2')?.verdict !== 'MATCHES_SIGNED_PAIR') process.exitCode = 1

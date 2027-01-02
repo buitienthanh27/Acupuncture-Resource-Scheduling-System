@@ -38,6 +38,8 @@ const item = {
   next: 'Chờ khám'
 }
 const response = (id: string): PatientSummary => ({
+  visitVersion: item.visitVersion,
+  version: item.version,
   id,
   visitId: id,
   patientName: item.patientName,
@@ -86,6 +88,15 @@ it('POS-27-S9 ignores late responses for another visit and removes data on reass
   el.rerender(view('visit-2', true, 'OTHER'))
   expect(readSummary).toHaveBeenCalledTimes(2)
 })
+it.each(['version', 'visitVersion'] as const)(
+  'hides mismatched %s even for the same patient and visit',
+  async (field) => {
+    vi.mocked(readSummary).mockResolvedValue({ ...response('visit-1'), [field]: 2 })
+    render(view('visit-1'))
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('list')).toBeNull()
+  }
+)
 it.each(['position', 'patientCode', 'visitId', 'id', 'patientName'] as const)(
   'rejects mismatched %s',
   async (field) => {

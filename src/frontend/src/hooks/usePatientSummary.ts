@@ -16,7 +16,16 @@ export function useSummaryJob(visitId: string, code: string) {
 type Result = { key: string; data?: PatientSummary; error?: 'blocked' | 'unavailable' }
 export default function usePatientSummary(job: Job) {
   const { viewer, position } = useContext(SummaryScope)!
-  const key = [viewer, position, job.id, job.visitId, job.patientCode, job.visitVersion, job.version].join('/')
+  const key = JSON.stringify([
+    viewer,
+    position,
+    job.id,
+    job.visitId,
+    job.patientCode,
+    job.patientName,
+    job.visitVersion,
+    job.version
+  ])
   const [attempt, retry] = useState(0)
   const [result, set] = useState<Result>()
   useEffect(() => {
@@ -32,6 +41,10 @@ export default function usePatientSummary(job: Job) {
           data.patientName !== job.patientName
         ) {
           set({ key, error: 'blocked' })
+          return
+        }
+        if (data.visitVersion !== job.visitVersion || data.version !== job.version) {
+          set({ key, error: 'unavailable' })
           return
         }
         set({ key, data })

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ChoiceBar from '../../components/ChoiceBar'
+import EarlyCompletionReason from '../../components/EarlyCompletionReason'
 import confirmationReference from '../../utils/confirmationReference'
 import { useEditorState } from '../account/EditorMemory'
 import { Confirmation } from '../Confirmation'
@@ -340,17 +341,8 @@ export function TechnicianExit({
                   step && <span>{title(step)}</span>
                 )}
                 {step && <small>{confirmationReference(referenceKey)}</small>}
-                {early && explain && (
-                  <label>
-                    Lý do hoàn tất sớm
-                    <textarea
-                      autoFocus
-                      rows={2}
-                      maxLength={300}
-                      value={reason}
-                      onChange={(e) => note(e.target.value)}
-                    />
-                  </label>
+                {step && early && explain && (
+                  <EarlyCompletionReason kind={step.kind} value={reason} onValue={note} focus />
                 )}
               </>
             )}
@@ -371,7 +363,8 @@ export function TechnicianExit({
 }
 
 export function Technician({ data, job, control }: { data: Detail; job: Job; control: Control }) {
-  const [early, review] = useState<Step | null>(null)
+  const scope = [data.visitId, data.sessionVersion, data.configVersion, data.epoch].join('/')
+  const [early, review] = useState<(Step & { scope: string }) | null>(null)
   const [reason, note] = useState(''),
     [error, fail] = useState(false)
   const { ask, modal } = useConfirmation(
@@ -388,8 +381,21 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
   const paused = pending.find((x) => x.status === 'PAUSED')
   const next = pending.find((x) => x.status === 'PLANNED' && ready(x, now))
   const run = live.find((x) => x.kind === 'MACHINE_RUN')
-  const direct = pending.find((x) => x.kind === 'DIRECT' && x.status === 'PLANNED')
-  const current = early && live.find((x) => x.id === early.id && x.canFinish && x.started === early.started)
+  const direct =
+    run &&
+    pending.find(
+      (x) =>
+        x.kind === 'DIRECT' &&
+        x.status === 'PLANNED' &&
+        x.planned >= run.planned &&
+        x.planned + x.minutes * 60000 <= run.planned + run.minutes * 60000
+    )
+  const current =
+    early &&
+    early.scope === scope &&
+    can(data, 'COMPLETE_STEP') &&
+    live.find((x) => x.id === early.id && x.canFinish && x.started === early.started)
+  const ahead = current && current.deadline !== null && now < current.deadline
   function close() {
     review(null)
     note('')
@@ -610,7 +616,7 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
                   className={!x.canFinish ? w.blocked : !next && !i ? buttons.primary : ''}
                   aria-label={'Hoàn tất ' + label[x.kind]}
                   onClick={() => {
-                    if (x.deadline !== null && now < x.deadline) review(x)
+                    if (x.deadline !== null && now < x.deadline) review({ ...x, scope })
                     else submit('COMPLETE_STEP', 'Đã hoàn tất bước.', x)
                   }}
                 >
@@ -640,7 +646,11 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
         )}
       </div>
       {early && (
-        <Sheet title='Hoàn tất trước giờ dự kiến?' busy={control.busy} dismiss={dismiss}>
+        <Sheet
+          title={current && !ahead ? 'Xác nhận hoàn tất' : 'Hoàn tất trước giờ dự kiến?'}
+          busy={control.busy}
+          dismiss={dismiss}
+        >
           <strong>
             {job.patientCode} · {data.bedCode} · {title(early)}
           </strong>
@@ -650,13 +660,10 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
                 Đã làm từ {time(current.started)} · Dự kiến {current.minutes} phút. Chỉ xác nhận khi đã hoàn tất thực
                 tế.
               </p>
-              <label>
-                Lý do hoàn tất sớm
-                <textarea maxLength={300} value={reason} onChange={(e) => note(e.target.value)} />
-              </label>
+              {ahead && <EarlyCompletionReason kind={current.kind} value={reason} onValue={note} />}
               <Action
                 busy={control.busy}
-                disabled={!reason.trim()}
+                disabled={!!ahead && !reason.trim()}
                 onClick={async () => {
                   if (
                     await control.send(
@@ -666,7 +673,7 @@ export function Technician({ data, job, control }: { data: Detail; job: Job; con
                         visitId,
                         sessionVersion,
                         stepId: current.id,
-                        earlyReason: reason.trim()
+                        ...(ahead ? { earlyReason: reason.trim() } : {})
                       },
                       'Đã ghi nhận giờ hoàn tất thực tế.'
                     )

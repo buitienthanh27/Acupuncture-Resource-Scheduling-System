@@ -1,4 +1,5 @@
 export interface Session {
+  management?: boolean
   delivery?: string[]
   paper?: string[]
   workbook?: string[]

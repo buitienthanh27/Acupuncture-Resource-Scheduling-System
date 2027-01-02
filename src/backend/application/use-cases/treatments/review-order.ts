@@ -1,4 +1,4 @@
-import { phaseApproval } from '../../../domain/clinical/phase-approval.js'
+import { orderedPair, phaseApproval } from '../../../domain/clinical/phase-approval.js'
 import { categoryNoticeFor } from '../../../domain/clinical/category-review.js'
 import type { TransactionContext as Tx } from '../../../domain/shared/transaction-context.js'
 import { requireFact, type Course, type Visit } from '../../../domain/clinical/intake.js'
@@ -69,12 +69,16 @@ export async function inspect(d: OrderDependencies, tx: Tx, v: Visit, c: Course,
     signed &&
     includes(order.pairs, signed) &&
     includes(supported(order.items, order.pkg.concurrentPairs ?? [], policy.concurrentPairs), signed)
-  const exact =
-    signed &&
-    order.items[0]?.orderItemId === signed[0] &&
-    order.items[1]?.orderItemId === signed[1] &&
-    order.pairs.some(([a, b]) => a === signed[0] && b === signed[1])
-  const grant = exact && phaseApproval(catalog, policy.concurrentPairs, order.pkg, order.items, order.evidence)
+  const exact = signed && order.pairs.some(([a, b]) => a === signed[0] && b === signed[1])
+  const grant =
+    exact &&
+    phaseApproval(
+      catalog,
+      policy.concurrentPairs,
+      order.pkg,
+      orderedPair(order.items, signed, (item) => item.orderItemId),
+      order.evidence
+    )
   const overlap = signed && grant ? { items: signed, allowSameEmployee: grant.allowSameEmployee } : undefined
   const invalid = order.pairs.filter(
     (pair) =>

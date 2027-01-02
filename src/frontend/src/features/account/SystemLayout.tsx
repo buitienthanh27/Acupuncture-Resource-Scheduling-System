@@ -49,7 +49,7 @@ export function SystemPage({ children, owner = false }: { children: ReactNode; o
         <main className={s.denied}>
           <Icon name='lock' />
           <h1>Không có quyền truy cập</h1>
-          <Link to='/board'>Về điều phối</Link>
+          {user.management ? <Link to='/users'>Về tài khoản</Link> : <Link to='/board'>Về điều phối</Link>}
         </main>
       </DeskPage>
     )
